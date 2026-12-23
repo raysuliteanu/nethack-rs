@@ -46,7 +46,7 @@ pub(crate) const DESTROY_STRINGS: [[&str; 3]; 7] = [
 ];
 
 /// C: materialnm[]
-pub const MATERIALNM: [&str; 22] = [
+const MATERIALNM: [&str; 22] = [
     "mysterious",
     "liquid",
     "wax",
@@ -75,7 +75,7 @@ impl Game {
     /// Fire burns paper on the floor at (`x`, `y`), which the hero is told
     /// `with_message` and pays for if `by_hero`: whether any burned.
     /// C: zap.c:burn_floor_objects()
-    pub fn burn_floor_objects(
+    pub(crate) fn burn_floor_objects(
         &mut self,
         x: i16,
         y: i16,
@@ -154,7 +154,7 @@ impl Game {
 
     /// Things in the list from `head` that can burn catch fire.
     /// C: trap.c:ignite_items()
-    pub fn ignite_items(&mut self, head: Option<ObjectId>) {
+    pub(crate) fn ignite_items(&mut self, head: Option<ObjectId>) {
         for object in self.objects.object_chain(head) {
             self.catch_lit_if_free(object);
         }
@@ -169,7 +169,7 @@ impl Game {
 
     /// Lamp, candle or oil `object` catches fire: whether it does.
     /// C: apply.c:catch_lit()
-    pub fn catch_lit(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn catch_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, special, age, cursed) = (o.kind, o.special, o.age, o.cursed);
         let carried = o.location == OBJ_INVENT;
@@ -224,7 +224,7 @@ impl Game {
 
     /// Fire burns `victim`'s armor: whether it gets at what they carry.
     /// C: trap.c:burnarmor()
-    pub fn burn_armor(&mut self, victim: Creature) -> bool {
+    pub(crate) fn burn_armor(&mut self, victim: Creature) -> bool {
         let carried = match victim {
             Creature::Hero => self.inventory,
             Creature::Monster(monster) => self.monsters.get(monster).inventory,
@@ -282,13 +282,13 @@ impl Game {
 
     /// Damage `damage` of kind `damage_type` destroys some of what the hero
     /// carries.
-    pub fn destroy_items(&mut self, damage_type: i32, damage: i32) {
+    pub(crate) fn destroy_items(&mut self, damage_type: i32, damage: i32) {
         self.destroy_carried_items(Creature::Hero, damage_type, damage);
     }
 
     /// Damage `damage` of kind `damage_type` destroys some of what `monster`
     /// carries; what more that hurts them.
-    pub fn destroy_monster_items(
+    pub(crate) fn destroy_monster_items(
         &mut self,
         monster: MonsterId,
         damage_type: i32,
@@ -562,7 +562,7 @@ impl Game {
     /// Monster `monster` uses up one of `object`, which they carry.
     /// C: mthrowu.c:m_useup()
     /// C: mthrowu.c:m_useupall()
-    pub fn monster_uses_up(&mut self, monster: MonsterId, object: ObjectId) {
+    pub(crate) fn monster_uses_up(&mut self, monster: MonsterId, object: ObjectId) {
         if self.objects.get(object).quantity > 1 {
             self.objects.get_mut(object).quantity -= 1;
             let weight = self.weight(object) as u32;

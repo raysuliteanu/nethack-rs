@@ -154,7 +154,7 @@ const HLIQUIDS: [&str; 40] = [
 impl Game {
     /// Color `preferred`, or a silly one for a hallucinating hero.
     /// C: do_name.c:hcolor()
-    pub fn hallucination_color(&mut self, preferred: Option<&'static str>) -> &'static str {
+    pub(crate) fn hallucination_color(&mut self, preferred: Option<&'static str>) -> &'static str {
         match preferred {
             Some(color) if !self.hallucination() => color,
             _ => HCOLORS[self.rng.below_on_display_rng(HCOLORS.len() as i32) as usize],
@@ -163,7 +163,7 @@ impl Game {
 
     /// A random color.
     /// C: do_name.c:rndcolor()
-    pub fn random_color(&mut self) -> &'static str {
+    pub(in crate::action) fn random_color(&mut self) -> &'static str {
         const CLR_MAX: i32 = 16;
         const NO_COLOR: i32 = 8;
         /// C: c_obj_colors[]
@@ -197,7 +197,7 @@ impl Game {
 
     /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
     /// C: do_name.c:hliquid()
-    pub fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
+    pub(crate) fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
         if !self.hallucination() || self.program_state.game_over {
             return preferred;
         }
@@ -208,7 +208,7 @@ impl Game {
     /// Changes the hero's alignment to `new`: a helm of opposite
     /// alignment going on (`helm_on`) or coming off.
     /// C: attrib.c:uchangealign()
-    pub fn hero_change_alignment(&mut self, new: i8, helm_on: bool) {
+    pub(in crate::action) fn hero_change_alignment(&mut self, new: i8, helm_on: bool) {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0;
         self.display_state.update_status = true;
@@ -271,7 +271,7 @@ impl Game {
 
     /// Adds `n` to the hero's alignment record.
     /// C: attrib.c:adjalign()
-    pub fn adjust_alignment(&mut self, n: i32) {
+    pub(crate) fn adjust_alignment(&mut self, n: i32) {
         let align = &mut self.hero.alignment;
         let new = align.record.wrapping_add(n);
         if n < 0 {
@@ -328,7 +328,7 @@ impl Game {
 
     /// Changes the hero's sex.
     /// C: polyself.c:change_sex()
-    pub fn change_sex(&mut self) {
+    pub(crate) fn change_sex(&mut self) {
         // Some monsters are always of one sex and their sex can't be changed.
         let t = &self.monster_types[self.hero.current_species as usize];
         let polymorphed = self.hero_polymorphed();
@@ -382,7 +382,7 @@ impl Game {
 
     /// The hero starts to levitate.
     /// C: trap.c:float_up()
-    pub fn float_up(&mut self) {
+    pub(crate) fn float_up(&mut self) {
         self.display_state.update_status = true;
         if self.hero.trap_turns != 0 {
             self.trap_holds_floating_hero();
@@ -477,7 +477,7 @@ impl Game {
     /// The hero stops levitating from sources `intrinsic_mask` (intrinsic) and
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
-    pub fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
+    pub(crate) fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
         use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         use crate::monster::movement::NO_TRAP_FLAGS;
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
@@ -679,7 +679,7 @@ impl Game {
 
     /// The hero loses `n` hit points to `killer`.
     /// C: hack.c:losehp()
-    pub fn lose_hit_points<'a>(
+    pub(crate) fn lose_hit_points<'a>(
         &mut self,
         n: i32,
         killer: impl Into<crate::end_of_game::Killer<'a>>,
@@ -766,7 +766,7 @@ impl Game {
 
     /// Learns about things picked up while blind.
     /// C: invent.c:learn_unseen_invent()
-    pub fn learn_unseen_inventory(&mut self) {
+    pub(super) fn learn_unseen_inventory(&mut self) {
         if self.blind() {
             return;
         }

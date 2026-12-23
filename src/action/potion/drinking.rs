@@ -50,7 +50,7 @@ impl Game {
 
     /// The `q` command.
     /// C: potion.c:dodrink()
-    pub fn drink_command(&mut self) -> i32 {
+    pub(crate) fn drink_command(&mut self) -> i32 {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.print_message("If you can't breathe air, how can you drink liquid?");
             return ECMD_OK;
@@ -122,7 +122,7 @@ impl Game {
 
     /// The hero drinks potion `object`.
     /// C: potion.c:dopotion()
-    pub fn drink_potion(&mut self, object: ObjectId) -> i32 {
+    pub(in crate::action) fn drink_potion(&mut self, object: ObjectId) -> i32 {
         self.objects.get_mut(object).in_use = true;
         let mut feedback = PotionFeedback::default();
         if self.potion_effects(object, &mut feedback) {
@@ -154,7 +154,7 @@ impl Game {
     }
 
     /// What spell `object`, which works as a potion does, does to the hero.
-    pub fn spell_potion(&mut self, object: ObjectId) {
+    pub(crate) fn spell_potion(&mut self, object: ObjectId) {
         self.potion_effects(object, &mut PotionFeedback::default());
     }
 
@@ -423,7 +423,7 @@ impl Game {
     /// How many troubles the hero has that restoring ability (or, with
     /// `is_horn`, a unicorn horn) does not help with.
     /// C: apply.c:unfixable_trouble_count()
-    pub fn unfixable_trouble_count(&self, is_horn: bool) -> i32 {
+    fn unfixable_trouble_count(&self, is_horn: bool) -> i32 {
         let has = |p: u8| self.has_property(p);
         // A horn only helps with what is timed.
         let unhelped = |p: u8, has: bool| {
@@ -477,7 +477,7 @@ impl Game {
 
     /// The hero gets to know themself.
     /// C: zap.c:do_enlightenment_effect()
-    pub(crate) fn hero_gains_insight(&mut self) {
+    pub(in crate::action) fn hero_gains_insight(&mut self) {
         self.you_feel("self-knowledgeable...");
         self.show_messages();
         self.show_enlightenment(
@@ -681,7 +681,7 @@ impl Game {
     /// The hero rouses every monster, inside the Wizard's Tower or outside as
     /// they are.
     /// C: wizard.c:aggravate()
-    pub fn aggravate(&mut self) {
+    pub(crate) fn aggravate(&mut self) {
         let hero = self.hero.position;
         let in_tower = self.in_wizards_tower(hero.x, hero.y);
         for id in self.monsters.monster_chain(self.level.monsters) {
@@ -702,7 +702,7 @@ impl Game {
 
     /// The fruit's name, or its juice's.
     /// C: objnam.c:fruitname()
-    pub fn fruit_name(&self, juice: bool) -> String {
+    pub(in crate::action) fn fruit_name(&self, juice: bool) -> String {
         let name = self
             .fruits
             .iter()
@@ -898,7 +898,7 @@ impl Game {
 
     /// The hero gets faster for `duration` turns.
     /// C: potion.c:speed_up()
-    pub fn speed_up(&mut self, duration: i64) {
+    pub(in crate::action) fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
             let legs = crate::command::item_actions::plural(
                 self.body_part(crate::object::names::body_parts::LEG),
@@ -957,7 +957,7 @@ impl Game {
     /// Whether something at (`x`, `y`) could go up through the ceiling.
     /// C: dungeon.c:Can_rise_up()
     /// C: stairs.c:stairway_find_special_dir()
-    pub fn can_rise_up(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn can_rise_up(&self, x: i16, y: i16) -> bool {
         let hero_level = self.hero.level;
         // Nothing can rise up from inside the top of the Wizard's Tower.
         if self.topology.in_endgame(hero_level)
@@ -978,7 +978,7 @@ impl Game {
 
     /// What is above (`x`, `y`).
     /// C: dungeon.c:ceiling()
-    pub fn ceiling(&self, x: i16, y: i16) -> &'static str {
+    pub(crate) fn ceiling(&self, x: i16, y: i16) -> &'static str {
         let terrain = self.terrain_at(x, y);
         let hero_level = self.hero.level;
         if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {
@@ -1095,7 +1095,7 @@ impl Game {
     /// Heals the hero of `hit_points` hit points, adding `extra_max` to the most
     /// they can have if that is too many.
     /// C: potion.c:healup()
-    pub fn heal_up(
+    pub(crate) fn heal_up(
         &mut self,
         hit_points: i32,
         extra_max: i32,
@@ -1134,7 +1134,11 @@ impl Game {
 
     /// The hero uses up `object` to no effect, saying `text`.
     /// C: potion.c:strange_feeling()
-    pub fn strange_feeling(&mut self, object: Option<ObjectId>, text: Option<&str>) {
+    pub(in crate::action) fn strange_feeling(
+        &mut self,
+        object: Option<ObjectId>,
+        text: Option<&str>,
+    ) {
         match text.filter(|_| !self.flags.beginner) {
             Some(text) => self.print_message(text),
             None => {
@@ -1156,12 +1160,12 @@ impl Game {
     }
 
     /// Whether the hero's form does not breathe.
-    pub(crate) fn hero_form_breathless(&self) -> bool {
+    pub(in crate::action) fn hero_form_breathless(&self) -> bool {
         self.creature_type(Creature::Hero).breathless()
     }
 
     /// The hero's eye or eyes, and `verb` to go with them.
-    pub(crate) fn eyes_that(&mut self, verb: &str) -> (String, String) {
+    pub(in crate::action) fn eyes_that(&mut self, verb: &str) -> (String, String) {
         let one = self.creature_type(Creature::Hero).eye_count() == 1;
         let eye = self.body_part(crate::object::names::body_parts::EYE);
         let eyes = if one {
@@ -1175,7 +1179,7 @@ impl Game {
 
     /// The hero breathes the vapors of potion `object`.
     /// C: potion.c:potionbreathe()
-    pub fn potion_vapors(&mut self, object: ObjectId) {
+    pub(in crate::action) fn potion_vapors(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let already_in_use = o.in_use;
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);

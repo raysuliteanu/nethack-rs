@@ -28,7 +28,7 @@ const ACHIEVEMENT_INVOCATION: i8 = 5;
 impl Game {
     /// Whether (`x`, `y`) is where the invocation is to be performed.
     /// C: hack.c:invocation_pos()
-    pub(crate) fn is_invocation_spot(&self, x: i16, y: i16) -> bool {
+    pub(super) fn is_invocation_spot(&self, x: i16, y: i16) -> bool {
         self.topology.is_invocation_level(self.hero.level)
             && self.level.invocation_position == Some(Coord { x, y })
     }
@@ -76,7 +76,7 @@ impl Game {
 
     /// The hero rings `bell`, a Bell of Opening with charges left.
     /// C: apply.c:use_bell()
-    pub(crate) fn ring_bell_of_opening(&mut self, bell: ObjectId) {
+    pub(super) fn ring_bell_of_opening(&mut self, bell: ObjectId) {
         let (mut learned, mut wakes) = (false, false);
         self.consume_object_charge(bell);
         let o = self.objects.get(bell);
@@ -128,7 +128,7 @@ impl Game {
 
     /// The hero finds out what `bell` is.
     /// C: apply.c:use_bell()
-    pub(crate) fn learn_bell_of_opening(&mut self, bell: ObjectId) {
+    pub(super) fn learn_bell_of_opening(&mut self, bell: ObjectId) {
         self.make_known(BELL_OF_OPENING);
         self.objects.get_mut(bell).known = true;
     }

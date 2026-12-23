@@ -48,7 +48,7 @@ fn dip_hands_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// The `#dip` command.
     /// C: potion.c:dodip()
-    pub fn dip_command(&mut self) -> i32 {
+    pub(crate) fn dip_command(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let here = self.terrain_at(x, y);
         let at_pool = self.is_pool(x, y);
@@ -167,7 +167,7 @@ impl Game {
 
     /// Dips something into a potion picked from the inventory menu.
     /// C: potion.c:dip_into()
-    pub fn dip_into(&mut self) -> i32 {
+    pub(crate) fn dip_into(&mut self) -> i32 {
         self.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(potion)) = self.get_object("dip", drink_ok, false, false) else {
             return ECMD_CANCEL;
@@ -193,7 +193,7 @@ impl Game {
     /// Whether worn `object` is covered by something else worn, saying that
     /// keeps the hero from doing `verb` to it.
     /// C: do_wear.c:inaccessible_equipment()
-    pub fn refuse_inaccessible(&mut self, object: ObjectId, verb: &str) -> bool {
+    pub(in crate::action) fn refuse_inaccessible(&mut self, object: ObjectId, verb: &str) -> bool {
         if !self.inaccessible_equipment(object, false) {
             return false;
         }
@@ -460,7 +460,7 @@ impl Game {
 
     /// A djinni comes out of bottle or lamp `object`.
     /// C: potion.c:djinni_from_bottle()
-    pub(crate) fn djinni_appears(&mut self, object: ObjectId) {
+    pub(in crate::action) fn djinni_appears(&mut self, object: ObjectId) {
         let at = self.hero.position;
         let Some(djinni) = self.make_monster(Some(PM_DJINNI), at.x, at.y, MM_NOMSG) else {
             self.print_message("It turns out to be empty.");
@@ -787,7 +787,7 @@ impl Game {
     /// Dips `object` into potion of water `potion`, which glows if it is
     /// `seen`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
-    pub(crate) fn water_potion_dip(
+    pub(in crate::action) fn water_potion_dip(
         &mut self,
         potion: ObjectId,
         object: ObjectId,

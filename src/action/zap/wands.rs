@@ -35,7 +35,7 @@ use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
 /// One in this many zaps of a cursed wand.
 /// C: WAND_BACKFIRE_CHANCE
-pub const WAND_BACKFIRE_CHANCE: i32 = 100;
+pub(in crate::action) const WAND_BACKFIRE_CHANCE: i32 = 100;
 /// One in this many tries gets a last charge.
 /// C: WAND_WREST_CHANCE
 const WAND_WREST_CHANCE: i32 = 121;
@@ -51,7 +51,7 @@ fn zap_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// Whether `wand` has a charge to zap, which is used up.
     /// C: zap.c:zappable()
-    pub fn zappable(&mut self, wand: ObjectId) -> bool {
+    pub(in crate::action) fn zappable(&mut self, wand: ObjectId) -> bool {
         let special = self.objects.get(wand).special;
         if special < 0 || (special == 0 && self.rng.below(WAND_WREST_CHANCE) != 0) {
             return false;
@@ -65,7 +65,7 @@ impl Game {
 
     /// Discovers wand `object`'s type, its effect having been observed.
     /// C: zap.c:learnwand()
-    pub fn learn_wand(&mut self, object: ObjectId) {
+    pub(crate) fn learn_wand(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.class == SPBOOK_CLASS {
             return;
@@ -113,7 +113,7 @@ impl Game {
 
     /// Zaps wand (or spell) `object`, which needs no direction.
     /// C: zap.c:zapnodir()
-    pub fn zap_no_direction(&mut self, object: ObjectId) {
+    pub(in crate::action) fn zap_no_direction(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (object_type, description_known) = (o.kind, o.description_known);
         let mut known = false;
@@ -359,7 +359,7 @@ impl Game {
 
     /// Casts spell `pseudo`, which works as a wand does.
     /// C: spell.c:spelleffects()
-    pub fn zap_spell(&mut self, pseudo: ObjectId, at_hero: bool) {
+    pub(crate) fn zap_spell(&mut self, pseudo: ObjectId, at_hero: bool) {
         let object_type = self.objects.get(pseudo).kind;
         if self.object_types.types[object_type as usize].direction == NODIR {
             self.wand_effects(pseudo);
@@ -389,7 +389,7 @@ impl Game {
 
     /// The `z` command.
     /// C: zap.c:dozap()
-    pub fn zap_command(&mut self) -> i32 {
+    pub(crate) fn zap_command(&mut self) -> i32 {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("aren't able to zap anything in your current form.");
             return ECMD_OK;
@@ -474,7 +474,7 @@ impl Game {
     /// Locks or unlocks `box_` with wand or spell `object`: whether that
     /// changed anything.
     /// C: lock.c:boxlock()
-    pub fn box_lock(&mut self, box_: ObjectId, object: ObjectId) -> bool {
+    pub(super) fn box_lock(&mut self, box_: ObjectId, object: ObjectId) -> bool {
         let lock = match self.objects.get(object).kind {
             WAN_LOCKING | SPE_WIZARD_LOCK => true,
             WAN_OPENING | SPE_KNOCK => false,
@@ -674,7 +674,7 @@ impl Game {
     /// C: zap.c:zapyourself()
     /// C: zap.c:cancel_monst()
     /// C: mhitu.c:u_slow_down()
-    pub fn zap_yourself(&mut self, object: ObjectId, ordinary: bool) -> i32 {
+    pub(crate) fn zap_yourself(&mut self, object: ObjectId, ordinary: bool) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
         let (object_type, blessed, special) = (o.kind, o.blessed, i32::from(o.special));
@@ -1021,7 +1021,7 @@ impl Game {
     /// A flash, from `lightning` or not, blinds the hero for `duration`
     /// turns: whether the player notices.
     /// C: zap.c:flashburn()
-    pub fn flash_burn(&mut self, duration: i64, lightning: bool) -> bool {
+    pub(crate) fn flash_burn(&mut self, duration: i64, lightning: bool) -> bool {
         if self.resists_blinding(Creature::Hero) {
             let shielded = !lightning && self.resists_blinding_by_artifact(Creature::Hero);
             if shielded {
@@ -1040,7 +1040,7 @@ impl Game {
 
     /// Cancels `object`.
     /// C: zap.c:cancel_item()
-    pub fn cancel_item(&mut self, object: ObjectId) {
+    pub(super) fn cancel_item(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (object_type, class, special) = (o.kind, o.class, o.special);
         let (worn, wet) = (o.worn_mask, o.blessed || o.cursed);
@@ -1311,7 +1311,7 @@ impl Game {
     /// C: zap.c:weffects()
     /// C: zap.c:zapsetup()
     /// C: zap.c:zapwrapup()
-    pub fn wand_effects(&mut self, object: ObjectId) {
+    fn wand_effects(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
         let object_class = self.object_types.types[object_type as usize];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
@@ -1567,7 +1567,7 @@ impl Game {
 
     /// The map at (`x`, `y`) becomes known, unless `confused` misses it.
     /// C: detect.c:show_map_spot()
-    pub fn show_map_spot(&mut self, x: i16, y: i16, confused: bool) {
+    pub(in crate::action) fn show_map_spot(&mut self, x: i16, y: i16, confused: bool) {
         if confused && self.rng.below(7) != 0 {
             return;
         }

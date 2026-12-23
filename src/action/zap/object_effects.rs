@@ -30,7 +30,13 @@ impl Game {
     /// it affected.
     /// C: zap.c:bhitpile()
     /// C: mkobj.c:recreate_pile_at()
-    pub(crate) fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, dz: i32) -> i32 {
+    pub(in crate::action) fn beam_hit_pile(
+        &mut self,
+        wand: ObjectId,
+        x: i16,
+        y: i16,
+        dz: i32,
+    ) -> i32 {
         let index = crate::dungeon::level::cell_index(x, y);
         if self.level.objects_at[index].is_none() {
             return 0;
@@ -367,7 +373,7 @@ impl Game {
     /// Boulder or statue `object` falls to rocks.
     /// C: zap.c:fracture_rock()
     /// C: trap.c:sokoban_guilt()
-    pub fn fracture_rock(&mut self, object: ObjectId) {
+    pub(crate) fn fracture_rock(&mut self, object: ObjectId) {
         if !self.action_context.monster_moving
             && let Some((x, y)) = self.object_location(object)
             && self.is_costly_spot(x, y)
@@ -453,7 +459,7 @@ impl Game {
 
     /// Drains a point of enchantment or charge from `object`.
     /// C: zap.c:drain_item()
-    pub fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
+    pub(crate) fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
         let o = self.objects.get(object);
         let object_class = self.object_types.types[o.kind as usize];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
@@ -506,7 +512,7 @@ impl Game {
 
     /// Floor object `object` goes to a random place.
     /// C: teleport.c:rloco()
-    pub fn relocate_object(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn relocate_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let is_rider = o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider();
         if is_rider && self.revive_corpse(object) {
@@ -600,7 +606,7 @@ impl Game {
 
     /// `object` cannot be polymorphed.
     /// C: zap.c:obj_unpolyable()
-    pub fn object_unpolymorphable(&mut self, object: ObjectId) -> bool {
+    pub(in crate::action) fn object_unpolymorphable(&mut self, object: ObjectId) -> bool {
         // C macro: unpolyable()
         matches!(
             self.objects.get(object).kind,
@@ -763,7 +769,7 @@ impl Game {
     /// becomes, unless that is gone.
     /// C: zap.c:poly_obj()
     /// C: mkobj.c:fixup_oil()
-    pub fn polymorph_object(&mut self, object: ObjectId, id: i16) -> Option<ObjectId> {
+    pub(crate) fn polymorph_object(&mut self, object: ObjectId, id: i16) -> Option<ObjectId> {
         let o = self.objects.get(object).clone();
         let any = id == STRANGE_OBJECT;
         if o.kind == BOULDER && self.topology.in_sokoban(self.hero.level) {

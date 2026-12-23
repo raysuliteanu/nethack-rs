@@ -33,9 +33,9 @@ use crate::tables::ids::*;
 /// C: SHOP_PIT_COST
 const SHOP_PIT_COST: i64 = 100;
 /// C: SHOP_DOOR_COST
-pub(crate) const SHOP_DOOR_COST: i64 = 400;
+pub(super) const SHOP_DOOR_COST: i64 = 400;
 /// C: SHOP_WALL_COST
-pub(crate) const SHOP_WALL_COST: i64 = 200;
+pub(super) const SHOP_WALL_COST: i64 = 200;
 
 /// What a digging tool can work on.
 /// C: enum dig_types
@@ -103,7 +103,7 @@ enum DigCheck {
 /// Who digs a hole.
 /// C: BY_YOU, BY_OBJECT
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Digger {
+enum Digger {
     Hero,
     /// A wand of digging that the hero broke.
     BrokenWand,
@@ -122,7 +122,7 @@ impl DigCheck {
 impl Game {
     /// Whether the hero is busy digging.
     /// C: dig.c:is_digging()
-    pub fn is_digging(&self) -> bool {
+    pub(crate) fn is_digging(&self) -> bool {
         self.loop_state
             .occupation
             .as_ref()
@@ -173,7 +173,7 @@ impl Game {
 
     /// Whether the hero is at the edge of trap `trap`, a pit they know of.
     /// C: trap.c:uteetering_at_seen_pit()
-    pub fn hero_teeters_at_pit(&self, trap: usize) -> bool {
+    pub(crate) fn hero_teeters_at_pit(&self, trap: usize) -> bool {
         let t = &self.level.traps[trap];
         is_pit(i32::from(t.kind))
             && t.seen
@@ -183,7 +183,7 @@ impl Game {
 
     /// Whether the hero is at the edge of trap `trap`, a hole they know of.
     /// C: trap.c:uescaped_shaft()
-    pub fn hero_escaped_shaft(&self, trap: usize) -> bool {
+    pub(crate) fn hero_escaped_shaft(&self, trap: usize) -> bool {
         let t = &self.level.traps[trap];
         is_hole(i32::from(t.kind)) && t.seen && self.hero_at(t.position.x, t.position.y)
     }
@@ -238,14 +238,14 @@ impl Game {
     }
 
     /// Whether `tool` can dig anything at (`x`, `y`).
-    pub fn can_dig_at(&self, tool: ObjectId, x: i16, y: i16) -> bool {
+    pub(crate) fn can_dig_at(&self, tool: ObjectId, x: i16, y: i16) -> bool {
         self.dig_target(tool, x, y).is_some()
     }
 
     /// The hero applies pick or axe `tool`.
     /// C: dig.c:use_pick_axe()
     /// C: cmd.c:cmd_from_dir()
-    pub fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
+    pub(super) fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
         if self.worn.weapon != Some(tool) {
             return self.wield_to_apply(tool, "swing");
         }
@@ -288,7 +288,7 @@ impl Game {
 
     /// The hero uses pick or axe `tool` in the direction already chosen.
     /// C: dig.c:use_pick_axe2()
-    pub fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
+    pub(crate) fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
         let hero = self.hero.position;
         let pick = self.is_pick(tool);
         let digging_verb = if pick { "digging" } else { "chopping" };
@@ -614,7 +614,7 @@ impl Game {
 
     /// The hero digs on: whether they go on doing so.
     /// C: dig.c:dig()
-    pub fn dig(&mut self) -> bool {
+    pub(crate) fn dig(&mut self) -> bool {
         let Coord { x, y } = self.action_context.digging.position;
         let down = self.action_context.digging.down;
         let hero = self.hero.position;
@@ -1310,7 +1310,7 @@ impl Game {
 
     /// A random fruit falls from a tree to (`x`, `y`).
     /// C: mkobj.c:rnd_treefruit_at()
-    pub(crate) fn make_tree_fruit(&mut self, x: i16, y: i16) -> ObjectId {
+    pub(super) fn make_tree_fruit(&mut self, x: i16, y: i16) -> ObjectId {
         const FRUITS: [i16; 5] = [APPLE, ORANGE, PEAR, BANANA, EUCALYPTUS_LEAF];
         let fruit = FRUITS[self.rng.below(FRUITS.len() as i32) as usize];
         self.make_object_at(fruit, x, y, true, false)
@@ -1349,7 +1349,7 @@ impl Game {
     /// The hero digs a pit (only, if `pit_only`) or hole at `at`, perhaps
     /// `by_magic`: whether they did.
     /// C: dig.c:dighole()
-    pub fn dig_hole(&mut self, pit_only: bool, by_magic: bool, at: Coord) -> bool {
+    pub(super) fn dig_hole(&mut self, pit_only: bool, by_magic: bool, at: Coord) -> bool {
         let terrain = self.terrain_at(at.x, at.y);
         let dug = self.try_to_dig_hole(pit_only, by_magic, at);
         self.check_former_ice(at, terrain);
@@ -1661,7 +1661,7 @@ impl Game {
 
     /// `digger` makes a trap of `kind` (`PIT` or `HOLE`) at `at`.
     /// C: dig.c:digactualhole()
-    pub(crate) fn make_dug_hole(&mut self, digger: Digger, at: Coord, kind: i32) {
+    fn make_dug_hole(&mut self, digger: Digger, at: Coord, kind: i32) {
         let Coord { x, y } = at;
         let by_hero = digger == Digger::Hero;
         let at_hero = self.hero_at(x, y);
@@ -1825,7 +1825,7 @@ impl Game {
     /// the hero; `filled` says if one has filled already. Whether it damages a
     /// shop.
     /// C: apply.c:do_break_wand(), for WAN_DIGGING
-    pub(crate) fn broken_wand_digs(
+    pub(super) fn broken_wand_digs(
         &mut self,
         wand: ObjectId,
         at: Coord,
@@ -1906,7 +1906,7 @@ impl Game {
 
     /// The hero in a pit zaps digging at `at`, next to them.
     /// C: dig.c:zap_dig()
-    pub(crate) fn zap_digs_from_pit(&mut self, at: Coord) {
+    pub(super) fn zap_digs_from_pit(&mut self, at: Coord) {
         let Coord { x, y } = at;
         let hero = self.hero.position;
         let with_hero = self.trap_at(hero).expect("the hero is in a pit");
@@ -1946,7 +1946,7 @@ impl Game {
 
     /// Whether the zap digs another pit at `at` next to the one the hero is in.
     /// C: dig.c:zap_dig()
-    pub(crate) fn zap_would_join_pits(&self, at: Coord) -> bool {
+    pub(super) fn zap_would_join_pits(&self, at: Coord) -> bool {
         !self.pits_are_joined(self.trap_at(at), self.trap_at(self.hero.position))
     }
 
@@ -2012,7 +2012,7 @@ impl Game {
 
     /// Takes floor trap `trap` away, and whoever is in it out.
     /// C: trap.c:delfloortrap()
-    pub fn remove_floor_trap(&mut self, trap: usize) -> bool {
+    pub(super) fn remove_floor_trap(&mut self, trap: usize) -> bool {
         let t = &self.level.traps[trap];
         let (kind, at) = (i32::from(t.kind), t.position);
         if !matches!(
@@ -2046,7 +2046,7 @@ impl Game {
 
     /// Buries what lies at (`x`, `y`).
     /// C: dig.c:bury_objs()
-    pub fn bury_objects(&mut self, x: i16, y: i16) {
+    pub(crate) fn bury_objects(&mut self, x: i16, y: i16) {
         let owner = self
             .shopkeeper_of(self.shop_room_at(x, y))
             .filter(|_| self.is_costly_spot(x, y));
@@ -2083,7 +2083,7 @@ impl Game {
 
     /// Monster `monster` digs through where it is: whether it died.
     /// C: dig.c:mdig_tunnel()
-    pub fn monster_digs_tunnel(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_digs_tunnel(&mut self, monster: MonsterId) -> bool {
         let pile = self.rng.roll(12);
         let m = self.monsters.get(monster);
         let at = Coord { x: m.x, y: m.y };
@@ -2180,7 +2180,7 @@ impl Game {
 
     /// The hero feels air moving where something was opened.
     /// C: dig.c:draft_message()
-    pub(crate) fn feel_draft(&mut self, unexpected: bool) {
+    pub(super) fn feel_draft(&mut self, unexpected: bool) {
         if !self.hallucination() {
             self.you_feel(if unexpected {
                 "an unexpected draft."

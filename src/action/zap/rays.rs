@@ -407,7 +407,7 @@ impl Game {
     /// Whether something of the hero's reflects an attack; says so between
     /// `before` and `after`.
     /// C: muse.c:ureflects()
-    pub fn hero_reflects(&mut self, before: &str, after: &str) -> bool {
+    pub(crate) fn hero_reflects(&mut self, before: &str, after: &str) -> bool {
         // Check from outermost to innermost objects.
         let from = self.hero.properties[REFLECTING].extrinsic;
         let (what, kind) = if from & W_ARMS != 0 {
@@ -437,7 +437,7 @@ impl Game {
     /// for it.
     /// C: zap.c:zap_over_floor()
     /// C: zap.c:zaptype()
-    pub fn zap_over_floor(
+    pub(crate) fn zap_over_floor(
         &mut self,
         x: i16,
         y: i16,

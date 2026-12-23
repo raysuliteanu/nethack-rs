@@ -39,20 +39,20 @@ pub(crate) const D_TRAPPED: u8 = 16;
 /// The lock that the hero is picking or forcing.
 /// C: struct xlock_s
 #[derive(Clone, Copy, Debug, Default)]
-pub struct LockWork {
-    pub door: Option<Coord>,
+pub(crate) struct LockWork {
+    pub(crate) door: Option<Coord>,
     /// C: box
-    pub container: Option<ObjectId>,
+    pub(crate) container: Option<ObjectId>,
     /// The type of tool; when forcing, 1 for a blade and 0 for something
     /// blunt.
     /// C: picktyp
-    pub tool: i16,
-    pub chance: i32,
+    pub(crate) tool: i16,
+    pub(crate) chance: i32,
     /// C: usedtime
-    pub used_time: i32,
+    pub(crate) used_time: i32,
     /// The tool finds traps.
     /// C: magic_key
-    pub finds_traps: bool,
+    pub(crate) finds_traps: bool,
 }
 
 impl Game {
@@ -64,7 +64,7 @@ impl Game {
 
     /// Whether the hero is picking the lock of the door at (`x`, `y`).
     /// C: lock.c:picking_at()
-    pub fn is_picking_lock_at(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_picking_lock_at(&self, x: i16, y: i16) -> bool {
         self.loop_state
             .occupation
             .as_ref()
@@ -105,7 +105,7 @@ impl Game {
 
     /// The hero goes on with a lock, as an occupation: 1 if it is not done.
     /// C: lock.c:picklock()
-    pub fn pick_at_lock(&mut self) -> i32 {
+    pub(crate) fn pick_at_lock(&mut self) -> i32 {
         let work = self.loop_state.lock_work;
         let hero = self.hero.position;
         let ahead = Coord {
@@ -236,7 +236,7 @@ impl Game {
 
     /// The hero has broken the lock of `container`, and perhaps all of it.
     /// C: lock.c:breakchestlock()
-    pub fn break_container_lock(&mut self, container: ObjectId, destroy: bool) {
+    pub(super) fn break_container_lock(&mut self, container: ObjectId, destroy: bool) {
         if !destroy {
             // Bill for the box but not for its contents.
             let contents = self.objects.get_mut(container).contents.take();
@@ -298,7 +298,7 @@ impl Game {
 
     /// The hero goes on forcing a lock, as an occupation: 1 if it is not done.
     /// C: lock.c:forcelock()
-    pub fn force_at_lock(&mut self) -> i32 {
+    pub(crate) fn force_at_lock(&mut self) -> i32 {
         let work = self.loop_state.lock_work;
         let hero = self.hero.position;
         let Some(container) = work.container.filter(|&c| {
@@ -362,14 +362,14 @@ impl Game {
 
     /// The hero gives up on any lock.
     /// C: lock.c:reset_pick()
-    pub fn reset_lock_work(&mut self) {
+    pub(crate) fn reset_lock_work(&mut self) {
         self.loop_state.lock_work = LockWork::default();
     }
 
     /// The hero gives up on a lock because `container` goes away, or for
     /// `None` because they leave the level, without the container.
     /// C: lock.c:maybe_reset_pick()
-    pub fn abandon_lock_of(&mut self, container: Option<ObjectId>) {
+    pub(crate) fn abandon_lock_of(&mut self, container: Option<ObjectId>) {
         let work = self.loop_state.lock_work.container;
         let gone = match (container, work) {
             (Some(_), _) => container == work,
@@ -384,7 +384,7 @@ impl Game {
     /// What the hero would use on a lock: a key, a lock pick or, if `opening`,
     /// a credit card.
     /// C: lock.c:autokey()
-    pub fn lock_tool(&self, opening: bool) -> Option<ObjectId> {
+    pub(crate) fn lock_tool(&self, opening: bool) -> Option<ObjectId> {
         // Mundane item or own role's quest artifact, and others' artifacts.
         let mut own: [Option<ObjectId>; 3] = [None; 3];
         let mut others: [Option<ObjectId>; 3] = [None; 3];
@@ -449,7 +449,7 @@ impl Game {
     /// door at `at`, or asks which. True if that took time or told them
     /// something.
     /// C: lock.c:pick_lock()
-    pub fn pick_lock(
+    pub(crate) fn pick_lock(
         &mut self,
         tool: Option<ObjectId>,
         at: Option<Coord>,
@@ -833,7 +833,7 @@ impl Game {
 
     /// Tries to force a chest with the wielded weapon.
     /// C: lock.c:doforce()
-    pub fn force_command(&mut self) -> i32 {
+    pub(crate) fn force_command(&mut self) -> i32 {
         if self.hero.swallowed {
             self.you_cant("force anything from inside here.");
             return ECMD_OK;
@@ -924,14 +924,14 @@ impl Game {
 
     /// Whether monster `monster` poses as a door.
     /// C macro: monst.h:is_door_mappear()
-    pub(crate) fn is_posing_as_door(&self, monster: MonsterId) -> bool {
+    fn is_posing_as_door(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         m.appearance_kind() == APPEARANCE_FURNITURE && [S_hcdoor, S_vcdoor].contains(&m.appearance)
     }
 
     /// Whether the hero bumps into a mimic that poses as a door.
     /// C: lock.c:stumble_on_door_mimic()
-    pub(crate) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
+    pub(super) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
         if let Some(monster) = self.monster_at_position(x, y)
             && self.is_posing_as_door(monster)
             && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
@@ -954,13 +954,13 @@ impl Game {
     }
 
     /// C: lock.c:doopen()
-    pub fn open_command(&mut self) -> i32 {
+    pub(crate) fn open_command(&mut self) -> i32 {
         self.open_at(None)
     }
 
     /// Tries to open the door at (`x`, `y`), as walking into it with the
     /// `autoopen` option does.
-    pub fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
+    pub(crate) fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
         self.open_at(Some(Coord { x, y }))
     }
 
@@ -1113,7 +1113,7 @@ impl Game {
     /// Whether something stands or lies in the doorway at (`x`, `y`), which is
     /// said unless `quietly`.
     /// C: lock.c:obstructed()
-    pub(crate) fn doorway_is_obstructed(&mut self, x: i16, y: i16, quietly: bool) -> bool {
+    pub(super) fn doorway_is_obstructed(&mut self, x: i16, y: i16, quietly: bool) -> bool {
         let monster = self.monster_at_position(x, y);
         let disguise = monster.map(|m| self.monsters.get(m).appearance_kind());
         if let Some(monster) = monster
@@ -1146,7 +1146,7 @@ impl Game {
 
     /// Tries to close a door.
     /// C: lock.c:doclose()
-    pub fn close_command(&mut self) -> i32 {
+    pub(crate) fn close_command(&mut self) -> i32 {
         let mut result = ECMD_OK;
         if self.hero_has_no_hands() {
             self.you_cant("close anything -- you have no hands!");
@@ -1232,7 +1232,7 @@ impl Game {
 
     /// A word for a potion's bottle.
     /// C: potion.c:bottlename()
-    pub fn bottle_name(&mut self) -> &'static str {
+    pub(super) fn bottle_name(&mut self) -> &'static str {
         const BOTTLES: [&str; 7] = [
             "bottle", "phial", "flagon", "carafe", "flask", "jar", "vial",
         ];
@@ -1308,7 +1308,12 @@ impl Game {
     /// The trap on `container` goes off, touched with the hero's `body_part`,
     /// by accident or when `disarming` it: whether the container is gone.
     /// C: trap.c:chest_trap()
-    pub fn chest_trap(&mut self, container: ObjectId, body_part: usize, disarming: bool) -> bool {
+    pub(super) fn chest_trap(
+        &mut self,
+        container: ObjectId,
+        body_part: usize,
+        disarming: bool,
+    ) -> bool {
         if let Some((x, y)) = self.object_location(container) {
             let o = self.objects.get_mut(container);
             (o.x, o.y) = (x, y);

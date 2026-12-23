@@ -30,7 +30,7 @@ mod weapon_tools;
 const D_ISOPEN: u8 = 2;
 
 /// C: c_obj_colors[]
-pub(crate) const OBJ_COLORS: [&str; 16] = [
+pub(super) const OBJ_COLORS: [&str; 16] = [
     "black",
     "red",
     "green",
@@ -57,17 +57,17 @@ const CANT_REACH: &str = "can't reach that spot from here.";
 /// A trap the hero is setting.
 /// C: struct trapinfo
 #[derive(Clone, Copy, Debug, Default)]
-pub struct TrapSetting {
+pub(crate) struct TrapSetting {
     /// The hero, reaching from a steed, sets it off.
     /// C: force_bungle
-    pub bungled: bool,
+    pub(crate) bungled: bool,
     /// C: tobj
-    pub object: Option<ObjectId>,
+    pub(crate) object: Option<ObjectId>,
     /// C: tx
-    pub x: i16,
+    pub(crate) x: i16,
     /// C: ty
-    pub y: i16,
-    pub time_needed: i32,
+    pub(crate) y: i16,
+    pub(crate) time_needed: i32,
 }
 
 /// Whether `object_type` is a gray stone.
@@ -197,7 +197,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// Whether the hero carries too much to do something.
     /// C: hack.c:check_capacity()
-    pub fn check_capacity(&mut self, msg: Option<&str>) -> bool {
+    pub(crate) fn check_capacity(&mut self, msg: Option<&str>) -> bool {
         if self.near_capacity() < crate::hero::movement::EXT_ENCUMBER {
             return false;
         }
@@ -212,7 +212,7 @@ impl Game {
     /// C: apply.c:doapply()
     /// C: do_wear.c:cursed()
     /// C macro: obj.h:is_pole()
-    pub fn apply_command(&mut self) -> i32 {
+    pub(crate) fn apply_command(&mut self) -> i32 {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
             return ECMD_OK;
@@ -388,7 +388,7 @@ impl Game {
 
     /// Uses a charge of `object`, for a fee if it is a shop's.
     /// C: invent.c:consume_obj_charge()
-    pub fn consume_object_charge(&mut self, object: ObjectId) {
+    pub(crate) fn consume_object_charge(&mut self, object: ObjectId) {
         self.charge_for_use(object, false);
         let o = self.objects.get_mut(object);
         o.special -= 1;

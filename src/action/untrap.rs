@@ -55,7 +55,7 @@ impl Game {
     /// Whether the hero carries the Master Key of Thievery in a state that
     /// disarms traps.
     /// C: artifact.c:has_magic_key(), for the hero
-    pub(crate) fn hero_has_magic_key(&self) -> bool {
+    pub(super) fn hero_has_magic_key(&self) -> bool {
         self.objects
             .object_chain(self.inventory)
             .into_iter()
@@ -72,7 +72,7 @@ impl Game {
 
     /// The `#untrap` command.
     /// C: trap.c:dountrap()
-    pub fn untrap_command(&mut self) -> i32 {
+    pub(crate) fn untrap_command(&mut self) -> i32 {
         if self.could_untrap(true, false) && self.untrap(false) {
             ECMD_TIME
         } else {
@@ -83,7 +83,7 @@ impl Game {
     /// Whether the hero is in a state to disarm traps; `verbose` says why
     /// not.
     /// C: trap.c:could_untrap()
-    pub(crate) fn could_untrap(&mut self, verbose: bool, check_floor: bool) -> bool {
+    pub(super) fn could_untrap(&mut self, verbose: bool, check_floor: bool) -> bool {
         let t = self.creature_type(Creature::Hero);
         let why = if self.near_capacity() >= HVY_ENCUMBER {
             "You're too strained to do that.".to_owned()
@@ -619,7 +619,7 @@ impl Game {
 
     /// The hero looks for a trap in `container`.
     /// C: trap.c:untrap_box()
-    pub(crate) fn untrap_box(&mut self, container: ObjectId, sure: bool, confused: bool) {
+    pub(super) fn untrap_box(&mut self, container: ObjectId, sure: bool, confused: bool) {
         let o = self.objects.get(container);
         let (trapped, known, described) = (o.trapped, o.trap_known, o.description_known);
         let odds = MAX_EXPERIENCE_LEVEL + 1 - self.hero.experience_level;
@@ -863,7 +863,7 @@ impl Game {
 
     /// The hero looks for a trap on the door at `at`: whether it took time.
     /// C: trap.c:untrap()
-    pub(crate) fn untrap_door(&mut self, at: Coord, sure: bool, confused: bool) -> bool {
+    pub(super) fn untrap_door(&mut self, at: Coord, sure: bool, confused: bool) -> bool {
         let Coord { x, y } = at;
         let flags = self.door_flags_at(x, y);
         match flags {

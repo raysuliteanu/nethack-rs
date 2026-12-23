@@ -27,17 +27,17 @@ use crate::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.
 /// C: F_LOOTED
-pub(crate) const LOOTED: u8 = 1;
+const LOOTED: u8 = 1;
 /// In a fountain's flags: the watch has warned the hero.
 /// C: F_WARNED
-pub(crate) const WARNED: u8 = 2;
+pub(super) const WARNED: u8 = 2;
 /// In a sink's flags: its ring has been found.
 /// C: S_LRING
-pub(crate) const SINK_RING_FOUND: u8 = 4;
+const SINK_RING_FOUND: u8 = 4;
 
 /// What the hero dips into a fountain or sink.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Dipped {
+pub(super) enum Dipped {
     /// C: &hands_obj
     Hands,
     Object(ObjectId),
@@ -47,7 +47,7 @@ impl Game {
     /// The fountain at (`x`, `y`) may dry up, through the doing of the hero
     /// or of a monster.
     /// C: fountain.c:dryup()
-    pub fn dry_up_fountain(&mut self, x: i16, y: i16, by_hero: bool) {
+    pub(crate) fn dry_up_fountain(&mut self, x: i16, y: i16, by_hero: bool) {
         let at = Coord { x, y };
         if self.terrain_at(x, y) != Terrain::Fountain {
             return;
@@ -134,7 +134,7 @@ impl Game {
 
     /// The hero floats too high above the `what` to reach it.
     /// C: fountain.c:floating_above()
-    pub(crate) fn report_floating_above(&mut self, what: &str) {
+    pub(super) fn report_floating_above(&mut self, what: &str) {
         let hero = self.hero.position;
         if self.hero.trap_turns != 0
             && matches!(
@@ -243,7 +243,7 @@ impl Game {
     /// Water gushes forth along the level from the fountain where the hero is,
     /// who is `drinking` from it or not.
     /// C: fountain.c:dogushforth()
-    pub(crate) fn fountain_gushes(&mut self, drinking: bool) {
+    pub(super) fn fountain_gushes(&mut self, drinking: bool) {
         let hero = self.hero.position;
         let mut pools = 0;
         self.do_clear_area(hero.x, hero.y, 7, false, |game, x, y| {
@@ -314,7 +314,7 @@ impl Game {
 
     /// The hero drinks from the fountain where they are.
     /// C: fountain.c:drinkfountain()
-    pub(crate) fn drink_from_fountain(&mut self) {
+    pub(super) fn drink_from_fountain(&mut self) {
         // What happens when you drink from a fountain?
         let hero = self.hero.position;
         let magic = self.level.cell(hero).expect("on the map").horizontal;
@@ -467,7 +467,7 @@ impl Game {
 
     /// The hero dips `what` into the fountain where they are.
     /// C: fountain.c:dipfountain()
-    pub(crate) fn dip_into_fountain(&mut self, what: Dipped) {
+    pub(super) fn dip_into_fountain(&mut self, what: Dipped) {
         if self.levitation() {
             self.report_floating_above("fountain");
             return;
@@ -658,7 +658,7 @@ impl Game {
 
     /// The hero washes their hands, or gloves, in water.
     /// C: fountain.c:wash_hands()
-    pub(crate) fn wash_hands(&mut self) -> ErosionOutcome {
+    pub(super) fn wash_hands(&mut self) -> ErosionOutcome {
         let hands = plural(self.body_part(HAND));
         let was_slippery = self.glib();
         let gloved = if self.worn.gloves.is_some() {
@@ -687,7 +687,7 @@ impl Game {
 
     /// The sink at (`x`, `y`) breaks and becomes a fountain.
     /// C: fountain.c:breaksink()
-    pub(crate) fn break_sink(&mut self, x: i16, y: i16) {
+    pub(super) fn break_sink(&mut self, x: i16, y: i16) {
         if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
             self.print_message_the("pipes break!  Water spurts out!");
         }
@@ -700,7 +700,7 @@ impl Game {
 
     /// The hero drinks from the sink where they are.
     /// C: fountain.c:drinksink()
-    pub(crate) fn drink_from_sink(&mut self) {
+    pub(super) fn drink_from_sink(&mut self) {
         if self.levitation() {
             self.report_floating_above("sink");
             return;
@@ -844,7 +844,7 @@ impl Game {
 
     /// The hero dips `what` into the sink where they are.
     /// C: fountain.c:dipsink()
-    pub(crate) fn dip_into_sink(&mut self, what: Dipped) {
+    pub(super) fn dip_into_sink(&mut self, what: Dipped) {
         let hero = self.hero.position;
         let ring_there = self.furniture_flags() & SINK_RING_FOUND == 0;
         let object = match what {
@@ -925,7 +925,7 @@ impl Game {
 
     /// The sink at (`x`, `y`) backs up, or has been kicked hard enough to.
     /// C: fountain.c:sink_backs_up()
-    pub(crate) fn sink_backs_up(&mut self, x: i16, y: i16) {
+    pub(super) fn sink_backs_up(&mut self, x: i16, y: i16) {
         let what = if !self.blind() {
             "Muddy waste pops up from the drain".to_owned()
         } else if !self.deaf() {
@@ -953,7 +953,7 @@ impl Game {
 
     /// Magic turns the sink where the hero is into something else.
     /// C: do.c:polymorph_sink()
-    pub(crate) fn polymorph_sink(&mut self) {
+    fn polymorph_sink(&mut self) {
         let Coord { x, y } = self.hero.position;
         if self.terrain_at(x, y) != Terrain::Sink {
             return;
@@ -1046,7 +1046,7 @@ impl Game {
 
     /// The hero drops ring `ring` down the sink where they are.
     /// C: do.c:dosinkring()
-    pub(crate) fn drop_ring_down_sink(&mut self, ring: ObjectId) {
+    pub(super) fn drop_ring_down_sink(&mut self, ring: ObjectId) {
         let name = self.full_object_name(ring);
         self.you(&format!("drop {name} down the drain."));
         // Block free identification via interrupt.

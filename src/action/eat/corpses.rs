@@ -47,7 +47,7 @@ impl Game {
     }
 
     /// Logs the first animal product the hero eats, `food`.
-    pub(crate) fn log_animal_product(&mut self, food: ObjectId) {
+    pub(in crate::action) fn log_animal_product(&mut self, food: ObjectId) {
         let what = self.food_name(food, false);
         let what = crate::object::names::grammar::an(&what);
         let text = format!("consumed animal products for the first time, by eating {what}");
@@ -55,7 +55,7 @@ impl Game {
     }
 
     /// Logs the first time the hero tastes `meat`, in `food`.
-    pub(crate) fn log_meat(&mut self, food: ObjectId, meat: &str) {
+    pub(in crate::action) fn log_meat(&mut self, food: ObjectId, meat: &str) {
         let what = self.food_name(food, false);
         let what = crate::object::names::grammar::an(&what);
         let text = format!("tasted {meat} for the first time, by eating {what}");
@@ -63,7 +63,7 @@ impl Game {
     }
 
     /// C: eat.c:violated_vegetarian()
-    pub(crate) fn violated_vegetarian(&mut self) {
+    pub(in crate::action) fn violated_vegetarian(&mut self) {
         self.hero.conduct.unvegetarian += 1;
         if self.role.species == PM_MONK {
             self.you_feel("guilty.");
@@ -173,7 +173,7 @@ impl Game {
 
     /// Stops the hero turning to stone.
     /// C: eat.c:fix_petrification()
-    pub fn fix_petrification(&mut self) {
+    pub(in crate::action) fn fix_petrification(&mut self) {
         let msg = if self.hallucination() {
             let fine = if self.current_attribute(A_CHA) > 15 {
                 "fine "
@@ -549,7 +549,7 @@ impl Game {
 
     /// The age of corpse `object`, which ice slows.
     /// C: mkobj.c:peek_at_iced_corpse_age()
-    pub fn peek_at_iced_corpse_age(&self, object: ObjectId) -> i64 {
+    pub(crate) fn peek_at_iced_corpse_age(&self, object: ObjectId) -> i64 {
         const ROT_ICE_ADJUSTMENT: i64 = 2;
         let o = self.objects.get(object);
         let mut age = o.age;

@@ -705,7 +705,7 @@ impl Game {
 
     /// The hero plays `instrument`.
     /// C: music.c:do_play_instrument()
-    pub fn play_instrument(&mut self, instrument: ObjectId) -> i32 {
+    pub(super) fn play_instrument(&mut self, instrument: ObjectId) -> i32 {
         let kind = self.objects.get(instrument).kind;
         let drum = matches!(kind, LEATHER_DRUM | DRUM_OF_EARTHQUAKE);
         let harp = matches!(kind, WOODEN_HARP | MAGIC_HARP);

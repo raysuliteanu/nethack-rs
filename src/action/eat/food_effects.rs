@@ -270,7 +270,7 @@ impl Game {
 
     /// Reads the fortune in a cookie: true or false as `truth` says.
     /// C: rumors.c:outrumor()
-    pub(crate) fn read_fortune_cookie(&mut self, truth: i32) {
+    pub(in crate::action) fn read_fortune_cookie(&mut self, truth: i32) {
         const FORTUNE: &str = "This cookie has a scrap of paper inside.";
         if self.hero.hunger_state == FAINTED {
             return;
@@ -290,7 +290,7 @@ impl Game {
 
     /// The hero falls asleep for `-how_long` turns.
     /// C: timeout.c:fall_asleep()
-    pub fn fall_asleep(&mut self, how_long: i32, wake_message: bool) {
+    pub(crate) fn fall_asleep(&mut self, how_long: i32, wake_message: bool) {
         self.stop_occupation();
         self.set_multi_turn(how_long);
         self.loop_state.multi_reason = Some("sleeping".to_owned());
@@ -307,7 +307,7 @@ impl Game {
 
     /// Heals the hero's wounded legs.
     /// C: do.c:heal_legs()
-    pub fn heal_legs(&mut self, how: i32) {
+    pub(crate) fn heal_legs(&mut self, how: i32) {
         let legs = self.hero.properties[WOUNDED_LEGS];
         if legs.intrinsic == 0 && legs.extrinsic == 0 {
             return;
@@ -336,7 +336,7 @@ impl Game {
 
     /// Sets the hero's most hit points.
     /// C: attrib.c:setuhpmax()
-    pub fn set_max_hit_points(&mut self, new_max: i32) {
+    pub(crate) fn set_max_hit_points(&mut self, new_max: i32) {
         if !self.hero_polymorphed() {
             self.set_own_max_hit_points(new_max);
             return;
@@ -374,7 +374,7 @@ impl Game {
 
     /// Sets the most hit points of the hero's own form, even when polymorphed.
     /// C: attrib.c:setuhpmax()
-    pub fn set_own_max_hit_points(&mut self, new_max: i32) {
+    pub(crate) fn set_own_max_hit_points(&mut self, new_max: i32) {
         if new_max != self.hero.max_hit_points {
             self.hero.max_hit_points = new_max;
             self.hero.peak_hit_points = self.hero.peak_hit_points.max(new_max);
@@ -389,7 +389,12 @@ impl Game {
     /// The hero gains `increase` strength (a random amount if 0), or loses it
     /// to cursed `object`.
     /// C: attrib.c:gainstr()
-    pub fn gain_strength(&mut self, object: Option<ObjectId>, increase: i32, give_message: bool) {
+    pub(super) fn gain_strength(
+        &mut self,
+        object: Option<ObjectId>,
+        increase: i32,
+        give_message: bool,
+    ) {
         let str = i32::from(self.hero.attributes.values[A_STR]);
         let mut count = increase;
         if count == 0 {
@@ -415,7 +420,7 @@ impl Game {
     /// The hero loses `count` strength to `killer`, and hit points if there
     /// is not that much to lose.
     /// C: attrib.c:losestr()
-    pub fn lose_strength<'a>(
+    pub(crate) fn lose_strength<'a>(
         &mut self,
         count: i32,
         killer: impl Into<crate::end_of_game::Killer<'a>>,
@@ -450,7 +455,7 @@ impl Game {
     }
 
     /// C: attrib.c:poison_strdmg()
-    pub fn poison_strength_damage<'a>(
+    pub(crate) fn poison_strength_damage<'a>(
         &mut self,
         strength_loss: i32,
         damage: i32,
@@ -463,7 +468,7 @@ impl Game {
 
     /// Something the hero opened, `item`, explodes.
     /// C: trap.c:b_trapped()
-    pub fn body_part_trapped(&mut self, item: &str, body_part: bool) {
+    pub(in crate::action) fn body_part_trapped(&mut self, item: &str, body_part: bool) {
         let level = self.level_difficulty();
         let damage = self
             .rng
@@ -483,7 +488,7 @@ impl Game {
 
     /// Damage `damage`, or half of it for a hero who resists.
     /// C macro: hack.h:Maybe_Half_Phys()
-    pub fn maybe_half_physical_damage(&self, damage: i32) -> i32 {
+    pub(crate) fn maybe_half_physical_damage(&self, damage: i32) -> i32 {
         if self.has_property(HALF_PHDAM) {
             (damage + 1) / 2
         } else {

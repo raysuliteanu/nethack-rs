@@ -29,7 +29,7 @@ impl Game {
     /// The hero's nutrition drops: each turn, more with regeneration,
     /// hunger, conflict, a heavy load, rings and amulets.
     /// C: eat.c:gethungry()
-    pub fn get_hungry(&mut self) {
+    pub(crate) fn get_hungry(&mut self) {
         if self.hero.invulnerable || self.instance_flags.debug_hunger {
             return;
         }
@@ -126,7 +126,7 @@ impl Game {
     /// Updates the hunger state from the nutrition, with its messages;
     /// `increase` is true when getting hungrier.
     /// C: eat.c:newuhs()
-    pub fn update_hunger_state(&mut self, increase: bool) {
+    pub(crate) fn update_hunger_state(&mut self, increase: bool) {
         let h = self.hero.nutrition;
         let new_hunger_state = if h > 1000 {
             SATIATED
@@ -267,7 +267,7 @@ impl Game {
 
     /// Marks an interrupted meal to be reset.
     /// C: eat.c:reset_eat()
-    pub fn reset_eat(&mut self) {
+    pub(crate) fn reset_eat(&mut self) {
         let v = &mut self.action_context.meal;
         if v.eating && !v.do_reset {
             v.do_reset = true;
@@ -277,7 +277,7 @@ impl Game {
     /// Finishes a meal that was all but eaten when it is interrupted;
     /// true if it did.
     /// C: eat.c:maybe_finished_meal()
-    pub fn maybe_finished_meal(&mut self, stopping: bool) -> bool {
+    pub(crate) fn maybe_finished_meal(&mut self, stopping: bool) -> bool {
         let v = &self.action_context.meal;
         if !self.eating_now() || v.used_time < v.required_time {
             return false;
@@ -292,9 +292,9 @@ impl Game {
 
 /// Kinds of sickness.
 /// C: SICK_VOMITABLE, SICK_ALL
-pub const SICK_VOMITABLE: u32 = 1;
-pub const SICK_NONVOMITABLE: u32 = 2;
-pub const SICK_ALL: u32 = 3;
+pub(crate) const SICK_VOMITABLE: u32 = 1;
+pub(crate) const SICK_NONVOMITABLE: u32 = 2;
+pub(crate) const SICK_ALL: u32 = 3;
 
 /// How suitable `object` is to eat.
 /// C: eat.c:eat_ok()
@@ -387,7 +387,7 @@ impl Game {
 
     /// Forgets a meal of `object`, which is going away.
     /// C: eat.c:food_disappears()
-    pub fn food_disappears(&mut self, object: ObjectId) {
+    pub(crate) fn food_disappears(&mut self, object: ObjectId) {
         if self.action_context.meal.piece == Some(object) {
             self.clear_victual();
         }
@@ -398,7 +398,7 @@ impl Game {
 
     /// The nutrition of `object`.
     /// C: eat.c:obj_nutrition()
-    pub fn object_nutrition(&self, object: ObjectId) -> u32 {
+    pub(crate) fn object_nutrition(&self, object: ObjectId) -> u32 {
         let o = self.objects.get(object);
         if o.kind == CORPSE {
             u32::from(self.monster_types[o.corpse_species as usize].corpse_nutrition)
@@ -411,7 +411,7 @@ impl Game {
 
     /// The part of `base` that is left of partly eaten `object`.
     /// C: eat.c:eaten_stat()
-    pub fn eaten_portion(&self, base: i32, object: ObjectId) -> i32 {
+    pub(crate) fn eaten_portion(&self, base: i32, object: ObjectId) -> i32 {
         let full = i64::from(self.object_nutrition(object));
         let uneaten = i64::from(self.objects.get(object).nutrition_left).min(full);
         let left = if full == 0 {
@@ -424,7 +424,7 @@ impl Game {
 
     /// The name of `food`, with "the" if `with_the`.
     /// C: eat.c:food_xname()
-    pub(crate) fn food_name(&mut self, food: ObjectId, with_the: bool) -> String {
+    pub(super) fn food_name(&mut self, food: ObjectId, with_the: bool) -> String {
         let o = self.objects.get(food);
         let mut with_the = with_the;
         let name = if o.kind == CORPSE {
@@ -456,7 +456,7 @@ impl Game {
 
     /// The hero, satiated, chokes on `food`.
     /// C: eat.c:choke()
-    pub(crate) fn choke(&mut self, food: Option<ObjectId>) {
+    pub(super) fn choke(&mut self, food: Option<ObjectId>) {
         let strangler = food.is_some_and(|f| self.objects.get(f).kind == AMULET_OF_STRANGULATION);
         if self.hero.hunger_state != SATIATED {
             if !strangler {
@@ -589,7 +589,7 @@ impl Game {
 
     /// Whether `object` is on the floor with the hero.
     /// C: invent.c:obj_here()
-    pub fn object_here(&self, object: ObjectId) -> bool {
+    pub(crate) fn object_here(&self, object: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.objects
             .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
@@ -598,7 +598,7 @@ impl Game {
 
     /// Goes on eating, as an occupation: 1 if there is more.
     /// C: eat.c:eatfood()
-    pub fn eat_food(&mut self) -> i32 {
+    pub(crate) fn eat_food(&mut self) -> i32 {
         let food = self
             .action_context
             .meal
@@ -670,7 +670,7 @@ impl Game {
 
     /// The hero might hear again, on waking up.
     /// C: eat.c:Hear_again()
-    pub fn hear_again(&mut self) {
+    pub(crate) fn hear_again(&mut self) {
         if self.rng.below(2) == 0 {
             self.make_deaf(0, false);
             self.display_state.update_status = true;
@@ -679,7 +679,7 @@ impl Game {
 
     /// The first bite of rotten food `object`: whether the hero passes out.
     /// C: eat.c:rottenfood()
-    pub(crate) fn rotten_food(&mut self, object: ObjectId) -> bool {
+    pub(super) fn rotten_food(&mut self, object: ObjectId) -> bool {
         let how = if self.is_rottable(object) {
             "Rotten"
         } else {
@@ -731,7 +731,7 @@ impl Game {
     }
 
     /// C: eat.c:foodword()
-    pub(crate) fn food_word(&mut self, object: ObjectId) -> &'static str {
+    pub(super) fn food_word(&mut self, object: ObjectId) -> &'static str {
         const FOODWORDS: [&str; 22] = [
             "meal",
             "liquid",
@@ -908,7 +908,7 @@ impl Game {
 
     /// The `e` command.
     /// C: eat.c:doeat()
-    pub fn eat_command(&mut self) -> i32 {
+    pub(crate) fn eat_command(&mut self) -> i32 {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.print_message("If you can't breathe air, how can you consume solids?");
             return ECMD_OK;
@@ -1137,7 +1137,7 @@ impl Game {
 
     /// The hero gets hungrier by `count`.
     /// C: eat.c:morehungry()
-    pub fn more_hungry(&mut self, count: i32) {
+    pub(crate) fn more_hungry(&mut self, count: i32) {
         self.hero.nutrition -= count;
         self.update_hunger_state(true);
     }
@@ -1153,7 +1153,7 @@ impl Game {
 
     /// The hero gets `count` nutrition, and might choke.
     /// C: eat.c:lesshungry()
-    pub fn less_hungry(&mut self, count: i32) {
+    pub(super) fn less_hungry(&mut self, count: i32) {
         let is_eating = self.eating_now() || self.loop_state.force_save_hunger_state;
         self.hero.nutrition += count;
         if self.hero.nutrition >= 2000 {
@@ -1195,7 +1195,7 @@ impl Game {
 
     /// The hero comes round from a faint.
     /// C: eat.c:unfaint()
-    pub fn unfaint(&mut self) {
+    pub(crate) fn unfaint(&mut self) {
         self.hear_again();
         if self.hero.hunger_state > FAINTING {
             self.hero.hunger_state = FAINTING;
@@ -1282,7 +1282,7 @@ impl Game {
     /// What to `verb` ("eat", "tin" or "sacrifice"), from the floor or the
     /// inventory.
     /// C: eat.c:floorfood()
-    pub fn floor_food(&mut self, verb: &str) -> Option<ObjectId> {
+    pub(crate) fn floor_food(&mut self, verb: &str) -> Option<ObjectId> {
         let tin = verb == "tin";
         let offering = verb == "sacrifice";
         let feeding = !tin && !offering;
@@ -1373,7 +1373,7 @@ impl Game {
 
     /// The hero vomits.
     /// C: eat.c:vomit()
-    pub fn vomit(&mut self) {
+    pub(crate) fn vomit(&mut self) {
         let mut vomited = false;
         if self.monster_types[self.hero.current_species as usize].cant_vomit() {
             self.your("jaw gapes convulsively.");
@@ -1420,7 +1420,7 @@ impl Game {
     /// Reduces how much of `object` is left, by `-amount` or by dividing by
     /// 2 to the `amount`.
     /// C: eat.c:consume_oeaten()
-    pub fn consume_eaten_nutrition(&mut self, object: ObjectId, amount: i32) {
+    pub(crate) fn consume_eaten_nutrition(&mut self, object: ObjectId, amount: i32) {
         assert!(
             self.object_nutrition(object) != 0,
             "oeaten: attempting to set 0 nutrition food partially eaten"
@@ -1442,7 +1442,7 @@ impl Game {
 
 /// `x` / `y`, rounded.
 /// C: hack.c:rounddiv()
-pub fn round_divide(x: i64, y: i32) -> i32 {
+pub(crate) fn round_divide(x: i64, y: i32) -> i32 {
     let sign = if (x < 0) != (y < 0) { -1 } else { 1 };
     let (x, y) = (x.abs(), i64::from(y).abs());
     let mut r = x / y;

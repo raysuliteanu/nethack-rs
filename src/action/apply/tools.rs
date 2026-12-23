@@ -266,7 +266,7 @@ impl Game {
     /// Makes monsters appear from bag `bag`, perhaps by `tipping` it: how many,
     /// and how many of them the hero sees.
     /// C: makemon.c:bagotricks()
-    pub fn use_bag_of_tricks(&mut self, bag: ObjectId, tipping: bool) -> (i32, i32) {
+    pub(crate) fn use_bag_of_tricks(&mut self, bag: ObjectId, tipping: bool) -> (i32, i32) {
         let o = self.objects.get(bag);
         if o.special < 1 {
             let empty = tipping && o.contents_known;
@@ -330,7 +330,7 @@ impl Game {
     /// into a box: how many things.
     /// C: mkobj.c:hornoplenty()
     /// C: mkobj.c:fixup_oil()
-    pub fn use_horn_of_plenty(
+    pub(crate) fn use_horn_of_plenty(
         &mut self,
         horn: ObjectId,
         tipping: bool,
@@ -1166,7 +1166,7 @@ impl Game {
 
     /// The `#rub` command.
     /// C: apply.c:dorub()
-    pub fn rub_command(&mut self) -> i32 {
+    pub(crate) fn rub_command(&mut self) -> i32 {
         if self.creature_type(Creature::Hero).has_no_hands() {
             self.you("aren't able to rub anything without hands.");
             return ECMD_OK;
@@ -1230,7 +1230,7 @@ impl Game {
     /// Cures some of the hero's timed troubles with horn `object`, or causes
     /// one if it is cursed.
     /// C: apply.c:use_unicorn_horn()
-    pub fn use_unicorn_horn(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn use_unicorn_horn(&mut self, object: Option<ObjectId>) {
         if let Some(object) = object.filter(|&o| self.objects.get(o).cursed) {
             let light_count = i64::from(self.rng.range(90, 10));
             match self.rng.below(13) / 2 {
@@ -1375,7 +1375,12 @@ impl Game {
 
     /// Why figurine `object` cannot go at (`x`, `y`).
     /// C: apply.c:figurine_location_checks()
-    pub fn figurine_obstacle(&self, object: ObjectId, x: i16, y: i16) -> Option<&'static str> {
+    pub(crate) fn figurine_obstacle(
+        &self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+    ) -> Option<&'static str> {
         if self.hero.swallowed && self.carried(object) {
             return Some("don't have enough room in here.");
         }
@@ -1535,7 +1540,7 @@ impl Game {
     /// C: apply.c:set_trap()
     /// C: apply.c:reset_trapset()
     /// C: trap.c:feeltrap()
-    pub fn set_trap(&mut self) -> i32 {
+    pub(crate) fn set_trap(&mut self) -> i32 {
         let info = self.loop_state.trap_setting;
         let object = info
             .object
@@ -1695,7 +1700,7 @@ impl Game {
 
     /// The `#wipe` command.
     /// C: do.c:dowipe()
-    pub fn wipe_command(&mut self) -> i32 {
+    pub(crate) fn wipe_command(&mut self) -> i32 {
         let face = self.body_part(FACE);
         if self.hero.creamed != 0 {
             let text = format!("wiping off your {face}");
@@ -1708,7 +1713,7 @@ impl Game {
 
     /// The hero goes on wiping their face: 0 when done.
     /// C: do.c:wipeoff()
-    pub fn wipe_off(&mut self) -> i32 {
+    pub(crate) fn wipe_off(&mut self) -> i32 {
         self.hero.creamed -= self.hero.creamed.min(4);
         let n = self.intrinsic_timeout_of(BLINDED).min(4);
         self.increment_intrinsic_timeout(BLINDED, -n);

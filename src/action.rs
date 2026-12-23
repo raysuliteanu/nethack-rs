@@ -2,26 +2,26 @@
 //! drinking, reading, zapping, wearing and wielding, engraving, kicking,
 //! digging, searching and the like.
 
-pub mod apply;
-pub mod detect;
-pub mod detection;
-pub mod digging;
-pub mod eat;
-pub mod eat_non_food;
+pub(crate) mod apply;
+mod detect;
+pub(crate) mod detection;
+mod digging;
+pub(crate) mod eat;
+mod eat_non_food;
 pub mod engrave;
-pub mod fountain;
-pub mod invocation;
-pub mod kicking;
-pub mod lock;
-pub mod music;
-pub mod potion;
-pub mod read;
-pub mod stairs_and_dropping;
-pub mod thrown_potion;
-pub mod tools_on_monsters;
-pub mod untrap;
-pub mod wand_effects;
-pub mod wear;
-pub mod wield;
-pub mod write;
-pub mod zap;
+mod fountain;
+mod invocation;
+mod kicking;
+pub(crate) mod lock;
+mod music;
+mod potion;
+pub(crate) mod read;
+pub(crate) mod stairs_and_dropping;
+pub(crate) mod thrown_potion;
+mod tools_on_monsters;
+mod untrap;
+pub(crate) mod wand_effects;
+pub(crate) mod wear;
+mod wield;
+mod write;
+pub(crate) mod zap;

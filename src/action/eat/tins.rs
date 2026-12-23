@@ -255,13 +255,13 @@ impl Game {
     }
 
     /// C macro: hack.h:y_n()
-    pub fn y_n(&mut self, query: &str) -> u8 {
+    pub(crate) fn y_n(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "yn", b'n', true)
     }
 
     /// Goes on opening a tin, as an occupation: 1 if it is not open yet.
     /// C: eat.c:opentin()
-    pub fn open_tin(&mut self) -> i32 {
+    pub(crate) fn open_tin(&mut self) -> i32 {
         let tin = self.action_context.tin.tin.expect("a tin");
         if !self.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
             return 0;
@@ -369,7 +369,7 @@ impl Game {
 
     /// Opens a tin with tin opener `object`.
     /// C: eat.c:use_tin_opener()
-    pub fn use_tin_opener(&mut self, object: ObjectId) -> i32 {
+    pub(in crate::action) fn use_tin_opener(&mut self, object: ObjectId) -> i32 {
         if self.carrying(TIN).is_none() {
             self.you("have no tin to open.");
             return ECMD_OK;

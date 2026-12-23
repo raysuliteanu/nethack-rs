@@ -229,7 +229,7 @@ fn read_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 /// C: read.c:charge_ok()
-pub fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+pub(crate) fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
         return ObjectSuitability::Exclude;
     };
@@ -278,7 +278,7 @@ impl Game {
 
     /// Learns what scroll `object` is.
     /// C: read.c:learnscroll()
-    pub fn learn_scroll(&mut self, object: ObjectId) {
+    pub(crate) fn learn_scroll(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.class != SPBOOK_CLASS {
             let object_type = o.kind;
@@ -309,21 +309,21 @@ impl Game {
 
     /// What T-shirt `object` says.
     /// C: read.c:tshirt_text()
-    pub fn t_shirt_text(&mut self, object: ObjectId) -> String {
+    pub(crate) fn t_shirt_text(&mut self, object: ObjectId) -> String {
         let id = self.objects.get(object).id as usize;
         self.erode_object_text(object, SHIRT_MSGS[id % SHIRT_MSGS.len()])
     }
 
     /// What apron `object` says.
     /// C: read.c:apron_text()
-    pub fn apron_text(&mut self, object: ObjectId) -> String {
+    pub(crate) fn apron_text(&mut self, object: ObjectId) -> String {
         let id = self.objects.get(object).id as usize;
         self.erode_object_text(object, APRON_MSGS[id % APRON_MSGS.len()])
     }
 
     /// What Hawaiian shirt `object` is patterned with.
     /// C: read.c:hawaiian_motif()
-    pub fn hawaiian_motif(&self, object: ObjectId) -> &'static str {
+    pub(crate) fn hawaiian_motif(&self, object: ObjectId) -> &'static str {
         let motif = self.objects.get(object).id ^ self.birthday as u32;
         HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
     }
@@ -341,13 +341,13 @@ impl Game {
 
     /// What is on candy bar `object`'s wrapper.
     /// C: read.c:candy_wrapper_text()
-    pub fn candy_wrapper_text(&self, object: ObjectId) -> &'static str {
+    pub(crate) fn candy_wrapper_text(&self, object: ObjectId) -> &'static str {
         CANDY_WRAPPERS[self.objects.get(object).special as usize % CANDY_WRAPPERS.len()]
     }
 
     /// The `r` command.
     /// C: read.c:doread()
-    pub fn read_command(&mut self) -> i32 {
+    pub(crate) fn read_command(&mut self) -> i32 {
         self.loop_state.effect_known = false;
         if self.check_capacity(None) {
             return ECMD_OK;
@@ -664,7 +664,7 @@ impl Game {
 
     /// Recharges `object`: -1 cursed, 1 blessed.
     /// C: read.c:recharge()
-    pub fn recharge(&mut self, object: ObjectId, curse_bless: i32) {
+    pub(crate) fn recharge(&mut self, object: ObjectId, curse_bless: i32) {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
@@ -930,7 +930,7 @@ impl Game {
     /// Wand `object` explodes as it is charged by `change`, or as it is used
     /// (0).
     /// C: read.c:wand_explode()
-    pub fn wand_explode(&mut self, object: ObjectId, change: i32) {
+    pub(super) fn wand_explode(&mut self, object: ObjectId, change: i32) {
         let explosion = if change == 0 {
             "suddenly"
         } else {
@@ -984,7 +984,7 @@ impl Game {
     /// The hero forgets training in `n` skills they have advanced.
     /// C: weapon.c:drain_weapon_skill()
     /// C macro: skills.h:practice_needed_to_advance()
-    pub fn drain_weapon_skill(&mut self, n: i32) {
+    pub(crate) fn drain_weapon_skill(&mut self, n: i32) {
         let mut drained = [false; P_NUM_SKILLS as usize];
         for _ in 0..n {
             let advanced = self.hero.skills_advanced;
@@ -1026,7 +1026,7 @@ impl Game {
     /// One of the hero's pieces of armor, at random but for what covers
     /// the body.
     /// C: do_wear.c:some_armor()
-    pub fn some_armor(&mut self) -> Option<ObjectId> {
+    pub(crate) fn some_armor(&mut self) -> Option<ObjectId> {
         let w = self.worn;
         let mut found = w.cloak.or(w.body_armor).or(w.shirt);
         for slot in [w.helmet, w.gloves, w.boots, w.shield] {
@@ -1042,7 +1042,7 @@ impl Game {
     /// C: do_wear.c:disintegrate_arm()
     /// C: do_wear.c:maybe_destroy_armor()
     /// C: do_wear.c:wornarm_destroyed()
-    pub fn disintegrate_arm(&mut self, armor: Option<ObjectId>) -> bool {
+    pub(crate) fn disintegrate_arm(&mut self, armor: Option<ObjectId>) -> bool {
         let w = self.worn;
         // What resists protects what is under it.
         let mut resisted = false;
@@ -1199,7 +1199,7 @@ impl Game {
     /// C: read.c:seffect_stinking_cloud()
     /// C: read.c:seffect_food_detection()
     /// C: read.c:seffect_gold_detection()
-    pub fn scroll_effects(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         if self.object_types.types[object_type as usize].magic {
@@ -1338,7 +1338,7 @@ impl Game {
     /// Makes `count` monsters, of type `monster_type` or any: whether the hero
     /// sees any.
     /// C: makemon.c:create_critters()
-    pub fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
+    pub(super) fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
         let mut any_seen = false;
         let mut asks = self.wizard_mode; // The player chooses.
         for _ in 0..count {
@@ -1856,11 +1856,7 @@ impl Game {
     /// Enchants the hero's weapon by `amount` with scroll `source_scroll` (if
     /// any): false if nothing was enchanted, which uses the scroll up.
     /// C: wield.c:chwepon()
-    pub fn change_weapon_enchantment(
-        &mut self,
-        source_scroll: Option<ObjectId>,
-        amount: i32,
-    ) -> bool {
+    fn change_weapon_enchantment(&mut self, source_scroll: Option<ObjectId>, amount: i32) -> bool {
         let color = self.hallucination_color(Some(if amount < 0 { "black" } else { "blue" }));
         let weapon = self
             .worn
@@ -2074,7 +2070,7 @@ impl Game {
     /// `object` (a scroll, spell or wand) does.
     /// C: read.c:litroom()
     /// C: read.c:set_lit()
-    pub fn light_room(&mut self, on: bool, object: Option<ObjectId>) {
+    pub(crate) fn light_room(&mut self, on: bool, object: Option<ObjectId>) {
         let blessed = object.is_some_and(|o| {
             let o = self.objects.get(o);
             o.class == SCROLL_CLASS && o.blessed
@@ -2225,7 +2221,7 @@ impl Game {
 
     /// Puts out the light of an object at (`x`, `y`).
     /// C: light.c:snuff_light_source()
-    pub fn snuff_light_source(&mut self, x: i16, y: i16) {
+    pub(crate) fn snuff_light_source(&mut self, x: i16, y: i16) {
         let found = self
             .lights
             .iter()
@@ -2600,7 +2596,7 @@ impl Game {
     /// `learning_id` if they just learned the scroll.
     /// C: invent.c:identify_pack()
     /// C: invent.c:count_unidentified()
-    pub fn identify_pack(&mut self, id_limit: i32, learning_id: bool) {
+    pub(crate) fn identify_pack(&mut self, id_limit: i32, learning_id: bool) {
         let unid: Vec<ObjectId> = self.unidentified();
         if unid.is_empty() {
             let what = if learning_id { "the rest" } else { "all" };
@@ -2701,7 +2697,7 @@ impl Game {
 
     /// Fills a spot the player picks with poison gas.
     /// C: read.c:do_stinking_cloud()
-    pub fn do_stinking_cloud(&mut self, source_scroll: ObjectId, mention_stinking: bool) {
+    fn do_stinking_cloud(&mut self, source_scroll: ObjectId, mention_stinking: bool) {
         let stinking = if mention_stinking { "stinking " } else { "" };
         self.print_message(&format!("Where do you want to center the {stinking}cloud?"));
         let mut spot = self.hero.position;
@@ -2730,7 +2726,7 @@ impl Game {
     /// Whether gas can be at (`x`, `y`).
     /// C: read.c:valid_cloud_pos()
     /// C macro: rm.h:ACCESSIBLE()
-    pub fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
         crate::dungeon::teleport::is_on_map(x, y) && {
             // As C's `ACCESSIBLE()`, which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)

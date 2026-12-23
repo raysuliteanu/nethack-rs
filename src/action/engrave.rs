@@ -22,13 +22,13 @@ use crate::tables::ids::*;
 
 /// Engraving types.
 /// C: engr_type
-pub const DUST: i8 = 1;
-pub const ENGRAVE: i8 = 2;
-pub const BURN: i8 = 3;
-pub const MARK: i8 = 4;
-pub const ENGR_BLOOD: i8 = 5;
-pub const HEADSTONE: i8 = 6;
-pub const N_ENGRAVE: i8 = 6;
+pub(crate) const DUST: i8 = 1;
+pub(crate) const ENGRAVE: i8 = 2;
+pub(crate) const BURN: i8 = 3;
+pub(crate) const MARK: i8 = 4;
+pub(crate) const ENGR_BLOOD: i8 = 5;
+pub(crate) const HEADSTONE: i8 = 6;
+const N_ENGRAVE: i8 = 6;
 
 /// An engraving. `Level::engravings` holds C's `head_engr` list, newest
 /// first.
@@ -154,7 +154,7 @@ impl Game {
     /// C: engrave.c:can_reach_floor()
     /// C: trap.c:uteetering_at_seen_pit()
     /// C: trap.c:uescaped_shaft()
-    pub fn can_reach_floor(&self, check_pit: bool) -> bool {
+    pub(crate) fn can_reach_floor(&self, check_pit: bool) -> bool {
         use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
         let you = &self.monster_types[self.hero.current_species as usize];
         let on_planes = self.topology.is_named(self.hero.level, "air")
@@ -197,7 +197,7 @@ impl Game {
 
     /// The index in `Level::engravings` of the engraving at (`x`, `y`).
     /// C: engrave.c:engr_at()
-    pub fn engraving_at(&self, x: i16, y: i16) -> Option<usize> {
+    pub(crate) fn engraving_at(&self, x: i16, y: i16) -> Option<usize> {
         self.level
             .engravings
             .iter()
@@ -205,12 +205,12 @@ impl Game {
     }
 
     /// C: engrave.c:del_engr()
-    pub fn delete_engraving(&mut self, index: usize) {
+    fn delete_engraving(&mut self, index: usize) {
         self.level.engravings.remove(index);
     }
 
     /// C: engrave.c:del_engr_at()
-    pub fn delete_engraving_at(&mut self, x: i16, y: i16) {
+    pub(crate) fn delete_engraving_at(&mut self, x: i16, y: i16) {
         if let Some(index) = self.engraving_at(x, y) {
             self.delete_engraving(index);
         }
@@ -219,7 +219,7 @@ impl Game {
     /// Engraves `s` at (`x`, `y`), replacing any engraving there. A type of
     /// 0 or less picks a random one.
     /// C: engrave.c:make_engr_at()
-    pub fn make_engraving_at(
+    pub(crate) fn make_engraving_at(
         &mut self,
         x: i16,
         y: i16,
@@ -260,7 +260,7 @@ impl Game {
 
     /// Wears away `count` characters of the engraving at (`x`, `y`).
     /// C: engrave.c:wipe_engr_at()
-    pub fn wipe_engraving_at(&mut self, x: i16, y: i16, mut count: i16, magical: bool) {
+    pub(crate) fn wipe_engraving_at(&mut self, x: i16, y: i16, mut count: i16, magical: bool) {
         let Some(index) = self.engraving_at(x, y) else {
             return;
         };
@@ -296,7 +296,7 @@ impl Game {
     /// Degrades `count` characters of `text`, randomly or, with a nonzero
     /// `seed`, reproducibly.
     /// C: engrave.c:wipeout_text()
-    pub fn wipeout_text(&mut self, text: &mut Vec<u8>, mut count: i32, mut seed: u32) {
+    pub(crate) fn wipeout_text(&mut self, text: &mut Vec<u8>, mut count: i32, mut seed: u32) {
         const BUFSZ: u32 = 256;
         let length = text.len();
         if length != 0 && count > 0 {
@@ -348,7 +348,7 @@ impl Game {
 impl Game {
     /// Rubs out some of an engraving under the hero.
     /// C: engrave.c:u_wipe_engr()
-    pub fn hero_wipe_engraving(&mut self, count: i32) {
+    pub(crate) fn hero_wipe_engraving(&mut self, count: i32) {
         if self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             self.wipe_engraving_at(x, y, count as i16, false);
@@ -359,7 +359,7 @@ impl Game {
 impl Game {
     /// Tells the hero about an engraving at (`x`, `y`), and reads it.
     /// C: engrave.c:read_engr_at()
-    pub fn read_engraving_at(&mut self, x: i16, y: i16) {
+    pub(crate) fn read_engraving_at(&mut self, x: i16, y: i16) {
         // Named even with nothing to read: a hallucinating hero draws for
         // what the water looks like.
         let surface_name = self.surface(x, y);
@@ -460,7 +460,7 @@ impl Game {
 
     /// What the hero would call the ground at (`x`, `y`).
     /// C: dungeon.c:surface()
-    pub fn surface(&mut self, x: i16, y: i16) -> &'static str {
+    pub(crate) fn surface(&mut self, x: i16, y: i16) -> &'static str {
         use crate::dungeon::level::Terrain;
         let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
@@ -635,7 +635,7 @@ impl Game {
 
     /// Says the hero cannot reach the floor.
     /// C: engrave.c:cant_reach_floor()
-    pub fn cant_reach_floor(&mut self, x: i16, y: i16, check_pit: bool, wand: bool) {
+    pub(crate) fn cant_reach_floor(&mut self, x: i16, y: i16, check_pit: bool, wand: bool) {
         let who = if wand {
             "The wand does nothing more, and the tip of the wand"
         } else {
@@ -894,7 +894,7 @@ impl Game {
 
     /// Whether `object` is a blade.
     /// C macro: obj.h:is_blade()
-    pub fn is_blade(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_blade(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
             && (P_DAGGER..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
@@ -902,7 +902,7 @@ impl Game {
 
     /// Dries towel `object`: to wetness `amount`, or by `-amount`.
     /// C: weapon.c:dry_a_towel()
-    pub fn dry_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
+    pub(crate) fn dry_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
         let special = self.objects.get(object).special;
         let new_special = if amount < 0 { special + amount } else { amount };
         if new_special == special {
@@ -933,7 +933,7 @@ impl Game {
 
     /// Makes towel `object`'s wetness `new_special`.
     /// C: weapon.c:finish_towel_change()
-    pub fn finish_towel_change(&mut self, object: ObjectId, new_special: i8) {
+    pub(crate) fn finish_towel_change(&mut self, object: ObjectId, new_special: i8) {
         self.objects.get_mut(object).special = new_special.min(7);
         if self.carried(object) {
             if Some(object) == self.worn.weapon {
@@ -946,7 +946,7 @@ impl Game {
     /// The `E` command.
     /// C: engrave.c:doengrave()
     /// C: engrave.c:doengrave_ctx_init()
-    pub fn engrave_command(&mut self) -> i32 {
+    pub(crate) fn engrave_command(&mut self) -> i32 {
         if !self.hero_can_engrave() {
             return ECMD_FAIL;
         }
@@ -974,7 +974,7 @@ impl Game {
 
     /// Wakes the undead in the grave at (`x`, `y`).
     /// C: engrave.c:disturb_grave()
-    pub(crate) fn disturb_grave(&mut self, x: i16, y: i16) {
+    pub(super) fn disturb_grave(&mut self, x: i16, y: i16) {
         self.you("disturb the undead!");
         // In a grave, C's `disturbed` is the same bit as `horizontal`.
         let cell = self
@@ -1294,7 +1294,7 @@ impl Game {
 
     /// Moves engraving `index` to a random place.
     /// C: engrave.c:rloc_engr()
-    pub(crate) fn relocate_engraving(&mut self, index: usize) {
+    pub(super) fn relocate_engraving(&mut self, index: usize) {
         let mut tries = 200;
         let (spot_x, spot_y) = loop {
             tries -= 1;
@@ -1320,7 +1320,7 @@ impl Game {
 
     /// Goes on engraving, as an occupation: 1 if there is more to do.
     /// C: engrave.c:engrave()
-    pub fn engrave(&mut self) -> i32 {
+    pub(crate) fn engrave(&mut self) -> i32 {
         let position = self.hero.position;
         let (x, y) = (position.x, position.y);
         if self.action_context.engraving.position != position {

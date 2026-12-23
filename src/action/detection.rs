@@ -77,7 +77,7 @@ impl Game {
     /// Lets the player look around the map, which shows `shown` (`TER_*`),
     /// until done.
     /// C: detect.c:browse_map()
-    pub(crate) fn browse_map(&mut self, shown: u32, goal: &str) {
+    fn browse_map(&mut self, shown: u32, goal: &str) {
         let mut cursor = self.hero.position; // Starting spot.
         let describes = self.instance_flags.autodescribe;
         self.instance_flags.autodescribe = true;
@@ -90,7 +90,7 @@ impl Game {
     /// Takes the hero out of the water, the ground or an engulfer, so that the
     /// whole map can be shown; whether that was needed.
     /// C: detect.c:unconstrain_map()
-    pub(crate) fn unconstrain_map(&mut self) -> bool {
+    fn unconstrain_map(&mut self) -> bool {
         let hero = &mut self.hero;
         let flags = &mut self.instance_flags;
         let constrained = hero.underwater || hero.buried || hero.swallowed;
@@ -103,7 +103,7 @@ impl Game {
 
     /// Undoes [`Game::unconstrain_map`].
     /// C: detect.c:reconstrain_map()
-    pub(crate) fn reconstrain_map(&mut self) {
+    fn reconstrain_map(&mut self) {
         let hero = &mut self.hero;
         let flags = &mut self.instance_flags;
         hero.underwater = std::mem::take(&mut flags.saved_underwater);
@@ -272,7 +272,7 @@ impl Game {
     /// Detects gold with scroll (or spell) `source`, which is used up if that
     /// finds nothing: whether it was.
     /// C: detect.c:gold_detect()
-    pub(crate) fn detect_gold(&mut self, source: ObjectId) -> bool {
+    pub(super) fn detect_gold(&mut self, source: ObjectId) -> bool {
         let blessed = self.objects.get(source).blessed;
         let hero = self.hero.position;
         let stale = self.clear_stale_map(COIN_CLASS, blessed);
@@ -407,7 +407,7 @@ impl Game {
     /// Detects food, or potions if that goes wrong, with `source`, a scroll or
     /// spell, which is used up if that finds nothing: whether it was.
     /// C: detect.c:food_detect()
-    pub(crate) fn detect_food(&mut self, source: Option<ObjectId>) -> bool {
+    pub(super) fn detect_food(&mut self, source: Option<ObjectId>) -> bool {
         let (blessed, cursed) = source.map_or((false, false), |source| {
             let o = self.objects.get(source);
             (o.blessed, o.cursed)
@@ -528,7 +528,7 @@ impl Game {
     /// spell, or a crystal ball if none: whether that found nothing (and used
     /// up `detector`).
     /// C: detect.c:object_detect()
-    pub(crate) fn detect_objects(&mut self, detector: Option<ObjectId>, class: i8) -> bool {
+    pub(super) fn detect_objects(&mut self, detector: Option<ObjectId>, class: i8) -> bool {
         let (cursed, observes) = detector.map_or((false, false), |detector| {
             let o = self.objects.get(detector);
             (
@@ -706,7 +706,7 @@ impl Game {
     /// Detects monsters of `class`, or all with 0, with `detector`, a potion or
     /// spell, if any: whether there was nothing to find (which uses it up).
     /// C: detect.c:monster_detect()
-    pub(crate) fn detect_monsters_on_level(
+    pub(super) fn detect_monsters_on_level(
         &mut self,
         detector: Option<ObjectId>,
         class: i8,
@@ -774,7 +774,7 @@ impl Game {
     /// Shows `trap`, or a trapped door or box (`trap` is none) at `at`, which a
     /// cursed scroll of gold detection shows as gold.
     /// C: detect.c:sense_trap()
-    pub(crate) fn sense_trap(&mut self, trap: Option<usize>, kind: i32, at: Coord, as_gold: bool) {
+    pub(super) fn sense_trap(&mut self, trap: Option<usize>, kind: i32, at: Coord, as_gold: bool) {
         let hallucinating = self.hallucination();
         if hallucinating || as_gold {
             let kind = if hallucinating {
@@ -900,7 +900,7 @@ impl Game {
     /// none if with a crystal ball: whether there was nothing to find (which
     /// uses it up).
     /// C: detect.c:trap_detect()
-    pub(crate) fn detect_traps(&mut self, source: Option<ObjectId>) -> bool {
+    pub(super) fn detect_traps(&mut self, source: Option<ObjectId>) -> bool {
         self.steed_goes_with_hero();
         let as_gold = source.is_some_and(|source| self.objects.get(source).cursed);
         let hero = self.hero.position;
@@ -1361,7 +1361,7 @@ impl Game {
     /// Opens everything around the hero that is closed: how much, or -1 if
     /// that let the hero out of an engulfer.
     /// C: detect.c:openit()
-    pub(crate) fn open_everything_near(&mut self) -> i32 {
+    pub(super) fn open_everything_near(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if self.monster_type_of(engulfer).digests() {
@@ -1593,14 +1593,7 @@ impl Game {
 
     /// The glyph at (`x`, `y`) when only `shown` of the map is.
     /// C: detect.c:reveal_terrain_getglyph()
-    pub(crate) fn revealed_glyph(
-        &mut self,
-        x: i16,
-        y: i16,
-        swallowed: bool,
-        empty: i32,
-        shown: u32,
-    ) -> i32 {
+    fn revealed_glyph(&mut self, x: i16, y: i16, swallowed: bool, empty: i32, shown: u32) -> i32 {
         use crate::display::{
             GLYPH_UNEXPLORED, glyph_is_invisible, glyph_is_monster, glyph_is_swallow, glyph_is_trap,
         };
@@ -1729,7 +1722,7 @@ impl Game {
 
     /// What a scroll or spell of magic mapping does.
     /// C: read.c:seffect_magic_mapping()
-    pub(crate) fn magic_mapping(&mut self, source: ObjectId) {
+    pub(super) fn magic_mapping(&mut self, source: ObjectId) {
         let o = self.objects.get(source);
         let (scroll, blessed, cursed) = (o.class == SCROLL_CLASS, o.blessed, o.cursed);
         let confused = self.confusion();

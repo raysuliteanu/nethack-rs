@@ -39,7 +39,7 @@ impl Game {
     /// Jumps: by magic of skill level `magic`, unless it is 0.
     /// C: apply.c:jump()
     /// C: apply.c:dojump()
-    pub fn jump(&mut self, magic: i32) -> i32 {
+    pub(crate) fn jump(&mut self, magic: i32) -> i32 {
         let jumping = self.has_property(JUMPING);
         let physical = magic == 0;
         if physical

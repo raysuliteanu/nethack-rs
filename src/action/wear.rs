@@ -38,7 +38,7 @@ use crate::hero::attributes::TIMEOUT;
 
 /// An armor slot, in the order C's `set_wear()` puts armor on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ArmorSlot {
+pub(crate) enum ArmorSlot {
     Shirt,
     Suit,
     Cloak,
@@ -126,7 +126,7 @@ impl Game {
     /// The fingers of the hero's form, or with `check_gloves` what gloves they
     /// wear.
     /// C: do_wear.c:fingers_or_gloves()
-    pub fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
+    pub(crate) fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
         match self.worn.gloves {
             Some(gloves) if check_gloves => self.armor_simple_name(gloves),
             _ => crate::command::item_actions::plural(self.body_part(FINGER)),
@@ -221,7 +221,12 @@ impl Game {
     /// Notes the hero becoming displaced (`on`) or not, by `object` or a
     /// timeout.
     /// C: do_wear.c:toggle_displacement()
-    pub fn toggle_displacement(&mut self, object: Option<ObjectId>, old_property: i64, on: bool) {
+    pub(crate) fn toggle_displacement(
+        &mut self,
+        object: Option<ObjectId>,
+        old_property: i64,
+        on: bool,
+    ) {
         let p = self.hero.properties[DISPLACED];
         if self.quiet_change(on) || old_property != 0 || p.intrinsic != 0 || p.blocked != 0 {
             return;
@@ -249,7 +254,7 @@ impl Game {
 
     /// The hero is invisible.
     /// C macro: youprop.h:Invis
-    pub fn invisible(&self) -> bool {
+    pub(crate) fn invisible(&self) -> bool {
         let p = self.hero.properties[INVIS];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
@@ -263,7 +268,7 @@ impl Game {
     /// Adds `increase` to the timeout of property `p`.
     /// C: potion.c:incr_itimeout()
     /// C: potion.c:itimeout_incr()
-    pub fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
+    pub(crate) fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
         let old = self.hero.properties[p].intrinsic;
         self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
     }
@@ -271,7 +276,7 @@ impl Game {
     /// Sets the timeout of property `p`.
     /// C: potion.c:set_itimeout()
     /// C: potion.c:itimeout()
-    pub fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
+    pub(crate) fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
         let prop = &mut self.hero.properties[p].intrinsic;
         *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
     }
@@ -279,7 +284,7 @@ impl Game {
     /// Adds the enchantment `delta` of gauntlets of dexterity or a helm
     /// of brilliance to the hero's attributes.
     /// C: do_wear.c:adj_abon()
-    pub fn adjust_attribute_bonus(&mut self, object: ObjectId, delta: i8) {
+    pub(super) fn adjust_attribute_bonus(&mut self, object: ObjectId, delta: i8) {
         let object_type = self.objects.get(object).kind;
         let attributes: &[usize] =
             if Some(object) == self.worn.gloves && object_type == GAUNTLETS_OF_DEXTERITY {
@@ -306,7 +311,7 @@ impl Game {
     /// C: do_wear.c:Gloves_on()
     /// C: do_wear.c:Helmet_on()
     /// C: do_wear.c:Shield_on()
-    pub fn armor_on(&mut self, slot: ArmorSlot) {
+    pub(crate) fn armor_on(&mut self, slot: ArmorSlot) {
         let Some(object) = self.armor_in(slot) else {
             return;
         };
@@ -478,7 +483,7 @@ impl Game {
     /// C: do_wear.c:Helmet_off()
     /// C: do_wear.c:Shield_off()
     /// C: do_wear.c:Armor_gone()
-    pub fn armor_off(&mut self, slot: ArmorSlot) {
+    pub(crate) fn armor_off(&mut self, slot: ArmorSlot) {
         let object = self.armor_in(slot).expect("worn armor");
         let mask = slot.mask();
         let o = self.objects.get(object);
@@ -790,7 +795,7 @@ impl Game {
 
     /// Takes off the hero's amulet.
     /// C: do_wear.c:Amulet_off()
-    pub fn amulet_off(&mut self) {
+    pub(crate) fn amulet_off(&mut self) {
         let object = self.worn.amulet.expect("a worn amulet");
         let object_type = self.objects.get(object).kind;
         self.action_context.takeoff.mask &= !W_AMUL;
@@ -1003,7 +1008,7 @@ impl Game {
 
     /// What slips from the hero's slippery hands.
     /// C: do_wear.c:glibr()
-    pub fn slippery_fingers(&mut self) {
+    pub(crate) fn slippery_fingers(&mut self) {
         // `welded_hand` is the one a welded weapon is really in.
         let slips = |g: &mut Game, ring: Option<ObjectId>, welded_hand: bool| {
             ring.filter(|&r| {
@@ -1120,7 +1125,7 @@ impl Game {
 
     /// The kind of weapon `object` is, or else the kind of thing.
     /// C: weapon.c:weapon_descr()
-    pub fn weapon_description(&self, object: ObjectId) -> String {
+    pub(crate) fn weapon_description(&self, object: ObjectId) -> String {
         // C `skill_names_indices[]`, as far as weapons go, and
         // `odd_skill_names[]` (the Errs).
         const SKILL_NAMES: [Result<i16, &str>; 28] = [
@@ -1200,7 +1205,7 @@ impl Game {
     /// C: do_wear.c:Ring_off()
     /// C: do_wear.c:Ring_gone()
     /// C: do_wear.c:Ring_off_or_gone()
-    pub fn ring_off(&mut self, object: ObjectId, gone: bool) {
+    pub(crate) fn ring_off(&mut self, object: ObjectId, gone: bool) {
         let o = self.objects.get(object);
         let (object_type, special, mask) = (o.kind, o.special, o.worn_mask & W_RING);
         self.action_context.takeoff.mask &= !mask;
@@ -1270,7 +1275,7 @@ impl Game {
 
     /// Puts on eyewear `object`.
     /// C: do_wear.c:Blindf_on()
-    pub(crate) fn blindfold_on(&mut self, object: ObjectId) {
+    pub(super) fn blindfold_on(&mut self, object: ObjectId) {
         let already_blind = self.blind();
         self.remove_worn_item(object);
         self.set_worn(Some(object), W_TOOL);
@@ -1299,7 +1304,7 @@ impl Game {
 
     /// Takes off eyewear `object`.
     /// C: do_wear.c:Blindf_off()
-    pub fn blindfold_off(&mut self, object: ObjectId) {
+    pub(super) fn blindfold_off(&mut self, object: ObjectId) {
         let was_blind = self.blind();
         self.action_context.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
@@ -1348,7 +1353,7 @@ impl Game {
     /// Runs the put-on effects of every worn item, as for the starting
     /// gear (C passes a null object), in C's order.
     /// C: do_wear.c:set_wear()
-    pub fn set_wear_all(&mut self) {
+    pub(crate) fn set_wear_all(&mut self) {
         self.donning_initial_gear = true;
         let w = self.worn;
         assert!(
@@ -1366,7 +1371,7 @@ impl Game {
 
     /// Runs the put-on effects of worn `object`.
     /// C: do_wear.c:set_wear()
-    pub fn set_wear(&mut self, object: ObjectId) {
+    pub(super) fn set_wear(&mut self, object: ObjectId) {
         let w = self.worn;
         if w.blindfold == Some(object) {
             self.blindfold_on(object);
@@ -1384,7 +1389,7 @@ impl Game {
 
     /// Whether armor `object` is being put on or taken off.
     /// C: do_wear.c:donning()
-    pub fn donning(&self, object: ObjectId) -> bool {
+    pub(crate) fn donning(&self, object: ObjectId) -> bool {
         self.doffing(object)
             || ArmorSlot::ALL.into_iter().any(|slot| {
                 self.armor_in(slot) == Some(object)
@@ -1394,7 +1399,7 @@ impl Game {
 
     /// Whether worn `object` is being taken off.
     /// C: do_wear.c:doffing()
-    pub fn doffing(&self, object: ObjectId) -> bool {
+    pub(crate) fn doffing(&self, object: ObjectId) -> bool {
         let what = self.action_context.takeoff.what;
         let w = &self.worn;
         let armor = ArmorSlot::ALL
@@ -1421,7 +1426,7 @@ impl Game {
     /// Stops putting on or taking off `object`, which is leaving its slot,
     /// unless the `A` command is taking it off.
     /// C: do_wear.c:cancel_doff()
-    pub fn cancel_doff(&mut self, object: ObjectId, slot_mask: i64) {
+    pub(crate) fn cancel_doff(&mut self, object: ObjectId, slot_mask: i64) {
         if self.action_context.takeoff.mask & I_SPECIAL == 0 && self.donning(object) {
             self.cancel_don();
         }
@@ -1430,7 +1435,7 @@ impl Game {
 
     /// Stops putting on or taking off armor.
     /// C: do_wear.c:cancel_don()
-    pub fn cancel_don(&mut self) {
+    pub(crate) fn cancel_don(&mut self) {
         self.action_context.takeoff.cancelled_donning =
             matches!(self.loop_state.after_move, Some(AfterMove::ArmorOn(_)));
         self.loop_state.after_move = None;
@@ -1441,14 +1446,14 @@ impl Game {
     }
 
     /// Takes off or unwields `object`; the hero stays chained to the ball.
-    pub fn remove_worn_item(&mut self, object: ObjectId) {
+    pub(crate) fn remove_worn_item(&mut self, object: ObjectId) {
         self.remove_worn_item_or_chain(object, false);
     }
 
     /// Takes off or unwields `object`, and with `unchain` frees the hero if it
     /// is the iron ball or its chain.
     /// C: steal.c:remove_worn_item()
-    pub fn remove_worn_item_or_chain(&mut self, object: ObjectId, unchain: bool) {
+    pub(crate) fn remove_worn_item_or_chain(&mut self, object: ObjectId, unchain: bool) {
         if self.donning(object) {
             self.cancel_don();
         }
@@ -1572,7 +1577,7 @@ impl Game {
 
     /// The `T` command.
     /// C: do_wear.c:dotakeoff()
-    pub fn take_off_command(&mut self) -> i32 {
+    pub(crate) fn take_off_command(&mut self) -> i32 {
         let (armor, accessories, only) = self.count_worn_stuff(false);
         if armor == 0 && accessories == 0 {
             if let Some(skin) = self.worn.skin {
@@ -1603,7 +1608,7 @@ impl Game {
 
     /// The item action for taking something off.
     /// C: do_wear.c:ia_dotakeoff()
-    pub fn item_action_take_off(&mut self) -> i32 {
+    pub(crate) fn item_action_take_off(&mut self) -> i32 {
         self.loop_state.item_action_in_progress = true;
         let result = self.take_off_command();
         self.loop_state.item_action_in_progress = false;
@@ -1612,7 +1617,7 @@ impl Game {
 
     /// The `R` command.
     /// C: do_wear.c:doremring()
-    pub fn remove_command(&mut self) -> i32 {
+    pub(crate) fn remove_command(&mut self) -> i32 {
         let (armor, accessories, only) = self.count_worn_stuff(true);
         if armor == 0 && accessories == 0 {
             self.print_message("Not wearing any accessories or armor.");
@@ -2084,7 +2089,7 @@ impl Game {
 
     /// The `W` command.
     /// C: do_wear.c:dowear()
-    pub fn wear_command(&mut self) -> i32 {
+    pub(crate) fn wear_command(&mut self) -> i32 {
         let form = &self.monster_types[self.hero.current_species as usize];
         if form.is_very_small() || form.has_no_hands() {
             self.print_message("Don't even bother.");
@@ -2103,7 +2108,7 @@ impl Game {
 
     /// The `P` command.
     /// C: do_wear.c:doputon()
-    pub fn put_on_command(&mut self) -> i32 {
+    pub(crate) fn put_on_command(&mut self) -> i32 {
         if self.fully_dressed() {
             let lenses = self
                 .worn
@@ -2346,7 +2351,7 @@ impl Game {
 
     /// Goes on taking things off for the `A` command, as an occupation.
     /// C: do_wear.c:take_off()
-    pub fn take_off(&mut self) -> i32 {
+    pub(crate) fn take_off(&mut self) -> i32 {
         const TAKEOFF_ORDER: [i64; 14] = [
             W_TOOL, W_WEP, W_ARMS, W_ARMG, W_RINGL, W_RINGR, W_ARMC, W_ARMH, W_AMUL, W_ARM, W_ARMU,
             W_ARMF, W_SWAPWEP, W_QUIVER,
@@ -2403,7 +2408,7 @@ impl Game {
 
     /// Forgets an interrupted `A` command.
     /// C: do_wear.c:reset_remarm()
-    pub fn reset_take_off(&mut self) {
+    pub(crate) fn reset_take_off(&mut self) {
         self.action_context.takeoff.what = 0;
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.disrobing[0] = 0;
@@ -2417,7 +2422,7 @@ impl Game {
 
     /// The `A` command: takes off several things.
     /// C: do_wear.c:doddoremarm()
-    pub fn multi_take_off_command(&mut self) -> i32 {
+    pub(crate) fn multi_take_off_command(&mut self) -> i32 {
         if self.action_context.takeoff.what != 0 || self.action_context.takeoff.mask != 0 {
             let disrobing = self.action_context.takeoff.activity();
             self.you(&format!("continue {disrobing}."));
@@ -2467,7 +2472,7 @@ impl Game {
 
     /// The item action for unwielding the alternate weapon.
     /// C: do_wear.c:remarm_swapwep()
-    pub fn take_off_swap_weapon(&mut self) -> i32 {
+    pub(crate) fn take_off_swap_weapon(&mut self) -> i32 {
         let hands = matches!(self.pop_queued_command(), Some(QueuedCommand::Key(b'-')));
         let Some(swap) = self.worn.swap_weapon.filter(|_| hands) else {
             return ECMD_FAIL;
@@ -2549,7 +2554,11 @@ impl Game {
     /// Whether worn `object` is covered by something else worn (known to be
     /// cursed, if `only_if_known_cursed`).
     /// C: do_wear.c:inaccessible_equipment()
-    pub fn inaccessible_equipment(&self, object: ObjectId, only_if_known_cursed: bool) -> bool {
+    pub(super) fn inaccessible_equipment(
+        &self,
+        object: ObjectId,
+        only_if_known_cursed: bool,
+    ) -> bool {
         let w = &self.worn;
         let blocks = |cover: Option<ObjectId>| {
             cover.is_some_and(|c| {
@@ -2601,7 +2610,7 @@ impl Game {
 
     /// Changes the hero's luck by `n`, within its bounds.
     /// C: attrib.c:change_luck()
-    pub fn change_luck(&mut self, n: i8) {
+    pub(crate) fn change_luck(&mut self, n: i8) {
         let luck = self.hero.luck.wrapping_add(n);
         self.hero.luck = luck.clamp(LUCKMIN, LUCKMAX);
     }

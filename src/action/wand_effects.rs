@@ -48,14 +48,14 @@ struct ZapOutcome {
 /// How to describe a hidden monster.
 /// C: MHID_PREFIX, MHID_ARTICLE, MHID_ALTMON, MHID_REGION
 #[derive(Clone, Copy, Debug, Default)]
-pub struct HiddenDescription {
+pub(crate) struct HiddenDescription {
     /// With ", mimicking" and the like.
-    pub prefix: bool,
-    pub article: bool,
+    pub(crate) prefix: bool,
+    pub(crate) article: bool,
     /// Also one that poses as another monster.
-    pub other_monsters: bool,
+    pub(crate) other_monsters: bool,
     /// The gas cloud it is in, even from afar.
-    pub region: bool,
+    pub(crate) region: bool,
 }
 
 /// Map symbol `symbol` shows furniture made of stone.
@@ -102,7 +102,7 @@ impl Game {
     /// true if that stops the beam.
     /// C: zap.c:bhitm()
     /// C: uhitm.c:disguised_as_mon()
-    pub fn zap_hits_monster(&mut self, monster: MonsterId, zapped: ObjectId) -> bool {
+    pub(crate) fn zap_hits_monster(&mut self, monster: MonsterId, zapped: ObjectId) -> bool {
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
         self.not_on_head = (m.x, m.y) != (at.x, at.y);
@@ -569,7 +569,12 @@ impl Game {
     /// `monster` is cancelled by something of `class`, unless it resists. `kills` tells who gets to kill a cancelled clay
     /// golem: the hero (true), a monster (false), or the caller (`None`).
     /// C: zap.c:cancel_monst()
-    pub fn cancel_monster(&mut self, monster: MonsterId, class: i8, kills: Option<bool>) -> bool {
+    pub(crate) fn cancel_monster(
+        &mut self,
+        monster: MonsterId,
+        class: i8,
+        kills: Option<bool>,
+    ) -> bool {
         if self.monster_resists(monster, class, 0, false) {
             return false;
         }
@@ -592,7 +597,7 @@ impl Game {
 
     /// Shows the hero what `monster` is like and carries.
     /// C: zap.c:probe_monster()
-    pub fn probe_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn probe_monster(&mut self, monster: MonsterId) {
         self.report_monster_status(monster);
         if self.not_on_head {
             return; // Not for a long worm's tail.
@@ -615,7 +620,7 @@ impl Game {
 
     /// Probing shows what `objects` are, and that what holds things is known.
     /// C: zap.c:probe_objchain()
-    pub fn probe_objects(&mut self, objects: &[ObjectId]) {
+    pub(super) fn probe_objects(&mut self, objects: &[ObjectId]) {
         for &object in objects {
             self.observe_object(object); // Treat as "seen".
             let kind = self.objects.get(object).kind;
@@ -634,7 +639,7 @@ impl Game {
 
     /// The line about `monster` that a stethoscope and probing show.
     /// C: insight.c:mstatusline()
-    pub fn report_monster_status(&mut self, monster: MonsterId) {
+    pub(super) fn report_monster_status(&mut self, monster: MonsterId) {
         let at = self.projectile_position;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
@@ -768,7 +773,7 @@ impl Game {
 
     /// What hidden `monster` hides as or where, and the gas cloud it is in.
     /// C: pager.c:mhidden_description()
-    pub fn describe_hidden_monster(
+    pub(crate) fn describe_hidden_monster(
         &mut self,
         monster: MonsterId,
         how: HiddenDescription,
@@ -847,7 +852,7 @@ impl Game {
     /// The hero is freed from the monster that holds or has swallowed them, or
     /// releases the one they hold.
     /// C: zap.c:release_hold()
-    pub fn release_hold(&mut self) {
+    pub(super) fn release_hold(&mut self) {
         let Some(monster) = self.hero.stuck_to else {
             self.impossible("release_hold when not held?");
             return;
@@ -883,7 +888,7 @@ impl Game {
     /// A bear trap or web opens for `monster`, if it is in one; sets `noticed`
     /// if the hero notices.
     /// C: trap.c:openholdingtrap(), for a monster
-    pub(crate) fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(super) fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
         if self.hero.steed == Some(monster) {
             let opens = self.holding_trap_frees_hero();
             *noticed |= opens;
@@ -931,7 +936,7 @@ impl Game {
 
     /// `monster`, freed from `trap` by the hero, may be grateful.
     /// C: trap.c:reward_untrap()
-    pub fn reward_untrapping(&mut self, trap: usize, monster: MonsterId) {
+    pub(super) fn reward_untrapping(&mut self, trap: usize, monster: MonsterId) {
         if self.level.traps[trap].made_by_hero {
             return;
         }
@@ -967,7 +972,7 @@ impl Game {
     /// The hole, trap door or pit where `monster` is takes it, which makes it
     /// angry; here only a trap door, or the one a falling rock comes from.
     /// C: trap.c:openfallingtrap(), for a monster
-    pub(crate) fn falling_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(super) fn falling_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
         if self.hero.steed == Some(monster) {
             return self.falling_trap_opens_under_hero(true, noticed);
         }
@@ -1012,7 +1017,7 @@ impl Game {
     /// The hero sends `monster` elsewhere on the level, with messages if
     /// `verbosely`; false if it stays.
     /// C: teleport.c:u_teleport_mon()
-    pub fn hero_teleports_monster(&mut self, monster: MonsterId, verbosely: bool) -> bool {
+    pub(crate) fn hero_teleports_monster(&mut self, monster: MonsterId, verbosely: bool) -> bool {
         let m = self.monsters.get(monster);
         let (x, y, is_priest) = (m.x, m.y, m.is_priest);
         let temple = Some(crate::dungeon::level::RoomKind::Temple);
@@ -1057,7 +1062,7 @@ impl Game {
     /// The flash of `source`, a camera or wand of light, hits `monster`; true
     /// if the hero notices.
     /// C: uhitm.c:flash_hits_mon()
-    pub fn flash_hits_monster(&mut self, monster: MonsterId, source: ObjectId) -> bool {
+    pub(super) fn flash_hits_monster(&mut self, monster: MonsterId, source: ObjectId) -> bool {
         if self.not_on_head {
             return false;
         }
@@ -1167,7 +1172,7 @@ impl Game {
 
     /// Light does `damage` to gremlin `monster`.
     /// C: uhitm.c:light_hits_gremlin()
-    pub fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
+    pub(super) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
         let m = self.monsters.get(monster);
         let (x, y, hit_points) = (m.x, m.y, m.hit_points);
         if !self.deaf() && self.distance_to_hero(x, y) <= 90 {

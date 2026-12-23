@@ -58,7 +58,7 @@ impl Game {
 
     /// Takes leash `leash` off the pet it is on.
     /// C: apply.c:o_unleash()
-    pub fn release_leash(&mut self, leash: ObjectId) {
+    pub(crate) fn release_leash(&mut self, leash: ObjectId) {
         let id = self.objects.get(leash).corpse_species as u32;
         let pet = self
             .monsters
@@ -202,7 +202,7 @@ impl Game {
     /// The hero applies `leash`.
     /// C: apply.c:use_leash()
     /// C: cmd.c:get_adjacent_loc()
-    pub(crate) fn use_leash(&mut self, leash: ObjectId) -> i32 {
+    pub(super) fn use_leash(&mut self, leash: ObjectId) -> i32 {
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let name = self.monster_name_never_it(engulfer);
             let id = self.monsters.get(engulfer).id;
@@ -311,7 +311,7 @@ impl Game {
 
     /// Magic whistle `whistle` brings the hero's pets.
     /// C: apply.c:magic_whistled()
-    pub(crate) fn whistle_brings_pets(&mut self, whistle: ObjectId) {
+    pub(super) fn whistle_brings_pets(&mut self, whistle: ObjectId) {
         /// C: PLNMSG_enum, no specific message.
         const NO_MESSAGE: i32 = 12;
         // Stasis prevents magic-whistling.
@@ -445,7 +445,7 @@ impl Game {
 
     /// The hero listens to `monster` at (`x`, `y`) with a stethoscope.
     /// C: apply.c:use_stethoscope()
-    pub(crate) fn listen_to_monster(&mut self, monster: MonsterId, x: i16, y: i16) {
+    pub(super) fn listen_to_monster(&mut self, monster: MonsterId, x: i16, y: i16) {
         use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT};
         let suppress = SUPPRESS_IT | SUPPRESS_INVISIBLE;
         let name = self.monster_name_with(monster, Article::A, None, suppress, false);
@@ -552,7 +552,7 @@ impl Game {
     /// The hero holds `mirror`, called `name`, up to a monster in the direction
     /// chosen.
     /// C: apply.c:use_mirror()
-    pub(crate) fn mirror_faces_monster(&mut self, mirror: ObjectId, name: &str) {
+    pub(super) fn mirror_faces_monster(&mut self, mirror: ObjectId, name: &str) {
         let invisible_mirror = self.invisible();
         let Some(monster) = self.first_monster_in_line() else {
             return;

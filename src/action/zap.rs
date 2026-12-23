@@ -11,14 +11,14 @@
 
 use crate::dungeon::level::Terrain;
 
-pub mod item_destruction;
+pub(crate) mod item_destruction;
 mod object_effects;
 pub(crate) mod rays;
-pub mod wands;
+pub(super) mod wands;
 
 /// The state of a door.
 /// C: D_*
-pub(crate) const D_NODOOR: u8 = 0;
+pub(super) const D_NODOOR: u8 = 0;
 pub(crate) const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
 const D_CLOSED: u8 = 4;

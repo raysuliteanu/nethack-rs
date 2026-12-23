@@ -115,7 +115,7 @@ impl Game {
 
     /// The `^D` command.
     /// C: dokick.c:dokick()
-    pub fn kick_command(&mut self) -> i32 {
+    pub(crate) fn kick_command(&mut self) -> i32 {
         match self.cannot_kick() {
             None => {
                 let steed = self.hero.steed.expect("the hero rides");

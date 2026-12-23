@@ -393,7 +393,7 @@ impl Game {
 
     /// Wields `object` so that the hero can `verb` with it, and applies it
     /// again.
-    pub(crate) fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
+    pub(in crate::action) fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
         if !self.wield_tool(object, verb) {
             return ECMD_OK;
         }

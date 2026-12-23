@@ -73,14 +73,14 @@ impl Game {
     }
 
     /// C macro: obj.h:is_sword()
-    pub fn is_sword(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_sword(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
             && (P_SHORT_SWORD..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// "sword", "axe" or "weapon".
-    pub fn two_handed_kind(&self, object: ObjectId) -> &'static str {
+    pub(super) fn two_handed_kind(&self, object: ObjectId) -> &'static str {
         if self.is_sword(object) {
             "sword"
         } else if self.objects.get(object).kind == BATTLE_AXE {
@@ -195,7 +195,7 @@ impl Game {
     /// Gives `object`, just split off a stack, its own inventory letter.
     /// C: wield.c:finish_splitting()
     /// C: invent.c:addinv_nomerge()
-    pub(crate) fn finish_splitting(&mut self, object: ObjectId) {
+    pub(super) fn finish_splitting(&mut self, object: ObjectId) {
         self.remove_from_inventory(object);
         let save = std::mem::replace(&mut self.objects.get_mut(object).no_merge, true);
         self.add_to_inventory(object);
@@ -204,7 +204,7 @@ impl Game {
 
     /// Forgets the last stack split.
     /// C: mkobj.c:clear_splitobjs()
-    pub fn clear_split_objects(&mut self) {
+    pub(crate) fn clear_split_objects(&mut self) {
         self.action_context.object_split.parent_id = 0;
         self.action_context.object_split.child_id = 0;
     }
@@ -228,7 +228,7 @@ impl Game {
     }
 
     /// C macro: hack.h:ynq()
-    pub fn yes_no_quit(&mut self, query: &str) -> u8 {
+    pub(super) fn yes_no_quit(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "ynq", b'q', true)
     }
 
@@ -243,7 +243,7 @@ impl Game {
 
     /// The `w` command.
     /// C: wield.c:dowield()
-    pub fn wield_command(&mut self) -> i32 {
+    pub(crate) fn wield_command(&mut self) -> i32 {
         self.multi_turn = 0;
         if self.monster_types[self.hero.current_species as usize].cant_wield() {
             self.print_message("Don't be ridiculous!");
@@ -358,7 +358,7 @@ impl Game {
 
     /// The `x` command: swaps the primary and alternate weapons.
     /// C: wield.c:doswapweapon()
-    pub fn swap_weapon_command(&mut self) -> i32 {
+    pub(crate) fn swap_weapon_command(&mut self) -> i32 {
         self.multi_turn = 0;
         if self.monster_types[self.hero.current_species as usize].cant_wield() {
             self.print_message("Don't be ridiculous!");
@@ -392,13 +392,13 @@ impl Game {
 
     /// The `Q` command.
     /// C: wield.c:dowieldquiver()
-    pub fn quiver_command(&mut self) -> i32 {
+    pub(crate) fn quiver_command(&mut self) -> i32 {
         self.quiver_core("ready")
     }
 
     /// Puts something in the quiver, to `verb` ("ready" or "fire") it.
     /// C: wield.c:doquiver_core()
-    pub fn quiver_core(&mut self, verb: &str) -> i32 {
+    pub(crate) fn quiver_core(&mut self, verb: &str) -> i32 {
         let was_two_weapon = self.hero.two_weapon;
         self.multi_turn = 0;
         if self.inventory.is_none() {
@@ -523,7 +523,7 @@ impl Game {
     /// Wields `object` to use it: whether the hero now does. `verb` is
     /// "wield", "rub" and so on.
     /// C: wield.c:wield_tool()
-    pub fn wield_tool(&mut self, object: ObjectId, verb: &str) -> bool {
+    pub(super) fn wield_tool(&mut self, object: ObjectId, verb: &str) -> bool {
         if self.worn.weapon == Some(object) {
             return true;
         }
@@ -675,7 +675,7 @@ impl Game {
 
     /// Drops the alternate weapon, which slipped or is cursed.
     /// C: wield.c:drop_uswapwep()
-    pub fn drop_swap_weapon(&mut self) {
+    pub(crate) fn drop_swap_weapon(&mut self) {
         let object = self.worn.swap_weapon.expect("an alternate weapon");
         let hand = self.hands(false);
         if !self.objects.get(object).cursed {
@@ -696,7 +696,7 @@ impl Game {
 
     /// The `X` command: starts or stops fighting with two weapons.
     /// C: wield.c:dotwoweapon()
-    pub fn two_weapon_command(&mut self) -> i32 {
+    pub(crate) fn two_weapon_command(&mut self) -> i32 {
         if self.hero.two_weapon {
             self.you("switch to your primary weapon.");
             self.set_two_weapon(false);
@@ -716,7 +716,7 @@ impl Game {
 
     /// Stops fighting with two weapons, if the hero was.
     /// C: wield.c:untwoweapon()
-    pub fn stop_two_weapon(&mut self) {
+    pub(crate) fn stop_two_weapon(&mut self) {
         if self.hero.two_weapon {
             self.you(&format!("{CAN_NO_LONGER_TWOWEAP}."));
             self.set_two_weapon(false);
@@ -728,7 +728,7 @@ impl Game {
     /// C: wield.c:uwepgone()
     /// C: wield.c:uswapwepgone()
     /// C: wield.c:uqwepgone()
-    pub fn weapon_slot_gone(&mut self, mask: i64) {
+    pub(crate) fn weapon_slot_gone(&mut self, mask: i64) {
         if mask == W_WEP
             && let Some(weapon) = self.worn.weapon
         {

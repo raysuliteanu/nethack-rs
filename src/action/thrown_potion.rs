@@ -19,7 +19,7 @@ use crate::tables::ids::*;
 
 /// How a potion came to hit somebody.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PotionSource {
+pub(crate) enum PotionSource {
     /// The hero hit with it or threw it.
     /// C: POTHIT_HERO_BASH
     /// C: POTHIT_HERO_THROW
@@ -63,7 +63,7 @@ impl Game {
 
     /// Potion `potion` breaks against `target`, and is used up.
     /// C: potion.c:potionhit()
-    pub fn potion_hits(&mut self, target: Creature, potion: ObjectId, source: PotionSource) {
+    pub(crate) fn potion_hits(&mut self, target: Creature, potion: ObjectId, source: PotionSource) {
         let bottle = self.bottle_name();
         let mut hits_saddle = None;
         let (x, y) = self.creature_position(target);

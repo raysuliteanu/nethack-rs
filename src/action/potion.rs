@@ -25,13 +25,13 @@ mod self_changes;
 
 impl Game {
     /// The timeout of property `p`, as C's `HFoo & TIMEOUT`.
-    pub fn intrinsic_timeout_of(&self, p: u8) -> i64 {
+    pub(crate) fn intrinsic_timeout_of(&self, p: u8) -> i64 {
         self.hero.properties[p].intrinsic & TIMEOUT
     }
 
     /// Confuses the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_confused()
-    pub fn make_confused(&mut self, turns: i64, talk: bool) {
+    pub(crate) fn make_confused(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[CONFUSION].intrinsic;
         let talk = talk && !self.unaware();
         if turns == 0 && old != 0 && talk {
@@ -50,7 +50,7 @@ impl Game {
 
     /// Stuns the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_stunned()
-    pub fn make_stunned(&mut self, turns: i64, talk: bool) {
+    pub(crate) fn make_stunned(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[STUNNED].intrinsic;
         let talk = talk && !self.unaware();
         if turns == 0 && old != 0 && talk {
@@ -78,7 +78,7 @@ impl Game {
 
     /// Blinds the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_blinded()
-    pub fn make_blinded(&mut self, turns: i64, talk: bool) {
+    pub(crate) fn make_blinded(&mut self, turns: i64, talk: bool) {
         let old = self.intrinsic_timeout_of(BLINDED);
         // What it would do, for a hero whose eyewear decides.
         let u_could_see = !self.blind();
@@ -142,7 +142,7 @@ impl Game {
 
     /// What changes when the hero goes blind or can see again.
     /// C: potion.c:toggle_blindness()
-    pub fn toggle_blindness(&mut self) {
+    pub(super) fn toggle_blindness(&mut self) {
         self.display_state.update_status = true;
         self.vision.full_recalc = true;
         self.recalculate_vision(0);
@@ -168,7 +168,7 @@ impl Game {
     /// with `mask`, gives or (`turns` 0) takes resistance to it by worn
     /// things. Whether it changed anything.
     /// C: potion.c:make_hallucinated()
-    pub fn make_hallucinated(&mut self, turns: i64, talk: bool, mask: i64) -> bool {
+    pub(crate) fn make_hallucinated(&mut self, turns: i64, talk: bool, mask: i64) -> bool {
         let old = self.hero.properties[HALLUC].intrinsic;
         let mut changed = false;
         let talk = talk && !self.unaware();
@@ -221,7 +221,7 @@ impl Game {
 
     /// Deafens the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_deaf()
-    pub fn make_deaf(&mut self, turns: i64, talk: bool) {
+    pub(crate) fn make_deaf(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[DEAF].intrinsic;
         let talk = talk && !self.unaware();
         self.set_intrinsic_timeout(DEAF, turns);
@@ -240,7 +240,7 @@ impl Game {
     /// Makes the hero's fingers slippery for `turns` turns, or 0 to stop
     /// it.
     /// C: potion.c:make_glib()
-    pub fn make_glib(&mut self, turns: i64) {
+    pub(crate) fn make_glib(&mut self, turns: i64) {
         // UB-027: bug-compatible with C, which asks for a new status line
         // only when the fingers stay as they were.
         if self.glib() == (turns != 0) {
@@ -254,7 +254,7 @@ impl Game {
 
     /// The name of a monster there is not.
     /// C: do_name.c:bogusmon()
-    pub fn bogus_monster_name(&mut self) -> String {
+    pub(crate) fn bogus_monster_name(&mut self) -> String {
         self.bogus_monster_name_and_code().0
     }
 
@@ -275,7 +275,7 @@ impl Game {
 
     /// Remembers that delayed death `prop` would be from `killer`.
     /// C: end.c:delayed_killer()
-    pub fn delayed_killer(&mut self, prop: u8, killer: Killer) {
+    pub(crate) fn delayed_killer(&mut self, prop: u8, killer: Killer) {
         self.free_killer(prop);
         self.loop_state.delayed_killers.push(DelayedKiller {
             property: prop,
@@ -286,7 +286,7 @@ impl Game {
 
     /// What delayed death `prop` would be from, if known.
     /// C: end.c:find_delayed_killer()
-    pub fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
+    pub(crate) fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
         self.loop_state
             .delayed_killers
             .iter()
@@ -296,7 +296,7 @@ impl Game {
 
     /// Forgets the killer of delayed death `prop`.
     /// C: end.c:dealloc_killer()
-    pub fn free_killer(&mut self, prop: u8) {
+    pub(crate) fn free_killer(&mut self, prop: u8) {
         self.loop_state
             .delayed_killers
             .retain(|k| k.property != prop);
@@ -304,7 +304,7 @@ impl Game {
 
     /// The hero is turning to slime in `turns` turns, or no longer if 0.
     /// C: potion.c:make_slimed()
-    pub fn make_slimed(&mut self, turns: i64, message: Option<&str>) {
+    pub(crate) fn make_slimed(&mut self, turns: i64, message: Option<&str>) {
         let was = self.hero.properties[SLIMED].intrinsic != 0;
         self.set_intrinsic_timeout(SLIMED, turns);
         if (turns != 0) != was {
@@ -329,7 +329,7 @@ impl Game {
     /// Makes the hero sick from `cause` for `turns` turns, or 0 to cure
     /// sickness of kind `kind` (C `SICK_*`).
     /// C: potion.c:make_sick()
-    pub fn make_sick(&mut self, turns: i64, cause: Option<&str>, talk: bool, kind: u32) {
+    pub(crate) fn make_sick(&mut self, turns: i64, cause: Option<&str>, talk: bool, kind: u32) {
         let old = self.hero.properties[SICK].intrinsic;
         if turns > 0 {
             if self.resists_sickness() {
@@ -378,7 +378,7 @@ impl Game {
 
     /// Makes the hero vomit in `turns` turns, or 0 to stop it.
     /// C: potion.c:make_vomiting()
-    pub fn make_vomiting(&mut self, turns: i64, talk: bool) {
+    pub(crate) fn make_vomiting(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[VOMITING].intrinsic;
         let talk = talk && !self.unaware();
         self.set_intrinsic_timeout(VOMITING, turns);
@@ -391,7 +391,7 @@ impl Game {
     /// The hero turns to stone in `turns` turns because of `killer`, or no
     /// longer if 0, saying `msg`.
     /// C: potion.c:make_stoned()
-    pub fn make_stoned(&mut self, turns: i64, msg: Option<&str>, killer: Option<Killer>) {
+    pub(crate) fn make_stoned(&mut self, turns: i64, msg: Option<&str>, killer: Option<Killer>) {
         let old = self.hero.properties[STONED].intrinsic;
         self.set_intrinsic_timeout(STONED, turns);
         if (turns != 0) != (old != 0) {
@@ -411,13 +411,13 @@ impl Game {
 
     /// A random monster's name, for a hallucinating hero.
     /// C: do_name.c:rndmonnam()
-    pub fn random_monster_name(&mut self) -> String {
+    pub(crate) fn random_monster_name(&mut self) -> String {
         self.random_monster_name_and_code().0
     }
 
     /// [`Game::random_monster_name`], with a made-up monster's name code.
     /// C: do_name.c:rndmonnam()
-    pub fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
+    pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const BOGUSMONSIZE: i32 = 100;
         let name = loop {
             let name = self
@@ -442,7 +442,7 @@ impl Game {
     }
 
     /// C: potion.c:self_invis_message()
-    pub fn self_invisibility_message(&mut self) {
+    pub(crate) fn self_invisibility_message(&mut self) {
         let wow = if self.hallucination() {
             "Far out, man!  You"
         } else {

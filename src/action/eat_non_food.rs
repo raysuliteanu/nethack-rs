@@ -20,7 +20,7 @@ impl Game {
     /// Whether the hero may take `object` in their mouth, without being
     /// blasted.
     /// C: eat.c:doeat()
-    pub(crate) fn may_eat_artifact(&mut self, object: ObjectId) -> bool {
+    pub(super) fn may_eat_artifact(&mut self, object: ObjectId) -> bool {
         if self.carried(object) {
             self.retouch_object(object, false)
         } else {
@@ -30,7 +30,7 @@ impl Game {
 
     /// A rust monster can't stomach rustproof `object`.
     /// C: eat.c:doeat()
-    pub(crate) fn spit_out_rustproof_object(&mut self, object: ObjectId) {
+    pub(super) fn spit_out_rustproof_object(&mut self, object: ObjectId) {
         self.objects.get_mut(object).erosion_proof_known = true;
         let mut object = object;
         let quantity = self.objects.get(object).quantity;
@@ -74,7 +74,7 @@ impl Game {
     /// The hero eats `object`, which takes one move: coping with partly eaten
     /// plate mail would be ridiculous.
     /// C: eat.c:doeat_nonfood()
-    pub(crate) fn eat_non_food(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn eat_non_food(&mut self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let (class, kind, quantity) = (o.class, o.kind, o.quantity);
         let (id, cursed, poisoned) = (o.id, o.cursed, o.poisoned());

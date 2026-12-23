@@ -103,14 +103,14 @@ enum HiddenMonster {
 impl Game {
     /// Luck with a luckstone's bonus.
     /// C macro: you.h:Luck
-    pub fn luck(&self) -> i32 {
+    pub(crate) fn luck(&self) -> i32 {
         i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
     }
 
     /// Searches the spots next to the hero; `automatic` is true for the
     /// automatic search of a hero with the searching intrinsic.
     /// C: detect.c:dosearch0()
-    pub fn search(&mut self, automatic: bool) -> i32 {
+    pub(crate) fn search(&mut self, automatic: bool) -> i32 {
         if self.hero.swallowed {
             if !automatic {
                 self.message_no_repeat("What are you looking for?  The exit?");
@@ -272,7 +272,7 @@ impl Game {
 
     /// The `s` command.
     /// C: detect.c:dosearch()
-    pub fn search_command(&mut self) -> i32 {
+    pub(crate) fn search_command(&mut self) -> i32 {
         let mut flag = self.loop_state.already_found_count;
         let prevented = self.command_safety_prevention(
             "Searching",
@@ -293,7 +293,7 @@ impl Game {
 
     /// Reveals a hidden monster next to the hero that warning senses.
     /// C: detect.c:warnreveal()
-    pub fn reveal_warned_monsters(&mut self) {
+    pub(crate) fn reveal_warned_monsters(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
@@ -311,7 +311,7 @@ impl Game {
 
     /// The hero finds trap `trap`.
     /// C: detect.c:find_trap()
-    pub fn find_trap(&mut self, trap: usize) {
+    pub(super) fn find_trap(&mut self, trap: usize) {
         self.level.traps[trap].seen = true;
         self.exercise(A_WIS, true);
         let Coord { x, y } = self.level.traps[trap].position;
@@ -382,7 +382,7 @@ impl Game {
     /// monster or in danger, with the `safe_wait` option; `found_count`
     /// counts the refusals.
     /// C: do.c:cmd_safety_prevention()
-    pub fn command_safety_prevention(
+    fn command_safety_prevention(
         &mut self,
         capitalized_verb: &str,
         command_description: &str,
@@ -427,7 +427,7 @@ impl Game {
 
     /// The `.` command: rest a move.
     /// C: do.c:donull()
-    pub fn wait_command(&mut self) -> i32 {
+    pub(crate) fn wait_command(&mut self) -> i32 {
         let mut flag = self.loop_state.did_nothing_count;
         let prevented = self.command_safety_prevention(
             "Waiting",
