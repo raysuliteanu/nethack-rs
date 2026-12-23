@@ -24,19 +24,26 @@ anthole antimagic baalzebub bigroom coaligned glib gnostic infravisible
 infravision lifelist lifelists ogresmasher popeye propellor slimeproof slithy
 tinnable webmaker zappable zombify
 
+# The dice helper whose C name was kept on purpose (GameRng::rnz_distribution)
+rnz
+
 # Common programming terms and abbreviations
 abs args compress eq binary bitmap bitmask buf byte callback callbacks delta err exec
 filepath fn func id init iter len locale misc rng runtime savefile tmp
 
-# The oracle's and the RNG trace's vocabulary
-rnz shim
+# The verification crate's vocabulary (the shim oracle and its trace)
+shim
 
 # Offsets and map cells: kept by docs/naming-cleanup-questions.md
 coordxy dy dz rect rects yy
 
 # Option and flag names that players set, kept by the same document
 attr bgcolors biff customcolors customsymbols idlecheckpoint invlet
-menuinvertmode nap wc wizmgender
+menuinvertmode nap wizmgender
+
+# C's window-capability prefix of the InstanceFlags fields (wc_*, wc2_*),
+# kept as a family for now
+wc
 
 # Names of the terminfo library's functions, which the port calls
 tgetent tgetflag tgetnum tgetstr tgoto tparm tputs
