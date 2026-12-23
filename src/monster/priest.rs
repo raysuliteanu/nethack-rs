@@ -310,7 +310,7 @@ impl Game {
         loop {
             let mut choices = 0;
             for p in &positions {
-                let room = self.terrain_at(p.x, p.y).is_room();
+                let room = self.terrain_at(p.at.x, p.at.y).is_room();
                 if !room && !(is_shopkeeper && (!in_his_shop || following)) {
                     continue;
                 }
@@ -322,10 +322,10 @@ impl Game {
                     self.rng.below(choices) == 0
                 };
                 if wander
-                    || (approach && distance(p.x, p.y) < distance(x, y))
+                    || (approach && distance(p.at.x, p.at.y) < distance(x, y))
                     || p.info.contains(ALLOW_M)
                 {
-                    (x, y, info) = (p.x, p.y, p.info);
+                    (x, y, info) = (p.at.x, p.at.y, p.info);
                 }
             }
             let hero = self.hero.position;

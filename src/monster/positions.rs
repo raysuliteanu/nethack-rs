@@ -62,8 +62,8 @@ const NOGARLIC: StepPermissions = StepPermissions::from_bits_retain(0x8000_0000)
 /// C: struct mfndposdata, one entry of `poss` and `info`
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct MonsterPosition {
-    pub(crate) x: i16,
-    pub(crate) y: i16,
+    /// C: poss
+    pub(crate) at: Coord,
     pub(crate) info: StepPermissions,
 }
 
@@ -356,8 +356,10 @@ impl Game {
                         self.position_info(monster, &mut flags, next_x, next_y, sees_hero)
                     {
                         positions.push(MonsterPosition {
-                            x: next_x,
-                            y: next_y,
+                            at: Coord {
+                                x: next_x,
+                                y: next_y,
+                            },
                             info,
                         });
                     }

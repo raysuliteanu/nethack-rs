@@ -1108,9 +1108,9 @@ impl Game {
         let uncursed = positions
             .iter()
             .filter(|p| {
-                !(self.monster_at_position(p.x, p.y).is_some()
+                !(self.monster_at_position(p.at.x, p.at.y).is_some()
                     && !p.info.intersects(ALLOW_M | ALLOW_MDISP))
-                    && !self.cursed_object_at(p.x, p.y)
+                    && !self.cursed_object_at(p.at.x, p.at.y)
             })
             .count() as i32;
         let better_with_displacing = self.should_displace(monster, &positions, goal.x, goal.y);
@@ -1122,7 +1122,7 @@ impl Game {
         let mut nearest = distance_to_goal(old_x, old_y);
 
         'positions: for p in &positions {
-            let (x, y) = (p.x, p.y);
+            let (x, y) = (p.at.x, p.at.y);
             let leashed = self.monsters.get(monster).leashed;
             // If leashed, we drag him along.
             if leashed && self.distance_to_hero(x, y) > 4 {
@@ -1325,26 +1325,27 @@ impl Game {
             self.monster_attacks_hero(monster);
             return MonsterMove::Done;
         }
-        if !self.monster_crosses_regions(monster, p.x, p.y) {
+        if !self.monster_crosses_regions(monster, p.at.x, p.at.y) {
             return MonsterMove::Moved;
         }
-        if self.wields_digging_tool(monster, p.x, p.y) {
+        if self.wields_digging_tool(monster, p.at.x, p.at.y) {
             return MonsterMove::Nothing;
         }
         // Insert a worm_move() if worms ever begin to eat things.
         let was_seen = self.can_see_monster(monster);
         self.take_monster_off_map(old_x, old_y);
-        self.place_monster(monster, p.x, p.y);
+        self.place_monster(monster, p.at.x, p.at.y);
         if cursed && (was_seen || self.can_see_monster(monster)) {
             // Describe top item of pile, not necessarily cursed item itself;
             // don't use glyph_at() here--it would return the pet but we want
             // to know whether an object is remembered at this map location.
-            let remembered = self.level.memory[crate::dungeon::level::cell_index(p.x, p.y)].glyph;
+            let remembered =
+                self.level.memory[crate::dungeon::level::cell_index(p.at.x, p.at.y)].glyph;
             let object = if !self.hallucination()
                 && self.level.hero_memory
                 && crate::interface::pick_position::glyph_is_object(remembered)
             {
-                self.level.objects_at[p.x as usize * ROWNO + p.y as usize]
+                self.level.objects_at[p.at.x as usize * ROWNO + p.at.y as usize]
             } else {
                 None
             };

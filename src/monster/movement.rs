@@ -1144,11 +1144,11 @@ impl Game {
     ) -> bool {
         let (mut with, mut without): (Option<i32>, Option<i32>) = (None, None);
         for p in positions {
-            let distance = distance_squared(p.x, p.y, goal_x, goal_y);
-            let shortest = if self.monster_at_position(p.x, p.y).is_some()
+            let distance = distance_squared(p.at.x, p.at.y, goal_x, goal_y);
+            let shortest = if self.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
-                && !self.is_undesirable_displacement(monster, p.x, p.y)
+                && !self.is_undesirable_displacement(monster, p.at.x, p.at.y)
             {
                 &mut with
             } else {
@@ -1951,7 +1951,7 @@ impl Game {
                 skills(can_tunnel),
             );
         };
-        let (mut x, mut y) = (chosen.x, chosen.y);
+        let (mut x, mut y) = (chosen.at.x, chosen.at.y);
         if !self.hero_at(x, y) && self.is_stuck_to_hero(monster) {
             return MonsterMove::Done;
         }
@@ -2147,10 +2147,10 @@ impl Game {
             if avoid && p.info.contains(NOTONL) {
                 continue;
             }
-            if self.avoids_kicked_location(monster, p.x, p.y) {
+            if self.avoids_kicked_location(monster, p.at.x, p.at.y) {
                 continue;
             }
-            if self.monster_at_position(p.x, p.y).is_some()
+            if self.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
                 && !better_with_displacing
@@ -2160,13 +2160,12 @@ impl Game {
             if approach != APPROACH_ANYWHERE {
                 // Don't go back where it just came from.
                 for (j, spot) in m.track[..track_count].iter().enumerate() {
-                    if (p.x, p.y) == (spot.x, spot.y) && self.rng.below(4 * (count - j as i32)) != 0
-                    {
+                    if p.at == *spot && self.rng.below(4 * (count - j as i32)) != 0 {
                         continue 'positions;
                     }
                 }
             }
-            let distance = distance_squared(p.x, p.y, goal.x, goal.y);
+            let distance = distance_squared(p.at.x, p.at.y, goal.x, goal.y);
             let nearer = distance < nearest;
             let wander = approach == APPROACH_ANYWHERE && {
                 choices += 1;
