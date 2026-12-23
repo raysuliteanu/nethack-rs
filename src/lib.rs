@@ -36,19 +36,6 @@ pub mod tables;
 pub mod timer;
 mod tributes;
 
-/// A map coordinate or distance, `int16_t`.
-/// C: coordxy
-pub type Coordxy = i16;
-/// A small signed value, `int8_t`. 5.0.0 replaced the old `xchar` with this
-/// and `coordxy`.
-/// C: xint8
-#[expect(dead_code, reason = "C's type, not used yet")]
-type XInt8 = i8;
-/// A signed value, `int16_t`.
-/// C: xint16
-#[expect(dead_code, reason = "C's type, not used yet")]
-type XInt16 = i16;
-
 /// The pinned upstream `dat/` directory that `just reference` prepares.
 pub const REFERENCE_DAT_DIR: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/reference/NetHack-5.0.0/dat");

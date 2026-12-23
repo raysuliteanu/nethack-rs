@@ -3,7 +3,6 @@
 
 use std::fmt::Write as _;
 
-use nethack_rs::Coordxy;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::{COLNO, Coord, Level, ObjectKind, ROWNO, Terrain};
 use nethack_rs::game::Game;
@@ -21,8 +20,8 @@ pub fn dump_level(level: &Level, address: LevelAddress) -> String {
         for x in 0..COLNO {
             let cell = level
                 .cell(Coord {
-                    x: x as Coordxy,
-                    y: y as Coordxy,
+                    x: x as i16,
+                    y: y as i16,
                 })
                 .expect("every map position is on the level");
             if cell.terrain == Terrain::Stone

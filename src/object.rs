@@ -31,7 +31,6 @@ pub mod worn;
 
 use std::collections::HashMap;
 
-use crate::Coordxy;
 use crate::game::Game;
 use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
@@ -94,9 +93,9 @@ pub struct Object {
     /// C: o_id
     pub id: u32,
     /// C: ox
-    pub x: Coordxy,
+    pub x: i16,
     /// C: oy
-    pub y: Coordxy,
+    pub y: i16,
     /// C: otyp
     pub kind: i16,
     /// C: owt

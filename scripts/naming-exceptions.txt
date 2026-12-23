@@ -35,7 +35,7 @@ filepath fn func id init iter len locale misc rng runtime savefile tmp
 shim
 
 # Offsets and map cells that keep their short names
-coordxy dy dz rect rects yy
+dy dz rect rects yy
 
 # Option names that players set
 attr bgcolors biff customcolors customsymbols idlecheckpoint invlet

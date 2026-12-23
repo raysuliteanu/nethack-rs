@@ -29,7 +29,6 @@
 //! C: monmove.c
 //! C: cmd.c
 
-use crate::Coordxy;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{MonsterId, ObjectId};
@@ -58,10 +57,12 @@ pub(crate) const MAX_ROOMS: usize = 40;
 /// `i` has C room index `SUBROOM_BASE + i`.
 pub(crate) const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
+/// A map position; each axis is C's `int16_t` coordinate type.
+/// C: coordxy
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Coord {
-    pub x: Coordxy,
-    pub y: Coordxy,
+    pub x: i16,
+    pub y: i16,
 }
 
 /// Location types in `rm.h`.
@@ -380,26 +381,26 @@ pub struct ExclusionZone {
     /// C: zonetype
     pub zone_type: crate::level_generation::special_level::LevelRegionKind,
     /// C: lx
-    pub low_x: Coordxy,
+    pub low_x: i16,
     /// C: ly
-    pub low_y: Coordxy,
+    pub low_y: i16,
     /// C: hx
-    pub high_x: Coordxy,
+    pub high_x: i16,
     /// C: hy
-    pub high_y: Coordxy,
+    pub high_y: i16,
 }
 
 /// Rectangular room data corresponding to C `struct mkroom`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Room {
     /// C: lx
-    pub low_x: Coordxy,
+    pub low_x: i16,
     /// C: hx
-    pub high_x: Coordxy,
+    pub high_x: i16,
     /// C: ly
-    pub low_y: Coordxy,
+    pub low_y: i16,
     /// C: hy
-    pub high_y: Coordxy,
+    pub high_y: i16,
     pub kind: RoomKind,
     /// The type the room was made with, which stays when
     /// entering the room clears `kind`.
@@ -425,7 +426,7 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn ordinary(low_x: Coordxy, high_x: Coordxy, low_y: Coordxy, high_y: Coordxy) -> Self {
+    pub fn ordinary(low_x: i16, high_x: i16, low_y: i16, high_y: i16) -> Self {
         Self {
             low_x,
             high_x,

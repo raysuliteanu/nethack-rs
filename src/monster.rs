@@ -53,7 +53,6 @@ pub(crate) mod worm;
 
 use std::collections::HashMap;
 
-use crate::Coordxy;
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
 use crate::tables::MonsterType;
@@ -340,13 +339,13 @@ pub struct Monster {
     /// C: malign
     pub alignment: i8,
     /// C: mx
-    pub x: Coordxy,
+    pub x: i16,
     /// C: my
-    pub y: Coordxy,
+    pub y: i16,
     /// C: mux
-    pub believed_hero_x: Coordxy,
+    pub believed_hero_x: i16,
     /// C: muy
-    pub believed_hero_y: Coordxy,
+    pub believed_hero_y: i16,
     /// C: mtrack
     pub track: [Coord; MTSZ],
     /// C: mhp

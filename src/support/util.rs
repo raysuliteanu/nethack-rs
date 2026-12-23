@@ -485,28 +485,18 @@ pub fn sign_of(n: i32) -> i32 {
 
 /// The number of moves between two points.
 /// C: hacklib.c:distmin()
-pub fn chebyshev_distance(
-    x0: crate::Coordxy,
-    y0: crate::Coordxy,
-    x1: crate::Coordxy,
-    y1: crate::Coordxy,
-) -> i32 {
+pub fn chebyshev_distance(x0: i16, y0: i16, x1: i16, y1: i16) -> i32 {
     // C stores the deltas in coordxy.
-    let dx = (i32::from(x0) - i32::from(x1)) as crate::Coordxy;
-    let dy = (i32::from(y0) - i32::from(y1)) as crate::Coordxy;
+    let dx = (i32::from(x0) - i32::from(x1)) as i16;
+    let dy = (i32::from(y0) - i32::from(y1)) as i16;
     i32::from(dx.wrapping_abs().max(dy.wrapping_abs()))
 }
 
 /// The squared Euclidean distance between two points.
 /// C: hacklib.c:dist2()
-pub fn distance_squared(
-    x0: crate::Coordxy,
-    y0: crate::Coordxy,
-    x1: crate::Coordxy,
-    y1: crate::Coordxy,
-) -> i32 {
-    let dx = i32::from((i32::from(x0) - i32::from(x1)) as crate::Coordxy);
-    let dy = i32::from((i32::from(y0) - i32::from(y1)) as crate::Coordxy);
+pub fn distance_squared(x0: i16, y0: i16, x1: i16, y1: i16) -> i32 {
+    let dx = i32::from((i32::from(x0) - i32::from(x1)) as i16);
+    let dy = i32::from((i32::from(y0) - i32::from(y1)) as i16);
     dx * dx + dy * dy
 }
 
@@ -524,12 +514,7 @@ pub fn integer_sqrt(mut value: i32) -> i32 {
 
 /// Whether two points share a row, column or diagonal.
 /// C: hacklib.c:online2()
-pub fn shares_line(
-    x0: crate::Coordxy,
-    y0: crate::Coordxy,
-    x1: crate::Coordxy,
-    y1: crate::Coordxy,
-) -> bool {
+pub fn shares_line(x0: i16, y0: i16, x1: i16, y1: i16) -> bool {
     let dx = i32::from(x0) - i32::from(x1);
     let dy = i32::from(y0) - i32::from(y1);
     dy == 0 || dx == 0 || dy == dx || dy == -dx
