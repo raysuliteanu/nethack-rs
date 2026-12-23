@@ -10,14 +10,14 @@
 
 pub mod action;
 pub mod action_context;
-pub mod combat;
-pub mod command;
+mod combat;
+mod command;
 pub mod display;
 pub mod dungeon;
 pub mod end_of_game;
 pub mod flags;
 pub mod game;
-pub mod game_loop;
+mod game_loop;
 pub mod hero;
 pub mod interface;
 pub mod level_generation;
@@ -25,16 +25,16 @@ pub mod lua;
 pub mod monster;
 pub mod object;
 mod option_defaults;
-pub mod options;
+mod options;
 pub mod persistence;
 pub mod program;
 pub mod rng;
 pub mod rumors;
-pub mod shop;
+mod shop;
 pub mod support;
 pub mod tables;
 pub mod timer;
-pub mod tributes;
+mod tributes;
 
 /// A map coordinate or distance, `int16_t`.
 /// C: coordxy
@@ -42,10 +42,12 @@ pub type Coordxy = i16;
 /// A small signed value, `int8_t`. 5.0.0 replaced the old `xchar` with this
 /// and `coordxy`.
 /// C: xint8
-pub type XInt8 = i8;
+#[expect(dead_code, reason = "C's type, not used yet")]
+type XInt8 = i8;
 /// A signed value, `int16_t`.
 /// C: xint16
-pub type XInt16 = i16;
+#[expect(dead_code, reason = "C's type, not used yet")]
+type XInt16 = i16;
 
 /// The pinned upstream `dat/` directory that `just reference` prepares.
 pub const REFERENCE_DAT_DIR: &str =
