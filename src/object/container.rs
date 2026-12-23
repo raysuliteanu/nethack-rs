@@ -2081,33 +2081,13 @@ impl Game {
     }
 
     /// Whether lit `object` is seen to go out.
-    fn sees_light_go_out(&self, object: ObjectId) -> bool {
+    pub(crate) fn sees_light_go_out(&self, object: ObjectId) -> bool {
         if self.objects.get(object).location == crate::object::OBJ_MINVENT {
             self.object_location(object)
                 .is_some_and(|(x, y)| self.vision.can_see_location(x, y))
         } else {
             !self.blind()
         }
-    }
-
-    /// Puts out lit `object`.
-    /// C: apply.c:snuff_lit()
-    pub(crate) fn snuff_lit(&mut self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        let object_type = o.kind;
-        if !o.lit {
-            return false;
-        }
-        if matches!(object_type, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL) {
-            if self.sees_light_go_out(object) {
-                let name = self.your_object_name_capitalized(object);
-                let go = self.object_tense(object, "go");
-                self.print_message(&format!("{name} {go} out!"));
-            }
-            self.end_burn(object, true);
-            return true;
-        }
-        self.snuff_candle(object)
     }
 
     /// Puts out `object` if it is a lit candle or candelabrum.
