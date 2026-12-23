@@ -20,7 +20,7 @@
 //! C: objnam.c
 
 use crate::game::{Game, ObjectId};
-use crate::monster_type::{FEMALE, MALE, NEUTRAL};
+use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{
     compare_ignore_case, compare_ignore_case_n, copy_case, digit, find_substring_ignore_case,
     fuzzy_match, lower_char,
@@ -1473,8 +1473,10 @@ impl Game {
                     d.s(of + 4).to_vec()
                 }
             };
-            d.species =
-                crate::monster_type::name_to_monster(&String::from_utf8_lossy(&monster), None);
+            d.species = crate::monster::monster_type::name_to_monster(
+                &String::from_utf8_lossy(&monster),
+                None,
+            );
             if d.species == NON_PM {
                 d.species = self.rng.range(
                     i32::from(PM_BLACK_PUDDING - PM_GRAY_OOZE),
@@ -1517,8 +1519,10 @@ impl Game {
                     let (variety, length) = crate::action::eat::tin_variety_named(&text);
                     d.tin_variety = variety;
                     let name = String::from_utf8_lossy(&text[length..]).into_owned();
-                    d.species =
-                        crate::monster_type::name_to_monster(&name, Some(&mut d.monster_gender));
+                    d.species = crate::monster::monster_type::name_to_monster(
+                        &name,
+                        Some(&mut d.monster_gender),
+                    );
                 }
                 d.kind = TIN;
                 return Ok(Next::Typfnd);
@@ -1527,8 +1531,10 @@ impl Game {
                 d.scan
             } {
                 let name = String::from_utf8_lossy(d.s(p + 4)).into_owned();
-                d.species =
-                    crate::monster_type::name_to_monster(&name, Some(&mut d.monster_gender));
+                d.species = crate::monster::monster_type::name_to_monster(
+                    &name,
+                    Some(&mut d.monster_gender),
+                );
                 if d.species >= LOW_PM {
                     d.mem[p] = 0;
                 }
@@ -1550,8 +1556,10 @@ impl Game {
             && base.len() > 2
         {
             let name = String::from_utf8_lossy(base).into_owned();
-            let (species, rest) =
-                crate::monster_type::name_to_monster_plus(&name, Some(&mut d.monster_gender));
+            let (species, rest) = crate::monster::monster_type::name_to_monster_plus(
+                &name,
+                Some(&mut d.monster_gender),
+            );
             d.species = species;
             if species >= LOW_PM {
                 let start_cursor = d.cursor;
@@ -2033,7 +2041,7 @@ impl Game {
             && self.monster_types[species as usize].is_were()
             && no_corpse(self, species)
         {
-            let human = crate::lycanthropy::other_were_form(species);
+            let human = crate::monster::lycanthropy::other_were_form(species);
             if human != NON_PM {
                 species = human;
             }
@@ -2051,7 +2059,7 @@ impl Game {
             CORPSE => {
                 if common && !no_corpse(self, species) {
                     if t.sound == MS_GUARDIAN {
-                        species = crate::monster_type::genus(species, true);
+                        species = crate::monster::monster_type::genus(species, true);
                     }
                     self.set_corpse_species(object, i32::from(species));
                 }
@@ -4553,7 +4561,7 @@ impl Game {
     /// What someone posing as object type `appearance` is called.
     /// C: objnam.c:mimic_obj_name()
     pub(crate) fn posing_object_name(&self, appearance_type: u8, appearance: u32) -> String {
-        if appearance_type == crate::monster_creation::APPEARANCE_OBJECT {
+        if appearance_type == crate::monster::creation::APPEARANCE_OBJECT {
             if appearance == GOLD_PIECE as u32 {
                 return "gold".to_owned();
             }

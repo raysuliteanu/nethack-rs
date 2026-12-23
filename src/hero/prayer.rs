@@ -21,11 +21,11 @@ use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::spell::SpellKnowledge;
 use crate::level::{Coord, Terrain, cell_index};
-use crate::monster_death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
-use crate::monster_traits::Creature;
+use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
+use crate::monster::revival::PLNMSG_OBJ_GLOWS;
+use crate::monster::traits::Creature;
 use crate::object_names::{CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense};
 use crate::quest_text::alignment_text;
-use crate::revival::PLNMSG_OBJ_GLOWS;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::trap::{TT_BURIEDBALL, TT_LAVA};
@@ -159,7 +159,7 @@ impl Game {
     /// Whose the altar at (`x`, `y`) is.
     /// C macro: pray.c:a_align()
     fn altar_alignment_at(&self, x: i16, y: i16) -> i8 {
-        crate::priest::altar_alignment(self.door_flags_at(x, y))
+        crate::monster::priest::altar_alignment(self.door_flags_at(x, y))
     }
 
     /// The god of the altar where the hero is.
@@ -1088,7 +1088,7 @@ impl Game {
             A_NEUTRAL => {
                 self.hero.events.hand_of_elbereth = 2;
                 self.verbalize("Thou shalt be my Envoy of Balance!");
-                let whose = crate::monster_death::possessive(god);
+                let whose = crate::monster::death::possessive(god);
                 self.live_log(LOG_DIVINE_GIFT, &format!("became {whose} Envoy of Balance"));
             }
             _ => {

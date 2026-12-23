@@ -261,7 +261,7 @@ impl Game {
             Some(InnateSource::Role)
         } else if p == BLINDED
             && !self
-                .creature_type(crate::monster_traits::Creature::Hero)
+                .creature_type(crate::monster::traits::Creature::Hero)
                 .has_eyes()
         {
             Some(InnateSource::Form)
@@ -1190,7 +1190,7 @@ impl Game {
         // Increase hit points (when polymorphed, do monster form first in
         // order to retain normal human/whatever increase for later).
         if self.hero_polymorphed() {
-            let more = self.monster_level_hit_points(crate::monster_traits::Creature::Hero);
+            let more = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_hit_points += more;
             // UB-041, bug-compatible with C: this ends up leaving the most
             // hit points as they were, and so takes back the increase.
@@ -1252,7 +1252,7 @@ impl Game {
         // An explicit wizard mode request overrides resistance, and never kills.
         let drainer = if drainer == Some(LEVEL_CHANGE) {
             None
-        } else if self.resists_level_drain(crate::monster_traits::Creature::Hero) {
+        } else if self.resists_level_drain(crate::monster::traits::Creature::Hero) {
             return;
         } else {
             drainer
@@ -1306,7 +1306,7 @@ impl Game {
             h.experience = experience_for_level(hero_level) - 1;
         }
         if self.hero_polymorphed() {
-            let count = self.monster_level_hit_points(crate::monster_traits::Creature::Hero);
+            let count = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_max_hit_points -= count;
             self.hero.polymorph_hit_points -= count;
             if self.hero.polymorph_hit_points <= 0 {

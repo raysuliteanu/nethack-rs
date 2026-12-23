@@ -16,11 +16,11 @@ use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
-use crate::monster_traits::Creature;
-use crate::monster_trap::{
+use crate::monster::traits::Creature;
+use crate::monster::trap::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
 };
-use crate::monster_trap_effects::{GUSH_OF_WATER, squeak};
+use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object_names::{ARM, FOOT, HEAD, LEG, SPINE, an};
 use crate::tables::ids::*;
 use crate::trap::{
@@ -368,7 +368,7 @@ impl Game {
         self.set_hero_trapped(turns, TT_BEARTRAP);
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
-            let name = crate::monster_death::possessive(&name);
+            let name = crate::monster::death::possessive(&name);
             let foot = self.monster_body_part(steed, FOOT);
             self.print_message(&format!("{whose} bear trap closes on {name} {foot}!"));
             if self.missile_hits_monster(0, steed, None, damage, false) {
@@ -560,7 +560,7 @@ impl Game {
         let mut deliberate = false;
         if !sokoban {
             if let Some(steed) = self.hero.steed {
-                let how = if flags & crate::monster_trap::RECURSIVETRAP != 0 {
+                let how = if flags & crate::monster::trap::RECURSIVETRAP != 0 {
                     format!("and {} fall", self.steed_name(steed, None))
                 } else {
                     format!("lead {}", self.poor_steed_name(steed))
@@ -889,7 +889,7 @@ impl Game {
         if let Some(steed) = self.hero.steed.filter(|_| tells) {
             self.steed_shares_position();
             if self.trigger_monster_trap(steed, flags)
-                == crate::monster_movement::TrapResult::Finished
+                == crate::monster::movement::TrapResult::Finished
             {
                 self.free_hero_from_trap(false);
                 return;
@@ -1459,7 +1459,7 @@ impl Game {
         let misses = i32::from(self.hero.armor_class) + 3 <= self.rng.roll(20);
         let name = self.monster_name_with(
             monster,
-            crate::monster_names::Article::A,
+            crate::monster::names::Article::A,
             Some("falling"),
             0,
             true,

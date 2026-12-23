@@ -232,7 +232,7 @@ impl Game {
         self.update_location(x, y);
         // Must wield weapon immediately since pets will otherwise drop it.
         if is_pet && self.monster_type_of(monster).has_attack_type(AT_WEAP) {
-            self.monsters.get_mut(monster).weapon_check = crate::monster_movement::NEED_HTH_WEAPON;
+            self.monsters.get_mut(monster).weapon_check = crate::monster::movement::NEED_HTH_WEAPON;
             self.monster_wields_item(monster);
         }
         Some(monster)

@@ -11,9 +11,9 @@
 //! C: potion.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_death::possessive;
-use crate::monster_names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
-use crate::monster_traits::Creature;
+use crate::monster::death::possessive;
+use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
+use crate::monster::traits::Creature;
 use crate::object_names::HEAD;
 use crate::tables::ids::*;
 
@@ -35,7 +35,7 @@ impl Game {
     /// Potion `potion` breaks on the `saddle` of `monster`.
     /// C: potion.c:potionhit()
     fn potion_wets_saddle(&mut self, monster: MonsterId, potion: ObjectId, saddle: ObjectId) {
-        use crate::monster_names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
+        use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
         let m = self.monsters.get(monster);
         let sees = !self.blind()
             && self.vision.can_see_location(m.x, m.y)
@@ -47,7 +47,7 @@ impl Game {
             SUPPRESS_IT | SUPPRESS_SADDLE,
             false,
         );
-        let whose = crate::object_names::capitalized(crate::monster_death::possessive(&name));
+        let whose = crate::object_names::capitalized(crate::monster::death::possessive(&name));
         let mut affected = false;
         if self.objects.get(potion).kind == POT_WATER {
             let glows = self.object_name_with_verb(saddle, Some("glow"));

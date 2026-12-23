@@ -15,8 +15,8 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId};
 use crate::level::Terrain;
-use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-use crate::monster_traits::Creature;
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::monster::traits::Creature;
 use crate::object_names::{BLOOD, an};
 use crate::tables::ids::*;
 
@@ -155,8 +155,8 @@ impl Game {
                 && monster.is_some_and(|m| {
                     matches!(
                         self.monsters.get(m).appearance_kind(),
-                        crate::monster_creation::APPEARANCE_FURNITURE
-                            | crate::monster_creation::APPEARANCE_OBJECT
+                        crate::monster::creation::APPEARANCE_FURNITURE
+                            | crate::monster::creation::APPEARANCE_OBJECT
                     )
                 })
             {
@@ -264,7 +264,7 @@ impl Game {
     pub fn chat_command(&mut self) -> i32 {
         let t = self.creature_type(Creature::Hero);
         if t.is_silent() {
-            let what = an(crate::monster_names::species_name(&t, self.flags.female));
+            let what = an(crate::monster::names::species_name(&t, self.flags.female));
             self.print_message(&format!("As {what}, you cannot speak."));
             return ECMD_OK;
         }
@@ -438,15 +438,15 @@ impl Game {
             sound = MS_LEADER;
         } else if sound == MS_GUARDIAN && m.species != self.role.guard_species {
             // Make sure it's your role's quest guardian; adjust if not.
-            let kind = crate::monster_type::genus(m.species, true);
+            let kind = crate::monster::monster_type::genus(m.species, true);
             sound = self.monster_types[kind as usize].sound;
         } else if m.is_shopkeeper {
             // Even polymorphed, shopkeepers retain their minds and capitalist
             // bent.
             sound = MS_SELL;
         } else if sound == MS_ORC
-            && (crate::monster_type::same_race(&t, &hero)
-                || crate::monster_type::same_race(&t, &race)
+            && (crate::monster::monster_type::same_race(&t, &hero)
+                || crate::monster::monster_type::same_race(&t, &race)
                 || self.hallucination())
         {
             // Some normally non-speaking types can/will speak if hero is

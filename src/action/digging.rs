@@ -21,10 +21,10 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::traps::TT_WEB;
 use crate::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
-use crate::monster_items::MIGR_RANDOM;
-use crate::monster_positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
-use crate::monster_traits::Creature;
-use crate::monster_trap::{FORCEBUNGLE, FORCETRAP};
+use crate::monster::items::MIGR_RANDOM;
+use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
+use crate::monster::traits::Creature;
+use crate::monster::trap::{FORCEBUNGLE, FORCETRAP};
 use crate::object_names::{FOOT, an};
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
@@ -1689,7 +1689,7 @@ impl Game {
                 "floor"
             };
             if terrain == Terrain::Altar {
-                altar = crate::priest::altar_alignment(
+                altar = crate::monster::priest::altar_alignment(
                     self.altar_mask_at(x, y) & !crate::display::AM_SANCTUM,
                 );
                 format!("{} {what}", crate::quest_text::alignment_text(altar))

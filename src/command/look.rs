@@ -20,11 +20,11 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::interface::window::TextAttribute;
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
     APPEARANCE_SEEN_CLOSE,
 };
-use crate::monster_type::{FEMALE, NEUTRAL};
+use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object_names::an;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ids::*;
@@ -418,8 +418,13 @@ impl Game {
     pub(crate) fn look_at_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> String {
         let accurate = !self.hallucination();
         let name = if accurate && self.monsters.get(monster).species == PM_COYOTE {
-            let name =
-                self.monster_name_with(monster, crate::monster_names::Article::None, None, 0, true);
+            let name = self.monster_name_with(
+                monster,
+                crate::monster::names::Article::None,
+                None,
+                0,
+                true,
+            );
             let m = self.monsters.get(monster);
             let latin = if m.cancelled {
                 COYOTE_NAMES[COYOTE_NAMES.len() - 1]
@@ -428,7 +433,7 @@ impl Game {
             };
             format!("{name} - {latin}")
         } else {
-            self.distant_monster_name(monster, crate::monster_names::Article::None)
+            self.distant_monster_name(monster, crate::monster::names::Article::None)
         };
         let m = self.monsters.get(monster).clone();
         let tail = match ((m.x, m.y) == (x, y), m.is_shopkeeper && accurate) {
@@ -454,7 +459,7 @@ impl Game {
                 }
             } else if self.hero_polymorphed()
                 && self
-                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .creature_type(crate::monster::traits::Creature::Hero)
                     .sticks()
             {
                 ", being held"
@@ -538,7 +543,7 @@ impl Game {
                     "demon"
                 } else {
                     let female = self.monsters.get(monster).female;
-                    crate::monster_names::species_name(&t, female)
+                    crate::monster::names::species_name(&t, female)
                 };
                 format!("warned of {}", crate::command::item_actions::plural(whom))
             });
@@ -666,7 +671,9 @@ impl Game {
                     let whose = if astral && !next_to_hero && high {
                         "aligned"
                     } else {
-                        crate::quest_text::alignment_text(crate::priest::altar_alignment(mask))
+                        crate::quest_text::alignment_text(crate::monster::priest::altar_alignment(
+                            mask,
+                        ))
                     };
                     format!("{whose} {}altar", if high { "high " } else { "" })
                 }

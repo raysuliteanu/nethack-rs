@@ -21,11 +21,11 @@ use crate::combat::monster_fight::{
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
-use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON};
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
-use crate::monster_type::NATTK;
+use crate::monster::death::{XKILL_NOMSG, possessive};
+use crate::monster::monster_type::NATTK;
+use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON};
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::object_names::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
@@ -299,7 +299,7 @@ impl Game {
         }
         let pose = self.hero.appearance_type;
         // Hero might be a mimic.
-        if you.symbol == S_MIMIC && pose != crate::monster_creation::APPEARANCE_NOTHING {
+        if you.symbol == S_MIMIC && pose != crate::monster::creation::APPEARANCE_NOTHING {
             self.mark_unseen_attacker(monster);
             let sticky = you.sticks();
             if sticky && !seen {
@@ -313,14 +313,14 @@ impl Game {
             if sticky {
                 self.set_hero_stuck_to(Some(monster));
             }
-            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+            self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
             self.hero.appearance = 0;
             self.update_location(hero.x, hero.y);
             return true;
         }
         // Non-mimic hero might be mimicking an object after eating mimic
         // corpse.
-        if pose != crate::monster_creation::APPEARANCE_OBJECT {
+        if pose != crate::monster::creation::APPEARANCE_OBJECT {
             return false;
         }
         self.mark_unseen_attacker(monster);

@@ -14,10 +14,10 @@
 //! C: teleport.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_death::possessive;
-use crate::monster_movement::TrapResult;
-use crate::monster_traits::Creature;
-use crate::monster_trap::{FAILEDUNTRAP, FORCETRAP};
+use crate::monster::death::possessive;
+use crate::monster::movement::TrapResult;
+use crate::monster::traits::Creature;
+use crate::monster::trap::{FAILEDUNTRAP, FORCETRAP};
 use crate::object_names::{ARM, FOOT, HEAD, an};
 use crate::tables::ids::*;
 
@@ -678,7 +678,7 @@ impl Game {
         let in_sight = self.sees_monster_in_trap(monster);
         let here = self.hero.level;
         let kind = i32::from(self.level.traps[trap].kind);
-        let mut arrival = crate::monster_items::MIGR_RANDOM;
+        let mut arrival = crate::monster::items::MIGR_RANDOM;
         let destination = match kind {
             HOLE | TRAPDOOR => {
                 if self.topology.is_named(here, "castle") {
@@ -715,7 +715,7 @@ impl Game {
                     }
                     return TrapResult::Finished;
                 }
-                arrival = crate::monster_items::MIGR_PORTAL;
+                arrival = crate::monster::items::MIGR_PORTAL;
                 let destination = self.level.traps[trap].destination;
                 if destination.dungeon < 0 {
                     // UB-066: a portal that a wizard wished for leads nowhere.

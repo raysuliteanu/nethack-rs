@@ -20,7 +20,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
-use crate::monster_type::NATTK;
+use crate::monster::monster_type::NATTK;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -756,7 +756,7 @@ impl Game {
     /// Whether monster `monster`'s disguise blocks light.
     /// C macro: monst.h:is_lightblocker_mappear()
     pub fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
-        use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
         let m = self.monsters.get(monster);
         match m.appearance_kind() {
             APPEARANCE_OBJECT => m.appearance == BOULDER as u32,

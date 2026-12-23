@@ -16,9 +16,9 @@
 //! C: mon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_death::possessive;
-use crate::monster_names::{Article, SUPPRESS_SADDLE};
-use crate::monster_traits::Creature;
+use crate::monster::death::possessive;
+use crate::monster::names::{Article, SUPPRESS_SADDLE};
+use crate::monster::traits::Creature;
 use crate::object_names::capitalized;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -128,7 +128,7 @@ impl Game {
             || (difficulty_cap > 0 && i32::from(m.difficulty) >= difficulty_cap)
             || wrong_place
         {
-            crate::monster_type::big_to_little(i32::from(result)) as i16
+            crate::monster::monster_type::big_to_little(i32::from(result)) as i16
         } else {
             result
         };
@@ -400,7 +400,7 @@ impl Game {
                 species = NON_PM;
                 break;
             }
-            species = crate::monster_type::name_to_monster(&answer, None);
+            species = crate::monster::monster_type::name_to_monster(&answer, None);
             if species == NON_PM {
                 (class, species) = self.name_to_monster_class(&answer);
                 if let Some(class) = class
@@ -497,8 +497,8 @@ impl Game {
         if self.monsters.get(monster).shapeshifter_species == NON_PM {
             // Nazgul and erinyes are immune too.
             if old.is_rider()
-                || crate::monster_creation::birth_limit(old_species)
-                    < crate::monster_creation::MAXMONNO
+                || crate::monster::creation::birth_limit(old_species)
+                    < crate::monster::creation::MAXMONNO
             {
                 return false;
             }
@@ -1107,7 +1107,7 @@ impl Game {
             let name = self.monster_name(monster);
             self.you(&format!("can no longer ride {name}."));
             if self.monster_type_of(monster).touch_petrifies()
-                && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+                && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let luck = self.luck();
                 if self.rng.luck_adjusted(3, luck) != 0 {
@@ -1118,7 +1118,7 @@ impl Game {
                     self.petrify_hero(&cause);
                 }
             }
-            self.dismount(crate::monster_death::DismountReason::Fell);
+            self.dismount(crate::monster::death::DismountReason::Fell);
         }
     }
 }

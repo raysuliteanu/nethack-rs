@@ -1411,7 +1411,7 @@ impl Game {
         let after_digits = name.trim_start_matches(|c: char| c.is_ascii_digit());
         let is_number = after_digits.is_empty() || after_digits.starts_with([' ', '\t']);
         let is_creature = |text: &str| {
-            crate::monster_type::name_to_monster(text, None) >= crate::tables::ids::LOW_PM
+            crate::monster::monster_type::name_to_monster(text, None) >= crate::tables::ids::LOW_PM
         };
         let looks_like_other = is_food
             || is_number

@@ -17,9 +17,9 @@ use crate::dungeon::LevelAddress;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
-use crate::monster_creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
+use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
+use crate::monster::priest::SpecialMove;
 use crate::object_names::{an, capitalized};
-use crate::priest::SpecialMove;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
 
@@ -505,7 +505,7 @@ impl Game {
         let (x, y, female) = (m.x, m.y, m.female);
         if spotted {
             let t = self.monster_type_of(guard);
-            let name = crate::monster_names::species_name(&t, female);
+            let name = crate::monster::names::species_name(&t, female);
             let names = crate::command::item_actions::plural(name);
             self.print_message(&format!("Suddenly one of the Vault's {names} enters!"));
             self.update_location(x, y);
@@ -621,7 +621,7 @@ impl Game {
         }
         if self.hero.properties[STRANGLED].intrinsic != 0
             || self
-                .creature_type(crate::monster_traits::Creature::Hero)
+                .creature_type(crate::monster::traits::Creature::Hero)
                 .is_silent()
             || self.multi_turn < 0
         {
@@ -690,7 +690,7 @@ impl Game {
                 // weapon.
                 if self.monsters.get(guard).weapon.is_none() {
                     self.monsters.get_mut(guard).weapon_check =
-                        crate::monster_movement::NEED_HTH_WEAPON as _;
+                        crate::monster::movement::NEED_HTH_WEAPON as _;
                     self.monster_wields_item(guard);
                 }
             }
@@ -1017,7 +1017,7 @@ impl Game {
         }
         let name = self.monster_name_with(
             guard,
-            crate::monster_names::Article::A,
+            crate::monster::names::Article::A,
             Some("angry"),
             0,
             false,
@@ -1120,7 +1120,7 @@ impl Game {
             if !done && self.rng.below(10) == 0 {
                 let held = self.hero.stuck_to.is_some()
                     && !self
-                        .creature_type(crate::monster_traits::Creature::Hero)
+                        .creature_type(crate::monster::traits::Creature::Hero)
                         .sticks();
                 if !self.hero.swallowed && !held {
                     self.guard_says("Move along!");
@@ -1434,7 +1434,7 @@ impl Game {
             let text = format!(
                 "To Croesus: here's the gold recovered from {} the {}.",
                 self.player_name,
-                crate::monster_names::species_name(&t, self.flags.female)
+                crate::monster::names::species_name(&t, self.flags.female)
             );
             self.make_grave(to.x, to.y, Some(&text));
             to

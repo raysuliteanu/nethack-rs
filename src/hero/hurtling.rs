@@ -12,7 +12,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::level::{Coord, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
 
@@ -208,7 +208,7 @@ impl Game {
     /// The hero, flying through the air, runs into `monster` at (`x`, `y`).
     /// C: dothrow.c:hurtle_step()
     fn hero_bumps_into(&mut self, monster: MonsterId, x: i16, y: i16) {
-        use crate::monster_names::{AUGMENT_IT, Article, SUPPRESS_SADDLE};
+        use crate::monster::names::{AUGMENT_IT, Article, SUPPRESS_SADDLE};
         let shown = self.glyph_at(x, y);
         let shown =
             crate::display::glyph_is_monster(shown) || shown == crate::display::GLYPH_INVISIBLE;
@@ -310,7 +310,7 @@ impl Game {
         if !m.is_dead() {
             let at = Coord { x: m.x, y: m.y };
             if self.trap_at(at).is_some() {
-                self.trigger_monster_trap(monster, crate::monster_trap::FORCEBUNGLE);
+                self.trigger_monster_trap(monster, crate::monster::trap::FORCEBUNGLE);
             } else {
                 self.monster_in_liquid(monster);
             }
@@ -321,7 +321,7 @@ impl Game {
     /// it goes on.
     /// C: dothrow.c:mhurtle_step()
     fn monster_hurtle_step(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
-        use crate::monster_movement::TrapResult;
+        use crate::monster::movement::TrapResult;
         if !crate::teleport::is_on_map(x, y) {
             return false;
         }
@@ -348,7 +348,7 @@ impl Game {
             if self.is_water_wall(x, y) {
                 return false;
             }
-            return self.trigger_monster_trap(monster, crate::monster_trap::HURTLING)
+            return self.trigger_monster_trap(monster, crate::monster::trap::HURTLING)
                 == TrapResult::Finished;
         }
         const BODY_ARMOR: [i64; 3] = [W_ARMU, W_ARM, W_ARMC];
@@ -397,7 +397,7 @@ impl Game {
                 && w.body_armor.is_none()
                 && w.cloak.is_none()
             {
-                use crate::monster_names::{Article, EXACT_NAME, SUPPRESS_NAME};
+                use crate::monster::names::{Article, EXACT_NAME, SUPPRESS_NAME};
                 let article = if self.monsters.get(monster).tameness != 0 {
                     Article::Your
                 } else {

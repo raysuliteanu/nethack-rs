@@ -16,6 +16,41 @@
 //! C: monst.h
 //! C: mextra.h
 
+pub mod creation;
+pub mod death;
+pub mod eating;
+pub mod genocide;
+pub mod growth;
+pub mod items;
+pub mod level_followers;
+pub mod lycanthropy;
+pub mod minions;
+pub mod monster_type;
+pub mod mood;
+pub mod movement;
+pub mod names;
+pub mod pet;
+pub mod pet_attitude;
+pub mod pet_movement;
+pub mod player_monster;
+pub mod positions;
+pub mod priest;
+pub mod revival;
+pub mod shapechange;
+pub mod slime_cures;
+pub mod sounds;
+pub mod speech;
+pub mod spells;
+pub mod steed;
+pub mod traits;
+pub mod trap;
+pub mod trap_effects;
+pub mod turn;
+pub mod vault;
+pub mod weapons;
+pub mod wizard_of_yendor;
+pub mod worm;
+
 use std::collections::HashMap;
 
 use crate::Coordxy;
@@ -249,7 +284,7 @@ pub struct MonsterExtensions {
     /// C: mgivenname
     pub given_name: Option<String>,
     /// C: egd
-    pub guard: Option<crate::vault::GuardInfo>,
+    pub guard: Option<crate::monster::vault::GuardInfo>,
     /// C: emin
     pub minion: Option<MinionInfo>,
     /// C: epri
@@ -553,8 +588,8 @@ impl crate::game::Game {
             // it is accompanying the hero to another level.
             if !matches!(
                 monster.appearance_kind(),
-                crate::monster_creation::APPEARANCE_NOTHING
-                    | crate::monster_creation::APPEARANCE_MONSTER
+                crate::monster::creation::APPEARANCE_NOTHING
+                    | crate::monster::creation::APPEARANCE_MONSTER
             ) {
                 self.reveal_mimic(id);
             }
@@ -587,7 +622,7 @@ impl crate::game::Game {
         // long worm gets truncated.
         let segments = self
             .count_worm_segments(id)
-            .min(crate::worm::MAX_NUM_WORMS as i32 - 1);
+            .min(crate::monster::worm::MAX_NUM_WORMS as i32 - 1);
         self.worm_gone(id);
         // Put the head back, if it was on the map.
         if x != 0 {
@@ -647,7 +682,7 @@ impl crate::game::Game {
         self.migrate_to_place(
             id,
             to_level,
-            crate::monster_items::MIGR_APPROX_XY,
+            crate::monster::items::MIGR_APPROX_XY,
             Some(place),
         );
     }

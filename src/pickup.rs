@@ -202,7 +202,7 @@ impl Game {
             return true;
         }
         if self.monster_type_of(engulfer).digests() {
-            let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+            let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
             self.you(&format!("pick up {whose} tongue."));
             self.print_message("But it's kind of slimy, so you drop it.");
         } else {
@@ -216,7 +216,7 @@ impl Game {
     /// C: hack.c:pickup_checks()
     fn pickup_checks(&mut self) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let t = self.creature_type(crate::monster::traits::Creature::Hero);
         let above = self.water_walking()
             || t.is_floater()
             || t.is_clinger()

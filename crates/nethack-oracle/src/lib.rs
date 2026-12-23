@@ -620,7 +620,7 @@ impl Oracle {
             achievements: u.uachieved,
             conduct: {
                 let c = &u.uconduct;
-                nethack_rs::pet::Conduct {
+                nethack_rs::monster::pet::Conduct {
                     unvegetarian: c.unvegetarian,
                     unvegan: c.unvegan,
                     food: c.food,

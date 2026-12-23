@@ -13,7 +13,7 @@
 
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{NECK, capitalized, verb_tense};
 use crate::tables::ids::*;
 
@@ -297,7 +297,7 @@ impl Game {
             return Some(hero_attacks || hit.visible);
         }
         if bodiless {
-            let whose = crate::monster_death::possessive(&self.monster_name(m));
+            let whose = crate::monster::death::possessive(&self.monster_name(m));
             let neck = self.monster_body_part(m, NECK);
             self.print_message(&format!("{blade} slices through {whose} {neck}."));
             return Some(true);

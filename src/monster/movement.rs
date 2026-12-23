@@ -18,12 +18,12 @@ use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::monster::MTSZ;
-use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-use crate::monster_positions::*;
-use crate::monster_traits::Creature;
-use crate::monster_type::NATTK;
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::monster::monster_type::NATTK;
+use crate::monster::positions::*;
+use crate::monster::priest::SpecialMove;
+use crate::monster::traits::Creature;
 use crate::object_names::{ARM, HEAD, an, capitalized, make_plural};
-use crate::priest::SpecialMove;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
@@ -1834,7 +1834,7 @@ impl Game {
                 && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
             let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
             let hero_mimics = |kind: i16| {
-                disguise == crate::monster_creation::APPEARANCE_OBJECT
+                disguise == crate::monster::creation::APPEARANCE_OBJECT
                     && as_what as i32 == i32::from(kind)
             };
             if !m.can_see

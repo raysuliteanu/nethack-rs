@@ -19,8 +19,8 @@ use crate::erosion::ErosionOutcome;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::level::{Coord, Terrain};
-use crate::monster_movement::NO_TRAP_FLAGS;
-use crate::monster_traits::Creature;
+use crate::monster::movement::NO_TRAP_FLAGS;
+use crate::monster::traits::Creature;
 use crate::object_names::{ARM, FACE, HAND, HEAD, make_plural};
 use crate::tables::ids::*;
 

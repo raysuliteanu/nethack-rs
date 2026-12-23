@@ -314,7 +314,7 @@ impl Game {
             && let Some(saddle) = self.which_armor(steed, W_SADDLE)
             && self.is_untouchable(saddle, false)
         {
-            self.dismount(crate::monster_death::DismountReason::Thrown);
+            self.dismount(crate::monster::death::DismountReason::Thrown);
         }
         let drop = dropping == DropUntouchable::Everything;
         // The hero might lose inventory items, so rescan it each time.
@@ -426,7 +426,8 @@ impl Game {
             && let Some((x, y)) = self.object_location(object)
         {
             let o = self.objects.get(object);
-            let what = if self.instance_flags.last_msg == crate::revival::PLNMSG_OBJ_GLOWS {
+            let what = if self.instance_flags.last_msg == crate::monster::revival::PLNMSG_OBJ_GLOWS
+            {
                 if o.quantity == 1 { "It" } else { "They" }.to_owned()
             } else if self.carried(object) || self.vision.can_see_location(x, y) {
                 self.your_object_name_capitalized(object)

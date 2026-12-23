@@ -15,9 +15,9 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::monster_death::XKILL_NOMSG;
-use crate::monster_traits::Creature;
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster::death::XKILL_NOMSG;
+use crate::monster::traits::Creature;
 use crate::object_names::{an, plural_suffix};
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
@@ -241,7 +241,7 @@ impl Game {
         }
         if seen {
             let name = if self.monsters.get(monster).tameness != 0 {
-                use crate::monster_names::{Article, SUPPRESS_SADDLE};
+                use crate::monster::names::{Article, SUPPRESS_SADDLE};
                 let suppress = if self.monster_has_given_name(monster) {
                     SUPPRESS_SADDLE
                 } else {
@@ -370,7 +370,7 @@ impl Game {
                 if mask & crate::display::AM_SANCTUM != 0 {
                     return;
                 }
-                let alignment = crate::priest::altar_alignment(mask);
+                let alignment = crate::monster::priest::altar_alignment(mask);
                 let whose = crate::quest_text::alignment_text(alignment);
                 Some(format!("{whose} altar falls"))
             }
@@ -382,7 +382,7 @@ impl Game {
             }
             if terrain == Terrain::Altar {
                 let mask = self.altar_mask_at(x, y);
-                self.desecrate_altar(false, crate::priest::altar_alignment(mask));
+                self.desecrate_altar(false, crate::monster::priest::altar_alignment(mask));
             }
             self.open_chasm(x, y, hero_in_pit);
             return;

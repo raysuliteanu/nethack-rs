@@ -19,12 +19,12 @@ use crate::combat::monster_missiles::exclamation;
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
-use crate::monster_traits::Creature;
+use crate::monster::death::{XKILL_NOMSG, possessive};
+use crate::monster::movement::{MonsterMove, NO_TRAP_FLAGS};
+use crate::monster::traits::Creature;
 use crate::object_names::{HAND, an, capitalized, make_plural, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
@@ -506,7 +506,7 @@ impl Game {
         } else if crate::display::glyph_is_monster(glyph) {
             let species = crate::display::glyph_species(glyph).expect("a monster glyph");
             let shown = &self.monster_types[species as usize];
-            let name = crate::monster_names::species_name(shown, m.female);
+            let name = crate::monster::names::species_name(shown, m.female);
             format!("Wait!  That {name} is really")
         } else {
             "Wait!  That's".to_owned()
@@ -516,9 +516,9 @@ impl Game {
         } else if shape == APPEARANCE_MONSTER {
             self.monster_name_with(
                 monster,
-                crate::monster_names::Article::A,
+                crate::monster::names::Article::A,
                 None,
-                crate::monster_names::EXACT_NAME,
+                crate::monster::names::EXACT_NAME,
                 true,
             )
         } else if self.monster_type_of(monster).symbol == S_MIMIC
@@ -527,7 +527,7 @@ impl Game {
         {
             self.monster_name_with(
                 monster,
-                crate::monster_names::Article::A,
+                crate::monster::names::Article::A,
                 Some("sleeping"),
                 0,
                 false,
@@ -1593,7 +1593,7 @@ impl Game {
         // 2.5% chance of shattering defender's weapon when using a two-handed
         // weapon; less if uwep is rusted.
         self.set_not_wielded(monster, Some(weapon));
-        self.monsters.get_mut(monster).weapon_check = crate::monster_movement::NEED_WEAPON;
+        self.monsters.get_mut(monster).weapon_check = crate::monster::movement::NEED_WEAPON;
         let what = if self.can_see_monster(monster) {
             self.your_object_with_verb_capitalized(weapon, Some("shatter"))
         } else {

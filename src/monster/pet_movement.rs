@@ -14,16 +14,16 @@
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::monster::{MTSZ, PetMemory};
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_movement::{
+use crate::monster::movement::{
     ACCFOOD, APPORT, CADAVER, DOGFOOD, MANFOOD, MonsterMove, NEED_HTH_WEAPON, NEED_WEAPON, UNDEF,
 };
-use crate::monster_names::species_name;
-use crate::monster_positions::*;
-use crate::monster_traits::Creature;
+use crate::monster::names::species_name;
+use crate::monster::positions::*;
+use crate::monster::traits::Creature;
+use crate::monster::{MTSZ, PetMemory};
 use crate::object_names::{an, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
@@ -1055,7 +1055,7 @@ impl Game {
         // Let steeds eat and maybe throw rider during Conflict.
         if self.hero.steed == Some(monster) {
             if self.conflict() && !self.resists_conflict(monster) {
-                self.dismount(crate::monster_death::DismountReason::Thrown);
+                self.dismount(crate::monster::death::DismountReason::Thrown);
                 return MonsterMove::Moved;
             }
             hero_distance = 1;
@@ -1511,7 +1511,7 @@ impl Game {
         // saddle would come off, triggering DISMOUNT_FELL, but mimicking
         // doesn't impact monster's equipment.
         if self.hero.steed == Some(monster) {
-            self.dismount(crate::monster_death::DismountReason::Polymorph);
+            self.dismount(crate::monster::death::DismountReason::Polymorph);
         }
         let symbol = self.monster_types[species as usize].symbol;
         let mut pose = POSES[POSES.len() - 1];

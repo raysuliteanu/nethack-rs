@@ -131,7 +131,7 @@ impl Game {
             self.print_message("I see no monster there.");
             return;
         };
-        let name = self.distant_monster_name(monster, crate::monster_names::Article::The);
+        let name = self.distant_monster_name(monster, crate::monster::names::Article::The);
         let Some(given) = self.name_from_player(&format!("What do you want to call {name}?"))
         else {
             return;
@@ -178,8 +178,8 @@ impl Game {
         let hidden = m.undetected
             || matches!(
                 m.appearance_kind(),
-                crate::monster_creation::APPEARANCE_FURNITURE
-                    | crate::monster_creation::APPEARANCE_OBJECT
+                crate::monster::creation::APPEARANCE_FURNITURE
+                    | crate::monster::creation::APPEARANCE_OBJECT
             )
             || (m.invisible && !self.see_invisible());
         let seen = self.vision.can_see_location(x, y) || self.see_with_infrared(monster);

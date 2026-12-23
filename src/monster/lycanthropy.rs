@@ -12,8 +12,8 @@
 //! C: were.c
 
 use crate::game::{Game, MonsterId};
-use crate::monster_names::species_name;
-use crate::pet_movement::FULL_MOON;
+use crate::monster::names::species_name;
+use crate::monster::pet_movement::FULL_MOON;
 use crate::tables::ids::*;
 
 /// The other form of werecreature `species`, or `NON_PM`.

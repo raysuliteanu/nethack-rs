@@ -28,8 +28,8 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE,
 };
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::monster_items::{MIGR_EXACT_XY, MIGR_RANDOM};
-use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
+use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
+use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object_names::{ARM, capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
@@ -497,7 +497,7 @@ impl Game {
     pub(crate) fn smell_command(&mut self) -> i32 {
         let mut at = self.hero.position;
         if !self
-            .creature_type(crate::monster_traits::Creature::Hero)
+            .creature_type(crate::monster::traits::Creature::Hero)
             .olfaction()
         {
             self.you("are incapable of detecting odors in your present form.");
@@ -644,7 +644,7 @@ impl Game {
             // Normal case: hero is credited/blamed.
             let verb = if nonliving { "destroy" } else { "kill" };
             self.you(&format!("{verb} {name}!"));
-            self.hero_kills_monster(monster, crate::monster_death::XKILL_NOMSG);
+            self.hero_kills_monster(monster, crate::monster::death::XKILL_NOMSG);
         } else {
             self.action_context.monster_moving = true;
             let how = if nonliving { "destroyed" } else { "killed" };
@@ -870,10 +870,10 @@ impl Game {
             request.random = true;
             return Some(request);
         }
-        let mut gender = crate::monster_type::NEUTRAL;
-        let species = crate::monster_type::name_to_monster(name, Some(&mut gender));
+        let mut gender = crate::monster::monster_type::NEUTRAL;
+        let species = crate::monster::monster_type::name_to_monster(name, Some(&mut gender));
         let named_female = match gender {
-            crate::monster_type::NEUTRAL => None,
+            crate::monster::monster_type::NEUTRAL => None,
             gender => Some(gender != 0),
         };
         if request.female.is_none() {
@@ -906,14 +906,14 @@ impl Game {
         let mut species = chosen;
         if let Some(wanted) = chosen
             && let Some(other) =
-                crate::revival::revives_as_other(&self.monster_types, wanted, false, false)
+                crate::monster::revival::revives_as_other(&self.monster_types, wanted, false, false)
         {
             species = Some(other);
             if wanted != PM_LONG_WORM_TAIL {
                 // Wizard mode can override handling of special monsters.
                 let name = |g: &Self, species: i16| {
                     let names = &g.monster_types[species as usize].names;
-                    names[crate::monster_type::NEUTRAL as usize].unwrap_or_default()
+                    names[crate::monster::monster_type::NEUTRAL as usize].unwrap_or_default()
                 };
                 let question = format!(
                     "Creating {} instead; force {}?",

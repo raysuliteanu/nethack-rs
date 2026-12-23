@@ -398,7 +398,7 @@ impl Game {
         let half = turns / 2;
         if turns == 1 {
             // Display as green slime during "You have become green slime."
-            self.hero.appearance_type = crate::monster_creation::APPEARANCE_MONSTER;
+            self.hero.appearance_type = crate::monster::creation::APPEARANCE_MONSTER;
             self.hero.appearance = PM_GREEN_SLIME as u32;
             // No message given when turns is odd, so no automatic update of
             // self; force one.
@@ -519,7 +519,7 @@ impl Game {
         self.free_killer(SICK);
         let mut proper = killer.as_ref().is_some_and(|k| k.proper);
         let mut cause = killer.map(|k| k.name).unwrap_or_default();
-        let species = crate::monster_type::name_to_monster(&cause, None);
+        let species = crate::monster::monster_type::name_to_monster(&cause, None);
         if species >= LOW_PM {
             let t = self.monster_types[species as usize];
             if t.type_is_proper_name() {
@@ -796,7 +796,7 @@ impl Game {
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
-                        let name = names[crate::monster_type::NEUTRAL as usize];
+                        let name = names[crate::monster::monster_type::NEUTRAL as usize];
                         let what = crate::command::item_actions::plural(name.unwrap_or_default());
                         self.you(&format!("are no longer warned about {what}."));
                     }
@@ -831,7 +831,7 @@ impl Game {
     /// The hero learns what eggs of monster `species` look like.
     /// C: timeout.c:learn_egg_type()
     pub fn learn_egg_type(&mut self, species: i32) {
-        let species = crate::monster_type::little_to_big(species);
+        let species = crate::monster::monster_type::little_to_big(species);
         self.monster_vitals[species as usize].flags |= crate::object_names::MV_KNOWS_EGG;
         self.update_inventory();
     }
@@ -878,7 +878,7 @@ impl Game {
             }
             if self.worn.boots.is_none()
                 && self.is_petrifying_corpse(object)
-                && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+                && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let species = self.objects.get(object).corpse_species;
                 let name = self.monster_types[species as usize].names[2].expect("a name");
@@ -893,7 +893,7 @@ impl Game {
             let p = self.hero.properties[FUMBLING];
             let ice_only = p.extrinsic == 0 && p.intrinsic & !FROMOUTSIDE == 0;
             let who = self.hero.steed.map(|steed| {
-                use crate::monster_names::{Article, SUPPRESS_SADDLE};
+                use crate::monster::names::{Article, SUPPRESS_SADDLE};
                 let name =
                     self.monster_name_with(steed, Article::The, None, SUPPRESS_SADDLE, false);
                 crate::object_names::capitalized(name)
@@ -913,7 +913,7 @@ impl Game {
             self.print_message(&format!("{who} {verb} {on} the ice."));
             if riding && !self.saddle_is_cursed() && (!ice_only || self.rng.below(3) == 0) {
                 self.you("lose your balance.");
-                self.dismount(crate::monster_death::DismountReason::Fell);
+                self.dismount(crate::monster::death::DismountReason::Fell);
                 return;
             }
             let dexterity = i32::from(self.current_attribute(A_DEX));
@@ -947,7 +947,7 @@ impl Game {
                     3 => self.you("bang into the saddle-horn."),
                     _ => self.you("slide to one side of the saddle."),
                 }
-                self.dismount(crate::monster_death::DismountReason::Fell);
+                self.dismount(crate::monster::death::DismountReason::Fell);
             }
             return;
         }
@@ -1404,7 +1404,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let mimic = t.symbol == crate::tables::ids::S_MIMIC;
         let mut hidden = (m.invisible && !self.see_invisible())
-            || (mimic && m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING);
+            || (mimic && m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING);
         let shelter = self.level.objects_at[crate::level::cell_index(m.x, m.y)];
         let mut vanishes = String::new();
         if m.undetected {
@@ -1447,7 +1447,7 @@ impl Game {
                     && (c.worm_number == 0 || self.vision.can_see_location(c_x, c_y))
                 {
                     let whose = self.a_monster_name(carrier);
-                    format!("{} pack", crate::monster_death::possessive(&whose))
+                    format!("{} pack", crate::monster::death::possessive(&whose))
                 } else if self.is_pool(c_x, c_y) {
                     "empty water".to_owned()
                 } else {
@@ -1743,7 +1743,7 @@ impl Game {
                                 let whose = match self.objects.get(object).carrier {
                                     Some(m) if where_ == OBJ_MINVENT => {
                                         let name = self.monster_name_upper(m);
-                                        crate::monster_death::possessive(&name)
+                                        crate::monster::death::possessive(&name)
                                     }
                                     _ => "Your".to_owned(),
                                 };

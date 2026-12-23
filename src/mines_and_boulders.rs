@@ -14,9 +14,9 @@
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_movement::TrapResult;
-use crate::monster_traits::Creature;
-use crate::monster_trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP};
+use crate::monster::movement::TrapResult;
+use crate::monster::traits::Creature;
+use crate::monster::trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP};
 use crate::object_names::an;
 use crate::tables::ids::*;
 
@@ -119,7 +119,7 @@ impl Game {
         self.update_location(hero.x, hero.y); // Update trap symbol.
         // Fall recursively into the pit...
         if let Some(pit) = self.trap_at(hero) {
-            self.trigger_trap(pit, crate::monster_trap::RECURSIVETRAP);
+            self.trigger_trap(pit, crate::monster::trap::RECURSIVETRAP);
         }
         self.fill_pit(hero.x, hero.y);
     }
@@ -539,7 +539,7 @@ impl Game {
                             let to = self.topology.get_level(here, level);
                             let o = self.objects.get_mut(boulder);
                             (o.x, o.y) = (to.dungeon, to.level);
-                            o.worn_mask = i64::from(crate::monster_items::MIGR_RANDOM);
+                            o.worn_mask = i64::from(crate::monster::items::MIGR_RANDOM);
                         } else {
                             self.relocate_object(boulder);
                         }

@@ -21,7 +21,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_names::Article;
+use crate::monster::names::Article;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
@@ -102,7 +102,7 @@ impl Game {
     /// C: makemon.c:monhp_per_lvl()
     pub(crate) fn monster_level_hit_points(
         &mut self,
-        creature: crate::monster_traits::Creature,
+        creature: crate::monster::traits::Creature,
     ) -> i32 {
         let t = self.creature_type(creature);
         // C never sets the level of the hero as a monster.
@@ -110,7 +110,7 @@ impl Game {
         let hit_points = self.rng.roll(8);
         if t.is_golem() {
             // Draining usually won't be applicable for these critters.
-            crate::monster_creation::golem_hit_points(t.index as i16) / i32::from(t.level)
+            crate::monster::creation::golem_hit_points(t.index as i16) / i32::from(t.level)
         } else if t.level > 49 {
             4 + self.rng.roll(4)
         } else if t.symbol == S_DRAGON && t.index >= i32::from(PM_GRAY_DRAGON) {
@@ -157,8 +157,8 @@ impl Game {
             if level > i32::from(self.monsters.get(id).level) {
                 while i32::from(self.monsters.get(id).level) < level {
                     self.monsters.get_mut(id).level += 1;
-                    let more =
-                        self.monster_level_hit_points(crate::monster_traits::Creature::Monster(id));
+                    let more = self
+                        .monster_level_hit_points(crate::monster::traits::Creature::Monster(id));
                     self.monsters.get_mut(id).max_hit_points += more;
                 }
                 old.level = self.monsters.get(id).level;
@@ -725,7 +725,7 @@ impl Game {
         if o.corpse_species == i32::from(NON_PM) {
             return;
         }
-        let species = crate::monster_type::big_to_little(o.corpse_species);
+        let species = crate::monster::monster_type::big_to_little(o.corpse_species);
         let (quantity, laid_by_hero) = (o.quantity, o.special != 0);
         let carried = self.carried(egg);
         // The identity of one's father is learned, not innate.
@@ -874,7 +874,7 @@ impl Game {
                 {
                     knows = true;
                     let who = self.a_monster_name(carrier);
-                    format!("{} pack", crate::monster_death::possessive(&who))
+                    format!("{} pack", crate::monster::death::possessive(&who))
                 } else if self.is_pool(x, y) {
                     "empty water".to_owned()
                 } else {

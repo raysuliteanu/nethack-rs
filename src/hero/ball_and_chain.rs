@@ -900,7 +900,7 @@ impl Game {
             self.objects.get_mut(ball).weight += WT_IRON_BALL_INCR * (1 + u32::from(cursed));
             return;
         }
-        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let t = self.creature_type(crate::monster::traits::Creature::Hero);
         if t.amorphous() || t.is_whirly() || t.unsolid() {
             let ball = reused.unwrap_or_else(|| {
                 self.print_message("A ball and chain appears, then falls away.");

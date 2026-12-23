@@ -15,12 +15,12 @@
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::APPEARANCE_NOTHING;
-use crate::monster_death::{
+use crate::monster::creation::APPEARANCE_NOTHING;
+use crate::monster::death::{
     XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive,
 };
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;

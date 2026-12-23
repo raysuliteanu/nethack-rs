@@ -23,10 +23,10 @@ use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::erosion::{EF_GREASE, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
-use crate::monster_traits::Creature;
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster::death::{XKILL_NOMSG, possessive};
+use crate::monster::movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
+use crate::monster::traits::Creature;
 use crate::object_names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
@@ -555,7 +555,7 @@ impl Game {
                 let o = self.objects.get(object);
                 let what = if o.known {
                     let egg = self.monster_types[o.corpse_species as usize];
-                    an(crate::monster_names::species_name(&egg, false))
+                    an(crate::monster::names::species_name(&egg, false))
                 } else {
                     "an".to_owned()
                 };

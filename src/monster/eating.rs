@@ -13,8 +13,8 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{ROWNO, RoomKind};
-use crate::monster_movement::MonsterMeal;
-use crate::monster_traits::Creature;
+use crate::monster::movement::MonsterMeal;
+use crate::monster::traits::Creature;
 use crate::object_names::make_plural;
 use crate::tables::ids::*;
 
@@ -45,7 +45,7 @@ impl Game {
         let species = o.corpse_species;
         matches!(o.kind, CORPSE | EGG | TIN)
             && species >= i32::from(LOW_PM)
-            && (crate::shapechange::shapeshifter_of(species as i16) != NON_PM
+            && (crate::monster::shapechange::shapeshifter_of(species as i16) != NON_PM
                 || self.monster_types[species as usize].has_damage_type(AD_POLY))
     }
 
@@ -80,7 +80,7 @@ impl Game {
         if !engulfs && self.vision.can_see_location(x, y) {
             let name = self.distant_name(container, Game::object_name);
             let name = self.the_upper(&name);
-            let name = crate::monster_death::possessive(&name);
+            let name = crate::monster::death::possessive(&name);
             let floor = self.surface(x, y);
             self.print_message(&format!("{name} contents spill out onto the {floor}."));
         }
@@ -134,7 +134,7 @@ impl Game {
         let of_species = |wanted: i16| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
-            && (crate::shapechange::shapeshifter_of(species) != NON_PM
+            && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
                 || self.monster_types[species as usize].has_damage_type(AD_POLY));
         let grows = of_species(PM_WRAITH);
         let heals = of_species(PM_NURSE);
@@ -777,7 +777,7 @@ impl Game {
         // Vault guard's gold goes away rather than be dropped...
         if is_guard && let Some(gold) = self.gold_in(m.inventory) {
             if self.can_spot_monster(monster) {
-                let name = crate::monster_death::possessive(&self.monster_name_upper(monster));
+                let name = crate::monster::death::possessive(&self.monster_name_upper(monster));
                 let how = if self.can_see_monster(monster) {
                     "vanishes"
                 } else {

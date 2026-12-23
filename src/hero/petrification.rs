@@ -23,8 +23,8 @@
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::cell_index;
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::object_names::{CXN_ARTICLE, CXN_PFX_THE, CXN_SINGULAR, HAND, an};
 use crate::tables::ids::*;
 

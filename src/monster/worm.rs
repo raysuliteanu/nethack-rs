@@ -318,7 +318,7 @@ impl Game {
             if !by_monster {
                 self.you(&format!("cut part of the tail off of {name}."));
             } else if self.can_spot_monster(worm) {
-                let whose = crate::monster_death::possessive(&name);
+                let whose = crate::monster::death::possessive(&name);
                 self.print_message(&format!("Part of {whose} tail has been cut off."));
             }
             for segment in tail {

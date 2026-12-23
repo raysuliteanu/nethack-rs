@@ -317,7 +317,7 @@ fn supply_exact_object(game: &mut Game, name: &str) {
 
 /// "*pony": a tame monster with a saddle, next to the hero.
 fn supply_steed(game: &mut Game, name: &str) {
-    let species = nethack_rs::monster_type::name_to_monster(name, None);
+    let species = nethack_rs::monster::monster_type::name_to_monster(name, None);
     if species == NON_PM {
         return;
     }
@@ -385,12 +385,12 @@ pub fn give_supplies(game: &mut Game, supplies: &str) {
         } else if let Some(steed) = name.strip_prefix('*') {
             supply_steed(game, steed);
         } else if let Some(form) = name.strip_prefix('&') {
-            let species = nethack_rs::monster_type::name_to_monster(form, None);
+            let species = nethack_rs::monster::monster_type::name_to_monster(form, None);
             if species != NON_PM {
                 game.become_monster(species);
             }
         } else if let Some(monster) = name.strip_prefix('@') {
-            let species = nethack_rs::monster_type::name_to_monster(monster, None);
+            let species = nethack_rs::monster::monster_type::name_to_monster(monster, None);
             if species != NON_PM {
                 let at = game.hero.position;
                 game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);

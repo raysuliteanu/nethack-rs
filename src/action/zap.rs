@@ -27,7 +27,7 @@ use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use crate::object_names::{FACE, FOOT, HEAD};
 use crate::object_types::{IMMEDIATE, NODIR};
@@ -2168,7 +2168,7 @@ impl Game {
             && let (true, Some(shopkeeper)) = self.can_bill(None, object, room, false)
         {
             let whose = self.shopkeeper_name(shopkeeper);
-            let whose = crate::monster_death::possessive(&whose);
+            let whose = crate::monster::death::possessive(&whose);
             let name = self.object_name(object);
             self.you(&format!("fracture {whose} {name}."));
             self.charge_for_broken_object(
@@ -3041,7 +3041,7 @@ impl Game {
             let t = self.monster_type_of(engulfer);
             if !t.is_whirly() {
                 if t.digests() {
-                    let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+                    let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
                     let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
@@ -3570,9 +3570,9 @@ impl Game {
             // If water walking/swimming/magical breathing, maybe fall into the
             // new pit; if flying or levitating, nothing will happen.
             if self.hero_at(x, y) {
-                self.trigger_trap(trap, crate::monster_movement::NO_TRAP_FLAGS);
+                self.trigger_trap(trap, crate::monster::movement::NO_TRAP_FLAGS);
             } else if let Some(monster) = monster {
-                self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+                self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
             }
         }
         3
@@ -4153,7 +4153,7 @@ impl Game {
     ) -> i32 {
         let o = self.objects.get(object);
         let (class, worn) = (o.class, o.worn_mask);
-        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let t = self.creature_type(crate::monster::traits::Creature::Hero);
         if class == POTION_CLASS && damage_type != AD_COLD && (!t.breathless() || t.has_eyes()) {
             self.potion_vapors(object);
         }

@@ -15,9 +15,9 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
-use crate::monster_death::possessive;
-use crate::monster_traits::Creature;
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
+use crate::monster::death::possessive;
+use crate::monster::traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_PIT};
@@ -580,7 +580,7 @@ impl Game {
         });
         if self.hero.current_species != before {
             let you = self.creature_type(Creature::Hero);
-            let name = crate::monster_names::species_name(&you, self.flags.female);
+            let name = crate::monster::names::species_name(&you, self.flags.female);
             self.you(&format!("transform into {}.", an(name)));
             self.update_location(self.hero.position.x, self.hero.position.y);
         }

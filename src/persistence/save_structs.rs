@@ -32,6 +32,8 @@ use crate::level::{
 };
 use crate::level_generation::room_generation::Rect;
 use crate::level_generation::special_level::DestinationArea;
+use crate::monster::pet::Conduct;
+use crate::monster::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};
 use crate::monster::{
     BILLSZ, BillEntry, BillState, EPRI_C_SIZE, ESHK_C_SIZE, MONST_C_SIZE, MinionInfo, Monster,
     PetMemory, PriestInfo, RemnantInfo, ShopkeeperInfo,
@@ -40,10 +42,8 @@ use crate::object::{OBJ_C_SIZE, Object};
 use crate::object_names::Fruit;
 use crate::object_types::{ObjectTypes, QuotedPrices};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
-use crate::pet::Conduct;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 use crate::trap::{TRAP_C_SIZE, Trap};
-use crate::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};
 
 /// The hero's monster id.
 /// C: gy.youmonst.m_id

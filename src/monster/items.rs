@@ -19,8 +19,8 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, RoomKind, Terrain};
-use crate::monster_traits::Creature;
-use crate::monster_type::NATTK;
+use crate::monster::monster_type::NATTK;
+use crate::monster::traits::Creature;
 use crate::object_names::{HAND, an};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
@@ -326,7 +326,7 @@ impl Game {
     /// Monster `monster` reads scroll `scroll`, for the hero to see or hear.
     /// C: muse.c:mreadmsg()
     pub(crate) fn report_reading(&mut self, monster: MonsterId, scroll: ObjectId) {
-        use crate::monster_names::{
+        use crate::monster::names::{
             AUGMENT_IT, Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
         };
         let seen = self.can_see_monster(monster);
@@ -350,7 +350,7 @@ impl Game {
             // !Deaf, otherwise we wouldn't reach here.
             let t = self.monster_type_of(monster);
             let hero = self.creature_type(Creature::Hero);
-            let similar = crate::monster_type::same_race(&hero, &t);
+            let similar = crate::monster::monster_type::same_race(&hero, &t);
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);
             let unique = t.generation_flags & G_UNIQ != 0 || m.is_shopkeeper;
@@ -1097,7 +1097,7 @@ impl Game {
             }
             self.relocate_monster_with(monster, RLOC_MSG);
         } else {
-            self.trigger_monster_trap(monster, crate::monster_trap::FORCETRAP);
+            self.trigger_monster_trap(monster, crate::monster::trap::FORCETRAP);
         }
     }
 
@@ -1305,7 +1305,7 @@ impl Game {
             }
             self.fill_pit(x, y);
             self.recalculate_block_point(x, y);
-            self.trigger_monster_trap(monster, crate::monster_trap::FORCEBUNGLE);
+            self.trigger_monster_trap(monster, crate::monster::trap::FORCEBUNGLE);
             return;
         }
         let Some(hole) = self.make_trap(Coord { x, y }, HOLE) else {
@@ -1718,8 +1718,8 @@ impl Game {
             && (self.hero.undetected
                 || !matches!(
                     self.hero.appearance_type,
-                    crate::monster_creation::APPEARANCE_NOTHING
-                        | crate::monster_creation::APPEARANCE_MONSTER
+                    crate::monster::creation::APPEARANCE_NOTHING
+                        | crate::monster::creation::APPEARANCE_MONSTER
                 ))
         {
             return None;
@@ -1773,7 +1773,7 @@ impl Game {
             if damage_type == AD_RBRE {
                 damage_type = RANDOM_BREATHS[self.rng.below(8) as usize];
             }
-            seen & crate::monster_type::damage_type_seen_resistance(damage_type as u8) == 0
+            seen & crate::monster::monster_type::damage_type_seen_resistance(damage_type as u8) == 0
         })
     }
 
@@ -1940,9 +1940,9 @@ impl Game {
     /// whose scales it wears, or any.
     /// C: muse.c:muse_newcham_mon()
     fn form_for_self_polymorph(&mut self, monster: MonsterId) -> Option<i16> {
-        let dragon = self
-            .which_armor(monster, W_ARM)
-            .and_then(|armor| crate::shapechange::dragon_of_armor(self.objects.get(armor).kind));
+        let dragon = self.which_armor(monster, W_ARM).and_then(|armor| {
+            crate::monster::shapechange::dragon_of_armor(self.objects.get(armor).kind)
+        });
         dragon.or_else(|| self.random_species())
     }
 
@@ -2277,7 +2277,7 @@ impl Game {
             // Was seen, now invisible.
             if self.can_spot_monster(monster) {
                 let whose =
-                    crate::object_names::capitalized(crate::monster_death::possessive(&name));
+                    crate::object_names::capitalized(crate::monster::death::possessive(&name));
                 let how = if self.hallucination() {
                     "normal"
                 } else {
@@ -2312,7 +2312,7 @@ impl Game {
     /// hero aware of it.
     /// C: muse.c:you_aggravate()
     fn hero_senses_rouser(&mut self, monster: MonsterId) {
-        let whose = crate::monster_death::possessive(&self.monster_name_never_it(monster));
+        let whose = crate::monster::death::possessive(&self.monster_name_never_it(monster));
         self.print_message(&format!(
             "For some reason, {whose} presence is known to you."
         ));
@@ -2696,7 +2696,7 @@ impl Game {
                     // break pacifism.
                     self.hero_kills_monster(
                         monster,
-                        crate::monster_death::XKILL_NOMSG | crate::monster_death::XKILL_NOCONDUCT,
+                        crate::monster::death::XKILL_NOMSG | crate::monster::death::XKILL_NOCONDUCT,
                     );
                 } else {
                     self.kill_monster(monster);

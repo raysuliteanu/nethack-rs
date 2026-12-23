@@ -20,7 +20,7 @@ use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
-use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object_names::{FINGER, an, capitalized};
 use crate::shop::goods::Alteration;
@@ -1119,7 +1119,7 @@ impl Game {
                 let m = self.monsters.get(monster);
                 if (m.x, m.y) != (x, y) && self.can_spot_monster(monster) {
                     // Monster's tail.
-                    name = format!("{} tail", crate::monster_death::possessive(&name));
+                    name = format!("{} tail", crate::monster::death::possessive(&name));
                 }
                 self.print_message(&format!("{name} blocks the way!"));
             }
@@ -1273,7 +1273,7 @@ impl Game {
             let bottle = an(self.bottle_name());
             let how = if self.blind() { "hear" } else { "see" };
             self.you(&format!("{how} {bottle} shatter!"));
-            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            let t = self.creature_type(crate::monster::traits::Creature::Hero);
             if !t.breathless() || t.has_eyes() {
                 self.potion_vapors(object);
             }
@@ -1432,7 +1432,7 @@ impl Game {
                 self.print_message("What a groovy feeling!");
             } else {
                 let stagger = self
-                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .creature_type(crate::monster::traits::Creature::Hero)
                     .stagger("stagger");
                 let end = if self.has_property(HALLUC_RES) {
                     ""

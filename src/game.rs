@@ -196,7 +196,7 @@ pub struct Hero {
     /// C: u.uac
     pub armor_class: i8,
     /// C: u.uconduct
-    pub conduct: crate::pet::Conduct,
+    pub conduct: crate::monster::pet::Conduct,
     /// Luck, and the bonus from a luckstone.
     /// C: u.uluck
     pub luck: i8,
@@ -789,7 +789,7 @@ pub struct Game {
     /// C: gz.zombify
     pub zombify: bool,
     /// What dying monsters keep for the length of a call.
-    pub death_state: crate::monster_death::DeathState,
+    pub death_state: crate::monster::death::DeathState,
     /// What C keeps in globals while monsters fight.
     pub fight_state: crate::combat::monster_fight::FightState,
     /// Corpses made now never revive.
@@ -910,7 +910,7 @@ pub struct Game {
     pub warned_monster_count: i32,
     /// C: mongen_order[]
     pub monster_generation_order:
-        Option<std::sync::Arc<crate::monster_creation::MonsterGenerationOrder>>,
+        Option<std::sync::Arc<crate::monster::creation::MonsterGenerationOrder>>,
     /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
     pub capitalized_monsters: Option<Vec<String>>,

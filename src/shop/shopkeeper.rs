@@ -18,12 +18,12 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
+use crate::monster::death::possessive;
+use crate::monster::positions::{D_BROKEN, D_CLOSED};
+use crate::monster::priest::SpecialMove;
+use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
-use crate::monster_death::possessive;
-use crate::monster_positions::{D_BROKEN, D_CLOSED};
-use crate::monster_traits::Creature;
 use crate::object_names::{EYE, HAND};
-use crate::priest::SpecialMove;
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG};
@@ -975,7 +975,7 @@ impl Game {
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
         let (zorkmids, name) =
             self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
-        let whose = crate::monster_death::possessive(&name);
+        let whose = crate::monster::death::possessive(&name);
         let shop = self.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
@@ -1009,8 +1009,8 @@ impl Game {
                 let kind = self.monsters.get(monster).appearance_kind();
                 let plain = matches!(
                     kind,
-                    crate::monster_creation::APPEARANCE_NOTHING
-                        | crate::monster_creation::APPEARANCE_MONSTER
+                    crate::monster::creation::APPEARANCE_NOTHING
+                        | crate::monster::creation::APPEARANCE_MONSTER
                 );
                 if self.senses_monster(monster) || (plain && self.can_see_monster(monster)) {
                     seen += 1;

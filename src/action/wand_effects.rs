@@ -19,13 +19,13 @@
 use crate::combat::monster_missiles::exclamation;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
-use crate::monster_movement::TrapResult;
-use crate::monster_traits::Creature;
-use crate::monster_trap::FORCETRAP;
+use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
+use crate::monster::movement::TrapResult;
+use crate::monster::traits::Creature;
+use crate::monster::trap::FORCETRAP;
 use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
@@ -478,7 +478,7 @@ impl Game {
             }
         } else if let Some(saddle) = self.which_armor(monster, W_SADDLE) {
             let name = self.monster_name_upper(monster);
-            let whose = crate::monster_death::possessive(&name);
+            let whose = crate::monster::death::possessive(&name);
             let what = self.distant_name(saddle, Game::object_name);
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);
@@ -578,7 +578,7 @@ impl Game {
         self.revert_to_natural_shape(monster);
         if self.monsters.get(monster).species == PM_CLAY_GOLEM {
             if self.can_see_monster(monster) {
-                let whose = crate::monster_death::possessive(&self.monster_name(monster));
+                let whose = crate::monster::death::possessive(&self.monster_name(monster));
                 self.print_message(&format!("Some writing vanishes from {whose} head!"));
             }
             match kills {
@@ -752,9 +752,9 @@ impl Game {
         // "saddled" even if it has a name.
         let name = self.monster_name_with(
             monster,
-            crate::monster_names::Article::Your,
+            crate::monster::names::Article::Your,
             None,
-            crate::monster_names::SUPPRESS_IT | crate::monster_names::SUPPRESS_INVISIBLE,
+            crate::monster::names::SUPPRESS_IT | crate::monster::names::SUPPRESS_INVISIBLE,
             false,
         );
         let alignment = crate::quest_text::alignment_text(self.alignment_type_of(&m));
@@ -804,7 +804,7 @@ impl Game {
             APPEARANCE_MONSTER => {
                 if how.other_monsters {
                     let shown = &self.monster_types[m.appearance as usize];
-                    let name = crate::monster_names::species_name(shown, m.female);
+                    let name = crate::monster::names::species_name(shown, m.female);
                     if how.prefix {
                         text.push_str(", masquerading as ");
                         text.push_str(&an(name));
@@ -873,7 +873,7 @@ impl Game {
             let how = if t.has_no_hands() {
                 format!("by {name}")
             } else {
-                format!("from {} grasp", crate::monster_death::possessive(&name))
+                format!("from {} grasp", crate::monster::death::possessive(&name))
             };
             self.you(&format!("are released {how}."));
         }
@@ -1077,9 +1077,9 @@ impl Game {
             if self.glyph_at(x, y) != glyph {
                 let tame = self.monsters.get(monster).tameness != 0;
                 let (article, end) = if tame {
-                    (crate::monster_names::Article::Your, '.')
+                    (crate::monster::names::Article::Your, '.')
                 } else {
-                    (crate::monster_names::Article::A, '!')
+                    (crate::monster::names::Article::A, '!')
                 };
                 let name = self.monster_name_with(monster, article, None, 0, false);
                 self.print_message(&format!("That {what} is really {name}{end}"));

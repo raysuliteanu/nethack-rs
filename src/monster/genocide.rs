@@ -15,7 +15,7 @@ use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{an, capitalized, make_plural};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
@@ -108,7 +108,7 @@ impl Game {
                 continue;
             }
             let class = self.name_to_monster_class(&answer).0.or_else(|| {
-                let species = crate::monster_type::name_to_monster(&answer, None);
+                let species = crate::monster::monster_type::name_to_monster(&answer, None);
                 (species != NON_PM).then(|| self.monster_types[species as usize].symbol)
             });
             let members: Vec<i16> = (LOW_PM..NUMMONS)
@@ -303,7 +303,7 @@ impl Game {
                 attempt -= 1; // Don't count this as one of the tries.
                 continue;
             }
-            let species = crate::monster_type::name_to_monster(&answer, None);
+            let species = crate::monster::monster_type::name_to_monster(&answer, None);
             if species == NON_PM || self.genocided(species) {
                 let how = if species == NON_PM {
                     "do not"
@@ -373,7 +373,7 @@ impl Game {
         } else if self.hero_polymorphed() {
             // Hallucinate hero's type.
             let t = self.creature_type(Creature::Hero);
-            crate::monster_names::species_name(&t, self.flags.female).to_owned()
+            crate::monster::names::species_name(&t, self.flags.female).to_owned()
         } else {
             let names = self.role.name;
             let role = names

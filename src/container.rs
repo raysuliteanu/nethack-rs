@@ -351,9 +351,9 @@ impl Game {
             let name = |g: &mut Self| {
                 g.monster_name_with(
                     monster,
-                    crate::monster_names::Article::The,
+                    crate::monster::names::Article::The,
                     None,
-                    crate::monster_names::SUPPRESS_SADDLE,
+                    crate::monster::names::SUPPRESS_SADDLE,
                     false,
                 )
             };

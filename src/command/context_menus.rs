@@ -23,8 +23,8 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::lua::selection::Selection;
-use crate::monster_names::{Article, SUPPRESS_SADDLE};
-use crate::monster_positions::{D_CLOSED, D_ISOPEN, D_LOCKED};
+use crate::monster::names::{Article, SUPPRESS_SADDLE};
+use crate::monster::positions::{D_CLOSED, D_ISOPEN, D_LOCKED};
 use crate::tables::ids::{
     BOULDER, CREDIT_CARD, FOOD_CLASS, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
 };

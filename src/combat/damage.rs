@@ -18,7 +18,7 @@
 
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::tables::Artifact;
 use crate::tables::ids::*;
 

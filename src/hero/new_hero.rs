@@ -1151,7 +1151,7 @@ impl Game {
         let resistances = monster_type.resists;
         // What the wielded weapon does is not due to the form.
         let weapon = self.worn.weapon.take();
-        let resists_drain = self.resists_level_drain(crate::monster_traits::Creature::Hero);
+        let resists_drain = self.resists_level_drain(crate::monster::traits::Creature::Hero);
         self.worn.weapon = weapon;
         let props = [
             (FIRE_RES, resistances & MR_FIRE != 0),
@@ -2201,9 +2201,9 @@ impl Game {
                     // If the hero removed an extrinsic-granting item, nearby
                     // monsters will notice and attempt attacks of that type
                     // again.
-                    self.monsters_forget_resistance(crate::monster_type::property_seen_resistance(
-                        p,
-                    ));
+                    self.monsters_forget_resistance(
+                        crate::monster::monster_type::property_seen_resistance(p),
+                    );
                     let p = self.worn_blocks(old_object, mask);
                     if p != 0 {
                         self.hero.properties[p].blocked &= !slot_mask;
@@ -2270,7 +2270,9 @@ impl Game {
             let p = self.object_types.types[object_type as usize].property;
             self.hero.properties[p].extrinsic &= !worn_mask;
             // Remove this extrinsic from what monsters have seen.
-            self.monsters_forget_resistance(crate::monster_type::property_seen_resistance(p));
+            self.monsters_forget_resistance(
+                crate::monster::monster_type::property_seen_resistance(p),
+            );
             if artifact != 0 {
                 self.set_artifact_powers(o, false, worn_mask);
             }

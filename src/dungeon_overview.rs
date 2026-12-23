@@ -264,7 +264,8 @@ impl Game {
                     Terrain::Sink => count_one(&mut features.sinks),
                     Terrain::Grave => count_one(&mut features.graves),
                     Terrain::Altar => {
-                        let alignment = crate::priest::altar_alignment(self.altar_mask_at(x, y));
+                        let alignment =
+                            crate::monster::priest::altar_alignment(self.altar_mask_at(x, y));
                         if features.altars == 0 {
                             features.altar_alignment = Some(alignment);
                         } else if features.altar_alignment != Some(alignment) {

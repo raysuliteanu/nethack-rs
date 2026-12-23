@@ -13,7 +13,7 @@
 //! C: trap.c
 
 use crate::game::Game;
-use crate::monster_trap::FORCETRAP;
+use crate::monster::trap::FORCETRAP;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::trap::{
@@ -123,7 +123,7 @@ impl Game {
             t.seen = true;
             self.update_location(hero.x, hero.y);
             // Might fall down hole.
-            self.trigger_trap(trap, crate::monster_movement::NO_TRAP_FLAGS);
+            self.trigger_trap(trap, crate::monster::movement::NO_TRAP_FLAGS);
             return seen;
         }
         if !striking && kind == HOLE {

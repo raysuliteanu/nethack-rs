@@ -133,7 +133,7 @@ impl Game {
     /// Whether trap `trap` does nothing to monster `monster`.
     /// C: trap.c:m_harmless_trap()
     pub fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
-        use crate::monster_traits::Creature;
+        use crate::monster::traits::Creature;
         use crate::tables::ids::*;
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);

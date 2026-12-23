@@ -623,7 +623,7 @@ impl Game {
         if self.stunned() {
             self.you("are too impaired to cast a spell.");
             true
-        } else if !self.can_chant(crate::monster_traits::Creature::Hero) {
+        } else if !self.can_chant(crate::monster::traits::Creature::Hero) {
             self.you("are unable to chant the incantation.");
             true
         } else if !self.freehand()
@@ -1203,7 +1203,7 @@ impl Game {
                     // all its power, allowing it to chain to other monsters;
                     // upon hitting a shock-resistant monster it can't continue
                     // any further, but still hits it to show the shield effect.
-                    let victim = crate::monster_traits::Creature::Monster(monster);
+                    let victim = crate::monster::traits::Creature::Monster(monster);
                     let resists = g.resists_shock(victim) || g.is_defended(victim, AD_ELEC);
                     zap.strength = if resists { 0 } else { 3 };
                 }
@@ -1286,7 +1286,7 @@ impl Game {
             // Assume the hero can sense their spell hitting monsters, because
             // they can steer it away from peacefuls.
             if self.monsters.get(monster).is_dead() {
-                self.hero_kills_monster(monster, crate::monster_death::XKILL_GIVEMSG);
+                self.hero_kills_monster(monster, crate::monster::death::XKILL_GIVEMSG);
             } else {
                 let name = self.monster_name(monster);
                 let end = crate::combat::monster_missiles::exclamation(damage);

@@ -101,7 +101,7 @@ impl Game {
         let is_mimic = you.symbol == crate::tables::ids::S_MIMIC;
         if !self.hero_hide_under() && is_mimic {
             // Mimics stop being unnoticed.
-            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+            self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
         }
         if was_swallowed {
             if self.worn.ball.is_some() {
@@ -1054,7 +1054,7 @@ impl Game {
         // Trapped monster teleported away.
         let m = self.monsters.get(monster);
         if m.trapped && m.worm_number == 0 {
-            self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+            self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
         }
     }
 
@@ -1179,7 +1179,8 @@ impl Game {
                         || t.passes_walls()
                         || self.accessible(target_x, target_y)
                         || (self.closed_door(target_x, target_y)
-                            && (self.can_ooze(crate::monster_traits::Creature::Monster(monster))
+                            && (self
+                                .can_ooze(crate::monster::traits::Creature::Monster(monster))
                                 || self.can_turn_to_fog(monster))))
                     && self.vision.could_see(target_x, target_y);
                 if fits {

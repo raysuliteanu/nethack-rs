@@ -465,7 +465,7 @@ impl Game {
                     self.unstick_monster(monster);
                     self.monster_drop_special_objects(monster);
                 }
-                self.migrate_to_level(monster, to, crate::monster_items::MIGR_RANDOM);
+                self.migrate_to_level(monster, to, crate::monster::items::MIGR_RANDOM);
             }
         }
         if vanished != 0 {

@@ -65,8 +65,8 @@ impl Game {
     /// on.
     /// C: hack.c:notice_mon()
     pub(crate) fn notice_monster(&mut self, monster: MonsterId) {
-        use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-        use crate::monster_names::{Article, SUPPRESS_SADDLE};
+        use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        use crate::monster::names::{Article, SUPPRESS_SADDLE};
         let state = self.accessibility;
         if !state.monster_notices || state.notices_blocked != 0 {
             return;
@@ -533,7 +533,7 @@ impl Game {
             // A reminder of the hero's form.
             if self.hero_polymorphed() && msg.starts_with("You survived that ") {
                 let t = &self.monster_types[self.hero.current_species as usize];
-                let form = crate::object_names::an(crate::monster_names::species_name(
+                let form = crate::object_names::an(crate::monster::names::species_name(
                     t,
                     self.hero_own_form_is_female(),
                 ));
@@ -844,7 +844,7 @@ impl Game {
                 let you = self.hero.current_species as usize;
                 if self.hero_passes_walls() {
                     // Do nothing.
-                } else if self.can_ooze(crate::monster_traits::Creature::Hero) {
+                } else if self.can_ooze(crate::monster::traits::Creature::Hero) {
                     if mode == DO_MOVE {
                         self.you("ooze under the door.");
                     }
@@ -1358,8 +1358,8 @@ impl Game {
             // displace pets, though.
             let hidden = matches!(
                 self.monsters.get(monster).appearance_kind(),
-                crate::monster_creation::APPEARANCE_FURNITURE
-                    | crate::monster_creation::APPEARANCE_OBJECT
+                crate::monster::creation::APPEARANCE_FURNITURE
+                    | crate::monster::creation::APPEARANCE_OBJECT
             ) && !self.protected_from_shape_changers();
             if (!self.blind() && self.monster_visible(monster) && !hidden)
                 || self.senses_monster(monster)
@@ -1470,11 +1470,11 @@ impl Game {
         if (self.hero.dx != 0 || self.hero.dy != 0)
             && matches!(
                 self.hero.appearance_type,
-                crate::monster_creation::APPEARANCE_OBJECT
-                    | crate::monster_creation::APPEARANCE_FURNITURE
+                crate::monster::creation::APPEARANCE_OBJECT
+                    | crate::monster::creation::APPEARANCE_FURNITURE
             )
         {
-            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+            self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
         }
         self.pull_on_leashes(self.hero.previous_x, self.hero.previous_y);
         if self.hero.previous_x != new_x || self.hero.previous_y != new_y {
@@ -1508,7 +1508,7 @@ impl Game {
     fn looks_like_door(&self, monster: MonsterId) -> bool {
         use crate::tables::ids::{S_hcdoor, S_vcdoor};
         let m = self.monsters.get(monster);
-        m.appearance_kind() == crate::monster_creation::APPEARANCE_FURNITURE
+        m.appearance_kind() == crate::monster::creation::APPEARANCE_FURNITURE
             && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
     }
 
@@ -1570,7 +1570,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        let disguised = m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING;
+        let disguised = m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING;
         let peaceful = m.peaceful;
         if disguised && !self.protected_from_shape_changers() && !self.senses_monster(monster) {
             self.stumble_onto_mimic(monster);
@@ -1851,7 +1851,7 @@ impl Game {
         // if something bad happens to it.
         self.action_context.monster_moving = true;
         if !self.monster_in_liquid(monster) {
-            self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+            self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
         }
         self.action_context.monster_moving = false;
     }
@@ -1881,8 +1881,8 @@ impl Game {
     /// pet or peaceful `monster` there; false if they cannot.
     /// C: hack.c:domove_swap_with_pet()
     fn swaps_with_pet(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
-        use crate::monster_movement::{NO_TRAP_FLAGS, TrapResult};
-        use crate::monster_names::{Article, SUPPRESS_SADDLE};
+        use crate::monster::movement::{NO_TRAP_FLAGS, TrapResult};
+        use crate::monster::names::{Article, SUPPRESS_SADDLE};
         use crate::tables::ids::BOULDER;
         const TOO_HEAVY: i32 = 600;
         let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
@@ -1895,7 +1895,7 @@ impl Game {
         self.hero.position = crate::level::Coord { x: old_x, y: old_y };
         self.monsters.get_mut(monster).undetected = false;
         if self.monsters.get(monster).appearance_kind()
-            != crate::monster_creation::APPEARANCE_NOTHING
+            != crate::monster::creation::APPEARANCE_NOTHING
         {
             self.reveal_mimic(monster);
         }
@@ -2089,7 +2089,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let on_ice = !self.levitation() && self.is_ice(hero_x, hero_y);
         use crate::hero::attributes::TIMEOUT;
-        use crate::monster_traits::Creature;
+        use crate::monster::traits::Creature;
         use crate::tables::ids::{FROMOUTSIDE, FUMBLING};
         let skater = self.hero.steed.map_or(Creature::Hero, Creature::Monster);
         let t = self.creature_type(skater);
@@ -2359,7 +2359,7 @@ impl Game {
             && !(self.is_pool(x, y) || self.is_lava(x, y))
         {
             // Can't hide under cockatrice corpses alone.
-            self.resists_stoning(crate::monster_traits::Creature::Hero)
+            self.resists_stoning(crate::monster::traits::Creature::Hero)
                 || self
                     .objects
                     .next_here_chain(Some(top))
@@ -2467,7 +2467,7 @@ impl Game {
             {
                 self.loop_state.arriving.trap = Some(kind);
                 let flags = if self.instance_flags.failing_untrap != 0 {
-                    crate::monster_trap::FAILEDUNTRAP
+                    crate::monster::trap::FAILEDUNTRAP
                 } else {
                     0
                 };
@@ -2704,8 +2704,8 @@ impl Game {
                 if let Some(monster) = monster
                     && !matches!(
                         self.monsters.get(monster).appearance_kind(),
-                        crate::monster_creation::APPEARANCE_FURNITURE
-                            | crate::monster_creation::APPEARANCE_OBJECT
+                        crate::monster::creation::APPEARANCE_FURNITURE
+                            | crate::monster::creation::APPEARANCE_OBJECT
                     )
                     && self.monster_visible(monster)
                     // Running movement and not a hostile monster, or it blocks
@@ -3220,7 +3220,7 @@ impl Game {
                     let to = self.topology.get_level(here, depth);
                     let o = self.objects.get_mut(boulder);
                     (o.x, o.y) = (to.dungeon, to.level);
-                    o.worn_mask = i64::from(crate::monster_items::MIGR_RANDOM);
+                    o.worn_mask = i64::from(crate::monster::items::MIGR_RANDOM);
                 } else {
                     self.relocate_object(boulder);
                 }

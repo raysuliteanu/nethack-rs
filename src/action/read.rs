@@ -402,7 +402,7 @@ impl Game {
         let confused = self.confusion() && object_type != SCR_MAIL;
         self.objects.get_mut(scroll).in_use = true;
         if object_type != SCR_BLANK_PAPER {
-            let silently = !self.can_chant(crate::monster_traits::Creature::Hero);
+            let silently = !self.can_chant(crate::monster::traits::Creature::Hero);
             let no_disappearing = object_type == SCR_FIRE
                 || (object_type == SCR_REMOVE_CURSE && self.objects.get(scroll).cursed);
             if self.blind() {
@@ -1362,8 +1362,8 @@ impl Game {
             };
             let undisguised = matches!(
                 self.monsters.get(monster).appearance_kind(),
-                crate::monster_creation::APPEARANCE_NOTHING
-                    | crate::monster_creation::APPEARANCE_MONSTER
+                crate::monster::creation::APPEARANCE_NOTHING
+                    | crate::monster::creation::APPEARANCE_MONSTER
             );
             any_seen |=
                 (undisguised && self.can_see_monster(monster)) || self.senses_monster(monster);
@@ -2124,7 +2124,7 @@ impl Game {
                     let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
                     format!(
                         "{} {stomach} is lit.",
-                        crate::monster_death::possessive(&name)
+                        crate::monster::death::possessive(&name)
                     )
                 } else if t.is_whirly() {
                     format!("{name} shines briefly.")
@@ -2462,7 +2462,7 @@ impl Game {
                     self.map_invisible(at_x, at_y);
                 }
             } else if engulfer.is_some() {
-                let whose = crate::monster_death::possessive(&self.monster_name(monster));
+                let whose = crate::monster::death::possessive(&self.monster_name(monster));
                 let stomach = self.monster_body_part(monster, crate::object_names::STOMACH);
                 let head = self.body_part(HEAD);
                 self.you_hear(&format!(
@@ -2470,7 +2470,7 @@ impl Game {
                 ));
             }
             let mut damage = self
-                .weapon_damage(rock, crate::monster_traits::Creature::Monster(monster))
+                .weapon_damage(rock, crate::monster::traits::Creature::Monster(monster))
                 * self.objects.get(rock).quantity as i32;
             if let Some(helmet) = helmet {
                 let spotted = self.can_spot_monster(monster);

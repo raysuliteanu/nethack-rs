@@ -18,10 +18,10 @@
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, MonsterId};
 use crate::level::{COLNO, Coord, ROWNO};
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster::items::*;
+use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::{MON_LIMBO, MON_MIGRATING};
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::monster_items::*;
-use crate::monster_movement::NO_TRAP_FLAGS;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_NOMSG, is_on_map};
 
@@ -103,7 +103,7 @@ impl Game {
             } else if leashed {
                 // This can happen if your quest leader ejects you from the
                 // "home" level while a leashed pet isn't next to you.
-                let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
+                let whose = crate::monster::death::possessive(&self.monster_name_upper(monster));
                 self.print_message(&format!("{whose} leash goes slack."));
                 self.unleash_monster(monster, false);
             }
@@ -499,7 +499,7 @@ impl Game {
         if !self.protected_from_shape_changers() && !m.cancelled {
             if m.shapeshifter_species == NON_PM {
                 // Chameleon doesn't change shape here, just gets allowed to.
-                let kind = crate::shapechange::shapeshifter_of(m.species);
+                let kind = crate::monster::shapechange::shapeshifter_of(m.species);
                 self.monsters.get_mut(monster).shapeshifter_species = kind;
             }
             return;
@@ -529,7 +529,7 @@ impl Game {
                 continue;
             }
             if !m.cancelled {
-                m.shapeshifter_species = crate::shapechange::shapeshifter_of(m.species);
+                m.shapeshifter_species = crate::monster::shapechange::shapeshifter_of(m.species);
             }
             let (x, y, sleeping) = (m.x, m.y, m.sleeping);
             if sleeping && self.monster_type_of(monster).symbol == S_MIMIC {

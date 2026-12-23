@@ -18,13 +18,13 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
 use crate::hero::teleport::MOVE_ALLOW_DRAG;
 use crate::level::Coord;
-use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-use crate::monster_death::DismountReason;
-use crate::monster_movement::NO_TRAP_FLAGS;
-use crate::monster_names::{
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::monster::death::DismountReason;
+use crate::monster::movement::NO_TRAP_FLAGS;
+use crate::monster::names::{
     Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
 };
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{LEG, an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_ERR, RLOC_NOMSG, is_on_map};

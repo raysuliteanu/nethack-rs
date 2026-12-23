@@ -13,7 +13,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::level::Coord;
-use crate::monster_movement::TrapResult;
+use crate::monster::movement::TrapResult;
 use crate::tables::ids::*;
 use crate::trap::{is_floor_triggered, is_hole, is_pit};
 

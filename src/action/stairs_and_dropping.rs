@@ -200,7 +200,7 @@ impl Game {
                         x: hero_x,
                         y: hero_y,
                     }) {
-                        self.trigger_trap(trap, crate::monster_trap::TOOKPLUNGE);
+                        self.trigger_trap(trap, crate::monster::trap::TOOKPLUNGE);
                     }
                 }
             }
@@ -217,7 +217,7 @@ impl Game {
             if let Some(trap) =
                 trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
             {
-                self.trigger_trap(trap, crate::monster_trap::TOOKPLUNGE);
+                self.trigger_trap(trap, crate::monster::trap::TOOKPLUNGE);
                 return ECMD_TIME;
             }
             // C goes on for a known hole that can be fallen through, but the
@@ -729,7 +729,7 @@ impl Game {
                 }
                 // Falling off steed has its own loss of hit points.
                 if self.hero.steed.is_some() {
-                    self.dismount(crate::monster_death::DismountReason::Fell);
+                    self.dismount(crate::monster::death::DismountReason::Fell);
                 } else {
                     let damage_taken = self.rng.roll(3);
                     let damage_taken = self.maybe_half_physical_damage(damage_taken);
@@ -1047,7 +1047,7 @@ impl Game {
             self.print_message(&format!("It is {how} here."));
         }
         if hot && self.topology.in_hell(self.hero.level) {
-            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            let t = self.creature_type(crate::monster::traits::Creature::Hero);
             let how = if t.olfaction() { "smell" } else { "sense" };
             self.you(&format!("{how} smoke..."));
         }
@@ -1226,7 +1226,7 @@ impl Game {
                 let mut whom = self.monster_name(engulfer);
                 if self.monster_type_of(engulfer).digests() {
                     let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
-                    whom = format!("{} {stomach}", crate::monster_death::possessive(&whom));
+                    whom = format!("{} {stomach}", crate::monster::death::possessive(&whom));
                 }
                 let what = if self.is_unpaid(object) {
                     self.your_object_name(object)
@@ -1523,7 +1523,7 @@ impl Game {
                 } else if near
                     && (!self.hero_form_breathless()
                         || self
-                            .creature_type(crate::monster_traits::Creature::Hero)
+                            .creature_type(crate::monster::traits::Creature::Hero)
                             .has_eyes())
                 {
                     let towel = self.worn.blindfold.is_some_and(|b| {
@@ -1761,7 +1761,7 @@ impl Game {
                 }
             } else if !self.has_property(PASSES_WALLS)
                 && !self
-                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .creature_type(crate::monster::traits::Creature::Hero)
                     .throws_rocks()
             {
                 let damage = self.rng.roll(15);
@@ -1817,7 +1817,8 @@ impl Game {
             );
             return;
         }
-        let damage = self.weapon_damage(boulder, crate::monster_traits::Creature::Monster(monster));
+        let damage =
+            self.weapon_damage(boulder, crate::monster::traits::Creature::Monster(monster));
         let m = self.monsters.get_mut(monster);
         m.hit_points -= damage;
         if m.hit_points <= 0 {
@@ -1918,7 +1919,7 @@ impl Game {
                 self.vision.full_recalc = true;
                 self.you("find yourself on dry land again!");
             } else if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
-                let resists = self.resists_fire(crate::monster_traits::Creature::Hero);
+                let resists = self.resists_fire(crate::monster::traits::Creature::Hero);
                 let lava = self.hallucination_liquid("lava");
                 let end = if resists { '.' } else { '!' };
                 self.you(&format!("are hit by molten {lava}{end}"));

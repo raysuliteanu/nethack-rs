@@ -2461,7 +2461,7 @@ impl Game {
                 // Most monsters won't hide under a cockatrice corpse but they
                 // can hide under a pile containing more than just such corpses.
                 let mut object = Some(top);
-                if !self.resists_stoning(crate::monster_traits::Creature::Monster(monster)) {
+                if !self.resists_stoning(crate::monster::traits::Creature::Monster(monster)) {
                     while let Some(o) = object
                         && self.objects.get(o).kind == CORPSE
                         && self.monster_types[self.objects.get(o).corpse_species as usize]
@@ -2746,7 +2746,8 @@ impl Game {
         // kept bug-compatible.
         if creation_flags & (MM_EGD | MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
             monster_record.extensions = Some(Box::new(crate::monster::MonsterExtensions {
-                guard: (creation_flags & MM_EGD != 0).then(crate::vault::GuardInfo::default),
+                guard: (creation_flags & MM_EGD != 0)
+                    .then(crate::monster::vault::GuardInfo::default),
                 priest: (creation_flags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
                 shopkeeper: (creation_flags & MM_ESHK != 0)
                     .then(crate::monster::ShopkeeperInfo::default),
@@ -2891,7 +2892,7 @@ impl Game {
             item_type = CANDELABRUM_OF_INVOCATION;
         }
         self.monster_mut(monster).shapeshifter_species = NON_PM;
-        let shapeshifter_species = crate::shapechange::shapeshifter_of(species_index);
+        let shapeshifter_species = crate::monster::shapechange::shapeshifter_of(species_index);
         if shapeshifter_species != NON_PM && !self.protected_from_shape_changers() {
             self.monster_mut(monster).shapeshifter_species = shapeshifter_species;
             if species_index != PM_VLAD_THE_IMPALER

@@ -31,9 +31,9 @@ use crate::end_of_game::{Death, Killer};
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_items::{Mishap, Offense};
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::items::{Mishap, Offense};
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::object_names::{ARM, EYE, an, the_unique_monster};
 use crate::tables::Attack;
 use crate::tables::ids::*;
@@ -394,8 +394,8 @@ impl Game {
             let disguised = !self.senses_monster(monster)
                 && matches!(
                     self.monsters.get(monster).appearance_kind(),
-                    crate::monster_creation::APPEARANCE_FURNITURE
-                        | crate::monster_creation::APPEARANCE_OBJECT
+                    crate::monster::creation::APPEARANCE_FURNITURE
+                        | crate::monster::creation::APPEARANCE_OBJECT
                 );
             if ray.report_misses || (self.can_see_monster(monster) && !disguised) {
                 let what = self.flash_text(flash);
@@ -421,7 +421,7 @@ impl Game {
                 self.report_missile(&what, monster, "hit", ".");
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} disintegrates."));
-                let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
+                let whose = crate::monster::death::possessive(&self.monster_name_upper(monster));
                 let eyes = plural(self.body_part(EYE));
                 self.print_message(&format!("{whose} body reintegrates before your {eyes}!"));
                 let name = self.monster_name_upper(monster);
@@ -456,9 +456,9 @@ impl Game {
                     // Highly flammable monsters leave no corpse.
                     let burns =
                         damage_type == ZT_FIRE && self.monster_type_of(monster).completely_burns();
-                    let flags = crate::monster_death::XKILL_GIVEMSG
+                    let flags = crate::monster::death::XKILL_GIVEMSG
                         | if burns {
-                            crate::monster_death::XKILL_NOCORPSE
+                            crate::monster::death::XKILL_NOCORPSE
                         } else {
                             0
                         };
@@ -473,7 +473,7 @@ impl Game {
                     // Some armor was destroyed; no damage done.
                     if self.can_see_monster(monster) {
                         let whose =
-                            crate::monster_death::possessive(&self.monster_name_upper(monster));
+                            crate::monster::death::possessive(&self.monster_name_upper(monster));
                         let what = self.distant_name(armor, Game::object_name);
                         self.print_message(&format!("{whose} {what} is disintegrated!"));
                     }
@@ -703,7 +703,7 @@ impl Game {
         if by_hero {
             self.hero_kills_monster(
                 monster,
-                crate::monster_death::XKILL_NOMSG | crate::monster_death::XKILL_NOCORPSE,
+                crate::monster::death::XKILL_NOMSG | crate::monster::death::XKILL_NOCORPSE,
             );
         } else {
             self.monster_killed(monster, None, -AD_RBRE);
@@ -1001,7 +1001,8 @@ impl Game {
             return ATTACK_MISSED;
         }
         let m = self.monsters.get(monster);
-        let resisted = crate::monster_type::damage_type_seen_resistance(attack.damage_type);
+        let resisted =
+            crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type);
         if m.cancelled || m.seen_resistances & resisted != 0 {
             self.report_curse(monster, false);
             return ATTACK_MISSED;
@@ -1051,8 +1052,10 @@ impl Game {
         attack: &Attack,
         target: Option<MonsterId>,
     ) -> i32 {
-        let damage_type =
-            crate::monster_type::attack_damage_type(i32::from(attack.damage_type), &mut self.rng);
+        let damage_type = crate::monster::monster_type::attack_damage_type(
+            i32::from(attack.damage_type),
+            &mut self.rng,
+        );
         let line = match target {
             Some(target) => self.line_to_monster(monster, target),
             None => self.line_to_hero(monster),
@@ -1073,8 +1076,8 @@ impl Game {
         }
         // If we've seen the actual resistance, don't bother, or if we're close
         // by and they reflect, just jump the player.
-        let resisted =
-            crate::monster_type::damage_type_seen_resistance(damage_type as u8) | M_SEEN_REFL;
+        let resisted = crate::monster::monster_type::damage_type_seen_resistance(damage_type as u8)
+            | M_SEEN_REFL;
         if target.is_none() && self.monsters.get(monster).seen_resistances & resisted != 0 {
             return ATTACK_HIT;
         }
@@ -1582,7 +1585,8 @@ impl Game {
                 } else if let Some(carrier) = carrier
                     && self.can_see_monster(carrier)
                 {
-                    let whose = crate::monster_death::possessive(&self.monster_name_upper(carrier));
+                    let whose =
+                        crate::monster::death::possessive(&self.monster_name_upper(carrier));
                     self.print_message(&format!("{whose} {what}."));
                 }
             }

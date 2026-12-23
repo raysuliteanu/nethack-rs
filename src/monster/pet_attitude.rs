@@ -14,15 +14,15 @@
 //! C: dog.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::{MonsterExtensions, PetMemory};
-use crate::monster_death::DismountReason;
-use crate::monster_movement::{
+use crate::monster::death::DismountReason;
+use crate::monster::monster_type::same_race;
+use crate::monster::movement::{
     ACCFOOD, APPORT, CADAVER, DOGFOOD, MANFOOD, NEED_HTH_WEAPON, POISON, TABU, UNDEF,
 };
-use crate::monster_traits::Creature;
-use crate::monster_type::same_race;
+use crate::monster::pet_movement::FULL_MOON;
+use crate::monster::traits::Creature;
+use crate::monster::{MonsterExtensions, PetMemory};
 use crate::object_names::EYE;
-use crate::pet_movement::FULL_MOON;
 use crate::tables::ids::*;
 
 impl Game {
@@ -153,7 +153,7 @@ impl Game {
             }
             CORPSE => {
                 let polymorphs = of_species.is_some()
-                    && (crate::shapechange::shapeshifter_of(species) != NON_PM
+                    && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
                         || food.has_damage_type(AD_POLY));
                 if (old_corpse(self) && t.symbol != S_FUNGUS)
                     || (food.acidic() && !self.resists_acid(creature))

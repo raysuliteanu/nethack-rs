@@ -17,7 +17,7 @@ use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind};
-use crate::monster_trap::{FORCETRAP, VIASITTING};
+use crate::monster::trap::{FORCETRAP, VIASITTING};
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::trap::TT_BURIEDBALL;
@@ -384,7 +384,7 @@ impl Game {
         let wizard = self.role.species == PM_WIZARD;
         let level = self.hero.experience_level;
         let natural = self
-            .creature_type(crate::monster_traits::Creature::Hero)
+            .creature_type(crate::monster::traits::Creature::Hero)
             .can_teleport();
         if !able || (level < if wizard { 8 } else { 12 } && !natural) {
             // Try to use the spell.
@@ -804,7 +804,7 @@ impl Game {
             return;
         }
         let silent = self
-            .creature_type(crate::monster_traits::Creature::Hero)
+            .creature_type(crate::monster::traits::Creature::Hero)
             .is_silent();
         let how = if silent { "writhe" } else { "scream" };
         self.you(&format!("{how} in agony as your body begins to warp..."));
@@ -973,6 +973,6 @@ impl Game {
     /// Whether the hero cannot teleport on this level.
     /// C: teleport.c:noteleport_level(), for the hero
     pub(crate) fn no_teleport_level_for_hero(&self) -> bool {
-        self.no_teleport_level_for(&self.creature_type(crate::monster_traits::Creature::Hero))
+        self.no_teleport_level_for(&self.creature_type(crate::monster::traits::Creature::Hero))
     }
 }

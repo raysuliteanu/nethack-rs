@@ -66,7 +66,7 @@ fn field_lists_match_the_c_headers() {
         eshk: nethack_rs::monster::ShopkeeperInfo::default(),
         edog: nethack_rs::monster::PetMemory::default(),
         ebones: nethack_rs::monster::RemnantInfo::default(),
-        egd: nethack_rs::vault::GuardInfo::default(),
+        egd: nethack_rs::monster::vault::GuardInfo::default(),
         fe: Timer {
             timeout: 1,
             id: 1,

@@ -25,8 +25,8 @@ use crate::combat::monster_fight::{
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_death::possessive;
-use crate::monster_traits::Creature;
+use crate::monster::death::possessive;
+use crate::monster::traits::Creature;
 use crate::object_names::LEG;
 use crate::support::util::sign_of;
 use crate::tables::Attack;
@@ -1269,7 +1269,7 @@ impl Game {
                 let place = if moat { "moat" } else { "pool of water" };
                 let female = self.monsters.get(aggressor).female;
                 let believed_y =
-                    crate::object_names::an(crate::monster_names::species_name(&t, female));
+                    crate::object_names::an(crate::monster::names::species_name(&t, female));
                 let killer = format!("{place} by {believed_y}");
                 self.hero_dies(
                     crate::end_of_game::Death::Drowned,
@@ -1341,7 +1341,7 @@ impl Game {
     /// Why the hero cannot move, for the disclosure of a death.
     /// C: uhitm.c:dynamic_multi_reason()
     pub fn set_helpless_reason(&mut self, monster: MonsterId, verb: &str, by_gaze: bool) {
-        use crate::monster_names::{
+        use crate::monster::names::{
             Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
             SUPPRESS_SADDLE,
         };
@@ -1440,7 +1440,7 @@ impl Game {
                 self.make_slimed(10, None);
                 let species = self.monster_type_of(aggressor);
                 let female = self.monsters.get(aggressor).female;
-                let killer = crate::monster_names::species_name(&species, female);
+                let killer = crate::monster::names::species_name(&species, female);
                 self.delayed_killer(SLIMED, crate::end_of_game::Killer::An(killer));
             } else {
                 self.print_message("Yuck!");
@@ -2466,10 +2466,10 @@ impl Game {
             // Make a special x_monnam() call that never omits the saddle, and
             // save it for later messages.
             let other =
-                self.monster_name_with(d, crate::monster_names::Article::The, None, 0, false);
+                self.monster_name_with(d, crate::monster::names::Article::The, None, 0, false);
             if self.hero.steed == Some(d) && self.which_armor(d, W_SADDLE) == Some(object) {
                 // "You can no longer ride <steed>."
-                self.dismount(crate::monster_death::DismountReason::Polymorph);
+                self.dismount(crate::monster::death::DismountReason::Polymorph);
             }
             self.extract_from_monster_inventory(d, object, true);
             let visible = self.fight_state.visible;
@@ -2668,7 +2668,7 @@ impl Game {
         defender: MonsterId,
         damage: i32,
     ) -> i32 {
-        use crate::monster_names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
+        use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
         let mut damage = damage;
         let old = self.monsters.get(defender).species;
         let before = self.monster_name_upper(defender);
@@ -2682,7 +2682,8 @@ impl Game {
         } else if self.rng.below(25) == 0 && {
             let m = self.monsters.get(defender);
             m.shapeshifter_species == NON_PM
-                && (m.cancelled || crate::shapechange::shapeshifter_of(m.species) != NON_PM)
+                && (m.cancelled
+                    || crate::monster::shapechange::shapeshifter_of(m.species) != NON_PM)
         } {
             // System shock; this variation takes away half of its HP rather
             // than kill outright.
@@ -2696,7 +2697,8 @@ impl Game {
                 if aggressor.is_hero() {
                     self.hero_kills_monster(
                         defender,
-                        crate::monster_death::XKILL_GIVEMSG | crate::monster_death::XKILL_NOCORPSE,
+                        crate::monster::death::XKILL_GIVEMSG
+                            | crate::monster::death::XKILL_NOCORPSE,
                     );
                 } else {
                     self.monster_killed(defender, Some(""), AD_RBRE);
@@ -2931,7 +2933,7 @@ impl Game {
                     // The direction is for the landing spot.
                     self.hero.dx = i32::from(dx);
                     self.hero.dy = i32::from(dy);
-                    self.dismount(crate::monster_death::DismountReason::Knocked);
+                    self.dismount(crate::monster::death::DismountReason::Knocked);
                 } else {
                     self.hurtle(i32::from(dx), i32::from(dy), distance, false);
                     *flags |= ATTACK_HIT;

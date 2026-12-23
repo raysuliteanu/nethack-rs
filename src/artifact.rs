@@ -751,7 +751,7 @@ impl Game {
             || (bad_alignment && self.rng.below(4) == 0)
         {
             let name = self.object_name(object);
-            let name = crate::monster_death::possessive(&self.the(&name));
+            let name = crate::monster::death::possessive(&self.the(&name));
             self.you(&format!("are blasted by {name} power!"));
             touch = ArtifactTouch::Blasted;
             let dice = if self.has_property(ANTIMAGIC) { 2 } else { 4 };
@@ -759,7 +759,7 @@ impl Game {
             // Add half (maybe quarter) of the usual silver damage bonus.
             let kind = self.objects.get(object).kind;
             if self.object_types.types[kind as usize].material == SILVER
-                && self.creature_hates_silver(crate::monster_traits::Creature::Hero)
+                && self.creature_hates_silver(crate::monster::traits::Creature::Hero)
             {
                 let extra = self.rng.roll(10);
                 damage += if self.has_property(HALF_PHDAM) {
@@ -794,7 +794,7 @@ impl Game {
     pub(crate) fn bane_applies_to_hero(&self, artifact: &Artifact) -> bool {
         use crate::tables::ids::*;
         let effects = artifact.special_effects;
-        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let t = self.creature_type(crate::monster::traits::Creature::Hero);
         if effects & SPFX_DMONS != 0 {
             t.index as u64 == artifact.target
         } else if effects & SPFX_DCLAS != 0 {
@@ -804,7 +804,9 @@ impl Game {
         } else if effects & SPFX_DFLAG2 != 0 {
             t.flags2 & artifact.target != 0
                 || (!self.hero_polymorphed()
-                    && crate::monster_type::race_mask(self.race.self_mask) & artifact.target != 0)
+                    && crate::monster::monster_type::race_mask(self.race.self_mask)
+                        & artifact.target
+                        != 0)
                 || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)
         } else if effects & SPFX_DALIGN != 0 {
             self.hero.alignment.kind != artifact.alignment

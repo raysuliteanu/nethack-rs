@@ -15,7 +15,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::tables::ids::*;
 
 /// What a monster may do to reach a position, and what it would have to do:

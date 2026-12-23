@@ -914,7 +914,7 @@ impl Game {
             } else {
                 carrier.map(|monster| {
                     let whose = self.monster_name_upper(monster);
-                    let whose = crate::monster_death::possessive(&whose);
+                    let whose = crate::monster::death::possessive(&whose);
                     format!("{whose} {}", self.object_name(object))
                 })
             };
@@ -1271,7 +1271,7 @@ impl Game {
             let text = attempt.post_engrave_text.clone();
             self.print_message(&text);
         }
-        if attempt.blinding && !self.resists_blinding(crate::monster_traits::Creature::Hero) {
+        if attempt.blinding && !self.resists_blinding(crate::monster::traits::Creature::Hero) {
             self.you("are blinded by the flash!");
             let n = self.rng.roll(50);
             self.make_blinded(i64::from(n), false);

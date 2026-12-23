@@ -20,8 +20,8 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_NONE,
     PICK_ONE,
 };
-use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
-use crate::monster_traits::Creature;
+use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
+use crate::monster::traits::Creature;
 use crate::object_names::{an, capitalized, plural_suffix};
 use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
@@ -149,7 +149,7 @@ fn combat_bonus(what: &str, amount: i32, exact: bool) -> String {
 
 /// What `species` is called without regard to its gender.
 fn species_name_neutral(species: &crate::tables::MonsterType) -> &'static str {
-    species.names[crate::monster_type::NEUTRAL as usize].unwrap_or_default()
+    species.names[crate::monster::monster_type::NEUTRAL as usize].unwrap_or_default()
 }
 
 impl Game {
@@ -447,7 +447,7 @@ impl Game {
         }
         if self.hero.undetected {
             info.push_str(", concealed");
-        } else if self.hero.appearance_type != crate::monster_creation::APPEARANCE_NOTHING {
+        } else if self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING {
             info.push_str(", disguised");
         }
         if self.invisible() {
@@ -520,7 +520,7 @@ impl Game {
         let shifted = self.hero_is_shifted_vampire() && !form.is_vampire();
         if shifted {
             let vampire = &self.monster_types[self.hero.shapeshifter_species as usize];
-            let name = crate::monster_names::species_name(vampire, self.flags.female);
+            let name = crate::monster::names::species_name(vampire, self.flags.female);
             what = an(&format!("{what}{name} in "));
         } else {
             what.insert_str(0, "in ");
@@ -996,7 +996,7 @@ impl Game {
         }
         if self.hero_polymorphed()
             && (self.hero.undetected
-                || self.hero.appearance_type != crate::monster_creation::APPEARANCE_NOTHING)
+                || self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING)
         {
             let text = self.hiding_description();
             self.you_were(report, &text);
@@ -1157,7 +1157,7 @@ impl Game {
             && let Some(saddle) = self.which_armor(steed, W_SADDLE)
             && self.objects.get(saddle).cursed
         {
-            let whose = crate::monster_death::possessive(name);
+            let whose = crate::monster::death::possessive(name);
             let saddle = self.simple_object_names(saddle);
             self.you_were(report, &format!("stuck to {whose} {saddle}"));
         }
@@ -1291,7 +1291,7 @@ impl Game {
     /// How the hero hides, or what they mimic.
     /// C: insight.c:youhiding()
     pub(crate) fn hiding_description(&mut self) -> String {
-        use crate::monster_creation::{
+        use crate::monster::creation::{
             APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
         };
         let hero = self.hero.position;
@@ -2071,7 +2071,7 @@ impl Game {
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
             let text = if self.hero_is_shifted_vampire() && !is_vampire {
                 let vampire = &self.monster_types[self.hero.shapeshifter_species as usize];
-                let vampire = crate::monster_names::species_name(vampire, self.flags.female);
+                let vampire = crate::monster::names::species_name(vampire, self.flags.female);
                 format!("polymorphed into {} in {name} form", an(vampire))
             } else {
                 format!("polymorphed into {}", an(name))
@@ -2084,7 +2084,7 @@ impl Game {
         }
         if lycanthropy >= 0 {
             let species = self.monster_types[lycanthropy as usize];
-            let name = an(crate::monster_names::species_name(
+            let name = an(crate::monster::names::species_name(
                 &species,
                 self.flags.female,
             ));

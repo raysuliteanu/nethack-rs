@@ -17,9 +17,9 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::level::Coord;
-use crate::monster_death::possessive;
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::death::possessive;
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_NOMSG;
@@ -78,7 +78,7 @@ impl Game {
         let corpse = kind == CORPSE;
         // C macro: obj.h:polyfood()
         let polymorphs = corpse
-            && (crate::shapechange::shapeshifter_of(species) != NON_PM
+            && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
                 || self.monster_types[species as usize].has_damage_type(AD_POLY));
         if kind == GLOB_OF_GREEN_SLIME {
             self.change_shape(engulfer, Some(PM_GREEN_SLIME), true, false);
@@ -334,7 +334,7 @@ impl Game {
             self.urgent_message(&format!(
                 "{name} {how} forward and plucks you off {steed_name}!"
             ));
-            self.dismount(crate::monster_death::DismountReason::Engulfed);
+            self.dismount(crate::monster::death::DismountReason::Engulfed);
         } else {
             let name = self.monster_name_upper(monster);
             let how = if t.digests() {
@@ -606,7 +606,8 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let level = i32::from(m.level);
         let meets = self.can_see_monster(monster) && self.vision.could_see(m.x, m.y) && m.can_see;
-        if m.seen_resistances & crate::monster_type::damage_type_seen_resistance(attack.damage_type)
+        if m.seen_resistances
+            & crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type)
             != 0
         {
             return ATTACK_MISSED;

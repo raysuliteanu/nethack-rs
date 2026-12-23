@@ -15,8 +15,8 @@
 use crate::command::ECMD_OK;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::monster_names::{Article, EXACT_NAME};
-use crate::pet::Conduct;
+use crate::monster::names::{Article, EXACT_NAME};
+use crate::monster::pet::Conduct;
 
 /// What the hero wished for.
 /// C: LL_WISH

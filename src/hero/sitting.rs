@@ -14,10 +14,10 @@
 use crate::command::item_actions::plural;
 use crate::end_of_game::Killer;
 use crate::game::Game;
-use crate::genocide::Genocide;
 use crate::level::{Coord, Terrain, cell_index};
-use crate::monster_traits::Creature;
-use crate::monster_trap::VIASITTING;
+use crate::monster::genocide::Genocide;
+use crate::monster::traits::Creature;
+use crate::monster::trap::VIASITTING;
 use crate::object_names::{EYE, FOOT, HEAD};
 use crate::tables::ids::*;
 use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole};

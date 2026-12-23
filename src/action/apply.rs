@@ -29,7 +29,7 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::support::util::{integer_sqrt, s_suffix};
 use crate::tables::ids::*;
@@ -1285,7 +1285,7 @@ impl Game {
             _ => {
                 // To floor beneath it.
                 let what = self.the(&name);
-                let from = crate::monster_death::possessive(&self.monster_name(monster));
+                let from = crate::monster::death::possessive(&self.monster_name(monster));
                 self.you(&format!("yank {what} from {from} {hand}!"));
                 self.object_no_longer_held(weapon);
                 let m = self.monsters.get(monster);
@@ -1676,8 +1676,8 @@ impl Game {
             made += 1;
             let undisguised = matches!(
                 self.monsters.get(monster).appearance_kind(),
-                crate::monster_creation::APPEARANCE_NOTHING
-                    | crate::monster_creation::APPEARANCE_MONSTER
+                crate::monster::creation::APPEARANCE_NOTHING
+                    | crate::monster::creation::APPEARANCE_MONSTER
             );
             if (undisguised && self.can_see_monster(monster)) || self.senses_monster(monster) {
                 seen += 1;
@@ -2386,7 +2386,7 @@ impl Game {
             }
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if hero_sees_it {
-                let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+                let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
                 let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
                 self.you(&format!("reflect {whose} {stomach}."));
             }
@@ -2453,7 +2453,7 @@ impl Game {
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.zap_yourself(object, true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+            let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
             let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
             self.you(&format!("take a picture of {whose} {stomach}."));
         } else if dz != 0 {
@@ -2914,7 +2914,7 @@ impl Game {
                 self.you(&format!("jump up and {how} back down."));
                 self.trigger_trap(
                     trap,
-                    crate::monster_trap::FORCETRAP | crate::monster_trap::TOOKPLUNGE,
+                    crate::monster::trap::FORCETRAP | crate::monster::trap::TOOKPLUNGE,
                 );
                 return ECMD_TIME;
             }
@@ -3435,7 +3435,7 @@ impl Game {
             if ((cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5) || info.bungled
             {
                 let flags = if info.bungled {
-                    crate::monster_trap::FORCEBUNGLE
+                    crate::monster::trap::FORCEBUNGLE
                 } else {
                     0
                 };

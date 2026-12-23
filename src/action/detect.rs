@@ -216,7 +216,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let found = if m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING {
+        let found = if m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING {
             self.reveal_mimic(monster);
             true
         } else {

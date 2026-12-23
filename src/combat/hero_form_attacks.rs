@@ -18,10 +18,10 @@ use crate::end_of_game::{Death, Killer};
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
-use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
-use crate::monster_names::{Article, species_name};
-use crate::monster_traits::Creature;
-use crate::monster_type::NATTK;
+use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
+use crate::monster::monster_type::NATTK;
+use crate::monster::names::{Article, species_name};
+use crate::monster::traits::Creature;
 use crate::object_names::{LEG, STOMACH, an, capitalized, make_plural, verb_tense};
 use crate::tables::Attack;
 use crate::tables::ids::*;
@@ -1513,9 +1513,9 @@ impl Game {
                 };
                 self.you(&format!("{verb} it, then {expel} it."));
                 if self.can_spot_monster(monster) {
-                    let suppress = crate::monster_names::SUPPRESS_NAME
-                        | crate::monster_names::SUPPRESS_IT
-                        | crate::monster_names::SUPPRESS_INVISIBLE;
+                    let suppress = crate::monster::names::SUPPRESS_NAME
+                        | crate::monster::names::SUPPRESS_IT
+                        | crate::monster::names::SUPPRESS_INVISIBLE;
                     let name = self.monster_name_with(monster, Article::A, None, suppress, false);
                     self.print_message(&format!("It turns into {name}."));
                 } else {

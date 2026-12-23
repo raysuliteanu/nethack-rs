@@ -15,11 +15,11 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_death::XKILL_NOMSG;
-use crate::monster_movement::TrapResult;
+use crate::monster::death::XKILL_NOMSG;
+use crate::monster::movement::TrapResult;
 use crate::object_names::capitalized;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
@@ -183,7 +183,7 @@ impl Game {
                 }
             } else if too_far {
                 let name = self.monster_name_upper(pet);
-                let whose = crate::monster_death::possessive(&name);
+                let whose = crate::monster::death::possessive(&name);
                 self.print_message(&format!("{whose} leash snaps loose!"));
                 self.unleash_monster(pet, false);
             } else {
@@ -283,7 +283,7 @@ impl Game {
             } else if species == PM_LONG_WORM {
                 let mut name = self.monster_name_called(monster);
                 if at != (x, y) {
-                    name = format!("{} tail", crate::monster_death::possessive(&name));
+                    name = format!("{} tail", crate::monster::death::possessive(&name));
                 }
                 self.print_message(&format!("The leash won't fit onto {your}{name}."));
             } else {
@@ -446,7 +446,7 @@ impl Game {
     /// The hero listens to `monster` at (`x`, `y`) with a stethoscope.
     /// C: apply.c:use_stethoscope()
     pub(crate) fn listen_to_monster(&mut self, monster: MonsterId, x: i16, y: i16) {
-        use crate::monster_names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT};
+        use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT};
         let suppress = SUPPRESS_IT | SUPPRESS_INVISIBLE;
         let name = self.monster_name_with(monster, Article::A, None, suppress, false);
         self.projectile_position = Coord { x, y };
@@ -498,7 +498,7 @@ impl Game {
                 APPEARANCE_MONSTER => {
                     // Ignore hallucination here.
                     let t = &self.monster_types[appearance as usize];
-                    crate::monster_names::species_name(t, female).to_owned()
+                    crate::monster::names::species_name(t, female).to_owned()
                 }
                 APPEARANCE_FURNITURE => crate::tables::DEFSYMS[appearance as usize]
                     .explanation

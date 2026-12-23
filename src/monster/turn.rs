@@ -21,11 +21,11 @@ use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::level::{Coord, ROWNO, Terrain};
 use crate::monster::MON_MIGRATING;
-use crate::monster_creation::{
+use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_death::XKILL_NOMSG;
-use crate::monster_traits::Creature;
+use crate::monster::death::XKILL_NOMSG;
+use crate::monster::traits::Creature;
 use crate::support::util::distance_squared;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};

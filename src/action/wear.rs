@@ -200,10 +200,10 @@ impl Game {
                 Some(steed) => {
                     let name = self.monster_name_with(
                         steed,
-                        crate::monster_names::Article::Your,
+                        crate::monster::names::Article::Your,
                         None,
-                        crate::monster_names::SUPPRESS_SADDLE
-                            | crate::monster_names::SUPPRESS_HALLUCINATION,
+                        crate::monster::names::SUPPRESS_SADDLE
+                            | crate::monster::names::SUPPRESS_HALLUCINATION,
                         false,
                     );
                     format!("and {name}")
@@ -548,7 +548,7 @@ impl Game {
                         // viable.
                         let (x, y) = (self.hero.position.x, self.hero.position.y);
                         let clings = self
-                            .creature_type(crate::monster_traits::Creature::Hero)
+                            .creature_type(crate::monster::traits::Creature::Hero)
                             .is_clinger()
                             && self.has_ceiling(self.hero.level);
                         if (self.is_pool(x, y) || self.is_lava(x, y))
@@ -739,7 +739,7 @@ impl Game {
                 self.use_up(object);
             }
             AMULET_OF_STRANGULATION => {
-                if self.can_be_strangled(crate::monster_traits::Creature::Hero)
+                if self.can_be_strangled(crate::monster::traits::Creature::Hero)
                     && self.hero.properties[STRANGLED].intrinsic == 0
                 {
                     self.make_known(object_type);
@@ -809,7 +809,7 @@ impl Game {
             AMULET_OF_MAGICAL_BREATHING => {
                 if self.underwater()
                     && !self
-                        .creature_type(crate::monster_traits::Creature::Hero)
+                        .creature_type(crate::monster::traits::Creature::Hero)
                         .cant_drown()
                     && !self.swimming()
                 {
@@ -1763,7 +1763,7 @@ impl Game {
         if !which.is_empty()
             && form.cant_wear_armor()
             && !fits
-            && self.racial_exception(crate::monster_traits::Creature::Hero, object) < 1
+            && self.racial_exception(crate::monster::traits::Creature::Hero, object) < 1
         {
             return Err(WearProblem::Message(format!(
                 "The {which} will not fit on your body."

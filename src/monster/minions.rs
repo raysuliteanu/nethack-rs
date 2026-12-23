@@ -14,8 +14,8 @@
 
 use crate::artifact::A_NONE;
 use crate::game::{Game, MonsterId};
-use crate::monster_names::{Article, EXACT_NAME};
-use crate::monster_traits::Creature;
+use crate::monster::names::{Article, EXACT_NAME};
+use crate::monster::traits::Creature;
 use crate::object_names::plural_suffix;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -264,7 +264,7 @@ impl Game {
         if talks {
             let god = self.alignment_god_name(alignment);
             if self.deaf() {
-                let gods = crate::monster_death::possessive(god);
+                let gods = crate::monster::death::possessive(god);
                 self.you_feel(&format!("{gods} booming voice:"));
             } else {
                 self.print_message_the(&format!("voice of {god} booms:"));

@@ -23,9 +23,9 @@
 use crate::flags::PARANOID_QUIT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
-use crate::monster_creation::APPEARANCE_MONSTER;
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::creation::APPEARANCE_MONSTER;
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::object_names::an;
 use crate::support::calendar::LocalTime;
 use crate::support::util::BUFSZ;

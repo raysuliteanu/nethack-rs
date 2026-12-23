@@ -32,9 +32,9 @@ use crate::command::item_actions::plural;
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_death::XKILL_NOMSG;
-use crate::monster_names::species_name;
-use crate::monster_traits::Creature;
+use crate::monster::death::XKILL_NOMSG;
+use crate::monster::names::species_name;
+use crate::monster::traits::Creature;
 use crate::object_names::{NECK, an, make_plural, the_unique_monster, verb_tense};
 use crate::tables::ids::*;
 use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
@@ -577,7 +577,7 @@ impl Game {
         draconian: bool,
         is_were: bool,
     ) -> Result<Option<Settled>, i16> {
-        let mut species = crate::monster_type::name_to_monster(name, None);
+        let mut species = crate::monster::monster_type::name_to_monster(name, None);
         let mut class = None;
         loop {
             if class.is_some() || species < LOW_PM {
@@ -633,8 +633,8 @@ impl Game {
             }
             let lycanthropy = self.hero.lycanthropy;
             if is_were
-                && (crate::lycanthropy::were_form_like(species) == lycanthropy
-                    || species == crate::lycanthropy::other_were_form(lycanthropy)
+                && (crate::monster::lycanthropy::were_form_like(species) == lycanthropy
+                    || species == crate::monster::lycanthropy::other_were_form(lycanthropy)
                     || (self.hero_polymorphed() && species == PM_HUMAN))
             {
                 return Ok(Some(self.take_beast_form(species)));
@@ -719,7 +719,7 @@ impl Game {
             }
         }
         // Check individual species names.
-        let species = crate::monster_type::name_to_monster(&name, None);
+        let species = crate::monster::monster_type::name_to_monster(&name, None);
         if species != NON_PM {
             return (Some(self.monster_types[species as usize].symbol), species);
         }
@@ -803,7 +803,9 @@ impl Game {
     /// C: polyself.c:polyself()
     fn take_beast_form(&mut self, species: i16) -> Settled {
         let lycanthropy = self.hero.lycanthropy;
-        if self.hero_polymorphed() && crate::lycanthropy::were_form_like(species) != lycanthropy {
+        if self.hero_polymorphed()
+            && crate::monster::lycanthropy::were_form_like(species) != lycanthropy
+        {
             // Illegal; force a new person.
             self.become_new_person(false);
         } else {
@@ -887,7 +889,7 @@ impl Game {
         }
         // If stuck mimicking gold, stop immediately.
         if self.multi_turn < 0
-            && self.hero.appearance_type == crate::monster_creation::APPEARANCE_OBJECT
+            && self.hero.appearance_type == crate::monster::creation::APPEARANCE_OBJECT
             && old_type.symbol != S_MIMIC
         {
             self.end_multi_turn(Some(""));
@@ -971,7 +973,7 @@ impl Game {
                 4 * level + self.rng.dice(level, 4)
             }
         } else if t.is_golem() {
-            crate::monster_creation::golem_hit_points(species)
+            crate::monster::creation::golem_hit_points(species)
         } else {
             let most = if level == 0 {
                 self.rng.roll(4)
@@ -1033,7 +1035,7 @@ impl Game {
                 self.petrify_hero(&format!("riding {name}"));
             }
             if !self.can_ride(steed) {
-                self.dismount(crate::monster_death::DismountReason::Polymorph);
+                self.dismount(crate::monster::death::DismountReason::Polymorph);
             }
         }
         self.find_armor_class();

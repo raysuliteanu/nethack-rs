@@ -21,7 +21,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -762,9 +762,9 @@ impl Game {
         let you = &self.monster_types[self.hero.current_species as usize];
         let lycanthropy = self.hero.lycanthropy;
         let kin = own
-            || (polymorphed && crate::monster_type::same_race(you, &eaten))
+            || (polymorphed && crate::monster::monster_type::same_race(you, &eaten))
             || (lycanthropy >= LOW_PM
-                && crate::lycanthropy::were_form_like(species) == lycanthropy);
+                && crate::monster::lycanthropy::were_form_like(species) == lycanthropy);
         if self.cannibal_allowed() || !kin {
             return false;
         }
@@ -994,8 +994,8 @@ impl Game {
     /// The hero no longer poses as a pile of gold.
     /// C: eat.c:eatmdone()
     pub(crate) fn stop_mimicking(&mut self) {
-        if self.hero.appearance_type != crate::monster_creation::APPEARANCE_NOTHING {
-            self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+        if self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING {
+            self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
             let hero = self.hero.position;
             self.update_location(hero.x, hero.y);
         }
@@ -1018,7 +1018,7 @@ impl Game {
         self.you_cant(&format!("resist the temptation to mimic {shape}."));
         // A pile of gold can't ride.
         if self.hero.steed.is_some() {
-            self.dismount(crate::monster_death::DismountReason::Fell);
+            self.dismount(crate::monster::death::DismountReason::Fell);
         }
         self.set_multi_turn(-turns);
         self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
@@ -1033,7 +1033,7 @@ impl Game {
             format!("You now prefer mimicking {own} again.")
         });
         self.loop_state.after_move = Some(crate::game_loop::AfterMove::StopMimicking);
-        self.hero.appearance_type = crate::monster_creation::APPEARANCE_OBJECT;
+        self.hero.appearance_type = crate::monster::creation::APPEARANCE_OBJECT;
         self.hero.appearance = if hallucinating { ORANGE } else { GOLD_PIECE } as u32;
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);
@@ -1051,7 +1051,7 @@ impl Game {
         match species {
             PM_WRAITH => self.gain_experience_level(false),
             PM_HUMAN_WERERAT | PM_HUMAN_WEREJACKAL | PM_HUMAN_WEREWOLF => {
-                catches_lycanthropy = crate::lycanthropy::other_were_form(species);
+                catches_lycanthropy = crate::monster::lycanthropy::other_were_form(species);
             }
             PM_NURSE => {
                 if self.hero_polymorphed() {

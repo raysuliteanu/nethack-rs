@@ -18,12 +18,12 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, ROWNO, Terrain};
-use crate::monster_names::{
+use crate::monster::names::{
     AUGMENT_IT, Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
     SUPPRESS_SADDLE, species_name,
 };
-use crate::monster_positions::{D_NODOOR, D_TRAPPED};
-use crate::monster_traits::Creature;
+use crate::monster::positions::{D_NODOOR, D_TRAPPED};
+use crate::monster::traits::Creature;
 use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 
@@ -1243,7 +1243,7 @@ impl Game {
                     "murdered {}{} faithful {}",
                     given.unwrap_or_default(),
                     self.hero_his(),
-                    crate::monster_names::species_name(&t, dead.female)
+                    crate::monster::names::species_name(&t, dead.female)
                 );
                 self.live_log(crate::command::chronicle::LOG_KILLED_PET, &text);
             }

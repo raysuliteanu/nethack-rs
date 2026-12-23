@@ -12,7 +12,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::FOOT;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
@@ -75,7 +75,7 @@ impl Game {
                     let name = self.monster_name_your(steed);
                     (
                         Creature::Monster(steed),
-                        crate::monster_death::possessive(&name),
+                        crate::monster::death::possessive(&name),
                         self.monster_body_part(steed, FOOT),
                     )
                 }

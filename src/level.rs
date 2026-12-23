@@ -554,7 +554,7 @@ pub struct Level {
     /// C: monlist
     pub monsters: Option<MonsterId>,
     /// The level's long worm tails.
-    pub worms: crate::worm::Worms,
+    pub worms: crate::monster::worm::Worms,
     /// +1 hot, -1 cold, 0 neither.
     /// C: svl.level.flags.temperature
     pub temperature: i8,
@@ -686,7 +686,7 @@ impl Default for Level {
             floor_objects: None,
             buried_objects: None,
             monsters: None,
-            worms: crate::worm::Worms::default(),
+            worms: crate::monster::worm::Worms::default(),
             temperature: 0,
             no_teleport: false,
             stasis_until: 0,

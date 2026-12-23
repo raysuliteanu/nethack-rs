@@ -28,7 +28,7 @@ use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{RoomKind, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
 
@@ -326,10 +326,10 @@ impl Game {
             self.free_killer(SLIMED);
             // Fake appearance is set late in turn-to-slime countdown.
             let hero = &mut self.hero;
-            if hero.appearance_type == crate::monster_creation::APPEARANCE_MONSTER
+            if hero.appearance_type == crate::monster::creation::APPEARANCE_MONSTER
                 && hero.appearance == PM_GREEN_SLIME as u32
             {
-                hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
+                hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
                 hero.appearance = 0;
             }
         }
@@ -801,7 +801,7 @@ impl Game {
     /// C: eat.c:eatmupdate()
     fn update_mimicked_food(&mut self) {
         if self.loop_state.after_move != Some(crate::game_loop::AfterMove::StopMimicking)
-            || self.hero.appearance_type != crate::monster_creation::APPEARANCE_OBJECT
+            || self.hero.appearance_type != crate::monster::creation::APPEARANCE_OBJECT
         {
             return;
         }
@@ -854,7 +854,7 @@ impl Game {
                 } else {
                     let name = self.monster_name(steed);
                     self.you(&format!("cannot stay on {name}."));
-                    self.dismount(crate::monster_death::DismountReason::Generic);
+                    self.dismount(crate::monster::death::DismountReason::Generic);
                 }
             }
         }
@@ -917,7 +917,7 @@ impl Game {
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
     pub fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
-        use crate::monster_movement::NO_TRAP_FLAGS;
+        use crate::monster::movement::NO_TRAP_FLAGS;
         use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
         self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
@@ -1095,7 +1095,7 @@ impl Game {
             let damage = self.rng.roll(2);
             self.lose_hit_points(damage, crate::end_of_game::Killer::By("dangerous winds"));
             if self.hero.steed.is_some() {
-                self.dismount(crate::monster_death::DismountReason::Fell);
+                self.dismount(crate::monster::death::DismountReason::Fell);
             }
             self.self_touch_as("As you fall, you");
         } else if self.hero.steed.is_some_and(|steed| {
@@ -1790,7 +1790,7 @@ impl Game {
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
                     let kind = self.monster_types[lycanthropy as usize].names
-                        [crate::monster_type::NEUTRAL as usize]
+                        [crate::monster::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
                     let kind = crate::command::item_actions::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));

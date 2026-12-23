@@ -171,7 +171,7 @@ impl Game {
                         } else if asks_for(&argument, 5).is_some() {
                             print!(
                                 "{}",
-                                crate::monster_creation::monster_order_text(&self.monster_types)
+                                crate::monster::creation::monster_order_text(&self.monster_types)
                             );
                             std::process::exit(0);
                         } else if asks_for(&argument, 6).is_some() {
@@ -479,7 +479,7 @@ impl Game {
         } else {
             &self.program_name
         };
-        let possessive = crate::monster_death::possessive(name);
+        let possessive = crate::monster::death::possessive(name);
         let prefixes_in_use = crate::program::playground::PREFIXES_IN_USE;
         // " (in sysconfdir)" and the like, where the build has prefixes.
         let place = |kind: crate::program::playground::FileKind| {

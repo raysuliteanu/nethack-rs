@@ -365,8 +365,8 @@ impl Game {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
         if !self.action_context.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
-            let unharmed = self.poison_gas_effect(crate::monster_traits::Creature::Hero)
-                == crate::monster_positions::PoisonGasEffect::None;
+            let unharmed = self.poison_gas_effect(crate::monster::traits::Creature::Hero)
+                == crate::monster::positions::PoisonGasEffect::None;
             inside_cloud |= damage == 0 || unharmed;
         }
         let cloud_size = cloud_size.min(MAX_CLOUD_SIZE) as usize;
@@ -566,8 +566,8 @@ impl Game {
         cloud_region: usize,
         monster: crate::game::MonsterId,
     ) -> bool {
-        use crate::monster_positions::PoisonGasEffect;
-        use crate::monster_traits::Creature;
+        use crate::monster::positions::PoisonGasEffect;
+        use crate::monster::traits::Creature;
         use crate::tables::ids::{AD_DRST, PM_FOG_CLOUD};
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
@@ -624,9 +624,9 @@ impl Game {
             region.time_to_live += 5;
         }
         let damage = region.argument;
-        let creature = crate::monster_traits::Creature::Hero;
+        let creature = crate::monster::traits::Creature::Hero;
         if damage < 1
-            || self.poison_gas_effect(creature) == crate::monster_positions::PoisonGasEffect::None
+            || self.poison_gas_effect(creature) == crate::monster::positions::PoisonGasEffect::None
         {
             return;
         }

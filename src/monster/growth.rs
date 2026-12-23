@@ -13,8 +13,8 @@
 
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterExtensions;
-use crate::monster_names::species_name;
-use crate::monster_type::little_to_big;
+use crate::monster::monster_type::little_to_big;
+use crate::monster::names::species_name;
 use crate::object_names::an;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
@@ -25,11 +25,11 @@ impl Game {
     /// C: potion.c:split_mon()
     pub fn split_monster(
         &mut self,
-        creature: crate::monster_traits::Creature,
-        attacker: Option<crate::monster_traits::Creature>,
+        creature: crate::monster::traits::Creature,
+        attacker: Option<crate::monster::traits::Creature>,
     ) -> Option<MonsterId> {
-        use crate::monster_death::possessive;
-        use crate::monster_traits::Creature;
+        use crate::monster::death::possessive;
+        use crate::monster::traits::Creature;
         let reason = match attacker {
             None => String::new(),
             Some(Creature::Hero) => " from your heat".to_owned(),

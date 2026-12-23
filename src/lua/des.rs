@@ -2137,7 +2137,7 @@ fn find_monster_type(game: &mut Game, s: &str) -> (i16, i32) {
     const FEMALE: i32 = 1;
     const NEUTRAL: i32 = 2;
     let mut gender = NEUTRAL;
-    let (i, _) = crate::monster_type::name_to_monster_plus(s, Some(&mut gender));
+    let (i, _) = crate::monster::monster_type::name_to_monster_plus(s, Some(&mut gender));
     if (LOW_PM..NUMMONS).contains(&i) {
         let data = &game.monster_types[i as usize];
         let gender = if data.is_male() || data.is_female() {

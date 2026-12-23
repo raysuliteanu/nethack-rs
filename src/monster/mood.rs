@@ -14,7 +14,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::level::RoomKind;
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::object_names::{make_plural, verb_tense};
 use crate::tables::ids::*;
 
@@ -274,7 +274,7 @@ impl Game {
                     self.humanoid_responds(id, victim_species);
                 }
             } else if t.symbol == self.monster_types[victim_species as usize].symbol
-                && crate::monster_type::big_little_match(
+                && crate::monster::monster_type::big_little_match(
                     i32::from(victim_species),
                     i32::from(m.species),
                 )
@@ -285,7 +285,8 @@ impl Game {
                 if self.rng.below(4) == 0 {
                     self.monster_growls(id);
                     // Waking others may have said something since.
-                    exclaimed = self.instance_flags.last_msg == crate::monster_sounds::PLNMSG_GROWL;
+                    exclaimed =
+                        self.instance_flags.last_msg == crate::monster::sounds::PLNMSG_GROWL;
                 }
                 if self.rng.below(6) != 0 {
                     let already_fleeing = m.fleeing || m.flee_timeout != 0;

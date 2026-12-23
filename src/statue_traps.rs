@@ -91,8 +91,12 @@ impl Game {
         let has_traits = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
         let given_name = o.given_name().map(str::to_owned);
         let mut becomes_flesh = false;
-        let other =
-            crate::revival::revives_as_other(&self.monster_types, species, true, has_traits);
+        let other = crate::monster::revival::revives_as_other(
+            &self.monster_types,
+            species,
+            true,
+            has_traits,
+        );
         // `born` is what is made, `form` what it should look like.
         let (born, form, use_traits) = if let Some(other) = other {
             // We won't be animating this statue as itself.

@@ -19,7 +19,7 @@ use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::level::Coord;
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{EYE, HEAD, an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
@@ -283,7 +283,8 @@ impl Game {
         }
         // Monster unable to cast spells?
         let m = self.monsters.get(monster);
-        let resisted = crate::monster_type::damage_type_seen_resistance(attack.damage_type);
+        let resisted =
+            crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type);
         if m.cancelled
             || m.special_attack_timeout != 0
             || level == 0

@@ -172,7 +172,7 @@ impl Game {
             } else {
                 self.use_up_count(object, quantity);
             }
-            self.guard_sees_crime(crate::vault::GoldCrime::Eaten);
+            self.guard_sees_crime(crate::monster::vault::GoldCrime::Eaten);
             return;
         }
         if self.object_types.types[kind as usize].material == PAPER {

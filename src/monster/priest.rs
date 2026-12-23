@@ -14,9 +14,9 @@
 use crate::game::{Game, MonsterId};
 use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster::MinionInfo;
-use crate::monster_movement::MonsterMove;
-use crate::monster_names::Article;
-use crate::monster_positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
+use crate::monster::movement::MonsterMove;
+use crate::monster::names::Article;
+use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
 use crate::object_names::an;
 use crate::tables::ids::*;
 
@@ -910,7 +910,7 @@ impl Game {
     /// The mask of the altar at (`x`, `y`), which a mimic may be posing as.
     /// C: pray.c:altarmask_at()
     pub(crate) fn altar_mask_at(&self, x: i16, y: i16) -> u8 {
-        use crate::monster_creation::APPEARANCE_FURNITURE;
+        use crate::monster::creation::APPEARANCE_FURNITURE;
         if let Some(monster) = self.monster_at_position(x, y) {
             let m = self.monsters.get(monster);
             if m.appearance_kind() == APPEARANCE_FURNITURE && m.appearance == S_altar {

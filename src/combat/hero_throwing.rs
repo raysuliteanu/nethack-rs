@@ -21,7 +21,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
 use crate::tables::ids::*;
 
@@ -1105,7 +1105,7 @@ impl Game {
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             let mut name = self.monster_name(engulfer);
             if self.monster_type_of(engulfer).digests() {
-                name = format!("{} entrails", crate::monster_death::possessive(&name));
+                name = format!("{} entrails", crate::monster::death::possessive(&name));
             }
             self.print_message_the(&format!("gold disappears into {name}."));
             self.add_to_monster_inventory(engulfer, gold);
@@ -1340,7 +1340,7 @@ impl Game {
                     true,
                     true,
                 ) || (self.monsters.get(target).appearance_kind()
-                    == crate::monster_creation::APPEARANCE_OBJECT
+                    == crate::monster::creation::APPEARANCE_OBJECT
                     && !crate::display::glyph_is_monster(shown)
                     && !crate::interface::pick_position::glyph_is_warning(shown)
                     && !crate::display::glyph_is_invisible(shown));
@@ -1907,7 +1907,7 @@ impl Game {
             return true;
         } else if self.befriends(monster, object)
             || (self.monsters.get(monster).tameness != 0
-                && self.pet_food_quality(monster, object) <= crate::monster_movement::ACCFOOD)
+                && self.pet_food_quality(monster, object) <= crate::monster::movement::ACCFOOD)
         {
             if self.tame_monster(monster, Some(object), true) {
                 return true; // Object is gone.
@@ -2102,7 +2102,7 @@ impl Game {
         };
         let mut name = self.monster_name(monster);
         if !trail.is_empty() {
-            name = crate::monster_death::possessive(&name);
+            name = crate::monster::death::possessive(&name);
         }
         let vanishes = self.the_object_with_verb(object, Some("vanish"));
         self.print_message(&format!("{vanishes} into {name}{trail}."));
@@ -2117,8 +2117,8 @@ impl Game {
         // avoid "the arrow misses it" or worse, "the arrow misses the mimic".
         let disguised = !matches!(
             self.monsters.get(monster).appearance_kind(),
-            crate::monster_creation::APPEARANCE_NOTHING
-                | crate::monster_creation::APPEARANCE_MONSTER
+            crate::monster::creation::APPEARANCE_NOTHING
+                | crate::monster::creation::APPEARANCE_MONSTER
         );
         if !self.can_see_monster(monster) || disguised {
             let what = self.the_upper(&what);
@@ -2184,7 +2184,7 @@ impl Game {
                 // the message.
                 self.fully_identify_object(object);
                 let name = self.object_name(object);
-                let whose = crate::monster_death::possessive(&self.the_upper(&name));
+                let whose = crate::monster::death::possessive(&self.the_upper(&name));
                 self.verbalize(&format!("{whose} part in this is finished."));
                 let god = self.alignment_god_name(self.hero.base_alignments[1]);
                 self.verbalize(&format!(

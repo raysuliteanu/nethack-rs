@@ -2100,7 +2100,7 @@ impl Game {
     /// C: invent.c:display_minventory()
     pub(crate) fn show_monster_inventory(&mut self, monster: crate::game::MonsterId) {
         let name = self.monster_name_never_it_upper(monster);
-        let title = format!("{} possessions:", crate::monster_death::possessive(&name));
+        let title = format!("{} possessions:", crate::monster::death::possessive(&name));
         let m = self.monsters.get(monster);
         let species = m.species;
         let objects = self.objects.object_chain(m.inventory);
@@ -2126,7 +2126,7 @@ impl Game {
     fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
         use crate::object_names::STOMACH;
         let verb = if self.blind() { "feel" } else { "see" };
-        let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
+        let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
         let stomach = self.monster_body_part(engulfer, STOMACH);
         let place = format!("{whose} {stomach}");
         let look = if self.blind() { "try" } else { "look around" };

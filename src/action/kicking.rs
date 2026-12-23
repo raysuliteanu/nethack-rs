@@ -20,8 +20,8 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, LA_DOWN, Terrain};
-use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::monster_traits::Creature;
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::monster::traits::Creature;
 use crate::object_names::{CXN_PFX_THE, FOOT, LEG, an_upper};
 use crate::tables::ids::*;
 
@@ -625,7 +625,7 @@ impl Game {
         self.place_monster(monster, x, y);
         self.update_location(x, y);
         self.set_believed_hero_position(monster);
-        self.trigger_monster_trap(monster, 0) == crate::monster_movement::TrapResult::Killed
+        self.trigger_monster_trap(monster, 0) == crate::monster::movement::TrapResult::Killed
     }
 
     /// Monster `monster` is hit by the `gold` that the hero threw or kicked: true

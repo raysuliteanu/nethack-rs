@@ -1215,7 +1215,7 @@ impl Game {
         if species == i32::from(PM_SCORPIUS) {
             species = i32::from(PM_SCORPION);
         }
-        species = crate::monster_type::little_to_big(species);
+        species = crate::monster::monster_type::little_to_big(species);
         if species == i32::from(PM_KILLER_BEE)
             || species == i32::from(PM_GARGOYLE)
             || (self.monster_types[species as usize].lays_eggs()
@@ -1237,7 +1237,7 @@ impl Game {
             return true;
         }
         let alternative_species = if egg {
-            crate::monster_type::big_to_little(species)
+            crate::monster::monster_type::big_to_little(species)
         } else {
             species
         };

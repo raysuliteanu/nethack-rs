@@ -13,8 +13,8 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
-use crate::monster_creation::APPEARANCE_MONSTER;
-use crate::monster_items::MIGR_WITH_HERO;
+use crate::monster::creation::APPEARANCE_MONSTER;
+use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
 

@@ -13,7 +13,7 @@
 //! C: do_name.c
 
 use crate::game::{Game, MonsterId};
-use crate::monster_creation::APPEARANCE_MONSTER;
+use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 use crate::tables::{GENDERS, Gender, MonsterType};

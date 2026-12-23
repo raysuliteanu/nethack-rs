@@ -306,7 +306,7 @@ impl Game {
             self.unpunish();
         }
         if self.hero.steed.is_some() {
-            self.dismount(crate::monster_death::DismountReason::Bones);
+            self.dismount(crate::monster::death::DismountReason::Bones);
         }
         // In case these characters are not in their home bases.
         for monster in self.monsters.monster_chain(self.level.monsters) {
@@ -780,8 +780,12 @@ impl Game {
             CORPSE | STATUE => {
                 let species = o.corpse_species as i16;
                 let remembers = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
-                let other =
-                    crate::revival::revives_as_other(&self.monster_types, species, false, false);
+                let other = crate::monster::revival::revives_as_other(
+                    &self.monster_types,
+                    species,
+                    false,
+                    false,
+                );
                 if let Some(other) = other.filter(|_| remembers) {
                     let o = self.objects.get_mut(object);
                     let corpse = o.kind == CORPSE;

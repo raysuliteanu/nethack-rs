@@ -492,7 +492,7 @@ impl Game {
             self.update_time_status();
             self.cursor_on_hero();
         }
-        self.monster_every_turn_effect(crate::monster_traits::Creature::Hero);
+        self.monster_every_turn_effect(crate::monster::traits::Creature::Hero);
         self.action_context.hero_moved = true;
 
         if self.multi_turn >= 0 && self.loop_state.occupation.is_some() {
@@ -787,7 +787,7 @@ impl Game {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let hit_points = self.hero.polymorph_hit_points;
             let most = self.hero.polymorph_max_hit_points;
-            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            let t = self.creature_type(crate::monster::traits::Creature::Hero);
             let heal = if hit_points < 1 {
                 self.return_to_own_form(); // Shouldn't happen...
                 0

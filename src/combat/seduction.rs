@@ -13,7 +13,7 @@
 
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster_traits::Creature;
+use crate::monster::traits::Creature;
 use crate::object_names::{HAIR, HAND};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
