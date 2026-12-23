@@ -113,7 +113,7 @@ RustRover's MCP server is used where it can do the job:
 | Who uses an item, for visibility and for the verification inventory | `search_symbol`, `get_symbol_info` and `search_text`. `analyze_calls` finds no Rust symbol (0.3 tried every form of name), so callers come from text search and are confirmed by the compiler |
 | Problems after an edit | `get_file_problems`, `lint_files` |
 | Moving files | The server offers no move refactoring. Files move with `jj`, and `mod` and `use` paths are fixed from the compiler's errors and checked in the IDE |
-| The whole module graph | The server has no export of it. Task 0.2 first lists what `execute_tool` offers; if nothing fits, it uses an existing tool (`cargo-modules`, or rust-analyzer's SCIP index) before any script of our own |
+| The whole module graph | The server has no export of it, and `execute_tool` offers nothing more than the listed tools. 0.2 used rust-analyzer's SCIP index (`rust-analyzer scip`), which resolves method calls, and small scripts to read it; `cargo-modules` sees only paths, not calls on `Game` |
 
 ## Stage 1
 
@@ -198,7 +198,8 @@ the game, never the other way round.
 
 ### Phase 2: the module tree
 
-The tree below is the proposal; 0.2 may move a module. Inside a directory
+The tree below is the proposal as 0.2's graph changed it (see "Dependency
+graph"). Inside a directory
 the prefix goes (`monster_movement.rs` becomes `monster/movement.rs`), as
 `AGENTS.md` asks for members of a type. Each directory is one task and one
 or more move-only commits. `scripts/source-notices.py`, the doc links and
@@ -210,30 +211,33 @@ tables by path. A module with a directory of its own (`terminal/`,
 
 | Directory | Modules that move there |
 | --- | --- |
-| top level (stay) | `game`, `game_loop`, `flags`, `action_context`, `timer`, `rng`, `end_of_game` |
+| top level (stay) | `game`, `game_loop`, `flags`, `option_defaults`, `action_context`, `timer`, `rng`, `end_of_game`, `rumors`, `tributes` |
 | `support/` | `util`, `string_util`, `c_qsort`, `calendar`, `regular_expression` |
 | `program/` | `program_start`, `startup`, `unix`, `playground`, `configuration`, `system_options`, `version`, `mail`, `data_library` |
-| `options/` (exists) | `options`, `option_defaults` |
-| `interface/` | `window`, `window_helpers`, `terminal`, `message`, `status_line`, `menu_styles`, `pick_position`, `dump_log` |
-| `display/` | `display`, `vision`, `light`, `symbols`, `glyph_customization`, `colors` |
-| `command/` | `command`, `command_help`, `key_bindings`, `context_menus`, `item_actions`, `look`, `look_lists`, `enlightenment`, `chronicle`, `dungeon_overview`, `wizard_commands`, `wizard_reports` |
-| `hero/` | `new_hero`, `hero_selection`, `role`, `attributes`, `hero_movement`, `hero_teleport`, `hero_liquids`, `hero_traps`, `hurtling`, `polymorph`, `polymorph_abilities`, `lycanthropy`, `prayer`, `spell`, `steed`, `ball_and_chain`, `sitting`, `petrification` |
-| `combat/` | `hero_attack`, `hero_form_attacks`, `attack_effects`, `combat_damage`, `weapon`, `monster_attack`, `monster_fight`, `monster_weapons`, `monster_missiles`, `hero_throwing`, `engulfing`, `seduction`, `theft`, `explosions`, `rays`, `artifact_hits` |
-| `monster/` | `monster`, the other 17 `monster_*` modules, `slime_cures`, `shapechange`, `worm`, `player_monster`, `minions`, `wizard_of_yendor`, `revival`, `genocide`, `level_followers`, `pet`, `pet_attitude`, `pet_movement`, `priest`, `vault` |
+| `options/` (exists) | unchanged: `options.rs` is its root already |
+| `interface/` | `window`, `window_helpers`, `terminal`, `message`, `status_line`, `menu_styles`, `pick_position`, `key_bindings`, `colors`, `dump_log` |
+| `display/` | `display`, `vision`, `light`, `symbols`, `glyph_customization` |
+| `command/` | `command`, `command_help`, `context_menus`, `item_actions`, `look`, `look_lists`, `enlightenment`, `chronicle`, `wizard_commands`, `wizard_reports` |
+| `hero/` | `new_hero`, `hero_selection`, `role`, `attributes`, `hero_movement`, `hero_teleport`, `hero_liquids`, `hero_traps`, `hurtling`, `polymorph`, `polymorph_abilities`, `prayer`, `spell`, `ball_and_chain`, `sitting`, `petrification` |
+| `combat/` | `hero_attack`, `hero_form_attacks`, `attack_effects`, `combat_damage`, `weapon`, `monster_attack`, `monster_fight`, `monster_missiles`, `hero_throwing`, `engulfing`, `seduction`, `theft`, `explosions`, `rays`, `artifact_hits` |
+| `monster/` | `monster`, the other 17 `monster_*` modules, `slime_cures`, `shapechange`, `worm`, `player_monster`, `minions`, `wizard_of_yendor`, `revival`, `genocide`, `level_followers`, `pet`, `pet_attitude`, `pet_movement`, `priest`, `vault`, `steed`, `lycanthropy` |
 | `shop/` | `shopkeeper`, `shop_dealings`, `shop_goods` |
 | `object/` | `object`, `object_types`, `object_creation`, `object_names`, `discoveries`, `naming`, `erosion`, `container`, `inventory`, `pickup`, `worn`, `wishing`, `terrain_wishes`, `artifact`, `artifact_invocation`, `artifact_powers` |
 | `action/` | `apply`, `tools_on_monsters`, `eat`, `eat_non_food`, `potion`, `thrown_potion`, `read`, `write`, `zap`, `wand_effects`, `wear`, `wield`, `engrave`, `music`, `lock`, `kicking`, `digging`, `invocation`, `stairs_and_dropping`, `fountain`, `untrap`, `detect`, `detection` |
-| `dungeon/` | `dungeon`, `dungeon_init`, `level`, `level_change`, `teleport`, `trap`, `holding_traps`, `statue_traps`, `mines_and_boulders`, `drawbridge`, `ice`, `elemental_planes`, `region`, `sounds`, `quest` |
+| `dungeon/` | `dungeon`, `dungeon_init`, `level`, `level_change`, `teleport`, `trap`, `holding_traps`, `statue_traps`, `mines_and_boulders`, `drawbridge`, `ice`, `elemental_planes`, `region`, `sounds`, `dungeon_overview`, `quest`, `quest_text` |
 | `level_generation/` | `level_generation`, `room_generation`, `corridor`, `cave_generation`, `maze_generation`, `special_level`, `special_rooms`, `rogue_level` |
-| `lua/` (exists) | `lua` |
+| `lua/` (exists) | unchanged: `lua.rs` is its root already |
 | `persistence/` | `save`, `restore`, `save_header`, `save_layout`, `save_structs`, `bones`, `score_file` |
-| `text/` | `rumors`, `tributes`, `quest_text` |
 | `tables/` (exists) | unchanged |
 
-- **2.1 to 2.17**: one task per directory that receives modules (the 15 new
-  ones, `options/` and `lua/`), leaves first by 0.2's graph (`support/`,
-  `persistence/`, `program/`, `interface/` early; `monster/`, `object/`,
-  `hero/`, `action/` last).
+- **2.1 to 2.17**: one task per directory that receives modules. The
+  directories depend on one another in a cycle, so the order is by how many
+  outside modules name a directory's items by path, fewest first:
+  `persistence/`, `shop/`, `level_generation/`, `program/`, `combat/`,
+  `action/`, `hero/`, `display/`, `command/`, `interface/`, `support/`,
+  `monster/`, `object/`, `dungeon/`. The tasks for `options/` (2.4),
+  `text/` (2.7) and `lua/` (2.8) are cancelled: 0.2 left them nothing to
+  move.
 - **2.18 Split the largest files.** Split each file over 3,000 lines into
   submodules along its groups of C functions (`object_names.rs`, `zap.rs`,
   `hero_movement.rs`, `apply.rs`, `display.rs`, `potion.rs`,
@@ -324,6 +328,54 @@ of the generated files is reviewed like any other (my call).
   "After parity" in the porting plan.
 - **6.2** Review stage 1 against the goals, and write the stage 2 plan from
   the dependency graph, rebuilt on the new tree.
+
+## Dependency graph (0.2)
+
+Built on 2026-12-22 from rust-analyzer's SCIP index of `src/` (`bin/`,
+`main.rs` and `#[cfg(test)]` code left out): an edge from module A to B for
+each resolved reference in A to an item defined in B, method calls on
+`Game` included. 193 modules, 6,450 edges, 140,246 references. Five
+functions' callers were checked against the IDE's search and matched. The
+scripts and the edge lists are in `tmp/dependency-graph/` (not in version
+control), for 6.2 to run again and for phase 3 (`symbol_users.tsv` lists
+each item's users).
+
+- **One knot.** 182 of the 193 modules are one strongly connected
+  component, and still 150 when only edges of three or more distinct
+  symbols count. No order of moves and no grouping removes that: it is what
+  `impl Game` across 175 files means, and stage 2's question.
+- **Leaves**: `tables`, `rng`, `c_qsort`, `calendar`, `regular_expression`,
+  `system_options`, `data_library`, the crate root, and `util` and
+  `string_util` above it. They could be a crate today.
+- **A root**: nothing in the library uses `program_start`.
+- **Most used** (modules using it): `game` 177, `tables` 165, `message`
+  152, `display` 148, `level` 147, `rng` 135, `object` 133, `vision` 132,
+  `flags` 129, `monster` 129, `object_names` 128.
+- **Hubs by accident**: `teleport`, `vision` and `hero_movement` are widely
+  used because they hold general queries (`is_on_map()`,
+  `monster_at_position()`, `hero_at()`, `is_pool()`, `blind()`, `deaf()`,
+  `terrain_at()`), not for their subject. Phase 4's reviews move such
+  functions to the module of their subject.
+- **Cohesion** of the proposed directories (share of a directory's
+  references that stay inside it, the 20 hub modules left out):
+  `persistence` 0.54, `shop` 0.30, `monster` 0.27, `program` 0.23,
+  `interface` 0.23, `combat` 0.22, `dungeon` 0.16, `hero` 0.14, `action`
+  0.13, `command` 0.11, `object` 0.10, `level_generation` 0.09, `display`
+  0.06. `action/` and `combat/` use much and are used little, which suits
+  them. `text/` had one internal reference and is dropped.
+- **Modules the graph moved**: `colors` and `key_bindings` to `interface/`,
+  `dungeon_overview` to `dungeon/`, `steed`, `lycanthropy` and
+  `monster_weapons` to `monster/`, `quest_text` beside `quest`,
+  `option_defaults` to the top level beside `flags`, `rumors` and
+  `tributes` to the top level. Kept against the numbers, for their subject:
+  `quest` in `dungeon/` (it leans to `hero/`, 46 references to 17),
+  `symbols` and `glyph_customization` in `display/`, `region` in
+  `dungeon/`.
+- **Crate candidates for stage 2**: the leaves above; `program_start` into
+  the program; `persistence/` (24 outside modules use it, through 120
+  references, 44 of them `dungeon_overview` to `save_layout`); `lua/` with
+  `level_generation/` (399 references in). The other ten directories are
+  the knot.
 
 ## Verification inventory (0.3)
 
