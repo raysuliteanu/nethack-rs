@@ -1038,3 +1038,73 @@ impl Game {
         }
     }
 }
+
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use std::cell::RefCell;
+    use std::path::Path;
+    use std::rc::Rc;
+
+    use crate::dungeon::LevelAddress;
+    use crate::game::Game;
+    use crate::save_layout::SaveDescription;
+    use crate::startup::StartupOptions;
+    use crate::window::HeadlessWindowPort;
+
+    /// A new game for seed 1 whose `saved_file_hook` keeps what it is given.
+    fn recorded_game(wizard: bool, keys: &[u8]) -> (Game, Rc<RefCell<Vec<SaveDescription>>>) {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            wizard,
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        window.push_input(keys);
+        let mut game = options.game_with_window(Box::new(window));
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), wizard, Some(1))
+            .expect("seed 1 makes a game");
+        let written = Rc::new(RefCell::new(Vec::new()));
+        let record = written.clone();
+        game.saved_file_hook = Some(Box::new(move |description| {
+            record.borrow_mut().push(description);
+        }));
+        (game, written)
+    }
+
+    fn assert_one_description(written: &[SaveDescription]) {
+        assert_eq!(written.len(), 1, "one description per file written");
+        assert!(!written[0].meaning.is_empty());
+        assert!(!written[0].parts.is_empty());
+    }
+
+    #[test]
+    fn saving_a_game_describes_the_save_file() {
+        let (mut game, written) = recorded_game(false, &[]);
+        assert!(game.save_game(), "a new game saves");
+        assert_one_description(&written.borrow());
+    }
+
+    #[test]
+    fn leaving_bones_describes_the_bones_file() {
+        let (mut game, written) = recorded_game(true, b"y");
+        let level = (2..)
+            .map(|level| LevelAddress { dungeon: 0, level })
+            .find(|&level| !game.no_bones_on_level(level))
+            .expect("the Dungeons of Doom have levels for bones");
+        game.goto_new_level(Path::new(crate::REFERENCE_DAT_DIR), level, Some(1))
+            .expect("seed 1 makes the level");
+        game.hero_on_up_stairs();
+        assert!(written.borrow().is_empty());
+        game.leave_bones(
+            crate::end_of_game::Death::Died,
+            crate::end_of_game::Killer::An("tester"),
+            None,
+        );
+        assert_one_description(&written.borrow());
+    }
+}
