@@ -16,6 +16,7 @@
 //! `nearby_position()` from `teleport.c`.
 //! C: teleport.c
 //! C: monmove.c
+//! C: mon.c
 
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
@@ -514,6 +515,7 @@ impl Game {
 
 use crate::dungeon::level::is_on_map;
 use crate::game::MonsterId;
+use crate::tables::MonsterType;
 
 impl Game {
     /// C: shk.c:inhishop()
@@ -1066,5 +1068,41 @@ impl Game {
         }
         let m = self.monsters.get_mut(monster);
         (m.believed_hero_x, m.believed_hero_y) = (guess.x, guess.y);
+    }
+
+    /// Whether monster `monster` cannot teleport on this level.
+    /// C: teleport.c:noteleport_level()
+    /// C: teleport.c:m_blocks_teleporting()
+    /// C: mon.c:get_iter_mons()
+    pub(crate) fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
+        self.no_teleport_level_for(&self.monster_type_of(monster))
+    }
+
+    /// Whether a creature of type `monster_type` cannot teleport on this
+    /// level.
+    /// C: teleport.c:noteleport_level()
+    pub(crate) fn no_teleport_level_for(&self, monster_type: &MonsterType) -> bool {
+        // The demon court in Gehennom keeps others from teleporting.
+        if self.hero_in_gehennom()
+            && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())
+        {
+            let blocked = self
+                .monsters
+                .monster_chain(self.level.monsters)
+                .into_iter()
+                .any(|id| {
+                    let m = self.monsters.get(id);
+                    // C DEADMONSTER() and mon_offmap()
+                    let on_floor = m.hit_points >= 1 && m.state == 0;
+                    on_floor
+                        && (self.monster_types[m.species as usize].is_demon_lord()
+                            || self.monster_types[m.species as usize].is_demon_prince())
+                });
+            if blocked {
+                return true;
+            }
+        }
+        (self.level.no_teleport && !monster_type.is_covetous())
+            || self.level.stasis_until >= self.moves
     }
 }

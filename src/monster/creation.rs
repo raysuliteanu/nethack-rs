@@ -1,15 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
-// sp_lev.c, teleport.c, mon.c and steed.c. The Git history records each change
-// and its date.
+// sp_lev.c and steed.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright 1991, M. Stephenson
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) 1989 by Jean-Christophe Collet
-// Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Kevin Hugo, 1998-1999.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -428,42 +425,6 @@ impl Game {
         } else {
             0
         }
-    }
-
-    /// Whether monster `monster` cannot teleport on this level.
-    /// C: teleport.c:noteleport_level()
-    /// C: teleport.c:m_blocks_teleporting()
-    /// C: mon.c:get_iter_mons()
-    pub(crate) fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
-        self.no_teleport_level_for(&self.monster_type_of(monster))
-    }
-
-    /// Whether a creature of type `monster_type` cannot teleport on this
-    /// level.
-    /// C: teleport.c:noteleport_level()
-    pub(crate) fn no_teleport_level_for(&self, monster_type: &MonsterType) -> bool {
-        // The demon court in Gehennom keeps others from teleporting.
-        if self.hero_in_gehennom()
-            && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())
-        {
-            let blocked = self
-                .monsters
-                .monster_chain(self.level.monsters)
-                .into_iter()
-                .any(|id| {
-                    let m = self.monsters.get(id);
-                    // C DEADMONSTER() and mon_offmap()
-                    let on_floor = m.hit_points >= 1 && m.state == 0;
-                    on_floor
-                        && (self.monster_types[m.species as usize].is_demon_lord()
-                            || self.monster_types[m.species as usize].is_demon_prince())
-                });
-            if blocked {
-                return true;
-            }
-        }
-        (self.level.no_teleport && !monster_type.is_covetous())
-            || self.level.stasis_until >= self.moves
     }
 
     /// The shared refusal of the three functions that choose an item for a
