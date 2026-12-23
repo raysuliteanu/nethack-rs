@@ -33,9 +33,10 @@ there ever since, seeing how it evolved. Good times.
 While the game is meant to be fully byte- and
 bug-compatible with the C version ([docs/compatibility.md](docs/compatibility.md)
 lists the known exceptions), the code fixes names of files, types, variables
-and such to something actually understandable. Later stages of the port I want to
-do include refactoring for "better" architecture, maintainability and such (with
-"better" TBD).
+and such to something actually understandable. A first stage of refactoring
+has since grouped the modules into directories and given C's constant families
+types ([docs/refactoring-plan.md](docs/refactoring-plan.md)); a second stage, for
+"better" architecture, maintainability and such (with "better" TBD), is planned.
 
 The port is based on the released NetHack 5.0.0 source, tag
 `NetHack-5.0.0_Release` at commit

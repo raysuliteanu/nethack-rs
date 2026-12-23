@@ -15,15 +15,17 @@ gameplay). Two reasons:
 
 - **Compatibility comes first.** Nothing that fails the comparisons with C
   will be merged at this stage.
-- **The code is about to move.** Over the coming weeks I plan a large
-  refactoring: grouping the modules into directories, combining files and
-  moving code between modules. A larger change written against today's
+- **The code is still moving.** The first stage of a large refactoring is
+  done ([docs/refactoring-plan.md](docs/refactoring-plan.md)): the modules
+  are grouped into directories, the verification code is in crates of its
+  own, and C's constant families are types. A second stage, which takes the
+  game's state apart, is planned. A larger change written against today's
   layout would have to be redone on top of it.
 
 If you have an idea, open an issue to propose it; it will be kept for later.
 You are welcome to work on it in a fork, but it will not be merged for now,
 and the refactoring may mean reworking it. This section will change once the
-refactoring is done.
+second stage is done.
 
 ## The compatibility rule
 

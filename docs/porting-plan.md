@@ -826,12 +826,13 @@ under the same seed shows the same screens.
 Work deferred until the port matches C, when behaviour no longer has to
 mirror C's structure:
 
-1. **Naming**: merging or better distinguishing similarly named function
-   pairs (done in phase 4 of [refactoring-plan.md](refactoring-plan.md)),
-   and naming the C constant families as they become enums or bitflag
-   types (its phase 5).
-2. **Module structure**: grouping the flat modules into directories
-   (level generation, monsters, objects, ...).
+1. **Naming** (done): similarly named function pairs are merged or told
+   apart (phase 4 of [refactoring-plan.md](refactoring-plan.md)), and the C
+   constant families are newtypes and flag types (its phase 5).
+2. **Module structure** (done): the modules are grouped into directories
+   (its phase 2), and the code that only compares the port with C is in
+   crates of its own (its phase 1). Taking `Game` apart is stage 2 of that
+   plan.
 3. **A musl lane**: Alpine packages NetHack 5.0.0 built on musl. The port
    already calls the C library where C's behaviour depends on it (`qsort()`
    order, ADR 0007; local time; regular expressions), so the work is a lane:

@@ -93,6 +93,17 @@ generated from the compiled C tables (`just gen-tables`,
 (the order of `qsort()`, local time), the port calls it
 ([ADR 0007](adr/0007-libc-qsort-order.md)).
 
+C's other constant families are typed too, each over the integer of the
+field that holds it. An index or id that reaches a save file is a newtype
+with module-level constants under C's names (`Species`, `ObjectTypeId`,
+`SkillKind`, `ArtifactNumber`, `AttackKind`, `DamageType`): it holds any
+value, as C's field does, and arithmetic on it is written on the inner
+integer (`.0`, `.index()`). Only a family that is never saved is an `enum`
+(`MonsterSound`). A map position that is stored is one `Coord` field
+(`Monster::position`, `Object::position`); a function takes a `Coord` where
+its callers hold the point as one value, and `x, y` where they loop over the
+map. Families left as integers say why at their definition.
+
 C's bit-mask families are flag types made with the `bitflags` crate
 (`StepPermissions` in `monster/positions.rs` was the first). Each wraps the
 integer of the field that holds it, derives `Clone, Copy, Debug, PartialEq,
