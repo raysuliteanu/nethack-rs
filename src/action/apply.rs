@@ -19,6 +19,7 @@ use crate::monster::body_parts::{HAND, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::plural;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 mod jumping;
@@ -70,7 +71,7 @@ pub(crate) struct TrapSetting {
 
 /// Whether `object_type` is a gray stone.
 /// C macro: obj.h:is_graystone()
-fn is_gray_stone(object_type: i16) -> bool {
+fn is_gray_stone(object_type: ObjectTypeId) -> bool {
     matches!(object_type, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)
 }
 
@@ -108,7 +109,7 @@ fn touchstone_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let known = o.description_known && game.object_types.types[o.kind as usize].name_known;
+    let known = o.description_known && game.object_types.types[o.kind.index()].name_known;
     if o.class == COIN_CLASS || (o.class == GEM_CLASS && !known) {
         ObjectSuitability::Suggest
     } else {
@@ -151,7 +152,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let class = &game.object_types.types[o.kind as usize];
+    let class = &game.object_types.types[o.kind.index()];
     match o.class {
         TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
         COIN_CLASS => return ObjectSuitability::Downplay,
@@ -181,7 +182,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.description_known
                 && o.kind != TOUCHSTONE
-                && (game.object_types.types[TOUCHSTONE as usize].name_known || class.name_known)
+                && (game.object_types.types[TOUCHSTONE.index()].name_known || class.name_known)
             {
                 ObjectSuitability::ExcludeSelectable
             } else {
@@ -358,7 +359,7 @@ impl Game {
             }
             _ => {
                 let skill = if self.objects.get(object).class == WEAPON_CLASS {
-                    SkillKind(self.object_types.types[object_type as usize].subtype)
+                    SkillKind(self.object_types.types[object_type.index()].subtype)
                 } else {
                     P_NONE
                 };
@@ -388,7 +389,7 @@ impl Game {
     fn do_break_wand(&mut self, object: ObjectId) -> i32 {
         let object_type = self.objects.get(object).kind;
         let fragile = matches!(
-            self.object_types.description(object_type as usize),
+            self.object_types.description(object_type.index()),
             Some("balsa" | "glass")
         );
         if self.creature_type(Creature::Hero).has_no_hands() {
@@ -476,7 +477,7 @@ impl Game {
             g.explode(
                 hero.x,
                 hero.y,
-                -i32::from(kind),
+                -i32::from(kind.0),
                 damage,
                 source,
                 look,

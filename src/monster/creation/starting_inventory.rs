@@ -13,6 +13,7 @@
 use crate::game::{A_LAWFUL, Game, MonsterId};
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 impl Game {
@@ -346,16 +347,16 @@ impl Game {
     /// The human part of [`Game::give_monster_weapons`].
     fn give_human_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType, species: i16) {
         if monster_type.is_mercenary() {
-            let (mut w1, mut w2) = (0, 0);
+            let (mut w1, mut w2) = (ObjectTypeId(0), ObjectTypeId(0));
             match species {
                 PM_WATCHMAN | PM_SOLDIER => {
                     if self.rng.below(3) == 0 {
                         loop {
-                            w1 = self
-                                .rng
-                                .range(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
-                                as i16;
-                            if self.object_types.types[w1 as usize].subtype == P_POLEARMS.0 {
+                            w1 = ObjectTypeId(self.rng.range(
+                                i32::from(BEC_DE_CORBIN.0 - PARTISAN.0) + 1,
+                                i32::from(PARTISAN.0),
+                            ) as i16);
+                            if self.object_types.types[w1.index()].subtype == P_POLEARMS.0 {
                                 break;
                             }
                         }
@@ -396,13 +397,13 @@ impl Game {
                     }
                 }
             }
-            if w1 != 0 {
+            if w1 != ObjectTypeId(0) {
                 self.give_monster_object(monster, w1);
             }
-            if w2 == 0 && w1 != DAGGER && self.rng.below(4) == 0 {
+            if w2 == ObjectTypeId(0) && w1 != DAGGER && self.rng.below(4) == 0 {
                 w2 = KNIFE;
             }
-            if w2 != 0 {
+            if w2 != ObjectTypeId(0) {
                 self.give_monster_object(monster, w2);
             }
         } else if monster_type.is_elf() {
@@ -738,8 +739,9 @@ impl Game {
                 } else if monster_type.is_giant() {
                     let mut count = self.rng.below(i32::from(self.monster(monster).level / 2));
                     while count > 0 {
-                        let object_type =
-                            self.random_type_in_range(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
+                        let object_type = self
+                            .random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
+
                         let object = self.make_object(object_type, false, false);
                         let quantity = i64::from(self.rng.range(2, 3));
                         self.objects.get_mut(object).quantity = quantity;

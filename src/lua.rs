@@ -924,7 +924,7 @@ impl LuaState {
             (c"NUMMONS", i64::from(NUMMONS)),
             (c"LOW_PM", i64::from(LOW_PM)),
             (c"HIGH_PM", i64::from(NUMMONS) - 1),
-            (c"FIRST_OBJECT", i64::from(FIRST_OBJECT)),
+            (c"FIRST_OBJECT", i64::from(FIRST_OBJECT.0)),
             (c"LAST_OBJECT", NUM_OBJECTS as i64 - 1),
             (c"DLB", 1),
         ];

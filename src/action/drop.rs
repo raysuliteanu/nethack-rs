@@ -25,6 +25,7 @@ use crate::interface::window_helpers::PICK_ANY;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop::dealings::SellMode;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 
@@ -553,7 +554,7 @@ impl Game {
             let c = self.objects.get(content);
             let (object_type, class) = (c.kind, c.class);
             let (special, corpse_species, quantity) = (c.special, c.corpse_species, c.quantity);
-            let glass = self.object_types.types[object_type as usize].material == GLASS;
+            let glass = self.object_types.types[object_type.index()].material == GLASS;
             let result = if glass && class != GEM_CLASS && !self.object_resists(content, 33, 100) {
                 "shatter"
             } else if object_type == EGG && self.rng.below(3) == 0 {
@@ -938,7 +939,7 @@ impl Game {
         object: ObjectId,
         x: i16,
         y: i16,
-        kind: i16,
+        kind: ObjectTypeId,
         blessed: bool,
         was_hero_s: bool,
     ) -> bool {
@@ -1138,7 +1139,7 @@ impl Game {
     /// C: hack.c:disturb_buried_zombies()
     pub(crate) fn impact_disturbs_zombies(&mut self, object: ObjectId, violent: bool) {
         let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind as usize];
+        let class = &self.object_types.types[o.kind.index()];
         // C is_flimsy()
         let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
         if o.weight < if violent { 10 } else { 100 } || flimsy {
@@ -1493,7 +1494,7 @@ impl Game {
         assert!(worn == 0, "things are taken off before they fall");
         if self.break_test(object) {
             let o = self.objects.get(object);
-            let glass = self.object_types.types[object_type as usize].material == GLASS;
+            let glass = self.object_types.types[object_type.index()].material == GLASS;
             let result = if glass || object_type == EXPENSIVE_CAMERA {
                 if object_type == MIRROR {
                     self.change_luck(-2);

@@ -521,7 +521,7 @@ impl Game {
                     && !self
                         .carrying(crate::tables::ids::WAN_DIGGING)
                         .is_some_and(|o| {
-                            !self.object_types.types[self.objects.get(o).kind as usize].name_known
+                            !self.object_types.types[self.objects.get(o).kind.index()].name_known
                         })
                 {
                     return false;

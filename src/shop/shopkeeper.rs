@@ -27,6 +27,7 @@ use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::grammar::possessive;
+use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
 
@@ -1179,7 +1180,7 @@ impl Game {
     /// or a steed: whether they should block the way.
     /// C: shk.c:u_entered_shop()
     fn shopkeeper_objects_to_tools(&mut self, shopkeeper: MonsterId) -> bool {
-        let count = |g: &Game, kind: i16| {
+        let count = |g: &Game, kind: ObjectTypeId| {
             g.objects
                 .object_chain(g.inventory)
                 .into_iter()

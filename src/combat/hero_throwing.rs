@@ -26,6 +26,7 @@ use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
@@ -161,7 +162,7 @@ impl Game {
         let (mut ammo, mut missile, mut other, mut other_ammo) = (None, None, None, None);
         for object in self.objects.object_chain(self.inventory) {
             let o = self.objects.get(object);
-            let t = &self.object_types.types[o.kind as usize];
+            let t = &self.object_types.types[o.kind.index()];
             let worthless = o.kind == ROCK
                 || (o.kind == FLINT && t.name_known)
                 || (o.class == GEM_CLASS && t.material == GLASS && t.name_known);
@@ -1668,7 +1669,12 @@ impl Game {
 
     /// Fragile `object` breaks on the hero's head. False if it is gone.
     /// C: dothrow.c:toss_up()
-    fn fragile_object_hits_head(&mut self, object: ObjectId, kind: i16, petrifies: bool) -> bool {
+    fn fragile_object_hits_head(
+        &mut self,
+        object: ObjectId,
+        kind: ObjectTypeId,
+        petrifies: bool,
+    ) -> bool {
         // Need to check for blindness result prior to destroying object.
         let blinding = if matches!(kind, CREAM_PIE | BLINDING_VENOM)
             // The kind of attack is ok here even if it was spitting.
@@ -1742,8 +1748,13 @@ impl Game {
     /// `object`, neither potion nor other breaking object, falls on the hero's
     /// head.
     /// C: dothrow.c:toss_up()
-    fn hard_object_hits_head(&mut self, object: ObjectId, kind: i16, petrifies: bool) -> bool {
-        let silver = self.object_types.types[kind as usize].material == SILVER;
+    fn hard_object_hits_head(
+        &mut self,
+        object: ObjectId,
+        kind: ObjectTypeId,
+        petrifies: bool,
+    ) -> bool {
+        let silver = self.object_types.types[kind.index()].material == SILVER;
         let seared = silver && self.hero_hates_silver();
         let helmet = self.worn.helmet;
         let less_damage = self.hard_helmet(helmet) && !seared;
@@ -1853,7 +1864,7 @@ impl Game {
         // Gems are for unicorns, to be thrown and not shot.
         if class == GEM_CLASS
             && t.is_unicorn()
-            && self.object_types.types[object_kind as usize].material != MINERAL
+            && self.object_types.types[object_kind.index()].material != MINERAL
             && !self.is_slinging()
         {
             if self.monsters.get(monster).is_helpless() {
@@ -2150,7 +2161,7 @@ impl Game {
         t.is_domestic()
             && o.class == FOOD_CLASS
             && (t.symbol != S_UNICORN
-                || self.object_types.types[o.kind as usize].material == VEGGY
+                || self.object_types.types[o.kind.index()].material == VEGGY
                 || (o.kind == CORPSE && o.corpse_species == i32::from(PM_LICHEN)))
     }
 
@@ -2160,7 +2171,7 @@ impl Game {
     fn is_thing_for_leader(&self, object: ObjectId, monster: MonsterId) -> bool {
         let o = self.objects.get(object);
         (self.is_quest_artifact(object)
-            || self.object_types.types[o.kind as usize].unique
+            || self.object_types.types[o.kind.index()].unique
             || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known))
             && self.monsters.get(monster).id == self.quest_status.leader_id
     }
@@ -2180,7 +2191,7 @@ impl Game {
         let what = self.the_object_name(object);
         self.print_message(&format!("{who} catches {what}."));
         let kind = self.objects.get(object).kind;
-        let unique = self.object_types.types[kind as usize].unique;
+        let unique = self.object_types.types[kind.index()].unique;
         let finished = self.hero.events.invoked && unique && kind != AMULET_OF_YENDOR;
         // Give an object back, except after the invocation, when the hero
         // doesn't need the items any more, or if they have made the leader
@@ -2230,13 +2241,13 @@ impl Game {
         let same_side = i32::from(self.monster_type_of(monster).alignment).signum()
             == i32::from(self.hero.alignment.kind).signum();
         let o = self.objects.get(object);
-        let t = &self.object_types.types[o.kind as usize];
+        let t = &self.object_types.types[o.kind.index()];
         let is_gem = t.material == GEMSTONE;
         // Object properly identified, or the hero is making guesses, or value
         // completely unknown.
         let identified = o.description_known && t.name_known;
         let guessed =
-            o.given_name().is_some() || self.object_types.called_names[o.kind as usize].is_some();
+            o.given_name().is_some() || self.object_types.called_names[o.kind.index()].is_some();
         let m = self.monsters.get_mut(monster);
         m.peaceful = true;
         m.deserves_retaliation = false;
@@ -2287,7 +2298,7 @@ impl Game {
     pub(crate) fn is_throwing_weapon(&self, object: ObjectId) -> bool {
         const PIERCE: u8 = 1;
         let o = self.objects.get(object);
-        let t = &self.object_types.types[o.kind as usize];
+        let t = &self.object_types.types[o.kind.index()];
         self.is_missile(object)
             || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR.0)
             // Daggers and knife (excludes scalpel).

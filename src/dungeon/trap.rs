@@ -594,7 +594,7 @@ impl Game {
             let rots = if under_ice {
                 o.class == POTION_CLASS
             } else {
-                self.object_types.types[o.kind as usize].material <= WOOD
+                self.object_types.types[o.kind.index()].material <= WOOD
             };
             if rots && !self.object_resists(object, 5, 95) {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.roll(250));
@@ -1015,13 +1015,13 @@ impl Game {
     pub(crate) fn break_test(&mut self, object: crate::game::ObjectId) -> bool {
         let o = self.objects.get(object);
         let glass_armor =
-            o.class == ARMOR_CLASS && self.object_types.types[o.kind as usize].material == 19;
+            o.class == ARMOR_CLASS && self.object_types.types[o.kind.index()].material == 19;
         let resistance_chance = if glass_armor { 90 } else { 1 };
         if self.object_resists(object, resistance_chance, 99) {
             return false;
         }
         let o = self.objects.get(object);
-        if self.object_types.types[o.kind as usize].material == 19
+        if self.object_types.types[o.kind.index()].material == 19
             && o.artifact == 0
             && o.class != GEM_CLASS
         {

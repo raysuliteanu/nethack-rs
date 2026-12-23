@@ -10,6 +10,7 @@
 //! C: mplayer.c
 
 use crate::game::{Game, MonsterId};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// Whose names player monsters in the endgame bear.
@@ -24,7 +25,7 @@ const DEVELOPERS: [&str; 58] = [
 ];
 
 /// C `weapon.c:rwep[]`: the weapons a monster may throw.
-const RWEP: [i16; 24] = [
+const RWEP: [ObjectTypeId; 24] = [
     DWARVISH_SPEAR,
     SILVER_SPEAR,
     ELVEN_SPEAR,
@@ -275,7 +276,7 @@ impl Game {
             }
             // Usually more of a stackable weapon.
             let o = self.objects.get(object);
-            let class = &self.object_types.types[o.kind as usize];
+            let class = &self.object_types.types[o.kind.index()];
             if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
                 let spear = o.class == WEAPON_CLASS && class.subtype == P_SPEAR.0;
                 let more = self.rng.below(if spear { 4 } else { 8 });
@@ -308,7 +309,7 @@ impl Game {
     }
 
     /// C: mplayer.c:mk_mplayer()
-    fn helmet_for_the_mind(&mut self) -> i16 {
+    fn helmet_for_the_mind(&mut self) -> ObjectTypeId {
         if self.rng.below(2) != 0 {
             HELM_OF_BRILLIANCE
         } else {
@@ -319,7 +320,12 @@ impl Game {
     /// Dresses `monster`, who wields a `weapon`, in `armor`, and makes them
     /// rich.
     /// C: mplayer.c:mk_mplayer()
-    fn equip_special_player_monster(&mut self, monster: MonsterId, weapon: i16, armor: [i16; 4]) {
+    fn equip_special_player_monster(
+        &mut self,
+        monster: MonsterId,
+        weapon: ObjectTypeId,
+        armor: [ObjectTypeId; 4],
+    ) {
         if self.rng.below(10) == 0 {
             let stone = if self.rng.below(3) != 0 {
                 LUCKSTONE
@@ -363,7 +369,7 @@ impl Game {
 
     /// Gives `monster` a piece of armor of type `kind`, if any.
     /// C: mplayer.c:mk_mplayer_armor()
-    fn give_player_monster_armor(&mut self, monster: MonsterId, kind: i16) {
+    fn give_player_monster_armor(&mut self, monster: MonsterId, kind: ObjectTypeId) {
         if kind == STRANGE_OBJECT {
             return;
         }

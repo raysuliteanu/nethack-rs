@@ -734,8 +734,8 @@ impl Game {
         match location_kind {
             GLOC_OBJS => {
                 glyph_is_object(glyph)
-                    && glyph != i32::from(BOULDER) + GLYPH_OBJ_OFF
-                    && glyph != i32::from(ROCK) + GLYPH_OBJ_OFF
+                    && glyph != i32::from(BOULDER.0) + GLYPH_OBJ_OFF
+                    && glyph != i32::from(ROCK.0) + GLYPH_OBJ_OFF
             }
             GLOC_DOOR => {
                 glyph_is_map_symbol(glyph)

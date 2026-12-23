@@ -612,7 +612,7 @@ impl Game {
             // For invocation items.
             if (self.is_organic(object) || class == POTION_CLASS)
                 && !proof
-                && self.object_types.types[kind as usize].property != FIRE_RES
+                && self.object_types.types[kind.index()].property != FIRE_RES
                 && kind != SCR_FIRE
                 && kind != SPE_FIREBALL
                 && !self.object_resists(object, 0, 0)

@@ -101,7 +101,7 @@ impl Game {
                 self.monster_flees(monster, 0, false, false);
             }
         } else if let Some(mut gold) = carried {
-            let price = i64::from(self.object_types.types[GOLD_PIECE as usize].cost);
+            let price = i64::from(self.object_types.types[GOLD_PIECE.index()].cost);
             let money = self.money_count();
             let amount = (self.some_gold(money) + price - 1) / price;
             let quantity = self.objects.get(gold).quantity;
@@ -517,7 +517,7 @@ impl Game {
             if class != ARMOR_CLASS {
                 self.monster_takes_off(monster, object);
             } else {
-                let mut delay = i32::from(self.object_types.types[kind as usize].delay);
+                let mut delay = i32::from(self.object_types.types[kind.index()].delay);
                 if old_delay > 0 && old_delay < delay {
                     delay = old_delay;
                 }

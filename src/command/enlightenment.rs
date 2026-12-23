@@ -28,6 +28,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -874,7 +875,7 @@ impl Game {
             "charisma",
         ];
         let over = report.when.is_over();
-        let cursed = |g: &Game, item: Option<crate::game::ObjectId>, kind: i16| {
+        let cursed = |g: &Game, item: Option<crate::game::ObjectId>, kind: ObjectTypeId| {
             item.is_some_and(|o| {
                 let o = g.objects.get(o);
                 o.kind == kind && o.cursed
@@ -1302,7 +1303,7 @@ impl Game {
         match self.hero.appearance_type {
             APPEARANCE_NOTHING => {}
             APPEARANCE_OBJECT => {
-                let what = self.simple_type_name(self.hero.appearance as i16);
+                let what = self.simple_type_name(ObjectTypeId(self.hero.appearance as i16));
                 return format!("mimicking {}", an(&what));
             }
             APPEARANCE_FURNITURE => return "mimicking something".to_owned(),
@@ -1375,7 +1376,7 @@ impl Game {
             .into_iter()
             .map(|o| self.objects.get(o))
             .any(|o| {
-                let class = &self.object_types.types[o.kind as usize];
+                let class = &self.object_types.types[o.kind.index()];
                 o.worn_mask & mask != 0
                     && class.property == p
                     && class.name_known
@@ -1794,7 +1795,7 @@ impl Game {
         }
 
         // Appearance and behavior.
-        let ring_bonus = |g: &Game, kind: i16| -> i32 {
+        let ring_bonus = |g: &Game, kind: ObjectTypeId| -> i32 {
             [g.worn.left_ring, g.worn.right_ring]
                 .into_iter()
                 .flatten()

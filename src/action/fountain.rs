@@ -23,6 +23,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
 use crate::object::names::grammar::make_plural;
 use crate::object::names::grammar::plural;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.
@@ -305,7 +306,7 @@ impl Game {
             self.you("spot a gem in the sparkling waters!");
         }
         let hero = self.hero.position;
-        let kind = self.random_type_in_range(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
+        let kind = self.random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
         self.make_object_at(kind, hero.x, hero.y, false, false);
         *self.furniture_flags_mut() |= LOOTED;
         self.update_location(hero.x, hero.y);
@@ -644,7 +645,7 @@ impl Game {
             if o.class != COIN_CLASS {
                 continue;
             }
-            let worth = i64::from(self.object_types.types[o.kind as usize].cost);
+            let worth = i64::from(self.object_types.types[o.kind.index()].cost);
             let coins = ((lost + worth - 1) / worth).min(o.quantity);
             lost -= coins * worth;
             let o = self.objects.get_mut(object);
@@ -830,7 +831,7 @@ impl Game {
         let color = if self.blind() {
             "odd"
         } else {
-            let color = self.object_types.description(kind as usize);
+            let color = self.object_types.description(kind.index());
             self.hallucination_color(color)
         };
         self.print_message(&format!("Some {color} liquid flows from the faucet."));
@@ -1102,7 +1103,12 @@ impl Game {
     /// What a ring of `kind` does in a sink that can be noticed without eyes:
     /// whether that tells something. Sets `sink_gone` if it goes.
     /// C: do.c:dosinkring()
-    fn sink_shows_ring_effect(&mut self, kind: i16, negative: bool, sink_gone: &mut bool) -> bool {
+    fn sink_shows_ring_effect(
+        &mut self,
+        kind: ObjectTypeId,
+        negative: bool,
+        sink_gone: &mut bool,
+    ) -> bool {
         let flow = |g: &mut Self, what: &str| {
             let water = g.hallucination_liquid("water");
             g.print_message_the(&format!("{water} flow {what}."));
@@ -1199,7 +1205,7 @@ impl Game {
     }
 
     /// C: do.c:dosinkring()
-    fn sink_shows_ring_by_sight(&mut self, kind: i16, negative: bool) {
+    fn sink_shows_ring_by_sight(&mut self, kind: ObjectTypeId, negative: bool) {
         let glows = |g: &mut Self, color: &'static str| {
             let color = g.hallucination_color(Some(color));
             g.print_message_the(&format!("sink glows {color} for a moment."));

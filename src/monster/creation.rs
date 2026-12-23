@@ -18,6 +18,7 @@ use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::MonsterSound;
 use crate::tables::MonsterType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 mod making;
@@ -261,9 +262,9 @@ impl Game {
     pub(crate) fn give_monster_object(
         &mut self,
         monster: crate::game::MonsterId,
-        object_type: i16,
+        object_type: ObjectTypeId,
     ) -> Option<crate::game::ObjectId> {
-        if object_type == 0 {
+        if object_type == ObjectTypeId(0) {
             return None;
         }
         let object = self.make_object(object_type, true, false);
@@ -325,7 +326,7 @@ impl Game {
     fn give_monster_missiles(
         &mut self,
         monster: crate::game::MonsterId,
-        object_type: i16,
+        object_type: ObjectTypeId,
         old_quantity: i32,
     ) {
         let object = self.make_object(object_type, true, false);

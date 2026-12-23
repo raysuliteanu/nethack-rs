@@ -31,6 +31,7 @@ use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What T-shirts say.
@@ -237,7 +238,7 @@ pub(crate) fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabil
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let object_class = &game.object_types.types[o.kind as usize];
+    let object_class = &game.object_types.types[o.kind.index()];
     let known = o.description_known && object_class.name_known;
     if o.class == WAND_CLASS || (o.class == RING_CLASS && object_class.charged && known) {
         ObjectSuitability::Suggest
@@ -270,8 +271,8 @@ fn any_worn_armor_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability
 impl Game {
     /// Learns what scrolls of type `object_type` are: whether that is news.
     /// C: read.c:learnscrolltyp()
-    fn learn_scroll_type(&mut self, object_type: i16) -> bool {
-        if self.object_types.types[object_type as usize].name_known {
+    fn learn_scroll_type(&mut self, object_type: ObjectTypeId) -> bool {
+        if self.object_types.types[object_type.index()].name_known {
             return false;
         }
         self.make_known(object_type);
@@ -438,7 +439,7 @@ impl Game {
             }
         }
         if !self.scroll_effects(scroll) {
-            if !self.object_types.types[object_type as usize].name_known {
+            if !self.object_types.types[object_type.index()].name_known {
                 if self.loop_state.effect_known {
                     self.learn_scroll(scroll);
                 } else {
@@ -674,7 +675,7 @@ impl Game {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         if class == WAND_CLASS {
             let limit = if object_type == WAN_WISHING {
                 1
@@ -1208,7 +1209,7 @@ impl Game {
     pub(crate) fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
-        if self.object_types.types[object_type as usize].magic {
+        if self.object_types.types[object_type.index()].magic {
             self.exercise(A_WIS, true);
         }
         let confused = self.confusion();
@@ -1325,7 +1326,7 @@ impl Game {
                 false
             }
             SCR_STINKING_CLOUD => {
-                let known = self.object_types.types[object_type as usize].name_known;
+                let known = self.object_types.types[object_type.index()].name_known;
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
                 }
@@ -1333,7 +1334,7 @@ impl Game {
                 self.do_stinking_cloud(object, known);
                 false
             }
-            _ => panic!("What weird effect is this? ({object_type})"),
+            _ => panic!("What weird effect is this? ({})", object_type.0),
         };
         if gone {
             self.update_inventory();
@@ -1445,7 +1446,7 @@ impl Game {
             return true;
         };
         let object_type = self.objects.get(object).kind;
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         if self.confusion() {
             let layer = if object_class.subtype == ARM_SHIELD {
                 "layer"
@@ -1515,7 +1516,7 @@ impl Game {
                 .then(|| self.artifact_light_radius(object));
             self.set_worn(None, W_ARM);
             let o = self.objects.get_mut(object);
-            o.kind += GRAY_DRAGON_SCALE_MAIL - GRAY_DRAGON_SCALES;
+            o.kind.0 += GRAY_DRAGON_SCALE_MAIL.0 - GRAY_DRAGON_SCALES.0;
             o.lit = false;
             if scroll_blessed {
                 self.objects.get_mut(object).special += 1;
@@ -1630,7 +1631,7 @@ impl Game {
             w.shirt,
         ];
         if armor.is_some() && scroll_blessed && worn.iter().flatten().count() > 1 {
-            if !self.object_types.types[scroll_type as usize].name_known {
+            if !self.object_types.types[scroll_type.index()].name_known {
                 let name = an(&self.actual_object_name(source_scroll));
                 self.print_message(&format!("This is {name}!"));
             }
@@ -1770,7 +1771,7 @@ impl Game {
                         worn = self.hero.two_weapon;
                     } else if self.worn.quiver == Some(object) {
                         worn = match class {
-                            WEAPON_CLASS => self.object_types.types[picked_type as usize].merge,
+                            WEAPON_CLASS => self.object_types.types[picked_type.index()].merge,
                             GEM_CLASS => self
                                 .worn
                                 .weapon
@@ -2271,7 +2272,7 @@ impl Game {
             self.display_state.update_status = true;
             return false;
         }
-        if !self.object_types.types[object_type as usize].name_known {
+        if !self.object_types.types[object_type.index()].name_known {
             self.print_message("This is a charging scroll.");
             self.learn_scroll(source_scroll);
         }
@@ -2284,7 +2285,7 @@ impl Game {
 
     /// C: read.c:seffect_fire()
     fn scroll_effect_fire(&mut self, source_scroll: ObjectId) -> bool {
-        let known = self.object_types.types[SCR_FIRE as usize].name_known;
+        let known = self.object_types.types[SCR_FIRE.index()].name_known;
         let blessing = self.blessing_sign(source_scroll);
         let mut damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
         self.use_up(source_scroll);
@@ -2567,7 +2568,7 @@ impl Game {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let is_scroll = o.class == SCROLL_CLASS;
-        let known = !is_scroll || self.object_types.types[o.kind as usize].name_known;
+        let known = !is_scroll || self.object_types.types[o.kind.index()].name_known;
         let confused = self.confusion();
         if is_scroll {
             self.use_up(source_scroll);

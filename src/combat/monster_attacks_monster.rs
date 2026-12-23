@@ -1676,7 +1676,7 @@ impl Game {
     pub(super) fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
         const PIERCE: u8 = 1;
         let o = self.objects.get(weapon);
-        let t = &self.object_types.types[o.kind as usize];
+        let t = &self.object_types.types[o.kind.index()];
         let lash = t.subtype == P_WHIP.0 || (o.kind == TOWEL && o.special > 0);
         // Some weapons can have more than one strike type; for those, give a
         // mix of thrust and swing.

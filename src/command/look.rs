@@ -27,6 +27,7 @@ use crate::monster::creation::{
 use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
@@ -84,7 +85,7 @@ fn append_text(buf: &mut String, new_str: &str) -> bool {
 
 /// The object type an object, corpse or statue glyph shows.
 /// C macro: display.h:glyph_to_obj()
-pub(crate) fn glyph_object(glyph: i32) -> i16 {
+pub(crate) fn glyph_object(glyph: i32) -> ObjectTypeId {
     let n = i32::from(NUMMONS);
     let objects = i32::from(NUM_OBJECTS);
     let in_range = |off: i32, len: i32| (off..off + len).contains(&glyph);
@@ -93,9 +94,9 @@ pub(crate) fn glyph_object(glyph: i32) -> i16 {
     } else if glyph_is_statue(glyph) {
         STATUE
     } else if in_range(GLYPH_OBJ_PILETOP_OFF, objects) {
-        (glyph - GLYPH_OBJ_PILETOP_OFF) as i16
+        ObjectTypeId((glyph - GLYPH_OBJ_PILETOP_OFF) as i16)
     } else if in_range(GLYPH_OBJ_OFF, objects) {
-        (glyph - GLYPH_OBJ_OFF) as i16
+        ObjectTypeId((glyph - GLYPH_OBJ_OFF) as i16)
     } else {
         STRANGE_OBJECT
     }
@@ -277,7 +278,7 @@ impl Game {
         }
         let mimic = self.monster_at_position(x, y).filter(|&m| {
             let m = self.monsters.get(m);
-            m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == glyph_object_type as u32
+            m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == glyph_object_type.0 as u32
         });
         let (object, fake) = match object.filter(|_| mimic.is_none()) {
             Some(object) => (object, false),
@@ -315,7 +316,7 @@ impl Game {
     ) -> ObjectId {
         use crate::tables::ids::{COIN_CLASS, LEASH, SLIME_MOLD};
         let kind = glyph_object(glyph);
-        let t = self.object_types.types[kind as usize];
+        let t = self.object_types.types[kind.index()];
         let object = if t.name.is_some() {
             self.make_object(kind, false, false)
         } else {
@@ -1783,6 +1784,6 @@ impl Game {
 
 /// Whether an object of type `kind` grows on trees.
 /// C: mkobj.c:is_treefruit()
-fn is_tree_fruit(kind: i16) -> bool {
+fn is_tree_fruit(kind: ObjectTypeId) -> bool {
     matches!(kind, APPLE | ORANGE | BANANA | PEAR | EUCALYPTUS_LEAF)
 }

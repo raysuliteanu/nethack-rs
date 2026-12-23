@@ -15,6 +15,7 @@ use crate::command::ECMD_TIME;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 impl Game {
@@ -86,7 +87,7 @@ impl Game {
             BALL_CLASS | CHAIN_CLASS => self.weight(object),
             _ if kind == SCR_MAIL => 0,
             // This is usually weight anyway.
-            _ => i32::from(self.object_types.types[kind as usize].nutrition),
+            _ => i32::from(self.object_types.types[kind.index()].nutrition),
         };
         let satiated = self.hero.hunger_state == SATIATED;
         let meal = &mut self.action_context.meal;
@@ -103,7 +104,7 @@ impl Game {
             let text = format!("ate for the first time ({what})");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
-        let material = self.object_types.types[kind as usize].material;
+        let material = self.object_types.types[kind.index()].material;
         if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {
             if self.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);
@@ -176,10 +177,10 @@ impl Game {
             self.guard_sees_crime(crate::monster::vault::GoldCrime::Eaten);
             return;
         }
-        if self.object_types.types[kind as usize].material == PAPER {
+        if self.object_types.types[kind.index()].material == PAPER {
             let mark = if blessed { '!' } else { '.' };
             let yum = class == SCROLL_CLASS
-                && self.object_types.description(kind as usize) == Some("YUM YUM");
+                && self.object_types.description(kind.index()) == Some("YUM YUM");
             if kind == SCR_MAIL {
                 self.print_message("This junk mail is less than satisfying.");
             } else if kind == SCR_SCARE_MONSTER {
@@ -263,7 +264,7 @@ impl Game {
     fn eat_accessory(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (kind, class, special) = (o.kind, o.class, i32::from(o.special));
-        let property = self.object_types.types[kind as usize].property;
+        let property = self.object_types.types[kind.index()].property;
         let before = self.hero.properties[property].intrinsic;
         if self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object) {
             self.ring_off(object, true);
@@ -365,7 +366,13 @@ impl Game {
 
     /// The hero keeps `property`, of eaten ring or amulet `object`.
     /// C: eat.c:eataccessory()
-    fn keep_accessory_property(&mut self, object: ObjectId, kind: i16, property: u8, before: i64) {
+    fn keep_accessory_property(
+        &mut self,
+        object: ObjectId,
+        kind: ObjectTypeId,
+        property: u8,
+        before: i64,
+    ) {
         if self.hero.properties[property].intrinsic & FROMOUTSIDE == 0 {
             self.accessory_has_effect(object);
         }
@@ -423,7 +430,7 @@ impl Game {
     /// Bonus `old` after eating a ring of type `kind` that is good for
     /// `increase`: the higher it is, the less it grows.
     /// C: eat.c:bounded_increase()
-    fn bounded_increase(&mut self, old: i32, increase: i32, kind: i16) -> i32 {
+    fn bounded_increase(&mut self, old: i32, increase: i32, kind: ObjectTypeId) -> i32 {
         // Don't include any amount coming from worn rings (except for
         // protection, which is kept elsewhere).
         let worn: i32 = [self.worn.right_ring, self.worn.left_ring]

@@ -338,7 +338,7 @@ impl Game {
             ));
         } else {
             let gold = self.monster_type_of(monster).likes_gold()
-                && self.hero.appearance == GOLD_PIECE as u32;
+                && self.hero.appearance == GOLD_PIECE.0 as u32;
             let what = if gold {
                 "tries to pick you up"
             } else {
@@ -1125,7 +1125,7 @@ impl Game {
         };
         let why = if greased { "greased" } else { "slippery" };
         // Avoid "slippery slippery cloak" for undiscovered oilskin cloak.
-        let what = if greased || self.object_types.types[kind as usize].name_known {
+        let what = if greased || self.object_types.types[kind.index()].name_known {
             self.object_name(object)
         } else {
             "cloak".to_owned()

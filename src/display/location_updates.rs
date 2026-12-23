@@ -24,6 +24,7 @@ use super::{
 };
 use crate::dungeon::level::{Coord, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 impl Game {
@@ -312,7 +313,7 @@ impl Game {
                     let fake = self.objects.insert(crate::object::Object {
                         x,
                         y,
-                        kind: m.appearance as i16,
+                        kind: ObjectTypeId(m.appearance as i16),
                         corpse_species: if species == i32::from(NON_PM) {
                             i32::from(PM_TENGU)
                         } else {
@@ -602,7 +603,12 @@ impl Game {
     }
 
     /// The first object of type `object_type` at (`x`, `y`).
-    pub(crate) fn object_kind_id_at(&self, object_type: i16, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn object_kind_id_at(
+        &self,
+        object_type: ObjectTypeId,
+        x: i16,
+        y: i16,
+    ) -> Option<ObjectId> {
         let mut o = self.visible_object_at(x, y);
         while let Some(id) = o {
             let object = self.objects.get(id);

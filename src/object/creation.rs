@@ -232,8 +232,8 @@ impl Game {
         self.objects.get_mut(id)
     }
 
-    fn class_of_type(&self, object_type: i16) -> &crate::tables::ObjectType {
-        &self.object_types.types[object_type as usize]
+    fn class_of_type(&self, object_type: ObjectTypeId) -> &crate::tables::ObjectType {
+        &self.object_types.types[object_type.index()]
     }
 
     /// Whether the hero cannot see what things look like.
@@ -259,7 +259,7 @@ impl Game {
     }
 
     /// C macro: obj.h:Is_pudding()
-    fn is_pudding(object_type: i16) -> bool {
+    fn is_pudding(object_type: ObjectTypeId) -> bool {
         matches!(
             object_type,
             GLOB_OF_GRAY_OOZE | GLOB_OF_BROWN_PUDDING | GLOB_OF_GREEN_SLIME | GLOB_OF_BLACK_PUDDING
@@ -267,17 +267,17 @@ impl Game {
     }
 
     /// C macro: obj.h:Is_candle()
-    pub(crate) fn is_candle(object_type: i16) -> bool {
+    pub(crate) fn is_candle(object_type: ObjectTypeId) -> bool {
         object_type == TALLOW_CANDLE || object_type == WAX_CANDLE
     }
 
     /// C macro: obj.h:Is_container()
-    pub(crate) fn is_container(object_type: i16) -> bool {
+    pub(crate) fn is_container(object_type: ObjectTypeId) -> bool {
         (LARGE_BOX..=BAG_OF_TRICKS).contains(&object_type)
     }
 
     /// C macro: obj.h:Is_mbag()
-    pub(crate) fn is_magic_bag(object_type: i16) -> bool {
+    pub(crate) fn is_magic_bag(object_type: ObjectTypeId) -> bool {
         object_type == BAG_OF_HOLDING || object_type == BAG_OF_TRICKS
     }
 
@@ -392,19 +392,25 @@ impl Game {
     /// A random object type between `first` and `last` by probability, or
     /// any of them with equal chance if none has a probability.
     /// C: objnam.c:rnd_class()
-    pub(crate) fn random_type_in_range(&mut self, first: i16, last: i16) -> i16 {
+    pub(crate) fn random_type_in_range(
+        &mut self,
+        first: ObjectTypeId,
+        last: ObjectTypeId,
+    ) -> ObjectTypeId {
         if last > first {
-            let sum: i32 = (first..=last)
+            let sum: i32 = (first.0..=last.0)
+                .map(ObjectTypeId)
                 .map(|i| i32::from(self.class_of_type(i).probability))
                 .sum();
             if sum == 0 {
-                return self
-                    .rng
-                    .range(i32::from(last - first) + 1, i32::from(first))
-                    as i16;
+                return ObjectTypeId(
+                    self.rng
+                        .range(i32::from(last.0 - first.0) + 1, i32::from(first.0))
+                        as i16,
+                );
             }
             let mut x = self.rng.roll(sum);
-            for i in first..=last {
+            for i in (first.0..=last.0).map(ObjectTypeId) {
                 x -= i32::from(self.class_of_type(i).probability);
                 if x <= 0 {
                     return i;
@@ -437,7 +443,7 @@ impl Game {
         let mut i;
         if class == SPBOOK_NO_NOVEL {
             i = self.random_type_in_range(
-                self.object_types.bases[SPBOOK_CLASS as usize] as i16,
+                ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16),
                 SPE_BLANK_PAPER,
             );
             class = SPBOOK_CLASS;
@@ -445,17 +451,17 @@ impl Game {
             let mut prob = self.rng.roll(i32::from(
                 self.object_types.class_probability_totals[class as usize],
             ));
-            i = self.object_types.bases[class as usize] as i16;
+            i = ObjectTypeId(self.object_types.bases[class as usize] as i16);
             loop {
                 prob -= i32::from(self.class_of_type(i).probability);
                 if prob <= 0 {
                     break;
                 }
-                i += 1;
+                i.0 += 1;
             }
         }
         if self.class_of_type(i).class != class || self.class_of_type(i).name.is_none() {
-            i = self.object_types.bases[class as usize] as i16;
+            i = ObjectTypeId(self.object_types.bases[class as usize] as i16);
         }
         self.make_object(i, true, artifact)
     }
@@ -476,7 +482,7 @@ impl Game {
     /// C: mkobj.c:mksobj_at()
     pub fn make_object_at(
         &mut self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         x: i16,
         y: i16,
         init: bool,
@@ -740,7 +746,8 @@ impl Game {
                     o.weight = weight;
                     o.known = true;
                     o.description_known = true;
-                    o.corpse_species = i32::from(PM_GRAY_OOZE + (object_type - GLOB_OF_GRAY_OOZE));
+                    o.corpse_species =
+                        i32::from(PM_GRAY_OOZE + (object_type.0 - GLOB_OF_GRAY_OOZE.0));
                     self.start_glob_timeout(object, 0);
                 } else if object_type != CORPSE
                     && object_type != MEAT_RING
@@ -885,7 +892,7 @@ impl Game {
                 }
             }
             COIN_CLASS => {}
-            _ => panic!("mksobj tried to make type {object_type}, class {let_}."),
+            _ => panic!("mksobj tried to make type {}, class {let_}.", object_type.0),
         }
         self.add_random_erosion(object);
         if self.is_permanently_poisoned(object) {
@@ -895,7 +902,7 @@ impl Game {
     }
 
     /// The tool part of [`Game::make_object_init`].
-    fn make_object_init_tool(&mut self, object: ObjectId, object_type: i16) {
+    fn make_object_init_tool(&mut self, object: ObjectId, object_type: ObjectTypeId) {
         match object_type {
             TALLOW_CANDLE | WAX_CANDLE => {
                 let cost = i64::from(self.class_of_type(object_type).cost);
@@ -988,7 +995,12 @@ impl Game {
     /// Makes an object of type `object_type`, initialized by its type with
     /// `init`, possibly an artifact with `allow_artifact`; it is free (on no list).
     /// C: mkobj.c:mksobj()
-    pub fn make_object(&mut self, object_type: i16, init: bool, allow_artifact: bool) -> ObjectId {
+    pub fn make_object(
+        &mut self,
+        object_type: ObjectTypeId,
+        init: bool,
+        allow_artifact: bool,
+    ) -> ObjectId {
         let let_ = self.class_of_type(object_type).class;
         let o_id = self.next_id();
         let object = self.objects.insert(Object {
@@ -1874,7 +1886,7 @@ impl Game {
     /// C: mkobj.c:mksobj_migr_to_species()
     pub(crate) fn make_object_migrating_to_species(
         &mut self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         flags2: MonsterFlags2,
         init: bool,
         artifact: bool,
@@ -2509,7 +2521,7 @@ impl Game {
     /// C: mkobj.c:mkcorpstat()
     pub fn make_corpse_or_statue(
         &mut self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         monster_type: Option<i16>,
         x: i16,
         y: i16,
@@ -2613,7 +2625,7 @@ impl Game {
     /// C: mkobj.c:mkcorpstat()
     fn make_remembering_remains(
         &mut self,
-        kind: i16,
+        kind: ObjectTypeId,
         monster: crate::game::MonsterId,
         species: i16,
         x: i16,

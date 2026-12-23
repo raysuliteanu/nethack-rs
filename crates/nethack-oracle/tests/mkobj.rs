@@ -12,10 +12,10 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
-use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
     ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
 };
+use nethack_rs::tables::{OBJECTS, ObjectTypeId};
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
@@ -74,15 +74,16 @@ fn mksobj_every_type(role: &str) {
             ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options);
-        for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
+        for object_type in (MAXOCLASSES as i16..NUM_OBJECTS).map(ObjectTypeId) {
             for artif in [false, true] {
                 let context = format!(
-                    "{role} seed {seed}, mksobj({object_type} {:?}, artif {artif})",
-                    OBJECTS[object_type as usize].name
+                    "{role} seed {seed}, mksobj({} {:?}, artif {artif})",
+                    object_type.0,
+                    OBJECTS[object_type.index()].name
                 );
                 // SAFETY: the game is set up as for level creation.
                 let (c_obj, c_draws) =
-                    oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, artif.into()) });
+                    oracle.call(|| unsafe { c::mksobj(object_type.0.into(), 1, artif.into()) });
                 rng_trace::start(&mut game.rng);
                 let rust_obj = game.make_object(object_type, true, artif);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
@@ -206,10 +207,10 @@ fn splitobj_matches_c() {
             .enumerate()
         {
             let (x, y) = (10 + i as i16, 5);
-            let context = format!("seed {seed}, stack {object_type}");
+            let context = format!("seed {seed}, stack {}", object_type.0);
             // SAFETY: as above.
             let (c_obj, c_draws) = oracle.call(|| unsafe {
-                let object = c::mksobj_at(object_type.into(), x, y, 1, 0);
+                let object = c::mksobj_at(object_type.0.into(), x, y, 1, 0);
                 (*object).quan = 20;
                 (*object).owt = c::weight(object) as u32;
                 object
@@ -269,11 +270,12 @@ fn mkcorpstat_matches_c_for_every_monster() {
             (CORPSE, 8 | 2),
             (STATUE, 8 | 4 | 1),
         ] {
-            let context = format!("mkcorpstat({objtype}, {species}, flags {flags})");
+            let context = format!("mkcorpstat({}, {species}, flags {flags})", objtype.0);
+
             // SAFETY: as above; mons has NUMMONS entries.
             let (c_obj, c_draws) = oracle.call(|| unsafe {
                 c::mkcorpstat(
-                    objtype.into(),
+                    objtype.0.into(),
                     std::ptr::null_mut(),
                     mons.add(species as usize),
                     7,

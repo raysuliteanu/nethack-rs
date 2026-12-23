@@ -20,6 +20,7 @@ use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags3;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What the Wizard's double poses as.
@@ -111,7 +112,7 @@ impl Prize {
 
     /// The object type, but for quest artifacts.
     /// C: wizard.c:which_arti()
-    fn object_type(self) -> Option<i16> {
+    fn object_type(self) -> Option<ObjectTypeId> {
         match self {
             Self::Amulet => Some(AMULET_OF_YENDOR),
             Self::Bell => Some(BELL_OF_OPENING),

@@ -16,6 +16,7 @@ use super::{
 };
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What rays are called: wands', spells', breath.
@@ -67,7 +68,7 @@ impl Game {
         kind: i32,
         shop_damage: &mut bool,
         ignore_monster: bool,
-        exploding: Option<i16>,
+        exploding: Option<ObjectTypeId>,
     ) -> i32 {
         if kind == crate::combat::explosions::FORCE_BLAST {
             // This won't have any effect on the floor.

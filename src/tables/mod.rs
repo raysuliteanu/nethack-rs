@@ -35,6 +35,22 @@ pub use roles::{ALIGNS, GENDERS, RACES, ROLES};
 pub use shops::SHTYPES;
 pub use symbols::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, LOADSYMS};
 
+/// A kind of object: the index of its [`ObjectType`] in [`OBJECTS`], the
+/// object constants in [`ids`] (`STRANGE_OBJECT` .. `ACID_VENOM`).
+/// Ordered and counted through, as C takes the kinds of a class as a range
+/// from `bases[]` and offsets one kind from another; that arithmetic is
+/// done on the inner integer.
+/// C: enum objects_nums
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ObjectTypeId(pub i16);
+
+impl ObjectTypeId {
+    /// The kind's entry in [`OBJECTS`] and the tables indexed by kind.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// One object type's compiled-in properties: an entry of C `objects[]` as
 /// `objects_globals_init()` sets it, with its names from `obj_descr[]`. The
 /// original C type is `struct objclass`.
@@ -622,7 +638,7 @@ bitflags::bitflags! {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Artifact {
     /// C: otyp
-    pub object_type: i16,
+    pub object_type: ObjectTypeId,
     pub name: Option<&'static str>,
     /// C `spfx`, `cspfx`: special effects when wielded or worn, and when
     /// carried (`SPFX_*`); C `unsigned long`, 64-bit on every lane.

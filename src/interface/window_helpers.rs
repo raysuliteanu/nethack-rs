@@ -218,7 +218,7 @@ impl Game {
             shows_hit_point_bar: session.wc2_hitpointbar,
             is_hero_dying: self.hit_points_are_critical(true),
             gold_symbol: self.glyph_tty_char(
-                crate::tables::ids::GLYPH_OBJ_OFF + crate::tables::ids::GOLD_PIECE as i32,
+                crate::tables::ids::GLYPH_OBJ_OFF + crate::tables::ids::GOLD_PIECE.0 as i32,
             ),
             in_role_selection: self.program_state.in_role_selection,
             hero_position: (self.hero.position.x != 0)

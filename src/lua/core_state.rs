@@ -20,6 +20,7 @@ use super::{
 };
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
 use crate::hero::new_hero::KnownSpell;
+use crate::tables::ObjectTypeId;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
 const NHCORE_CALL_NAMES: [&std::ffi::CStr; NUM_NHCORE_CALLS] = [
@@ -61,7 +62,7 @@ pub(crate) struct StoredGame {
     /// What the hero carried, the last first, and where it was worn.
     inventory: Vec<(ObjectId, i64)>,
     hero: Hero,
-    discoveries: Vec<i16>,
+    discoveries: Vec<ObjectTypeId>,
     monster_vitals: Vec<MonsterVitals>,
     spellbook: Vec<KnownSpell>,
 }

@@ -1241,7 +1241,7 @@ impl Game {
         let mut shrinks = false;
         if o.weight > 0 {
             // Two messages per glob, when going from 20 to 19 and from 10 to 9.
-            let base = self.object_types.types[o.kind as usize].weight;
+            let base = self.object_types.types[o.kind.index()].weight;
             let threshold = base.max(1).div_ceil(2);
             let o = self.objects.get_mut(object);
             shrinks = o.weight.is_multiple_of(threshold);
@@ -1580,7 +1580,7 @@ impl Game {
                 self.objects.get_mut(object).lit = true;
                 (None, self.artifact_light_radius(object))
             }
-            kind => panic!("begin burn: unexpected {kind}"),
+            kind => panic!("begin burn: unexpected {}", kind.0),
         };
         match turns {
             Some(turns) => {

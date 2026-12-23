@@ -193,7 +193,7 @@ impl Game {
             } else {
                 prizes.sokoban_prize_type
             };
-            let prize = self.object_types.types[kind as usize].name;
+            let prize = self.object_types.types[kind.index()].name;
             format!("{text} {}", prize.unwrap_or_default())
         } else {
             text.to_owned()

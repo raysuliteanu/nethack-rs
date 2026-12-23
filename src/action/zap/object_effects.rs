@@ -23,6 +23,7 @@ use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 impl Game {
@@ -256,7 +257,7 @@ impl Game {
             SPE_STONE_TO_FLESH => result = self.stone_to_flesh_object(object),
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER | WAN_SPEED_MONSTER | WAN_NOTHING | SPE_HEALING
             | SPE_EXTRA_HEALING => result = 0,
-            object_type => panic!("What an interesting effect ({object_type})"),
+            object_type => panic!("What an interesting effect ({})", object_type.0),
         }
         if learn_it {
             self.learn_wand(wand);
@@ -403,7 +404,7 @@ impl Game {
         o.erosion_proof_known = false;
         o.extensions = None;
         let (x, y, floor) = (o.x, o.y, o.location == OBJ_FLOOR);
-        let known = !self.object_types.types[ROCK as usize].uses_known;
+        let known = !self.object_types.types[ROCK.index()].uses_known;
         let weight = self.weight(object) as u32;
         let o = self.objects.get_mut(object);
         o.weight = weight;
@@ -455,7 +456,7 @@ impl Game {
     /// C: zap.c:drain_item()
     pub(crate) fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
         let o = self.objects.get(object);
-        let object_class = self.object_types.types[o.kind as usize];
+        let object_class = self.object_types.types[o.kind.index()];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
         if (!object_class.charged && !weapon) || o.special <= 0 {
             return false;
@@ -645,7 +646,7 @@ impl Game {
             for _ in 0..quantity {
                 if self.rng.below(luck + 45) == 0 {
                     self.loop_state.polymorph_zapped =
-                        Some(self.object_types.types[object_type as usize].material);
+                        Some(self.object_types.types[object_type.index()].material);
                     break;
                 }
             }
@@ -730,7 +731,7 @@ impl Game {
             {
                 continue;
             }
-            let same = self.object_types.types[object_type as usize].material == material;
+            let same = self.object_types.types[object_type.index()].material == material;
             if same == (self.rng.below(min_weight + 1) != 0) {
                 self.charge_for_zapped_goods(object);
                 min_weight -= quantity as i32;
@@ -765,7 +766,11 @@ impl Game {
     /// becomes, unless that is gone.
     /// C: zap.c:poly_obj()
     /// C: mkobj.c:fixup_oil()
-    pub(crate) fn polymorph_object(&mut self, object: ObjectId, id: i16) -> Option<ObjectId> {
+    pub(crate) fn polymorph_object(
+        &mut self,
+        object: ObjectId,
+        id: ObjectTypeId,
+    ) -> Option<ObjectId> {
         let o = self.objects.get(object).clone();
         let any = id == STRANGE_OBJECT;
         if o.kind == BOULDER && self.topology.in_sokoban(self.hero.level) {
@@ -773,7 +778,7 @@ impl Game {
             self.change_luck(-1);
         }
         let new = if any {
-            let mut magic = self.object_types.types[o.kind as usize].magic;
+            let mut magic = self.object_types.types[o.kind.index()].magic;
             // C `degraded_horn`
             if o.kind == UNICORN_HORN && o.lock_broken {
                 magic = false;
@@ -783,7 +788,7 @@ impl Game {
                 let new = self.make_random_object(o.class, false);
                 try_limit -= 1;
                 let object_type = self.objects.get(new).kind;
-                if try_limit == 0 || self.object_types.types[object_type as usize].magic == magic {
+                if try_limit == 0 || self.object_types.types[object_type.index()].magic == magic {
                     break new;
                 }
                 self.destroy_object(new);
@@ -861,7 +866,7 @@ impl Game {
         let n = self.objects.get(new);
         let (new_type, new_quantity) = (n.kind, n.quantity);
         if new_quantity > 1
-            && (!self.object_types.types[new_type as usize].merge
+            && (!self.object_types.types[new_type.index()].merge
                 || (any && new_quantity > i64::from(self.rng.below(1000))))
         {
             self.objects.get_mut(new).quantity = 1;
@@ -911,7 +916,7 @@ impl Game {
             }
             SPBOOK_CLASS => {
                 while self.objects.get(new).kind == SPE_POLYMORPH {
-                    let first = self.object_types.bases[SPBOOK_CLASS as usize] as i16;
+                    let first = ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16);
                     let object_type = self.random_type_in_range(first, SPE_BLANK_PAPER);
                     self.objects.get_mut(new).kind = object_type;
                 }
@@ -930,8 +935,8 @@ impl Game {
             }
             GEM_CLASS => {
                 let quantity = self.objects.get(new).quantity;
-                let mineral = |g: &Game, object_type: i16| {
-                    g.object_types.types[object_type as usize].material == MINERAL
+                let mineral = |g: &Game, object_type: ObjectTypeId| {
+                    g.object_types.types[object_type.index()].material == MINERAL
                 };
                 if quantity > i64::from(self.rng.roll(4))
                     && mineral(self, o.kind)
@@ -1061,7 +1066,7 @@ impl Game {
     /// C: worn.c:wearslot()
     fn wear_slot(&self, object: ObjectId) -> i64 {
         let o = self.objects.get(object);
-        let object_class = &self.object_types.types[o.kind as usize];
+        let object_class = &self.object_types.types[o.kind.index()];
         match o.class {
             AMULET_CLASS => W_AMUL,
             RING_CLASS => W_RING,
@@ -1199,7 +1204,7 @@ impl Game {
     fn stone_to_flesh_object(&mut self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let object_type = o.kind;
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         if !matches!(object_class.material, MINERAL | GEMSTONE)
             || self.object_resists(object, 2, 98)
         {

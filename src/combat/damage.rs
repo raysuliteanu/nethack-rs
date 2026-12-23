@@ -22,6 +22,7 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::tables::Artifact;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// Monsters that spears are good against.
@@ -176,7 +177,7 @@ impl Game {
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
         let is_artifact = o.artifact != 0;
         let t = self.creature_type(creature);
-        let object_type = &self.object_types.types[kind as usize];
+        let object_type = &self.object_types.types[kind.index()];
         let mut bonus = i32::from(object_type.to_hit_bonus());
         let is_spear = class == WEAPON_CLASS && object_type.subtype == P_SPEAR.0;
         if self.is_weapon_or_tool(object) {
@@ -219,13 +220,13 @@ impl Game {
             return 0;
         }
         let t = self.creature_type(creature);
-        let object_type = &self.object_types.types[kind as usize];
+        let object_type = &self.object_types.types[kind.index()];
         let (small, large) = (
             i32::from(object_type.small_damage),
             i32::from(object_type.large_damage),
         );
         let material = object_type.material;
-        let ball_weight = self.object_types.types[HEAVY_IRON_BALL as usize].weight as i32;
+        let ball_weight = self.object_types.types[HEAVY_IRON_BALL.index()].weight as i32;
         let sides = if t.is_big() { large } else { small };
         let mut damage = if sides != 0 { self.rng.roll(sides) } else { 0 };
         damage += if t.is_big() {
@@ -355,7 +356,7 @@ impl Game {
 
     /// How much better the hero's spell `spell` hits.
     /// C: zap.c:spell_hit_bonus()
-    pub(crate) fn spell_to_hit_bonus(&self, spell: i16) -> i32 {
+    pub(crate) fn spell_to_hit_bonus(&self, spell: ObjectTypeId) -> i32 {
         let bonus = match self.skill_level(self.spell_skill_type(spell)) {
             P_ISRESTRICTED | P_UNSKILLED => -4,
             P_SKILLED => 2,
@@ -470,7 +471,7 @@ impl Game {
             let o = self.objects.get(id);
             // A_can field is only applicable for armor (which must be worn).
             if o.worn_mask & W_ARMOR != 0 {
-                let t = &self.object_types.types[o.kind as usize];
+                let t = &self.object_types.types[o.kind.index()];
                 negation = negation.max(i32::from(t.magic_cancellation()));
             } else if o.worn_mask & W_AMUL != 0 {
                 guarding = o.kind == AMULET_OF_GUARDING;
@@ -508,7 +509,7 @@ impl Game {
     /// C: artifact.c:protects()
     fn object_protects(&self, object: ObjectId, worn: bool) -> bool {
         let o = self.objects.get(object);
-        if worn && i32::from(self.object_types.types[o.kind as usize].property) == PROTECTION as i32
+        if worn && i32::from(self.object_types.types[o.kind.index()].property) == PROTECTION as i32
         {
             return true;
         }

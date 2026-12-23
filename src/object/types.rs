@@ -14,6 +14,7 @@
 //! C: objects.c
 
 use crate::rng::GameRng;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids;
 use crate::tables::{OBJECTS, ObjectType};
 
@@ -33,23 +34,23 @@ const MAXOCLASSES: usize = ids::MAXOCLASSES as usize;
 
 /// The object types this file names, as indexes into `objects[]`.
 const NUM_OBJECTS: usize = ids::NUM_OBJECTS as usize;
-const AQUAMARINE: usize = ids::AQUAMARINE as usize;
-const CLOAK_OF_DISPLACEMENT: usize = ids::CLOAK_OF_DISPLACEMENT as usize;
-const CLOAK_OF_PROTECTION: usize = ids::CLOAK_OF_PROTECTION as usize;
-const DIAMOND: usize = ids::DIAMOND as usize;
-const EMERALD: usize = ids::EMERALD as usize;
-const FLUORITE: usize = ids::FLUORITE as usize;
-const GAUNTLETS_OF_DEXTERITY: usize = ids::GAUNTLETS_OF_DEXTERITY as usize;
-const HELM_OF_TELEPATHY: usize = ids::HELM_OF_TELEPATHY as usize;
-const HELMET: usize = ids::HELMET as usize;
-const LAST_REAL_GEM: usize = ids::LAST_REAL_GEM as usize;
-const LEATHER_GLOVES: usize = ids::LEATHER_GLOVES as usize;
-const LEVITATION_BOOTS: usize = ids::LEVITATION_BOOTS as usize;
-const POT_WATER: usize = ids::POT_WATER as usize;
-const SAPPHIRE: usize = ids::SAPPHIRE as usize;
-const SPEED_BOOTS: usize = ids::SPEED_BOOTS as usize;
-const TURQUOISE: usize = ids::TURQUOISE as usize;
-const WAN_NOTHING: usize = ids::WAN_NOTHING as usize;
+const AQUAMARINE: usize = ids::AQUAMARINE.index();
+const CLOAK_OF_DISPLACEMENT: usize = ids::CLOAK_OF_DISPLACEMENT.index();
+const CLOAK_OF_PROTECTION: usize = ids::CLOAK_OF_PROTECTION.index();
+const DIAMOND: usize = ids::DIAMOND.index();
+const EMERALD: usize = ids::EMERALD.index();
+const FLUORITE: usize = ids::FLUORITE.index();
+const GAUNTLETS_OF_DEXTERITY: usize = ids::GAUNTLETS_OF_DEXTERITY.index();
+const HELM_OF_TELEPATHY: usize = ids::HELM_OF_TELEPATHY.index();
+const HELMET: usize = ids::HELMET.index();
+const LAST_REAL_GEM: usize = ids::LAST_REAL_GEM.index();
+const LEATHER_GLOVES: usize = ids::LEATHER_GLOVES.index();
+const LEVITATION_BOOTS: usize = ids::LEVITATION_BOOTS.index();
+const POT_WATER: usize = ids::POT_WATER.index();
+const SAPPHIRE: usize = ids::SAPPHIRE.index();
+const SPEED_BOOTS: usize = ids::SPEED_BOOTS.index();
+const TURQUOISE: usize = ids::TURQUOISE.index();
+const WAN_NOTHING: usize = ids::WAN_NOTHING.index();
 
 /// How a wand or spell is aimed.
 /// C: NODIR, IMMEDIATE, RAY
@@ -82,7 +83,7 @@ pub struct ObjectTypes {
     /// The object types discovered, grouped by class from
     /// `bases[]`, in discovery order within a class.
     /// C: svd.disco[]
-    pub discoveries: Vec<i16>,
+    pub discoveries: Vec<ObjectTypeId>,
     /// For each entry, what the player calls it.
     /// C: uname
     pub(crate) called_names: Vec<Option<String>>,
@@ -108,7 +109,7 @@ impl Default for ObjectTypes {
             bases: [0; MAXOCLASSES + 2],
             class_probability_totals: [0; MAXOCLASSES],
             encountered: vec![false; OBJECTS.len()],
-            discoveries: vec![0; NUM_OBJECTS],
+            discoveries: vec![ObjectTypeId(0); NUM_OBJECTS],
             called_names: vec![None; OBJECTS.len()],
             quoted_prices: vec![QuotedPrices::default(); OBJECTS.len()],
         }
@@ -357,7 +358,7 @@ impl ObjectTypes {
 
 /// The types a Samurai knows by another name.
 /// C: Japanese_items[]
-pub(crate) const JAPANESE_ITEMS: [i16; 13] = [
+pub(crate) const JAPANESE_ITEMS: [ObjectTypeId; 13] = [
     ids::SHORT_SWORD,
     ids::BROADSWORD,
     ids::FLAIL,
@@ -381,7 +382,7 @@ impl crate::game::Game {
     /// C: o_init.c:discover_object()
     pub(crate) fn discover_object(
         &mut self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         mark_as_known: bool,
         mark_as_encountered: bool,
         credit_hero: bool,
@@ -389,7 +390,7 @@ impl crate::game::Game {
         if object_type < ids::FIRST_OBJECT {
             return;
         }
-        let i = object_type as usize;
+        let i = object_type.index();
         let japanese =
             self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&object_type);
         let types = &mut self.object_types;
@@ -397,7 +398,7 @@ impl crate::game::Game {
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {
             let class = types.types[i].class as usize;
             let mut description_index = types.bases[class] as usize;
-            while types.discoveries[description_index] != 0
+            while types.discoveries[description_index] != ObjectTypeId(0)
                 && types.discoveries[description_index] != object_type
             {
                 description_index += 1;
@@ -426,9 +427,9 @@ impl crate::game::Game {
     /// Forgets object type `object_type`, which the player no longer calls
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
-    pub(crate) fn undiscover_object(&mut self, object_type: i16) {
+    pub(crate) fn undiscover_object(&mut self, object_type: ObjectTypeId) {
         let types = &mut self.object_types;
-        let i = object_type as usize;
+        let i = object_type.index();
         if types.types[i].name_known || types.encountered[i] {
             return;
         }
@@ -436,7 +437,7 @@ impl crate::game::Game {
         let mut found = false;
         let mut description_index = types.bases[class as usize] as usize;
         while description_index < NUM_OBJECTS
-            && types.discoveries[description_index] != 0
+            && types.discoveries[description_index] != ObjectTypeId(0)
             && types.types[description_index].class == class
         {
             if found {
@@ -447,14 +448,14 @@ impl crate::game::Game {
             description_index += 1;
         }
         assert!(found, "named object not in disco");
-        types.discoveries[description_index - 1] = 0;
+        types.discoveries[description_index - 1] = ObjectTypeId(0);
         if class == ids::GEM_CLASS {
             self.reprice_gems(Some(object_type)); // It's actually been unlearned.
         }
     }
 
     /// C macro: hack.h:makeknown()
-    pub(crate) fn make_known(&mut self, object_type: i16) {
+    pub(crate) fn make_known(&mut self, object_type: ObjectTypeId) {
         self.discover_object(object_type, true, true, true);
     }
 

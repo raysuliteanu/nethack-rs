@@ -28,6 +28,7 @@ use crate::game::{A_CHAOTIC, Game, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags2;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// One kind of starting object.
@@ -35,7 +36,7 @@ use crate::tables::ids::*;
 #[derive(Clone, Copy, Debug)]
 struct StartingItem {
     /// C: trotyp
-    object_type: i16,
+    object_type: ObjectTypeId,
     /// C: trspe
     enchantment: i8,
     /// C: trclass
@@ -49,7 +50,7 @@ struct StartingItem {
 }
 
 const fn starting_item(
-    object_type: i16,
+    object_type: ObjectTypeId,
     enchantment: i8,
     class: i8,
     quantity_min: i8,
@@ -68,7 +69,7 @@ const fn starting_item(
 
 /// A random type, the type's own enchantment, the object's own blessing.
 /// C: UNDEF_TYP, UNDEF_SPE, UNDEF_BLESS
-const UNDEF_TYP: i16 = 0;
+const UNDEF_TYP: ObjectTypeId = ObjectTypeId(0);
 const UNDEF_SPE: i8 = 0o177;
 const UNDEF_BLESS: i8 = 2;
 
@@ -77,10 +78,10 @@ pub(crate) const RIGHT_HANDED: u8 = 0;
 const LEFT_HANDED: u8 = 1;
 
 /// C: NO_SPELL
-pub(crate) const NO_SPELL: i16 = 0;
+pub(crate) const NO_SPELL: ObjectTypeId = ObjectTypeId(0);
 /// The number of spells a hero can know.
 /// C: MAXSPELL
-pub(crate) const MAXSPELL: usize = (LAST_SPELL - FIRST_SPELL + 1) as usize;
+pub(crate) const MAXSPELL: usize = (LAST_SPELL.0 - FIRST_SPELL.0 + 1) as usize;
 /// How long a freshly learned spell is remembered.
 /// C: KEEN
 pub(crate) const KEEN: i32 = 20000;
@@ -90,7 +91,7 @@ pub(crate) const KEEN: i32 = 20000;
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct KnownSpell {
     /// C: sp_id
-    pub id: i16,
+    pub id: ObjectTypeId,
     /// C: sp_lev
     pub level: i16,
     /// C: sp_know
@@ -704,7 +705,7 @@ static SKILL_W: [(SkillKind, i8); 22] = [
 
 /// The objects that each race gets instead of another.
 /// C: inv_subs[]
-static INV_SUBS: [(i16, i16, i16); 25] = [
+static INV_SUBS: [(i16, ObjectTypeId, ObjectTypeId); 25] = [
     (PM_ELF, DAGGER, ELVEN_DAGGER),
     (PM_ELF, SPEAR, ELVEN_SPEAR),
     (PM_ELF, SHORT_SWORD, ELVEN_SHORT_SWORD),
@@ -736,7 +737,7 @@ impl Game {
     /// Records that the hero knows object type `object`, unless a pauper
     /// (without `override_pauper`).
     /// C: u_init.c:knows_object()
-    fn knows_object(&mut self, object: i16, override_pauper: bool) {
+    fn knows_object(&mut self, object: ObjectTypeId, override_pauper: bool) {
         if self.hero.roleplay.pauper && !override_pauper {
             return;
         }
@@ -752,11 +753,11 @@ impl Game {
         let first = self.object_types.bases[symbol as usize];
         let last = self.object_types.bases[symbol as usize + 1];
         for kind in first..last {
-            let kind = kind as i16;
+            let kind = ObjectTypeId(kind as i16);
             if kind == CORNUTHAUM || kind == DUNCE_CAP || kind == SMALL_SHIELD {
                 continue;
             }
-            let skill = self.object_types.types[kind as usize].subtype;
+            let skill = self.object_types.types[kind.index()].subtype;
             if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS.0 || skill == P_LANCE.0;
@@ -773,7 +774,7 @@ impl Game {
                     continue;
                 }
             }
-            let class = &self.object_types.types[kind as usize];
+            let class = &self.object_types.types[kind.index()];
             if class.class == symbol && !class.magic {
                 self.knows_object(kind, false);
             }
@@ -876,8 +877,8 @@ impl Game {
                 }
                 self.knows_class(WEAPON_CLASS);
                 self.knows_class(ARMOR_CLASS);
-                for i in MAXOCLASSES as i16..NUM_OBJECTS {
-                    if self.object_types.types[i as usize].magic {
+                for i in (MAXOCLASSES as i16..NUM_OBJECTS).map(ObjectTypeId) {
+                    if self.object_types.types[i.index()].magic {
                         continue;
                     }
                     if crate::object::types::JAPANESE_ITEMS.contains(&i) {
@@ -923,7 +924,7 @@ impl Game {
         match self.race.species {
             PM_ELF => {
                 if self.role_if(PM_CLERIC) || self.role_if(PM_WIZARD) {
-                    const TROTYP: [i16; 6] = [
+                    const TROTYP: [ObjectTypeId; 6] = [
                         WOODEN_FLUTE,
                         TOOLED_HORN,
                         WOODEN_HARP,
@@ -1158,7 +1159,7 @@ impl Game {
 
     /// Whether the role cannot learn the school of spellbook `object_type`.
     /// C: u_init.c:restricted_spell_discipline()
-    fn restricted_spell_discipline(&self, object_type: i16) -> bool {
+    fn restricted_spell_discipline(&self, object_type: ObjectTypeId) -> bool {
         let this_skill = self.spell_skill_type(object_type);
         !self
             .skills_for_role()
@@ -1193,7 +1194,7 @@ impl Game {
             || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(object).class == SPBOOK_CLASS
-                && (i32::from(self.object_types.types[object_type as usize].spell_level())
+                && (i32::from(self.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
                     || self.restricted_spell_discipline(object_type)))
             || object_type == SPE_NOVEL
@@ -1212,7 +1213,7 @@ impl Game {
 
     /// Substitutes the race's version of a starting object.
     /// C: u_init.c:ini_inv_obj_substitution()
-    fn initial_inventory_substitution(&mut self, object: ObjectId) -> i16 {
+    fn initial_inventory_substitution(&mut self, object: ObjectId) -> ObjectTypeId {
         if self.race.species != PM_HUMAN {
             let object_type = self.objects.get(object).kind;
             if let Some(&(_, _, substitute)) = INV_SUBS
@@ -1234,7 +1235,7 @@ impl Game {
             self.objects.get_mut(object).quantity = self.hero.starting_gold;
         } else {
             let object_type = self.objects.get(object).kind;
-            let class = self.object_types.types[object_type as usize];
+            let class = self.object_types.types[object_type.index()];
             let chaotic = self.hero.alignment.kind == A_CHAOTIC;
             let o = self.objects.get_mut(object);
             if class.uses_known {
@@ -1288,8 +1289,8 @@ impl Game {
     /// C: u_init.c:ini_inv_use_obj()
     fn initial_inventory_use_object(&mut self, object: ObjectId) {
         let o = self.objects.get(object).clone();
-        let class = self.object_types.types[o.kind as usize];
-        if self.object_types.description(o.kind as usize).is_some() && o.known {
+        let class = self.object_types.types[o.kind.index()];
+        if self.object_types.description(o.kind.index()).is_some() && o.known {
             self.discover_object(o.kind, true, true, false);
         }
         if o.kind == OIL_LAMP {
@@ -1384,8 +1385,7 @@ impl Game {
             }
             let object = self.add_to_inventory(object);
             let o = self.objects.get(object);
-            if o.class == SPBOOK_CLASS
-                && self.object_types.types[o.kind as usize].spell_level() == 1
+            if o.class == SPBOOK_CLASS && self.object_types.types[o.kind.index()].spell_level() == 1
             {
                 got_level1_spell = true;
             }
@@ -1754,7 +1754,7 @@ impl Game {
                 s.advance = (level * level * 20) as u16;
             }
         }
-        let special = self.spell_skill_type(self.role.special_spell as i16);
+        let special = self.spell_skill_type(ObjectTypeId(self.role.special_spell as i16));
         self.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
@@ -1772,7 +1772,7 @@ impl Game {
         let first = self.object_types.bases[SPBOOK_CLASS as usize];
         let last = self.object_types.bases[SPBOOK_CLASS as usize + 1];
         for book_type in first..last {
-            let book_type = book_type as i16;
+            let book_type = ObjectTypeId(book_type as i16);
             let skill = self.spell_skill_type(book_type);
             if skill == P_NONE {
                 continue;
@@ -1789,7 +1789,7 @@ impl Game {
                     }
                 }
             };
-            if self.object_types.types[book_type as usize].spell_level() <= known_up_to_level {
+            if self.object_types.types[book_type.index()].spell_level() <= known_up_to_level {
                 self.discover_object(book_type, true, false, false);
             }
         }
@@ -1804,12 +1804,12 @@ impl Game {
         match i {
             None => panic!("Too many spells memorized!"),
             Some(i) if self.spellbook[i].id != NO_SPELL => {
-                panic!("Spell {object_type} already known.")
+                panic!("Spell {} already known.", object_type.0)
             }
             Some(i) => {
                 self.spellbook[i] = KnownSpell {
                     id: object_type,
-                    level: self.object_types.types[object_type as usize]
+                    level: self.object_types.types[object_type.index()]
                         .spell_level()
                         .into(),
                     retention: KEEN,

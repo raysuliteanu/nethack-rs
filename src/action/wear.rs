@@ -25,6 +25,7 @@ use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 use crate::hero::attributes::TIMEOUT;
@@ -183,8 +184,8 @@ impl Game {
             self.make_known(object_type);
         }
         if on {
-            let boots = self.object_types.types[object_type as usize].class == ARMOR_CLASS
-                && self.object_types.types[object_type as usize].subtype == ARM_BOOTS;
+            let boots = self.object_types.types[object_type.index()].class == ARMOR_CLASS
+                && self.object_types.types[object_type.index()].subtype == ARM_BOOTS;
             self.you(if !boots {
                 "move very quietly."
             } else if self.levitation() || self.flying() {
@@ -246,8 +247,8 @@ impl Game {
     }
 
     /// The worn item `object`'s property from other sources than `mask`.
-    fn old_property(&self, object_type: i16, mask: i64) -> i64 {
-        let p = self.object_types.types[object_type as usize].property;
+    fn old_property(&self, object_type: ObjectTypeId, mask: i64) -> i64 {
+        let p = self.object_types.types[object_type.index()].property;
         self.hero.properties[p].extrinsic & !mask
     }
 
@@ -854,13 +855,13 @@ impl Game {
     fn learn_ring(&mut self, object: ObjectId, observed: bool) {
         let object_type = self.objects.get(object).kind;
         if observed {
-            if self.object_types.types[object_type as usize].name_known {
+            if self.object_types.types[object_type.index()].name_known {
                 self.observe_object(object);
             } else if self.objects.get(object).description_known {
                 self.make_known(object_type);
             }
         }
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         if self.objects.get(object).description_known && object_class.name_known {
             if object_class.charged {
                 self.objects.get_mut(object).known = true;
@@ -910,7 +911,7 @@ impl Game {
     pub(crate) fn ring_on(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (object_type, special) = (o.kind, o.special);
-        let p = self.object_types.types[object_type as usize].property;
+        let p = self.object_types.types[object_type.index()].property;
         let mut old_property = self.hero.properties[p].extrinsic;
         if Some(object) == self.worn.weapon {
             self.set_weapon(None);
@@ -1544,7 +1545,7 @@ impl Game {
             return false;
         }
         let o = self.objects.get(object);
-        let subtype = self.object_types.types[o.kind as usize].subtype;
+        let subtype = self.object_types.types[o.kind.index()].subtype;
         let plural = (o.class == ARMOR_CLASS && (subtype == ARM_BOOTS || subtype == ARM_GLOVES))
             || o.kind == LENSES
             || quantity > 1;
@@ -1569,7 +1570,7 @@ impl Game {
         if self.cursed(object) {
             return;
         }
-        let object_class = self.object_types.types[self.objects.get(object).kind as usize];
+        let object_class = self.object_types.types[self.objects.get(object).kind.index()];
         let slot = ArmorSlot::of_armor_category(object_class.subtype);
         if object_class.delay != 0 {
             self.set_multi_turn(-i32::from(object_class.delay));
@@ -1645,7 +1646,7 @@ impl Game {
         let polymorphed = self.hero_polymorphed();
         let form = self.monster_types[self.hero.current_species as usize];
         let o = self.objects.get(object);
-        let object_class = &self.object_types.types[o.kind as usize];
+        let object_class = &self.object_types.types[o.kind.index()];
         let w = &self.worn;
         let you = |s: &str| Err(WearProblem::You(s.to_owned()));
         if form.is_very_small() || form.has_no_hands() {
@@ -1861,7 +1862,7 @@ impl Game {
                 .find(|s| s.mask() == mask)
                 .expect("a slot");
             self.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
-            let delay = i32::from(self.object_types.types[object_type as usize].delay);
+            let delay = i32::from(self.object_types.types[object_type.index()].delay);
             if delay != 0 {
                 self.set_multi_turn(-delay);
                 self.loop_state.multi_reason = Some("dressing up".to_owned());
@@ -2274,7 +2275,7 @@ impl Game {
         let w = self.worn;
         let delay_of = |g: &Self, o: Option<ObjectId>| {
             o.map_or(0, |o| {
-                i32::from(g.object_types.types[g.objects.get(o).kind as usize].delay)
+                i32::from(g.object_types.types[g.objects.get(o).kind.index()].delay)
             })
         };
         let mut delay = 0;
@@ -2548,7 +2549,7 @@ impl Game {
     pub(crate) fn hard_helmet(&self, object: Option<crate::game::ObjectId>) -> bool {
         let Some(object) = object else { return false };
         let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind as usize];
+        let class = &self.object_types.types[o.kind.index()];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
     }

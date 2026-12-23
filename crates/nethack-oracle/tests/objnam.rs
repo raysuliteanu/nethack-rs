@@ -237,7 +237,7 @@ fn c_str(p: *const std::ffi::c_char) -> String {
 #[test]
 fn object_names_match_c() {
     let mut oracle = Oracle::new();
-    let first = nethack_rs::tables::ids::FIRST_OBJECT;
+    let first = nethack_rs::tables::ids::FIRST_OBJECT.0;
     let last = nethack_rs::tables::ids::NUM_OBJECTS;
     let mut named = 0;
     for (seed, role) in [(1, "Arc"), (2, "Sam"), (3, "Pri")] {
@@ -259,13 +259,14 @@ fn object_names_match_c() {
         }
         oracle.seed(seed, seed);
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
-        for object_type in first..last {
-            if rust.object_types.types[object_type as usize].name.is_none() {
+        for object_type in (first..last).map(nethack_rs::tables::ObjectTypeId) {
+            if rust.object_types.types[object_type.index()].name.is_none() {
                 continue;
             }
-            let context = format!("{role} otyp {object_type}");
+            let context = format!("{role} otyp {}", object_type.0);
+
             // SAFETY: mksobj() makes a free object.
-            let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, 0) });
+            let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(object_type.0.into(), 1, 0) });
             rng_trace::start(&mut rust.rng);
             let r_obj = rust.make_object(object_type, true, false);
             assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);

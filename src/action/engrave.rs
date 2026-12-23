@@ -20,6 +20,7 @@ use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// Engraving types.
@@ -682,7 +683,7 @@ impl Game {
                     WAN_FIRE => "fire",
                     _ => "lightning",
                 };
-                if !self.object_types.types[object_type as usize].name_known {
+                if !self.object_types.types[object_type.index()].name_known {
                     if self.flags.verbose {
                         let name = self.object_name(object);
                         self.print_message(&format!("This {name} is a wand of {what}!"));
@@ -724,7 +725,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
         let (object_type, class, special, cursed) = (o.kind, o.class, o.special, o.cursed);
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         let kind = self
             .engraving_at(x, y)
             .map(|i| self.level.engravings[i].kind);
@@ -839,7 +840,7 @@ impl Game {
     pub(crate) fn is_blade(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
-            && (P_DAGGER.0..=P_SABER.0).contains(&self.object_types.types[o.kind as usize].subtype)
+            && (P_DAGGER.0..=P_SABER.0).contains(&self.object_types.types[o.kind.index()].subtype)
     }
 
     /// Dries towel `object`: to wetness `amount`, or by `-amount`.
@@ -1013,7 +1014,7 @@ impl Game {
             && let Some(o) = object
         {
             self.learn_wand(o);
-            if self.object_types.types[self.objects.get(o).kind as usize].name_known {
+            if self.object_types.types[self.objects.get(o).kind.index()].name_known {
                 self.more_experienced(0, 10);
             }
         }
@@ -1283,7 +1284,7 @@ impl Game {
         let kind = self.action_context.engraving.kind;
         let first_time = self.action_context.engraving.action_count == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
-        let (class, object_type) = stylus.map_or((0, 0), |s| {
+        let (class, object_type) = stylus.map_or((0, ObjectTypeId(0)), |s| {
             let o = self.objects.get(s);
             (o.class, o.kind)
         });

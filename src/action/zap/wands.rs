@@ -72,7 +72,7 @@ impl Game {
             return;
         }
         let object_type = o.kind;
-        if self.object_types.types[object_type as usize].name_known {
+        if self.object_types.types[object_type.index()].name_known {
             self.observe_object(object);
         } else {
             if !self.blind() {
@@ -157,7 +157,7 @@ impl Game {
             _ => {}
         }
         if known {
-            if !self.object_types.types[object_type as usize].name_known {
+            if !self.object_types.types[object_type.index()].name_known {
                 self.more_experienced(0, 10);
             }
             self.learn_wand(object);
@@ -363,7 +363,7 @@ impl Game {
     /// C: spell.c:spelleffects()
     pub(crate) fn zap_spell(&mut self, pseudo: ObjectId, at_hero: bool) {
         let object_type = self.objects.get(pseudo).kind;
-        if self.object_types.types[object_type as usize].direction == NODIR {
+        if self.object_types.types[object_type.index()].direction == NODIR {
             self.wand_effects(pseudo);
             return;
         }
@@ -405,7 +405,7 @@ impl Game {
         self.charge_for_use(object, false);
         let o = self.objects.get(object);
         let (object_type, cursed) = (o.kind, o.cursed);
-        let need_dir = self.object_types.types[object_type as usize].direction != NODIR;
+        let need_dir = self.object_types.types[object_type.index()].direction != NODIR;
         let mut wand = Some(object);
         if !self.zappable(object) {
             self.print_message("Nothing happens.");
@@ -951,7 +951,7 @@ impl Game {
                 // Some things may be alike now.
                 while self.merge_some_inventory() {}
             }
-            _ => panic!("zapyourself: object {object_type} used?"),
+            _ => panic!("zapyourself: object {} used?", object_type.0),
         }
         if learn_it {
             self.learn_wand(object);
@@ -996,7 +996,7 @@ impl Game {
                 self.explode(
                     x,
                     y,
-                    -i32::from(WAN_CANCELLATION),
+                    -i32::from(WAN_CANCELLATION.0),
                     damage,
                     crate::combat::explosions::BlastSource::Trap,
                     crate::combat::explosions::BlastLook::Magical,
@@ -1068,7 +1068,7 @@ impl Game {
         }
         let enchanted = special != 0
             && (class == ARMOR_CLASS || class == WEAPON_CLASS || self.is_weapon_tool(object));
-        if self.object_types.types[object_type as usize].magic
+        if self.object_types.types[object_type.index()].magic
             || enchanted
             || object_type == POT_ACID
             || object_type == POT_SICKNESS
@@ -1315,7 +1315,7 @@ impl Game {
     /// C: zap.c:zapwrapup()
     fn wand_effects(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         self.exercise(A_WIS, true);
         let mut disclose = false;
@@ -1347,8 +1347,8 @@ impl Game {
             let level = self.hero.experience_level / 2 + 1;
             match object_type {
                 WAN_DIGGING | SPE_DIG => self.zap_dig(),
-                SPE_MAGIC_MISSILE..=SPE_FINGER_OF_DEATH => {
-                    self.hero_buzz(10 + i32::from(object_type - SPE_MAGIC_MISSILE), level);
+                _ if (SPE_MAGIC_MISSILE..=SPE_FINGER_OF_DEATH).contains(&object_type) => {
+                    self.hero_buzz(10 + i32::from(object_type.0 - SPE_MAGIC_MISSILE.0), level);
                 }
                 _ => {
                     let dice = if object_type == WAN_MAGIC_MISSILE {
@@ -1356,7 +1356,7 @@ impl Game {
                     } else {
                         6
                     };
-                    self.hero_buzz(i32::from(object_type - WAN_MAGIC_MISSILE), dice);
+                    self.hero_buzz(i32::from(object_type.0 - WAN_MAGIC_MISSILE.0), dice);
                 }
             }
             disclose = true;

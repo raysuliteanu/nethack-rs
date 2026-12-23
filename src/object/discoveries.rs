@@ -19,12 +19,13 @@ use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
 };
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The unique items listed among the discoveries, in the order of the major
 /// oracularity.
 /// C: uniq_objs
-const UNIQUE_ITEMS: [i16; 4] = [
+const UNIQUE_ITEMS: [ObjectTypeId; 4] = [
     AMULET_OF_YENDOR,
     BELL_OF_OPENING,
     SPE_BOOK_OF_THE_DEAD,
@@ -146,9 +147,9 @@ impl Game {
 
     /// Whether discovered object type `kind` is worth listing.
     /// C: o_init.c:interesting_to_discover()
-    fn is_worth_listing(&self, kind: i16) -> bool {
+    fn is_worth_listing(&self, kind: ObjectTypeId) -> bool {
         let types = &self.object_types;
-        let i = kind as usize;
+        let i = kind.index();
         // Pre-discovered objects are now printed with a '*'.
         self.has_samurai_name(kind)
             || types.called_names[i].is_some()
@@ -157,7 +158,7 @@ impl Game {
     }
 
     /// Whether the hero, a Samurai, has another name for object type `kind`.
-    fn has_samurai_name(&self, kind: i16) -> bool {
+    fn has_samurai_name(&self, kind: ObjectTypeId) -> bool {
         self.role.species == PM_SAMURAI && crate::object::types::JAPANESE_ITEMS.contains(&kind)
     }
 
@@ -165,7 +166,7 @@ impl Game {
     /// the prices that the hero was quoted. A Samurai is told its ordinary name
     /// too.
     /// C: o_init.c:disco_append_typename()
-    fn discovery_name(&self, kind: i16) -> String {
+    fn discovery_name(&self, kind: ObjectTypeId) -> String {
         let mut name = self.object_type_name(kind);
         if self.has_samurai_name(kind) {
             name = self.add_ordinary_name(kind, name);
@@ -176,8 +177,8 @@ impl Game {
 
     /// `name` of object type `kind`, with its ordinary name.
     /// C: o_init.c:disco_typename()
-    fn add_ordinary_name(&self, kind: i16, name: String) -> String {
-        let t = &self.object_types.types[kind as usize];
+    fn add_ordinary_name(&self, kind: ObjectTypeId, name: String) -> String {
+        let t = &self.object_types.types[kind.index()];
         let ordinary = if !matches!(kind, MAGIC_HARP | WOODEN_HARP) || t.name_known {
             t.name.unwrap_or_default()
         } else {
@@ -192,12 +193,12 @@ impl Game {
     }
 
     /// The types of `class` that the hero knows of, in order of discovery.
-    fn discovered_types(&self, class: i8) -> Vec<i16> {
+    fn discovered_types(&self, class: i8) -> Vec<ObjectTypeId> {
         let types = &self.object_types;
         (types.bases[class as usize] as usize..types.types.len())
             .take_while(|&i| types.types[i].class == class)
             .map(|i| types.discoveries[i])
-            .filter(|&kind| kind != 0 && self.is_worth_listing(kind))
+            .filter(|&kind| kind != ObjectTypeId(0) && self.is_worth_listing(kind))
             .collect()
     }
 
@@ -212,11 +213,12 @@ impl Game {
     }
 
     /// The discovered unique items.
-    fn discovered_unique_items(&self) -> Vec<i16> {
+    fn discovered_unique_items(&self) -> Vec<ObjectTypeId> {
         UNIQUE_ITEMS
             .into_iter()
             .filter(|&kind| {
-                let i = kind as usize;
+                let i = kind.index();
+
                 self.object_types.types[i].name_known
                     || (self.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
             })
@@ -225,12 +227,12 @@ impl Game {
 
     /// The line for unique item `kind`.
     /// C: o_init.c:disco_fmt_uniq()
-    fn unique_item_line(&self, kind: i16) -> String {
-        let t = &self.object_types.types[kind as usize];
+    fn unique_item_line(&self, kind: ObjectTypeId) -> String {
+        let t = &self.object_types.types[kind.index()];
         if t.name_known {
             return format!("  {}", t.name.unwrap_or_default());
         }
-        let look = self.object_types.description(kind as usize);
+        let look = self.object_types.description(kind.index());
         let what = if t.class == SPBOOK_CLASS {
             " spellbook"
         } else {
@@ -277,14 +279,14 @@ impl Game {
     /// The line for discovered type `kind`. A '*' marks one that the hero has
     /// not met. `by_loot` puts what to sort by in front of it.
     /// C: o_init.c:sortloot_descr()
-    fn discovery_line(&mut self, kind: i16, by_loot: bool) -> (String, String) {
-        let mark = if self.object_types.encountered[kind as usize] {
+    fn discovery_line(&mut self, kind: ObjectTypeId, by_loot: bool) -> (String, String) {
+        let mark = if self.object_types.encountered[kind.index()] {
             "  "
         } else {
             "* "
         };
         let key = if by_loot {
-            let t = &self.object_types.types[kind as usize];
+            let t = &self.object_types.types[kind.index()];
             let example = self.objects.insert(crate::object::Object {
                 id: EXAMPLE,
                 kind,
@@ -599,7 +601,7 @@ impl Game {
             let picks = self.select_menu(window, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|picks| picks.first()) {
                 let kind = lines[pick.line];
-                let t = &self.object_types.types[kind as usize];
+                let t = &self.object_types.types[kind.index()];
                 let example = self.objects.insert(crate::object::Object {
                     id: EXAMPLE,
                     kind,

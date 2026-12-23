@@ -11,8 +11,8 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
     Command, DamageType, Gender, GenerationFlags, MonsterFlags1, MonsterFlags2, MonsterFlags3,
-    MonsterSound, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass,
-    ShopItemProb, SymbolDef, SymbolParse,
+    MonsterSound, MonsterType, ObjectType, ObjectTypeId, Race, Role, RoleAdvance, RoleName,
+    ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -298,7 +298,7 @@ pub fn c_artifacts() -> Vec<Artifact> {
     artifacts
         .iter()
         .map(|a| Artifact {
-            object_type: a.otyp,
+            object_type: ObjectTypeId(a.otyp),
             name: c_string(a.name),
             special_effects: ArtifactEffects::from_bits_retain(a.spfx),
             carried_special_effects: ArtifactEffects::from_bits_retain(a.cspfx),
@@ -434,7 +434,8 @@ use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 5] = [
+const UNTYPED_IDS: [(&str, &str); 6] = [
+    ("NUM_OBJECTS", "i16"),
     ("AFTER_LAST_ARTIFACT", "i16"),
     ("P_NUM_SKILLS", "i8"),
     ("AT_ANY", "i32"),
@@ -457,7 +458,11 @@ const RETYPED_IDS: [(&str, IdType); 4] = [
 /// bindings as `<enum>_<NAME>` and keep only `<NAME>`.
 const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("monnums_", Integer("i16"), false),
-    ("objects_nums_", Integer("i16"), false),
+    (
+        "objects_nums_",
+        Newtype("crate::tables::ObjectTypeId"),
+        false,
+    ),
     ("mon_syms_", Integer("i8"), false),
     (
         "ms_sounds_",

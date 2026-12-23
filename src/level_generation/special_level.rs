@@ -24,6 +24,7 @@ use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
 
 /// What `sp_lev.c` keeps while a level script runs.
@@ -1193,7 +1194,7 @@ impl Game {
             DWARVISH_MATTOCK, PICK_AXE, RIN_TELEPORTATION, SCR_TELEPORTATION, WAN_DIGGING,
             WAN_TELEPORTATION,
         };
-        const ESCAPEITEMS: [i16; 6] = [
+        const ESCAPEITEMS: [ObjectTypeId; 6] = [
             PICK_AXE,
             DWARVISH_MATTOCK,
             WAN_DIGGING,

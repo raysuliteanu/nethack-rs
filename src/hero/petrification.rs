@@ -209,7 +209,7 @@ impl Game {
             return;
         };
         let gloves = how.is_some_and(|h| {
-            let kind = self.objects.get(h).kind as usize;
+            let kind = self.objects.get(h).kind.index();
             self.object_types.types[kind].subtype == ARM_GLOVES
         });
         let verb = if gloves { "now wield" } else { "are wielding" };

@@ -27,6 +27,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an_upper;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.
@@ -376,7 +377,7 @@ impl Game {
             if self.fumbling() {
                 clumsy = true;
             } else if let Some(suit) = self.worn.body_armor
-                && self.object_types.types[self.objects.get(suit).kind as usize].big
+                && self.object_types.types[self.objects.get(suit).kind.index()].big
                 && i32::from(self.current_attribute(A_DEX)) < self.rng.roll(25)
             {
                 clumsy = true;
@@ -653,7 +654,7 @@ impl Game {
             }
         } else {
             let o = self.objects.get(gold);
-            let value = o.quantity * i64::from(self.object_types.types[o.kind as usize].cost);
+            let value = o.quantity * i64::from(self.object_types.types[o.kind.index()].cost);
             self.monsters.get_mut(monster).sleeping = false;
             self.finish_monster_meal(monster);
             if !is_guard && self.rng.below(4) == 0 {
@@ -1405,7 +1406,8 @@ impl Game {
             let gold = self.rng.range(201, 300);
             self.make_gold(gold.into(), x, y);
             for _ in 0..(luck + 1).min(6) {
-                let kind = self.random_type_in_range(DILITHIUM_CRYSTAL, LUCKSTONE - 1);
+                let kind =
+                    self.random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
                 self.make_object_at(kind, x, y, false, true);
             }
             if self.blind() {

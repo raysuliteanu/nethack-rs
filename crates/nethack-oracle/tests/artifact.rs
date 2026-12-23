@@ -15,7 +15,7 @@ use nethack_rs::object::artifact::{artifact_name, find_artifact_by_name};
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };
-use nethack_rs::tables::{ArtifactEffects, ArtifactNumber};
+use nethack_rs::tables::{ArtifactEffects, ArtifactNumber, ObjectTypeId};
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
@@ -49,7 +49,10 @@ fn artifact_names_match_c() {
         assert_eq!(c_name, artifact_name(list, m), "artiname({m})");
     }
     let mut queries: Vec<String> = Vec::new();
-    for a in list[1..].iter().take_while(|a| a.object_type != 0) {
+    for a in list[1..]
+        .iter()
+        .take_while(|a| a.object_type != ObjectTypeId(0))
+    {
         let name = a.name.expect("artifacts have names");
         queries.push(name.to_owned());
         queries.push(name.to_uppercase());
@@ -70,7 +73,7 @@ fn artifact_names_match_c() {
             let rust = find_artifact_by_name(list, q.as_bytes(), fuzzy);
             assert_eq!(
                 c_found.map(|n| (n, object_type)),
-                rust.map(|(n, t)| (n.to_owned(), t)),
+                rust.map(|(n, t)| (n.to_owned(), t.0)),
                 "artifact_name({q:?}, fuzzy {fuzzy})"
             );
         }
@@ -84,13 +87,13 @@ fn restricted_names_match_c() {
         let mut game = start(&mut oracle, role, seed);
         let names: Vec<&str> = game.artifacts.list[1..]
             .iter()
-            .take_while(|a| a.object_type != 0)
+            .take_while(|a| a.object_type != ObjectTypeId(0))
             .map(|a| a.name.expect("named"))
             .chain(["", "Fred", "the Orb of Detection"])
             .collect();
-        for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
+        for object_type in (MAXOCLASSES as i16..NUM_OBJECTS).map(ObjectTypeId) {
             // SAFETY: the game is set up for object creation.
-            let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 0, 0) });
+            let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(object_type.0.into(), 0, 0) });
             rng_trace::start(&mut game.rng);
             let object = game.make_object(object_type, false, false);
             assert_same_draws(&draws, &rng_trace::take(&mut game.rng), "mksobj");
@@ -105,7 +108,8 @@ fn restricted_names_match_c() {
                     assert_eq!(
                         c_restricted,
                         game.restrict_name(object, name.as_bytes()),
-                        "{role}: restrict_name(type {object_type} x{quan}, {name:?})"
+                        "{role}: restrict_name(type {} x{quan}, {name:?})",
+                        object_type.0
                     );
                 }
             }
@@ -125,15 +129,15 @@ fn existence_and_discoveries_match_c() {
             "seed {seed}: init"
         );
         // Make every artifact that can be made from an ordinary object.
-        let types: Vec<i16> = game.artifacts.list[1..]
+        let types: Vec<ObjectTypeId> = game.artifacts.list[1..]
             .iter()
-            .take_while(|a| a.object_type != 0)
+            .take_while(|a| a.object_type != ObjectTypeId(0))
             .map(|a| a.object_type)
             .collect();
         for object_type in types {
             // SAFETY: the game is set up for object creation.
             let (c_obj, draws) = oracle.call(|| unsafe {
-                let o = c::mksobj(object_type.into(), 0, 0);
+                let o = c::mksobj(object_type.0.into(), 0, 0);
                 c::mk_artifact(o, -128, 99, 1)
             });
             rng_trace::start(&mut game.rng);
@@ -157,7 +161,7 @@ fn existence_and_discoveries_match_c() {
             game.find_artifact(object);
         }
         // SAFETY: the game is set up for object creation.
-        let luck = unsafe { c::mksobj(LUCKSTONE.into(), 0, 0) };
+        let luck = unsafe { c::mksobj(LUCKSTONE.0.into(), 0, 0) };
         let rust_luck = game.make_object(LUCKSTONE, false, false);
         // SAFETY: luck is live.
         assert!(unsafe { c::confers_luck(luck) } != 0 && game.confers_luck(rust_luck));

@@ -78,7 +78,7 @@ impl Game {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
             && (P_SHORT_SWORD.0..=P_SABER.0)
-                .contains(&self.object_types.types[o.kind as usize].subtype)
+                .contains(&self.object_types.types[o.kind.index()].subtype)
     }
 
     /// "sword", "axe" or "weapon".
@@ -238,7 +238,7 @@ impl Game {
     /// C macro: obj.h:pair_of()
     pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let subtype = self.object_types.types[o.kind as usize].subtype;
+        let subtype = self.object_types.types[o.kind.index()].subtype;
         o.kind == LENSES
             || (o.class == ARMOR_CLASS && (subtype == ARM_GLOVES || subtype == ARM_BOOTS))
     }
@@ -771,7 +771,7 @@ impl Game {
             Some(o) => {
                 let item = self.objects.get(o);
                 if item.class == WEAPON_CLASS {
-                    let skill = self.object_types.types[item.kind as usize].subtype;
+                    let skill = self.object_types.types[item.kind.index()].subtype;
                     self.is_launcher(o)
                         || self.is_ammo(o)
                         || self.is_missile(o)

@@ -24,6 +24,7 @@ use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: MAXULEV
@@ -382,7 +383,7 @@ impl Game {
     /// The hero takes `trap`, made of up to `count` objects of type `kind`.
     /// C: trap.c:disarm_landmine()
     /// C: trap.c:disarm_shooting_trap()
-    fn disarm_into_objects(&mut self, trap: usize, kind: i16) -> Attempt {
+    fn disarm_into_objects(&mut self, trap: usize, kind: ObjectTypeId) -> Attempt {
         let attempt = self.try_to_disarm(trap, false);
         if attempt != Attempt::Succeeded {
             return attempt;
@@ -436,7 +437,7 @@ impl Game {
             return ObjectSuitability::Exclude;
         };
         let o = self.objects.get(object);
-        let oil_known = self.object_types.types[POT_OIL as usize].name_known;
+        let oil_known = self.object_types.types[POT_OIL.index()].name_known;
         if o.kind == CAN_OF_GREASE || (o.kind == POT_OIL && o.description_known && oil_known) {
             ObjectSuitability::Suggest
         } else if o.class == POTION_CLASS {

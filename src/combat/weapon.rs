@@ -18,6 +18,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::plural_suffix;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The skills' names, but for bare-handed combat.
@@ -333,7 +334,7 @@ impl Game {
     pub(crate) fn weapon_description(&self, object: ObjectId) -> String {
         // C `skill_names_indices[]`, as far as weapons go, and
         // `odd_skill_names[]` (the Errs).
-        const SKILL_NAMES: [Result<i16, &str>; 28] = [
+        const SKILL_NAMES: [Result<ObjectTypeId, &str>; 28] = [
             Err("no skill"),
             Ok(DAGGER),
             Ok(KNIFE),
@@ -364,8 +365,8 @@ impl Game {
             Ok(UNICORN_HORN),
         ];
         let o = self.objects.get(object);
-        let object_name = |object_type: i16| {
-            self.object_types.types[object_type as usize]
+        let object_name = |object_type: ObjectTypeId| {
+            self.object_types.types[object_type.index()]
                 .name
                 .unwrap_or_default()
         };
@@ -410,7 +411,7 @@ impl Game {
     pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-            && self.object_types.types[o.kind as usize].big
+            && self.object_types.types[o.kind.index()].big
     }
 
     /// C macro: obj.h:is_ammo()
@@ -439,7 +440,7 @@ impl Game {
     }
 
     pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
-        self.object_types.types[self.objects.get(object).kind as usize].subtype
+        self.object_types.types[self.objects.get(object).kind.index()].subtype
     }
 
     /// C: weapon.c:unrestrict_weapon_skill()

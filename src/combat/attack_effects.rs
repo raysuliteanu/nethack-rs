@@ -2979,6 +2979,6 @@ impl Game {
         const WHACK: u8 = 4;
         let o = self.objects.get(object);
         self.is_weapon_or_tool(object)
-            && self.object_types.types[o.kind as usize].direction & WHACK != 0
+            && self.object_types.types[o.kind.index()].direction & WHACK != 0
     }
 }

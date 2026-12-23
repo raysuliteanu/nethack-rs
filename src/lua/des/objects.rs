@@ -19,13 +19,14 @@ use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::{CORPSE, LOW_PM, NUMMONS, STATUE};
 use std::ffi::{CStr, c_int};
 
 /// An object a level script asks for.
 /// C: object
 struct ScriptObject {
-    id: i16,
+    id: ObjectTypeId,
     class: i32,
     coord: ScriptCoord,
     /// C: spe
@@ -107,7 +108,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
         unsafe {
             let argument_count = ffi::lua_gettop(state);
             let mut o = ScriptObject {
-                id: 0,
+                id: ObjectTypeId(0),
                 class: 0,
                 coord: ScriptCoord::Random(0),
                 special: -127,
@@ -207,9 +208,9 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             o.coord = ScriptCoord::from_script(object_x, object_y);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
-                o.class = i32::from(game.object_types.types[o.id as usize].class);
+                o.class = i32::from(game.object_types.types[o.id.index()].class);
             } else if o.class > -1 && o.id == STRANGE_OBJECT {
-                o.id = -1;
+                o.id = ObjectTypeId(-1);
             }
 
             if matches!(o.id, STATUE | EGG | CORPSE | TIN | FIGURINE) {
@@ -269,7 +270,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                 }
             }
 
-            let merges = |game: &Game, id: i16| game.object_types.types[id as usize].merge;
+            let merges = |game: &Game, id: ObjectTypeId| game.object_types.types[id.index()].merge;
             let mut quantity_left = if o.id > STRANGE_OBJECT { o.quantity } else { 0 };
             if !game.filling_containers.is_empty() {
                 o.containment |= SP_OBJ_CONTENT;
@@ -327,7 +328,7 @@ fn create_object(
     let c = if o.class >= 0 { o.class } else { 0 };
     let mut object = if c == 0 {
         game.make_random_object_at(RANDOM_CLASS, x, y, !named)
-    } else if o.id != -1 {
+    } else if o.id != ObjectTypeId(-1) {
         game.make_object_at(o.id, x, y, true, !named)
     } else {
         // Level scripts use the default object class symbols.
@@ -407,7 +408,7 @@ fn create_object(
     }
     item.greased = o.greased;
     let object_type = item.kind;
-    if o.quantity > 0 && game.object_types.types[object_type as usize].merge {
+    if o.quantity > 0 && game.object_types.types[object_type.index()].merge {
         game.objects.get_mut(object).quantity = o.quantity;
         game.objects.get_mut(object).weight = game.weight(object) as u32;
     }

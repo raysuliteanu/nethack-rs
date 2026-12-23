@@ -99,7 +99,7 @@ impl Game {
         }
         self.objects.get_mut(object).in_use = true;
         let object_type = self.objects.get(object).kind;
-        let occupant = match self.object_types.description(object_type as usize) {
+        let occupant = match self.object_types.description(object_type.index()) {
             Some("milky") => Some(PM_GHOST),
             Some("smoky") => Some(PM_DJINNI),
             _ => None,
@@ -142,7 +142,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let object_type = o.kind;
-        if o.description_known && !self.object_types.types[object_type as usize].name_known {
+        if o.description_known && !self.object_types.types[object_type.index()].name_known {
             if feedback.unidentified == 0 {
                 self.make_known(object_type);
                 self.more_experienced(0, 10);
@@ -375,7 +375,7 @@ impl Game {
                     }
                 }
             }
-            object_type => panic!("What a funny potion! ({object_type})"),
+            object_type => panic!("What a funny potion! ({})", object_type.0),
         }
         false
     }

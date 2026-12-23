@@ -110,7 +110,11 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types.discoveries[..],
+            game.object_types
+                .discoveries
+                .iter()
+                .map(|kind| kind.0)
+                .collect::<Vec<_>>()[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);

@@ -24,6 +24,7 @@
 use crate::game::Game;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: hcolors[]
@@ -347,7 +348,7 @@ impl Game {
             return;
         }
         let hallucinating = self.hallucination();
-        let (message, appearance) = match self.hero.appearance as i16 {
+        let (message, appearance) = match ObjectTypeId(self.hero.appearance as i16) {
             // Revert from hallucinatory to "normal" mimicking.
             ORANGE if !hallucinating => ("You now prefer mimicking yourself.", GOLD_PIECE),
             GOLD_PIECE if hallucinating => ("Your rind escaped intact.", ORANGE),
@@ -355,7 +356,7 @@ impl Game {
         };
         // Replace end-of-mimicking message, and update current image.
         self.loop_state.can_move_message = Some(message.to_owned());
-        self.hero.appearance = appearance as u32;
+        self.hero.appearance = appearance.0 as u32;
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);
     }

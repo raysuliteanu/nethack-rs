@@ -25,6 +25,7 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
@@ -89,7 +90,7 @@ impl Game {
         x: i16,
         y: i16,
         count: i32,
-        mut kind: impl FnMut(&mut Game) -> i16,
+        mut kind: impl FnMut(&mut Game) -> ObjectTypeId,
     ) -> Option<ObjectId> {
         let mut last = None;
         for _ in 0..count {
@@ -120,7 +121,7 @@ impl Game {
                 // Make dragon scales. This assumes that the order of the
                 // dragons is the same as the order of the scales.
                 if self.rng.below(if m.revived { 20 } else { 3 }) == 0 {
-                    let scales = GRAY_DRAGON_SCALES + (species - PM_GRAY_DRAGON);
+                    let scales = ObjectTypeId(GRAY_DRAGON_SCALES.0 + (species - PM_GRAY_DRAGON));
                     let made = self.make_object_at(scales, x, y, false, false);
                     let o = self.objects.get_mut(made);
                     o.special = 0;
@@ -172,8 +173,12 @@ impl Game {
             PM_GLASS_GOLEM => {
                 let count = self.rng.dice(2, 4);
                 object = self.make_remains(x, y, count, |g| {
-                    FIRST_GLASS_GEM
-                        + g.rng.below(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1)) as i16
+                    ObjectTypeId(
+                        FIRST_GLASS_GEM.0
+                            + g.rng
+                                .below(i32::from(LAST_GLASS_GEM.0 - FIRST_GLASS_GEM.0 + 1))
+                                as i16,
+                    )
                 });
                 self.remove_monster_given_name(monster);
             }
@@ -248,7 +253,8 @@ impl Game {
             PM_GRAY_OOZE | PM_BROWN_PUDDING | PM_GREEN_SLIME | PM_BLACK_PUDDING => {
                 // Expired puddings will congeal into a large blob, merging
                 // with any like it nearby.
-                let kind = GLOB_OF_BLACK_PUDDING - (PM_BLACK_PUDDING - species);
+                let kind = ObjectTypeId(GLOB_OF_BLACK_PUDDING.0 - (PM_BLACK_PUDDING - species));
+
                 let glob = self.make_object_at(kind, x, y, true, false);
                 let glob = self.merge_globs_nearby(glob);
                 self.remove_monster_given_name(monster);
@@ -1103,7 +1109,7 @@ impl Game {
             let object = self.make_random_object(crate::object::creation::RANDOM_CLASS, true);
             let o = self.objects.get(object);
             let (class, kind, artifact, weight) = (o.class, o.kind, o.artifact, o.weight);
-            let big = self.object_types.types[kind as usize].big;
+            let big = self.object_types.types[kind.index()].big;
             // Don't create large objects from small monsters.
             if class == FOOD_CLASS && !t.flags2.intersects(M2_COLLECT) && artifact == 0 {
                 self.destroy_object(object);

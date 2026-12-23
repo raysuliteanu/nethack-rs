@@ -30,6 +30,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// From this distance ranged attacks will be made.
@@ -54,7 +55,7 @@ pub(crate) struct Volley {
     pub(crate) index: i32,
     /// What they are, if the hero sees who sent them.
     /// C: o
-    pub(crate) kind: Option<i16>,
+    pub(crate) kind: Option<ObjectTypeId>,
     /// They were shot, not thrown.
     /// C: s
     pub(crate) shot: bool,
@@ -196,7 +197,7 @@ impl Game {
     pub(super) fn missile_breaks(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
-        let t = &self.object_types.types[kind as usize];
+        let t = &self.object_types.types[kind.index()];
         let (magic, tough) = (t.magic, t.tough);
         // Only ammo (excluding magic stones) or missiles will break.
         if !(self.is_ammo(object) || self.is_missile(object)) || kind == BOOMERANG || magic {
@@ -406,7 +407,7 @@ impl Game {
         &self,
         species: i16,
         object: ObjectId,
-        launcher: Option<i16>,
+        launcher: Option<ObjectTypeId>,
     ) -> i32 {
         let skill = self.object_skill(object);
         let samurai = self.objects.get(object).kind == YA && launcher == Some(YUMI);

@@ -23,6 +23,7 @@ use crate::object::names::grammar::possessive;
 use crate::tables::ArtifactNumber;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: nasties[]
@@ -88,11 +89,11 @@ pub(crate) fn shapeshifter_of(species: i16) -> i16 {
 /// The dragon whose scales or mail armor of type `kind` is, if any.
 /// C macro: obj.h:Dragon_scales_to_pm()
 /// C macro: obj.h:Dragon_mail_to_pm()
-pub(super) fn dragon_of_armor(kind: i16) -> Option<i16> {
+pub(super) fn dragon_of_armor(kind: ObjectTypeId) -> Option<i16> {
     if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&kind) {
-        Some(PM_GRAY_DRAGON + kind - GRAY_DRAGON_SCALES)
+        Some(PM_GRAY_DRAGON + kind.0 - GRAY_DRAGON_SCALES.0)
     } else if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&kind) {
-        Some(PM_GRAY_DRAGON + kind - GRAY_DRAGON_SCALE_MAIL)
+        Some(PM_GRAY_DRAGON + kind.0 - GRAY_DRAGON_SCALE_MAIL.0)
     } else {
         None
     }

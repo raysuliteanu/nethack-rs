@@ -32,6 +32,7 @@ use crate::interface::window_helpers::{
 use crate::object::names::grammar::{an, verb_tense};
 use crate::tables::ArtifactNumber;
 use crate::tables::DEFSYMS;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The inventory letter of gold.
@@ -203,7 +204,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        let object_class = &self.object_types.types[object_type as usize];
+        let object_class = &self.object_types.types[object_type.index()];
         let discovered = object_class.name_known;
         let seen = o.description_known;
 
@@ -322,14 +323,9 @@ impl Game {
         };
         item.discovery = if !seen {
             1
-        } else if discovered
-            || self
-                .object_types
-                .description(object_type as usize)
-                .is_none()
-        {
+        } else if discovered || self.object_types.description(object_type.index()).is_none() {
             4
-        } else if self.object_types.called_names[object_type as usize].is_some() {
+        } else if self.object_types.called_names[object_type.index()].is_some() {
             3
         } else {
             2
@@ -412,7 +408,7 @@ impl Game {
         if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
             return d;
         }
-        if self.object_types.types[o1.kind as usize].uses_known && o1.class != FOOD_CLASS {
+        if self.object_types.types[o1.kind.index()].uses_known && o1.class != FOOD_CLASS {
             let special =
                 |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
             return special(o2) - special(o1);
@@ -2859,7 +2855,7 @@ impl Game {
 
     /// Whether an object of type `object_type` lies at (`x`, `y`).
     /// C: invent.c:sobj_at()
-    pub(crate) fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
+    pub(crate) fn object_kind_at(&self, object_type: ObjectTypeId, x: i16, y: i16) -> bool {
         self.first_object_of_kind_at(object_type, x, y).is_some()
     }
 
@@ -2960,7 +2956,7 @@ impl Game {
             && o.class == SCROLL_CLASS
             && object_type != SCR_BLANK_PAPER
             && !self.blind()
-            && !self.object_types.types[object_type as usize].name_known
+            && !self.object_types.types[object_type.index()].name_known
         {
             // Archeologists can read a scroll's label.
             self.observe_object(object);
@@ -2973,7 +2969,7 @@ impl Game {
 
     /// The first object of type `object_type` in the hero's inventory.
     /// C: invent.c:carrying()
-    pub(crate) fn carrying(&self, object_type: i16) -> Option<ObjectId> {
+    pub(crate) fn carrying(&self, object_type: ObjectTypeId) -> Option<ObjectId> {
         let mut object = self.inventory;
         while let Some(o) = object {
             if self.objects.get(o).kind == object_type {
@@ -2994,7 +2990,7 @@ impl Game {
     /// C: invent.c:sobj_at()
     pub(crate) fn first_object_of_kind_at(
         &self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         x: i16,
         y: i16,
     ) -> Option<ObjectId> {

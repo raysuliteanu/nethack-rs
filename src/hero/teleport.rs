@@ -290,7 +290,7 @@ impl Game {
         if known && !know {
             self.spellbook[at].id = NO_SPELL;
         } else if !known && know {
-            let level = self.object_types.types[SPE_TELEPORT_AWAY as usize].spell_level();
+            let level = self.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
             let spell = &mut self.spellbook[at];
             spell.id = SPE_TELEPORT_AWAY;
             spell.level = level as _;
@@ -403,7 +403,7 @@ impl Game {
                 return Some(ECMD_OK);
             }
         }
-        let spell_level = self.object_types.types[SPE_TELEPORT_AWAY as usize].spell_level();
+        let spell_level = self.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
         let energy = 5 * i32::from(spell_level);
         let trouble = if self.hero.nutrition <= 10 {
             Some("are too weak from hunger")

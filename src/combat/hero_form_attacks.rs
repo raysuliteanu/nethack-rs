@@ -431,7 +431,7 @@ impl Game {
             let kind = worn
                 .filter(|_| sears)
                 .map_or(STRANGE_OBJECT, |r| g.objects.get(r).kind);
-            let silver = g.object_types.types[kind as usize].material == SILVER && known;
+            let silver = g.object_types.types[kind.index()].material == SILVER && known;
             (kind, known, silver)
         };
         let (left_kind, left_known, left_silver) = ring(self, self.worn.left_ring, left);
@@ -1158,7 +1158,7 @@ impl Game {
         let whose = possessive(&self.monster_name(monster));
         let why = if greased { "greased" } else { "slippery" };
         // Avoid "slippery slippery cloak" for undiscovered oilskin cloak.
-        let what = if greased || self.object_types.types[kind as usize].name_known {
+        let what = if greased || self.object_types.types[kind.index()].name_known {
             self.object_name(object)
         } else {
             self.armor_simple_name(object)

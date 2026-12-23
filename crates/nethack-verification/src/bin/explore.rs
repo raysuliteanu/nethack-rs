@@ -6,6 +6,7 @@ use std::rc::Rc;
 use nethack_rs::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use nethack_rs::game::Game;
 use nethack_rs::interface::window::HeadlessWindowPort;
+use nethack_rs::tables::ObjectTypeId;
 use nethack_rs::tables::ids::{
     AMULET_CLASS, ARMOR_CLASS, BELL_OF_OPENING, CANDELABRUM_OF_INVOCATION, COIN_CLASS, FOOD_CLASS,
     POTION_CLASS, RIN_TELEPORT_CONTROL, RIN_TELEPORTATION, RING_CLASS, SCROLL_CLASS, SPBOOK_CLASS,
@@ -764,14 +765,14 @@ impl Player {
     /// level and has what it needs.
     fn perform_ritual(&mut self, game: &Game) -> Option<Vec<u8>> {
         let spot = game.level.invocation_position?;
-        let find = |kind: i16| {
+        let find = |kind: ObjectTypeId| {
             game.objects
                 .object_chain(game.inventory)
                 .into_iter()
                 .map(|o| game.objects.get(o))
                 .find(|o| o.kind == kind)
         };
-        let letter = |kind: i16| find(kind).map(|o| o.inventory_letter as u8);
+        let letter = |kind: ObjectTypeId| find(kind).map(|o| o.inventory_letter as u8);
         let candelabrum = find(CANDELABRUM_OF_INVOCATION)?;
         let (bell, book) = (find(BELL_OF_OPENING)?, letter(SPE_BOOK_OF_THE_DEAD)?);
         let hero = game.hero.position;

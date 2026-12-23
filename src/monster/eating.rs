@@ -110,7 +110,7 @@ impl Game {
         // Non-pet: heal up to the object's weight in hp.
         if !is_pet && m.hit_points < m.max_hit_points {
             let kind = self.objects.get(object).kind;
-            let amount = self.object_types.types[kind as usize].weight as i32;
+            let amount = self.object_types.types[kind.index()].weight as i32;
             self.heal_monster(monster, amount, 0);
         }
         if self.objects.get(object).contents.is_some() {
@@ -404,7 +404,7 @@ impl Game {
                     self.report_monster_eats(monster, object);
                     // Give this one even if !verbose.
                     if class == SCROLL_CLASS
-                        && self.object_types.description(kind as usize) == Some("YUM YUM")
+                        && self.object_types.description(kind.index()) == Some("YUM YUM")
                     {
                         let mark = if self.objects.get(object).blessed {
                             '!'

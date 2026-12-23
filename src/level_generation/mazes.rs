@@ -15,6 +15,7 @@
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::{
     BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
     K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
@@ -509,7 +510,7 @@ impl Game {
     /// Makes an object of the gang's loot, for orcs below to carry.
     /// C: mkmaze.c:migr_booty_item()
     /// C: do_name.c:new_oname()
-    fn migrate_booty_item(&mut self, object_type: i16, gang: &[u8]) {
+    fn migrate_booty_item(&mut self, object_type: ObjectTypeId, gang: &[u8]) {
         let object = self.make_object_migrating_to_species(object_type, M2_ORC, true, false);
         // As C's `new_oname()`, then the name copied in.
         self.objects
@@ -517,7 +518,7 @@ impl Game {
             .extensions
             .get_or_insert_with(Default::default)
             .name = Some(String::from_utf8_lossy(gang).into_owned());
-        if self.object_types.types[object_type as usize].class == FOOD_CLASS {
+        if self.object_types.types[object_type.index()].class == FOOD_CLASS {
             if object_type == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.below(ORCFRUIT.len() as i32) as usize];
                 let fruit_id = self.add_fruit(fruit);
@@ -550,22 +551,24 @@ impl Game {
         for _ in 0..count {
             self.migrate_booty_item(SKELETON_KEY, &gang);
         }
-        let object_type = self.rng.range(
-            i32::from(GAUNTLETS_OF_DEXTERITY - LEATHER_GLOVES) + 1,
-            i32::from(LEATHER_GLOVES),
-        ) as i16;
+        let object_type = ObjectTypeId(self.rng.range(
+            i32::from(GAUNTLETS_OF_DEXTERITY.0 - LEATHER_GLOVES.0) + 1,
+            i32::from(LEATHER_GLOVES.0),
+        ) as i16);
+
         self.migrate_booty_item(object_type, &gang);
         let count = self.rng.roll(10);
         for _ in 0..count {
             // Food, but no lembas, nothing that is never made at random
             // apart from K- and C-rations, and nothing whose corpsenm the
             // delivery needs.
-            let object_type = self
-                .rng
-                .range(i32::from(TIN - TRIPE_RATION) + 1, i32::from(TRIPE_RATION))
-                as i16;
+            let object_type = ObjectTypeId(self.rng.range(
+                i32::from(TIN.0 - TRIPE_RATION.0) + 1,
+                i32::from(TRIPE_RATION.0),
+            ) as i16);
+
             if object_type != LEMBAS_WAFER
-                && (self.object_types.types[object_type as usize].probability != 0
+                && (self.object_types.types[object_type.index()].probability != 0
                     || object_type == C_RATION
                     || object_type == K_RATION)
                 && object_type != CORPSE

@@ -315,7 +315,7 @@ impl Game {
                 let o = self.objects.get(boots);
                 property.extrinsic & W_ARMF != 0
                     && o.description_known
-                    && self.object_types.types[o.kind as usize].name_known
+                    && self.object_types.types[o.kind.index()].name_known
             });
             if property.intrinsic & TIMEOUT != 0 {
                 "a potion or spell".to_owned()

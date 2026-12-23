@@ -19,6 +19,7 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// Invoked powers that are not properties of the hero.
@@ -49,7 +50,7 @@ fn invoke_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     };
     let o = game.objects.get(object);
     if o.artifact != 0
-        || game.object_types.types[o.kind as usize].unique
+        || game.object_types.types[o.kind.index()].unique
         // A fake Amulet, synonymous with the real one.
         || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known)
         // Crystal balls are invoked, not applied, as far as players know.
@@ -508,7 +509,7 @@ impl Game {
 
     /// Casts `spell`, as an expert does.
     /// C: artifact.c:invoke_storm_spell()
-    fn invoke_storm(&mut self, spell: i16) {
+    fn invoke_storm(&mut self, spell: ObjectTypeId) {
         let skill = self.spell_skill_type(spell).index();
         let expertise = self.hero.weapon_skills[skill].skill;
         self.hero.weapon_skills[skill].skill = P_EXPERT.into();

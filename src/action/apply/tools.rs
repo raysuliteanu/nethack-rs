@@ -97,7 +97,7 @@ impl Game {
             ];
             const MAX_SPELL_STUDY: i32 = 3;
             let fade = FADENESS[studied.min(MAX_SPELL_STUDY) as usize];
-            let magical = if self.object_types.types[object_type as usize].magic {
+            let magical = if self.object_types.types[object_type.index()].magic {
                 " magical"
             } else {
                 ""
@@ -278,7 +278,7 @@ impl Game {
             } else {
                 "Nothing happens."
             });
-            if description_known && self.object_types.types[object_type as usize].name_known {
+            if description_known && self.object_types.types[object_type.index()].name_known {
                 self.objects.get_mut(bag).contents_known = true;
                 self.update_inventory();
             }
@@ -350,7 +350,7 @@ impl Game {
         let (object, what) = if self.rng.below(13) == 0 {
             let object = self.make_random_object(POTION_CLASS, false);
             let object_type = self.objects.get(object).kind;
-            if self.object_types.types[object_type as usize].magic {
+            if self.object_types.types[object_type.index()].magic {
                 let object_type = loop {
                     let object_type = self.random_type_in_range(POT_BOOZE, POT_WATER);
                     if object_type != POT_SICKNESS {
@@ -509,7 +509,7 @@ impl Game {
         let (blessed, cursed) = (t.blessed, t.cursed);
         let known = touchstone
             && t.description_known
-            && self.object_types.types[TOUCHSTONE as usize].name_known;
+            && self.object_types.types[TOUCHSTONE.index()].name_known;
         let stones = format!("stone{}", plural_suffix(t.quantity));
         let ok = if known {
             touchstone_ok
@@ -555,7 +555,7 @@ impl Game {
             self.print_message("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         let color = OBJ_COLORS[object_class.color as usize];
         let gemmy = class == GEM_CLASS
             || (class == RING_CLASS && matches!(object_class.material, GEMSTONE | MINERAL));

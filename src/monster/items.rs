@@ -32,6 +32,7 @@ use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// How a migrating monster arrives, as `migrate_to_level()` takes it and
@@ -142,7 +143,7 @@ impl Game {
     /// C: o_init.c:objdescr_is()
     pub(crate) fn looks_like(&self, object: ObjectId, description: &str) -> bool {
         self.object_types
-            .description(self.objects.get(object).kind as usize)
+            .description(self.objects.get(object).kind.index())
             == Some(description)
     }
 
@@ -682,7 +683,7 @@ impl Game {
             } else {
                 POT_FULL_HEALING
             };
-            let order: &[(Defense, i16)] = if pestilence {
+            let order: &[(Defense, ObjectTypeId)] = if pestilence {
                 &[
                     (Defense::FullHealing, POT_SICKNESS),
                     (Defense::CreateMonsterWand, WAN_CREATE_MONSTER),
@@ -1079,7 +1080,7 @@ impl Game {
         monster: MonsterId,
         seen: bool,
         object_seen: bool,
-        how: Option<i16>,
+        how: Option<ObjectTypeId>,
     ) {
         if self.teleport_restricted(monster) {
             // Mysterious force...
@@ -1457,7 +1458,7 @@ impl Game {
         let helmet = self.which_armor(monster, W_ARMH);
         let hero = self.hero.position;
         let adjacent = distance_squared(m.x, m.y, from_x, from_y) <= 2;
-        let mut found: Option<(i16, Offense, ObjectId)> = None;
+        let mut found: Option<(ObjectTypeId, Offense, ObjectId)> = None;
         'items: for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             let (kind, charged) = (o.kind, o.special > 0);
@@ -2390,7 +2391,7 @@ impl Game {
                         WAN_POLYMORPH => t.difficulty < 6,
                         WAN_STRIKING | WAN_UNDEAD_TURNING | WAN_TELEPORTATION
                         | WAN_CREATE_MONSTER => true,
-                        _ => i32::from(self.object_types.types[kind as usize].direction) == RAY,
+                        _ => i32::from(self.object_types.types[kind.index()].direction) == RAY,
                     }
             }
             POTION_CLASS => {
@@ -2453,7 +2454,7 @@ impl Game {
     pub(crate) fn monster_reflection(
         &self,
         monster: MonsterId,
-    ) -> Option<(&'static str, Option<i16>)> {
+    ) -> Option<(&'static str, Option<ObjectTypeId>)> {
         let worn_kind = |mask| {
             self.which_armor(monster, mask)
                 .map(|a| self.objects.get(a).kind)
@@ -2540,7 +2541,7 @@ impl Game {
                 o.kind == TIN_OPENER
                     || (o.class == WEAPON_CLASS
                         && matches!(
-                            SkillKind(self.object_types.types[o.kind as usize].subtype),
+                            SkillKind(self.object_types.types[o.kind.index()].subtype),
                             P_DAGGER | P_KNIFE
                         ))
             })
@@ -2714,11 +2715,14 @@ impl Game {
 
     /// A random defensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_defensive_item()
-    pub(super) fn random_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_defensive_item(
+        &mut self,
+        monster: crate::game::MonsterId,
+    ) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
-            return 0;
+            return ObjectTypeId(0);
         }
         let mut tries = 0;
         loop {
@@ -2763,22 +2767,22 @@ impl Game {
                     }
                     let m = self.monster(monster);
                     if monster_type.is_floater() || m.is_shopkeeper || m.is_guard || m.is_priest {
-                        return 0;
+                        return ObjectTypeId(0);
                     }
                     return WAN_DIGGING;
                 }
-                _ => return 0,
+                _ => return ObjectTypeId(0),
             }
         }
     }
 
     /// A random miscellaneous item for monster `monster`, or 0.
     /// C: muse.c:rnd_misc_item()
-    pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
-            return 0;
+            return ObjectTypeId(0);
         }
         if difficulty < 6 && self.rng.below(30) == 0 {
             return if self.rng.below(6) != 0 {
@@ -2800,7 +2804,7 @@ impl Game {
         match self.rng.below(3) {
             0 => {
                 if is_guard {
-                    return 0;
+                    return ObjectTypeId(0);
                 }
                 if self.rng.below(6) != 0 {
                     POT_SPEED
@@ -2810,7 +2814,7 @@ impl Game {
             }
             1 => {
                 if peaceful && !see_invisible {
-                    return 0;
+                    return ObjectTypeId(0);
                 }
                 if self.rng.below(6) != 0 {
                     POT_INVISIBILITY
@@ -2819,17 +2823,20 @@ impl Game {
                 }
             }
             2 => POT_GAIN_LEVEL,
-            _ => 0,
+            _ => ObjectTypeId(0),
         }
     }
 
     /// A random offensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_offensive_item()
-    pub(super) fn random_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_offensive_item(
+        &mut self,
+        monster: crate::game::MonsterId,
+    ) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
-            return 0;
+            return ObjectTypeId(0);
         }
         if difficulty > 7 && self.rng.below(35) == 0 {
             return WAN_DEATH;
@@ -2862,7 +2869,7 @@ impl Game {
             10 => WAN_FIRE,
             11 => WAN_COLD,
             12 => WAN_LIGHTNING,
-            _ => 0,
+            _ => ObjectTypeId(0),
         }
     }
 

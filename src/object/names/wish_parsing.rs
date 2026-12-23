@@ -23,6 +23,7 @@ use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{
     compare_ignore_case, compare_ignore_case_n, digit, find_substring_ignore_case, fuzzy_match,
 };
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// Whether `u_str`, from the player, names `o_str`, from `objects[]`:
@@ -142,7 +143,7 @@ const WRP: [(&[u8], i8); 13] = [
 
 /// Wishable subranges of objects.
 /// C: o_ranges[]
-const O_RANGES: [(&[u8], i8, i16, i16); 19] = [
+const O_RANGES: [(&[u8], i8, ObjectTypeId, ObjectTypeId); 19] = [
     (b"bag", TOOL_CLASS, SACK, BAG_OF_TRICKS),
     (b"lamp", TOOL_CLASS, OIL_LAMP, MAGIC_LAMP),
     (b"candle", TOOL_CLASS, TALLOW_CANDLE, WAX_CANDLE),
@@ -186,7 +187,7 @@ const O_RANGES: [(&[u8], i8, i16, i16); 19] = [
 
 /// Alternate spellings.
 /// C: spellings[]
-const SPELLINGS: [(&[u8], i16); 46] = [
+const SPELLINGS: [(&[u8], ObjectTypeId); 46] = [
     (b"pickax", PICK_AXE),
     (b"whip", BULLWHIP),
     (b"saber", SILVER_SABER),
@@ -291,7 +292,7 @@ struct ObjectNameParse {
     /// C: spesgn
     enchantment_sign: i32,
     /// C: typ
-    kind: i16,
+    kind: ObjectTypeId,
     very: i32,
     /// C: rechrg
     recharged: i32,
@@ -415,7 +416,7 @@ impl Game {
         name: &[u8],
         class: i8,
         extra_probability: i32,
-    ) -> i16 {
+    ) -> ObjectTypeId {
         if name.is_empty() {
             return STRANGE_OBJECT;
         }
@@ -440,10 +441,10 @@ impl Game {
                 continue;
             };
             let description = self.object_types.description(i as usize);
-            let i16_ = i as i16;
+            let kind = ObjectTypeId(i as i16);
             if wish_match(name, type_name.as_bytes(), true)
-                || (i16_ != BELL_OF_OPENING
-                    && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&i16_)
+                || (kind != BELL_OF_OPENING
+                    && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&kind)
                     && partial(type_name))
                 || description.is_some_and(|d| wish_match(name, d.as_bytes(), false))
                 || description.is_some_and(partial)
@@ -451,7 +452,7 @@ impl Game {
                     .as_ref()
                     .is_some_and(|called| wish_match(name, called.as_bytes(), false))
             {
-                valid_objects.push(i16_);
+                valid_objects.push(kind);
                 max_probability +=
                     i32::from(self.object_types.types[i as usize].probability) + extra_probability;
             }
@@ -460,7 +461,7 @@ impl Game {
             let mut prob = self.rng.below(max_probability);
             let mut i = 0;
             while i < valid_objects.len() - 1 {
-                prob -= i32::from(self.object_types.types[valid_objects[i] as usize].probability)
+                prob -= i32::from(self.object_types.types[valid_objects[i].index()].probability)
                     + extra_probability;
                 if prob < 0 {
                     break;
@@ -490,7 +491,7 @@ impl Game {
             count: 0,
             enchantment: 0,
             enchantment_sign: 0,
-            kind: 0,
+            kind: ObjectTypeId(0),
             very: 0,
             recharged: 0,
             blessed: false,
@@ -575,7 +576,7 @@ impl Game {
                             return Ok(Wish::Denied); // C has no object either.
                         }
                     }
-                    if d.class == 0 && d.kind == 0 {
+                    if d.class == 0 && d.kind == ObjectTypeId(0) {
                         let base = d.s(d.cursor);
                         let skill = if starts_with_ignore_case(base, b"polearm") {
                             Some(P_POLEARMS)
@@ -828,7 +829,7 @@ impl Game {
         }
         let yendor = self
             .object_types
-            .description(AMULET_OF_YENDOR as usize)
+            .description(AMULET_OF_YENDOR.index())
             .expect("the Amulet has a description");
         d.scan = d.find_ignore_case(d.cursor, yendor.as_bytes());
         if let Some(p) = d.scan
@@ -1036,7 +1037,7 @@ impl Game {
         if compare_ignore_case(d.s(d.cursor), b"scales") == 0
             && (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&d.species)
         {
-            d.kind = GRAY_DRAGON_SCALES + d.species - PM_GRAY_DRAGON;
+            d.kind = ObjectTypeId(GRAY_DRAGON_SCALES.0 + d.species - PM_GRAY_DRAGON);
             d.species = NON_PM;
             return Ok(Next::Typfnd);
         }
@@ -1248,15 +1249,17 @@ impl Game {
             }
             if compare_ignore_case(d.s(s), b"glass") == 0 {
                 // A random color, of 9.
-                d.kind = FIRST_GLASS_GEM
-                    + self
-                        .rng
-                        .below(i32::from(LAST_GLASS_GEM - FIRST_GLASS_GEM + 1))
-                        as i16;
-                if self.object_types.types[d.kind as usize].class == GEM_CLASS {
+                d.kind = ObjectTypeId(
+                    FIRST_GLASS_GEM.0
+                        + self
+                            .rng
+                            .below(i32::from(LAST_GLASS_GEM.0 - FIRST_GLASS_GEM.0 + 1))
+                            as i16,
+                );
+                if self.object_types.types[d.kind.index()].class == GEM_CLASS {
                     return Next::Typfnd;
                 }
-                d.kind = 0;
+                d.kind = ObjectTypeId(0);
             } else {
                 let mut text = b"worthless piece of ".to_vec();
                 text.extend_from_slice(d.s(s));
@@ -1280,12 +1283,12 @@ impl Game {
             && let Some(actual_name) = d.actual_name
         {
             let actual = d.s(actual_name);
-            for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM) {
+            for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM.0) {
                 if self.object_types.types[i as usize]
                     .name
                     .is_some_and(|type_name| compare_ignore_case(actual, type_name.as_bytes()) == 0)
                 {
-                    d.kind = i as i16;
+                    d.kind = ObjectTypeId(i as i16);
                     return Ok(Next::Typfnd);
                 }
             }
@@ -1314,7 +1317,7 @@ impl Game {
         if d.kind != STRANGE_OBJECT {
             return Ok(Next::Typfnd);
         }
-        d.kind = 0;
+        d.kind = ObjectTypeId(0);
         if let Some(actual_name) = d.actual_name
             && let Some(&(item, _)) = JAPANESE_ITEMS
                 .iter()
@@ -1413,10 +1416,10 @@ impl Game {
             return Ok(Next::Typfnd);
         }
         // A class but no type: alternate spellings in that class.
-        if d.class != 0 && d.kind == 0 {
+        if d.class != 0 && d.kind == ObjectTypeId(0) {
             let class = d.class;
             if let Some(&(_, object_type)) = SPELLINGS.iter().find(|(spelled, object_type)| {
-                self.object_types.types[*object_type as usize].class == class
+                self.object_types.types[object_type.index()].class == class
                     && wish_match(d.s(d.cursor), spelled, true)
             }) {
                 d.kind = object_type;
@@ -1428,10 +1431,12 @@ impl Game {
 
     /// A random type of weapon that `skill` applies to.
     /// C: objnam.c:rnd_otyp_by_wpnskill()
-    fn random_weapon_of_skill(&mut self, skill: SkillKind) -> i16 {
-        let kinds: Vec<i16> = (self.object_types.bases[WEAPON_CLASS as usize] as i16..NUM_OBJECTS)
-            .take_while(|&k| self.object_types.types[k as usize].class == WEAPON_CLASS)
-            .filter(|&k| self.object_types.types[k as usize].subtype == skill.0)
+    fn random_weapon_of_skill(&mut self, skill: SkillKind) -> ObjectTypeId {
+        let kinds: Vec<ObjectTypeId> = (self.object_types.bases[WEAPON_CLASS as usize] as i16
+            ..NUM_OBJECTS)
+            .map(ObjectTypeId)
+            .take_while(|&k| self.object_types.types[k.index()].class == WEAPON_CLASS)
+            .filter(|&k| self.object_types.types[k.index()].subtype == skill.0)
             .collect();
         if kinds.is_empty() {
             return STRANGE_OBJECT;
@@ -1441,7 +1446,7 @@ impl Game {
 
     /// Makes `object`, of type `kind`, one of `species` as far as a wish can.
     /// C: objnam.c:readobjnam()
-    fn set_wished_species(&mut self, object: ObjectId, kind: i16, species: i16) {
+    fn set_wished_species(&mut self, object: ObjectId, kind: ObjectTypeId, species: i16) {
         let mut species = if species == PM_LONG_WORM_TAIL {
             PM_LONG_WORM
         } else {
@@ -1503,7 +1508,7 @@ impl Game {
             SCALE_MAIL if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) => {
                 // Dragon mail: depends on the order of objects & dragons.
                 self.objects.get_mut(object).kind =
-                    GRAY_DRAGON_SCALE_MAIL + species - PM_GRAY_DRAGON;
+                    ObjectTypeId(GRAY_DRAGON_SCALE_MAIL.0 + species - PM_GRAY_DRAGON);
             }
             _ => {}
         }
@@ -1514,10 +1519,10 @@ impl Game {
         &mut self,
         d: &mut ObjectNameParse,
     ) -> Result<Wish, &'static str> {
-        if d.kind != 0 {
-            d.class = self.object_types.types[d.kind as usize].class;
+        if d.kind != ObjectTypeId(0) {
+            d.class = self.object_types.types[d.kind.index()].class;
         }
-        if d.kind != 0 && !self.wizard_mode {
+        if d.kind != ObjectTypeId(0) && !self.wizard_mode {
             match d.kind {
                 AMULET_OF_YENDOR => d.kind = FAKE_AMULET_OF_YENDOR,
                 CANDELABRUM_OF_INVOCATION => {
@@ -1526,7 +1531,7 @@ impl Game {
                 BELL_OF_OPENING => d.kind = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.kind = SPE_BLANK_PAPER,
                 MAGIC_LAMP => d.kind = OIL_LAMP,
-                _ if self.object_types.types[d.kind as usize].no_wish => {
+                _ if self.object_types.types[d.kind.index()].no_wish => {
                     return Ok(Wish::Nothing);
                 }
                 _ => {}
@@ -1536,17 +1541,17 @@ impl Game {
             && d.species >= LOW_PM
             && self.monster_types[d.species as usize].symbol == S_PUDDING
         {
-            d.kind = GLOB_OF_GRAY_OOZE + (d.species - PM_GRAY_OOZE);
+            d.kind = ObjectTypeId(GLOB_OF_GRAY_OOZE.0 + (d.species - PM_GRAY_OOZE));
             d.species = NON_PM;
         }
-        let object = if d.kind != 0 {
+        let object = if d.kind != ObjectTypeId(0) {
             self.make_object(d.kind, true, false)
         } else {
             self.make_random_object(d.class, false)
         };
         let o = self.objects.get(object);
         (d.kind, d.class) = (o.kind, o.class);
-        let class = &self.object_types.types[d.kind as usize];
+        let class = &self.object_types.types[d.kind.index()];
         if o.globby {
             // Asking for two globs or for two small globs produces one small
             // glob weighing 40 instead of normal 20.
@@ -1593,7 +1598,7 @@ impl Game {
             self.extract_object(object);
         }
         let o = self.objects.get(object);
-        let class = &self.object_types.types[d.kind as usize];
+        let class = &self.object_types.types[d.kind.index()];
         let luck = self.luck();
         if d.enchantment_sign == 0 {
             d.enchantment = i32::from(o.special);

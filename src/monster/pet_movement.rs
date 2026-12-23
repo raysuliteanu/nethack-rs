@@ -29,6 +29,7 @@ use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, PetMemory};
 use crate::object::names::grammar::{an, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
@@ -146,7 +147,7 @@ impl Game {
         for object in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(object);
             let artifact = o.artifact != 0;
-            let replaces = |slot: Kept, kind: i16| -> Option<ObjectId> {
+            let replaces = |slot: Kept, kind: ObjectTypeId| -> Option<ObjectId> {
                 match slot {
                     Kept::Object(old)
                         if kind_of(slot) == Some(kind) && (!is_artifact(slot) || artifact) =>
@@ -208,7 +209,7 @@ impl Game {
         // as a human, but gets more nutritional value.
         let o = self.objects.get(object);
         let (class, kind, quantity, weight) = (o.class, o.kind, o.quantity, o.weight as i32);
-        let object_type = &self.object_types.types[kind as usize];
+        let object_type = &self.object_types.types[kind.index()];
         let (mut time, mut nutrition);
         if class == FOOD_CLASS {
             if kind == CORPSE {
@@ -1506,7 +1507,7 @@ impl Game {
             (PM_HOUSECAT, 0, PM_GIANT_RAT as u32, APPEARANCE_MONSTER),
             // Sorry, no fire hydrants in NetHack.
             (0, S_DOG, S_sink, APPEARANCE_FURNITURE),
-            (0, 0, TRIPE_RATION as u32, APPEARANCE_OBJECT), // Leave this at end.
+            (0, 0, TRIPE_RATION.0 as u32, APPEARANCE_OBJECT), // Leave this at end.
         ];
         let m = self.monsters.get(monster);
         let (x, y, species, was_leashed) = (m.x, m.y, m.species, m.leashed);

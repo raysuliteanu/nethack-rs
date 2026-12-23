@@ -35,6 +35,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized, make_plural};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What weapon a monster wants (`Monster::weapon_check`).
@@ -1075,7 +1076,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let t = &self.monster_types[m.species as usize];
         let o = self.objects.get(object);
-        let material = self.object_types.types[o.kind as usize].material;
+        let material = self.object_types.types[o.kind.index()].material;
         let load = self.monster_load(monster) * 100 / self.monster_max_load(monster);
         // Pets avoid cursed objects, and unicorns take only gems.
         if (m.tameness != 0 && o.cursed) || (t.is_unicorn() && material != GEMSTONE) {
@@ -1846,9 +1847,9 @@ impl Game {
                 && (lit(goal.x, goal.y) || !lit(old_x, old_y))
                 && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
             let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
-            let hero_mimics = |kind: i16| {
+            let hero_mimics = |kind: ObjectTypeId| {
                 disguise == crate::monster::creation::APPEARANCE_OBJECT
-                    && as_what as i32 == i32::from(kind)
+                    && as_what as i32 == i32::from(kind.0)
             };
             if !m.can_see
                 || (should_see
@@ -2323,11 +2324,11 @@ impl Game {
                 // Upstream bug UB-028 (docs/upstream-bugs.md): bug-compatible
                 // with C, which compares the object's type with a class here,
                 // so any gold is too big.
-                if kind == i16::from(COIN_CLASS) && o.quantity > 100 {
+                if kind == ObjectTypeId(i16::from(COIN_CLASS)) && o.quantity > 100 {
                     return true;
                 }
-                let subtype = (o.class == ARMOR_CLASS)
-                    .then(|| self.object_types.types[kind as usize].subtype);
+                let subtype =
+                    (o.class == ARMOR_CLASS).then(|| self.object_types.types[kind.index()].subtype);
                 let small = o.class == GEM_CLASS
                     || (ARROW..=BOOMERANG).contains(&kind)
                     || (DAGGER..=CRYSKNIFE).contains(&kind)

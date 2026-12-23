@@ -16,6 +16,7 @@
 
 use crate::game::Game;
 use crate::support::util::compare_ignore_case;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use grammar::make_singular;
 pub(crate) mod formatting;
@@ -43,7 +44,7 @@ pub struct Fruit {
 const BUFSZ: usize = 256;
 
 /// C: Japanese_items[]
-const JAPANESE_ITEMS: [(i16, &[u8]); 13] = [
+const JAPANESE_ITEMS: [(ObjectTypeId, &[u8]); 13] = [
     (SHORT_SWORD, b"wakizashi"),
     (BROADSWORD, b"ninja-to"),
     (FLAIL, b"nunchaku"),

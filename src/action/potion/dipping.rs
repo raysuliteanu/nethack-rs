@@ -22,6 +22,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What to dip.
@@ -580,12 +581,12 @@ impl Game {
     /// Neutralizes a potion of `potion` into a `mixture` with `object`, a
     /// unicorn horn or an amethyst.
     /// C: potion.c:potion_dip()
-    fn neutralize_potion(&mut self, object: ObjectId, potion: ObjectId, mixture: i16) {
+    fn neutralize_potion(&mut self, object: ObjectId, potion: ObjectId, mixture: ObjectTypeId) {
         let p = self.objects.get(potion);
         let (old_type, old_looks_known, many) = (p.kind, p.description_known, p.quantity > 1);
         let mut old_text = String::new();
         if old_looks_known {
-            let description = self.object_types.description(old_type as usize);
+            let description = self.object_types.description(old_type.index());
             old_text = format!("{} ", self.hallucination_color(description));
         }
         let single = if many {
@@ -613,14 +614,14 @@ impl Game {
             let how = if mixture == POT_WATER && self.objects.get(single).description_known {
                 "clears".to_owned()
             } else {
-                let description = self.object_types.description(mixture as usize);
+                let description = self.object_types.description(mixture.index());
                 format!("turns {}", self.hallucination_color(description))
             };
             let dipped = if many { " that you dipped into" } else { "" };
             self.print_message_the(&format!("{old_text}potion{dipped} {how}."));
             if old_looks_known
-                && !self.object_types.types[old_type as usize].name_known
-                && self.object_types.called_names[old_type as usize].is_none()
+                && !self.object_types.types[old_type.index()].name_known
+                && self.object_types.called_names[old_type.index()].is_none()
             {
                 self.call_object_type_by_kind(old_type);
             }
@@ -638,7 +639,7 @@ impl Game {
         let (quantity, diluted, object_type) = (o.quantity, o.erosion != 0, o.kind);
         let mut amount = quantity as i32;
         let mixture = self.mix_type(object, potion);
-        let is_magic = |g: &Game, t: i16| g.object_types.types[t as usize].magic;
+        let is_magic = |g: &Game, t: ObjectTypeId| g.object_types.types[t.index()].magic;
         let magic = if mixture != STRANGE_OBJECT {
             is_magic(self, mixture)
         } else {
@@ -722,7 +723,7 @@ impl Game {
             let clears = if self.blind() { "" } else { ", then clears" };
             self.print_message_the(&format!("mixture bubbles{clears}."));
         } else if !self.blind() {
-            let description = self.object_types.description(object_type as usize);
+            let description = self.object_types.description(object_type.index());
             let color = self.hallucination_color(description);
             self.print_message_the(&format!("mixture looks {color}."));
         }
@@ -848,7 +849,7 @@ impl Game {
 
     /// What dipping `o1` into potion `o2` makes, or `STRANGE_OBJECT`.
     /// C: potion.c:mixtype()
-    fn mix_type(&mut self, o1: ObjectId, o2: ObjectId) -> i16 {
+    fn mix_type(&mut self, o1: ObjectId, o2: ObjectId) -> ObjectTypeId {
         let (a, b) = (self.objects.get(o1), self.objects.get(o2));
         let (mut first_type, mut second_type) = (a.kind, b.kind);
         if a.class == POTION_CLASS

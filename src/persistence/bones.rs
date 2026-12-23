@@ -739,7 +739,7 @@ impl Game {
                 continue;
             }
             let uses_known = {
-                let kind = self.objects.get(object).kind as usize;
+                let kind = self.objects.get(object).kind.index();
                 self.object_types.types[kind].uses_known
             };
             let o = self.objects.get_mut(object);

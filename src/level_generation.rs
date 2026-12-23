@@ -28,6 +28,7 @@ use crate::dungeon::level::{Coord, Level, LevelError};
 use crate::game::Game;
 use crate::lua::LuaEngine;
 use crate::tables::GenerationFlags;
+use crate::tables::ObjectTypeId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LevelGenerationError {
@@ -1063,7 +1064,7 @@ impl Game {
         let supply_chest = self.make_object_at(box_, spot.x, spot.y, false, false);
         let locked = self.rng.below(6) != 0;
         self.objects.get_mut(supply_chest).locked = locked;
-        const SUPPLY_ITEMS: [i16; 9] = [
+        const SUPPLY_ITEMS: [ObjectTypeId; 9] = [
             POT_EXTRA_HEALING,
             POT_SPEED,
             POT_GAIN_ENERGY,
@@ -1126,7 +1127,7 @@ impl Game {
                 for _ in 0..passes {
                     let second_object = self.make_random_object(class, false);
                     let level = |game: &Game, o| {
-                        game.object_types.types[game.objects.get(o).kind as usize].spell_level()
+                        game.object_types.types[game.objects.get(o).kind.index()].spell_level()
                     };
                     if level(self, object) <= level(self, second_object) {
                         self.free_object(second_object);

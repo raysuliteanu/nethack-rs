@@ -17,6 +17,7 @@
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{A_NONE, Game, ObjectId};
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::AFTER_LAST_ARTIFACT;
 use crate::tables::ids::ART_GRIMTOOTH;
 use crate::tables::ids::{
@@ -95,7 +96,10 @@ impl Game {
         let alignment = ALIGNS[self.flags.initial_alignment as usize].value;
         let role = self.role.species;
         let list = &mut self.artifacts.list;
-        for art in list[1..].iter_mut().take_while(|art| art.object_type != 0) {
+        for art in list[1..]
+            .iter_mut()
+            .take_while(|art| art.object_type != ObjectTypeId(0))
+        {
             if art.role == role && art.alignment != A_NONE {
                 art.alignment = alignment;
             }
@@ -129,8 +133,8 @@ impl Game {
 
     /// Whether the artifact of type `object_type` named `name` exists.
     /// C: artifact.c:exist_artifact()
-    pub(crate) fn exist_artifact(&self, object_type: i16, name: &str) -> bool {
-        if object_type == 0 || name.is_empty() {
+    pub(crate) fn exist_artifact(&self, object_type: ObjectTypeId, name: &str) -> bool {
+        if object_type == ObjectTypeId(0) || name.is_empty() {
             return false;
         }
         self.artifacts
@@ -138,7 +142,7 @@ impl Game {
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.object_type != 0)
+            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
             .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
             .is_some_and(|(m, _)| self.artifacts.states[m].exists)
     }
@@ -157,7 +161,7 @@ impl Game {
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.object_type != 0)
+            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
             .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
             .map(|(m, _)| m)
         else {
@@ -289,7 +293,7 @@ impl Game {
         let mut fallback = Vec::new();
         for m in 1..self.artifacts.list.len() {
             let a = self.artifacts.list[m];
-            if a.object_type == 0 {
+            if a.object_type == ObjectTypeId(0) {
                 break;
             }
             if self.artifacts.states[m].exists
@@ -308,7 +312,7 @@ impl Game {
                 break;
             }
             // Check if this is skill-compatible.
-            let t = &self.object_types.types[a.object_type as usize];
+            let t = &self.object_types.types[a.object_type.index()];
             let skill = if t.class == WEAPON_CLASS {
                 self.hero.weapon_skills[t.subtype.unsigned_abs() as usize].max_skill
             } else {
@@ -350,7 +354,7 @@ impl Game {
         adjust_special: bool,
     ) -> ObjectId {
         let object_type = self.objects.get(object).kind;
-        let unique = self.object_types.types[object_type as usize].unique;
+        let unique = self.object_types.types[object_type.index()].unique;
         let role = self.role.species;
         let eligible: Vec<usize> = self
             .artifacts
@@ -358,7 +362,7 @@ impl Game {
             .iter()
             .enumerate()
             .skip(1)
-            .take_while(|(_, a)| a.object_type != 0)
+            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
             .filter(|&(m, a)| {
                 !self.artifacts.states[m].exists
                     && !a.special_effects.contains(SPFX_NOGEN)
@@ -496,11 +500,11 @@ pub fn find_artifact_by_name(
     list: &[Artifact],
     name: &[u8],
     fuzzy: bool,
-) -> Option<(&'static str, i16)> {
+) -> Option<(&'static str, ObjectTypeId)> {
     let name = skip_the(name);
     list[1..]
         .iter()
-        .take_while(|a| a.object_type != 0)
+        .take_while(|a| a.object_type != ObjectTypeId(0))
         .find(|a| {
             let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
             if fuzzy {
@@ -556,7 +560,7 @@ impl Game {
         }
         let name = skip_the(name);
         let o = self.objects.get(object);
-        let object_type = o.kind as usize;
+        let object_type = o.kind.index();
         let object_class = self.object_types.types[object_type].class;
         let mut same_type = vec![false; NUM_OBJECTS as usize];
         same_type[object_type] = true;
@@ -578,9 +582,9 @@ impl Game {
         }
         for a in self.artifacts.list[1..]
             .iter()
-            .take_while(|a| a.object_type != 0)
+            .take_while(|a| a.object_type != ObjectTypeId(0))
         {
-            if !same_type[a.object_type as usize] {
+            if !same_type[a.object_type.index()] {
                 continue;
             }
             let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
@@ -670,7 +674,7 @@ impl Game {
     /// C: artifact.c:defends()
     /// C macro: obj.h:Is_dragon_mail()
     /// C macro: obj.h:Is_dragon_scales()
-    pub(crate) fn dragon_armor_defends(&self, damage_type: DamageType, kind: i16) -> bool {
+    pub(crate) fn dragon_armor_defends(&self, damage_type: DamageType, kind: ObjectTypeId) -> bool {
         use crate::tables::ids::*;
         let mut object_type = kind;
         let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
@@ -679,7 +683,7 @@ impl Game {
         }
         // Mail as scales, to simplify the tests.
         if mail {
-            object_type += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
+            object_type.0 += GRAY_DRAGON_SCALES.0 - GRAY_DRAGON_SCALE_MAIL.0;
         }
         match damage_type {
             AD_MAGM => object_type == GRAY_DRAGON_SCALES,
@@ -769,7 +773,7 @@ impl Game {
             let mut damage = self.rng.dice(dice, if self_willed { 10 } else { 4 });
             // Add half (maybe quarter) of the usual silver damage bonus.
             let kind = self.objects.get(object).kind;
-            if self.object_types.types[kind as usize].material == SILVER
+            if self.object_types.types[kind.index()].material == SILVER
                 && self.creature_hates_silver(crate::monster::traits::Creature::Hero)
             {
                 let extra = self.rng.roll(10);

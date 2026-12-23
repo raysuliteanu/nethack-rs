@@ -306,7 +306,7 @@ impl Game {
     /// The `#wizobjprobs` command: how often each kind of object is made.
     /// C: wizcmds.c:wiz_objprobs()
     pub(super) fn show_object_odds_command(&mut self) -> i32 {
-        let types = &self.object_types.types[FIRST_OBJECT as usize..];
+        let types = &self.object_types.types[FIRST_OBJECT.index()..];
         let mut sums = std::collections::HashMap::new();
         for t in types {
             *sums.entry(t.class).or_insert(0) += i32::from(t.probability);

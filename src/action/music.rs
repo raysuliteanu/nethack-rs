@@ -511,8 +511,8 @@ impl Game {
         let mut mundane = false;
         // If it won't yield a special effect, make sound of mundane counterpart.
         if !clear_headed || o.special <= 0 {
-            while self.object_types.types[kind as usize].magic {
-                kind -= 1;
+            while self.object_types.types[kind.index()].magic {
+                kind.0 -= 1;
                 mundane = true;
             }
         }

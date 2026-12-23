@@ -33,6 +33,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// How good an alignment record is.
@@ -271,7 +272,7 @@ impl Game {
     /// What keeps the hero from taking off `ring`, if it is of `kind`.
     /// C: do_wear.c:stuck_ring()
     /// C: do_wear.c:unchanger()
-    fn what_holds_ring(&mut self, ring: Option<ObjectId>, kind: i16) -> Option<ObjectId> {
+    fn what_holds_ring(&mut self, ring: Option<ObjectId>, kind: ObjectTypeId) -> Option<ObjectId> {
         let ring = ring.filter(|&ring| self.objects.get(ring).kind == kind)?;
         let w = self.worn;
         // Limbless poly'd hero can't remove rings when amulet is cursed.
@@ -305,7 +306,7 @@ impl Game {
 
     /// Whether `object` is a cursed one of `kind`.
     /// C macro: pray.c:Cursed_obj()
-    fn is_cursed_kind(&self, object: Option<ObjectId>, kind: i16) -> bool {
+    fn is_cursed_kind(&self, object: Option<ObjectId>, kind: ObjectTypeId) -> bool {
         object.is_some_and(|object| {
             let o = self.objects.get(object);
             o.kind == kind && o.cursed
@@ -542,7 +543,7 @@ impl Game {
     }
 
     /// What keeps a ring of `kind` on the hero's finger.
-    pub(crate) fn what_holds_either_ring(&mut self, kind: i16) -> Option<ObjectId> {
+    pub(crate) fn what_holds_either_ring(&mut self, kind: ObjectTypeId) -> Option<ObjectId> {
         self.what_holds_ring(self.worn.left_ring, kind)
             .or_else(|| self.what_holds_ring(self.worn.right_ring, kind))
     }
@@ -1211,7 +1212,7 @@ impl Game {
             let wanted = if kind == SPE_BLANK_PAPER {
                 // Blank paper is acceptable if not discovered yet or if hero
                 // has a magic marker to write something on it.
-                !self.object_types.types[kind as usize].name_known
+                !self.object_types.types[kind.index()].name_known
                     || self.carrying(MAGIC_MARKER).is_some()
             } else {
                 let skill = self.spell_skill_type(kind);
@@ -1223,7 +1224,7 @@ impl Game {
             if wanted {
                 break;
             }
-            let first = self.object_types.bases[SPBOOK_CLASS as usize] as i16;
+            let first = ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16);
             let kind = self.random_type_in_range(first, SPE_BLANK_PAPER);
             self.objects.get_mut(book).kind = kind;
         }
@@ -1233,7 +1234,7 @@ impl Game {
         let knowledge = self.spell_knowledge(kind);
         if kind != SPE_BLANK_PAPER && self.rng.below(4) == 0 && knowledge != SpellKnowledge::Fresh {
             if let Some(letter) = self.learn_spell_at_once(kind) {
-                let name = self.object_types.types[kind as usize]
+                let name = self.object_types.types[kind.index()]
                     .name
                     .unwrap_or_default();
                 let letter = char::from(letter);

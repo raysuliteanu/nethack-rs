@@ -527,7 +527,7 @@ impl Game {
         if is_mimic {
             // Should bring up a dialog "what would you like to imitate?".
             self.hero.appearance_type = APPEARANCE_OBJECT;
-            self.hero.appearance = STRANGE_OBJECT as _;
+            self.hero.appearance = STRANGE_OBJECT.0 as _;
         } else {
             self.hero.undetected = true;
         }

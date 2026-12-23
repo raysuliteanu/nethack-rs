@@ -100,7 +100,7 @@ pub struct Oracle(());
 unsafe fn rename_fruit() {
     // SAFETY: the caller owns the C globals.
     unsafe {
-        (*(&raw mut g::obj_descr))[nethack_rs::tables::ids::SLIME_MOLD as usize].oc_name =
+        (*(&raw mut g::obj_descr))[nethack_rs::tables::ids::SLIME_MOLD.index()].oc_name =
             c"fruit".as_ptr();
     }
 }

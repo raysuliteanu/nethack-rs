@@ -97,8 +97,10 @@ impl SavedLayout for Object {
         f.unused_pointer(); // nobj
         f.unused_pointer(); // v: where it is
         link(f, &mut self.contents, ObjectId(FOLLOWS));
+        list!(f, self; u32: id; i16: x, y;);
+        f.i16(&mut self.kind.0);
         list!(f, self;
-            u32: id; i16: x, y, kind; u32: weight; i64: quantity;
+            u32: weight; i64: quantity;
             i8: special, class, inventory_letter, artifact, location;
             i16: timer_count;
             bit: cursed, blessed, unpaid, no_charge;
@@ -608,7 +610,8 @@ impl SavedLayout for ArtifactState {
 impl SavedLayout for KnownSpell {
     const SIZE: usize = 8;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; i16: id, level; i32: retention;);
+        f.i16(&mut self.id.0);
+        list!(f, self; i16: level; i32: retention;);
     }
 }
 
@@ -1151,9 +1154,11 @@ impl SavedLayout for AchievementTracking {
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
         list!(f, self;
             u32: mines_prize_id, sokoban_prize_id, castle_prize_id;
-            i16: mines_prize_type, sokoban_prize_type, castle_prize_type;
-            bool: minetown_reached;
         );
+        f.i16(&mut self.mines_prize_type.0);
+        f.i16(&mut self.sokoban_prize_type.0);
+        f.i16(&mut self.castle_prize_type.0);
+        list!(f, self; bool: minetown_reached;);
     }
 }
 

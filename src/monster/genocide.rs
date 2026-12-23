@@ -610,7 +610,7 @@ impl Game {
         let o = self.objects.get(object);
         let (blessed, cursed) = (o.blessed, o.cursed);
         // A spell's always is.
-        let known = o.class == SPBOOK_CLASS || self.object_types.types[o.kind as usize].name_known;
+        let known = o.class == SPBOOK_CLASS || self.object_types.types[o.kind.index()].name_known;
         if !known {
             self.you("have found a scroll of genocide!");
         }

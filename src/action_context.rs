@@ -12,6 +12,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
 use crate::tables::MonsterFlags2;
+use crate::tables::ObjectTypeId;
 
 /// The original C type is `context_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -235,11 +236,11 @@ pub struct AchievementTracking {
     /// C: svc.context.achieveo.castle_prize_old
     pub castle_prize_id: u32,
     /// C: svc.context.achieveo.mines_prize_otyp
-    pub mines_prize_type: i16,
+    pub mines_prize_type: ObjectTypeId,
     /// C: svc.context.achieveo.soko_prize_otyp
-    pub sokoban_prize_type: i16,
+    pub sokoban_prize_type: ObjectTypeId,
     /// C: svc.context.achieveo.castle_prize_otyp
-    pub castle_prize_type: i16,
+    pub castle_prize_type: ObjectTypeId,
     /// C: svc.context.achieveo.minetn_reached
     pub minetown_reached: bool,
 }

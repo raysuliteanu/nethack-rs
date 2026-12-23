@@ -23,6 +23,7 @@ use crate::monster::creation::{
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
 use crate::object::names::grammar::capitalized;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The most pets on leashes at a time.
@@ -320,7 +321,7 @@ impl Game {
             return;
         }
         let kind = self.objects.get(whistle).kind;
-        let discovered = self.object_types.types[kind as usize].name_known;
+        let discovered = self.object_types.types[kind.index()].name_known;
         let (mut shift, mut appear, mut disappear, mut trapped) = (0, 0, 0, 0);
         let (mut shifts, mut appears, mut disappears) =
             (String::new(), String::new(), String::new());
@@ -466,8 +467,8 @@ impl Game {
             let mut plural = false;
             let what = match pose {
                 APPEARANCE_OBJECT => {
-                    let kind = appearance as i16;
-                    let t = &self.object_types.types[kind as usize];
+                    let kind = ObjectTypeId(appearance as i16);
+                    let t = &self.object_types.types[kind.index()];
                     plural = kind == LENSES
                         || (t.class == ARMOR_CLASS && [ARM_BOOTS, ARM_GLOVES].contains(&t.subtype));
                     // A mimicked fruit has its own name.

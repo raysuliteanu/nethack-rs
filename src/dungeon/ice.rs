@@ -15,6 +15,7 @@
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::{
     BEAR_TRAP, BEARTRAP, BOULDER, LAND_MINE, LANDMINE, MAGIC_PORTAL, VIBRATING_SQUARE,
 };
@@ -137,7 +138,13 @@ impl Game {
     /// Trap `trap` turns into `count` objects of type `kind`, and is buried if
     /// `buries`.
     /// C: trap.c:cnv_trap_obj()
-    pub(crate) fn trap_becomes_object(&mut self, trap: usize, kind: i16, count: i32, buries: bool) {
+    pub(crate) fn trap_becomes_object(
+        &mut self,
+        trap: usize,
+        kind: ObjectTypeId,
+        count: i32,
+        buries: bool,
+    ) {
         let Coord { x, y } = self.level.traps[trap].position;
         let object = self.make_object(kind, true, false);
         let o = self.objects.get_mut(object);

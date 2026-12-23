@@ -75,7 +75,7 @@ impl Game {
             } else if !self.is_plural(object) {
                 called_name = plural(&called_name);
             }
-            let verb = if self.object_types.called_names[self.objects.get(object).kind as usize]
+            let verb = if self.object_types.called_names[self.objects.get(object).kind.index()]
                 .is_none()
             {
                 "Call"
@@ -92,7 +92,7 @@ impl Game {
     fn item_reading_classification(&mut self, object: ObjectId) -> Option<String> {
         let o = self.objects.get(object);
         let (object_type, class, description_known) = (o.kind, o.class, o.description_known);
-        let known = self.object_types.types[object_type as usize].name_known;
+        let known = self.object_types.types[object_type.index()].name_known;
         Some(match object_type {
             FORTUNE_COOKIE => "Read the message inside this cookie".to_owned(),
             T_SHIRT => "Read the slogan on the shirt".to_owned(),
@@ -136,7 +136,7 @@ impl Game {
     fn item_apply_text(&mut self, object: ObjectId) -> Option<(&'static str, String)> {
         let o = self.objects.get(object);
         let (object_type, class, lit, quantity) = (o.kind, o.class, o.lit, o.quantity);
-        let known = self.object_types.types[object_type as usize].name_known;
+        let known = self.object_types.types[object_type.index()].name_known;
         let light = if lit { "Extinguish" } else { "Light" };
         let text = match object_type {
             _ if class == COIN_CLASS => "Flip a coin",
@@ -197,7 +197,10 @@ impl Game {
             FIGURINE => "Make this figurine transform",
             UNICORN_HORN => "Use this unicorn horn",
             HORN_OF_PLENTY if known => "Blow into the horn of plenty",
-            WOODEN_FLUTE..=DRUM_OF_EARTHQUAKE => "Play this musical instrument",
+            kind if (WOODEN_FLUTE..=DRUM_OF_EARTHQUAKE).contains(&kind) => {
+                "Play this musical instrument"
+            }
+
             LAND_MINE | BEARTRAP => "Arm this trap",
             PICK_AXE | DWARVISH_MATTOCK => "Dig with this digging tool",
             _ if class == WAND_CLASS => "Break this wand",
@@ -209,8 +212,7 @@ impl Game {
     /// Whether `a` is ammunition for launcher `l`.
     /// C macro: obj.h:ammo_and_launcher()
     pub(crate) fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
-        let skill =
-            |o: ObjectId| self.object_types.types[self.objects.get(o).kind as usize].subtype;
+        let skill = |o: ObjectId| self.object_types.types[self.objects.get(o).kind.index()].subtype;
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 
@@ -218,7 +220,7 @@ impl Game {
     /// C: eat.c:is_edible()
     pub(crate) fn is_edible(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind as usize];
+        let class = &self.object_types.types[o.kind.index()];
         if class.unique {
             return false;
         }
@@ -260,7 +262,7 @@ impl Game {
         let o = self.objects.get(object).clone();
         let (object_type, class) = (o.kind, o.class);
         let letter = o.inventory_letter as u8;
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         let one = o.quantity <= 1;
         let weapon = self.worn.weapon;
         let is_wielded = Some(object) == weapon;

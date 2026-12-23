@@ -910,7 +910,7 @@ impl Game {
             let m = self.monsters.get(monster);
             use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
             let blocker = (m.appearance_kind() == APPEARANCE_OBJECT
-                && m.appearance == BOULDER as u32)
+                && m.appearance == BOULDER.0 as u32)
                 || (m.appearance_kind() == APPEARANCE_FURNITURE
                     && (m.appearance == S_hcdoor
                         || m.appearance == S_vcdoor

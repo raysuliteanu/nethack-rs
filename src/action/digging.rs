@@ -32,6 +32,7 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::grammar::an;
 use crate::tables::GenerationFlags;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: SHOP_PIT_COST
@@ -320,7 +321,7 @@ impl Game {
             self.you(&format!("hit yourself with {what}."));
             let his = if self.flags.female { "her" } else { "his" };
             let kind = self.objects.get(tool).kind;
-            let name = self.object_types.types[kind as usize].name.unwrap_or("");
+            let name = self.object_types.types[kind.index()].name.unwrap_or("");
             let damage = self.maybe_half_physical_damage(damage.max(1));
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
             self.display_state.update_status = true;
@@ -1261,7 +1262,7 @@ impl Game {
             if you.metallivorous() {
                 // Arbitrary amount; unlike proper eating, nutrition is
                 // bestowed in a lump sum at the end.
-                let nutrition = self.object_types.types[HEAVY_IRON_BALL as usize].weight;
+                let nutrition = self.object_types.types[HEAVY_IRON_BALL.index()].weight;
                 self.more_hungry(-(nutrition as i32));
             }
             text = if self.hero_at(x, y) {
@@ -1315,7 +1316,7 @@ impl Game {
     /// A random fruit falls from a tree to (`x`, `y`).
     /// C: mkobj.c:rnd_treefruit_at()
     pub(super) fn make_tree_fruit(&mut self, x: i16, y: i16) -> ObjectId {
-        const FRUITS: [i16; 5] = [APPLE, ORANGE, PEAR, BANANA, EUCALYPTUS_LEAF];
+        const FRUITS: [ObjectTypeId; 5] = [APPLE, ORANGE, PEAR, BANANA, EUCALYPTUS_LEAF];
         let fruit = FRUITS[self.rng.below(FRUITS.len() as i32) as usize];
         self.make_object_at(fruit, x, y, true, false)
     }

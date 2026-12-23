@@ -34,6 +34,7 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRE
 use crate::object::names::grammar::{capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::GenerationFlags;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What kills a hero whom the player makes ill.
@@ -445,8 +446,8 @@ impl Game {
     pub(super) fn cast_any_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        for kind in SPE_DIG..SPE_BLANK_PAPER {
-            let name = self.object_types.types[kind as usize]
+        for kind in (SPE_DIG.0..SPE_BLANK_PAPER.0).map(ObjectTypeId) {
+            let name = self.object_types.types[kind.index()]
                 .name
                 .unwrap_or_default();
             self.add_choice(win, 0, name, MENU_ITEMFLAGS_NONE);
@@ -457,7 +458,8 @@ impl Game {
         let Some(pick) = picks.as_ref().and_then(|p| p.first()) else {
             return ECMD_OK;
         };
-        let spell = SPE_DIG + pick.line as i16;
+        let spell = ObjectTypeId(SPE_DIG.0 + pick.line as i16);
+
         self.perform_spell(spell, false, 0)
     }
 

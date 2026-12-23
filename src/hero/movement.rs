@@ -575,7 +575,7 @@ impl Game {
     fn known_water_walking(&self) -> bool {
         let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
         boots == Some(crate::tables::ids::WATER_WALKING_BOOTS)
-            && self.object_types.types[crate::tables::ids::WATER_WALKING_BOOTS as usize].name_known
+            && self.object_types.types[crate::tables::ids::WATER_WALKING_BOOTS.index()].name_known
             && self.hero.steed.is_none()
     }
 

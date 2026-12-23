@@ -26,6 +26,7 @@ use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
 use crate::tables::MonsterType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// A participant in a fight or other effect: the hero, for whom C passes
@@ -214,7 +215,11 @@ impl Game {
 
     /// The first object of type `object_type` that monster `monster` carries.
     /// C: mthrowu.c:m_carrying()
-    pub(crate) fn monster_carries(&self, monster: MonsterId, object_type: i16) -> Option<ObjectId> {
+    pub(crate) fn monster_carries(
+        &self,
+        monster: MonsterId,
+        object_type: ObjectTypeId,
+    ) -> Option<ObjectId> {
         let mut next = self.monsters.get(monster).inventory;
         while let Some(id) = next {
             let o = self.objects.get(id);
@@ -238,7 +243,8 @@ impl Game {
         // A dragon form has the protection of its scales.
         let species = self.creature_type(creature).species_index_of();
         if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) {
-            let scales = GRAY_DRAGON_SCALES + (species - PM_GRAY_DRAGON);
+            let scales = ObjectTypeId(GRAY_DRAGON_SCALES.0 + (species - PM_GRAY_DRAGON));
+
             return self.dragon_armor_defends(damage_type, scales);
         }
         self.creature_armor(creature, W_ARM).is_some_and(|armor| {
@@ -364,7 +370,7 @@ impl Game {
             .any(|id| {
                 let o = self.objects.get(id);
                 (o.worn_mask & slots != 0
-                    && self.object_types.types[o.kind as usize].property == ANTIMAGIC)
+                    && self.object_types.types[o.kind.index()].property == ANTIMAGIC)
                     || (o.artifact != 0 && self.defends_when_carried(AD_MAGM, id))
             })
     }
@@ -503,7 +509,7 @@ impl Game {
                 .any(|id| {
                     let o = self.objects.get(id);
                     o.worn_mask & W_ARMH != 0
-                        && self.object_types.description(o.kind as usize) == Some("visored helmet")
+                        && self.object_types.description(o.kind.index()) == Some("visored helmet")
                 });
             if visor {
                 return false;
@@ -764,7 +770,7 @@ impl Game {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
         let m = self.monsters.get(monster);
         match m.appearance_kind() {
-            APPEARANCE_OBJECT => m.appearance == BOULDER as u32,
+            APPEARANCE_OBJECT => m.appearance == BOULDER.0 as u32,
             APPEARANCE_FURNITURE => {
                 m.appearance == S_hcdoor
                     || m.appearance == S_vcdoor

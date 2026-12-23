@@ -30,6 +30,7 @@ use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
 use crate::tables::MonsterFlags2;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: M_SEEN_NOTHING
@@ -181,7 +182,7 @@ impl Game {
         let mut shape_symbol: Option<i8> = None;
         if let Some(object_id) = object_here {
             appearance_type = APPEARANCE_OBJECT;
-            appear = self.objects.get(object_id).kind as u32;
+            appear = self.objects.get(object_id).kind.0 as u32;
         } else if terrain == T::Door
             || is_wall
             || terrain == T::SecretDoor
@@ -221,7 +222,7 @@ impl Game {
             && self.rng.below(2) != 0
         {
             appearance_type = APPEARANCE_OBJECT;
-            appear = STATUE as u32;
+            appear = STATUE.0 as u32;
         } else if room_number < 0
             && self
                 .trap_at(crate::dungeon::level::Coord {
@@ -231,14 +232,14 @@ impl Game {
                 .is_none()
         {
             appearance_type = APPEARANCE_OBJECT;
-            appear = BOULDER as u32;
+            appear = BOULDER.0 as u32;
         } else if room_kind == crate::tables::ids::ZOO || room_kind == crate::tables::ids::VAULT {
             appearance_type = APPEARANCE_OBJECT;
-            appear = GOLD_PIECE as u32;
+            appear = GOLD_PIECE.0 as u32;
         } else if room_kind == crate::tables::ids::DELPHI {
             if self.rng.below(2) != 0 {
                 appearance_type = APPEARANCE_OBJECT;
-                appear = STATUE as u32;
+                appear = STATUE.0 as u32;
             } else {
                 appearance_type = APPEARANCE_FURNITURE;
                 appear = crate::tables::ids::S_fountain;
@@ -271,7 +272,11 @@ impl Game {
                     } else {
                         crate::tables::ids::SLIME_MOLD
                     };
-                    return self.finish_mimic_appearance(monster, APPEARANCE_OBJECT, appear as u32);
+                    return self.finish_mimic_appearance(
+                        monster,
+                        APPEARANCE_OBJECT,
+                        appear.0 as u32,
+                    );
                 } else {
                     let mut symbol = item as i8;
                     if item == i32::from(RANDOM_CLASS) || item >= i32::from(MAXOCLASSES) {
@@ -294,13 +299,13 @@ impl Game {
                 ];
                 (APPEARANCE_FURNITURE, FURNSYMS[self.rng.below(8) as usize])
             }
-            Some(S_MIMIC_DEF) => (APPEARANCE_OBJECT, STRANGE_OBJECT as u32),
-            Some(COIN_CLASS) => (APPEARANCE_OBJECT, GOLD_PIECE as u32),
+            Some(S_MIMIC_DEF) => (APPEARANCE_OBJECT, STRANGE_OBJECT.0 as u32),
+            Some(COIN_CLASS) => (APPEARANCE_OBJECT, GOLD_PIECE.0 as u32),
             Some(class) => {
                 let object = self.make_random_object(class, false);
                 let object_type = self.objects.get(object).kind;
                 self.free_object_tree(object);
-                (APPEARANCE_OBJECT, object_type as u32)
+                (APPEARANCE_OBJECT, object_type.0 as u32)
             }
         };
         self.finish_mimic_appearance(monster, appearance_type, appear);
@@ -313,7 +318,8 @@ impl Game {
         let m = self.monster_mut(monster);
         m.appearance_type = appearance_type;
         m.appearance = appear;
-        let appear16 = appear as i16;
+        let appear16 = ObjectTypeId(appear as i16);
+
         if appearance_type == APPEARANCE_OBJECT
             && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN)
         {

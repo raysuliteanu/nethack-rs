@@ -43,6 +43,7 @@ use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
@@ -87,7 +88,7 @@ fn rounded_division(x: i64, y: i32) -> i32 {
 
 /// The dragon that dragon armor of type `kind` is from.
 /// C: polyself.c:armor_to_dragon()
-pub(crate) fn armor_to_dragon(kind: i16) -> i16 {
+pub(crate) fn armor_to_dragon(kind: ObjectTypeId) -> i16 {
     match kind {
         GRAY_DRAGON_SCALE_MAIL | GRAY_DRAGON_SCALES => PM_GRAY_DRAGON,
         SILVER_DRAGON_SCALE_MAIL | SILVER_DRAGON_SCALES => PM_SILVER_DRAGON,
@@ -792,7 +793,8 @@ impl Game {
                 // Dragon scale mail reverts to scales.
                 let name = self.simple_object_names(armor).replacen(" dragon ", " ", 1);
                 self.your(&format!("{name} reverts to scales as you merge with them."));
-                self.objects.get_mut(armor).kind += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
+                self.objects.get_mut(armor).kind.0 +=
+                    GRAY_DRAGON_SCALES.0 - GRAY_DRAGON_SCALE_MAIL.0;
                 self.observe_object(armor);
                 self.display_state.update_status = true; // AC is changing.
             }

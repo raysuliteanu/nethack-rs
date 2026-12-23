@@ -9,6 +9,7 @@ use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions, MonsterStrategy};
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
+use nethack_rs::tables::ObjectTypeId;
 
 use crate::tables::c_char_value;
 
@@ -69,7 +70,7 @@ pub fn c_obj(o: &c::obj) -> Object {
         id: o.o_id,
         x: o.ox,
         y: o.oy,
-        kind: o.otyp,
+        kind: ObjectTypeId(o.otyp),
         weight: o.owt,
         quantity: o.quan,
         special: o.spe,

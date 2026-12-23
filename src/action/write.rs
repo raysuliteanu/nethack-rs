@@ -14,6 +14,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::KEEN;
 use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: write.c:write_ok()
@@ -44,8 +45,8 @@ fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
 impl Game {
     /// The ink writing scroll or book type `object_type` takes.
     /// C: write.c:cost()
-    fn writing_cost(&self, object_type: i16) -> i32 {
-        let object_class = &self.object_types.types[object_type as usize];
+    fn writing_cost(&self, object_type: ObjectTypeId) -> i32 {
+        let object_class = &self.object_types.types[object_type.index()];
         if object_class.class == SPBOOK_CLASS {
             return 10 * i32::from(object_class.spell_level());
         }
@@ -66,7 +67,7 @@ impl Game {
     /// The type of `class` the player means by `name`, and whether that
     /// is by its description or the name the player gave it.
     /// C: write.c:dowrite()
-    fn type_to_write(&mut self, class: i8, name: &str) -> Option<(i16, bool)> {
+    fn type_to_write(&mut self, class: i8, name: &str) -> Option<(ObjectTypeId, bool)> {
         let first = self.object_types.bases[class as usize] as usize;
         let last = self.object_types.bases[class as usize + 1] as usize;
         let mut deferred = None;
@@ -78,7 +79,7 @@ impl Game {
             };
             if same(real_name, name) {
                 if object_class.name_known || class == SPBOOK_CLASS {
-                    return Some((i as i16, false));
+                    return Some((ObjectTypeId(i as i16), false));
                 }
                 // There may be something the player calls that.
                 deferred = Some(i);
@@ -86,7 +87,7 @@ impl Game {
             }
             let description = self.object_types.description(i);
             if description.is_some_and(|d| same(d, name)) {
-                return Some((i as i16, true));
+                return Some((ObjectTypeId(i as i16), true));
             }
         }
         let real = deferred.is_some();
@@ -103,7 +104,7 @@ impl Game {
                 }
             }
         }
-        deferred.map(|i| (i as i16, by_description))
+        deferred.map(|i| (ObjectTypeId(i as i16), by_description))
     }
 
     /// Writes with magic marker `pen`.
@@ -217,7 +218,7 @@ impl Game {
             }
             _ if by_description
                 && book
-                && !self.object_types.types[object_type as usize].name_known =>
+                && !self.object_types.types[object_type.index()].name_known =>
             {
                 self.print_message("Unfortunately you don't have enough information to go on.");
                 return ECMD_TIME;
@@ -256,14 +257,14 @@ impl Game {
             return ECMD_TIME;
         }
         self.objects.get_mut(pen).special -= actual_cost as i8;
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         let know = self
             .spell_index(object_type)
             .filter(|_| book)
             .map_or(0, |i| self.spellbook[i].retention);
         let fresh = know > KEEN / 10;
         if !object_class.name_known
-            && !(by_description && self.object_types.encountered[object_type as usize])
+            && !(by_description && self.object_types.encountered[object_type.index()])
             && !fresh
         {
             let easy = (self.role.species == PM_WIZARD && !book) || know > 0;
@@ -282,7 +283,7 @@ impl Game {
                     self.update_inventory();
                 } else {
                     let text = if by_description {
-                        let description = self.object_types.description(object_type as usize);
+                        let description = self.object_types.description(object_type.index());
                         let mut text = description.unwrap_or_default().as_bytes().to_vec();
                         let count = (6 + MAXULEV as i32 - self.hero.experience_level) / 6;
                         self.wipeout_text(&mut text, count, 0);
@@ -308,7 +309,7 @@ impl Game {
         if book {
             let description = self
                 .object_types
-                .description(object_type as usize)
+                .description(object_type.index())
                 .unwrap_or_default();
             let into = if matches!(description, "parchment" | "vellum" | "cloth") {
                 "into "
@@ -326,7 +327,7 @@ impl Game {
             o.special = 2;
         }
         o.description_known = false;
-        if self.object_types.types[object_type as usize].name_known || by_description {
+        if self.object_types.types[object_type.index()].name_known || by_description {
             self.observe_object(new_object);
         }
         let name = self.the_object_with_verb(new_object, Some("slip"));

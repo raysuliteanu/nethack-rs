@@ -29,6 +29,7 @@ use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// The lock that the hero is picking or forcing.
@@ -87,7 +88,7 @@ impl Game {
             }
         }
         // Otherwise we're trying to unlock it.
-        match (work.tool, work.door, work.container) {
+        match (ObjectTypeId(work.tool), work.door, work.container) {
             (LOCK_PICK | CREDIT_CARD, ..) => "picking the lock",
             (_, Some(_), _) => "unlocking the door",
             (_, _, Some(container)) if self.objects.get(container).kind == CHEST => {
@@ -455,7 +456,7 @@ impl Game {
         let finds_traps = |game: &Self| tool.is_some_and(|tool| game.is_magic_key(tool));
         // Check whether we're resuming an interrupted previous attempt.
         let work = self.loop_state.lock_work;
-        if work.used_time != 0 && kind == work.tool {
+        if work.used_time != 0 && kind.0 == work.tool {
             let reach = work.container.is_some() && !self.can_reach_floor(true);
             if self.hero_has_no_hands() || self.hero.swallowed || reach {
                 let what = if self.hero_has_no_hands() {
@@ -513,7 +514,7 @@ impl Game {
         let finds_traps = finds_traps(self);
         let work = &mut self.loop_state.lock_work;
         work.chance = chance;
-        work.tool = kind;
+        work.tool = kind.0;
         work.finds_traps = finds_traps;
         work.used_time = 0;
         let action = self.lock_action();
@@ -822,7 +823,7 @@ impl Game {
         if o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon) {
             return o.class == ROCK_CLASS;
         }
-        let skill = SkillKind(self.object_types.types[o.kind as usize].subtype);
+        let skill = SkillKind(self.object_types.types[o.kind.index()].subtype);
         (P_DAGGER..=P_LANCE).contains(&skill) && skill != P_FLAIL
     }
 
@@ -897,7 +898,7 @@ impl Game {
             } else {
                 self.you(&format!("start bashing it with {name}."));
             }
-            let kind = self.objects.get(weapon).kind as usize;
+            let kind = self.objects.get(weapon).kind.index();
             let chance = i32::from(self.object_types.types[kind].large_damage) * 2;
             self.loop_state.lock_work = LockWork {
                 container: Some(object),
@@ -1286,7 +1287,7 @@ impl Game {
         self.hero.properties[BLINDED].blocked = 0;
         let thing = self.singular(object, Game::object_name);
         self.hero.properties[BLINDED] = sight;
-        let kind = self.objects.get(object).kind as usize;
+        let kind = self.objects.get(object).kind.index();
         let how = match self.object_types.types[kind].material {
             PAPER => "is torn to shreds",
             WAX => "is crushed",

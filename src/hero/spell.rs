@@ -23,6 +23,7 @@ use crate::interface::window_helpers::{
 use crate::monster::body_parts::{FACE, HEAD};
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::an;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// How often a book can be reread.
@@ -91,8 +92,8 @@ fn spell_letter_to_index(letter: u8) -> Option<usize> {
 // Studying.
 impl Game {
     /// What spell type `object_type` is called.
-    fn spell_name(&self, object_type: i16) -> &'static str {
-        self.object_types.types[object_type as usize]
+    fn spell_name(&self, object_type: ObjectTypeId) -> &'static str {
+        self.object_types.types[object_type.index()]
             .name
             .unwrap_or_default()
     }
@@ -102,7 +103,7 @@ impl Game {
     /// C: spell.c:cursed_book()
     fn cursed_book(&mut self, book: ObjectId) -> bool {
         let object_type = self.objects.get(book).kind;
-        let level = self.object_types.types[object_type as usize].spell_level();
+        let level = self.object_types.types[object_type.index()].spell_level();
         match self.rng.below(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
@@ -339,7 +340,7 @@ impl Game {
             return 0;
         }
         let name = self.spell_name(book_type);
-        let spell_name = if self.object_types.types[book_type as usize].name_known {
+        let spell_name = if self.object_types.types[book_type.index()].name_known {
             format!("\"{name}\"")
         } else {
             format!("the \"{name}\" spell")
@@ -378,7 +379,7 @@ impl Game {
         } else {
             self.spellbook[i] = KnownSpell {
                 id: book_type,
-                level: self.object_types.types[book_type as usize]
+                level: self.object_types.types[book_type.index()]
                     .spell_level()
                     .into(),
                 retention: KEEN + 1,
@@ -410,12 +411,12 @@ impl Game {
     /// C: spell.c:study_book()
     pub(crate) fn study_book(&mut self, book: ObjectId) -> bool {
         let book_type = self.objects.get(book).kind;
-        let object_class = self.object_types.types[book_type as usize];
+        let object_class = self.object_types.types[book_type.index()];
         let level = i32::from(object_class.spell_level());
         let confused = self.confusion();
         let continuing = self.action_context.spellbook.delay != 0
             && self.action_context.spellbook.book == Some(book);
-        let dull = self.object_types.description(book_type as usize) == Some("dull");
+        let dull = self.object_types.description(book_type.index()) == Some("dull");
         if !confused && !self.has_property(SLEEP_RES) && dull {
             let mut dullness = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
@@ -456,7 +457,7 @@ impl Game {
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
                 7 => -8 * delay,
-                _ => panic!("Unknown spellbook level {level}, book {book_type};"),
+                _ => panic!("Unknown spellbook level {level}, book {};", book_type.0),
             } as i8;
             let known = self.spell_index(book_type);
             if known.is_some_and(|i| self.spellbook[i].retention > KEEN / 10) {
@@ -569,7 +570,7 @@ pub(super) enum SpellKnowledge {
 impl Game {
     /// How well the hero knows the spell of book type `object_type`.
     /// C: spell.c:known_spell()
-    pub(super) fn spell_knowledge(&self, object_type: i16) -> SpellKnowledge {
+    pub(super) fn spell_knowledge(&self, object_type: ObjectTypeId) -> SpellKnowledge {
         match self
             .spell_index(object_type)
             .map(|i| self.spellbook[i].retention)
@@ -584,7 +585,7 @@ impl Game {
     /// The hero learns the spell of book type `object_type` without a book, or
     /// relearns it: its letter, if that does anything.
     /// C: spell.c:force_learn_spell()
-    pub(super) fn learn_spell_at_once(&mut self, object_type: i16) -> Option<u8> {
+    pub(super) fn learn_spell_at_once(&mut self, object_type: ObjectTypeId) -> Option<u8> {
         if matches!(object_type, SPE_BLANK_PAPER | SPE_BOOK_OF_THE_DEAD)
             || self.spell_knowledge(object_type) == SpellKnowledge::Fresh
         {
@@ -599,7 +600,7 @@ impl Game {
         }
         self.spellbook[i] = KnownSpell {
             id: object_type,
-            level: self.object_types.types[object_type as usize]
+            level: self.object_types.types[object_type.index()]
                 .spell_level()
                 .into(),
             retention: KEEN, // Set spl_book[i].sp_know to KEEN.
@@ -609,12 +610,12 @@ impl Game {
 
     /// Which of the hero's spells is type `object_type`.
     /// C: spell.c:spell_idx()
-    pub(crate) fn spell_index(&self, object_type: i16) -> Option<usize> {
+    pub(crate) fn spell_index(&self, object_type: ObjectTypeId) -> Option<usize> {
         (0..self.spell_count()).find(|&i| self.spellbook[i].id == object_type)
     }
 
     /// The skill level the hero has in spells like `object_type`.
-    fn spell_skill(&self, object_type: i16) -> i32 {
+    fn spell_skill(&self, object_type: ObjectTypeId) -> i32 {
         let skill = self.spell_skill_type(object_type);
         self.hero.weapon_skills[skill.index()].skill.into()
     }
@@ -1025,7 +1026,8 @@ impl Game {
             } else {
                 let damage = self.spell_damage_with_bonus(self.hero.experience_level / 2 + 1);
                 let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
-                let ray = i32::from(kind - SPE_MAGIC_MISSILE) + 10;
+                let ray = i32::from(kind.0 - SPE_MAGIC_MISSILE.0) + 10;
+
                 self.explode(x, y, ray, damage, BlastSource::Magic, look, false);
             }
             self.hero.dx = center_x + self.rng.roll(3) - 2;
@@ -1045,7 +1047,7 @@ impl Game {
     /// Casts spell type `object_type`, which the hero knows, at themselves if
     /// `at_hero`.
     /// C: spell.c:spelleffects()
-    pub(crate) fn spell_effects(&mut self, object_type: i16, at_hero: bool) -> i32 {
+    pub(crate) fn spell_effects(&mut self, object_type: ObjectTypeId, at_hero: bool) -> i32 {
         let Some(spell) = self.spell_index(object_type) else {
             return ECMD_OK;
         };
@@ -1064,7 +1066,12 @@ impl Game {
     /// Casts spell type `object_type`, for so much `energy`, whether or not
     /// the hero knows it.
     /// C: spell.c:spelleffects()
-    pub(crate) fn perform_spell(&mut self, object_type: i16, at_hero: bool, energy: i32) -> i32 {
+    pub(crate) fn perform_spell(
+        &mut self,
+        object_type: ObjectTypeId,
+        at_hero: bool,
+        energy: i32,
+    ) -> i32 {
         self.hero.energy -= energy;
         self.display_state.update_status = true;
         self.exercise(A_WIS, true);
@@ -1144,7 +1151,7 @@ impl Game {
                 }
             }
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
-            _ => panic!("Unknown spell {object_type} attempted."),
+            _ => panic!("Unknown spell {} attempted.", object_type.0),
         }
         self.delete_object(pseudo, None);
         ECMD_TIME
@@ -1400,7 +1407,7 @@ impl Game {
         }
         let key = |i: usize| {
             let object_type = self.spellbook[i].id;
-            let object_class = &self.object_types.types[object_type as usize];
+            let object_class = &self.object_types.types[object_type.index()];
             let (level, skill) = (
                 i32::from(object_class.spell_level()),
                 i32::from(object_class.subtype),
@@ -1533,13 +1540,13 @@ impl Game {
         let metallic = |object: Option<ObjectId>| {
             object.is_some_and(|o| {
                 let object_type = self.objects.get(o).kind;
-                (IRON..=MITHRIL).contains(&self.object_types.types[object_type as usize].material)
+                (IRON..=MITHRIL).contains(&self.object_types.types[object_type.index()].material)
             })
         };
-        let is = |object: Option<ObjectId>, object_type: i16| {
+        let is = |object: Option<ObjectId>, object_type: ObjectTypeId| {
             object.is_some_and(|o| self.objects.get(o).kind == object_type)
         };
-        let special = sp_id == role.special_spell as i16;
+        let special = sp_id == ObjectTypeId(role.special_spell as i16);
         let mut caster_penalty = role.spell_base;
         if metallic(w.body_armor) && !paladin_bonus {
             caster_penalty += if is(w.cloak, ROBE) {
@@ -1595,7 +1602,7 @@ impl Game {
                 .map_or(0, |learning| learning.min(20));
         }
         chance = chance.clamp(0, 120);
-        let small = self.object_types.types[SMALL_SHIELD as usize].weight as i32;
+        let small = self.object_types.types[SMALL_SHIELD.index()].weight as i32;
         if w.shield.is_some_and(|s| self.weight(s) > small) {
             chance /= if special { 2 } else { 4 };
         }
@@ -1656,7 +1663,7 @@ impl Game {
     }
 
     /// C: spell.c:spell_skilltype()
-    pub(crate) fn spell_skill_type(&self, book_type: i16) -> SkillKind {
-        SkillKind(self.object_types.types[book_type as usize].subtype)
+    pub(crate) fn spell_skill_type(&self, book_type: ObjectTypeId) -> SkillKind {
+        SkillKind(self.object_types.types[book_type.index()].subtype)
     }
 }

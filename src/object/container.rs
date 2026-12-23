@@ -29,6 +29,7 @@ use crate::interface::window_helpers::{
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::LOST_DROPPED;
 use crate::tables::ids::*;
 
@@ -69,7 +70,7 @@ fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     } else if Game::is_container(o.kind)
         || (o.kind == HORN_OF_PLENTY
             && o.description_known
-            && game.object_types.types[o.kind as usize].name_known)
+            && game.object_types.types[o.kind.index()].name_known)
     {
         ObjectSuitability::Suggest
     } else {
@@ -884,7 +885,7 @@ impl Game {
     }
 
     /// C macro: obj.h:age_is_relative()
-    pub(crate) fn age_is_relative(object_type: i16) -> bool {
+    pub(crate) fn age_is_relative(object_type: ObjectTypeId) -> bool {
         matches!(
             object_type,
             BRASS_LANTERN
@@ -1192,7 +1193,7 @@ impl Game {
             b.extend_from_slice(b"...");
             Some(String::from_utf8_lossy(&b).into_owned())
         };
-        let object_type = self.objects.get(object).kind as usize;
+        let object_type = self.objects.get(object).kind.index();
         let called_name = self.object_types.called_names[object_type].clone();
         let given_name = self.objects.get(object).given_name().map(str::to_owned);
         let (short_u, short_o) = (short(&called_name), short(&given_name));
@@ -1956,7 +1957,7 @@ impl Game {
                 || !Self::is_container(object_type)
                 || (object_type == BAG_OF_TRICKS
                     && o.description_known
-                    && self.object_types.types[object_type as usize].name_known)
+                    && self.object_types.types[object_type.index()].name_known)
             {
                 continue;
             }

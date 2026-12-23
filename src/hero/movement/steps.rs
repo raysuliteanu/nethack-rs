@@ -25,6 +25,7 @@ use super::{
 };
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {
@@ -1422,7 +1423,7 @@ impl Game {
             target = "an unknown obstacle".to_owned();
         } else {
             solid = !self.accessible(x, y) || self.terrain_at(x, y).is_furniture();
-            let at = |g: &Self, object_type: i16| {
+            let at = |g: &Self, object_type: ObjectTypeId| {
                 let head =
                     g.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
                 g.objects

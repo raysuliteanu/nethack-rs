@@ -34,6 +34,7 @@ use std::collections::HashMap;
 use crate::game::Game;
 use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
+use crate::tables::ObjectTypeId;
 
 /// C `sizeof(struct obj)` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -97,7 +98,7 @@ pub struct Object {
     /// C: oy
     pub y: i16,
     /// C: otyp
-    pub kind: i16,
+    pub kind: ObjectTypeId,
     /// C: owt
     pub weight: u32,
     /// C `long`.

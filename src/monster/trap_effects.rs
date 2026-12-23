@@ -25,6 +25,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].
@@ -353,7 +354,7 @@ impl Game {
         &mut self,
         monster: MonsterId,
         trap: usize,
-        kind: i16,
+        kind: ObjectTypeId,
         level: i32,
     ) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
@@ -390,7 +391,7 @@ impl Game {
 
     /// One missile of `kind` from trap `trap`.
     /// C: trap.c:t_missile()
-    pub(crate) fn trap_missile(&mut self, kind: i16, trap: usize) -> ObjectId {
+    pub(crate) fn trap_missile(&mut self, kind: ObjectTypeId, trap: usize) -> ObjectId {
         let missile = self.make_object(kind, true, false);
         let (x, y) = (
             self.level.traps[trap].position.x,

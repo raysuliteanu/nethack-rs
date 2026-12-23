@@ -34,6 +34,7 @@ use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use crate::object::types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
@@ -669,7 +670,7 @@ pub struct Game {
     pub last_inventory_letter: i32,
     /// .`gn.nocreate4`: types `initial_inventory()` must not make.
     /// C: gn.nocreate
-    pub(crate) no_create_types: [i16; 4],
+    pub(crate) no_create_types: [ObjectTypeId; 4],
     /// The wielded object is not a melee weapon.
     /// C: gu.unweapon
     pub(crate) wielding_non_weapon: bool,
@@ -1085,7 +1086,7 @@ impl Game {
                 crate::hero::new_hero::MAXSPELL + 1
             ],
             last_inventory_letter: 51,
-            no_create_types: [0; 4],
+            no_create_types: [ObjectTypeId(0); 4],
             wielding_non_weapon: false,
             max_rank_title_length: 0,
             weight_capacity: 0,

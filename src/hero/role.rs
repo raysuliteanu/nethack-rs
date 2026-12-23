@@ -870,7 +870,7 @@ impl Game {
             u8::from(alignment_god_title(&self.role, alignment) == "goddess");
 
         if self.role.species == PM_CLERIC {
-            self.object_types.types[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL.0;
+            self.object_types.types[SPE_LIGHT.index()].subtype = P_CLERIC_SPELL.0;
         }
     }
 

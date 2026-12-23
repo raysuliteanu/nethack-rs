@@ -42,6 +42,7 @@ use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::object::OBJ_FLOOR;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use wall_angles::wall_angle;
 
@@ -270,7 +271,7 @@ pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
 /// An object class's generic glyph, on its own or on top of a pile.
 /// C macro: display.h:glyph_is_generic_object()
 fn glyph_is_generic_object(glyph: i32) -> bool {
-    let first = i32::from(FIRST_OBJECT);
+    let first = i32::from(FIRST_OBJECT.0);
     (glyph > GLYPH_OBJ_OFF && glyph < GLYPH_OBJ_OFF + first - 1)
         || (glyph > GLYPH_OBJ_PILETOP_OFF && glyph < GLYPH_OBJ_PILETOP_OFF + first - 1)
 }
@@ -282,7 +283,7 @@ fn glyph_kind(glyph: i32) -> (&'static str, i32) {
     if !(0..MAX_GLYPH).contains(&glyph) {
         return ("invalid", -1);
     }
-    let first_object = i32::from(FIRST_OBJECT);
+    let first_object = i32::from(FIRST_OBJECT.0);
     let kinds: [(i32, &str); 39] = [
         (GLYPH_NOTHING_OFF, "nothing"),
         (GLYPH_UNEXPLORED_OFF, "unexplored"),
@@ -976,8 +977,8 @@ pub(crate) fn glyph_map_symbol(glyph: i32) -> u32 {
 }
 
 /// C macro: display.h:objnum_to_glyph()
-pub(crate) fn object_glyph(object_type: i16) -> i32 {
-    i32::from(object_type) + GLYPH_OBJ_OFF
+pub(crate) fn object_glyph(object_type: ObjectTypeId) -> i32 {
+    i32::from(object_type.0) + GLYPH_OBJ_OFF
 }
 
 /// C macro: display.h:detected_monnum_to_glyph()
@@ -1022,11 +1023,13 @@ impl Game {
     }
 
     /// C macro: display.h:random_object()
-    fn random_object(&mut self) -> i16 {
-        (self
-            .rng
-            .below_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT))
-            + i32::from(FIRST_OBJECT)) as i16
+    fn random_object(&mut self) -> ObjectTypeId {
+        ObjectTypeId(
+            (self
+                .rng
+                .below_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT.0))
+                + i32::from(FIRST_OBJECT.0)) as i16,
+        )
     }
 
     /// A random monster type while hallucinating.
@@ -1045,7 +1048,7 @@ impl Game {
         if random_type == CORPSE {
             i32::from(self.random_monster()) + GLYPH_BODY_OFF
         } else {
-            i32::from(random_type) + GLYPH_OBJ_OFF
+            i32::from(random_type.0) + GLYPH_OBJ_OFF
         }
     }
 
@@ -1184,7 +1187,7 @@ impl Game {
         if generic {
             i32::from(class) + base
         } else {
-            i32::from(object_type) + base
+            i32::from(object_type.0) + base
         }
     }
 

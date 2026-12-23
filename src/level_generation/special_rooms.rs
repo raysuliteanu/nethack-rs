@@ -29,6 +29,7 @@ use crate::dungeon::level::{
 use crate::game::{Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
 use crate::tables::GenerationFlags;
+use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
 use crate::tables::ids::{
     ALL_TRAPS, AMULET_OF_YENDOR, CHEST, CORPSE, EGG, FOOD_CLASS, G_GONE, GOLD_PIECE, LARGE_BOX,
@@ -593,7 +594,7 @@ impl Game {
     /// C: mkobj.c:mk_tt_object()
     pub(crate) fn make_topten_object(
         &mut self,
-        object_type: i16,
+        object_type: ObjectTypeId,
         x: i16,
         y: i16,
     ) -> crate::game::ObjectId {
@@ -1229,7 +1230,7 @@ impl Game {
         if item_type == VEGETARIAN_CLASS {
             self.make_vegetarian_object_at(spot_x, spot_y);
         } else if item_type < 0 {
-            self.make_object_at(-item_type as i16, spot_x, spot_y, true, true);
+            self.make_object_at(ObjectTypeId(-item_type as i16), spot_x, spot_y, true, true);
         } else {
             self.make_random_object_at(item_type as i8, spot_x, spot_y, true);
         }
@@ -1261,11 +1262,11 @@ impl Game {
         if class.class != FOOD_CLASS {
             return false;
         }
-        if class.material == VEGGY || object_type == EGG as usize {
+        if class.material == VEGGY || object_type == EGG.index() {
             return true;
         }
         // The vegetarian stand-in for a corpse type, a lichen.
-        (object_type == TIN as usize || object_type == CORPSE as usize)
+        (object_type == TIN.index() || object_type == CORPSE.index())
             && self.monster_types[PM_LICHEN as usize].vegetarian()
     }
 
@@ -1276,7 +1277,7 @@ impl Game {
         if o.class != FOOD_CLASS {
             return false;
         }
-        let class = &self.object_types.types[o.kind as usize];
+        let class = &self.object_types.types[o.kind.index()];
         let vegetarian = usize::try_from(o.corpse_species)
             .ok()
             .and_then(|species| self.monster_types.get(species))
@@ -1320,7 +1321,7 @@ impl Game {
     /// A random item for a health food store.
     /// C: shknam.c:mkveggy_at()
     fn make_vegetarian_object_at(&mut self, spot_x: i16, spot_y: i16) {
-        let object_type = self.shopkeeper_vegetarian_food() as i16;
+        let object_type = ObjectTypeId(self.shopkeeper_vegetarian_food() as i16);
         let object = self.make_object_at(object_type, spot_x, spot_y, true, true);
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);

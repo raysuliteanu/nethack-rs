@@ -17,6 +17,7 @@ use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHan
 use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
 use crate::interface::pick_position::glyph_is_object;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::tables::{LOADSYMS, OBJECTS};
 
@@ -93,20 +94,22 @@ fn as_glyph_name(text: &str) -> String {
 /// The name of object type `kind` in glyph names; `None` for types that have
 /// none.
 fn object_glyph_name(kind: i32) -> Option<String> {
-    let kind = kind as i16;
+    let kind = ObjectTypeId(kind as i16);
+
     if (kind > SCR_STINKING_CLOUD && kind < SCR_MAIL) || (kind > WAN_LIGHTNING && kind < GOLD_PIECE)
     {
         return None;
     }
     let prefix = match kind {
-        WAN_LIGHT..=WAN_LIGHTNING => "wand of ",
+        _ if (WAN_LIGHT..=WAN_LIGHTNING).contains(&kind) => "wand of ",
         SPE_BLANK_PAPER => "",
-        SPE_DIG.. if kind < SPE_BLANK_PAPER => "spellbook of ",
-        SCR_ENCHANT_ARMOR..=SCR_STINKING_CLOUD => "scroll of ",
+        _ if kind >= SPE_DIG && kind < SPE_BLANK_PAPER => "spellbook of ",
+        _ if (SCR_ENCHANT_ARMOR..=SCR_STINKING_CLOUD).contains(&kind) => "scroll of ",
         // Like C, "flask of nwater" (UB-088).
         POT_WATER => "flask of n",
-        POT_GAIN_ABILITY.. if kind < POT_WATER => "potion of ",
-        RIN_ADORNMENT..=RIN_PROTECTION_FROM_SHAPE_CHAN => "ring of ",
+        _ if kind >= POT_GAIN_ABILITY && kind < POT_WATER => "potion of ",
+        _ if (RIN_ADORNMENT..=RIN_PROTECTION_FROM_SHAPE_CHAN).contains(&kind) => "ring of ",
+
         LAND_MINE => "unset ",
         _ => "",
     };
@@ -115,7 +118,7 @@ fn object_glyph_name(kind: i32) -> Option<String> {
         SPE_BLANK_PAPER => "blank spellbook",
         SLIME_MOLD => "slime mold",
         _ => {
-            let object = &OBJECTS[kind as usize];
+            let object = &OBJECTS[kind.index()];
             object.name.or(object.description).unwrap_or_default()
         }
     };
@@ -170,7 +173,7 @@ pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
             .find(|&&(start, _)| glyph >= start)
             .expect("the last range starts with 0");
         let offset = glyph - start;
-        let generic = i32::from(crate::tables::ids::FIRST_OBJECT) - 1;
+        let generic = i32::from(crate::tables::ids::FIRST_OBJECT.0) - 1;
         match start {
             // C's ranges leave the generic objects on top of piles out of the
             // piles, and the last of them out of the objects (UB-099,
@@ -266,9 +269,9 @@ fn object_kind_of(glyph: i32) -> Option<i32> {
         GLYPH_OBJ_OFF..GLYPH_CMAP_OFF => Some(glyph - GLYPH_OBJ_OFF),
         GLYPH_OBJ_PILETOP_OFF..GLYPH_BODY_PILETOP_OFF => Some(glyph - GLYPH_OBJ_PILETOP_OFF),
         GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF
-        | GLYPH_BODY_PILETOP_OFF..GLYPH_STATUE_MALE_PILETOP_OFF => Some(i32::from(CORPSE)),
+        | GLYPH_BODY_PILETOP_OFF..GLYPH_STATUE_MALE_PILETOP_OFF => Some(i32::from(CORPSE.0)),
         GLYPH_STATUE_OFF..GLYPH_PILETOP_OFF
-        | GLYPH_STATUE_MALE_PILETOP_OFF..GLYPH_UNEXPLORED_OFF => Some(i32::from(STATUE)),
+        | GLYPH_STATUE_MALE_PILETOP_OFF..GLYPH_UNEXPLORED_OFF => Some(i32::from(STATUE.0)),
         _ => None,
     }
 }

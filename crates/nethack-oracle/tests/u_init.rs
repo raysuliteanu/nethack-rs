@@ -85,13 +85,17 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
         let rust: Vec<_> = game
             .spellbook
             .iter()
-            .map(|s| (s.id, s.level, s.retention))
+            .map(|s| (s.id.0, s.level, s.retention))
             .collect();
         assert_eq!(spells, rust, "{context}: spells");
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types.discoveries[..],
+            game.object_types
+                .discoveries
+                .iter()
+                .map(|kind| kind.0)
+                .collect::<Vec<_>>()[..],
             "{context}: discoveries"
         );
         let objects = &*(&raw const g::objects);

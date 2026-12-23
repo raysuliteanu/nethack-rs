@@ -27,6 +27,7 @@ use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::interface::terminal::TerminalWindowPort;
+use crate::tables::ObjectTypeId;
 
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
 /// otherwise; `just install` sets it.
@@ -338,14 +339,14 @@ impl Game {
                 monster.corpse_weight,
             ));
         }
-        for kind in 0..crate::tables::ids::NUM_OBJECTS {
-            let info = &self.object_types.types[kind as usize];
+        for kind in (0..crate::tables::ids::NUM_OBJECTS).map(ObjectTypeId) {
+            let info = &self.object_types.types[kind.index()];
             let weight = info.weight;
             if weight == 0 || (info.name.is_none() && kind != crate::tables::ids::SLIME_MOLD) {
                 continue;
             }
             let unique = info.unique;
-            self.object_types.types[kind as usize].name_known = true;
+            self.object_types.types[kind.index()].name_known = true;
             let name = if kind == crate::tables::ids::SLIME_MOLD {
                 "slime mold".to_owned()
             } else {

@@ -23,6 +23,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What explodes.
@@ -32,7 +33,7 @@ pub(crate) enum BlastSource<'a> {
     Magic,
     /// A wand of this type that breaks.
     /// C: WAND_CLASS
-    Wand(i16),
+    Wand(ObjectTypeId),
     /// C: BURNING_OIL
     BurningOil,
     /// C: SCROLL_CLASS
@@ -190,16 +191,16 @@ impl Game {
     ) {
         let mut kind = kind;
         let mut hero_damage = damage;
-        let mut exploding: Option<i16> = None;
+        let mut exploding: Option<ObjectTypeId> = None;
         match source {
             BlastSource::Wand(wand) => {
                 if kind < 0 {
                     exploding = Some(wand);
-                    let ray = self.object_types.types[wand as usize].direction == RAY;
+                    let ray = self.object_types.types[wand.index()].direction == RAY;
                     // Most attack wands produce specific explosions; other
                     // types produce a generic magical explosion.
                     kind = if ray && wand != WAN_DIGGING && wand != WAN_SLEEP {
-                        i32::from(wand - WAN_MAGIC_MISSILE)
+                        i32::from(wand.0 - WAN_MAGIC_MISSILE.0)
                     } else {
                         0
                     };

@@ -29,6 +29,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::support::calendar::LocalTime;
 use crate::support::util::BUFSZ;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: ACH_AMUL
@@ -1181,7 +1182,7 @@ impl Game {
         let mut valuables = Valuables::default();
         self.count_valuables(self.inventory, &mut valuables);
         for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
-            let cost = i64::from(self.object_types.types[kind as usize].cost);
+            let cost = i64::from(self.object_types.types[kind.index()].cost);
             self.add_to_score(count * cost);
         }
         let artifacts = self.carried_artifacts(self.inventory);
@@ -1237,7 +1238,7 @@ impl Game {
         valuables.gems.sort_by_key(|&(_, count)| -count);
         valuables.amulets.sort_by_key(|&(_, count)| -count);
         for (kind, count) in valuables.gems.into_iter().chain(valuables.amulets) {
-            let t = self.object_types.types[kind as usize];
+            let t = self.object_types.types[kind.index()];
             let line = if t.class != GEM_CLASS || kind <= LAST_REAL_GEM {
                 let object = self.make_object(kind, false, false);
                 self.discover_object(kind, true, true, false);
@@ -1278,7 +1279,7 @@ impl Game {
             let name = if number != 0 {
                 crate::object::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
             } else {
-                self.object_types.types[kind as usize]
+                self.object_types.types[kind.index()]
                     .name
                     .unwrap_or_default()
             };
@@ -1303,7 +1304,10 @@ impl Game {
                 (&mut valuables.amulets, o.kind)
             } else if o.class == GEM_CLASS && o.kind <= LAST_GLASS_GEM {
                 // All glass counts as one kind.
-                (&mut valuables.gems, o.kind.min(LAST_REAL_GEM + 1))
+                (
+                    &mut valuables.gems,
+                    o.kind.min(ObjectTypeId(LAST_REAL_GEM.0 + 1)),
+                )
             } else {
                 continue;
             };
@@ -1351,8 +1355,8 @@ impl Game {
 /// C: struct val_list
 #[derive(Default)]
 struct Valuables {
-    gems: Vec<(i16, i64)>,
-    amulets: Vec<(i16, i64)>,
+    gems: Vec<(ObjectTypeId, i64)>,
+    amulets: Vec<(ObjectTypeId, i64)>,
 }
 
 /// The story of how the hero died of `killer`.

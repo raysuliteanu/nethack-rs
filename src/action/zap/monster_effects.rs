@@ -29,6 +29,7 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What a zap did to a monster, beyond its own effect.
@@ -71,7 +72,7 @@ fn is_stone_furniture(symbol: u32) -> bool {
 /// Object type `kind` is made of stone, for a mimic posing as it.
 /// C: mkobj.c:stone_object_type()
 fn is_stone_object(kind: u32) -> bool {
-    [BOULDER, STATUE, FIGURINE].contains(&(kind as i16))
+    [BOULDER, STATUE, FIGURINE].contains(&ObjectTypeId(kind as i16))
 }
 
 /// C: insight.c:size_str()
@@ -92,7 +93,7 @@ impl Game {
     fn poses_with_lock(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         match m.appearance_kind() {
-            APPEARANCE_OBJECT => [CHEST, LARGE_BOX].contains(&(m.appearance as i16)),
+            APPEARANCE_OBJECT => [CHEST, LARGE_BOX].contains(&ObjectTypeId(m.appearance as i16)),
             APPEARANCE_FURNITURE => (S_vodoor..=S_hcdoor).contains(&m.appearance),
             _ => false,
         }
@@ -348,7 +349,7 @@ impl Game {
                 }
             }
             WAN_NOTHING => out.wakes = false,
-            _ => self.impossible(&format!("What an interesting effect ({kind})")),
+            _ => self.impossible(&format!("What an interesting effect ({})", kind.0)),
         }
         if out.wakes && !self.monsters.get(monster).is_dead() {
             self.wake_up(monster, !out.helpful);
@@ -374,7 +375,12 @@ impl Game {
     /// A wand, spell or potion of polymorph, `kind`, changes `monster`, if it
     /// doesn't resist; true if the hero sees that.
     /// C: zap.c:bhitm()
-    fn zap_polymorphs_monster(&mut self, monster: MonsterId, kind: i16, class: i8) -> bool {
+    fn zap_polymorphs_monster(
+        &mut self,
+        monster: MonsterId,
+        kind: ObjectTypeId,
+        class: i8,
+    ) -> bool {
         let m = self.monsters.get(monster);
         let just_made = m.species == PM_LONG_WORM
             && m.extensions
@@ -442,7 +448,7 @@ impl Game {
     /// Magic of opening `kind` frees `monster` from what holds it, or the hero
     /// from its hold, or knocks it back.
     /// C: zap.c:bhitm()
-    fn zap_opens_monster(&mut self, monster: MonsterId, kind: i16, out: &mut ZapOutcome) {
+    fn zap_opens_monster(&mut self, monster: MonsterId, kind: ObjectTypeId, out: &mut ZapOutcome) {
         if self.hero.stuck_to == Some(monster) {
             // This releases hero from holder's grasp or holdee from hero's.
             self.release_hold();
@@ -503,7 +509,7 @@ impl Game {
     fn zap_heals_monster(
         &mut self,
         monster: MonsterId,
-        kind: i16,
+        kind: ObjectTypeId,
         class: i8,
         skilled: bool,
         disguised_mimic: bool,
@@ -534,12 +540,12 @@ impl Game {
                 let much = if extra { " much" } else { "" };
                 self.print_message(&format!("{name} looks{much} better."));
             } else if pose == APPEARANCE_OBJECT {
-                if appearance == STRANGE_OBJECT as u32 {
+                if appearance == STRANGE_OBJECT.0 as u32 {
                     // It can do better now.
                     self.set_mimic_appearance(monster);
                     self.update_location(x, y);
                 } else {
-                    let what = self.simple_type_name(appearance as i16);
+                    let what = self.simple_type_name(ObjectTypeId(appearance as i16));
                     let what = self.the_upper(&what);
                     let color = self.object_types.types[appearance as usize].color;
                     let color = crate::action::apply::OBJ_COLORS[color as usize];
@@ -626,7 +632,7 @@ impl Game {
             let kind = self.objects.get(object).kind;
             let quantum = self.is_schroedingers_box(object);
             let o = self.objects.get_mut(object);
-            if matches!(kind, LARGE_BOX..=BAG_OF_TRICKS | STATUE) {
+            if (LARGE_BOX..=BAG_OF_TRICKS).contains(&kind) || kind == STATUE {
                 o.lock_known = true;
                 if !quantum {
                     o.contents_known = true;

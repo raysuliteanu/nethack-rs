@@ -12,6 +12,7 @@ use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::tables::MonsterFlags2;
+use nethack_rs::tables::ObjectTypeId;
 
 use crate::tables::c_char_value;
 
@@ -540,9 +541,9 @@ fn achievement_tracking(c: &cc::achievement_tracking) -> AchievementTracking {
         mines_prize_id: c.mines_prize_oid,
         sokoban_prize_id: c.soko_prize_oid,
         castle_prize_id: c.castle_prize_old,
-        mines_prize_type: c.mines_prize_otyp,
-        sokoban_prize_type: c.soko_prize_otyp,
-        castle_prize_type: c.castle_prize_otyp,
+        mines_prize_type: ObjectTypeId(c.mines_prize_otyp),
+        sokoban_prize_type: ObjectTypeId(c.soko_prize_otyp),
+        castle_prize_type: ObjectTypeId(c.castle_prize_otyp),
         minetown_reached: c.minetn_reached != 0,
     }
 }

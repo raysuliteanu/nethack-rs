@@ -934,7 +934,7 @@ impl Game {
         self.set_player_fruit(&fruit, None);
         // Wishing for "fruit" gives the player's fruit, and for "slime mold"
         // only one that someone named.
-        self.object_types.types[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
+        self.object_types.types[crate::tables::ids::SLIME_MOLD.index()].name = Some("fruit");
         let set = if self.hero_on_rogue_level() {
             GraphicsSet::Rogue
         } else {

@@ -289,7 +289,7 @@ impl Game {
             self.worn.chain = None;
         }
         // The game's state, which comes after the level, has them unworn.
-        let property = self.object_types.types[object.kind as usize].property;
+        let property = self.object_types.types[object.kind.index()].property;
         self.hero.properties[property].extrinsic &= !mask;
     }
 
@@ -870,7 +870,7 @@ impl Game {
             writer.i32(base);
         }
         for &object_type in &self.object_types.discoveries {
-            writer.i16(object_type);
+            writer.i16(object_type.0);
         }
         let count = self.object_types.discoveries.len();
         for index in 0..count {

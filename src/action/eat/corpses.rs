@@ -359,7 +359,8 @@ impl Game {
         });
         self.loop_state.after_move = Some(crate::game_loop::AfterMove::StopMimicking);
         self.hero.appearance_type = crate::monster::creation::APPEARANCE_OBJECT;
-        self.hero.appearance = if hallucinating { ORANGE } else { GOLD_PIECE } as u32;
+        self.hero.appearance = if hallucinating { ORANGE } else { GOLD_PIECE }.0 as u32;
+
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);
         self.cursor_on_hero();

@@ -103,7 +103,7 @@ pub fn dump_game_level(game: &Game, address: LevelAddress) -> String {
     let mut text = dump_level(&level, address);
     for object in game.objects.object_chain(game.level.floor_objects) {
         let o = game.objects.get(object);
-        let name = game.object_types.types[o.kind as usize]
+        let name = game.object_types.types[o.kind.index()]
             .name
             .expect("every object type has a name");
         writeln!(text, "object {name} {} {}", o.x, o.y).expect("writing to a String");

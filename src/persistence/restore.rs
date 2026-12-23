@@ -40,6 +40,7 @@ use crate::persistence::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::program::playground::MAX_LEVELS;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 
@@ -190,7 +191,7 @@ impl Game {
         while reader.another(Object::SIZE)? {
             let mut object = reader.object(self.moves)?;
             let kind = object.kind;
-            if usize::try_from(kind).map_or(true, |k| k >= self.object_types.types.len()) {
+            if usize::try_from(kind.0).map_or(true, |k| k >= self.object_types.types.len()) {
                 return Err(SaveError::Invalid("object type"));
             }
             if source == LevelSource::Bones {
@@ -1227,7 +1228,7 @@ impl Game {
             if !usize::try_from(object_type).is_ok_and(|t| t < count) {
                 return Err(SaveError::Invalid("object type"));
             }
-            *discovery = object_type;
+            *discovery = ObjectTypeId(object_type);
         }
         for index in 0..count {
             reader.structure(SavedObjectType {

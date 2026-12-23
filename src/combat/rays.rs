@@ -41,6 +41,7 @@ use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: hallublasts[]
@@ -352,7 +353,9 @@ impl Game {
                             RayMeets::Absorbed => break,
                         }
                     } else {
-                        if !ray.misses && self.zap_hit(i32::from(self.hero.armor_class), 0) {
+                        if !ray.misses
+                            && self.zap_hit(i32::from(self.hero.armor_class), ObjectTypeId(0))
+                        {
                             range -= 2;
                             let what = self.flash_text(flash);
                             let what = self.the_upper(&what);
@@ -483,9 +486,9 @@ impl Game {
         let by_hero = ray.kind >= 0;
         let damage_type = flash % 10;
         let spell = if (10..20).contains(&ray.kind) {
-            SPE_MAGIC_MISSILE + damage_type as i16
+            ObjectTypeId(SPE_MAGIC_MISSILE.0 + damage_type as i16)
         } else {
-            0
+            ObjectTypeId(0)
         };
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
@@ -796,7 +799,7 @@ impl Game {
             .objects
             .object_chain(self.monsters.get(monster).inventory)
         {
-            let kind = self.objects.get(object).kind as usize;
+            let kind = self.objects.get(object).kind.index();
             let resists = self.object_types.types[kind].property == DISINT_RES
                 || self.object_resists(object, 5, 50)
                 || self.is_quest_artifact(object)
@@ -1325,7 +1328,7 @@ impl Game {
                         self.make_known(kind);
                     }
                     let dice = if kind == WAN_MAGIC_MISSILE { 2 } else { 6 };
-                    (i32::from(kind - WAN_MAGIC_MISSILE), dice)
+                    (i32::from(kind.0 - WAN_MAGIC_MISSILE.0), dice)
                 };
                 self.fight_state.monster_uses_item = true;
                 let direction = self.toward_believed_hero(monster);
@@ -1727,9 +1730,9 @@ impl Game {
     /// Whether a ray hits something with armor class `armor_class`; it is that of the
     /// hero's spell `spell`, or 0.
     /// C: zap.c:zap_hit()
-    pub(crate) fn zap_hit(&mut self, armor_class: i32, spell: i16) -> bool {
+    pub(crate) fn zap_hit(&mut self, armor_class: i32, spell: ObjectTypeId) -> bool {
         let chance = self.rng.below(20);
-        let bonus = if spell != 0 {
+        let bonus = if spell != ObjectTypeId(0) {
             self.spell_to_hit_bonus(spell)
         } else {
             0

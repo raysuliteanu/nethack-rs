@@ -26,6 +26,7 @@ use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 const LUA_TNUMBER: c_int = 3;
@@ -208,7 +209,7 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
                 LUA_TUSERDATA => {
                     let low = check_lua_object(state, 1);
                     if let Some(object) = game.lua_object_slots[low.slot].flatten() {
-                        object_type = i64::from(game.objects.get(object).kind);
+                        object_type = i64::from(game.objects.get(object).kind.0);
                     }
                 }
                 _ => {}
@@ -270,7 +271,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
                 return 1;
             };
             let o = game.objects.get(id).clone();
-            let object_type = o.kind as usize;
+            let object_type = o.kind.index();
             set_int(state, c"has_contents", i64::from(o.contents.is_some()));
             set_int(
                 state,
@@ -280,7 +281,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"o_id", i64::from(o.id));
             set_int(state, c"ox", i64::from(o.x));
             set_int(state, c"oy", i64::from(o.y));
-            set_int(state, c"otyp", i64::from(o.kind));
+            set_int(state, c"otyp", i64::from(o.kind.0));
             if let Some(name) = game.object_types.types[object_type].name {
                 set_string_field(state, c"otyp_name", name);
             }
@@ -396,7 +397,7 @@ pub(super) unsafe fn find_object_type(
     game: &Game,
     s: Option<&str>,
     object_class: i8,
-) -> i16 {
+) -> ObjectTypeId {
     let Some(s) = s.filter(|s| !s.is_empty()) else {
         return STRANGE_OBJECT;
     };
@@ -432,7 +433,7 @@ pub(super) unsafe fn find_object_type(
     let count = NUM_OBJECTS as usize;
     for (i, o) in game.object_types.types[..count].iter().enumerate() {
         if (class == 0 || class == o.class) && o.name.is_some_and(|n| is_equal(s, n)) {
-            return i as i16;
+            return ObjectTypeId(i as i16);
         }
     }
     for i in 0..count {
@@ -441,7 +442,7 @@ pub(super) unsafe fn find_object_type(
             .description(i)
             .is_some_and(|d| is_equal(s, d))
         {
-            return i as i16;
+            return ObjectTypeId(i as i16);
         }
     }
     unsafe { raise_error(state, "Unknown object id") };

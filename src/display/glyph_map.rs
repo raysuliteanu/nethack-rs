@@ -125,21 +125,21 @@ impl Game {
             } else if glyph >= GLYPH_STATUE_FEM_PILETOP_OFF {
                 symbol_position =
                     monster(glyph - GLYPH_STATUE_FEM_PILETOP_OFF).symbol as usize + SYM_OFF_M;
-                color = object_color(i32::from(STATUE));
+                color = object_color(i32::from(STATUE.0));
                 flags |= MG_STATUE | MG_FEMALE | MG_OBJPILE;
             } else if glyph >= GLYPH_STATUE_MALE_PILETOP_OFF {
                 symbol_position =
                     monster(glyph - GLYPH_STATUE_MALE_PILETOP_OFF).symbol as usize + SYM_OFF_M;
-                color = object_color(i32::from(STATUE));
+                color = object_color(i32::from(STATUE.0));
                 flags |= MG_STATUE | MG_MALE | MG_OBJPILE;
             } else if glyph >= GLYPH_BODY_PILETOP_OFF {
                 symbol_position =
-                    self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
+                    self.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
                 color = monster(glyph - GLYPH_BODY_PILETOP_OFF).color;
                 flags |= MG_CORPSE | MG_OBJPILE;
             } else if glyph >= GLYPH_OBJ_PILETOP_OFF {
                 let offset = glyph - GLYPH_OBJ_PILETOP_OFF;
-                symbol_position = if offset == i32::from(BOULDER) {
+                symbol_position = if offset == i32::from(BOULDER.0) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
                     self.object_types.types[offset as usize].class as usize + SYM_OFF_O
@@ -148,12 +148,12 @@ impl Game {
                 flags |= MG_OBJPILE;
             } else if glyph >= GLYPH_STATUE_FEM_OFF {
                 symbol_position = monster(glyph - GLYPH_STATUE_FEM_OFF).symbol as usize + SYM_OFF_M;
-                color = object_color(i32::from(STATUE));
+                color = object_color(i32::from(STATUE.0));
                 flags |= MG_STATUE | MG_FEMALE;
             } else if glyph >= GLYPH_STATUE_MALE_OFF {
                 symbol_position =
                     monster(glyph - GLYPH_STATUE_MALE_OFF).symbol as usize + SYM_OFF_M;
-                color = object_color(i32::from(STATUE));
+                color = object_color(i32::from(STATUE.0));
                 flags |= MG_STATUE | MG_MALE;
             } else if glyph >= GLYPH_WARNING_OFF {
                 let offset = (glyph - GLYPH_WARNING_OFF) as usize;
@@ -222,7 +222,7 @@ impl Game {
                 color = DEFSYMS[S_stone as usize].color;
             } else if glyph >= GLYPH_OBJ_OFF {
                 let offset = glyph - GLYPH_OBJ_OFF;
-                symbol_position = if offset == i32::from(BOULDER) {
+                symbol_position = if offset == i32::from(BOULDER.0) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
                     self.object_types.types[offset as usize].class as usize + SYM_OFF_O
@@ -239,7 +239,7 @@ impl Game {
                 flags |= MG_RIDDEN | MG_MALE;
             } else if glyph >= GLYPH_BODY_OFF {
                 symbol_position =
-                    self.object_types.types[CORPSE as usize].class as usize + SYM_OFF_O;
+                    self.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
                 color = monster(glyph - GLYPH_BODY_OFF).color;
                 flags |= MG_CORPSE;
             } else if glyph >= GLYPH_DETECT_FEM_OFF {

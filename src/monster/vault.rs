@@ -610,7 +610,7 @@ impl Game {
         let (posing, what) = (self.hero.appearance_type, self.hero.appearance);
         if posing == APPEARANCE_OBJECT || self.hero.undetected {
             debug_assert!(posing != APPEARANCE_NOTHING || self.hero.undetected);
-            if posing == APPEARANCE_OBJECT && what != GOLD_PIECE as u32 {
+            if posing == APPEARANCE_OBJECT && what != GOLD_PIECE.0 as u32 {
                 let what = self.posing_object_name(posing, what);
                 self.guard_says(&format!("Hey!  Who left that {what} in here?"));
             }

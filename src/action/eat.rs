@@ -81,7 +81,7 @@ impl Game {
                         let extrinsic_protection = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.types[ring.kind as usize].charged
+                                || !self.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
                                     && (extrinsic_protection & !W_RINGL == 0
                                         || (extrinsic_protection & !W_RINGL == W_RINGR
@@ -109,7 +109,7 @@ impl Game {
                         let extrinsic_protection = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.types[ring.kind as usize].charged
+                                || !self.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
                                     && extrinsic_protection & !W_RINGR == 0))
                         {
@@ -406,7 +406,7 @@ impl Game {
         } else if o.globby {
             o.weight
         } else {
-            u32::from(self.object_types.types[o.kind as usize].nutrition)
+            u32::from(self.object_types.types[o.kind.index()].nutrition)
         }
     }
 
@@ -763,7 +763,7 @@ impl Game {
         }
         let (object_type, gem, description_known) =
             (o.kind, o.class == GEM_CLASS, o.description_known);
-        let material = self.object_types.types[object_type as usize].material;
+        let material = self.object_types.types[object_type.index()].material;
         if gem && material == GLASS && description_known {
             self.make_known(object_type);
         }
@@ -839,7 +839,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, species, quantity) = (o.kind, o.corpse_species, o.quantity);
         let (cursed, blessed, is_rotten) = (o.cursed, o.blessed, o.erosion != 0);
-        let material = self.object_types.types[object_type as usize].material;
+        let material = self.object_types.types[object_type.index()].material;
         let smell = self.the_object_with_verb(object, Some("smell"));
         let it = if quantity == 1 { "it" } else { "they" };
         let cadaver = object_type == CORPSE;
@@ -1057,7 +1057,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         let (age, is_rotten) = (o.age, o.erosion != 0);
-        let object_class = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type.index()];
         if object_class.material == FLESH {
             if self.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);

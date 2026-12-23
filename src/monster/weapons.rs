@@ -22,11 +22,12 @@ use crate::monster::movement::{
 use crate::monster::traits::Creature;
 use crate::support::util::distance_squared;
 use crate::tables::ArtifactNumber;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// What monsters throw or shoot, best first.
 /// C: rwep[]
-const RANGED_WEAPONS: [i16; 24] = [
+const RANGED_WEAPONS: [ObjectTypeId; 24] = [
     DWARVISH_SPEAR,
     SILVER_SPEAR,
     ELVEN_SPEAR,
@@ -54,7 +55,7 @@ const RANGED_WEAPONS: [i16; 24] = [
 ];
 
 /// C: pwep[]
-const POLEARMS: [i16; 13] = [
+const POLEARMS: [ObjectTypeId; 13] = [
     HALBERD,
     BARDICHE,
     SPETUM,
@@ -72,7 +73,7 @@ const POLEARMS: [i16; 13] = [
 
 /// What monsters wield to fight hand to hand, best first.
 /// C: hwep[]
-const MELEE_WEAPONS: [i16; 45] = [
+const MELEE_WEAPONS: [ObjectTypeId; 45] = [
     CORPSE, // Cockatrice corpse.
     TSURUGI,
     RUNESWORD,
@@ -125,7 +126,7 @@ const MELEE_WEAPONS: [i16; 45] = [
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ReturningWeapon {
     /// C: otyp
-    pub(crate) kind: i16,
+    pub(crate) kind: ObjectTypeId,
     /// How far it goes, squared.
     pub(crate) range: i32,
     pub(crate) tethered: bool,
@@ -167,7 +168,7 @@ impl Game {
     fn weapon_skill_of(&self, object: ObjectId) -> Option<SkillKind> {
         let o = self.objects.get(object);
         matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
-            .then(|| SkillKind(self.object_types.types[o.kind as usize].subtype))
+            .then(|| SkillKind(self.object_types.types[o.kind.index()].subtype))
     }
 
     /// C macro: obj.h:is_pick()
@@ -191,7 +192,11 @@ impl Game {
 
     /// The first object of type `kind` that monster `monster` can use.
     /// C: weapon.c:oselect()
-    fn select_monster_object(&mut self, monster: MonsterId, kind: i16) -> Option<ObjectId> {
+    fn select_monster_object(
+        &mut self,
+        monster: MonsterId,
+        kind: ObjectTypeId,
+    ) -> Option<ObjectId> {
         let inventory = self.monsters.get(monster).inventory;
         for id in self.objects.object_chain(inventory) {
             let o = self.objects.get(id);
@@ -214,8 +219,8 @@ impl Game {
 
     /// Whether monster `monster` has the hands for weapons of type `kind`
     /// and does not mind their silver.
-    fn can_handle_weapon_kind(&self, monster: MonsterId, kind: i16, strong: bool) -> bool {
-        let t = &self.object_types.types[kind as usize];
+    fn can_handle_weapon_kind(&self, monster: MonsterId, kind: ObjectTypeId, strong: bool) -> bool {
+        let t = &self.object_types.types[kind.index()];
         (strong || !t.big) && (t.material != SILVER || !self.monster_hates_silver_of(monster))
     }
 
@@ -311,9 +316,9 @@ impl Game {
             }
             // KMH -- belongs here so daggers (and orcish daggers) work.
             propellor = Propellor::Hands;
-            let skill = i32::from(self.object_types.types[kind as usize].subtype);
+            let skill = i32::from(self.object_types.types[kind.index()].subtype);
             if skill < 0 {
-                let launchers: &[i16] = match SkillKind((-skill) as i8) {
+                let launchers: &[ObjectTypeId] = match SkillKind((-skill) as i8) {
                     P_BOW => &[YUMI, ELVEN_BOW, BOW, ORCISH_BOW],
                     P_SLING => &[SLING],
                     P_CROSSBOW => &[CROSSBOW],
@@ -386,7 +391,7 @@ impl Game {
             if o.class == WEAPON_CLASS
                 && o.artifact != 0
                 && self.monster_can_touch_artifact(monster, id)
-                && (two_hands || !self.object_types.types[self.objects.get(id).kind as usize].big)
+                && (two_hands || !self.object_types.types[self.objects.get(id).kind.index()].big)
             {
                 return Some(id);
             }

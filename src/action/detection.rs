@@ -25,6 +25,7 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::grammar::plural;
+use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.
@@ -158,7 +159,7 @@ impl Game {
     /// C: detect.c:o_material()
     fn object_of_material(&self, object: ObjectId, material: u8) -> Option<ObjectId> {
         let o = self.objects.get(object);
-        if self.object_types.types[o.kind as usize].material == material {
+        if self.object_types.types[o.kind.index()].material == material {
             return Some(object);
         }
         self.objects
@@ -205,7 +206,7 @@ impl Game {
             return pile.is_none()
                 && monster.is_none_or(|m| self.monsters.get(m).inventory.is_none());
         }
-        let shown = &self.object_types.types[crate::command::look::glyph_object(glyph) as usize];
+        let shown = &self.object_types.types[crate::command::look::glyph_object(glyph).index()];
         let sought = if gold_too && shown.material == GOLD {
             Sought::Gold
         } else if class != 0 && shown.class == class {
@@ -246,7 +247,7 @@ impl Game {
     }
 
     /// Shows an object that is not there, of `kind`, at (`x`, `y`).
-    fn map_imaginary_object(&mut self, kind: i16, corpse_species: i32, x: i16, y: i16) {
+    fn map_imaginary_object(&mut self, kind: ObjectTypeId, corpse_species: i32, x: i16, y: i16) {
         let object = self.objects.insert(Object {
             kind,
             corpse_species,
@@ -640,7 +641,7 @@ impl Game {
             // Allow a mimic to override the detected objects it is carrying.
             if mimicked(self, monster) {
                 let m = self.monsters.get(monster);
-                let kind = m.appearance as i16;
+                let kind = ObjectTypeId(m.appearance as i16);
                 let species = m
                     .extensions
                     .as_ref()
@@ -768,14 +769,18 @@ impl Game {
         let hallucinating = self.hallucination();
         if hallucinating || as_gold {
             let kind = if hallucinating {
-                (self.rng.below(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT))
-                    + i32::from(FIRST_OBJECT)) as i16
+                ObjectTypeId(
+                    (self
+                        .rng
+                        .below(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT.0))
+                        + i32::from(FIRST_OBJECT.0)) as i16,
+                )
             } else {
                 GOLD_PIECE
             };
             if kind == GOLD_PIECE {
                 self.rng.roll(10);
-            } else if self.object_types.types[kind as usize].merge {
+            } else if self.object_types.types[kind.index()].merge {
                 self.rng.roll(2);
             }
             let species = self.rng.below(i32::from(NUMMONS)); // For a corpse.
