@@ -512,7 +512,9 @@ impl Game {
             self.log_trouble("savebones", &why);
             return;
         }
-        self.saved_description = description;
+        if let Some(hook) = self.saved_file_hook.as_mut() {
+            hook(description);
+        }
         if self.playground.rename(&draft, &file).is_err() && self.wizard_mode {
             self.print_message(&format!("couldn't rename {draft} to {file}."));
         }

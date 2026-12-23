@@ -543,6 +543,10 @@ pub type InputHook = Box<dyn FnMut(&mut Game)>;
 /// A callback run when the game is over (`Game::end_hook`).
 pub type EndHook = Box<dyn FnOnce(&mut Game)>;
 
+/// A callback run when a save or bones file has been written
+/// (`Game::saved_file_hook`).
+pub type SavedFileHook = Box<dyn FnMut(crate::save_layout::SaveDescription)>;
+
 /// Why a new game could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum NewGameError {
@@ -690,9 +694,9 @@ pub struct Game {
     /// C: WIN_MESSAGE, WIN_STATUS, WIN_MAP, WIN_INVEN
     pub window: Box<dyn crate::window::WindowPort>,
     pub windows: GameWindows,
-    /// Called each time the game is about to ask for a key; the replay
-    /// driver uses it to record the state and to end the run when its
-    /// script is done (ADR 0011).
+    /// Called each time the game is about to read a key, and again while
+    /// the window port's input has ended inside a prompt; the hook may give
+    /// the port more input or end the process (ADR 0011).
     pub input_hook: Option<InputHook>,
     /// What the hero is to get before the first command, for a replay
     /// (`StartupOptions::supplies`).
@@ -701,10 +705,12 @@ pub struct Game {
     /// level.
     /// C: svm.mapseenchn
     pub seen_levels: std::collections::BTreeMap<(i16, i16), crate::dungeon_overview::SeenLevel>,
-    /// The hook is being called because the input ended inside a prompt.
+    /// `input_hook` is being called because the window port's input ended
+    /// inside a prompt.
     pub prompt_waits: bool,
-    /// Called when the game is over, after the last of its output; the driver
-    /// ends the run there, as C exits the process (ADR 0011).
+    /// Called when the game is over, after the last of its output; the hook
+    /// is to end the process, as C exits there (ADR 0011); if it returns,
+    /// the game panics.
     pub end_hook: Option<EndHook>,
     /// The name of the dumplog, with "%" and a letter for what differs from
     /// game to game; none if there is to be no dumplog.
@@ -974,8 +980,9 @@ pub struct Game {
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub last_killer: crate::save_structs::SavedKiller,
-    /// What the save file written last consists of, for comparisons with C's.
-    pub saved_description: crate::save_layout::SaveDescription,
+    /// Called each time the game has written a save file or a bones file,
+    /// with the description of what the file holds.
+    pub saved_file_hook: Option<SavedFileHook>,
     /// Where the vibrating square is.
     /// C: svi.inv_pos
     pub invocation_position: crate::level::Coord,
@@ -1170,7 +1177,7 @@ impl Game {
             last_symbol_set_read: crate::symbols::GraphicsSet::Primary,
             customization_complaints: 0,
             last_killer: Default::default(),
-            saved_description: Default::default(),
+            saved_file_hook: None,
             invocation_position: crate::level::Coord { x: 0, y: 0 },
             converted_save_loaded: false,
             level_left_at: 0,

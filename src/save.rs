@@ -1011,13 +1011,15 @@ impl Game {
             self.delete_level_file(ledger);
         }
         let (contents, description) = writer.finish();
-        self.saved_description = description;
         self.hero.level = here;
         if let Err(error) = self.playground.write(&name, &contents) {
             panic!(
                 "cannot write {} bytes to file {name}: {error}",
                 contents.len()
             );
+        }
+        if let Some(hook) = self.saved_file_hook.as_mut() {
+            hook(description);
         }
         // Get rid of current level.
         self.delete_level_file(here_ledger);

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use nethack_rs::game::Game;
+use nethack_rs::save_layout::SaveDescription;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 
@@ -37,12 +38,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // for, and when the script is used up, the traces and the end of the
     // run (ADR 0011).
     let states = Rc::new(RefCell::new(String::new()));
+    // What the save or bones file written last holds.
+    let saved = Rc::new(RefCell::new(SaveDescription::default()));
+    let latest = saved.clone();
+    game.saved_file_hook = Some(Box::new(move |description| {
+        *latest.borrow_mut() = description;
+    }));
     // The hero may die first; then, like C, the run ends with the game.
-    let ended = (events.clone(), output.clone(), states.clone());
+    let ended = (
+        events.clone(),
+        output.clone(),
+        states.clone(),
+        saved.clone(),
+    );
     game.end_hook = Some(Box::new(move |game: &mut Game| {
-        let (events, output, states) = ended;
+        let (events, output, states, saved) = ended;
         let trace = window_trace(&events.borrow());
-        finish(game, &output, &trace, &states.borrow());
+        finish(game, &output, &trace, &states.borrow(), &saved.borrow());
     }));
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         // The key asked for is the next one not yet used.
@@ -56,7 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut trace = window_trace(&log);
         writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
             .expect("writing to a String");
-        finish(game, &output, &trace, &states.borrow());
+        finish(game, &output, &trace, &states.borrow(), &saved.borrow());
     }));
 
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
@@ -78,13 +90,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Writes the traces in directory `output` and ends the process.
-fn finish(game: &mut Game, output: &Path, trace: &str, states: &str) -> ! {
+fn finish(game: &mut Game, output: &Path, trace: &str, states: &str, saved: &SaveDescription) -> ! {
     let result = std::fs::write(output.join("trace.jsonl"), trace)
         .and_then(|()| std::fs::write(output.join("rng.txt"), game.rng.take_trace_text()))
         .and_then(|()| std::fs::write(output.join("state.jsonl"), states))
         .and_then(|()| {
             // Which bytes of the save file, if any, to compare, and their names.
-            let saved = &game.saved_description;
             let meaning: Vec<u8> = saved.meaning.iter().map(|&m| m as u8).collect();
             std::fs::write(output.join("saved-meaning"), meaning)?;
             let parts = saved.parts.iter();
