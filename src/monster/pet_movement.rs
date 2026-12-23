@@ -12,7 +12,7 @@
 //! C: dogmove.c
 
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Coord, ROWNO};
 use crate::dungeon::teleport::is_on_map;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
@@ -1569,10 +1569,5 @@ impl Game {
         }
         let map = self.windows.map;
         self.window.display_window(map, true);
-    }
-
-    /// Whether (`x`, `y`) is inside a room, where pets stay less close.
-    pub fn is_room_terrain(&self, x: i16, y: i16) -> bool {
-        self.terrain_at(x, y) >= Terrain::Room
     }
 }

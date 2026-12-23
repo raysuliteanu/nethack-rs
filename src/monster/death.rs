@@ -16,7 +16,7 @@
 //!
 //! C: mon.c
 
-use crate::dungeon::level::{Coord, ROWNO, Terrain};
+use crate::dungeon::level::{Coord, ROWNO};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{
     AUGMENT_IT, Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
@@ -1527,11 +1527,6 @@ impl Game {
     /// C macro: rm.h:OBJ_AT()
     pub fn objects_lie_at(&self, x: i16, y: i16) -> bool {
         self.level.objects_at[x as usize * ROWNO + y as usize].is_some()
-    }
-
-    /// Whether (`x`, `y`) is ordinary floor, for what lies on it.
-    pub fn is_room_floor(&self, x: i16, y: i16) -> bool {
-        self.terrain_at(x, y) == Terrain::Room
     }
 }
 

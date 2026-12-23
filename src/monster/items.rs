@@ -17,7 +17,7 @@
 //!
 //! C: muse.c
 
-use crate::dungeon::level::{Coord, RoomKind, Terrain};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, is_on_map};
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -2740,12 +2740,6 @@ impl Game {
         let m = self.monsters.get_mut(monster);
         m.movement -= crate::game_loop::NORMAL_SPEED as i16;
         m.last_move = moves;
-    }
-
-    /// Whether monster `monster` is in a temple, for wands used on priests.
-    pub fn monster_in_temple(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        self.first_room_at(m.x, m.y, RoomKind::Temple) != 0
     }
 }
 

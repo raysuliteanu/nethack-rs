@@ -20,7 +20,7 @@ use crate::monster::death::possessive;
 use crate::monster::names::Article;
 use crate::monster::{BILLSZ, BillState};
 use crate::object::names::body_parts::{ARM, HEAD};
-use crate::object::{OBJ_CONTAINED, OBJ_INVENT, OBJ_ONBILL};
+use crate::object::{OBJ_CONTAINED, OBJ_ONBILL};
 use crate::shop::goods::UnpaidPrice;
 use crate::tables::ids::*;
 
@@ -2267,12 +2267,6 @@ impl Game {
         if self.in_his_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
             self.shop_of_mut(new).bill_state = BillState::Active;
         }
-    }
-
-    /// Whether `object` is in the hero's pack and for sale.
-    pub fn is_unpaid_in_pack(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.unpaid && o.location == OBJ_INVENT
     }
 }
 
