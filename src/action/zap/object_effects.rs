@@ -439,7 +439,6 @@ impl Game {
             self.extract_object(item);
             self.place_object(item, x, y);
         }
-        const CORPSTAT_HISTORIC: i8 = 0x04;
         if !self.action_context.monster_moving
             && self.role.species == PM_ARCHEOLOGIST
             && special & CORPSTAT_HISTORIC != 0

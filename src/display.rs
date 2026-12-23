@@ -1144,8 +1144,6 @@ impl Game {
                         GLYPH_MON_FEM_OFF
                     };
             }
-            const CORPSTAT_GENDER: i8 = 0x03;
-            const CORPSTAT_FEMALE: i8 = 0x01;
             let female = special & CORPSTAT_GENDER == CORPSTAT_FEMALE;
             let base = match (female, on_pile) {
                 (true, true) => GLYPH_STATUE_FEM_PILETOP_OFF,

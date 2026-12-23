@@ -467,6 +467,14 @@ const ID_FAMILIES: [(&str, &str, bool); 46] = [
     ("glyph_offsets_", "i32", false),
 ];
 
+/// Why a family of `ID_FAMILIES` stays plain integers rather than a type,
+/// written as a comment above its constants.
+const ID_FAMILY_NOTES: [(&str, &str); 1] = [(
+    "CORPSTAT_",
+    "Plain integers: they end up in an object's `special` (C `spe`), which\n\
+     holds other meanings for other classes and must stay i8.",
+)];
+
 /// The source of `src/tables/ids.rs`: the C enum and `#define` values the
 /// port names, read from the bindings in declaration order.
 pub fn ids_source() -> String {
@@ -506,6 +514,11 @@ pub fn ids_source() -> String {
             };
             if !wrote_family {
                 writeln!(source, "\n// {prefix}*").expect("writing to a String");
+                if let Some((_, note)) = ID_FAMILY_NOTES.iter().find(|(p, _)| *p == prefix) {
+                    for note_line in note.lines() {
+                        writeln!(source, "// {note_line}").expect("writing to a String");
+                    }
+                }
                 wrote_family = true;
             }
             writeln!(source, "pub const {name}: {rust_type} = {value};")

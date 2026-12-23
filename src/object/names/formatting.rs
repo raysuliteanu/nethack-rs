@@ -357,7 +357,6 @@ impl Game {
             COIN_CLASS | CHAIN_CLASS => buf = actual_name.to_owned(),
             ROCK_CLASS => {
                 if object_type == STATUE && species != i32::from(NON_PM) {
-                    const CORPSTAT_HISTORIC: i8 = 0x04;
                     let statue_species_name = self.object_monster_name(object);
                     let monster_type = &self.monster_types[species as usize];
                     let article = if monster_type.type_is_proper_name() {
@@ -1723,10 +1722,6 @@ impl Game {
     /// recorded gender.
     /// C: do_name.c:obj_pmname()
     pub(crate) fn object_monster_name(&self, object: ObjectId) -> &'static str {
-        const CORPSTAT_GENDER: i8 = 0x03;
-        const CORPSTAT_FEMALE: i8 = 0x01;
-        const CORPSTAT_MALE: i8 = 0x02;
-        const CORPSTAT_RANDOM: i8 = 0x00;
         let o = self.objects.get(object);
         if (o.kind == CORPSE || o.kind == STATUE || o.kind == FIGURINE)
             && (0..i32::from(NUMMONS)).contains(&o.corpse_species)

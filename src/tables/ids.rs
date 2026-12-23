@@ -1641,6 +1641,8 @@ pub const SPFX_REFLECT: u64 = 67108864;
 pub const SPFX_PROTECT: u64 = 134217728;
 
 // CORPSTAT_*
+// Plain integers: they end up in an object's `special` (C `spe`), which
+// holds other meanings for other classes and must stay i8.
 pub const CORPSTAT_NONE: i8 = 0;
 pub const CORPSTAT_GENDER: i8 = 3;
 pub const CORPSTAT_HISTORIC: i8 = 4;
