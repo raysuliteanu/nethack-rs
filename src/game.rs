@@ -919,7 +919,7 @@ pub struct Game {
     /// The move loop's state outside `struct you` and the context.
     pub loop_state: crate::game_loop::LoopState,
     /// The files of the game and those it shares with others.
-    pub playground: crate::playground::Playground,
+    pub playground: crate::program::playground::Playground,
     /// Whether the hero has been on each level, and whether it has a file
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
@@ -932,7 +932,7 @@ pub struct Game {
     /// C: gp.plnamelen
     pub user_name_length: usize,
     /// The player's mailbox.
-    pub mail: crate::mail::MailState,
+    pub mail: crate::program::mail::MailState,
     /// This game's id, which its bones name as their ancestor. Empty in a
     /// new game, as in the C build the port is compared with (see the
     /// compatibility baseline).
@@ -952,7 +952,7 @@ pub struct Game {
     pub bones_pools: i64,
     /// What `sysconf` says.
     /// C: sysopt
-    pub system_options: crate::system_options::SystemOptions,
+    pub system_options: crate::program::system_options::SystemOptions,
     /// The system's configuration file, `sysconf`; none in a game set up
     /// without the program.
     /// C: SYSCF_FILE
@@ -960,7 +960,7 @@ pub struct Game {
     /// What the options modules keep.
     pub options: crate::options::OptionState,
     /// What reading configuration files keeps.
-    pub config: crate::configuration::ConfigState,
+    pub config: crate::program::configuration::ConfigState,
     /// Extra messages for players who cannot see the map.
     /// C: a11y
     pub accessibility: Accessibility,
@@ -1156,7 +1156,7 @@ impl Game {
             position_picker: Default::default(),
             loop_state: Default::default(),
             playground: Default::default(),
-            level_info: vec![0; crate::playground::MAX_LEVELS],
+            level_info: vec![0; crate::program::playground::MAX_LEVELS],
             process_id: std::process::id() as i32,
             user_name_length: 0,
             mail: Default::default(),

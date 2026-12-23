@@ -568,7 +568,7 @@ impl Game {
     /// C: options.c:handler_versinfo()
     fn edit_version_parts(&mut self) {
         let old = self.flags.versinfo;
-        let branch = if crate::version::GIT_BRANCH.is_some() {
+        let branch = if crate::program::version::GIT_BRANCH.is_some() {
             "development branch"
         } else {
             "(not available)"

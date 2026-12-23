@@ -34,7 +34,7 @@ use crate::persistence::save_structs::{
     DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
     SavedObjectType, SavedPlace,
 };
-use crate::playground::VISITED;
+use crate::program::playground::VISITED;
 use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 
@@ -743,7 +743,7 @@ impl Game {
     /// C: allmain.c:timet_to_seconds()
     /// C: worn.c:allunworn()
     pub(crate) fn save_game_state(&mut self, writer: &mut SaveWriter, free: bool) {
-        writer.u64(crate::playground::user_id().into());
+        writer.u64(crate::program::playground::user_id().into());
         writer.text(GAME_ID_SIZE, &self.game_id);
         writer.i64(self.moves);
         let turn = self.moves;
@@ -992,7 +992,7 @@ impl Game {
         self.hero.steed = None;
         for ledger in 1..=self.topology.max_ledger_number() {
             if ledger == here_ledger
-                || self.level_info[ledger as usize] & crate::playground::HAS_FILE == 0
+                || self.level_info[ledger as usize] & crate::program::playground::HAS_FILE == 0
             {
                 continue;
             }
@@ -1049,7 +1049,7 @@ mod tests {
     use crate::dungeon::LevelAddress;
     use crate::game::Game;
     use crate::persistence::save_layout::SaveDescription;
-    use crate::startup::StartupOptions;
+    use crate::program::startup::StartupOptions;
     use crate::window::HeadlessWindowPort;
 
     /// A new game for seed 1 whose `saved_file_hook` keeps what it is given.

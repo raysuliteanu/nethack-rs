@@ -252,7 +252,7 @@ mod tests {
         writer.header();
         let (mut bytes, _) = writer.finish();
         change(&mut bytes);
-        let mut game = crate::startup::StartupOptions::default().game();
+        let mut game = crate::program::startup::StartupOptions::default().game();
         let result = game.check_header(&mut SaveReader::new(bytes), None);
         (result.expect("a whole header"), game)
     }

@@ -22,7 +22,7 @@ use crate::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
-use crate::playground::FileKind;
+use crate::program::playground::FileKind;
 use crate::symbols::GraphicsSet;
 use crate::util::leading_integer;
 
@@ -74,7 +74,7 @@ pub struct ConfigState {
 /// otherwise the line is ignored. C reads the configuration in the
 /// playground, so it has one.
 fn directory(game: &mut Game, kind: FileKind, value: &str) -> bool {
-    if crate::playground::NOCWD_ASSUMPTIONS
+    if crate::program::playground::NOCWD_ASSUMPTIONS
         && let Some(prefixes) = game.playground.prefixes_mut()
     {
         prefixes.set_from_configuration(kind, value);
@@ -153,7 +153,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         game.system_options.wizards = Some(value.to_owned());
         // A later "*" keeps the list of an earlier line, as in C.
         if !value.is_empty() && value != "*" {
-            game.system_options.formatted_wizards = Some(crate::unix::alternatives(value));
+            game.system_options.formatted_wizards = Some(crate::program::unix::alternatives(value));
         }
         true
     }),
@@ -393,7 +393,7 @@ pub(crate) fn decode_text(bytes: &[u8]) -> String {
 /// Reads a file that the player names. The game may be allowed to read files that
 /// the player is not; a link at the usual place may lead to one, too.
 fn read_as_player(path: &str) -> std::io::Result<Vec<u8>> {
-    crate::unix::with_player_rights(|| std::fs::read(path))
+    crate::program::unix::with_player_rights(|| std::fs::read(path))
 }
 
 /// The name in a line that starts a section, `[name]`, or `None` if it is
@@ -991,7 +991,7 @@ impl Game {
     /// configuration file.
     /// C: cfgfiles.c:do_write_config_file()
     pub(crate) fn save_options_command(&mut self) -> i32 {
-        use crate::version::FIRST_SAVED_OPTIONS_VERSION;
+        use crate::program::version::FIRST_SAVED_OPTIONS_VERSION;
         if self.config.file_name.is_empty() {
             self.print_message("Strange, could not figure out config file name.");
             return ECMD_OK;
@@ -1015,7 +1015,8 @@ impl Game {
         // Like C, says nothing if the file can't be opened. C opens it with the
         // game's rights, so that the player could overwrite the game's own files
         // (UB-098); this port does not.
-        let file = crate::unix::with_player_rights(|| std::fs::File::create(PathBuf::from(name)));
+        let file =
+            crate::program::unix::with_player_rights(|| std::fs::File::create(PathBuf::from(name)));
         if let Ok(mut file) = file
             && std::io::Write::write_all(&mut file, text.as_bytes()).is_err()
         {

@@ -59,9 +59,9 @@ pub(crate) const FIRST_SAVED_OPTIONS_VERSION: u64 = packed([3, 7, 0]);
 /// lays it out.
 /// C: build_opts[]
 const BUILD_OPTIONS: &str = if cfg!(target_os = "macos") {
-    include_str!("tables/build_options_macos.txt")
+    include_str!("../tables/build_options_macos.txt")
 } else {
-    include_str!("tables/build_options_linux.txt")
+    include_str!("../tables/build_options_linux.txt")
 };
 
 /// What replaces the marks in [`BUILD_OPTIONS`].
@@ -205,7 +205,7 @@ impl Game {
         // C reads the file that its build made, as each installation has it
         // (Homebrew's, built with VAR_PLAYGROUND, lists a "variable
         // playground"); the port's own copy is that of the C reference build.
-        let installed = crate::data_library::read(&self.data_dir, "options").ok();
+        let installed = crate::program::data_library::read(&self.data_dir, "options").ok();
         let text = installed.map_or(BUILD_OPTIONS.into(), |bytes| {
             String::from_utf8_lossy(&bytes).into_owned()
         });

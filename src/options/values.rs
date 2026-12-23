@@ -1743,10 +1743,10 @@ impl Game {
             return OptionResult::SilentError;
         }
         let Some(value) = self.option_value_in(text, false) else {
-            let default = if crate::version::GIT_BRANCH.is_some() {
-                crate::version::SHOW_BRANCH
+            let default = if crate::program::version::GIT_BRANCH.is_some() {
+                crate::program::version::SHOW_BRANCH
             } else {
-                crate::version::SHOW_NUMBER
+                crate::program::version::SHOW_NUMBER
             };
             self.config_error(&format!(
                 "'{name}' requires a value; defaulting to {default}"
@@ -2260,7 +2260,7 @@ impl Game {
             O::Statuslines => "3",
             O::SuppressAlert if flags.suppress_alert == 0 => default_for(NONE),
             O::SuppressAlert => {
-                return crate::version::feature_version_text(flags.suppress_alert);
+                return crate::program::version::feature_version_text(flags.suppress_alert);
             }
             O::TermCols => return or_default(session.wc2_term_cols, default_for(DEFAULT)),
             O::TermRows => return or_default(session.wc2_term_rows, default_for(DEFAULT)),

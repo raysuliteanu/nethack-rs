@@ -10,7 +10,7 @@
 
 //! The files of a game: its level files, the save file, bones and score
 //! files, in a directory shared with other games, or in memory for tests and
-//! replays that need no files ([ADR 0009](../docs/adr/0009-save-codec.md)).
+//! replays that need no files ([ADR 0009](../../docs/adr/0009-save-codec.md)).
 //! C: files.c
 
 use std::collections::BTreeMap;

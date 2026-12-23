@@ -65,7 +65,7 @@ impl Game {
         if self.mail.mailbox.is_none() {
             self.mail.mailbox = match std::env::var_os("MAIL") {
                 Some(mailbox) => Some(mailbox.into()),
-                None => crate::unix::real_account_name()
+                None => crate::program::unix::real_account_name()
                     .map(|name| PathBuf::from(format!("{MAIL_DIRECTORY}{name}"))),
             };
         }

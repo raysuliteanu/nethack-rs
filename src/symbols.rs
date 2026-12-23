@@ -408,12 +408,13 @@ impl Game {
     fn read_symbol_file(&mut self, set: GraphicsSet) -> Option<Vec<SymbolSet>> {
         // C opens it by HACKPREFIX, which only NOCWD_ASSUMPTIONS can set.
         let hack_directory = self.playground.prefixes();
-        let hack_directory = hack_directory.get(crate::playground::FileKind::Hack);
+        let hack_directory = hack_directory.get(crate::program::playground::FileKind::Hack);
         let text = match hack_directory {
             Some(directory) => {
                 let bytes =
-                    crate::data_library::read(std::path::Path::new(directory), "symbols").ok()?;
-                crate::configuration::decode_text(&bytes)
+                    crate::program::data_library::read(std::path::Path::new(directory), "symbols")
+                        .ok()?;
+                crate::program::configuration::decode_text(&bytes)
             }
             None => self.read_data_text("symbols")?,
         };

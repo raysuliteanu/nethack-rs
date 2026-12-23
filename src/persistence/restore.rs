@@ -38,7 +38,7 @@ use crate::persistence::save_structs::{
     DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
     SavedObjectType, SavedPlace,
 };
-use crate::playground::MAX_LEVELS;
+use crate::program::playground::MAX_LEVELS;
 use crate::tables::ids::*;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 
@@ -1010,7 +1010,7 @@ impl Game {
         let user = reader.u64()?;
         self.game_id = reader.text(GAME_ID_SIZE)?;
         self.moves = reader.i64()?;
-        if user != u64::from(crate::playground::user_id()) {
+        if user != u64::from(crate::program::playground::user_id()) {
             let converted = std::mem::take(&mut self.converted_save_loaded);
             if !converted {
                 self.print_message("Saved game was not yours.");
@@ -1357,7 +1357,7 @@ impl Game {
         let Ok(entries) = std::fs::read_dir(directory) else {
             return Vec::new();
         };
-        let user = crate::playground::user_id().to_string();
+        let user = crate::program::playground::user_id().to_string();
         let mut games = Vec::new();
         for entry in entries.flatten() {
             let file = entry.file_name().to_string_lossy().into_owned();
@@ -1370,7 +1370,7 @@ impl Game {
                 continue;
             }
             let name = format!("save/{file}");
-            let name = crate::playground::without_compression(&name);
+            let name = crate::program::playground::without_compression(&name);
             self.uncompress_file(&name);
             let id = self.playground.read(&name).ok().and_then(|contents| {
                 let mut reader = SaveReader::new(contents);

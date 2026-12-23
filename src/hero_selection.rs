@@ -747,7 +747,7 @@ impl Game {
             return 0;
         }
         self.clear_window(banner);
-        let mut lines: Vec<Line> = crate::version::copyright_lines()
+        let mut lines: Vec<Line> = crate::program::version::copyright_lines()
             .iter()
             .map(|line| Line::text(line))
             .collect();
@@ -807,7 +807,7 @@ impl Game {
                 1
             }
             Some(Choice::Random) => {
-                let line = &crate::version::copyright_lines()[0];
+                let line = &crate::program::version::copyright_lines()[0];
                 self.window.put_string(banner, TextAttribute::NONE, line);
                 0
             }

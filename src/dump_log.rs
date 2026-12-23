@@ -284,8 +284,8 @@ impl Game {
                 Some('T') => self.now.to_string(),
                 Some('d') => date(self.birthday),
                 Some('D') => date(self.now),
-                Some('v') => crate::playground::VERSION.to_owned(),
-                Some('u') => crate::playground::user_id().to_string(),
+                Some('v') => crate::program::playground::VERSION.to_owned(),
+                Some('u') => crate::program::playground::user_id().to_string(),
                 Some('n') if self.player_name.is_empty() => "unknown".to_owned(),
                 Some('n') => self.player_name.clone(),
                 Some('N') => self.player_name.chars().next().unwrap_or('u').to_string(),
@@ -385,7 +385,7 @@ impl Game {
     /// C: end.c:dump_everything()
     fn write_dump(&mut self, how: Death, story: &str) {
         self.symbols.init_symbols(); // Revert to the default symbol set.
-        self.dump_line(&crate::version::full_version());
+        self.dump_line(&crate::program::version::full_version());
         self.dump_line("");
         let (began, ended) = (date_and_time(self.birthday), date_and_time(self.now));
         self.dump_line(&format!("Game began {began}, ended {ended}."));

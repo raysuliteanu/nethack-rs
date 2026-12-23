@@ -428,7 +428,7 @@ impl LuaState {
         let invalid = || LuaError::InvalidPath(path.to_owned());
         let directory = path.parent().ok_or_else(invalid)?;
         let name = path.file_name().and_then(|name| name.to_str());
-        let source = crate::data_library::read(directory, name.ok_or_else(invalid)?)
+        let source = crate::program::data_library::read(directory, name.ok_or_else(invalid)?)
             .map_err(|_| invalid())?;
         self.execute_bytes(&format!("@{}", path.display()), &source)
     }
@@ -1865,7 +1865,7 @@ mod tests {
     /// runs the library tests, covers the FFI of `lua/*.rs`.
     #[test]
     fn every_level_script_runs_through_the_callbacks() {
-        let options = crate::startup::StartupOptions {
+        let options = crate::program::startup::StartupOptions {
             seed: 7,
             player_name: "tester".to_owned(),
             role: "Val".to_owned(),

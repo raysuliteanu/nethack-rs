@@ -619,7 +619,7 @@ impl Game {
         self.up_destination = Default::default();
         self.down_destination = Default::default();
 
-        let new = self.level_info[new_ledger as usize] & crate::playground::HAS_FILE == 0;
+        let new = self.level_info[new_ledger as usize] & crate::program::playground::HAS_FILE == 0;
         let mut familiar = false;
         if new {
             let data_dir = self.data_dir.clone();

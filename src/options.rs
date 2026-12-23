@@ -881,10 +881,10 @@ impl Game {
         // The other fields have their defaults since the game was made
         // (option_defaults.rs).
         let defaults = crate::option_defaults::flags();
-        self.flags.versinfo = if crate::version::GIT_BRANCH.is_some() {
-            crate::version::SHOW_BRANCH
+        self.flags.versinfo = if crate::program::version::GIT_BRANCH.is_some() {
+            crate::program::version::SHOW_BRANCH
         } else {
-            crate::version::SHOW_NUMBER
+            crate::program::version::SHOW_NUMBER
         };
         self.flags.inventory_order = defaults.inventory_order;
         self.instance_flags.previous_message_window = b's' as i8;
@@ -1036,7 +1036,9 @@ impl Game {
     /// Stops alerts about features new in versions up to the one in `text`.
     /// C: options.c:feature_alert_opts()
     fn suppress_feature_alerts(&mut self, text: &str) {
-        use crate::version::{current_feature_version, feature_version, feature_version_text};
+        use crate::program::version::{
+            current_feature_version, feature_version, feature_version_text,
+        };
         let version = feature_version(text);
         if version == 0 {
             return;

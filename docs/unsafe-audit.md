@@ -19,12 +19,12 @@ also calls the C library and the terminal library directly, as C does:
 | `lua.rs`, `lua/des.rs`, `lua/selection.rs`, `lua/obj.rs`, `lua/core_state.rs`, `lua/quest.rs` | Lua 5.4.8 C API | Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua (ADR 0008) |
 | `terminal/capabilities.rs` | ncurses `tgetent`, `tgetstr`, `tgoto`, `tparm`, `tputs`, `PC`, `ospeed` | The tty port uses C's terminal library (ADR 0010) |
 | `terminal/modes.rs` | `tcgetattr`, `tcsetattr`, `cfgetospeed`, `ioctl(TIOCGWINSZ)`, `sigaction`, `read` | Terminal modes, window size, signals and input |
-| `unix.rs` | `getlogin`, `getpwnam`, `getpwuid`, `setuid`, `setgid`, `seteuid`, `setegid`, `access`, `signal`, `kill`, `atexit`, `ioctl(VT_GETMODE)`, `write`, `pre_exec` | `sys/unix`: the player's name, privileges, the shell and the Linux console |
+| `program/unix.rs` | `getlogin`, `getpwnam`, `getpwuid`, `setuid`, `setgid`, `seteuid`, `setegid`, `access`, `signal`, `kill`, `atexit`, `ioctl(VT_GETMODE)`, `write`, `pre_exec` | `sys/unix`: the player's name, privileges, the shell and the Linux console |
 | `c_qsort.rs` | `qsort` | Ties sort in the platform's C order (ADR 0007) |
 | `calendar.rs` | `localtime_r`, `mktime` | The C library's local time, as C's `getlt()` |
 | `regular_expression.rs` | `regcomp`, `regexec`, `regerror`, `regfree` | POSIX regular expressions for message types and menu colors, as C |
 | `persistence/score_file.rs` | `lockf` | C's lock on the score file |
-| `playground.rs` | `umask`, `getuid` (declared `safe`) | File permissions and the user id |
+| `program/playground.rs` | `umask`, `getuid` (declared `safe`) | File permissions and the user id |
 
 ## What each relies on
 
@@ -62,9 +62,9 @@ also calls the C library and the terminal library directly, as C does:
 - `c_qsort.rs`: a comparator that itself called `c_qsort` cleared the outer
   sort's comparator, and the outer sort then aborted. Each sort now restores the
   outer comparator when it ends (test `a_sort_inside_a_comparator_keeps_the_outer_one`).
-- `unix.rs`: as in C, the program ignored a failure of `setgid` or `setuid`
-  when it gave up its rights, and then ran the shell or mailer, or played
-  on, with the rights of a setuid or setgid game. The port now runs nothing, or
+- `program/unix.rs`: as in C, the program ignored a failure of `setgid` or
+  `setuid` when it gave up its rights, and then ran the shell or mailer, or
+  played on, with the rights of a setuid or setgid game. The port now runs nothing, or
   stops ([UB-101](upstream-bugs.md)).
 
 ## What remains, and why it is accepted
@@ -105,7 +105,7 @@ for the leaks above.
 | Lua FFI | Yes, as above |
 | `c_qsort.rs`, `regular_expression.rs` | Yes, by their own tests |
 | `terminal/capabilities.rs` | Yes: `tgetent` and capability lookup for a fixed `TERM` |
-| `calendar.rs`, `unix.rs`, `persistence/score_file.rs`, `playground.rs` | Partly: the calls in the paths that tests take. The rest are single C library calls with stack-owned arguments |
+| `calendar.rs`, `program/unix.rs`, `persistence/score_file.rs`, `program/playground.rs` | Partly: the calls in the paths that tests take. The rest are single C library calls with stack-owned arguments |
 | `terminal/modes.rs` | No: it needs a terminal on standard input. `just compare-tty` and `just exchange-tty` run it in the real program, not under ASAN |
 
 `just check-miri` runs the library tests without the Lua ones, since Miri

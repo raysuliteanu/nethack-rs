@@ -778,7 +778,7 @@ impl TerminalWindowPort {
         if is_command {
             self.top_text.clear(); // It is not for the history.
         }
-        crate::configuration::decode_text(&line)
+        crate::program::configuration::decode_text(&line)
     }
 
     /// The only command that `start` is the start of.

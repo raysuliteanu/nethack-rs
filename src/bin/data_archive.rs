@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     match members(data).and_then(|members| {
-        let contents = nethack_rs::data_library::write_archive(&members);
+        let contents = nethack_rs::program::data_library::write_archive(&members);
         std::fs::write(archive, contents).map_err(|error| format!("{}: {error}", archive.display()))
     }) {
         Ok(()) => ExitCode::SUCCESS,

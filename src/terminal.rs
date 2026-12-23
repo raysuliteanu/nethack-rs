@@ -1841,7 +1841,7 @@ impl WindowPort for TerminalWindowPort {
         // Leave the top to the messages of the start, and room for a few lines
         // between this and the questions about the hero.
         self.move_cursor(BASE, 1, 4);
-        for line in crate::version::copyright_lines() {
+        for line in crate::program::version::copyright_lines() {
             self.put_text(BASE, TextAttribute::NONE, line.as_bytes());
         }
         self.put_text(BASE, TextAttribute::NONE, b"");
@@ -1979,7 +1979,8 @@ impl WindowPort for TerminalWindowPort {
         if let Some(message) = self.message {
             self.clear(message);
         }
-        let Ok(text) = crate::data_library::read(&self.settings.data_directory, name) else {
+        let Ok(text) = crate::program::data_library::read(&self.settings.data_directory, name)
+        else {
             self.go_home();
             self.raw_print("");
             self.raw_print(&format!("{name}: No such file or directory"));

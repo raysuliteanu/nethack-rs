@@ -31,9 +31,9 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 
 `main()` calls `program_start::run()`, which follows C's
 `sys/unix/unixmain.c`: early options, the window port, the command line, the
-options file and `NETHACKOPTIONS` (`configuration.rs`, `options.rs`,
-`options/`), the playground and its lock (`playground.rs`), signals, then
-either restoring a saved game (`persistence/restore.rs`) or a new one
+options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
+`options/`), the playground and its lock (`program/playground.rs`), signals,
+then either restoring a saved game (`persistence/restore.rs`) or a new one
 (`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
 turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
@@ -132,7 +132,7 @@ each saved C struct once, field by field with C's offsets and padding, and the
 same description writes and reads it (`persistence/save_structs.rs`);
 `persistence/save.rs` and `persistence/restore.rs` walk the game in C's order.
 A damaged file gives a `SaveError`, which ends the game as C's `error()` does,
-never another panic; the fuzz targets check that. `playground.rs`
+never another panic; the fuzz targets check that. `program/playground.rs`
 keeps the files in a directory or, for tests, in memory, and compresses them
 with the lane's program as C does.
 

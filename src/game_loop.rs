@@ -164,7 +164,7 @@ impl Game {
         }
         let code = |error: &std::io::Error| error.raw_os_error().unwrap_or(0);
         // The player names the file, so it is read only if the player may.
-        if !crate::unix::is_readable_by_player(&name) {
+        if !crate::program::unix::is_readable_by_player(&name) {
             let error = std::io::Error::last_os_error();
             let text = format!("Access to {name} denied ({}).", code(&error));
             self.window.raw_print(&text);

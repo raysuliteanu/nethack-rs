@@ -11,7 +11,7 @@ use std::rc::Rc;
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
-use nethack_rs::startup::StartupOptions;
+use nethack_rs::program::startup::StartupOptions;
 use nethack_rs::window::HeadlessWindowPort;
 
 const SEED: u64 = 1;

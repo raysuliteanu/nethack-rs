@@ -456,8 +456,8 @@ impl Game {
 
     /// The text of data file `name` as it is, or `None` if it is not there.
     pub(crate) fn read_data_text(&self, name: &str) -> Option<String> {
-        let bytes = crate::data_library::read(&self.data_dir, name).ok()?;
-        Some(crate::configuration::decode_text(&bytes))
+        let bytes = crate::program::data_library::read(&self.data_dir, name).ok()?;
+        Some(crate::program::configuration::decode_text(&bytes))
     }
 
     /// A data file built from `dat/` as `makedefs` builds it, read once and
@@ -467,14 +467,14 @@ impl Game {
             return file.clone();
         }
         let read = |file: &str| {
-            crate::data_library::read(&self.data_dir, file)
+            crate::program::data_library::read(&self.data_dir, file)
                 .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
         };
         // An installed game has what C's `makedefs` made of the sources.
         let made = if name == "data.base" { "data" } else { name };
-        let file = if let Ok(made) = crate::data_library::read(&self.data_dir, made) {
+        let file = if let Ok(made) = crate::program::data_library::read(&self.data_dir, made) {
             if name == "data.base" {
-                crate::data_library::encyclopedia_source(&made)
+                crate::program::data_library::encyclopedia_source(&made)
                     .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
             } else {
                 made

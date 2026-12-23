@@ -281,7 +281,7 @@ impl Game {
                 "-{dashes}version can only be extended with -{dashes}version:copy or :dump or :show.\n"
             );
         } else {
-            let text = crate::version::version_lines();
+            let text = crate::program::version::version_lines();
             println!("{text}");
             if copies {
                 copy_to_paste_buffer(&text);
@@ -371,7 +371,7 @@ impl Game {
     /// C: windows.c:genl_display_file()
     fn show_usage(&mut self, choices: &EarlyChoices) -> ! {
         self.change_to_playground(choices.directory.as_deref(), true);
-        match crate::data_library::read(&self.data_dir, USAGE_HELP) {
+        match crate::program::data_library::read(&self.data_dir, USAGE_HELP) {
             Ok(text) => print!("{}", String::from_utf8_lossy(&text)),
             Err(_) => println!("Cannot open \"{USAGE_HELP}\"."),
         }
@@ -419,19 +419,19 @@ impl Game {
         // A playground that the player chooses gets none of the game's rights
         // (C's SECURE, which its hints files set).
         if directory.is_some_and(|directory| directory != PLAYGROUND) {
-            crate::unix::give_up_own_privileges();
+            crate::program::unix::give_up_own_privileges();
         }
         let directory = directory.unwrap_or(PLAYGROUND);
         if let Err(error) = std::env::set_current_dir(directory) {
-            eprintln!("{directory}: {}", crate::unix::error_text(&error));
+            eprintln!("{directory}: {}", crate::program::unix::error_text(&error));
             self.fail_early(&format!("Cannot chdir to {directory}."));
         }
-        use crate::playground::FileKind;
-        let mut playground = crate::playground::Playground::directory(".");
+        use crate::program::playground::FileKind;
+        let mut playground = crate::program::playground::Playground::directory(".");
         // The game's own playground keeps the files that games change apart, if
         // it was built so.
         if directory == PLAYGROUND
-            && let Some(variable) = crate::playground::VARIABLE_PLAYGROUND
+            && let Some(variable) = crate::program::playground::VARIABLE_PLAYGROUND
         {
             let prefixes = playground.prefixes_mut().expect("a directory");
             prefixes.set(FileKind::Score, variable);
@@ -480,9 +480,9 @@ impl Game {
             &self.program_name
         };
         let possessive = crate::monster_death::possessive(name);
-        let prefixes_in_use = crate::playground::PREFIXES_IN_USE;
+        let prefixes_in_use = crate::program::playground::PREFIXES_IN_USE;
         // " (in sysconfdir)" and the like, where the build has prefixes.
-        let place = |kind: crate::playground::FileKind| {
+        let place = |kind: crate::program::playground::FileKind| {
             if prefixes_in_use {
                 format!(" (in {})", kind.name())
             } else {
@@ -492,12 +492,12 @@ impl Game {
         if prefixes_in_use {
             println!("Variable playground locations:");
             let prefixes = self.playground.prefixes();
-            for kind in crate::playground::FileKind::ALL {
+            for kind in crate::program::playground::FileKind::ALL {
                 let value = prefixes.get(kind).unwrap_or("not set");
                 println!("    [{:<10}]=\"{value}\"", kind.name());
             }
         }
-        let in_system_config = place(crate::playground::FileKind::SystemConfig);
+        let in_system_config = place(crate::program::playground::FileKind::SystemConfig);
         println!("{possessive} system configuration file{in_system_config}:");
         // SYSCF_FILE, which the hints file gives in full.
         println!("    \"{PLAYGROUND}/{SYSTEM_CONFIG}\"");
@@ -509,7 +509,7 @@ impl Game {
             println!("The loadable symbols file:");
             println!("    \"{}/symbols\"", here.display());
         }
-        let in_data = place(crate::playground::FileKind::Data);
+        let in_data = place(crate::program::playground::FileKind::Data);
         println!("Basic data files{in_data} are collected inside:");
         println!("    \"nhdat\"");
         match self.dump_log_format.clone() {
@@ -528,7 +528,7 @@ impl Game {
                 println!("No end-of-game disclosure file ({why}).");
             }
         }
-        let in_config = place(crate::playground::FileKind::Config);
+        let in_config = place(crate::program::playground::FileKind::Config);
         println!("Your personal configuration file{in_config}:");
         let home = crate::options::environment_variable("HOME");
         let mut file = home
@@ -537,7 +537,7 @@ impl Game {
         let start = file.len();
         file.push_str(".nethackrc");
         if cfg!(target_os = "macos") && home.is_some() {
-            let readable = |path: &str| crate::unix::is_readable_by_player(path);
+            let readable = |path: &str| crate::program::unix::is_readable_by_player(path);
             if !readable(&file) {
                 file.truncate(start);
                 file.push_str("Library/Preferences/NetHack Defaults");
@@ -679,7 +679,7 @@ impl Game {
     /// C: unixunix.c:ask_about_panic_save()
     fn ask_about_panic_save(&mut self) {
         let name = format!("{}.e", self.save_file_name());
-        let compressed = format!("{name}{}", crate::playground::COMPRESSED_END);
+        let compressed = format!("{name}{}", crate::program::playground::COMPRESSED_END);
         if self.playground.read(&compressed).is_err() && self.playground.read(&name).is_err() {
             return;
         }
@@ -809,7 +809,7 @@ fn copy_to_paste_buffer(text: &str) {
         });
     if let Err(error) = copied {
         let code = error.raw_os_error().unwrap_or(0);
-        let text = crate::unix::error_text(&error);
+        let text = crate::program::unix::error_text(&error);
         println!("Unable to start pbcopy: {text} ({code})\n");
     }
 }
@@ -823,7 +823,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.glyph_buffer = std::rc::Rc::clone(&map);
     game.window = Box::new(TerminalWindowPort::new(map));
     game.program_name = arguments.first().cloned().unwrap_or_default();
-    crate::playground::share_files_with_group();
+    crate::program::playground::share_files_with_group();
     game.end_hook = Some(Box::new(|game: &mut Game| {
         std::process::exit(game.exit_status);
     }));
@@ -850,7 +850,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         .init_random(crate::rng::RngStream::Core, crate::rng::system_seed);
     game.rng
         .init_random(crate::rng::RngStream::Display, crate::rng::system_seed);
-    crate::unix::check_linux_console();
+    crate::program::unix::check_linux_console();
     game.init_options();
     game.finish_options();
     game.start_linux_console();

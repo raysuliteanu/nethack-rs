@@ -16,7 +16,7 @@ use crate::calendar::{LocalTime, yyyymmdd};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::COLNO;
-use crate::playground::{Playground, user_id};
+use crate::program::playground::{Playground, user_id};
 use crate::role::{race_from_name, role_from_name};
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, ROLES};
