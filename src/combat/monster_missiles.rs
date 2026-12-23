@@ -897,12 +897,7 @@ impl Game {
             } = self.projectile_position;
             let in_view = !self.blind() && self.vision.can_see_location(from_x, from_y);
             self.break_message(object, in_view);
-            self.break_object(
-                object,
-                from_x,
-                from_y,
-                crate::action::stairs_and_dropping::Breaker::Other,
-            );
+            self.break_object(object, from_x, from_y, crate::action::drop::Breaker::Other);
             if acid {
                 self.acid_hits_bars(x, y);
             }

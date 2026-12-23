@@ -768,9 +768,9 @@ impl Game {
             }
         }
         let how = if self.flying() {
-            crate::action::stairs_and_dropping::UTOTYPE_NONE
+            crate::action::stairs::UTOTYPE_NONE
         } else {
-            crate::action::stairs_and_dropping::UTOTYPE_FALLING
+            crate::action::stairs::UTOTYPE_FALLING
         };
         self.schedule_level_change(to, how, None, message);
     }

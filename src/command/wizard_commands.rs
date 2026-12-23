@@ -487,7 +487,7 @@ impl Game {
                     at = self.hero.position;
                 }
             }
-            if self.hero.level_change_flags != crate::action::stairs_and_dropping::UTOTYPE_NONE {
+            if self.hero.level_change_flags != crate::action::stairs::UTOTYPE_NONE {
                 return ECMD_OK;
             }
         }
@@ -585,7 +585,7 @@ impl Game {
                 break;
             };
             self.slay_chosen_monster(monster);
-            if self.hero.level_change_flags != crate::action::stairs_and_dropping::UTOTYPE_NONE
+            if self.hero.level_change_flags != crate::action::stairs::UTOTYPE_NONE
                 || self.hero.level != here
             {
                 break;

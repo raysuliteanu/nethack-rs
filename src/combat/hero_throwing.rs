@@ -11,7 +11,7 @@
 //!
 //! C: dothrow.c
 
-use crate::action::stairs_and_dropping::Breaker;
+use crate::action::drop::Breaker;
 use crate::action::thrown_potion::PotionSource;
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_missiles::Volley;
@@ -999,7 +999,7 @@ impl Game {
             && !self.underwater()
             && (self.is_pool(x, y) || (self.is_lava(x, y) && !self.is_flammable(object)))
         {
-            let heavy = self.weight(object) > crate::action::stairs_and_dropping::SPLASH_WEIGHT;
+            let heavy = self.weight(object) > crate::action::drop::SPLASH_WEIGHT;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
         if self.floor_effects_with(object, x, y, "fall") {

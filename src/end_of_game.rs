@@ -507,7 +507,7 @@ impl Game {
             }
             if resumes_play {
                 let text = Some("Resuming regular play.");
-                let arrival = crate::action::stairs_and_dropping::UTOTYPE_ATSTAIRS;
+                let arrival = crate::action::stairs::UTOTYPE_ATSTAIRS;
                 self.schedule_level_change(self.hero.came_from, arrival, text, None);
             }
             return crate::command::ECMD_OK;

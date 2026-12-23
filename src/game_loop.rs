@@ -192,9 +192,9 @@ impl Game {
             self.add_to_migration(object);
             let o = self.objects.get_mut(object);
             (o.x, o.y) = (0, 1); // The first level.
-            o.worn_mask = crate::action::stairs_and_dropping::MIGR_WITH_HERO
-                | crate::action::stairs_and_dropping::MIGR_NOBREAK
-                | crate::action::stairs_and_dropping::MIGR_NOSCATTER;
+            o.worn_mask = crate::action::drop::MIGR_WITH_HERO
+                | crate::action::drop::MIGR_NOBREAK
+                | crate::action::drop::MIGR_NOSCATTER;
         } else {
             self.add_to_inventory(object);
         }

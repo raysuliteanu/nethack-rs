@@ -12,7 +12,7 @@
 //!
 //! C: teleport.c
 
-use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind};
@@ -855,12 +855,7 @@ impl Game {
         if self.hero.level.dungeon == tutorial && to.dungeon != tutorial {
             // Back to regular play, by the stairs.
             let text = Some("Resuming regular play.");
-            self.schedule_level_change(
-                to,
-                crate::action::stairs_and_dropping::UTOTYPE_ATSTAIRS,
-                text,
-                None,
-            );
+            self.schedule_level_change(to, crate::action::stairs::UTOTYPE_ATSTAIRS, text, None);
             return;
         }
         let dizzy = if self.stunned() {

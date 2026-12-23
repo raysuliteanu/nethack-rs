@@ -512,7 +512,7 @@ impl Game {
         let ok = if known {
             touchstone_ok
         } else {
-            crate::action::stairs_and_dropping::any_object_ok
+            crate::action::drop::any_object_ok
         };
         let Some(Chosen::Object(object)) =
             self.get_object(&format!("rub on the {stones}"), ok, false, true)

@@ -10,7 +10,7 @@
 //!
 //! C: quest.c
 
-use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::*;
 

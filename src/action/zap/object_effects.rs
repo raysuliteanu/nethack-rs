@@ -211,9 +211,9 @@ impl Game {
                         let in_view = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
                         let breaker = if by_hero {
-                            crate::action::stairs_and_dropping::Breaker::Hero
+                            crate::action::drop::Breaker::Hero
                         } else {
-                            crate::action::stairs_and_dropping::Breaker::Other
+                            crate::action::drop::Breaker::Other
                         };
                         broke = self.break_object(object, x, y, breaker);
                     }
@@ -384,12 +384,7 @@ impl Game {
             let whose = crate::object::names::grammar::possessive(&whose);
             let name = self.object_name(object);
             self.you(&format!("fracture {whose} {name}."));
-            self.charge_for_broken_object(
-                object,
-                x,
-                y,
-                crate::action::stairs_and_dropping::Breaker::Hero,
-            );
+            self.charge_for_broken_object(object, x, y, crate::action::drop::Breaker::Hero);
         }
         if self.objects.get(object).kind == BOULDER
             && !self.action_context.monster_moving

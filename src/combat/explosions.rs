@@ -927,12 +927,7 @@ impl Game {
         }
         let in_view = !self.blind() && seen;
         self.break_message(object, in_view);
-        self.break_object(
-            object,
-            x,
-            y,
-            crate::action::stairs_and_dropping::Breaker::Other,
-        )
+        self.break_object(object, x, y, crate::action::drop::Breaker::Other)
     }
 
     /// `fragment` goes on by a square.

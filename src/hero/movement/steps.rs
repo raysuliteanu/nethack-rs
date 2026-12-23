@@ -600,7 +600,7 @@ impl Game {
                 object,
                 hero.x,
                 hero.y,
-                crate::action::stairs_and_dropping::Breaker::HeroHolding,
+                crate::action::drop::Breaker::HeroHolding,
             );
             if acid {
                 self.acid_hits_bars(x, y);
