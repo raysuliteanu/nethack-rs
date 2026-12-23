@@ -329,7 +329,7 @@ impl Game {
     fn wander_from(&mut self, at: Coord, turns: i16) -> Coord {
         if let Some(&room) = self.level.in_rooms(at.x, at.y, None).first() {
             // Somexy() handles irregular rooms.
-            let room = usize::from(room) - crate::cave_generation::ROOMOFFSET;
+            let room = usize::from(room) - crate::level_generation::cave_generation::ROOMOFFSET;
             return self
                 .level
                 .random_room_spot_by_index(room, &mut self.rng)

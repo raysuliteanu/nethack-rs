@@ -19,7 +19,7 @@ use super::{LUA_TFUNCTION, raise_error};
 const LUA_TNUMBER: c_int = 3;
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO};
-use crate::room_generation::Rect;
+use crate::level_generation::room_generation::Rect;
 
 const SELECTION_META: &CStr = c"selection";
 

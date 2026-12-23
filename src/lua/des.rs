@@ -19,7 +19,7 @@ use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO, RoomKind, Terrain};
-use crate::room_generation::RoomSpec;
+use crate::level_generation::room_generation::RoomSpec;
 use crate::tables::ids::{CORPSE, LOW_PM, NO_MM_FLAGS, NUMMONS, STATUE, STRAT_WAITFORU};
 
 const LUA_TBOOLEAN: c_int = 1;
@@ -1173,7 +1173,11 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
 
             let game = game(state);
             let depth = game.topology.depth(game.hero.level);
-            let lit = crate::room_generation::random_lit_state(lit, depth, &mut game.rng);
+            let lit = crate::level_generation::room_generation::random_lit_state(
+                lit,
+                depth,
+                &mut game.rng,
+            );
             get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
             get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
 
@@ -1190,7 +1194,7 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
             let room_index = game.level.rooms.len();
             let reference = crate::level::RoomRef::Room(room_index);
             if irregular {
-                let mut bounds = crate::room_generation::Rect {
+                let mut bounds = crate::level_generation::room_generation::Rect {
                     low_x: dx1,
                     low_y: dy1,
                     high_x: dx1,
@@ -2727,12 +2731,13 @@ unsafe fn add_level_region(
             get_location(game, &mut d1, &mut e1, ANY_LOC, None);
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
-        game.level_regions.push(crate::special_level::LevelRegion {
-            area: [x1, y1, x2, y2],
-            excluded_area: [d1, e1, d2, e2],
-            kind: region_type,
-            destination_name: region_name,
-        });
+        game.level_regions
+            .push(crate::level_generation::special_level::LevelRegion {
+                area: [x1, y1, x2, y2],
+                excluded_area: [d1, e1, d2, e2],
+                kind: region_type,
+                destination_name: region_name,
+            });
     }
 }
 
@@ -2929,7 +2934,7 @@ unsafe extern "C" fn des_level_region(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:lspo_teleport_region()
 unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
-        use crate::special_level::{LR_DOWNTELE, LR_TELE, LR_UPTELE};
+        use crate::level_generation::special_level::{LR_DOWNTELE, LR_TELE, LR_UPTELE};
         const TELEDIRS: [*const std::ffi::c_char; 4] = [
             c"both".as_ptr(),
             c"down".as_ptr(),
@@ -3422,7 +3427,7 @@ unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_int {
                         game.fill_solid(filling, 0);
                     }
                     let ice_pools = game.des_coder().iced_pools;
-                    game.make_cave_map(&crate::cave_generation::LevelInit {
+                    game.make_cave_map(&crate::level_generation::cave_generation::LevelInit {
                         foreground: terrain(foreground_char).expect("a map character"),
                         background: terrain(background_char).expect("a map character"),
                         smoothed,

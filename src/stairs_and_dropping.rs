@@ -909,13 +909,19 @@ impl Game {
     /// C: dungeon.c:u_on_rndspot()
     pub(crate) fn hero_on_random_spot(&mut self, up: bool, in_tower: bool) {
         let (mut area, kind) = if up && !(in_tower && self.is_wizards_tower_level()) {
-            (self.up_destination, crate::special_level::LR_UPTELE)
+            (
+                self.up_destination,
+                crate::level_generation::special_level::LR_UPTELE,
+            )
         } else {
-            (self.down_destination, crate::special_level::LR_DOWNTELE)
+            (
+                self.down_destination,
+                crate::level_generation::special_level::LR_DOWNTELE,
+            )
         };
         if in_tower && self.is_wizards_tower_level() {
             // Stay inside the Wizard's tower when feasible.
-            area = crate::special_level::DestinationArea {
+            area = crate::level_generation::special_level::DestinationArea {
                 low_x: area.excluded_low_x,
                 low_y: area.excluded_low_y,
                 high_x: area.excluded_high_x,

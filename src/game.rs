@@ -815,10 +815,10 @@ pub struct Game {
     pub inventory_carrying_monster: Option<MonsterId>,
     /// The state of the level script that is running, if any.
     /// C: gc.coder
-    pub level_script: Option<crate::special_level::LevelScriptState>,
+    pub level_script: Option<crate::level_generation::special_level::LevelScriptState>,
     /// The level regions a level script asked for.
     /// C: gl.lregions
-    pub level_regions: Vec<crate::special_level::LevelRegion>,
+    pub level_regions: Vec<crate::level_generation::special_level::LevelRegion>,
     /// Shown when the hero arrives on the level.
     /// C: gl.lev_message
     pub level_message: Option<String>,
@@ -827,9 +827,9 @@ pub struct Game {
     pub ransacked: bool,
     /// Where arrivals from below and above land on this level.
     /// C: svu.updest
-    pub up_destination: crate::special_level::DestinationArea,
+    pub up_destination: crate::level_generation::special_level::DestinationArea,
     /// C: svd.dndest
-    pub down_destination: crate::special_level::DestinationArea,
+    pub down_destination: crate::level_generation::special_level::DestinationArea,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub fruits: Vec<crate::object_names::Fruit>,

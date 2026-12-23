@@ -14,6 +14,14 @@
 //!
 //! C: mklev.c
 
+pub mod cave_generation;
+pub mod corridor;
+pub mod maze_generation;
+pub mod rogue_level;
+pub mod room_generation;
+pub mod special_level;
+pub mod special_rooms;
+
 use std::path::Path;
 
 use crate::game::Game;
@@ -1406,7 +1414,7 @@ impl Game {
     }
 }
 
-impl crate::corridor::CorridorHooks for Game {
+impl crate::level_generation::corridor::CorridorHooks for Game {
     fn boulder(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         std::mem::swap(&mut self.rng, rng);
         let boulder = self.make_object(crate::tables::ids::BOULDER, true, false);
@@ -1414,11 +1422,11 @@ impl crate::corridor::CorridorHooks for Game {
         self.place_corridor_boulder(level, boulder, position.x, position.y);
     }
 
-    fn door_context(&self) -> crate::corridor::DoorContext {
+    fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
         use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
         let gone =
             |species: i16| u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0;
-        crate::corridor::DoorContext {
+        crate::level_generation::corridor::DoorContext {
             depth: self.topology.depth(self.hero.level),
             difficulty: self.level_difficulty(),
             rogue_level: self.topology.is_named(self.hero.level, "rogue"),

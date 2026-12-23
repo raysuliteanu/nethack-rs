@@ -484,7 +484,9 @@ impl Game {
             return false;
         }
         // Avoiding monsters means one is being created.
-        if avoid_monsters && self.is_exclusion_zone(crate::special_level::LR_MONGEN, x, y) {
+        if avoid_monsters
+            && self.is_exclusion_zone(crate::level_generation::special_level::LR_MONGEN, x, y)
+        {
             return false;
         }
         true

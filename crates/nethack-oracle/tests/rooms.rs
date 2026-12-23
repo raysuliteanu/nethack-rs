@@ -171,7 +171,7 @@ fn make_rooms_matches_c() {
 fn mkroom_size_matches_c() {
     nethack_oracle_sys::claim_process();
     assert_eq!(
-        nethack_rs::room_generation::MKROOM_C_SIZE,
+        nethack_rs::level_generation::room_generation::MKROOM_C_SIZE,
         size_of::<c::mkroom>(),
         "sizeof(struct mkroom)"
     );

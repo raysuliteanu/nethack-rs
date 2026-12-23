@@ -2160,7 +2160,9 @@ impl Game {
         if rogue {
             // Lighting must light the entire room; hallways remain dark.
             let room = self.level.cell(Coord { x, y }).expect("on the map").room_no;
-            if let Some(room) = usize::from(room).checked_sub(crate::cave_generation::ROOMOFFSET) {
+            if let Some(room) =
+                usize::from(room).checked_sub(crate::level_generation::cave_generation::ROOMOFFSET)
+            {
                 let r = &mut self.level.rooms[room];
                 r.lit = on;
                 let (low_y, high_y) = (r.low_y - 1, r.high_y + 1);

@@ -27,6 +27,8 @@ use crate::game::{
 use crate::level::{
     Bubble, Cell, Coord, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
 };
+use crate::level_generation::room_generation::Rect;
+use crate::level_generation::special_level::DestinationArea;
 use crate::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 use crate::monster::{
     BILLSZ, BillEntry, BillState, EPRI_C_SIZE, ESHK_C_SIZE, MONST_C_SIZE, MinionInfo, Monster,
@@ -39,8 +41,6 @@ use crate::object_types::{ObjectTypes, QuotedPrices};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::pet::Conduct;
 use crate::role::QuestStatus;
-use crate::room_generation::Rect;
-use crate::special_level::DestinationArea;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 use crate::trap::{TRAP_C_SIZE, Trap};
 use crate::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};
