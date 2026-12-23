@@ -1,9 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from questpgr.c, quest.c, pray.c and
-// insight.c. The Git history records each change and its date.
+// from 2026. This file is derived from questpgr.c, quest.c and insight.c. The
+// Git history records each change and its date.
 //
 // Copyright 1991, M. Stephenson
-// Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -317,69 +316,6 @@ impl Game {
             *first = crate::support::util::upper_char(*first);
         }
         String::from_utf8_lossy(&buf).into_owned()
-    }
-
-    /// The name of the god of `alignment` in the hero's pantheon.
-    /// C: pray.c:align_gname()
-    pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
-        let name = match alignment {
-            -128 => Some("Moloch"),
-            1 => self.role.lawful_god,
-            0 => self.role.neutral_god,
-            -1 => self.role.chaotic_god,
-            _ => panic!("unknown alignment."),
-        }
-        .unwrap_or_default();
-        name.strip_prefix('_').unwrap_or(name)
-    }
-
-    /// The name of the god of `alignment`, or of any god if `hallucinate`.
-    /// C: pray.c:halu_gname()
-    pub(crate) fn god_name_perhaps_hallucinated(
-        &mut self,
-        alignment: i8,
-        hallucinate: bool,
-    ) -> String {
-        const IMAGINED_GODS: [&str; 14] = [
-            "the Flying Spaghetti Monster",
-            "Eris",
-            "the Martians",
-            "Xom",
-            "AnDoR dRaKoN",
-            "the Central Bank of Yendor",
-            "Tooth Fairy",
-            "Om",
-            "Yawgmoth",
-            "Morgoth",
-            "Cthulhu",
-            "the Ori",
-            "destiny",
-            "your Friend the Computer",
-        ];
-        if !hallucinate {
-            return self.alignment_god_name(alignment).to_owned();
-        }
-        // Priests don't have a pantheon of their own, so keep trying until we
-        // get a role which does have one.
-        let role = loop {
-            let which = crate::hero::role::random_role(&mut self.rng, true) as usize;
-            let role = &crate::tables::ROLES[which];
-            if role.lawful_god.is_some() {
-                break role;
-            }
-        };
-        let god = match self.rng.below_on_display_rng(9) {
-            0 | 1 => role.lawful_god,
-            2 | 3 => role.neutral_god,
-            4 | 5 => role.chaotic_god,
-            6 | 7 => {
-                let count = IMAGINED_GODS.len() as i32;
-                Some(IMAGINED_GODS[self.rng.below_on_display_rng(count) as usize])
-            }
-            _ => Some("Moloch"),
-        }
-        .unwrap_or("your Friend the Computer");
-        god.strip_prefix('_').unwrap_or(god).to_owned()
     }
 }
 

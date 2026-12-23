@@ -2683,4 +2683,67 @@ impl Game {
         }
         self.monster_flees(monster, 0, false, true);
     }
+
+    /// The name of the god of `alignment` in the hero's pantheon.
+    /// C: pray.c:align_gname()
+    pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
+        let name = match alignment {
+            -128 => Some("Moloch"),
+            1 => self.role.lawful_god,
+            0 => self.role.neutral_god,
+            -1 => self.role.chaotic_god,
+            _ => panic!("unknown alignment."),
+        }
+        .unwrap_or_default();
+        name.strip_prefix('_').unwrap_or(name)
+    }
+
+    /// The name of the god of `alignment`, or of any god if `hallucinate`.
+    /// C: pray.c:halu_gname()
+    pub(crate) fn god_name_perhaps_hallucinated(
+        &mut self,
+        alignment: i8,
+        hallucinate: bool,
+    ) -> String {
+        const IMAGINED_GODS: [&str; 14] = [
+            "the Flying Spaghetti Monster",
+            "Eris",
+            "the Martians",
+            "Xom",
+            "AnDoR dRaKoN",
+            "the Central Bank of Yendor",
+            "Tooth Fairy",
+            "Om",
+            "Yawgmoth",
+            "Morgoth",
+            "Cthulhu",
+            "the Ori",
+            "destiny",
+            "your Friend the Computer",
+        ];
+        if !hallucinate {
+            return self.alignment_god_name(alignment).to_owned();
+        }
+        // Priests don't have a pantheon of their own, so keep trying until we
+        // get a role which does have one.
+        let role = loop {
+            let which = crate::hero::role::random_role(&mut self.rng, true) as usize;
+            let role = &crate::tables::ROLES[which];
+            if role.lawful_god.is_some() {
+                break role;
+            }
+        };
+        let god = match self.rng.below_on_display_rng(9) {
+            0 | 1 => role.lawful_god,
+            2 | 3 => role.neutral_god,
+            4 | 5 => role.chaotic_god,
+            6 | 7 => {
+                let count = IMAGINED_GODS.len() as i32;
+                Some(IMAGINED_GODS[self.rng.below_on_display_rng(count) as usize])
+            }
+            _ => Some("Moloch"),
+        }
+        .unwrap_or("your Friend the Computer");
+        god.strip_prefix('_').unwrap_or(god).to_owned()
+    }
 }
