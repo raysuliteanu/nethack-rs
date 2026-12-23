@@ -50,7 +50,7 @@ const ACH_HELL: i8 = 2;
 const ACH_ENDG: i8 = 7;
 const ACH_ASTR: i8 = 8;
 const ACH_MINE: i8 = 15;
-const ACH_SOKO: i8 = 21;
+pub(crate) const ACH_SOKO: i8 = 21;
 const ACH_BGRM: i8 = 22;
 
 impl Game {

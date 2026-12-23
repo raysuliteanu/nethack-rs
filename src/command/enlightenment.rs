@@ -2342,7 +2342,7 @@ impl Game {
             }
         }
         // Only report Sokoban conduct if the Sokoban branch has been entered.
-        const ACH_SOKO: i8 = 21;
+        use crate::action::stairs::ACH_SOKO;
         if self.hero.achievements.contains(&ACH_SOKO) {
             let cheats = conduct.sokoban_cheats;
             if cheats == 0 {

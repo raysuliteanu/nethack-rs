@@ -736,14 +736,10 @@ impl Game {
     /// C: topten.c:encode_extended_conducts()
     /// C: topten.c:add_achieveX()
     fn kept_conducts(&self) -> (u32, String) {
-        /// C: ACH_SOKO
-        const ACHIEVEMENT_ENTERED_SOKOBAN: i8 = 21;
+        use crate::action::stairs::ACH_SOKO;
         let c = &self.hero.conduct;
         let options = &self.hero.roleplay;
-        let sokoban = self
-            .hero
-            .achievements
-            .contains(&ACHIEVEMENT_ENTERED_SOKOBAN);
+        let sokoban = self.hero.achievements.contains(&ACH_SOKO);
         // Those that have a bit, then the others.
         let conducts = [
             ("foodless", Some(0), c.food == 0),

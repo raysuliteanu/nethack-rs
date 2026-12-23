@@ -57,7 +57,7 @@ const STRIDENT: i32 = 4;
 const MOST_VALUE: i32 = 24;
 
 /// C: ACH_TUNE
-const ACH_TUNE: i8 = 31;
+pub(crate) const ACH_TUNE: i8 = 31;
 
 const INTRINSIC: i64 = 0x0700_0000;
 

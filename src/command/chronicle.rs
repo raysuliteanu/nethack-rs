@@ -119,12 +119,12 @@ const ACHIEVEMENT_EVENTS: [Option<(ChronicleEvents, &str)>; 32] = [
 ];
 
 /// C: ACH_MINE_PRIZE
-const MINES_PRIZE: i8 = 10;
+pub(crate) const MINES_PRIZE: i8 = 10;
 /// C: ACH_SOKO_PRIZE
-const SOKOBAN_PRIZE: i8 = 11;
+pub(crate) const SOKOBAN_PRIZE: i8 = 11;
 /// The achievement of reaching the first rank after the starting one.
 /// C: ACH_RNK1
-const FIRST_RANK: i8 = 23;
+pub(crate) const FIRST_RANK: i8 = 23;
 /// C: ACH_RNK8
 const LAST_RANK: i8 = 30;
 

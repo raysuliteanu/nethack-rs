@@ -2900,15 +2900,14 @@ impl Game {
         const ACH_BELL: i8 = 1;
         const ACH_CNDL: i8 = 3;
         const ACH_BOOK: i8 = 4;
-        const ACH_AMUL: i8 = 6;
-        const ACH_MINE_PRIZE: i8 = 10;
-        const ACH_SOKO_PRIZE: i8 = 11;
+        use crate::command::chronicle::{MINES_PRIZE, SOKOBAN_PRIZE};
+        use crate::end_of_game::ACHIEVEMENT_AMULET;
         let (id, is_artifact) = (o.id, o.artifact != 0);
         let held = &mut self.hero.special_items;
         match o.kind {
             AMULET_OF_YENDOR => {
                 held.amulet = true;
-                self.record_achievement(ACH_AMUL);
+                self.record_achievement(ACHIEVEMENT_AMULET);
             }
             CANDELABRUM_OF_INVOCATION => {
                 held.menorah = true;
@@ -2935,10 +2934,10 @@ impl Game {
         let prizes = &mut self.action_context.achievements;
         let achievement = if id == prizes.mines_prize_id {
             prizes.mines_prize_id = 0;
-            Some(ACH_MINE_PRIZE)
+            Some(MINES_PRIZE)
         } else if id == prizes.sokoban_prize_id {
             prizes.sokoban_prize_id = 0;
-            Some(ACH_SOKO_PRIZE)
+            Some(SOKOBAN_PRIZE)
         } else {
             None
         };

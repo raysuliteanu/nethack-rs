@@ -1242,8 +1242,8 @@ impl Game {
             let achievements = count(self);
             let new_rank = crate::interface::status_line::level_to_rank(hero_level);
             if new_rank > old_rank {
-                const ACH_RNK1: i8 = 23;
-                let achievement = new_rank as i8 - 1 + ACH_RNK1;
+                use crate::command::chronicle::FIRST_RANK;
+                let achievement = new_rank as i8 - 1 + FIRST_RANK;
                 self.record_achievement(if self.flags.female {
                     -achievement
                 } else {

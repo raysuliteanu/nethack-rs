@@ -773,7 +773,7 @@ impl Game {
     /// them hear how near it comes.
     /// C: music.c:do_play_instrument()
     fn play_for_drawbridge(&mut self, tune: &[u8]) {
-        const ACH_TUNE: i8 = 31;
+        use crate::hero::prayer::ACH_TUNE;
         let hero = self.hero.position;
         let nearby = |g: &Self| {
             for y in hero.y - 1..=hero.y + 1 {
