@@ -20,20 +20,20 @@ use crate::hero::attributes::TIMEOUT;
 
 /// What a timer does when it goes off.
 /// C: enum timeout_types
-pub const ROT_ORGANIC: i16 = 0;
-pub const ROT_CORPSE: i16 = 1;
-pub const REVIVE_MON: i16 = 2;
-pub const ZOMBIFY_MON: i16 = 3;
+pub(crate) const ROT_ORGANIC: i16 = 0;
+pub(crate) const ROT_CORPSE: i16 = 1;
+pub(crate) const REVIVE_MON: i16 = 2;
+pub(crate) const ZOMBIFY_MON: i16 = 3;
 pub const BURN_OBJECT: i16 = 4;
-pub const HATCH_EGG: i16 = 5;
-pub const FIG_TRANSFORM: i16 = 6;
-pub const SHRINK_GLOB: i16 = 7;
-pub const MELT_ICE_AWAY: i16 = 8;
-pub const NUM_TIME_FUNCS: i16 = 9;
+pub(crate) const HATCH_EGG: i16 = 5;
+pub(crate) const FIG_TRANSFORM: i16 = 6;
+pub(crate) const SHRINK_GLOB: i16 = 7;
+pub(crate) const MELT_ICE_AWAY: i16 = 8;
+const NUM_TIME_FUNCS: i16 = 9;
 
 /// The names that reports have for these.
 /// C: timeout_funcs[]
-pub const TIMER_NAMES: [&str; NUM_TIME_FUNCS as usize] = [
+pub(crate) const TIMER_NAMES: [&str; NUM_TIME_FUNCS as usize] = [
     "rot_organic",
     "rot_corpse",
     "revive_mon",
@@ -54,7 +54,7 @@ pub const TIMER_MONSTER: i16 = 4;
 
 /// The longest an egg stays unhatched.
 /// C: MAX_EGG_HATCH_TIME
-pub const MAX_EGG_HATCH_TIME: i32 = 200;
+const MAX_EGG_HATCH_TIME: i32 = 200;
 
 /// What a timer is attached to; C keeps it in an `anything` union, chosen
 /// by the timer's kind.
@@ -92,7 +92,7 @@ impl Game {
     /// C reports a duplicate with impossible() and panics on a bad kind or
     /// function.
     /// C: timeout.c:start_timer()
-    pub fn start_timer(
+    pub(crate) fn start_timer(
         &mut self,
         when: i64,
         kind: i16,
@@ -154,7 +154,7 @@ impl Game {
     /// Stops timer `function_index` for `arg`, returning the turns it had left,
     /// or 0 if there was none.
     /// C: timeout.c:stop_timer()
-    pub fn stop_timer(&mut self, index_of_function: i16, arg: TimerArg) -> i64 {
+    pub(crate) fn stop_timer(&mut self, index_of_function: i16, arg: TimerArg) -> i64 {
         let Some(doomed) = self.remove_timer(index_of_function, arg) else {
             return 0;
         };
@@ -169,7 +169,7 @@ impl Game {
 
     /// The turn timer `function_index` for `arg` goes off, or 0 if none.
     /// C: timeout.c:peek_timer()
-    pub fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
+    pub(crate) fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
         self.timers
             .iter()
             .find(|t| t.function_index == index_of_function && t.argument == arg)
@@ -178,7 +178,7 @@ impl Game {
 
     /// Stops every timer of object `object`.
     /// C: timeout.c:obj_stop_timers()
-    pub fn object_stop_timers(&mut self, object: ObjectId) {
+    pub(crate) fn object_stop_timers(&mut self, object: ObjectId) {
         let arg = TimerArg::Object(object);
         let burning = self
             .timers
@@ -198,7 +198,7 @@ impl Game {
     /// Decides whether and when egg `egg` hatches, replacing any hatch
     /// timer it has; `when` 0 picks a random time.
     /// C: timeout.c:attach_egg_hatch_timeout()
-    pub fn attach_egg_hatch_timeout(&mut self, egg: ObjectId, when: i64) {
+    pub(crate) fn attach_egg_hatch_timeout(&mut self, egg: ObjectId, when: i64) {
         let arg = TimerArg::Object(egg);
         self.stop_timer(HATCH_EGG, arg);
         let mut when = when;
@@ -217,7 +217,7 @@ impl Game {
 
     /// Gives object `destination` a copy of each timer of object `source`.
     /// C: timeout.c:obj_split_timers()
-    pub fn object_split_timers(&mut self, source: ObjectId, destination: ObjectId) {
+    pub(crate) fn object_split_timers(&mut self, source: ObjectId, destination: ObjectId) {
         let copies: Vec<Timer> = self
             .timers
             .iter()
@@ -240,7 +240,7 @@ impl Game {
     /// if there is none.
     /// C: timeout.c:spot_time_left()
     /// C: timeout.c:spot_time_expires()
-    pub fn spot_time_left(&self, x: i16, y: i16, function_index: i16) -> i64 {
+    pub(crate) fn spot_time_left(&self, x: i16, y: i16, function_index: i16) -> i64 {
         let arg = TimerArg::Location(Coord { x, y });
         self.timers
             .iter()
@@ -253,7 +253,7 @@ impl Game {
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()
-    pub fn spot_stop_timers(&mut self, x: i16, y: i16, index_of_function: i16) {
+    pub(crate) fn spot_stop_timers(&mut self, x: i16, y: i16, index_of_function: i16) {
         let arg = TimerArg::Location(Coord { x, y });
         self.timers.retain(|t| {
             !(t.kind == TIMER_LEVEL && t.function_index == index_of_function && t.argument == arg)
@@ -266,7 +266,7 @@ impl Game {
     /// and end, and the timers that are due go off.
     /// C: timeout.c:nh_timeout()
     /// C: timeout.c:sleep_dialogue()
-    pub fn process_timeouts(&mut self) {
+    pub(crate) fn process_timeouts(&mut self) {
         use crate::tables::ids::*;
         let mut base_luck = i8::from(self.flags.moon_phase == 4);
         if self.flags.friday_13th {
@@ -830,7 +830,7 @@ impl Game {
 
     /// The hero learns what eggs of monster `species` look like.
     /// C: timeout.c:learn_egg_type()
-    pub fn learn_egg_type(&mut self, species: i32) {
+    pub(crate) fn learn_egg_type(&mut self, species: i32) {
         let species = crate::monster::monster_type::little_to_big(species);
         self.monster_vitals[species as usize].flags |=
             crate::object::names::formatting::MV_KNOWS_EGG;
@@ -1333,7 +1333,7 @@ impl Game {
 
     /// Runs the timers that are due, earliest first.
     /// C: timeout.c:run_timers()
-    pub fn run_timers(&mut self) {
+    pub(crate) fn run_timers(&mut self) {
         // The list is ordered: done when the first timer is in the
         // future. Each function may add or remove timers.
         while let Some(first) = self.timers.first()
@@ -1467,7 +1467,7 @@ impl Game {
 
     /// An organic object rots away; its contents are buried.
     /// C: dig.c:rot_organic()
-    pub fn rot_organic(&mut self, object: ObjectId) {
+    fn rot_organic(&mut self, object: ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
             // The contents need the map position, not to be placed.
             let (object_x, object_y) = (self.objects.get(object).x, self.objects.get(object).y);
@@ -1482,7 +1482,7 @@ impl Game {
 
     /// A corpse rots away completely.
     /// C: dig.c:rot_corpse()
-    pub fn rot_corpse(&mut self, object: ObjectId) {
+    pub(crate) fn rot_corpse(&mut self, object: ObjectId) {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
         let o = self.objects.get(object);
         let on_floor = o.location == OBJ_FLOOR;
@@ -1550,7 +1550,7 @@ impl Game {
     /// point that says something; `already_lit` if it goes on burning.
     /// Its age becomes the fuel left then.
     /// C: timeout.c:begin_burn()
-    pub fn begin_burn(&mut self, object: ObjectId, already_lit: bool) {
+    pub(crate) fn begin_burn(&mut self, object: ObjectId, already_lit: bool) {
         use crate::tables::ids::*;
         let o = self.objects.get(object);
         if o.age == 0 && o.kind != MAGIC_LAMP && !self.artifact_light(object) {
@@ -1620,7 +1620,7 @@ impl Game {
 
     /// Puts out object `object`, stopping its timer if it has one.
     /// C: timeout.c:end_burn()
-    pub fn end_burn(&mut self, object: ObjectId, timer_attached: bool) {
+    pub(crate) fn end_burn(&mut self, object: ObjectId, timer_attached: bool) {
         let o = self.objects.get(object);
         if !o.lit {
             let name = self.object_name(object);
@@ -1647,7 +1647,7 @@ impl Game {
 
     /// Sets when cursed `figurine`, being carried, comes to life.
     /// C: timeout.c:attach_fig_transform_timeout()
-    pub fn attach_figurine_transform_timeout(&mut self, figurine: ObjectId) {
+    pub(crate) fn attach_figurine_transform_timeout(&mut self, figurine: ObjectId) {
         let arg = TimerArg::Object(figurine);
         self.stop_timer(FIG_TRANSFORM, arg);
         let i = self.rng.roll(9000) + 200;

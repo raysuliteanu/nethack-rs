@@ -18,7 +18,7 @@ use crate::game::Game;
 pub const MD_PAD_RUMORS: usize = 60;
 /// C `MD_PAD_BOGONS`: the line length hallucinatory monster names are
 /// padded to.
-pub const MD_PAD_BOGONS: usize = 20;
+const MD_PAD_BOGONS: usize = 20;
 /// C `BUFSZ`, the line buffer `random_text_line()` reads with.
 const BUFSZ: usize = 256;
 
@@ -35,7 +35,7 @@ fn default_content(name: &str) -> &'static str {
 
 /// Encrypts or decrypts `s` (the operation is its own inverse).
 /// C: hacklib.c:xcrypt()
-pub fn xor_crypt(s: &[u8]) -> Vec<u8> {
+pub(crate) fn xor_crypt(s: &[u8]) -> Vec<u8> {
     let mut bitmask = 1u8;
     s.iter()
         .map(|&c| {
@@ -256,7 +256,7 @@ const SPECIAL_ORACLE: [&str; 10] = [
 /// oracles, the offset of each and of the end, then their encrypted text, each
 /// ended by "---".
 /// Ports the build tool `util/makedefs.c`: do_oracles().
-pub fn oracles_file(source: &[u8]) -> Vec<u8> {
+fn oracles_file(source: &[u8]) -> Vec<u8> {
     const END: &[u8] = b"---\n";
     let mut text = END.to_vec();
     let mut offsets = vec![text.len()];
@@ -576,7 +576,7 @@ impl Game {
     /// fortune cookie rumors are skipped with `exclude_cookie`.
     /// C: rumors.c:getrumor()
     /// C: rumors.c:init_rumors()
-    pub fn get_rumor(&mut self, truth: i32, exclude_cookie: bool) -> String {
+    pub(crate) fn get_rumor(&mut self, truth: i32, exclude_cookie: bool) -> String {
         const COOKIE_MARKER: &str = "[cookie] ";
         let file = self.data_file("rumors");
         let [(true_start, true_end), (false_start, false_end)] = rumor_sections(&file);

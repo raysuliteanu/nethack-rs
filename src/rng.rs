@@ -25,7 +25,7 @@ const MAX_SEED_SIZE: usize = SIZE << 3;
 const GOLDEN_RATIO: u64 = 0x9e37_79b9_7f4a_7c13;
 
 /// ISAAC64 state; the original C type is `isaac64_ctx`.
-pub struct Isaac64 {
+struct Isaac64 {
     n: usize,
     r: [u64; SIZE],
     m: [u64; SIZE],
@@ -37,7 +37,7 @@ pub struct Isaac64 {
 impl Isaac64 {
     /// Creates a freshly initialized generator from the supplied seed bytes.
     /// C: isaac64.c:isaac64_init()
-    pub fn new(seed: &[u8]) -> Self {
+    fn new(seed: &[u8]) -> Self {
         let mut context = Self {
             n: 0,
             r: [0; SIZE],
@@ -52,7 +52,7 @@ impl Isaac64 {
 
     /// Mixes additional entropy into this generator without resetting it.
     /// C: isaac64.c:isaac64_reseed()
-    pub fn reseed(&mut self, seed: &[u8]) {
+    fn reseed(&mut self, seed: &[u8]) {
         let seed = &seed[..seed.len().min(MAX_SEED_SIZE)];
         let (chunks, remainder) = seed.as_chunks::<8>();
         let mut index = 0;
@@ -97,7 +97,7 @@ impl Isaac64 {
 
     /// Returns the next random 64-bit value.
     /// C: isaac64.c:isaac64_next_uint64()
-    pub fn next_u64(&mut self) -> u64 {
+    fn next_u64(&mut self) -> u64 {
         if self.n == 0 {
             self.update();
         }
@@ -233,12 +233,12 @@ pub struct GameRng {
     /// observed.
     observer: Option<Box<dyn RngObserver>>,
     /// New seeds come from the system each time, not from the caller.
-    pub uses_system_seeds: bool,
+    pub(crate) uses_system_seeds: bool,
 }
 
 /// A seed that nobody can guess.
 /// C: unixmain.c:sys_random_seed()
-pub fn system_seed() -> u64 {
+pub(crate) fn system_seed() -> u64 {
     let mut bytes = [0u8; 8];
     // C's hints files choose these.
     let source = if cfg!(target_os = "linux") {
@@ -291,7 +291,7 @@ impl GameRng {
     /// Seeds `stream` from the platform's seed source (C
     /// `sys_random_seed()`).
     /// C: rnd.c:init_random()
-    pub fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
+    pub(crate) fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
         let seed = if self.uses_system_seeds {
             system_seed()
         } else {
@@ -327,7 +327,7 @@ impl GameRng {
 
     /// Tells the observer, if there is one, that the game enters or leaves
     /// `phase`.
-    pub fn report_phase(&mut self, phase: GamePhase) {
+    pub(crate) fn report_phase(&mut self, phase: GamePhase) {
         if let Some(observer) = &mut self.observer {
             observer.observe(RngEvent::Phase(phase));
         }
@@ -358,7 +358,7 @@ impl GameRng {
 
     /// `base + below(range)`, the C `rn1()` macro.
     #[track_caller]
-    pub fn range(&mut self, range: i32, base: i32) -> i32 {
+    pub(crate) fn range(&mut self, range: i32, base: i32) -> i32 {
         self.below(range) + base
     }
 
@@ -372,7 +372,7 @@ impl GameRng {
     /// Rolls `count` dice with `sides` sides: `count <= dice() <= count * sides`.
     /// C: rnd.c:d()
     #[track_caller]
-    pub fn dice(&mut self, count: i32, sides: i32) -> i32 {
+    pub(crate) fn dice(&mut self, count: i32, sides: i32) -> i32 {
         // C loops `while (n--)`, which for a negative count runs until
         // signed overflow, undefined behaviour (UB-004).
         assert!(
