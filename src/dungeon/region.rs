@@ -692,4 +692,13 @@ impl Game {
             .iter()
             .any(|r| r.visible && r.time_to_live != -2)
     }
+
+    /// The visible gas cloud at (`x`, `y`), if any.
+    /// C: region.c:visible_region_at()
+    pub(crate) fn visible_region_at(&self, x: i16, y: i16) -> Option<usize> {
+        self.level
+            .regions
+            .iter()
+            .position(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
+    }
 }

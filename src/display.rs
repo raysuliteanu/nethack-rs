@@ -1,14 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from display.c, glyphs.c, dungeon.c,
-// region.c, mon.c, worm.c and mkroom.c. The Git history records each change
-// and its date.
+// from 2026. This file is derived from display.c, glyphs.c, dungeon.c, mon.c,
+// worm.c and mkroom.c. The Git history records each change and its date.
 //
 // Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
 //     Cohrs, 1990.
 // Copyright (c) Michael Allison, 2021.
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) 1996 by Jean-Christophe Collet
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2009.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -585,15 +583,6 @@ impl Game {
             terrain = map_symbol_terrain(self.monsters.get(m).appearance);
         }
         self.level.memory[crate::dungeon::level::cell_index(x, y)].last_seen_terrain = terrain;
-    }
-
-    /// The visible gas cloud at (`x`, `y`), if any.
-    /// C: region.c:visible_region_at()
-    pub(crate) fn visible_region_at(&self, x: i16, y: i16) -> Option<usize> {
-        self.level
-            .regions
-            .iter()
-            .position(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
     }
 
     /// Puts `glyph` in the glyph buffer at (`x`, `y`), marking it changed
