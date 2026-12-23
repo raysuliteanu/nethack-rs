@@ -7,7 +7,6 @@ pub(crate) mod detection;
 mod digging;
 pub(crate) mod drop;
 pub(crate) mod eat;
-mod eat_non_food;
 pub mod engrave;
 mod fountain;
 mod invocation;

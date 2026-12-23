@@ -23,6 +23,7 @@ use crate::tables::ids::*;
 
 mod corpses;
 mod food_effects;
+mod non_food;
 pub(crate) mod tins;
 
 impl Game {
@@ -368,7 +369,7 @@ fn non_rotting_corpse(g: &Game, species: i32) -> bool {
         || species == i32::from(PM_ACID_BLOB)
 }
 
-// Eating. A polymorphed hero's diet is in `eat_non_food.rs`.
+// Eating. A polymorphed hero's diet is in `eat/non_food.rs`.
 impl Game {
     /// No meal is under way.
     /// C: zero_victual
