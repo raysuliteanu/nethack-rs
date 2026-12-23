@@ -179,7 +179,7 @@ impl Game {
                 {
                     continue;
                 }
-                let Some(spot) = self.nearby_position(x, y, species) else {
+                let Some(spot) = self.nearby_position(Coord { x, y }, species) else {
                     return Mishap::None;
                 };
                 self.report_quaffing(monster, object);
@@ -908,7 +908,7 @@ impl Game {
             Defense::CreateMonsterWand => {
                 let wand = need(object);
                 // Pm: 0 => random, eel => aquatic, croc => amphibious.
-                let spot = self.nearby_position(x, y, self.summoned_swimmer(x, y));
+                let spot = self.nearby_position(Coord { x, y }, self.summoned_swimmer(x, y));
                 let Some(spot) = spot else {
                     return false;
                 };
@@ -999,7 +999,7 @@ impl Game {
         self.report_reading(monster, scroll);
         let mut known = false;
         for _ in 0..count {
-            let Some(spot) = self.nearby_position(x, y, place_for) else {
+            let Some(spot) = self.nearby_position(Coord { x, y }, place_for) else {
                 break;
             };
             let made = self.make_monster(species, spot.x, spot.y, NO_MM_FLAGS);
@@ -2023,7 +2023,7 @@ impl Game {
                 let name = self.monster_name_upper(monster);
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
-                let ceiling = self.ceiling(x, y);
+                let ceiling = self.ceiling(Coord { x, y });
                 self.print_monster_message(
                     Some(monster),
                     &format!("{name} rises up, through the {ceiling}!"),

@@ -104,7 +104,7 @@ impl Game {
         if self.blind() && !self.blind_telepathy() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             return self
-                .nearby_position(x, y, crate::tables::ids::NON_PM)
+                .nearby_position(Coord { x, y }, crate::tables::ids::NON_PM)
                 .map(|c| (c.x, c.y));
         }
         let dungeon = self.hero.level.dungeon;
@@ -134,7 +134,7 @@ impl Game {
                         farthest = distance;
                         start = Some((x, row as i16));
                     } else if let Some(near) =
-                        self.nearby_position(x, row as i16, crate::tables::ids::NON_PM)
+                        self.nearby_position(Coord { x, y: row as i16 }, crate::tables::ids::NON_PM)
                         && !self.vision.can_see_location(near.x, near.y)
                         && self.vision.could_see(near.x, near.y)
                     {
@@ -182,7 +182,13 @@ impl Game {
         }
         if nearest < 0 {
             return self
-                .nearby_position(hero_x, hero_y, PM_MAIL_DAEMON)
+                .nearby_position(
+                    Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    },
+                    PM_MAIL_DAEMON,
+                )
                 .map(|c| (c.x, c.y));
         }
         stop

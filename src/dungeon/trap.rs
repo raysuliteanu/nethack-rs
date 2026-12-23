@@ -1197,7 +1197,7 @@ impl Game {
         if old == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
             // If under the portcullis, the bridge is adjacent.
             if let Some(span) = self.drawbridge_span(x, y) {
-                self.destroy_drawbridge(span.x, span.y);
+                self.destroy_drawbridge(span);
             }
         }
         // The trap could be gone if scattering blew up oil which melted ice.

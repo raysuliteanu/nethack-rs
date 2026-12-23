@@ -310,7 +310,7 @@ impl Game {
             if self.levitation() {
                 self.you("don't have enough leverage.");
             } else {
-                let ceiling = self.ceiling(hero.x, hero.y);
+                let ceiling = self.ceiling(hero);
                 self.you_cant(&format!("reach the {ceiling}."));
             }
         } else if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
@@ -1448,7 +1448,7 @@ impl Game {
             }
             // If under the portcullis, the bridge is adjacent.
             if let Some(span) = self.drawbridge_span(x, y) {
-                self.destroy_drawbridge(span.x, span.y);
+                self.destroy_drawbridge(span);
             }
             return true;
         }
@@ -1604,7 +1604,7 @@ impl Game {
         } else if terrain == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
             // If under the portcullis, the bridge is adjacent.
             if let Some(span) = self.drawbridge_span(x, y) {
-                self.destroy_drawbridge(span.x, span.y);
+                self.destroy_drawbridge(span);
             }
         } else {
             return false;
@@ -2248,7 +2248,10 @@ impl Game {
                 self.dig_hole(false, true, self.hero.position);
                 return;
             }
-            let ceiling = self.ceiling(hero_x, hero_y);
+            let ceiling = self.ceiling(Coord {
+                x: hero_x,
+                y: hero_y,
+            });
             if let Some(s) = stairs {
                 let what = if self.level.stairs[s].is_ladder {
                     "ladder"

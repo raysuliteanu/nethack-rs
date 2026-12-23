@@ -45,19 +45,20 @@ impl Game {
         }
     }
 
-    /// Ice at (`x`, `y`) has had its time.
+    /// Ice at `at` has had its time.
     /// C: zap.c:melt_ice_away()
-    pub(crate) fn ice_melts_away(&mut self, x: i16, y: i16) {
+    pub(crate) fn ice_melts_away(&mut self, at: Coord) {
         // What happens to a monster there isn't the hero's doing.
         let monster_moving = std::mem::replace(&mut self.action_context.monster_moving, true);
-        self.melt_ice(x, y, Some("Some ice melts away."));
+        self.melt_ice(at, Some("Some ice melts away."));
         self.action_context.monster_moving = monster_moving;
     }
 
-    /// The ice at (`x`, `y`) turns to water, which `message` (or a usual one)
+    /// The ice at `at` turns to water, which `message` (or a usual one)
     /// says.
     /// C: zap.c:melt_ice()
-    pub(crate) fn melt_ice(&mut self, x: i16, y: i16, message: Option<&str>) {
+    pub(crate) fn melt_ice(&mut self, at: Coord, message: Option<&str>) {
+        let Coord { x, y } = at;
         let at = Coord { x, y };
         let cell = self.level.cell_mut(at).expect("on the map");
         if matches!(

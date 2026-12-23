@@ -280,12 +280,8 @@ impl Game {
     }
 
     /// C: teleport.c:enexto()
-    pub(crate) fn nearby_position(
-        &mut self,
-        xx: i16,
-        yy: i16,
-        monster_kind: Species,
-    ) -> Option<Coord> {
+    pub(crate) fn nearby_position(&mut self, at: Coord, monster_kind: Species) -> Option<Coord> {
+        let Coord { x: xx, y: yy } = at;
         self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY)
             .or_else(|| self.nearby_position_core(xx, yy, monster_kind, NO_MM_FLAGS))
     }
@@ -494,7 +490,7 @@ impl Game {
             // The Wizard, not just arriving. If he teleports away to heal, try
             // the up staircase, to block the hero's escaping before he's healed.
             let here = self.hero.position;
-            let stairs = if !self.in_wizards_tower(here.x, here.y) {
+            let stairs = if !self.in_wizards_tower(here) {
                 self.stairway_for_wizard(false, true)
             } else if self.stairway_for_wizard(true, false).is_none() {
                 // Bottom of the tower.
@@ -505,7 +501,7 @@ impl Game {
             let at = stairs.unwrap_or(Coord { x: 0, y: 0 });
             let wizard = self.monsters.get(monster).clone();
             if self.good_position(at.x, at.y, Some(&wizard), NO_MM_FLAGS) {
-                self.relocate_monster_to_with(monster, at.x, at.y, flags);
+                self.relocate_monster_to_with(monster, at, flags);
                 return true;
             }
         }
@@ -515,14 +511,14 @@ impl Game {
             && here.x != 0
             && let Some(to) = self.ask_monster_destination(monster, here, None)
         {
-            self.relocate_monster_to_with(monster, to.x, to.y, flags);
+            self.relocate_monster_to_with(monster, to, flags);
             return true;
         }
         for _ in 0..50 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
             let y = self.rng.below(ROWNO as i32) as i16;
             if self.relocate_position_ok(x, y, monster) {
-                self.relocate_monster_to_with(monster, x, y, flags);
+                self.relocate_monster_to_with(monster, Coord { x, y }, flags);
                 return true;
             }
         }
@@ -542,7 +538,7 @@ impl Game {
             }
             let Coord { x, y } = candy[i];
             if self.relocate_position_ok(x, y, monster) {
-                self.relocate_monster_to_with(monster, x, y, flags);
+                self.relocate_monster_to_with(monster, Coord { x, y }, flags);
                 return true;
             }
             let fake = self.monsters.get(monster).clone();
@@ -556,28 +552,23 @@ impl Game {
             }
             return false;
         };
-        self.relocate_monster_to_with(monster, x, y, flags);
+        self.relocate_monster_to_with(monster, Coord { x, y }, flags);
         true
     }
 
-    /// Puts monster `monster` at (`x`, `y`), without a message.
+    /// Puts monster `monster` at `at`, without a message.
     /// C: teleport.c:rloc_to()
-    pub(crate) fn relocate_monster_to(&mut self, monster: MonsterId, x: i16, y: i16) {
-        self.relocate_monster_to_with(monster, x, y, RLOC_NOMSG);
+    pub(crate) fn relocate_monster_to(&mut self, monster: MonsterId, at: Coord) {
+        self.relocate_monster_to_with(monster, at, RLOC_NOMSG);
     }
 
-    /// Puts monster `monster` at (`x`, `y`), from wherever it was, saying so as
+    /// Puts monster `monster` at `at`, from wherever it was, saying so as
     /// `flags` (`RLOC_*`) ask.
     /// C: teleport.c:rloc_to_core()
     /// C: teleport.c:rloc_to_flag()
     /// C: monmove.c:mon_track_clear()
-    pub(crate) fn relocate_monster_to_with(
-        &mut self,
-        monster: MonsterId,
-        x: i16,
-        y: i16,
-        flags: u32,
-    ) {
+    pub(crate) fn relocate_monster_to_with(&mut self, monster: MonsterId, at: Coord, flags: u32) {
+        let Coord { x, y } = at;
         use crate::tables::ids::STRAT_APPEARMSG;
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.position.x, m.position.y);

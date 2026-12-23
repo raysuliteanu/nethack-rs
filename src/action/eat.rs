@@ -1422,7 +1422,7 @@ impl Game {
         // Stomach acid is stronger than normal.
         if you.acidic() && self.is_ice(hero.x, hero.y) {
             let melts = "Your stomach acid melts straight through the ice!";
-            self.melt_ice(hero.x, hero.y, Some(melts));
+            self.melt_ice(hero, Some(melts));
         }
     }
 

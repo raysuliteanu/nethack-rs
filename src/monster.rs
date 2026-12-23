@@ -735,7 +735,10 @@ impl crate::game::Game {
         // Up or down; the destination is coded in mtrack[] and mux, muy.
         let mut position_flags =
             i16::from(self.topology.depth(to_level) < self.topology.depth(hero_level));
-        if self.in_wizards_tower(monster_x, monster_y) {
+        if self.in_wizards_tower(Coord {
+            x: monster_x,
+            y: monster_y,
+        }) {
             position_flags |= 2;
         }
         let moves = self.moves;

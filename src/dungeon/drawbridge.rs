@@ -295,7 +295,7 @@ impl Game {
                     let at = occupant.at;
                     if !self.occupant_survives_at(&occupant, at)
                         && let Some(to) =
-                            self.nearby_position(at.x, at.y, Species(occupant.species.index as i16))
+                            self.nearby_position(at, Species(occupant.species.index as i16))
                     {
                         let strange = if self.hallucination() {
                             "normal"
@@ -578,10 +578,11 @@ impl Game {
         }
     }
 
-    /// The drawbridge with span (`x`, `y`) is raised.
+    /// The drawbridge with span `at` is raised.
     /// C: dbridge.c:close_drawbridge()
     /// C: dbridge.c:nokiller()
-    pub(crate) fn close_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn close_drawbridge(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         if self.terrain_at(x, y) != Terrain::DrawbridgeDown {
             return;
         }
@@ -618,9 +619,10 @@ impl Game {
         self.block_point(x2, y2); // Vision.
     }
 
-    /// The drawbridge with span (`x`, `y`) is lowered.
+    /// The drawbridge with span `at` is lowered.
     /// C: dbridge.c:open_drawbridge()
-    pub(crate) fn open_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn open_drawbridge(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         if self.terrain_at(x, y) != Terrain::DrawbridgeUp {
             return;
         }
@@ -650,9 +652,10 @@ impl Game {
         }
     }
 
-    /// The drawbridge with span (`x`, `y`) is destroyed.
+    /// The drawbridge with span `at` is destroyed.
     /// C: dbridge.c:destroy_drawbridge()
-    pub(crate) fn destroy_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn destroy_drawbridge(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         if !self.is_drawbridge_span(x, y) {
             return;
         }

@@ -1409,9 +1409,9 @@ impl Game {
             }
             if t.amorphous()
                 && self.closed_door(x, y)
-                && let Some(spot) = self.nearby_position(x, y, own_species)
+                && let Some(spot) = self.nearby_position(Coord { x, y }, own_species)
             {
-                self.relocate_monster_to(monster, spot.x, spot.y);
+                self.relocate_monster_to(monster, spot);
             }
             if self.can_spot_monster(monster) {
                 self.print_monster_message(Some(monster), &format!("{message}!"));

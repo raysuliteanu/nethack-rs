@@ -1164,7 +1164,7 @@ impl Game {
             WAN_PROBING => {
                 let mut found = false;
                 if dz < 0 {
-                    let ceiling = self.ceiling(x, y);
+                    let ceiling = self.ceiling(Coord { x, y });
                     self.you(&format!("probe towards the {ceiling}."));
                 } else {
                     let index = crate::dungeon::level::cell_index(x, y);
@@ -1201,7 +1201,7 @@ impl Game {
                 if self.is_portcullis(x, y)
                     && let Some(span) = self.drawbridge_span(x, y)
                 {
-                    self.open_drawbridge(span.x, span.y);
+                    self.open_drawbridge(span);
                     disclose = true;
                 } else if on_quest_stairs {
                     self.print_message_the("stairs seem to ripple momentarily.");
@@ -1225,9 +1225,9 @@ impl Game {
                 };
                 if let Some(span) = self.drawbridge_span(x, y).filter(|_| at_bridge) {
                     if striking {
-                        self.destroy_drawbridge(span.x, span.y);
+                        self.destroy_drawbridge(span);
                     } else {
-                        self.close_drawbridge(span.x, span.y);
+                        self.close_drawbridge(span);
                     }
                     disclose = true;
                 } else if striking
@@ -1237,7 +1237,7 @@ impl Game {
                     && !self.underwater()
                     && !self.topology.is_named(hero_level, "x-strt")
                 {
-                    let ceiling = self.ceiling(x, y);
+                    let ceiling = self.ceiling(Coord { x, y });
                     let head = self.body_part(HEAD);
                     self.print_message(&format!(
                         "A rock is dislodged from the {ceiling} and falls on your {head}."
@@ -1495,20 +1495,20 @@ impl Game {
                         // The 'closed door' of raised drawbridge.
                         if self.is_portcullis(x, y) {
                             learn_it |= seen;
-                            self.open_drawbridge(span.x, span.y);
+                            self.open_drawbridge(span);
                         }
                     }
                     WAN_LOCKING | SPE_WIZARD_LOCK => {
                         // Span of lowered drawbridge.
                         learn_it |=
                             seen && self.terrain_at(span.x, span.y) == Terrain::DrawbridgeDown;
-                        self.close_drawbridge(span.x, span.y);
+                        self.close_drawbridge(span);
                     }
                     // Not the spot in front of raised bridge, so either span of
                     // lowered bridge or portcullis.
                     WAN_STRIKING | SPE_FORCE_BOLT if terrain != Terrain::DrawbridgeUp => {
                         learn_it = true;
-                        self.destroy_drawbridge(span.x, span.y);
+                        self.destroy_drawbridge(span);
                     }
                     _ => {}
                 }

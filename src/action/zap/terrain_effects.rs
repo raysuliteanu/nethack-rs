@@ -102,7 +102,7 @@ impl Game {
                     }
                 }
                 if self.is_ice(x, y) {
-                    self.melt_ice(x, y, None);
+                    self.melt_ice(Coord { x, y }, None);
                 } else if self.is_pool(x, y) {
                     range_change -= self.fire_boils_water(at, hero_s);
                 } else if terrain == Terrain::Fountain {

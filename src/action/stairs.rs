@@ -460,10 +460,7 @@ impl Game {
         if enters_tutorial || leaves_tutorial {
             self.tell_of_tutorial(enters_tutorial);
         }
-        let (mut at_stairs, was_in_tower) = (
-            at_stairs,
-            self.in_wizards_tower(self.hero.position.x, self.hero.position.y),
-        );
+        let (mut at_stairs, was_in_tower) = (at_stairs, self.in_wizards_tower(self.hero.position));
         let mut new_ledger = self.topology.ledger_no(new_level);
         if new_ledger <= 0 {
             self.end_game_alive(crate::end_of_game::Death::Escaped);

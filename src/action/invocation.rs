@@ -142,7 +142,7 @@ impl Game {
             let Some(species) = self.morgue_monster() else {
                 continue;
             };
-            let Some(at) = self.nearby_position(x, y, species) else {
+            let Some(at) = self.nearby_position(Coord { x, y }, species) else {
                 continue;
             };
             if from_corpses

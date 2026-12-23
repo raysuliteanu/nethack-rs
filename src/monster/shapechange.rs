@@ -918,13 +918,10 @@ impl Game {
                 if change
                     && self.monster_type_of(monster).amorphous()
                     && self.closed_door(m.position.x, m.position.y)
-                    && let Some(at) = self.nearby_position(
-                        m.position.x,
-                        m.position.y,
-                        form.expect("a form was chosen"),
-                    )
+                    && let Some(at) =
+                        self.nearby_position(m.position, form.expect("a form was chosen"))
                 {
-                    self.relocate_monster_to(monster, at.x, at.y);
+                    self.relocate_monster_to(monster, at);
                 }
             } else if m.hit_points >= 9 * m.max_hit_points / 10
                 && self.rng.below(6) == 0

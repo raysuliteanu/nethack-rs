@@ -1077,8 +1077,8 @@ impl Game {
         }
         if (t.is_rider() || t.control_teleport()) && self.rng.below(13) != 0 {
             let hero = self.hero.position;
-            if let Some(at) = self.nearby_position(hero.x, hero.y, Species(t.index as i16)) {
-                self.relocate_monster_to(monster, at.x, at.y);
+            if let Some(at) = self.nearby_position(hero, Species(t.index as i16)) {
+                self.relocate_monster_to(monster, at);
                 return true;
             }
         }

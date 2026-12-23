@@ -272,7 +272,7 @@ impl Game {
         }
         // Prepare for the monster.
         if self.monster_at_position(x, y).is_some()
-            && let Some(near) = self.nearby_position(x, y, species)
+            && let Some(near) = self.nearby_position(Coord { x, y }, species)
         {
             (x, y) = (near.x, near.y);
         }
@@ -755,7 +755,7 @@ impl Game {
                 let mut left = hatched;
                 while left > 0 {
                     let made = self
-                        .nearby_position(x, y, Species(species as i16))
+                        .nearby_position(Coord { x, y }, Species(species as i16))
                         .and_then(|c| {
                             self.make_monster(
                                 Some(Species(species as i16)),

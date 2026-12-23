@@ -842,7 +842,7 @@ impl Game {
                 self.good_position(at.x, at.y, Some(&m), NO_MM_FLAGS)
             });
             if let Some(at) = good {
-                self.relocate_monster_to(monster, at.x, at.y);
+                self.relocate_monster_to(monster, at);
             } else {
                 self.relocate_monster(monster);
             }
@@ -851,12 +851,7 @@ impl Game {
             if self.monster_at_position(fixed.x, fixed.y).is_none()
                 && !self.hero_at(fixed.x, fixed.y)
             {
-                self.relocate_monster_to_with(
-                    monster,
-                    fixed.x,
-                    fixed.y,
-                    crate::dungeon::teleport::RLOC_MSG,
-                );
+                self.relocate_monster_to_with(monster, fixed, crate::dungeon::teleport::RLOC_MSG);
             }
         } else {
             self.relocate_monster(monster);
@@ -1404,7 +1399,7 @@ impl Game {
             self.you("smell smoke.");
         }
         if self.is_ice(at.x, at.y) {
-            self.melt_ice(at.x, at.y, None);
+            self.melt_ice(at, None);
         }
         killed |= self.monsters.get(monster).is_dead();
         if sees && let Some(trap) = self.trap_at(at) {

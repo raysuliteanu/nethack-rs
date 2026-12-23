@@ -538,9 +538,9 @@ impl Game {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         // Don't fight across the Wizard's Tower's walls.
         if self.is_wizards_tower_level() {
-            let hero = self.in_wizards_tower(self.hero.position.x, self.hero.position.y);
-            if self.in_wizards_tower(a.position.x, a.position.y) != hero
-                || self.in_wizards_tower(d.position.x, d.position.y) != hero
+            let hero = self.in_wizards_tower(self.hero.position);
+            if self.in_wizards_tower(a.position) != hero
+                || self.in_wizards_tower(d.position) != hero
             {
                 return StepPermissions::empty();
             }

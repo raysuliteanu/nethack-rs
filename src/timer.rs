@@ -1357,7 +1357,7 @@ impl Game {
                 (ZOMBIFY_MON, TimerArg::Object(o)) => self.corpse_timer_zombifies(o),
                 (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, current.timeout),
                 (SHRINK_GLOB, TimerArg::Object(o)) => self.shrink_glob(o, current.timeout),
-                (MELT_ICE_AWAY, TimerArg::Location(at)) => self.ice_melts_away(at.x, at.y),
+                (MELT_ICE_AWAY, TimerArg::Location(at)) => self.ice_melts_away(at),
                 (function, _) => panic!("timer function {function} going off is not ported yet"),
             }
         }
@@ -1378,7 +1378,9 @@ impl Game {
         );
         let mut spot = self.object_location(object);
         if carried && let Some((x, y)) = spot {
-            spot = self.nearby_position(x, y, species).map(|c| (c.x, c.y));
+            spot = self
+                .nearby_position(Coord { x, y }, species)
+                .map(|c| (c.x, c.y));
         }
         let spot = spot.filter(|&(x, y)| self.figurine_obstacle(object, x, y).is_none());
         let Some((x, y)) = spot else {

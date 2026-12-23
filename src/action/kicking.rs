@@ -518,14 +518,14 @@ impl Game {
         let (species, from_x, from_y) = (m.species, m.position.x, m.position.y);
         for _ in 0..20 {
             let hero = self.hero.position;
-            let Some(to) = self.nearby_position(hero.x, hero.y, species) else {
+            let Some(to) = self.nearby_position(hero, species) else {
                 return;
             };
             if self.vision.could_see(to.x, to.y)
                 // Don't move grid bugs diagonally.
                 && (species != PM_GRID_BUG || to.x == from_x || to.y == from_y)
             {
-                self.relocate_monster_to(monster, to.x, to.y);
+                self.relocate_monster_to(monster, to);
                 return;
             }
         }
@@ -1544,7 +1544,7 @@ impl Game {
             let mut made = false;
             let mut at = Coord { x, y };
             for _ in 0..bees {
-                if let Some(near) = self.nearby_position(at.x, at.y, PM_KILLER_BEE) {
+                if let Some(near) = self.nearby_position(at, PM_KILLER_BEE) {
                     at = near;
                     let flags = MM_ANGRY | MM_NOMSG;
                     made |= self

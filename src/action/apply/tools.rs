@@ -802,7 +802,10 @@ impl Game {
             if self.underwater() {
                 self.you_hear("faint splashing.");
             } else if dz < 0 {
-                let ceiling = self.ceiling(hero_x, hero_y);
+                let ceiling = self.ceiling(Coord {
+                    x: hero_x,
+                    y: hero_y,
+                });
                 self.you_cant(&format!("reach the {ceiling}."));
             } else if !self.can_reach_floor(true) {
                 self.cant_reach_floor(hero_x, hero_y, true, false);
@@ -1034,7 +1037,10 @@ impl Game {
                 let what = if dz > 0 {
                     self.surface(hero_x, hero_y)
                 } else {
-                    self.ceiling(hero_x, hero_y)
+                    self.ceiling(Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    })
                 };
                 self.you(&format!("reflect the {what}."));
             }
@@ -1091,7 +1097,10 @@ impl Game {
             let what = if dz > 0 {
                 self.surface(hero_x, hero_y)
             } else {
-                self.ceiling(hero_x, hero_y)
+                self.ceiling(Coord {
+                    x: hero_x,
+                    y: hero_y,
+                })
             };
             self.you(&format!("take a picture of the {what}."));
         } else if (self.hero.dx, self.hero.dy) == (0, 0) {

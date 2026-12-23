@@ -527,7 +527,7 @@ impl Game {
         // Create 2 to 4 hostile angels to replace the lost guardian.
         let hero = self.hero.position;
         for _ in 0..self.rng.range(3, 2) {
-            if let Some(at) = self.nearby_position(hero.x, hero.y, PM_ANGEL) {
+            if let Some(at) = self.nearby_position(hero, PM_ANGEL) {
                 let alignment = self.hero.alignment.kind;
                 self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, false);
             }
@@ -563,7 +563,7 @@ impl Game {
         let hero = self.hero.position;
         let alignment = self.hero.alignment.kind;
         let Some(angel) = self
-            .nearby_position(hero.x, hero.y, PM_ANGEL)
+            .nearby_position(hero, PM_ANGEL)
             .and_then(|at| self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, true))
         else {
             return;

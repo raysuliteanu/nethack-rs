@@ -1362,7 +1362,7 @@ impl Game {
             // then specifying another wet location.
             if monster_type.is_none()
                 && self.hero.underwater
-                && let Some(wet) = self.nearby_position(at.x, at.y, PM_GIANT_EEL)
+                && let Some(wet) = self.nearby_position(at, PM_GIANT_EEL)
             {
                 at = wet;
             }
@@ -2377,7 +2377,10 @@ impl Game {
             let s = if scroll_blessed { "" } else { "s" };
             self.print_message(&format!("{what} of boulders materialize{s} {place} you!"));
         } else {
-            let ceiling = self.ceiling(hero_x, hero_y);
+            let ceiling = self.ceiling(Coord {
+                x: hero_x,
+                y: hero_y,
+            });
             self.print_message_the(&format!("{ceiling} rumbles {place} you!"));
         }
         self.loop_state.effect_known = true;

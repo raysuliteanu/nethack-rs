@@ -649,7 +649,7 @@ impl Game {
         }
         // If we didn't find a good spot, try anywhere near.
         if force && found.is_none() {
-            found = self.nearby_position(hero.x, hero.y, self.hero.current_species);
+            found = self.nearby_position(hero, self.hero.current_species);
         }
         found
     }
@@ -804,7 +804,7 @@ impl Game {
             // shouldn't run into this situation. Find nearest viable spot.
             at = [species, PM_BAT, PM_GHOST]
                 .into_iter()
-                .find_map(|kind| self.nearby_position(hero.x, hero.y, kind))
+                .find_map(|kind| self.nearby_position(hero, kind))
                 .unwrap_or(hero);
         }
         self.loop_state.dismounting = true;
@@ -812,8 +812,8 @@ impl Game {
         self.loop_state.dismounting = false;
         if reason == DismountReason::Bones {
             // Move the steed to an adjacent square, or elsewhere.
-            if let Some(at) = self.nearby_position(hero.x, hero.y, species) {
-                self.relocate_monster_to(steed, at.x, at.y);
+            if let Some(at) = self.nearby_position(hero, species) {
+                self.relocate_monster_to(steed, at);
             } else {
                 self.relocate_monster_with(steed, RLOC_ERR | RLOC_NOMSG);
             }
@@ -836,9 +836,9 @@ impl Game {
                     self.trigger_monster_trap(steed, NO_TRAP_FLAGS);
                 }
             }
-        } else if let Some(at) = self.nearby_position(hero.x, hero.y, species) {
+        } else if let Some(at) = self.nearby_position(hero, species) {
             // Couldn't move hero: keep the player here, move the steed.
-            self.relocate_monster_to(steed, at.x, at.y);
+            self.relocate_monster_to(steed, at);
         } else if reason == DismountReason::ByChoice {
             // Otherwise, steed goes bye-bye: the hero gets blame for killing
             // the steed.

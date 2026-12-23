@@ -16,6 +16,7 @@ use super::{
     location_coord, optional_table_string, script_alignment_mask, script_current_room, table_align,
     table_boolean, table_boolean_or, table_coord_at, table_int, table_position,
 };
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::ROWNO;
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
@@ -367,8 +368,10 @@ fn create_monster(
     }
     // Try to find a close place if someone else is already there.
     if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
-        && let Some(spot) =
-            game.nearby_position(x, y, species.unwrap_or(crate::tables::ids::NON_PM))
+        && let Some(spot) = game.nearby_position(
+            Coord { x, y },
+            species.unwrap_or(crate::tables::ids::NON_PM),
+        )
     {
         (x, y) = (spot.x, spot.y);
     }

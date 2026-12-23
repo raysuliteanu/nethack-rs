@@ -1445,7 +1445,7 @@ impl Game {
                 if terrain == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
                     // This might kill the monster that zaps.
                     if let Some(span) = self.drawbridge_span(x, y) {
-                        self.destroy_drawbridge(span.x, span.y);
+                        self.destroy_drawbridge(span);
                     }
                 }
                 if matches!(terrain, Terrain::Door | Terrain::SecretDoor)
@@ -1631,7 +1631,7 @@ impl Game {
         let (cursed, blessed) = (o.cursed, o.blessed);
         self.report_reading(monster, scroll);
         // Identify the scroll.
-        let ceiling = self.ceiling(at_x, at_y);
+        let ceiling = self.ceiling(Coord { x: at_x, y: at_y });
         if self.can_spot_monster(monster) {
             let place = if blessed { "around" } else { "above" };
             let name = self.monster_name(monster);

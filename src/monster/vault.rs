@@ -935,7 +935,7 @@ impl Game {
                 for _ in 0..10 {
                     // Pick an available spot nearest the hero, and of those
                     // the one nearest the guard.
-                    let Some(spot) = self.nearby_position(at.x, at.y, species) else {
+                    let Some(spot) = self.nearby_position(at, species) else {
                         continue;
                     };
                     let distance = self.distance_to_hero(spot.x, spot.y);

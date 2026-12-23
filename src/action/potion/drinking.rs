@@ -689,10 +689,10 @@ impl Game {
     /// C: wizard.c:aggravate()
     pub(crate) fn aggravate(&mut self) {
         let hero = self.hero.position;
-        let in_tower = self.in_wizards_tower(hero.x, hero.y);
+        let in_tower = self.in_wizards_tower(hero);
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            if m.is_dead() || in_tower != self.in_wizards_tower(m.position.x, m.position.y) {
+            if m.is_dead() || in_tower != self.in_wizards_tower(m.position) {
                 continue;
             }
             let m = self.monsters.get_mut(id);
@@ -955,7 +955,7 @@ impl Game {
             self.print_message("It tasted bad.");
             return;
         }
-        let ceiling = self.ceiling(x, y);
+        let ceiling = self.ceiling(Coord { x, y });
         self.you(&format!("rise up, through the {ceiling}!"));
         self.go_to_level(new_level, false, false, false);
     }
@@ -969,7 +969,8 @@ impl Game {
         // Nothing can rise up from inside the top of the Wizard's Tower.
         if self.topology.in_endgame(hero_level)
             || self.topology.in_sokoban(hero_level)
-            || (self.topology.is_named(hero_level, "wizard1") && self.in_wizards_tower(x, y))
+            || (self.topology.is_named(hero_level, "wizard1")
+                && self.in_wizards_tower(Coord { x, y }))
         {
             return false;
         }
@@ -1017,7 +1018,7 @@ impl Game {
                 };
                 let damage = self.rng.roll(sides);
                 let head = self.body_part(crate::monster::body_parts::HEAD);
-                let ceiling = self.ceiling(x, y);
+                let ceiling = self.ceiling(Coord { x, y });
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let damage = self.maybe_half_physical_damage(damage);
                 self.lose_hit_points(

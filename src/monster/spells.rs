@@ -234,9 +234,9 @@ impl Game {
     /// C: wizard.c:has_aggravatables()
     fn has_sleepers_to_rouse(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let in_tower = self.in_wizards_tower(m.position.x, m.position.y);
+        let in_tower = self.in_wizards_tower(m.position);
         let hero = self.hero.position;
-        if in_tower != self.in_wizards_tower(hero.x, hero.y) {
+        if in_tower != self.in_wizards_tower(hero) {
             return false;
         }
         self.monsters
@@ -245,7 +245,7 @@ impl Game {
             .any(|id| {
                 let m = self.monsters.get(id);
                 !m.is_dead()
-                    && in_tower == self.in_wizards_tower(m.position.x, m.position.y)
+                    && in_tower == self.in_wizards_tower(m.position)
                     && (m.strategy.intersects(STRAT_WAITFORU) || m.is_helpless())
             })
     }
@@ -880,7 +880,7 @@ impl Game {
         for _ in 0..=count {
             let m = self.monsters.get(monster);
             let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-            let Some(spot) = self.nearby_position(x, y, species) else {
+            let Some(spot) = self.nearby_position(Coord { x, y }, species) else {
                 return;
             };
             if let Some(kind) = self.random_species_of_class(class, GenerationFlags::empty())
@@ -1039,7 +1039,7 @@ impl Game {
                 if let Some(summoner) = summoner {
                     let m = self.monsters.get(summoner);
                     let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-                    let Some(near) = self.nearby_position(x, y, species) else {
+                    let Some(near) = self.nearby_position(Coord { x, y }, species) else {
                         continue;
                     };
                     spot = near;

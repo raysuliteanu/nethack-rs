@@ -9,6 +9,7 @@
 //! Special-level placement, branch construction, and dungeon fixups.
 //! C: dungeon.c
 
+use crate::dungeon::level::Coord;
 use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
@@ -852,9 +853,10 @@ impl crate::game::Game {
         i32::from(result as i16)
     }
 
-    /// Whether (`x`, `y`) is inside the Wizard's Tower.
+    /// Whether `at` is inside the Wizard's Tower.
     /// C: dungeon.c:In_W_tower()
-    pub(crate) fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn in_wizards_tower(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let d = &self.down_destination;
         self.is_wizards_tower_level()
             && d.excluded_low_x != 0

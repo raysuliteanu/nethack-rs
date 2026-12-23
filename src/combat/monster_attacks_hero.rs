@@ -367,7 +367,7 @@ impl Game {
     /// C: mhitu.c:mattacku()
     fn hero_falls_on_attacker(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
-        let ceiling = self.ceiling(hero.x, hero.y);
+        let ceiling = self.ceiling(hero);
         self.you(&format!("fall from the {ceiling}!"));
         // Take monster off map now so that its location is eligible for placing
         // hero.
@@ -375,7 +375,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         self.take_monster_off_map(x, y);
         let form = self.hero.current_species;
-        let spot = self.nearby_position(hero.x, hero.y, form).filter(|_| {
+        let spot = self.nearby_position(hero, form).filter(|_| {
             // A fish won't voluntarily swap positions when it's in water and
             // hero is over land.
             !(self.monster_type_of(monster).symbol == S_EEL
@@ -397,7 +397,7 @@ impl Game {
             // Tail hasn't grown, so if it is now there then one of its original
             // spots must be free.
             if self.monster_at_position(spot.x, spot.y).is_some()
-                && let Some(other) = self.nearby_position(hero.x, hero.y, form)
+                && let Some(other) = self.nearby_position(hero, form)
             {
                 spot = other;
             }

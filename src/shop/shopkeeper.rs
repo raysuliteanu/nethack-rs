@@ -624,7 +624,7 @@ impl Game {
                 continue;
             }
             for _ in 0..count {
-                if let Some(place) = self.nearby_position(at.x, at.y, kop) {
+                if let Some(place) = self.nearby_position(at, kop) {
                     at = place;
                     self.make_monster(Some(kop), at.x, at.y, MM_NOMSG);
                 }

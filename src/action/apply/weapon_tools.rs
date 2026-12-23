@@ -99,7 +99,10 @@ impl Game {
         if self.underwater() {
             self.print_message("There is too much resistance to flick your bullwhip.");
         } else if dz < 0 {
-            let ceiling = self.ceiling(hero_x, hero_y);
+            let ceiling = self.ceiling(Coord {
+                x: hero_x,
+                y: hero_y,
+            });
             self.you(&format!("flick a bug off of the {ceiling}."));
         } else if (dz > 0 || (dx == 0 && dy == 0))
             && (dz != 0 || !liquid)
@@ -219,7 +222,7 @@ impl Game {
         self.you(&format!("wrap your bullwhip around {anchor}."));
         if proficient != 0 && self.rng.below(proficient + 2) != 0 {
             let spot = if target.is_some() {
-                self.nearby_position(at.x, at.y, self.hero.current_species)
+                self.nearby_position(at, self.hero.current_species)
             } else {
                 Some(at)
             };
@@ -530,7 +533,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let pulled_to = if t.is_very_small() && self.rng.below(4) == 0 {
             let hero = self.hero.position;
-            self.nearby_position(hero.x, hero.y, NON_PM)
+            self.nearby_position(hero, NON_PM)
         } else {
             None
         };
@@ -545,7 +548,7 @@ impl Game {
             let name = self.monster_name(monster);
             self.you(&format!("pull in {name}!"));
             self.monsters.get_mut(monster).undetected = false;
-            self.relocate_monster_to(monster, to.x, to.y);
+            self.relocate_monster_to(monster, to);
         } else {
             self.missile_meets_monster(monster, hook);
         }

@@ -521,10 +521,13 @@ impl Game {
         // What falls from above lands where the hero would.
         let area = self.down_destination;
         let restricted = object_x == 0 && area.low_x != 0;
-        let was_in_tower = self.in_wizards_tower(object_x, object_y);
+        let was_in_tower = self.in_wizards_tower(Coord {
+            x: object_x,
+            y: object_y,
+        });
         let allowed = |g: &Game, x: i16, y: i16| {
             // Things stay in or out of the Wizard's Tower.
-            if g.in_wizards_tower(x, y) != was_in_tower {
+            if g.in_wizards_tower(Coord { x, y }) != was_in_tower {
                 return false;
             }
             let inside = |low_x, low_y, high_x, high_y| {

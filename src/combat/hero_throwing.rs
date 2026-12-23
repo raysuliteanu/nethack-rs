@@ -799,7 +799,7 @@ impl Game {
             // Mjollnir, or aklys.
             if self.loop_state.returning_missile.is_some() && !impaired {
                 let hits = self.the_object_with_verb(object, Some("hit"));
-                let ceiling = self.ceiling(hero.x, hero.y);
+                let ceiling = self.ceiling(hero);
                 self.print_message(&format!("{hits} the {ceiling} and returns to your hand!"));
                 self.take_thrown_back(object, from);
             } else {
@@ -1132,7 +1132,7 @@ impl Game {
                 && !self.underwater()
                 && !self.is_water_plane(level)
             {
-                let ceiling = self.ceiling(hero.x, hero.y);
+                let ceiling = self.ceiling(hero);
                 let head = self.body_part(HEAD);
                 self.print_message_the(&format!(
                     "gold hits the {ceiling}, then falls back on top of your {head}."
@@ -1632,7 +1632,7 @@ impl Game {
         let petrifies = matches!(kind, EGG | CORPSE)
             && corpse_species >= 0
             && self.monster_types[corpse_species as usize].touch_petrifies();
-        let ceiling = self.ceiling(hero.x, hero.y);
+        let ceiling = self.ceiling(hero);
         let action = if !self.has_ceiling(self.hero.level) {
             "flies up into" // Into "the sky" or "the water above".
         } else if hits_roof {

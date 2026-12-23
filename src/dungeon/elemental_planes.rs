@@ -418,7 +418,7 @@ impl Game {
             m.state |= CROWDED_OUT;
             let (x, y) = (m.position.x, m.position.y);
             self.remove_monster(other);
-            self.relocate_monster_to(monster, x, y);
+            self.relocate_monster_to(monster, Coord { x, y });
         } else if !self.topology.is_named(self.hero.level, "astral") {
             // Last resort: migrate it to the next plane.
             /// C: MON_ENDGAME_MIGR

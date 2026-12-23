@@ -795,9 +795,9 @@ impl Game {
                 self.hero.events.heard_tune = 2;
                 self.record_achievement(ACH_TUNE);
                 if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
-                    self.close_drawbridge(x, y);
+                    self.close_drawbridge(Coord { x, y });
                 } else {
-                    self.open_drawbridge(x, y);
+                    self.open_drawbridge(Coord { x, y });
                 }
             }
             return;

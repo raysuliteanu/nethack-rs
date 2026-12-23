@@ -340,7 +340,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         if self.no_teleport_level(monster) || !self.move_monster_near(monster, to.x, to.y, RLOC_MSG)
         {
-            self.relocate_monster_to(monster, x, y); // No room? Stay put.
+            self.relocate_monster_to(monster, Coord { x, y }); // No room? Stay put.
         }
     }
 
@@ -376,7 +376,7 @@ impl Game {
                     if !no_teleport {
                         let m = self.monsters.get(monster);
                         let (x, y) = (m.position.x, m.position.y);
-                        self.relocate_monster_to(monster, x, y);
+                        self.relocate_monster_to(monster, Coord { x, y });
                     }
                 }
             }
@@ -396,7 +396,7 @@ impl Game {
         let stairs = self.choose_stairs(id % 2 != 0);
         // Covetous monsters attack while fleeing.
         self.monsters.get_mut(monster).deserves_retaliation = true;
-        if self.in_wizards_tower(x, y)
+        if self.in_wizards_tower(Coord { x, y })
             || (is_wizard && stairs.is_none() && !self.monster_has_amulet(monster))
         {
             if !self.no_teleport_level(monster) && self.rng.below(3 + hit_points / 10) == 0 {
@@ -407,13 +407,13 @@ impl Game {
             && !self.move_monster_to(monster, stairs.x, stairs.y, RLOC_MSG)
         {
             // Couldn't move to the target spot for some reason, so stay.
-            self.relocate_monster_to(monster, x, y);
+            self.relocate_monster_to(monster, Coord { x, y });
             return true;
         }
         // C looks at the new place only if it moved to the stairs, so one that
         // teleported from the Tower heals by its old distance.
         let m = self.monsters.get(monster);
-        let (x, y) = if self.in_wizards_tower(x, y) || stairs.is_none() {
+        let (x, y) = if self.in_wizards_tower(Coord { x, y }) || stairs.is_none() {
             (x, y)
         } else {
             (m.position.x, m.position.y)
@@ -454,7 +454,7 @@ impl Game {
             return;
         }
         // Teleport to it and pick it up.
-        self.relocate_monster_to(monster, at.x, at.y);
+        self.relocate_monster_to(monster, at);
         if let Some(object) = self.prize_on_floor(prize) {
             let m = self.monsters.get(monster);
             if self.vision.can_see_location(m.position.x, m.position.y) {

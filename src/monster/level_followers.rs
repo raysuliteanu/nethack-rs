@@ -256,7 +256,7 @@ impl Game {
                 2
             };
             if self.monster_at_position(hero.x, hero.y).is_none() && self.rng.below(odds) == 0 {
-                self.relocate_monster_to(monster, hero.x, hero.y);
+                self.relocate_monster_to(monster, hero);
             } else {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
             }
@@ -408,12 +408,12 @@ impl Game {
         }
         let mut to = Coord { x, y };
         if !self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
-            match self.nearby_position(x, y, m.species) {
+            match self.nearby_position(Coord { x, y }, m.species) {
                 Some(c) if is_on_map(c.x, c.y) => to = c,
                 _ => return false,
             }
         }
-        self.relocate_monster_to_with(monster, to.x, to.y, flags);
+        self.relocate_monster_to_with(monster, to, flags);
         true
     }
 
@@ -682,7 +682,7 @@ impl Game {
         let hero = self.hero.position;
         let species = self.hero.current_species;
         let aside = if self.rng.below(2) == 0 {
-            self.nearby_position(hero.x, hero.y, species)
+            self.nearby_position(hero, species)
                 .filter(|c| (c.x - hero.x).abs() <= 1 && (c.y - hero.y).abs() <= 1)
         } else {
             None
@@ -720,7 +720,7 @@ impl Game {
             return;
         }
         let species = self.monsters.get(monster).species;
-        match self.nearby_position(hero.x, hero.y, species) {
+        match self.nearby_position(hero, species) {
             Some(c) if is_on_map(c.x, c.y) => {
                 let mut to = c;
                 if self.instance_flags.monster_teleport_control
@@ -728,7 +728,7 @@ impl Game {
                 {
                     to = chosen;
                 }
-                self.relocate_monster_to_with(monster, to.x, to.y, flags);
+                self.relocate_monster_to_with(monster, to, flags);
             }
             _ => self.deal_with_overcrowding(monster),
         }

@@ -910,11 +910,11 @@ impl Game {
             self.record_hero_track();
             if let Some(monster) = self.monster_at_position(to.x, to.y) {
                 let species = self.monsters.get(monster).species;
-                let Some(at) = self.nearby_position(to.x, to.y, species) else {
+                let Some(at) = self.nearby_position(to, species) else {
                     self.you(SHUDDER);
                     return;
                 };
-                self.relocate_monster_to(monster, at.x, at.y);
+                self.relocate_monster_to(monster, at);
             }
             self.teleport_hero_to(to.x, to.y, MOVE_TELEPORT);
         } else {

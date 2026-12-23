@@ -259,8 +259,8 @@ impl Game {
                 (room.low_y + room.high_y) / 2,
             );
             let species = self.monsters.get(oracle).species;
-            if let Some(c) = self.nearby_position(x, y, species) {
-                self.relocate_monster_to(oracle, c.x, c.y);
+            if let Some(c) = self.nearby_position(Coord { x, y }, species) {
+                self.relocate_monster_to(oracle, c);
             }
         }
         if room_of(self) == Some(home) {

@@ -255,7 +255,7 @@ impl Game {
             return None;
         }
         if self.monster_at_position(x, y).is_some() {
-            let spot = self.nearby_position(x, y, original.species)?;
+            let spot = self.nearby_position(Coord { x, y }, original.species)?;
             (x, y) = (spot.x, spot.y);
             if self.monster_at_position(x, y).is_some() {
                 return None;

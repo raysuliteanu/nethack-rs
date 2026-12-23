@@ -1317,7 +1317,8 @@ impl Level {
 
     /// Out of bounds counts as stone.
     /// C: mkmaze.c:iswall_or_stone()
-    fn is_wall_or_stone(&self, x: i16, y: i16) -> bool {
+    fn is_wall_or_stone(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         self.cell(Coord { x, y })
             .ok()
             .is_none_or(|cell| cell.terrain == Terrain::Stone || self.is_wall_for_spine(x, y))
@@ -1411,7 +1412,7 @@ impl Level {
                             *entry = if self.in_kept_walls_area(x, y) {
                                 self.is_wall_for_spine(low_x, low_y)
                             } else {
-                                self.is_wall_or_stone(low_x, low_y)
+                                self.is_wall_or_stone(Coord { x: low_x, y: low_y })
                             };
                         }
                     }
@@ -1742,9 +1743,10 @@ impl crate::game::Game {
         }
     }
 
-    /// What is above (`x`, `y`).
+    /// What is above `at`.
     /// C: dungeon.c:ceiling()
-    pub(crate) fn ceiling(&self, x: i16, y: i16) -> &'static str {
+    pub(crate) fn ceiling(&self, at: Coord) -> &'static str {
+        let Coord { x, y } = at;
         let terrain = self.terrain_at(x, y);
         let hero_level = self.hero.level;
         if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {

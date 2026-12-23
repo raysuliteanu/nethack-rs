@@ -1467,7 +1467,7 @@ impl Game {
             }
         } else if let Some(span) = self.drawbridge_span(x, y) {
             // Make sure it isn't an open drawbridge.
-            self.open_drawbridge(span.x, span.y);
+            self.open_drawbridge(span);
             *count += 1;
         }
     }

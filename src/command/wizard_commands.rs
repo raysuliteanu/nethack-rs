@@ -1144,7 +1144,7 @@ impl Game {
     /// C: wizcmds.c:wiz_makemap()
     pub(super) fn remake_level_command(&mut self) -> i32 {
         let hero = self.hero.position;
-        let in_tower = self.in_wizards_tower(hero.x, hero.y);
+        let in_tower = self.in_wizards_tower(hero);
         self.discard_level();
         let data_dir = self.data_dir.clone();
         let strong_seed = self.strong_seed;
@@ -1306,7 +1306,7 @@ impl Game {
         };
         let tower = |g: &Self| {
             let hero = g.hero.position;
-            g.in_wizards_tower(hero.x, hero.y)
+            g.in_wizards_tower(hero)
         };
         self.instance_flags.lua_testing = true;
         self.discard_level();

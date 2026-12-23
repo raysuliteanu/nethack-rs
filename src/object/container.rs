@@ -299,7 +299,7 @@ impl Game {
             return self.loot_containers_here();
         }
         if self.hero.dz < 0 {
-            let ceiling = self.ceiling(at.x, at.y);
+            let ceiling = self.ceiling(at);
             self.you(&format!("don't find anything to loot on the {ceiling}."));
             return ECMD_TIME;
         }

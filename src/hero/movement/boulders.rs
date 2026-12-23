@@ -615,8 +615,8 @@ impl Game {
     /// `monster` goes from (`x`, `y`) to a place near it.
     fn move_monster_aside(&mut self, monster: MonsterId, x: i16, y: i16) {
         let species = self.monsters.get(monster).species;
-        if let Some(at) = self.nearby_position(x, y, species) {
-            self.relocate_monster_to(monster, at.x, at.y);
+        if let Some(at) = self.nearby_position(Coord { x, y }, species) {
+            self.relocate_monster_to(monster, at);
         }
     }
 

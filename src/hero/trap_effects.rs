@@ -263,7 +263,7 @@ impl Game {
     /// C: trap.c:trapeffect_rocktrap()
     fn rock_falls_on_hero(&mut self, trap: usize) {
         let hero = self.hero.position;
-        let ceiling = self.ceiling(hero.x, hero.y);
+        let ceiling = self.ceiling(hero);
         let ceiling = self.the(ceiling);
         if self.trap_is_empty(trap) {
             self.print_message(&format!(
@@ -821,7 +821,7 @@ impl Game {
             dungeon: here.dungeon,
             level: here.level + 1,
         };
-        let ceiling = self.ceiling(hero.x, hero.y);
+        let ceiling = self.ceiling(hero);
         let message = format!("The hole in the {ceiling} above you closes up.");
         self.hero_drops_to(to, false, Some(&message));
     }
@@ -1444,7 +1444,7 @@ impl Game {
     fn piercer_drops_on_hero(&mut self, monster: crate::game::MonsterId, at: Coord) {
         let tame = self.monsters.get(monster).tameness != 0;
         let name = self.a_monster_name_upper(monster);
-        let ceiling = self.ceiling(at.x, at.y);
+        let ceiling = self.ceiling(at);
         self.print_message(&format!("{name} suddenly drops from the {ceiling}!"));
         if tame {
             return; // Jumps to greet you, not attack.
@@ -1489,7 +1489,7 @@ impl Game {
             self.piercer_drops_on_hero(monster, at);
         } else if tame {
             let name = self.a_monster_name_upper(monster);
-            let ceiling = self.ceiling(at.x, at.y);
+            let ceiling = self.ceiling(at);
             self.print_message(&format!("{name} jumps near you from the {ceiling}."));
         } else if peaceful {
             let name = if self.blind() && !self.senses_monster(monster) {
@@ -1691,7 +1691,7 @@ impl Game {
             self.you("smell paper burning.");
         }
         if self.is_ice(hero.x, hero.y) {
-            self.melt_ice(hero.x, hero.y, None);
+            self.melt_ice(hero, None);
         }
     }
 }

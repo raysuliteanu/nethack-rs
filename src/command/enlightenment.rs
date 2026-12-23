@@ -1323,7 +1323,7 @@ impl Game {
                 return format!("hiding underneath {}", self.a_simple_object_name(top));
             }
         } else if you.is_clinger() || self.flying() {
-            return format!("hiding on the {}", self.ceiling(hero.x, hero.y));
+            return format!("hiding on the {}", self.ceiling(hero));
         } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             let spiked = self
                 .trap_at(hero)
