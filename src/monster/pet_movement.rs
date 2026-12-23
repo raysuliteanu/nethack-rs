@@ -11,7 +11,9 @@
 //!
 //! C: dogmove.c
 
-use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::combat::monster_attacks_monster::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT,
+};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, Coord, ROWNO};
 use crate::game::{Game, MonsterId, ObjectId};

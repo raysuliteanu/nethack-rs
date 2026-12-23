@@ -28,7 +28,9 @@
 //! C: mondata.c
 
 use crate::action::wear::ArmorSlot;
-use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
+use crate::combat::monster_attacks_monster::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT,
+};
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};

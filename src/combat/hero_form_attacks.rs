@@ -12,7 +12,7 @@
 //! C: uhitm.c
 
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};

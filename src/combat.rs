@@ -10,7 +10,7 @@ pub(crate) mod hero_attack;
 mod hero_form_attacks;
 pub(crate) mod hero_throwing;
 pub(crate) mod monster_attacks_hero;
-pub(crate) mod monster_fight;
+pub(crate) mod monster_attacks_monster;
 pub(crate) mod monster_missiles;
 pub(crate) mod rays;
 mod seduction;

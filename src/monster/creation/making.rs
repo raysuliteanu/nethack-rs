@@ -429,7 +429,8 @@ impl Game {
             let verb = verb.unwrap_or_else(|| monster_type.locomotion("hide"));
             self.set_message_location(x, y);
             self.you_see(&format!("{name} {verb} under {place}."));
-            self.instance_flags.last_msg = crate::combat::monster_fight::PLNMSG_HIDE_UNDER;
+            self.instance_flags.last_msg =
+                crate::combat::monster_attacks_monster::PLNMSG_HIDE_UNDER;
             self.loop_state.last_hider_id = m.id;
         }
         if undetected != m.undetected {

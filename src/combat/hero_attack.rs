@@ -13,7 +13,7 @@
 //!
 //! C: uhitm.c
 
-use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};

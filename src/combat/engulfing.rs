@@ -12,7 +12,7 @@
 //!
 //! C: mhitu.c
 
-use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::dungeon::level::Coord;
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::{Death, Killer};

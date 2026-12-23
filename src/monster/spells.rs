@@ -15,7 +15,7 @@
 //! C: mcastu.c
 //! C: wizard.c
 
-use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
 use crate::dungeon::level::Coord;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};

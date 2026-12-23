@@ -14,7 +14,7 @@
 //! C: mhitu.c
 
 use crate::combat::attack_effects::AttackResult;
-use crate::combat::monster_fight::{
+use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };

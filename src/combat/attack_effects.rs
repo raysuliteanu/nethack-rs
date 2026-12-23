@@ -17,7 +17,7 @@
 //! C: uhitm.c
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
-use crate::combat::monster_fight::{
+use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
 };
 use crate::dungeon::level::is_on_map;

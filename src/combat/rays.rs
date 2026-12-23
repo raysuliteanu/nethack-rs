@@ -24,7 +24,7 @@ use crate::action::zap::{
     zap_position,
 };
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::dungeon::level::{Coord, Terrain};
