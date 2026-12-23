@@ -12,16 +12,16 @@
 
 use super::rooms_and_maps::check_param_table;
 use super::{
-    AM_MASK, AM_SPLEV_RANDOM, APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT,
-    BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game, location_coord,
-    optional_table_string, script_alignment_mask, script_current_room, table_align, table_boolean,
-    table_boolean_or, table_coord_at, table_int, table_position,
+    AM_MASK, AM_SPLEV_RANDOM, BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game,
+    location_coord, optional_table_string, script_alignment_mask, script_current_room, table_align,
+    table_boolean, table_boolean_or, table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
 use crate::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
 use std::ffi::{CStr, c_int};
 

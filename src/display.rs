@@ -38,6 +38,9 @@ mod wall_angles;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::creation::{
+    APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
+};
 use crate::object::OBJ_FLOOR;
 use crate::tables::ids::*;
 use wall_angles::wall_angle;
@@ -55,12 +58,6 @@ const MAXTCHARS: u32 = TRAPNUM as u32 - 1;
 /// C: PHYSICALLY_SEEN, DETECTED
 const PHYSICALLY_SEEN: i32 = 0x1;
 const DETECTED: i32 = 0x2;
-
-/// C: M_AP_*
-const APPEARANCE_NOTHING: u8 = 0;
-pub(crate) const APPEARANCE_FURNITURE: u8 = 1;
-pub(crate) const APPEARANCE_OBJECT: u8 = 2;
-const APPEARANCE_MONSTER: u8 = 3;
 
 /// The wall modes.
 /// C: WM_MASK

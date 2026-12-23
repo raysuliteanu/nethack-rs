@@ -14,13 +14,13 @@
 //!
 //! C: detect.c
 
-use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::dungeon::level::D_TRAPPED;
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
 use crate::monster::body_parts::{FOOT, HEAD, NOSE, TOE};
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::Object;

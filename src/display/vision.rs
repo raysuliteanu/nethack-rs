@@ -908,8 +908,7 @@ impl Game {
         }
         if let Some(monster) = self.monster_at_position(x, y) {
             let m = self.monsters.get(monster);
-            const APPEARANCE_FURNITURE: u8 = 1;
-            const APPEARANCE_OBJECT: u8 = 2;
+            use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
             let blocker = (m.appearance_kind() == APPEARANCE_OBJECT
                 && m.appearance == BOULDER as u32)
                 || (m.appearance_kind() == APPEARANCE_FURNITURE

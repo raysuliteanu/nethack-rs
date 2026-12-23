@@ -478,11 +478,8 @@ const W_RANDOM: i32 = -1;
 const W_EAST: i32 = 4;
 const W_WEST: i32 = 8;
 const W_ANY: i32 = W_NORTH | W_SOUTH | W_EAST | W_WEST;
-/// C: AM_SPLEV_*, M_AP_*
+/// C: AM_SPLEV_*
 const AM_SPLEV_RANDOM: i32 = 0x80;
-const APPEARANCE_FURNITURE: u8 = 1;
-const APPEARANCE_OBJECT: u8 = 2;
-const APPEARANCE_MONSTER: u8 = 3;
 const BOOL_RANDOM: i32 = -1;
 
 /// C: AM_MASK, AM_SPLEV_CO, AM_SPLEV_NONCO

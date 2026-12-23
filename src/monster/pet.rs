@@ -13,12 +13,8 @@
 //! C: dog.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::tables::ids::*;
-
-/// What a monster poses as.
-/// C: M_AP_NOTHING, M_AP_MONSTER
-const APPEARANCE_NOTHING: u8 = 0;
-const APPEARANCE_MONSTER: u8 = 3;
 
 /// What the hero's conduct records. Each counts how often the hero did it.
 /// C: struct u_conduct
