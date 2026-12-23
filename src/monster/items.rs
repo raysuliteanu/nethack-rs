@@ -2694,9 +2694,6 @@ impl Game {
                 self.unknow_object(object);
             }
             let o = self.objects.get_mut(object);
-            const LOST_THROWN: u8 = 1;
-            const LOST_DROPPED: u8 = 2;
-            const LOST_STOLEN: u8 = 3;
             if o.how_lost == LOST_THROWN {
                 o.how_lost = LOST_STOLEN;
             } else if o.how_lost == LOST_DROPPED {

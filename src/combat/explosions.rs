@@ -725,7 +725,6 @@ impl Game {
     /// C: explode.c:explode_oil()
     /// C: explode.c:splatter_burning_oil()
     pub(crate) fn explode_oil(&mut self, object: ObjectId, x: i16, y: i16) {
-        const LOST_EXPLODING: u8 = 4;
         const SPELL_OF_FIRE: i32 = 11;
         let o = self.objects.get(object);
         let (lit, diluted) = (o.lit, o.corrosion != 0);

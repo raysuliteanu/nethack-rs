@@ -198,7 +198,7 @@ impl Game {
                 };
                 self.you(&format!("drop {what} into {whom}."));
             }
-            self.objects.get_mut(object).how_lost = crate::object::pickup::LOST_DROPPED;
+            self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_DROPPED;
             self.drop_carried(object);
             return ECMD_TIME;
         }
@@ -235,7 +235,7 @@ impl Game {
             let name = self.full_object_name(object);
             self.you(&format!("drop {name}."));
         }
-        self.objects.get_mut(object).how_lost = crate::object::pickup::LOST_DROPPED;
+        self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_DROPPED;
         self.drop_carried(object);
         ECMD_TIME
     }

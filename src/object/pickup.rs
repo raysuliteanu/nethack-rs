@@ -25,13 +25,6 @@ use crate::interface::window_helpers::{
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
 
-/// How the hero lost an object.
-/// C: LOST_*
-pub(crate) const LOST_THROWN: u8 = 1;
-pub(crate) const LOST_DROPPED: u8 = 2;
-const LOST_STOLEN: u8 = 3;
-const LOST_EXPLODING: u8 = 4;
-
 /// What an object menu lists, from C's `query_objlist()` flags.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ObjectListFlags {

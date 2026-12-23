@@ -19,8 +19,6 @@ use crate::tables::ids::*;
 
 /// C: PLNMSG_MON_TAKES_OFF_ITEM
 const PLNMSG_MON_TAKES_OFF_ITEM: i32 = 11;
-/// C: LOST_STOLEN
-const LOST_STOLEN: u8 = 3;
 
 /// What became of an attempt to steal.
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -37,9 +37,6 @@ const LARGEST_INT: i64 = 32767;
 const ROT_ICE_ADJUSTMENT: i64 = 2;
 /// C: MAX_OIL_IN_FLASK
 const MAX_OIL_IN_FLASK: i64 = 400;
-/// C: LOST_NONE, LOST_EXPLODING
-const LOST_NONE: u8 = 0;
-const LOST_EXPLODING: u8 = 4;
 /// Tin varieties, and how many there are.
 /// C: ROTTEN_TIN, HOMEMADE_TIN, TTSZ
 const ROTTEN_TIN: i32 = 0;

@@ -669,7 +669,7 @@ impl Game {
         self.drop_for_lack_of_stamina(object);
 
         self.loop_state.thrown_object = Some(object);
-        self.objects.get_mut(object).how_lost = crate::object::pickup::LOST_THROWN;
+        self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_THROWN;
         self.loop_state.returning_missile =
             self.comes_back(object, from.worn_mask).then_some(object);
         // Note: not applicable to the hero's direction of 0, 0, 0.

@@ -28,7 +28,8 @@ use crate::interface::window_helpers::{
 };
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
-use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
+use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::tables::ids::LOST_DROPPED;
 use crate::tables::ids::*;
 
 /// What came of checking a container before emptying it, whose other
