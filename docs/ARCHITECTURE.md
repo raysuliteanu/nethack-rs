@@ -12,7 +12,8 @@ port's own vocabulary.
 | Where | What |
 | --- | --- |
 | `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game, and the program `nethack` (`src/main.rs`) |
-| `src/bin/` | Drivers for verification: `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format |
+| `src/bin/data_archive.rs` | The program `data_archive`, which writes the data archive `nhdat` for `just install` |
+| `crates/nethack-verification` | Verification drivers, unpublished and not built by plain `cargo build` ([ADR 0013](adr/0013-separate-compatibility-verification.md)): `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format |
 | `crates/nethack-oracle-sys`, `crates/nethack-oracle` | Test-only: the C engine linked in-process, with tests that compare a Rust function with its C original ([compatibility-baseline.md](compatibility-baseline.md#in-process-oracle)) |
 | `fuzz/` | cargo-fuzz targets (`just fuzz`), outside the workspace |
 | `benches/` | Criterion benchmarks of the port alone (`cargo bench`) |

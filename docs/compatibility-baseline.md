@@ -275,8 +275,8 @@ and `just item-sweep` still use the switch. The games below have monsters.
 ### Games the bot plays (Phase 8)
 
 `just play-sweep [COMMANDS] [FIRST] [LAST]` lets the bot
-(`src/bin/explore.rs`) play a game of COMMANDS commands for every role and
-each seed from FIRST to LAST. It looks at the port's state to pick commands
+(`crates/nethack-verification/src/bin/explore.rs`) play a game of COMMANDS
+commands for every role and each seed from FIRST to LAST. It looks at the port's state to pick commands
 that do something, and writes the keys down; `compare-replay.sh --prompts`
 then gives the same keys to both engines. A game fails if anything differs,
 and also if it reaches code that is not ported yet. Phase 8's exit is
