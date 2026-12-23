@@ -26,8 +26,8 @@ use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use crate::tables::ids::*;
 
-// Object names as messages and menus show them: xname(), doname() and the
-// article and verb helpers. C returns pointers into a ring of static
+// Object names as messages and menus show them: xname(), doname() and their
+// variants (the article and verb helpers are in `grammar.rs`). C returns pointers into a ring of static
 // buffers (`nextobuf()`); these return owned strings, which callers can keep
 // as long as they like, so the ring has no counterpart.
 
