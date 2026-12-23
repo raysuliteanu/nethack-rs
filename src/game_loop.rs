@@ -1280,5 +1280,5 @@ pub struct LoopState {
     pub dismounting: bool,
     /// Where arriving is having its effects.
     /// C: hack.c:spoteffects(), `inspoteffects` and the like
-    pub arriving: crate::hero::movement::ArrivalGuard,
+    pub arriving: crate::hero::movement::arrival::ArrivalGuard,
 }
