@@ -910,7 +910,7 @@ pub struct Game {
     pub warned_monster_count: i32,
     /// C: mongen_order[]
     pub monster_generation_order:
-        Option<std::sync::Arc<crate::monster::creation::MonsterGenerationOrder>>,
+        Option<std::sync::Arc<crate::monster::creation::species_choice::MonsterGenerationOrder>>,
     /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
     pub capitalized_monsters: Option<Vec<String>>,

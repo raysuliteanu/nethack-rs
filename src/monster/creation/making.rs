@@ -1,0 +1,1131 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from makemon.c, hack.c, shk.c, mon.c,
+// monmove.c, dogmove.c, do_name.c and dokick.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Izchak Miller, Mike Stephenson, Steve Linhart, 1989.
+// NetHack may be freely redistributed.  See license for details.
+
+//! Making a monster (`makemon()`): where it goes, its group, a mimic's
+//! disguise, hiding, its name, and announcing it.
+//! C: makemon.c
+//! C: hack.c
+//! C: shk.c
+//! C: mon.c
+//! C: monmove.c
+//! C: dogmove.c
+//! C: do_name.c
+//! C: dokick.c
+
+use super::{
+    AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
+    APPEARANCE_NOTHING, APPEARANCE_OBJECT, sign,
+};
+use crate::game::{Game, MonsterId};
+use crate::tables::ids::*;
+
+/// C: M_SEEN_NOTHING
+const M_SEEN_NOTHING: u64 = 0;
+/// Mimic furniture, a pseudo-class of `MIMIC_SYMS`.
+/// C: MAXOCLASSES
+const MAXOCLASSES_SYM: i8 = MAXOCLASSES;
+
+/// What a mimic outside a shop pretends to be.
+/// C: syms[]
+const MIMIC_SYMS: [i8; 17] = [
+    MAXOCLASSES_SYM,
+    MAXOCLASSES_SYM,
+    RING_CLASS,
+    WAND_CLASS,
+    WEAPON_CLASS,
+    FOOD_CLASS,
+    COIN_CLASS,
+    SCROLL_CLASS,
+    POTION_CLASS,
+    ARMOR_CLASS,
+    AMULET_CLASS,
+    TOOL_CLASS,
+    ROCK_CLASS,
+    GEM_CLASS,
+    SPBOOK_CLASS,
+    S_MIMIC_DEF,
+    S_MIMIC_DEF,
+];
+
+/// C: ghostnames[]
+const GHOSTNAMES: [&str; 34] = [
+    "Adri",
+    "Andries",
+    "Andreas",
+    "Bert",
+    "David",
+    "Dirk",
+    "Emile",
+    "Frans",
+    "Fred",
+    "Greg",
+    "Hether",
+    "Jay",
+    "John",
+    "Jon",
+    "Karnov",
+    "Kay",
+    "Kenny",
+    "Kevin",
+    "Maud",
+    "Michiel",
+    "Mike",
+    "Peter",
+    "Robert",
+    "Ron",
+    "Tom",
+    "Wilmar",
+    "Nick Danger",
+    "Phoenix",
+    "Jiro",
+    "Mizue",
+    "Stephan",
+    "Lance Braccus",
+    "Shadowhawk",
+    "Murphy",
+];
+
+impl Game {
+    /// Makes a group of up to `n` more monsters like `monster` around
+    /// (`x`, `y`).
+    /// C: makemon.c:m_initgrp()
+    fn make_group(&mut self, monster: MonsterId, x: i16, y: i16, n: i32, flags: u32) {
+        let mut count = self.rng.roll(n);
+        let hero_level = self.hero.experience_level;
+        count /= if hero_level < 3 {
+            4
+        } else if hero_level < 5 {
+            2
+        } else {
+            1
+        };
+        if count == 0 {
+            count += 1;
+        }
+        let data = self.monster(monster).species;
+        let monster_type = self.monster_types[data as usize];
+        let (mut monster_x, mut monster_y) = (x, y);
+        while count > 0 {
+            count -= 1;
+            if self.peace_minded(&monster_type) {
+                continue;
+            }
+            if let Some(spot) = self.nearby_position_with_flags(monster_x, monster_y, data, flags) {
+                monster_x = spot.x;
+                monster_y = spot.y;
+                if let Some(new) =
+                    self.make_monster(Some(data), monster_x, monster_y, flags | MM_NOGRP)
+                {
+                    let m = self.monster_mut(new);
+                    m.peaceful = false;
+                    m.deserves_retaliation = false;
+                    self.set_malign(new);
+                }
+            }
+        }
+    }
+
+    /// Makes mimic `monster` look like an object or furniture suiting its
+    /// place.
+    /// C: makemon.c:set_mimic_sym()
+    pub fn set_mimic_appearance(&mut self, monster: MonsterId) {
+        if self.has_property(crate::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
+            return;
+        }
+        let m = self.monster(monster);
+        let (monster_x, monster_y) = (m.x, m.y);
+        let cell = self
+            .level
+            .cell(crate::dungeon::level::Coord {
+                x: monster_x,
+                y: monster_y,
+            })
+            .copied()
+            .expect("mimic on the map");
+        let terrain = cell.terrain;
+        let room_number = i32::from(cell.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
+        let room_kind = if room_number >= 0 {
+            self.level
+                .room_by_c_index(room_number as usize)
+                .map_or(0, |room| i32::from(room.kind as u8))
+        } else {
+            0
+        };
+        let rogue = self.topology.is_named(self.hero.level, "rogue");
+        let index = monster_x as usize * crate::dungeon::level::ROWNO + monster_y as usize;
+        let object_here = self.level.objects_at[index];
+        let is_wall = terrain != crate::dungeon::level::Terrain::Stone
+            && terrain <= crate::dungeon::level::Terrain::DrawbridgeWall;
+        use crate::dungeon::level::Terrain as T;
+        let (appearance_type, appear): (u8, u32);
+        let mut shape_symbol: Option<i8> = None;
+        if let Some(object_id) = object_here {
+            appearance_type = APPEARANCE_OBJECT;
+            appear = self.objects.get(object_id).kind as u32;
+        } else if terrain == T::Door
+            || is_wall
+            || terrain == T::SecretDoor
+            || terrain == T::SecretCorridor
+        {
+            appearance_type = APPEARANCE_FURNITURE;
+            let left = if monster_x != 0 {
+                self.level
+                    .cell(crate::dungeon::level::Coord {
+                        x: monster_x - 1,
+                        y: monster_y,
+                    })
+                    .map_or(T::Stone, |c| c.terrain)
+            } else {
+                T::Stone
+            };
+            let horizontal = monster_x != 0
+                && matches!(
+                    left,
+                    T::HorizontalWall
+                        | T::TopLeftCorner
+                        | T::TRightWall
+                        | T::BottomLeftCorner
+                        | T::TDownWall
+                        | T::CrossWall
+                        | T::TUpWall
+                );
+            appear = match (horizontal, rogue) {
+                (true, true) => S_hwall,
+                (true, false) => S_hcdoor,
+                (false, true) => S_vwall,
+                (false, false) => S_vcdoor,
+            };
+        } else if self.level.is_maze
+            && !(self.topology.in_mines(self.hero.level) && self.in_town_hero())
+            && !self.topology.in_sokoban(self.hero.level)
+            && self.rng.below(2) != 0
+        {
+            appearance_type = APPEARANCE_OBJECT;
+            appear = STATUE as u32;
+        } else if room_number < 0
+            && self
+                .trap_at(crate::dungeon::level::Coord {
+                    x: monster_x,
+                    y: monster_y,
+                })
+                .is_none()
+        {
+            appearance_type = APPEARANCE_OBJECT;
+            appear = BOULDER as u32;
+        } else if room_kind == crate::tables::ids::ZOO || room_kind == crate::tables::ids::VAULT {
+            appearance_type = APPEARANCE_OBJECT;
+            appear = GOLD_PIECE as u32;
+        } else if room_kind == crate::tables::ids::DELPHI {
+            if self.rng.below(2) != 0 {
+                appearance_type = APPEARANCE_OBJECT;
+                appear = STATUE as u32;
+            } else {
+                appearance_type = APPEARANCE_FURNITURE;
+                appear = crate::tables::ids::S_fountain;
+            }
+        } else if room_kind == crate::tables::ids::TEMPLE {
+            appearance_type = APPEARANCE_FURNITURE;
+            appear = crate::tables::ids::S_altar;
+        // Not for beehives, morgues, barracks or throne rooms, which should
+        // not hold many mimics.
+        } else if room_kind >= crate::tables::ids::SHOPBASE {
+            appearance_type = 0;
+            appear = 0;
+            if self.rng.below(10) >= self.topology.depth(self.hero.level) {
+                shape_symbol = Some(S_MIMIC_DEF);
+            } else {
+                let item = self.get_shop_item((room_kind - crate::tables::ids::SHOPBASE) as usize);
+                if item < 0 {
+                    return self.finish_mimic_appearance(
+                        monster,
+                        APPEARANCE_OBJECT,
+                        (-item) as u32,
+                    );
+                } else if room_kind == crate::tables::ids::FODDERSHOP
+                    && item > i32::from(MAXOCLASSES)
+                {
+                    // A health food store's VEGETARIAN_CLASS: not worth
+                    // choosing among every vegetarian food.
+                    let appear = if self.rng.below(2) != 0 {
+                        crate::tables::ids::LUMP_OF_ROYAL_JELLY
+                    } else {
+                        crate::tables::ids::SLIME_MOLD
+                    };
+                    return self.finish_mimic_appearance(monster, APPEARANCE_OBJECT, appear as u32);
+                } else {
+                    let mut symbol = item as i8;
+                    if item == i32::from(RANDOM_CLASS) || item >= i32::from(MAXOCLASSES) {
+                        symbol =
+                            MIMIC_SYMS[self.rng.below(MIMIC_SYMS.len() as i32 - 2) as usize + 2];
+                    }
+                    shape_symbol = Some(symbol);
+                }
+            }
+        } else {
+            shape_symbol = Some(MIMIC_SYMS[self.rng.below(MIMIC_SYMS.len() as i32) as usize]);
+            appearance_type = 0;
+            appear = 0;
+        }
+        let (appearance_type, appear) = match shape_symbol {
+            None => (appearance_type, appear),
+            Some(MAXOCLASSES_SYM) => {
+                const FURNSYMS: [u32; 8] = [
+                    S_upstair, S_upstair, S_dnstair, S_dnstair, S_altar, S_grave, S_throne, S_sink,
+                ];
+                (APPEARANCE_FURNITURE, FURNSYMS[self.rng.below(8) as usize])
+            }
+            Some(S_MIMIC_DEF) => (APPEARANCE_OBJECT, STRANGE_OBJECT as u32),
+            Some(COIN_CLASS) => (APPEARANCE_OBJECT, GOLD_PIECE as u32),
+            Some(class) => {
+                let object = self.make_random_object(class, false);
+                let object_type = self.objects.get(object).kind;
+                self.free_object_tree(object);
+                (APPEARANCE_OBJECT, object_type as u32)
+            }
+        };
+        self.finish_mimic_appearance(monster, appearance_type, appear);
+    }
+
+    /// The end of `set_mimic_appearance()`: sets the disguise, and for one based
+    /// on a monster type or the fruit, which one.
+    /// C: makemon.c:set_mimic_sym()
+    fn finish_mimic_appearance(&mut self, monster: MonsterId, appearance_type: u8, appear: u32) {
+        let m = self.monster_mut(monster);
+        m.appearance_type = appearance_type;
+        m.appearance = appear;
+        let appear16 = appear as i16;
+        if appearance_type == APPEARANCE_OBJECT
+            && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN)
+        {
+            let mut species = self.random_monster_species();
+            let no_corpse =
+                u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0;
+            if appear16 == CORPSE && no_corpse {
+                species = self.rng.range(
+                    i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
+                    i32::from(PM_ARCHEOLOGIST),
+                );
+            // Upstream bug UB-013 (docs/upstream-bugs.md): bug-compatible
+            // with C, whose !can_be_hatched() is only true for monster 0.
+            } else if (appear16 == EGG && self.can_be_hatched(species) == 0)
+                || (appear16 == TIN && no_corpse)
+            {
+                species = i32::from(NON_PM);
+            }
+            self.new_corpse_species(monster).corpse_species = species;
+        } else if appearance_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
+            let fruit = self.action_context.current_fruit;
+            self.new_corpse_species(monster).corpse_species = fruit;
+            self.flags.made_fruit = true;
+        } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
+            let alignment = self.rng.below(3) - 1;
+            let mask = if self.hero_in_gehennom() && self.rng.below(3) != 0 {
+                0
+            } else {
+                match alignment {
+                    -1 => AM_CHAOTIC,
+                    0 => AM_NEUTRAL,
+                    _ => AM_LAWFUL,
+                }
+            };
+            self.new_corpse_species(monster).corpse_species = mask;
+        } else if let Some(x) = self.monster_mut(monster).extensions.as_mut() {
+            x.corpse_species = i32::from(NON_PM);
+        }
+        let m = self.monster(monster);
+        let (x, y) = (m.x, m.y);
+        if self.does_block(x, y) != 0 {
+            self.block_point(x, y);
+        }
+    }
+
+    /// Whether the hero is in a town.
+    /// C: hack.c:in_town()
+    fn in_town_hero(&self) -> bool {
+        self.level.in_town(self.hero.position)
+    }
+
+    /// Gives monster `monster` an extension holding `corpse_species` (unset).
+    /// C: makemon.c:newmcorpsenm()
+    fn new_corpse_species(&mut self, monster: MonsterId) -> &mut crate::monster::MonsterExtensions {
+        let x = self
+            .monster_mut(monster)
+            .extensions
+            .get_or_insert_with(Default::default);
+        x.corpse_species = i32::from(NON_PM);
+        x
+    }
+
+    /// Frees everything in container `object`.
+    /// C: shk.c:delete_contents()
+    pub fn delete_contents(&mut self, object: crate::game::ObjectId) {
+        while let Some(content) = self.objects.get(object).contents {
+            self.extract_object(content);
+            self.free_object_tree(content);
+        }
+    }
+
+    /// Frees free object `object` and everything in it.
+    /// C: shk.c:obfree()
+    /// C: shk.c:delete_contents()
+    pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
+        self.delete_object(object, None);
+    }
+
+    /// Hides monster `monster` under an object or in water where it is, if it
+    /// can; true if hidden.
+    /// C: mon.c:hideunder(), for a monster
+    pub fn hide_under(&mut self, monster: MonsterId) -> bool {
+        let m = self.monster(monster).clone();
+        let monster_type = self.monster_types[m.species as usize];
+        let (x, y) = (m.x, m.y);
+        let seen = !self.making_level && self.can_see_monster(monster);
+        let mut undetected = false;
+        let mut place = None;
+        let mut verb = None;
+        // No hiding while trapped, or on any trap but a pit.
+        let on_trap = self
+            .trap_at(crate::dungeon::level::Coord { x, y })
+            .is_some_and(|t| {
+                !matches!(
+                    i32::from(self.level.traps[t].kind),
+                    crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
+                )
+            });
+        if self.hero.stuck_to == Some(monster) || m.trapped || on_trap {
+            // Can't hide if holding you or held by you either.
+        } else if monster_type.symbol == S_EEL {
+            // Aquatic creatures only hide under water, not when hero is also
+            // under water unless some obstacle blocks line-of-sight.
+            undetected = self.is_pool(x, y)
+                && !self.topology.is_named(self.hero.level, "water")
+                && (!self.underwater() || !self.vision.could_see(x, y));
+            if seen {
+                place = Some("the water".to_owned());
+                verb = Some("dive");
+            }
+        } else if monster_type.hides_under() {
+            let index = crate::dungeon::level::cell_index(x, y);
+            if let Some(top) = self.level.objects_at[index]
+                && self.can_hide_under_object(top)
+                && (m.tameness == 0 || !self.cursed_object_at(x, y))
+                && !(self.is_pool(x, y) || self.is_lava(x, y))
+            {
+                if seen {
+                    place = Some(self.a_simple_object_name(top));
+                }
+                // Most monsters won't hide under a cockatrice corpse but they
+                // can hide under a pile containing more than just such corpses.
+                let mut object = Some(top);
+                if !self.resists_stoning(crate::monster::traits::Creature::Monster(monster)) {
+                    while let Some(o) = object
+                        && self.objects.get(o).kind == CORPSE
+                        && self.monster_types[self.objects.get(o).corpse_species as usize]
+                            .touch_petrifies()
+                    {
+                        object = self.objects.get(o).next_here;
+                    }
+                }
+                undetected = object.is_some();
+            }
+        }
+        let name = seen.then(|| self.monster_name_your(monster));
+        self.monster_mut(monster).undetected = undetected;
+        if undetected && let (Some(name), Some(place)) = (name, place) {
+            let verb = verb.unwrap_or_else(|| monster_type.locomotion("hide"));
+            self.set_message_location(x, y);
+            self.you_see(&format!("{name} {verb} under {place}."));
+            self.instance_flags.last_msg = crate::combat::monster_fight::PLNMSG_HIDE_UNDER;
+            self.loop_state.last_hider_id = m.id;
+        }
+        if undetected != m.undetected {
+            self.update_location(x, y);
+        }
+        undetected
+    }
+
+    /// C: monmove.c:can_hide_under_obj()
+    pub(crate) fn can_hide_under_object(&self, object: crate::game::ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.location != crate::object::OBJ_FLOOR {
+            return false;
+        }
+        // Can't hide in, on or under traps (except pits) even when there is an
+        // object here.
+        if self
+            .trap_at(crate::dungeon::level::Coord { x: o.x, y: o.y })
+            .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
+        {
+            return false;
+        }
+        if o.class == COIN_CLASS {
+            let mut coin_count = 0;
+            let mut current = Some(object);
+            loop {
+                let Some(c) = current else { return false };
+                let o = self.objects.get(c);
+                if o.class != COIN_CLASS {
+                    break;
+                }
+                coin_count += o.quantity;
+                if coin_count >= 10 {
+                    break;
+                }
+                current = o.next_here;
+                if current.is_none() {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// C: dogmove.c:cursed_object_at()
+    pub(crate) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
+        let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
+        self.objects
+            .next_here_chain(head)
+            .into_iter()
+            .any(|o| self.objects.get(o).cursed)
+    }
+
+    /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
+    /// C: do_name.c:christen_monst()
+    /// C: do_name.c:new_mgivenname()
+    pub fn name_monster(&mut self, monster: MonsterId, name: &str) {
+        let name = if name.len() + 1 > crate::object::artifact::PL_PSIZ {
+            &name[..crate::object::artifact::PL_PSIZ - 1]
+        } else {
+            name
+        };
+        let x = self
+            .monster_mut(monster)
+            .extensions
+            .get_or_insert_with(Default::default);
+        x.given_name = (!name.is_empty()).then(|| name.to_owned());
+    }
+
+    /// A random ghost name, or the player's.
+    /// C: do_name.c:rndghostname()
+    pub fn random_ghost_name(&mut self) -> String {
+        if self.rng.below(7) != 0 {
+            GHOSTNAMES[self.rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
+        } else {
+            self.player_name.clone()
+        }
+    }
+
+    /// A random good position on the map for a new monster (of `monster`'s type,
+    /// or for anything with `None`).
+    ///
+    /// Outside level creation, positions the hero cannot see are preferred.
+    /// C: makemon.c:makemon_rnd_goodpos()
+    fn random_good_position_for_monster(
+        &mut self,
+        monster: Option<&crate::monster::Monster>,
+        flags: u32,
+    ) -> Option<crate::dungeon::level::Coord> {
+        let mut flags = flags | GP_AVOID_MONPOS;
+        let (mut near_x, mut near_y);
+        let mut tries = 0;
+        loop {
+            near_x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
+            near_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
+            let in_sight = !self.making_level && self.vision.can_see_location(near_x, near_y);
+            let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
+            tries += 1;
+            if good {
+                return Some(crate::dungeon::level::Coord {
+                    x: near_x,
+                    y: near_y,
+                });
+            }
+            if tries >= 50 {
+                break;
+            }
+        }
+        let (offset_x, offset_y) = (i32::from(near_x), i32::from(near_y));
+        let first_side = if self.making_level || self.blind() {
+            1
+        } else {
+            0
+        };
+        for side in first_side..2 {
+            if side == 0 {
+                flags &= !GP_CHECKSCARY;
+            }
+            for dx in 0..crate::dungeon::level::COLNO as i32 {
+                for dy in 0..crate::dungeon::level::ROWNO as i32 {
+                    let x = ((dx + offset_x) % (crate::dungeon::level::COLNO as i32 - 1)) + 1;
+                    let y = ((dy + offset_y) % (crate::dungeon::level::ROWNO as i32 - 1)) + 1;
+                    // C's fallback below starts from the last one tried.
+                    (near_x, near_y) = (x as i16, y as i16);
+                    if side == 0 && self.vision.can_see_location(near_x, near_y) {
+                        continue;
+                    }
+                    if self.good_position(x as i16, y as i16, monster, flags) {
+                        return Some(crate::dungeon::level::Coord {
+                            x: x as i16,
+                            y: y as i16,
+                        });
+                    }
+                }
+            }
+            if side == 0
+                && monster.is_none_or(|m| self.monster_types[m.species as usize].speed != 0)
+            {
+                let hero_level = self.hero.level;
+                for stair in self.level.stairs.clone() {
+                    if stair.destination.dungeon == hero_level.dungeon && self.rng.below(2) == 0 {
+                        near_x = stair.position.x;
+                        near_y = stair.position.y;
+                        break;
+                    }
+                }
+                if self.good_position(near_x, near_y, monster, flags) {
+                    return Some(crate::dungeon::level::Coord {
+                        x: near_x,
+                        y: near_y,
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// Makes a monster of type `monster_type` (a random one for the level with
+    /// `None`) at (`x`, `y`) (anywhere with (0, 0)), with `MM_*` flags.
+    /// C: makemon.c:makemon()
+    pub fn make_monster(
+        &mut self,
+        monster_type: Option<i16>,
+        x: i16,
+        y: i16,
+        creation_flags: u32,
+    ) -> Option<MonsterId> {
+        let any_monster = monster_type.is_none();
+        let at_hero = self.hero_at(x, y);
+        let mut allow_inventory = creation_flags & NO_MINVENT == 0;
+        let count_birth = creation_flags & MM_NOCOUNTBIRTH == 0;
+        let flags = (creation_flags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
+        if self.instance_flags.debug_mongen
+            || (!self.level.random_monster_generation && monster_type.is_none())
+        {
+            return None;
+        }
+        let (mut x, mut y) = (x, y);
+        if x == 0 && y == 0 {
+            let mut candidate_monster = crate::monster::Monster {
+                species: -1,
+                ..Default::default()
+            };
+            let fake = monster_type.map(|p| {
+                candidate_monster.set_monster_species(&self.monster_types, p);
+                candidate_monster.clone()
+            });
+            let spot = self.random_good_position_for_monster(fake.as_ref(), flags)?;
+            x = spot.x;
+            y = spot.y;
+        } else if at_hero && !self.making_level {
+            let chosen_species = monster_type.unwrap_or(NON_PM);
+            let spot = match self.nearby_position_core(
+                self.hero.position.x,
+                self.hero.position.y,
+                chosen_species,
+                flags,
+            ) {
+                Some(spot) => spot,
+                None => self.nearby_position_core(
+                    self.hero.position.x,
+                    self.hero.position.y,
+                    chosen_species,
+                    flags & !GP_CHECKSCARY,
+                )?,
+            };
+            x = spot.x;
+            y = spot.y;
+        }
+        if !crate::dungeon::teleport::is_on_map(x, y) {
+            return None;
+        }
+        if self.monster_at_position(x, y).is_some() {
+            if creation_flags & MM_ADJACENTOK == 0 {
+                return None;
+            }
+            let spot = self.nearby_position_core(x, y, monster_type.unwrap_or(NON_PM), flags)?;
+            x = spot.x;
+            y = spot.y;
+        }
+        let (monster_type, species_index) = match monster_type {
+            Some(p) => {
+                if u16::from(self.monster_vitals[p as usize].flags) & G_GENOD != 0 {
+                    return None;
+                }
+                (p, p)
+            }
+            None => {
+                let mut tries = 0;
+                let mut p;
+                loop {
+                    p = self.random_species()?;
+                    let mut candidate_monster = crate::monster::Monster {
+                        species: -1,
+                        ..Default::default()
+                    };
+                    candidate_monster.set_monster_species(&self.monster_types, p);
+                    tries += 1;
+                    let chosen_species = self.monster_types[p as usize];
+                    let retry = tries <= 50
+                        && ((tries == 1
+                            && chosen_species.throws_rocks()
+                            && self.topology.in_sokoban(self.hero.level))
+                            || !self.good_position(x, y, Some(&candidate_monster), flags));
+                    if !retry {
+                        break;
+                    }
+                }
+                (p, p)
+            }
+        };
+        let chosen_species = self.monster_types[monster_type as usize];
+        self.propagate(species_index, count_birth, false);
+
+        let m_id = self.next_id();
+        let mut monster_record = crate::monster::Monster {
+            id: m_id,
+            species: -1,
+            next: self.level.monsters,
+            ..Default::default()
+        };
+        // C calls newepri(), neweshk(), newemin() and newedog() before the
+        // monster has its id, so parentmid stays 0: upstream bug UB-009,
+        // kept bug-compatible.
+        if creation_flags & (MM_EGD | MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
+            monster_record.extensions = Some(Box::new(crate::monster::MonsterExtensions {
+                guard: (creation_flags & MM_EGD != 0)
+                    .then(crate::monster::vault::GuardInfo::default),
+                priest: (creation_flags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
+                shopkeeper: (creation_flags & MM_ESHK != 0)
+                    .then(crate::monster::ShopkeeperInfo::default),
+                minion: (creation_flags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),
+                pet: (creation_flags & MM_EDOG != 0).then(crate::monster::PetMemory::default),
+                ..Default::default()
+            }));
+        }
+        if creation_flags & MM_ASLEEP != 0 {
+            monster_record.sleeping = true;
+        }
+        monster_record.set_monster_species(&self.monster_types, monster_type);
+        let monster = self.monsters.insert(monster_record);
+        self.level.monsters = Some(monster);
+        if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+            self.quest_status.leader_id = m_id;
+        }
+        self.monster_mut(monster).species_index = species_index;
+        self.new_monster_hit_points(monster, species_index);
+
+        let female_allowed = !chosen_species.is_male() && !chosen_species.is_neuter();
+        let male_allowed = !chosen_species.is_female() && !chosen_species.is_neuter();
+        let female = if chosen_species.is_female()
+            || (creation_flags & MM_FEMALE != 0 && female_allowed)
+        {
+            true
+        } else if chosen_species.is_male() || (creation_flags & MM_MALE != 0 && male_allowed) {
+            false
+        } else if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+            self.quest_status.leader_gender != 0
+        } else if chosen_species.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == species_index
+        {
+            self.quest_status.nemesis_gender != 0
+        } else {
+            female_allowed && self.rng.below(2) != 0
+        };
+        self.monster_mut(monster).female = female;
+
+        let hero_level = self.hero.level;
+        if self.topology.in_sokoban(hero_level) && !chosen_species.mindless() {
+            self.monster_mut(monster).monster_learns_traps(PIT);
+            self.monster_mut(monster).monster_learns_traps(HOLE);
+        }
+        if self.topology.is_named(hero_level, "castle") && !chosen_species.mindless() {
+            self.monster_mut(monster).monster_learns_traps(TRAPDOOR);
+        }
+        if chosen_species.sound == MS_LEADER || chosen_species.sound == MS_NEMESIS {
+            self.monster_mut(monster).monster_learns_traps(ALL_TRAPS);
+        }
+        if self.topology.is_named(hero_level, "castle")
+            || self.topology.is_named(hero_level, "knox")
+            || self.topology.in_endgame(hero_level)
+            || self.topology.in_hell(hero_level)
+            || self.topology.in_v_tower(hero_level)
+            || self.topology.in_quest(hero_level)
+        {
+            self.monster_mut(monster).wand_experienced = true;
+        }
+
+        self.place_monster(monster, x, y);
+        let making_level = self.making_level;
+        let m = self.monster_mut(monster);
+        m.can_see = true;
+        m.can_move = true;
+        m.made_by_level_generation = making_level;
+        m.seen_resistances = M_SEEN_NOTHING;
+        let peaceful = if creation_flags & MM_ANGRY != 0 {
+            false
+        } else {
+            self.peace_minded(&chosen_species)
+        };
+        self.monster_mut(monster).peaceful = peaceful;
+        if creation_flags & MM_MINVIS != 0 {
+            self.make_monster_invisible(monster, false);
+        }
+
+        match chosen_species.symbol {
+            S_MIMIC => self.set_mimic_appearance(monster),
+            S_SPIDER | S_SNAKE => {
+                if self.making_level {
+                    if x != 0 && y != 0 {
+                        self.make_random_object_at(
+                            crate::object::creation::RANDOM_CLASS,
+                            x,
+                            y,
+                            true,
+                        );
+                    }
+                    self.hide_under(monster);
+                }
+            }
+            S_LIGHT | S_ELEMENTAL => {
+                if species_index == PM_STALKER || species_index == PM_BLACK_LIGHT {
+                    let m = self.monster_mut(monster);
+                    m.permanently_invisible = true;
+                    m.invisible = true;
+                }
+            }
+            S_EEL => {
+                if self.making_level {
+                    self.hide_under(monster);
+                }
+            }
+            S_LEPRECHAUN => self.monster_mut(monster).sleeping = true,
+            S_JABBERWOCK | S_NYMPH => {
+                if self.rng.below(5) != 0 && !self.hero.special_items.amulet {
+                    self.monster_mut(monster).sleeping = true;
+                }
+            }
+            S_ORC => {
+                if self.race.species == PM_ELF {
+                    self.monster_mut(monster).peaceful = false;
+                }
+            }
+            S_UNICORN => {
+                if chosen_species.is_unicorn()
+                    && sign(i32::from(self.hero.alignment.kind))
+                        == sign(i32::from(chosen_species.alignment))
+                {
+                    self.monster_mut(monster).peaceful = true;
+                }
+            }
+            S_BAT if self.hero_in_gehennom() && chosen_species.is_bat() => {
+                self.monster_adjust_speed(monster, 2);
+            }
+            _ => {}
+        }
+        let light_range = self.monster_types[self.monster(monster).species as usize].emits_light();
+        if light_range > 0 {
+            let m = self.monster(monster);
+            let (monster_x, monster_y) = (m.x, m.y);
+            self.new_light_source(
+                monster_x,
+                monster_y,
+                light_range as i16,
+                crate::display::light::LS_MONSTER,
+                crate::display::light::LightId::Monster(monster),
+            );
+        }
+        let mut item_type = STRANGE_OBJECT;
+        if species_index == PM_VLAD_THE_IMPALER {
+            item_type = CANDELABRUM_OF_INVOCATION;
+        }
+        self.monster_mut(monster).shapeshifter_species = NON_PM;
+        let shapeshifter_species = crate::monster::shapechange::shapeshifter_of(species_index);
+        if shapeshifter_species != NON_PM && !self.protected_from_shape_changers() {
+            self.monster_mut(monster).shapeshifter_species = shapeshifter_species;
+            if species_index != PM_VLAD_THE_IMPALER
+                && self.change_shape(monster, None, false, false)
+            {
+                allow_inventory = false;
+            }
+        } else if species_index == PM_WIZARD_OF_YENDOR {
+            self.monster_mut(monster).is_wizard = true;
+            self.action_context.wizard_count += 1;
+            if self.action_context.wizard_count == 1 && self.topology.is_named(hero_level, "earth")
+            {
+                item_type = SPE_DIG;
+            }
+        } else if species_index == PM_GHOST && creation_flags & MM_NONAME == 0 {
+            let name = self.random_ghost_name();
+            self.name_monster(monster, &name);
+        } else if species_index == PM_CROESUS {
+            item_type = TWO_HANDED_SWORD;
+        } else if chosen_species.sound == MS_NEMESIS {
+            item_type = BELL_OF_OPENING;
+        } else if species_index == PM_PESTILENCE {
+            item_type = POT_SICKNESS;
+        }
+        if item_type != STRANGE_OBJECT && allow_inventory {
+            self.give_monster_object(monster, item_type);
+        }
+
+        if self.making_level {
+            if (chosen_species.is_ordinary_demon()
+                || species_index == PM_WUMPUS
+                || species_index == PM_LONG_WORM
+                || species_index == PM_GIANT_EEL)
+                && !self.hero.special_items.amulet
+                && self.rng.below(5) != 0
+            {
+                self.monster_mut(monster).sleeping = true;
+            }
+        } else if at_hero {
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            self.update_location(monster_x, monster_y);
+            self.set_believed_hero_position(monster);
+        }
+        if chosen_species.is_demon_prince() && chosen_species.sound == MS_BRIBE {
+            let m = self.monster_mut(monster);
+            m.peaceful = true;
+            m.invisible = true;
+            m.permanently_invisible = true;
+            m.deserves_retaliation = false;
+        }
+        if species_index == PM_LONG_WORM {
+            let worm_number = self.get_worm_number();
+            self.monster_mut(monster).worm_number = worm_number;
+            if worm_number != 0 {
+                let segs = if creation_flags & MM_NOTAIL == 0 {
+                    self.rng.below(5)
+                } else {
+                    0
+                };
+                self.init_worm(monster, segs);
+                if self.count_worm_segments(monster) != 0 {
+                    self.place_worm_tail_randomly(monster, x, y);
+                }
+            }
+        }
+        let add_minion_info =
+            if species_index == PM_ALIGNED_CLERIC || species_index == PM_HIGH_CLERIC {
+                creation_flags & (MM_EPRI | MM_EMIN) == 0
+            } else {
+                species_index == PM_ANGEL && creation_flags & MM_EMIN == 0 && self.rng.below(3) == 0
+            };
+        if add_minion_info {
+            let min_align = (self.rng.below(3) - 1) as i8;
+            let renegade = if creation_flags & MM_ANGRY != 0 {
+                true
+            } else {
+                self.rng.below(3) == 0
+            };
+            let hero_alignment = self.hero.alignment.kind;
+            let m = self.monster_mut(monster);
+            let m_id = m.id;
+            // C newemin(): a new record remembers the monster's id.
+            let minion_info = m
+                .extensions
+                .get_or_insert_with(Default::default)
+                .minion
+                .get_or_insert(crate::monster::MinionInfo {
+                    owner_id: m_id,
+                    ..Default::default()
+                });
+            minion_info.alignment = min_align;
+            minion_info.renegade = renegade;
+            m.is_minion = true;
+            m.peaceful = if min_align == hero_alignment {
+                !renegade
+            } else {
+                renegade
+            };
+        }
+        self.set_malign(monster);
+        if any_monster && creation_flags & MM_NOGRP == 0 {
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            if chosen_species.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
+                self.make_group(monster, monster_x, monster_y, 3, creation_flags);
+            } else if chosen_species.generation_flags & G_LGROUP != 0 {
+                if self.rng.below(3) != 0 {
+                    self.make_group(monster, monster_x, monster_y, 10, creation_flags);
+                } else {
+                    self.make_group(monster, monster_x, monster_y, 3, creation_flags);
+                }
+            }
+        }
+
+        if allow_inventory {
+            if chosen_species.is_armed() {
+                self.give_monster_weapons(monster);
+            }
+            self.give_monster_inventory(monster);
+            self.monster_wear(monster, true);
+            if self.rng.below(100) == 0
+                && chosen_species.is_domestic()
+                && self.can_saddle(monster)
+                && self.which_armor(monster, W_SADDLE).is_none()
+            {
+                self.put_saddle_on_monster(None, monster);
+            }
+        } else {
+            self.discard_monster_inventory(monster, true);
+            allow_inventory = false;
+        }
+        if chosen_species.flags3 != 0 && creation_flags & MM_NOWAIT == 0 {
+            let m = self.monster_mut(monster);
+            if chosen_species.flags3 & M3_WAITFORU != 0 {
+                m.strategy |= STRAT_WAITFORU;
+            }
+            if chosen_species.flags3 & M3_CLOSE != 0 {
+                m.strategy |= STRAT_CLOSE;
+            }
+            if chosen_species.flags3 & (M3_WAITMASK | M3_COVETOUS) != 0 {
+                m.strategy |= STRAT_APPEARMSG;
+            }
+        }
+        if allow_inventory && self.migrating_objects.is_some() {
+            // In case of waiting items.
+            self.deliver_object_to_monster(monster, false);
+        }
+        if !self.making_level {
+            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            self.update_location(monster_x, monster_y);
+            // A new game makes its pet before the hero's vision is first
+            // computed, so C says nothing then.
+            if creation_flags & MM_NOMSG == 0 {
+                self.report_new_monster(monster, creation_flags & MM_NOEXCLAM == 0);
+            }
+            // If discernable and a threat, stop fiddling while Rome burns.
+            if self.loop_state.occupation.is_some() {
+                self.monster_acts_watched(monster, false);
+            }
+        }
+        Some(monster)
+    }
+
+    /// Says that new monster `monster` appears, if the hero can see or sense
+    /// it.
+    /// C: makemon.c:makemon()
+    fn report_new_monster(&mut self, monster: MonsterId, exclaim: bool) {
+        let m = self.monster(monster);
+        let (x, y, appearance) = (m.x, m.y, m.appearance_kind());
+        let seen = self.can_see_monster(monster);
+        let poses_as_monster = appearance == APPEARANCE_MONSTER;
+        let undisguised = appearance == APPEARANCE_NOTHING || poses_as_monster;
+        if !(seen && undisguised) && !self.senses_monster(monster) {
+            if !seen {
+                return;
+            }
+            // A mimic masquerading as furniture or an object.
+            let how = crate::action::wand_effects::HiddenDescription {
+                prefix: false,
+                article: true,
+                other_monsters: true,
+                region: false,
+            };
+            let what = self.describe_hidden_monster(monster, how);
+            let what = crate::object::names::grammar::capitalized(what);
+            self.say_monster_appears(x, y, &what, exclaim);
+            return;
+        }
+        let what = self.a_monster_name_upper(monster);
+        self.say_monster_appears(x, y, &what, exclaim || poses_as_monster);
+    }
+
+    /// `what` appears at (`x`, `y`).
+    /// C: makemon.c:makemon()
+    fn say_monster_appears(&mut self, x: i16, y: i16, what: &str, exclaim: bool) {
+        self.set_message_location(x, y);
+        let suddenly = if exclaim { " suddenly" } else { "" };
+        let verb = crate::object::names::grammar::verb_tense(Some(what), "appear");
+        let hero = self.hero.position;
+        let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
+            " next to you"
+        } else if self.distance_to_hero(x, y) <= BOLT_LIM * BOLT_LIM {
+            " close by"
+        } else {
+            ""
+        };
+        let mark = if exclaim { '!' } else { '.' };
+        self.message_no_repeat(&format!("{what}{suddenly} {verb}{place}{mark}"));
+    }
+
+    /// Gives monster `monster` the first migrating object waiting for its
+    /// kind, or `all` of them, as an orc gang's loot waits for the gang's orcs.
+    /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE or DF_ALL.
+    /// C: do_name.c:free_oname()
+    pub(crate) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
+        const MIGR_TO_SPECIES: i64 = 4096;
+        const DELIVER_PM: u64 = M2_UNDEAD
+            | M2_WERE
+            | M2_HUMAN
+            | M2_ELF
+            | M2_DWARF
+            | M2_GNOME
+            | M2_ORC
+            | M2_DEMON
+            | M2_GIANT;
+        let at_crime_scene = self.topology.in_mines(self.hero.level);
+        for object in self.objects.object_chain(self.migrating_objects) {
+            let o = self.objects.get(object);
+            // The destination code.
+            if o.worn_mask & 0x7fff & MIGR_TO_SPECIES == 0 {
+                continue;
+            }
+            let species = o.corpse_species;
+            let flags2 = self.monster_type_of(monster).flags2;
+            if species == i32::from(NON_PM) || (flags2 & DELIVER_PM) as i32 != species {
+                continue;
+            }
+            self.extract_object(object);
+            let o = self.objects.get_mut(object);
+            o.worn_mask = 0;
+            (o.x, o.y) = (0, 0);
+            // Orcs and their kind name themselves after the gang.
+            let given_name = o.extensions.as_ref().and_then(|x| x.name.clone());
+            if species as u64 & M2_ORC != 0
+                && let Some(given_name) = given_name
+            {
+                let named = self
+                    .monster(monster)
+                    .extensions
+                    .as_ref()
+                    .is_some_and(|x| x.given_name.is_some());
+                if !named && (at_crime_scene || self.rng.below(2) == 0) {
+                    // Away from the crime scene, one who bought the goods.
+                    let gang = at_crime_scene.then_some(given_name.as_bytes());
+                    self.christen_orc(monster, gang, " the Fence");
+                }
+                if let Some(x) = self.objects.get_mut(object).extensions.as_mut() {
+                    x.name = None;
+                }
+            }
+            let o = self.objects.get_mut(object);
+            o.corpse_species = i32::from(NON_PM);
+            o.migrating_from_dungeon = 0;
+            o.migrating_from_level = 0;
+            self.add_to_monster_inventory(monster, object);
+            if !all {
+                break;
+            }
+        }
+    }
+}

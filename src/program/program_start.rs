@@ -171,7 +171,9 @@ impl Game {
                         } else if asks_for(&argument, 5).is_some() {
                             print!(
                                 "{}",
-                                crate::monster::creation::monster_order_text(&self.monster_types)
+                                crate::monster::creation::species_choice::monster_order_text(
+                                    &self.monster_types
+                                )
                             );
                             std::process::exit(0);
                         } else if asks_for(&argument, 6).is_some() {
