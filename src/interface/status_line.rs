@@ -25,6 +25,10 @@ pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
 pub(super) use highlights::ConditionStyles;
 use highlights::HighlightRule;
 
+/// The fields stay `usize` integers rather than an enum: nearly every use
+/// indexes a `[_; MAXBLSTATS]` array or loops over `0..MAXBLSTATS`, and the
+/// window interface carries them as an `i32` together with `BL_FLUSH` and
+/// `BL_RESET`, so an enum would add a cast at each use and check nothing.
 /// C: enum statusfields
 pub(super) const BL_RESET: i32 = -2;
 pub(super) const BL_FLUSH: i32 = -1;
