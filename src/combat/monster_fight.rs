@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mhitm.c, uhitm.c, mhitu.c, mondata.c,
-// muse.c and polyself.c. The Git history records each change and its date.
+// from 2026. This file is derived from mhitm.c, uhitm.c, mhitu.c, mondata.c
+// and muse.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (C) 1990 by Ken Arromdee
-// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monsters fighting monsters (`mhitm.c`), and what any monster's attack is
@@ -1943,17 +1942,6 @@ impl Game {
             2
         } else {
             0
-        }
-    }
-
-    /// The hero's gender in the current form: 0 male, 1 female, 2 none.
-    /// C: polyself.c:poly_gender()
-    pub(crate) fn hero_form_gender(&self) -> i32 {
-        let t = self.creature_type(Creature::Hero);
-        if t.is_neuter() || !t.humanoid() {
-            2
-        } else {
-            i32::from(self.flags.female)
         }
     }
 }

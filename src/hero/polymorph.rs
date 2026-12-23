@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from polyself.c, were.c, hack.c, attrib.c,
-// mondata.c, makemon.c, role.c, do_wear.c, mhitu.c and zap.c. The Git history
-// records each change and its date.
+// from 2026. This file is derived from polyself.c, were.c, mon.c, mondata.c,
+// hack.c, attrib.c, makemon.c, role.c, do_wear.c, mhitu.c and zap.c. The Git
+// history records each change and its date.
 //
 // Copyright (C) 1987, 1988, 1989 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -24,6 +24,8 @@
 //!
 //! C: polyself.c
 //! C: were.c
+//! C: mon.c
+//! C: mondata.c
 
 use crate::action::wear::ArmorSlot;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
@@ -1887,5 +1889,161 @@ impl Game {
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
         self.creature_type(creature).poly_when_stoned(genocided)
+    }
+
+    /// C macro: you.h:Upolyd
+    pub fn hero_polymorphed(&self) -> bool {
+        self.hero.current_species != self.hero.original_species
+    }
+
+    /// The hero's gender in the current form: 0 male, 1 female, 2 none.
+    /// C: polyself.c:poly_gender()
+    pub(crate) fn hero_form_gender(&self) -> i32 {
+        let t = self.creature_type(Creature::Hero);
+        if t.is_neuter() || !t.humanoid() {
+            2
+        } else {
+            i32::from(self.flags.female)
+        }
+    }
+
+    /// Whether levitation blocks flying, and being stuck in the floor
+    /// blocks levitation.
+    /// C: polyself.c:float_vs_flight()
+    pub(crate) fn float_vs_flight(&mut self) {
+        let stuck_in_floor = self.hero.trap_turns != 0 && self.hero.trap_type != TT_PIT;
+        let level = self.hero.properties[LEVITATION];
+        let flying_property = self.hero.properties[FLYING];
+        let levitating = level.intrinsic != 0 || level.extrinsic != 0;
+        if levitating
+            || ((flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
+                && stuck_in_floor)
+        {
+            self.hero.properties[FLYING].blocked |= I_SPECIAL;
+        } else {
+            self.hero.properties[FLYING].blocked &= !I_SPECIAL;
+        }
+        if levitating && stuck_in_floor {
+            self.hero.properties[LEVITATION].blocked |= I_SPECIAL;
+        } else {
+            self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
+        }
+        self.steed_vs_stealth();
+        self.display_state.update_status = true;
+    }
+
+    /// Sets the hero's form-given properties from `u.umonnum`.
+    /// C: polyself.c:set_uasmon()
+    /// C: mondata.c:set_mon_data()
+    /// C: mon.c:valid_vampshiftform()
+    pub(crate) fn set_hero_as_monster(&mut self) {
+        let monster_type = self.monster_types[self.hero.current_species as usize];
+        // Prorate unused movement if the new form is slower.
+        let old_speed = std::mem::replace(&mut self.hero.form_speed, i32::from(monster_type.speed));
+        if self.hero.form_speed < old_speed {
+            self.hero.movement =
+                (i32::from(self.hero.movement) * self.hero.form_speed / old_speed) as i16;
+        }
+        let shifter_species = self.hero.shapeshifter_species;
+        let was_shifted_vampire = shifter_species >= LOW_PM
+            && self.monster_types[shifter_species as usize].is_vampire()
+            && (self.hero.current_species == PM_VAMPIRE_BAT
+                || self.hero.current_species == PM_FOG_CLOUD
+                || (self.hero.current_species == PM_WOLF && shifter_species != PM_VAMPIRE));
+        if self.hero.properties[PROT_FROM_SHAPE_CHANGERS].extrinsic != 0
+            || self.hero.properties[PROT_FROM_SHAPE_CHANGERS].intrinsic != 0
+        {
+            self.hero.shapeshifter_species = NON_PM;
+        } else if monster_type.is_vampire() {
+            self.hero.shapeshifter_species = self.hero.current_species;
+        } else if !was_shifted_vampire {
+            self.hero.shapeshifter_species = NON_PM;
+        }
+        self.hero.vampire_species = self.hero.shapeshifter_species;
+
+        let resistances = monster_type.resists;
+        // What the wielded weapon does is not due to the form.
+        let weapon = self.worn.weapon.take();
+        let resists_drain = self.resists_level_drain(crate::monster::traits::Creature::Hero);
+        self.worn.weapon = weapon;
+        let props = [
+            (FIRE_RES, resistances & MR_FIRE != 0),
+            (COLD_RES, resistances & MR_COLD != 0),
+            (SLEEP_RES, resistances & MR_SLEEP != 0),
+            (DISINT_RES, resistances & MR_DISINT != 0),
+            (SHOCK_RES, resistances & MR_ELEC != 0),
+            (POISON_RES, resistances & MR_POISON != 0),
+            (ACID_RES, resistances & MR_ACID != 0),
+            (STONE_RES, resistances & MR_STONE != 0),
+            (DRAIN_RES, resists_drain),
+            (
+                ANTIMAGIC,
+                monster_type.has_damage_type(AD_MAGM)
+                    || self.hero.current_species == PM_BABY_GRAY_DRAGON
+                    || monster_type.has_damage_type(AD_RBRE),
+            ),
+            (
+                SICK_RES,
+                monster_type.symbol == S_FUNGUS || self.hero.current_species == PM_GHOUL,
+            ),
+            (
+                STUNNED,
+                self.hero.current_species == PM_STALKER || monster_type.is_bat(),
+            ),
+            (HALLUC_RES, monster_type.has_damage_type(AD_HALU)),
+            (SEE_INVIS, monster_type.perceives()),
+            (TELEPAT, monster_type.telepathic()),
+            (INFRAVISION, {
+                let form = if self.hero_polymorphed() {
+                    monster_type
+                } else {
+                    self.monster_types[self.race.species as usize]
+                };
+                form.infravision()
+            }),
+            (INVIS, monster_type.species_invisible()),
+            (TELEPORT, monster_type.can_teleport()),
+            (TELEPORT_CONTROL, monster_type.control_teleport()),
+            (LEVITATION, monster_type.is_floater()),
+            (
+                FLYING,
+                monster_type.is_flyer() && !monster_type.is_floater(),
+            ),
+            (SWIMMING, monster_type.is_swimmer()),
+            (PASSES_WALLS, monster_type.passes_walls()),
+            (REGENERATION, monster_type.regenerates()),
+            (REFLECTING, self.hero.current_species == PM_SILVER_DRAGON),
+            (BLINDED, !monster_type.has_eyes()),
+            (
+                BLND_RES,
+                monster_type
+                    .damage_type_from_attack(AD_BLND, AT_EXPL)
+                    .is_some()
+                    || monster_type
+                        .damage_type_from_attack(AD_BLND, AT_GAZE)
+                        .is_some(),
+            ),
+        ];
+        for (prop, on) in props {
+            let p = &mut self.hero.properties[prop];
+            if on {
+                p.intrinsic |= FROMFORM;
+            } else {
+                p.intrinsic &= !FROMFORM;
+            }
+        }
+        // Whether the hero flies depends on their steed, which is not known yet
+        // in a game that is being restored; what it blocks is saved.
+        if self.program_state.restoring == crate::game::Restoring::No {
+            self.float_vs_flight();
+        }
+        self.polymorph_senses();
+        if self.status_lines.initialized {
+            self.status_initialize(true);
+        } else {
+            self.display_state.redraw_status = true;
+        }
+        // This has just done what that is meant to trigger.
+        self.loop_state.lycanthropy_changes = 0;
     }
 }
