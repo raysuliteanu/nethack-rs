@@ -15,6 +15,7 @@
 
 use std::rc::Rc;
 
+use crate::display::{CLR_BLACK, CLR_WHITE};
 use crate::flags::ColorAttr;
 use crate::game::Game;
 use crate::interface::window::TextAttribute;
@@ -25,8 +26,6 @@ use crate::support::util::{digit, fuzzy_match, leading_integer};
 /// One more than the last of the sixteen colors.
 /// C: CLR_MAX
 pub(super) const COLOR_COUNT: i32 = 16;
-const CLR_BLACK: i32 = 0;
-const CLR_WHITE: i32 = 15;
 
 /// Set in a color that is one of the sixteen, not red, green and blue.
 /// C: NH_BASIC_COLOR
@@ -565,7 +564,9 @@ impl Game {
     fn use_color_name_patterns(&mut self) -> (bool, Vec<MenuColorRule>) {
         let rules = COLOR_NAMES
             .iter()
-            .filter(|&&(_, color)| ![CLR_BLACK, CLR_WHITE, NO_COLOR].contains(&color))
+            .filter(|&&(_, color)| {
+                ![i32::from(CLR_BLACK), i32::from(CLR_WHITE), NO_COLOR].contains(&color)
+            })
             .map(|&(name, color)| MenuColorRule {
                 pattern: Rc::new(Pattern::new(name).expect("a name is a valid pattern")),
                 style: ColorAttr {

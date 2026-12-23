@@ -160,19 +160,20 @@ const GMAP_ROGUELEVEL: u32 = 0x0002;
 
 /// Colors.
 /// C: CLR_BLACK and the other colors of `color.h`
-const CLR_BLACK: u8 = 0;
+pub(crate) const CLR_BLACK: u8 = 0;
 const CLR_RED: u8 = 1;
-const CLR_GREEN: u8 = 2;
+pub(crate) const CLR_GREEN: u8 = 2;
 const CLR_BROWN: u8 = 3;
 const CLR_BLUE: u8 = 4;
 const CLR_MAGENTA: u8 = 5;
 const CLR_GRAY: u8 = 7;
 const NO_COLOR: u8 = 8;
 const CLR_ORANGE: u8 = 9;
+pub(crate) const CLR_BRIGHT_GREEN: u8 = 10;
 const CLR_YELLOW: u8 = 11;
 const CLR_BRIGHT_BLUE: u8 = 12;
 const CLR_BRIGHT_MAGENTA: u8 = 13;
-const CLR_WHITE: u8 = 15;
+pub(crate) const CLR_WHITE: u8 = 15;
 const HI_DOMESTIC: u8 = CLR_WHITE;
 const HI_ZAP: u8 = CLR_BRIGHT_BLUE;
 
