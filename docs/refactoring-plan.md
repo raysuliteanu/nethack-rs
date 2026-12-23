@@ -527,6 +527,80 @@ arm64 at the end; `just port-coverage` unchanged throughout. The x86-64
 lane runs in CI only (`just linux-x86` cannot build its image here, NH-115),
 so the exits of phases 1 and 2 are ticked when CI has passed on a push.
 
+## Phase 3 as done
+
+One analysis computed, from a rust-analyzer index of the whole workspace,
+the narrowest visibility of every item in `src/` that compiles; a script
+applied it directory by directory, in the order the directories depend on
+one another (`tmp/visibility/`, not kept in the repository).
+
+- 3,649 of 6,454 items narrowed. `pub` functions outside `src/tables/` went
+  from 2,224 to 394; what stays `pub` is what the program, the oracle
+  crates, the fuzz crate and the benches use.
+- **3.2 went into the 3.1 commits.** `just check` denies warnings, so a
+  commit that narrows must settle the dead code it exposes; each commit's
+  body lists it. 45 items of ported C that nothing calls yet stay, with
+  `#[expect(dead_code, reason = ...)]`; 7 that only tests use are
+  `#[cfg(test)]`; 5 functions with no marker and no user were removed
+  (`Game::is_room_floor`, `monster_in_temple`, `is_room_terrain`,
+  `is_unpaid_in_pack`, `MonsterStore::is_empty`).
+- **3.3 without accessors.** 95 fields of `Game` and 9 of `Level` became
+  `pub(crate)`. The fields of `Hero`, `Flags`, `Monster` and `Object` stay
+  `pub`: the oracle library copies those structs field by field, and
+  accessors would have meant about 420 of them.
+- The generated tables stay `pub`: narrowing them would tie the generator
+  to who uses each constant today.
+- A narrower item can make a call resolve to another item of the same name
+  without an error. Marking every narrowed item deprecated in the trees
+  before and after, and comparing all 48,500 uses, found no such change.
+
+## Phase 4 as designed
+
+The review (`tmp/naming/`) found that most changes cross directories, so the
+work is ordered by kind, not by directory, and the per-directory tasks are
+closed against the commits that touch each directory:
+
+1. **Merge duplicates**: functions with identical bodies become one (the
+   terrain getters and setters of 4.1, seven copies of `plural`, and
+   others). A merge is its own kind of commit; `just port-coverage` must
+   not change. Pairs that are only probably the same stay apart.
+2. **Relocate** functions that sit in a module for C's reasons (map queries
+   out of `dungeon/teleport.rs`, hero properties out of `display/vision.rs`,
+   inventory and wielding out of `hero/new_hero.rs`). A function that moves
+   between files does not show as a rename, so each such commit is checked
+   by script: every line removed reappears unchanged. It may widen an item
+   to `pub(super)` or `pub(in ...)` where the move parts it from a caller,
+   as a split may.
+3. **Module changes**: `stairs_and_dropping` splits into `stairs` and
+   `drop`; `mines_and_boulders` dissolves into the trap-effect modules;
+   renames such as `action/detect` to `search`.
+4. **Item renames**, through the IDE.
+
+Not done: `get_` and `do_` prefixes (clear enough, high churn); the pair
+`Level::make_corridors()` and `Game::make_level_corridors()` keeps its
+names, since the two differ and no shorter pair of names says how.
+
+## Phase 5 as designed
+
+A design record per family is in `tmp/types/`. What it changed in the plan:
+
+- **The field's width wins.** Where constants and the field that holds
+  them disagree (`AT_*`/`AD_*` are `i32` constants in `u8` fields), the type
+  wraps the field's integer.
+- **Enums only where nothing is saved.** The rule above stands: a family
+  that reaches a save file becomes a newtype, since a damaged save can hold
+  any value. `MS_*` becomes an enum; the others newtypes.
+- **Typed constants stay module-level** (`pub const MM_ANGRY:
+  MonsterCreationFlags`), so users' `use` lines hold.
+- **Left as integers**, each with a comment saying why: `D_*` (one of
+  eight meanings of C's `rm.flags`, compared by order), `MIGR_*` (stored
+  inside the worn mask), `CORPSTAT_*` (in `spe`), `HL_*` (packed with a
+  colour), `MR_*` (built by shifting property indices), skill levels and
+  glyphs (arithmetic throughout). Their duplicate definitions are merged.
+- **Order**: duplicates and the generator first; then the families outside
+  the generator; then the generated ones in a chain, species last among the
+  indices; `W_*` alone; then 5.5 and 5.4.
+
 ## Stage 2 (outline)
 
 Stage 2 begins with an ADR that supersedes the parts of
