@@ -801,7 +801,7 @@ impl Game {
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
-    fn make_room_grave(&mut self, room: crate::dungeon::level::RoomRef) {
+    fn make_grave(&mut self, room: crate::dungeon::level::RoomRef) {
         use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
         let make_bell = self.rng.below(10) == 0;
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
@@ -911,7 +911,7 @@ impl Game {
             }
             let x = (80 - self.topology.depth(self.hero.level) * 2).max(2);
             if self.rng.below(x) == 0 {
-                self.make_room_grave(current_room);
+                self.make_grave(current_room);
             }
             // Statues.
             if self.rng.below(20) == 0 {
