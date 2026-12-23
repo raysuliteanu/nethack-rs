@@ -31,7 +31,11 @@ use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 
-/// How a migrating monster arrives.
+/// How a migrating monster arrives, as `migrate_to_level()` takes it and
+/// `Monster::track[0].x` holds it: `i16`, the width of that coordinate.
+/// Objects store the same values in their `i64` worn mask, so
+/// `action::drop` has those of them as `i64`. They stay integers because
+/// they live inside fields of other families (coordinates, worn mask).
 /// C: MIGR_RANDOM
 pub(crate) const MIGR_RANDOM: i16 = 0;
 /// C: MIGR_PORTAL

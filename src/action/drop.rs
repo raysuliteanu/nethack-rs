@@ -42,7 +42,11 @@ pub(crate) enum Breaker {
 /// C: WT_SPLASH_THRESHOLD
 pub(crate) const SPLASH_WEIGHT: i32 = 9;
 
-/// How something arrives on another level.
+/// How something arrives on another level, and flags OR'd onto it, as an
+/// object's `worn_mask` and a monster's `migration_flags` hold them: `i64`,
+/// the width of those fields. Monsters' arrivals are `i16`, in
+/// `monster::items`. They stay integers because they live inside fields of
+/// other families (worn mask, coordinates).
 /// C: MIGR_*
 const MIGR_RANDOM: i64 = 0;
 const MIGR_STAIRS_UP: i64 = 3;
@@ -51,7 +55,9 @@ const MIGR_SSTAIRS: i64 = 7;
 pub(crate) const MIGR_WITH_HERO: i64 = 9;
 pub(crate) const MIGR_NOBREAK: i64 = 1024;
 pub(crate) const MIGR_NOSCATTER: i64 = 2048;
-const MIGR_TO_SPECIES: i64 = 4096;
+pub(crate) const MIGR_TO_SPECIES: i64 = 4096;
+/// C: MIGR_LEFTOVERS
+pub(crate) const MIGR_LEFTOVERS: i64 = 8192;
 
 /// Where a thing dropped on a spot falls to; C's `down_gate()` and
 /// `drop_to()` results.

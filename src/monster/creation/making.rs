@@ -1042,7 +1042,7 @@ impl Game {
     /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE or DF_ALL.
     /// C: do_name.c:free_oname()
     pub(in crate::monster) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
-        const MIGR_TO_SPECIES: i64 = 4096;
+        use crate::action::drop::MIGR_TO_SPECIES;
         const DELIVER_PM: u64 = M2_UNDEAD
             | M2_WERE
             | M2_HUMAN

@@ -1874,7 +1874,7 @@ impl Game {
         init: bool,
         artifact: bool,
     ) -> ObjectId {
-        const MIGR_TO_SPECIES: i64 = 4096;
+        use crate::action::drop::MIGR_TO_SPECIES;
         let object = self.make_object(object_type, init, artifact);
         self.add_to_migration(object);
         let o = self.objects.get_mut(object);

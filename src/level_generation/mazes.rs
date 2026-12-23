@@ -479,8 +479,8 @@ impl Game {
     /// bottom, to collect what is left of the loot.
     /// C: mkmaze.c:migrate_orc()
     fn migrate_orc(&mut self, monster: MonsterId, leader_flags: u64) {
-        const MIGR_LEFTOVERS: i64 = 8192;
-        const MIGR_RANDOM: i16 = 0;
+        use crate::action::drop::MIGR_LEFTOVERS;
+        use crate::monster::items::MIGR_RANDOM;
         let here = self.hero.level;
         let dungeon = &self.topology.dungeons[here.dungeon as usize];
         let depth_start = dungeon.depth_start.unwrap_or(0);
