@@ -61,7 +61,8 @@ impl StartupOptions {
     /// parsing set them.
     /// C: rnd.c:init_random()
     /// C: options.c:set_playmode()
-    pub fn game(&self) -> Game {
+    #[cfg_attr(not(test), expect(dead_code, reason = "only tests call it yet"))]
+    pub(crate) fn game(&self) -> Game {
         self.game_with_window(
             Box::<crate::interface::window::HeadlessWindowPort>::default(),
             None,

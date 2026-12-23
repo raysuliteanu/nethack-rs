@@ -37,7 +37,7 @@ pub enum Playground {
 /// order.
 /// C: HACKPREFIX, LEVELPREFIX, ..., TROUBLEPREFIX
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FileKind {
+pub(crate) enum FileKind {
     Hack,
     Level,
     Save,
@@ -51,7 +51,7 @@ pub enum FileKind {
 }
 
 impl FileKind {
-    pub const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Hack,
         Self::Level,
         Self::Save,
@@ -66,7 +66,7 @@ impl FileKind {
 
     /// The name that `--showpaths`, the options and the configuration use.
     /// C: fqn_prefix_names[]
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         [
             "hackdir",
             "leveldir",
@@ -102,14 +102,14 @@ impl FileKind {
 /// The directory of each kind of file, ending with a slash, if it has one.
 /// C: gf.fqn_prefix[]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct FilePrefixes(pub Box<[Option<String>; 10]>);
+pub struct FilePrefixes(pub(crate) Box<[Option<String>; 10]>);
 
 impl FilePrefixes {
-    pub fn get(&self, kind: FileKind) -> Option<&str> {
+    pub(crate) fn get(&self, kind: FileKind) -> Option<&str> {
         self.0[kind as usize].as_deref()
     }
 
-    pub fn set(&mut self, kind: FileKind, directory: &str) {
+    pub(super) fn set(&mut self, kind: FileKind, directory: &str) {
         let mut prefix = directory.to_owned();
         if !prefix.ends_with('/') {
             prefix.push('/');
@@ -120,7 +120,7 @@ impl FilePrefixes {
     /// Sets the directory of `kind` from a line of the configuration, which
     /// may end with an old ";n" that does not count.
     /// C: cfgfiles.c:adjust_prefix()
-    pub fn set_from_configuration(&mut self, kind: FileKind, value: &str) {
+    pub(super) fn set_from_configuration(&mut self, kind: FileKind, value: &str) {
         let value = value.split(';').next().unwrap_or_default();
         if !value.is_empty() {
             self.set(kind, value);
@@ -129,7 +129,8 @@ impl FilePrefixes {
 
     /// Whether any kind has a directory of its own.
     /// C: PREFIXES_IN_USE
-    pub fn in_use(&self) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn in_use(&self) -> bool {
         self.0.iter().any(Option::is_some)
     }
 }
@@ -138,18 +139,18 @@ impl FilePrefixes {
 /// `NETHACK_VAR_PLAYGROUND`: where the files that games change go, apart from
 /// the game and its data.
 /// C: VAR_PLAYGROUND
-pub const VARIABLE_PLAYGROUND: Option<&str> = option_env!("NETHACK_VAR_PLAYGROUND");
+pub(super) const VARIABLE_PLAYGROUND: Option<&str> = option_env!("NETHACK_VAR_PLAYGROUND");
 
 /// Whether the configuration may say where each kind of file goes
 /// (`LEVELDIR`, `SAVEDIR`, ...), given at build time as
 /// `NETHACK_NOCWD_ASSUMPTIONS`. C's Unix hints leave it off.
 /// C: NOCWD_ASSUMPTIONS
-pub const NOCWD_ASSUMPTIONS: bool = option_env!("NETHACK_NOCWD_ASSUMPTIONS").is_some();
+pub(super) const NOCWD_ASSUMPTIONS: bool = option_env!("NETHACK_NOCWD_ASSUMPTIONS").is_some();
 
 /// Whether the game was built to put kinds of file in directories of their
 /// own, which shows in `--showpaths` and the options.
 /// C: PREFIXES_IN_USE
-pub const PREFIXES_IN_USE: bool = VARIABLE_PLAYGROUND.is_some() || NOCWD_ASSUMPTIONS;
+pub(crate) const PREFIXES_IN_USE: bool = VARIABLE_PLAYGROUND.is_some() || NOCWD_ASSUMPTIONS;
 
 impl Default for Playground {
     /// One in memory, with only the file that games lock when they start.
@@ -173,7 +174,7 @@ const COMPRESS: (&str, &str) = ("/usr/bin/compress", ".Z");
 
 /// Gives the files that this process makes from now on C's permissions: only
 /// the user and their group can use them.
-pub(crate) fn share_files_with_group() {
+pub(super) fn share_files_with_group() {
     #[cfg(unix)]
     {
         unsafe extern "C" {
@@ -190,7 +191,7 @@ fn missing() -> std::io::Error {
 
 impl Playground {
     /// The files in `root`, with no kind put elsewhere.
-    pub fn directory(root: impl Into<PathBuf>) -> Self {
+    pub(super) fn directory(root: impl Into<PathBuf>) -> Self {
         Self::Directory {
             root: root.into(),
             prefixes: FilePrefixes::default(),
@@ -198,7 +199,7 @@ impl Playground {
     }
 
     /// The directories of the kinds of file, if the files are in directories.
-    pub(crate) fn prefixes_mut(&mut self) -> Option<&mut FilePrefixes> {
+    pub(super) fn prefixes_mut(&mut self) -> Option<&mut FilePrefixes> {
         match self {
             Self::Memory(_) => None,
             Self::Directory { prefixes, .. } => Some(prefixes),
@@ -272,7 +273,7 @@ impl Playground {
     }
 
     /// Adds to the end of file `name`; `create` makes it if it is missing.
-    pub fn append(&mut self, name: &str, text: &[u8], create: bool) -> std::io::Result<()> {
+    pub(crate) fn append(&mut self, name: &str, text: &[u8], create: bool) -> std::io::Result<()> {
         match self {
             Self::Memory(files) => {
                 if !create && !files.contains_key(name) {
@@ -289,14 +290,14 @@ impl Playground {
         }
     }
 
-    pub fn remove(&mut self, name: &str) -> std::io::Result<()> {
+    pub(crate) fn remove(&mut self, name: &str) -> std::io::Result<()> {
         match self {
             Self::Memory(files) => files.remove(name).map(drop).ok_or_else(missing),
             Self::Directory { .. } => std::fs::remove_file(self.path(name).expect("a directory")),
         }
     }
 
-    pub fn rename(&mut self, from: &str, to: &str) -> std::io::Result<()> {
+    pub(crate) fn rename(&mut self, from: &str, to: &str) -> std::io::Result<()> {
         match self {
             Self::Memory(files) => {
                 let contents = files.remove(from).ok_or_else(missing)?;
@@ -315,7 +316,7 @@ impl Playground {
     /// C: files.c:nh_compress()
     /// C: files.c:docompress_file()
     /// C: files.c:redirect()
-    pub fn compress(&self, name: &str, says_line: bool) {
+    fn compress(&self, name: &str, says_line: bool) {
         let Some(path) = self.path(name) else {
             return;
         };
@@ -353,7 +354,7 @@ impl Playground {
     }
 
     /// Keeps other games from reading file `name`, or lets them again.
-    pub fn set_readable(&self, name: &str, readable: bool) {
+    pub(crate) fn set_readable(&self, name: &str, readable: bool) {
         #[cfg(unix)]
         if let Some(path) = self.path(name) {
             use std::os::unix::fs::PermissionsExt;
@@ -425,7 +426,7 @@ fn regularize(name: &str) -> String {
 
 /// The end of the names of compressed files.
 /// C: COMPRESS_EXTENSION
-pub(crate) const COMPRESSED_END: &str = COMPRESS.1;
+pub(super) const COMPRESSED_END: &str = COMPRESS.1;
 
 /// `name` without the end that compressed files have.
 pub(crate) fn without_compression(name: &str) -> String {
@@ -433,7 +434,7 @@ pub(crate) fn without_compression(name: &str) -> String {
 }
 
 /// The id of the user that runs the game.
-pub fn user_id() -> u32 {
+pub(crate) fn user_id() -> u32 {
     unsafe extern "C" {
         safe fn getuid() -> u32;
     }
@@ -443,13 +444,13 @@ pub fn user_id() -> u32 {
 /// The number of levels that have flags: the most dungeons times the most
 /// levels of each.
 /// C: MAXLINFO
-pub const MAX_LEVELS: usize = 16 * 32;
+pub(crate) const MAX_LEVELS: usize = 16 * 32;
 /// In `Game::level_info`: the hero has been on the level.
 /// C: VISITED
-pub const VISITED: u8 = 0x01;
+pub(crate) const VISITED: u8 = 0x01;
 /// In `Game::level_info`: the level has a level file.
 /// C: LFILE_EXISTS
-pub const HAS_FILE: u8 = 0x04;
+pub(crate) const HAS_FILE: u8 = 0x04;
 
 /// The most bones pools.
 const MAX_BONES_POOLS: i64 = 10;
@@ -473,7 +474,7 @@ impl Game {
     }
 
     /// C: files.c:set_levelfile_name()
-    pub(crate) fn level_file_name(&self, ledger: i32) -> String {
+    fn level_file_name(&self, ledger: i32) -> String {
         format!("{}.{ledger}", self.lock_name())
     }
 

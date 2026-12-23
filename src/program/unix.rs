@@ -32,7 +32,7 @@ static LINUX_CONSOLE: AtomicBool = AtomicBool::new(false);
 
 /// Notes whether the terminal is a Linux virtual console.
 /// C: unixtty.c:check_linux_console()
-pub(crate) fn check_linux_console() {
+pub(super) fn check_linux_console() {
     #[cfg(target_os = "linux")]
     {
         /// C: VT_GETMODE
@@ -49,7 +49,7 @@ pub(crate) fn check_linux_console() {
 
 /// Gives a Linux console its usual character set back.
 /// C: unixtty.c:linux_mapon()
-pub(crate) fn linux_console_map_on() {
+fn linux_console_map_on() {
     if LINUX_CONSOLE.load(Ordering::Relaxed) {
         // SAFETY: writes three bytes that live as long as the program.
         unsafe { libc::write(1, b"\x1b(B".as_ptr().cast(), 3) };
@@ -58,7 +58,7 @@ pub(crate) fn linux_console_map_on() {
 
 /// Gives a Linux console the character set that the game draws with.
 /// C: unixtty.c:linux_mapoff()
-pub(crate) fn linux_console_map_off() {
+fn linux_console_map_off() {
     if LINUX_CONSOLE.load(Ordering::Relaxed) {
         // SAFETY: as in `linux_console_map_on()`.
         unsafe { libc::write(1, b"\x1b(U".as_ptr().cast(), 3) };
@@ -73,7 +73,7 @@ impl Game {
     /// Sets a Linux console up for the game: its character set, and colors
     /// if it has them.
     /// C: unixtty.c:init_linux_cons()
-    pub(crate) fn start_linux_console(&mut self) {
+    pub(super) fn start_linux_console(&mut self) {
         if LINUX_CONSOLE.load(Ordering::Relaxed) {
             // SAFETY: registers a function that only writes to the terminal.
             unsafe { libc::atexit(linux_console_map_on_at_exit) };
@@ -132,7 +132,7 @@ fn own_account(user: &str) -> Option<String> {
 /// The name of the user's account.
 /// C: unixmain.c:get_unix_pw()
 /// C: unixmain.c:get_login_name()
-pub fn account_name() -> Option<String> {
+fn account_name() -> Option<String> {
     login_name()
         .and_then(|name| own_account(&name))
         .or_else(|| own_account(&environment_variable("USER")?))
@@ -143,7 +143,7 @@ pub fn account_name() -> Option<String> {
 }
 
 /// The name of the account that the program runs as.
-pub(crate) fn real_account_name() -> Option<String> {
+pub(super) fn real_account_name() -> Option<String> {
     // SAFETY: as in `own_account()`.
     unsafe { text_at(libc::getpwuid(libc::getuid()).as_ref()?.pw_name) }
 }
@@ -152,7 +152,7 @@ pub(crate) fn real_account_name() -> Option<String> {
 /// C: end.c:build_english_list()
 /// C: end.c:bel_copy1()
 /// C: end.c:wordcount()
-pub(crate) fn alternatives(text: &str) -> String {
+pub(super) fn alternatives(text: &str) -> String {
     let words: Vec<&str> = text.split_ascii_whitespace().collect();
     match words[..] {
         [] => String::new(),
@@ -181,7 +181,7 @@ pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
 
 /// Gives the program's rights up for good.
 /// C: unixmain.c:chdirx()
-pub(crate) fn give_up_own_privileges() {
+pub(super) fn give_up_own_privileges() {
     // SAFETY: plain system calls. The group goes first, while the user may.
     let given_up =
         unsafe { libc::setgid(libc::getgid()) == 0 && libc::setuid(libc::getuid()) == 0 };
@@ -200,7 +200,7 @@ pub(crate) fn is_readable_by_player(path: &str) -> bool {
 
 /// Runs `action` with the rights of the player, not those that the program has
 /// from being installed setuid or setgid.
-pub(crate) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
+pub(super) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
     /// Gives the program its rights back, even after a panic.
     struct Rights(libc::uid_t, libc::gid_t);
     impl Drop for Rights {
@@ -227,7 +227,7 @@ impl Game {
     /// Names the hero after the user, unless they have a name. True if that
     /// name has a hyphen, which then does not start a role.
     /// C: unixmain.c:whoami()
-    pub fn name_hero_after_user(&mut self) -> bool {
+    pub(super) fn name_hero_after_user(&mut self) -> bool {
         if !self.player_name.is_empty() {
             return false;
         }
@@ -280,7 +280,7 @@ impl Game {
 
     /// Tells the player that the mode of play is not the one they asked for.
     /// C: unixmain.c:wd_message()
-    pub fn announce_play_mode(&mut self) {
+    pub(super) fn announce_play_mode(&mut self) {
         if self.instance_flags.wiz_error_flag {
             let wizards = self.system_options.wizards.clone().unwrap_or_default();
             if wizards.is_empty() {
@@ -325,7 +325,7 @@ impl Game {
     /// start. With `wait`, the player sees what it printed before the game
     /// comes back.
     /// C: unixunix.c:child()
-    pub(crate) fn run_child(
+    pub(super) fn run_child(
         &mut self,
         mut command: std::process::Command,
         wait: bool,

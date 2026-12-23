@@ -50,10 +50,10 @@ struct ErrorFrame {
 
 /// The state of reading configuration files.
 #[derive(Clone, Debug, Default)]
-pub struct ConfigState {
+pub(crate) struct ConfigState {
     /// The player's configuration file.
     /// C: configfile[]
-    pub file_name: String,
+    pub(crate) file_name: String,
     /// Innermost last.
     /// C: config_error_data
     frames: Vec<ErrorFrame>,
@@ -67,7 +67,7 @@ pub struct ConfigState {
     current_section: Option<String>,
     /// The file that `--nethackrc` names.
     /// C: gc.cmdline_rcfile
-    pub command_line_file: Option<String>,
+    pub(crate) command_line_file: Option<String>,
 }
 
 /// Where files of `kind` go, if the build lets the configuration say so;
@@ -635,7 +635,7 @@ impl Game {
     /// C: cfgfiles.c:cnf_line_QT_TILEHEIGHT()
     /// C: cfgfiles.c:cnf_line_QT_FONTSIZE()
     /// C: cfgfiles.c:cnf_line_QT_COMPACT()
-    pub(crate) fn parse_config_line(&mut self, line: &str) -> bool {
+    fn parse_config_line(&mut self, line: &str) -> bool {
         let line = line.trim_start_matches([' ', '\t']);
         let collapsed = crate::interface::colors::collapsed(line);
         let Some((_, value)) = collapsed.split_once(['=', ':']) else {
@@ -806,7 +806,7 @@ impl Game {
     /// Applies configuration text, a statement per line, as a level script
     /// asks with `nh.parse_config()`.
     /// C: cfgfiles.c:parse_conf_str()
-    pub fn parse_config(&mut self, text: &str) -> bool {
+    pub(crate) fn parse_config(&mut self, text: &str) -> bool {
         self.begin_config_errors(false, "parse_conf_str", false);
         let good = self.parse_config_text(text, Self::parse_config_line);
         self.end_config_errors();
@@ -913,7 +913,7 @@ impl Game {
     }
 
     /// C: cfgfiles.c:set_configfile_name()
-    pub(crate) fn set_config_file_name(&mut self, name: &str) {
+    pub(super) fn set_config_file_name(&mut self, name: &str) {
         self.config.file_name = limited(name, BUFSZ);
     }
 
@@ -971,7 +971,7 @@ impl Game {
 
     /// Reads `bytes`, the contents of the usual configuration file.
     /// C: cfgfiles.c:rcfile()
-    pub(crate) fn read_default_config(&mut self, bytes: &[u8]) {
+    pub(super) fn read_default_config(&mut self, bytes: &[u8]) {
         self.options.phase = OptionPhase::ConfigFile;
         self.begin_config_errors(true, "", false);
         self.read_config_text(&decode_text(bytes), ChangedBy::InConfig);
@@ -980,7 +980,7 @@ impl Game {
 
     /// Reads `options`, the value of environment variable `variable`.
     /// C: cfgfiles.c:rcfile()
-    pub(crate) fn read_environment_options(&mut self, variable: &str, options: &str) {
+    pub(super) fn read_environment_options(&mut self, variable: &str, options: &str) {
         self.options.phase = OptionPhase::Environment;
         self.begin_config_errors(false, variable, false);
         self.parse_options(options, true, false);

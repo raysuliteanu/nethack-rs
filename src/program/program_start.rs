@@ -31,7 +31,7 @@ use crate::interface::terminal::TerminalWindowPort;
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
 /// otherwise; `just install` sets it.
 /// C: HACKDIR
-pub const PLAYGROUND: &str = match option_env!("NETHACK_HACKDIR") {
+const PLAYGROUND: &str = match option_env!("NETHACK_HACKDIR") {
     Some(directory) => directory,
     None => "/usr/games/lib/nethackdir",
 };

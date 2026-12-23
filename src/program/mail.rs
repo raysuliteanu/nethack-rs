@@ -42,7 +42,7 @@ const EXCLAMATIONS: [&str; 3] = ["Gangway!", "Look out!", "Pardon me!"];
 /// The player's mailbox, and when it last changed.
 /// C: mailbox, omstat, laststattime
 #[derive(Clone, Debug, Default)]
-pub struct MailState {
+pub(crate) struct MailState {
     mailbox: Option<PathBuf>,
     last_change: u64,
     last_check: i64,
@@ -61,7 +61,7 @@ fn modified(path: &PathBuf) -> u64 {
 impl Game {
     /// Finds the player's mailbox and notes when it last changed.
     /// C: mail.c:getmailstatus()
-    pub(crate) fn get_mail_status(&mut self) {
+    pub(super) fn get_mail_status(&mut self) {
         if self.mail.mailbox.is_none() {
             self.mail.mailbox = match std::env::var_os("MAIL") {
                 Some(mailbox) => Some(mailbox.into()),

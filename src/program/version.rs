@@ -24,14 +24,14 @@ use crate::interface::window::{TextAttribute, WindowKind};
 
 /// The version of NetHack that the port plays as.
 /// C: nomakedefs.version_string
-pub const NUMBER: &str = "5.0.0";
+const NUMBER: &str = "5.0.0";
 /// C: VERSION_MAJOR, VERSION_MINOR, PATCHLEVEL
 const PARTS: [u64; 3] = [5, 0, 0];
 
 /// Where the source came from, if the build says.
 /// C: nomakedefs.git_sha, git_branch, git_prefix
 const GIT_HASH: Option<&str> = option_env!("NETHACK_GIT_SHA");
-pub const GIT_BRANCH: Option<&str> = option_env!("NETHACK_GIT_BRANCH");
+pub(crate) const GIT_BRANCH: Option<&str> = option_env!("NETHACK_GIT_BRANCH");
 const GIT_PREFIX: Option<&str> = option_env!("NETHACK_GIT_PREFIX");
 
 /// When the program was built, from the build script.
@@ -47,13 +47,13 @@ const PORT: &str = if cfg!(target_os = "macos") {
 
 /// The bits of option `versinfo`.
 /// C: VI_NUMBER, VI_NAME, VI_BRANCH
-pub const SHOW_NUMBER: u32 = 1;
-pub const SHOW_NAME: u32 = 2;
-pub const SHOW_BRANCH: u32 = 4;
+pub(crate) const SHOW_NUMBER: u32 = 1;
+const SHOW_NAME: u32 = 2;
+pub(crate) const SHOW_BRANCH: u32 = 4;
 
 /// The version in which `#saveoptions` first worked; whoever suppresses alerts
 /// up to it has seen its warning.
-pub(crate) const FIRST_SAVED_OPTIONS_VERSION: u64 = packed([3, 7, 0]);
+pub(super) const FIRST_SAVED_OPTIONS_VERSION: u64 = packed([3, 7, 0]);
 
 /// What C was built with, which this port does as well, as C's `makedefs`
 /// lays it out.
@@ -119,7 +119,7 @@ fn version_and_date() -> String {
 /// The long description of the version, with where the source came from if
 /// that is known.
 /// C: version.c:getversionstring()
-pub fn full_version() -> String {
+pub(crate) fn full_version() -> String {
     let named = |name, value: Option<&str>| value.map(|value| format!("{name}{value}"));
     let origins: Vec<String> = [named("", GIT_HASH), named("prefix:", GIT_PREFIX)]
         .into_iter()
@@ -135,14 +135,14 @@ pub fn full_version() -> String {
 
 /// What `--version` prints: the origin of the source on a line of its own.
 /// C: version.c:early_version_info()
-pub fn version_lines() -> String {
+pub(super) fn version_lines() -> String {
     full_version().replacen(" (", "\n(", 1)
 }
 
 /// The lines about whom the game is by, at the start.
 /// C: version.c:copyright_banner_line()
 /// C: mdlib.c:bannerc_string()
-pub fn copyright_lines() -> [String; 4] {
+pub(crate) fn copyright_lines() -> [String; 4] {
     [
         "NetHack, Copyright 1985-2026".to_owned(),
         "         By Stichting Mathematisch Centrum and M. Stephenson.".to_owned(),
@@ -155,7 +155,7 @@ pub fn copyright_lines() -> [String; 4] {
 /// file that says so.
 /// C: version.c:doextversion()
 /// C: version.c:insert_rtoption()
-pub fn build_option_lines(text: &str) -> Vec<String> {
+fn build_option_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut is_prolog = true;
     for line in text.lines() {
