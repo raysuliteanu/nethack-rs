@@ -821,7 +821,9 @@ impl Game {
                 dangerous = !self.hero.unchanging() && !you.slimeproof();
             }
             if cadaver && !self.catalog.non_rotting_corpse(species) {
-                rotted = (self.clock.moves - self.peek_at_iced_corpse_age(object)) / 10;
+                rotted = (self.clock.moves
+                    - self.objects.peek_at_iced_corpse_age(&self.clock, object))
+                    / 10;
                 if cursed {
                     rotted += 2;
                 } else if blessed {

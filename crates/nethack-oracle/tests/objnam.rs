@@ -421,6 +421,10 @@ fn t_shirt_texts_match_c() {
         // SAFETY: tshirt_text() writes a NUL-terminated text of at most
         // BUFSZ bytes into the buffer.
         let (text, _) = oracle.call(|| unsafe { c_str(c::tshirt_text(c_obj, buf.as_mut_ptr())) });
-        assert_eq!(text, rust.t_shirt_text(r_obj), "o_id {id}");
+        assert_eq!(
+            text,
+            rust.objects.t_shirt_text(&rust.clock, &mut rust.rng, r_obj),
+            "o_id {id}"
+        );
     }
 }

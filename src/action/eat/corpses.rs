@@ -16,8 +16,10 @@ use super::SICK_VOMITABLE;
 use crate::action::eat::two_randoms;
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Clock;
 use crate::game::{Catalog, Game, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::formatting::CXN_NORMAL;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::Species;
@@ -489,18 +491,6 @@ impl Game {
         }
     }
 
-    /// The age of corpse `object`, which ice slows.
-    /// C: mkobj.c:peek_at_iced_corpse_age()
-    pub(crate) fn peek_at_iced_corpse_age(&self, object: ObjectId) -> i64 {
-        const ROT_ICE_ADJUSTMENT: i64 = 2;
-        let o = self.objects.get(object);
-        let mut age = o.age;
-        if o.kind == CORPSE && o.recharge_count != 0 {
-            age += (self.clock.moves - o.age) * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
-        }
-        age
-    }
-
     /// Starts on corpse `object`: 0 to go on eating it, 1 not to, 2 if it
     /// is used up.
     /// C: eat.c:eatcorpse()
@@ -538,7 +528,7 @@ impl Game {
         }
         let mut rotted = 0;
         if !nonrotting {
-            let age = self.peek_at_iced_corpse_age(object);
+            let age = self.objects.peek_at_iced_corpse_age(&self.clock, object);
             rotted = (self.clock.moves - age) / (10 + i64::from(self.rng.below(20)));
             if cursed {
                 rotted += 2;
@@ -723,6 +713,20 @@ impl Game {
             };
         let end = if yummy || !palatable { '!' } else { '.' };
         self.print_message(&format!("{this}{name} {verb} {how}{end}"));
+    }
+}
+
+impl ObjectStore {
+    /// The age of corpse `object`, which ice slows.
+    /// C: mkobj.c:peek_at_iced_corpse_age()
+    pub(crate) fn peek_at_iced_corpse_age(&self, clock: &Clock, object: ObjectId) -> i64 {
+        const ROT_ICE_ADJUSTMENT: i64 = 2;
+        let o = self.get(object);
+        let mut age = o.age;
+        if o.kind == CORPSE && o.recharge_count != 0 {
+            age += (clock.moves - o.age) * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
+        }
+        age
     }
 }
 

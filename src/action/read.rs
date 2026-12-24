@@ -19,6 +19,7 @@ use crate::action::engrave::wipeout_text;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Level, Terrain};
+use crate::game::Clock;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
@@ -297,52 +298,6 @@ impl Game {
         }
     }
 
-    /// `text` on garment `object`, with what wear has rubbed out.
-    /// C: read.c:erode_obj_text()
-    fn erode_object_text(&mut self, object: ObjectId, text: &str) -> String {
-        let o = self.objects.get(object);
-        let erosion = o.erosion.max(o.corrosion) as usize;
-        let seed = o.id ^ self.clock.birthday as u32;
-        let mut buf = text.as_bytes().to_vec();
-        if erosion != 0 {
-            let count = buf.len() * erosion / 6;
-            wipeout_text(&mut self.rng, &mut buf, count as i32, seed);
-        }
-        String::from_utf8_lossy(&buf).into_owned()
-    }
-
-    /// What T-shirt `object` says.
-    /// C: read.c:tshirt_text()
-    pub fn t_shirt_text(&mut self, object: ObjectId) -> String {
-        let id = self.objects.get(object).id as usize;
-        self.erode_object_text(object, SHIRT_MSGS[id % SHIRT_MSGS.len()])
-    }
-
-    /// What apron `object` says.
-    /// C: read.c:apron_text()
-    pub(crate) fn apron_text(&mut self, object: ObjectId) -> String {
-        let id = self.objects.get(object).id as usize;
-        self.erode_object_text(object, APRON_MSGS[id % APRON_MSGS.len()])
-    }
-
-    /// What Hawaiian shirt `object` is patterned with.
-    /// C: read.c:hawaiian_motif()
-    pub(crate) fn hawaiian_motif(&self, object: ObjectId) -> &'static str {
-        let motif = self.objects.get(object).id ^ self.clock.birthday as u32;
-        HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
-    }
-
-    /// The design of Hawaiian shirt `object`.
-    /// C: read.c:hawaiian_design()
-    fn hawaiian_design(&self, object: ObjectId) -> String {
-        let background = self.objects.get(object).id ^ !(self.clock.birthday as u32);
-        let background = an(HAWAIIAN_BGS[background as usize % HAWAIIAN_BGS.len()]);
-        format!(
-            "{} on {background} background",
-            plural(self.hawaiian_motif(object))
-        )
-    }
-
     /// The `r` command.
     /// C: read.c:doread()
     pub(crate) fn read_command(&mut self) -> i32 {
@@ -483,7 +438,7 @@ impl Game {
                 }
                 if object_type == HAWAIIAN_SHIRT {
                     let what = if verbose { "The design" } else { "It" };
-                    let design = self.hawaiian_design(object);
+                    let design = self.objects.hawaiian_design(&self.clock, object);
                     self.print_message(&format!("{what} features {design}."));
                     return ECMD_TIME;
                 }
@@ -494,9 +449,10 @@ impl Game {
                 };
                 self.becomes_literate(&format!("reading {what}"));
                 let message = if object_type == T_SHIRT {
-                    self.t_shirt_text(object)
+                    self.objects
+                        .t_shirt_text(&self.clock, &mut self.rng, object)
                 } else {
-                    self.apron_text(object)
+                    self.objects.apron_text(&self.clock, &mut self.rng, object)
                 };
                 let mut end_punctuation = "";
                 if verbose {
@@ -2806,6 +2762,60 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl ObjectStore {
+    /// `text` on garment `object`, with what wear has rubbed out.
+    /// C: read.c:erode_obj_text()
+    fn erode_object_text(
+        &self,
+        clock: &Clock,
+        rng: &mut GameRng,
+        object: ObjectId,
+        text: &str,
+    ) -> String {
+        let o = self.get(object);
+        let erosion = o.erosion.max(o.corrosion) as usize;
+        let seed = o.id ^ clock.birthday as u32;
+        let mut buf = text.as_bytes().to_vec();
+        if erosion != 0 {
+            let count = buf.len() * erosion / 6;
+            wipeout_text(rng, &mut buf, count as i32, seed);
+        }
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    /// What T-shirt `object` says.
+    /// C: read.c:tshirt_text()
+    pub fn t_shirt_text(&self, clock: &Clock, rng: &mut GameRng, object: ObjectId) -> String {
+        let id = self.get(object).id as usize;
+        self.erode_object_text(clock, rng, object, SHIRT_MSGS[id % SHIRT_MSGS.len()])
+    }
+
+    /// What apron `object` says.
+    /// C: read.c:apron_text()
+    pub(crate) fn apron_text(&self, clock: &Clock, rng: &mut GameRng, object: ObjectId) -> String {
+        let id = self.get(object).id as usize;
+        self.erode_object_text(clock, rng, object, APRON_MSGS[id % APRON_MSGS.len()])
+    }
+
+    /// What Hawaiian shirt `object` is patterned with.
+    /// C: read.c:hawaiian_motif()
+    pub(crate) fn hawaiian_motif(&self, clock: &Clock, object: ObjectId) -> &'static str {
+        let motif = self.get(object).id ^ clock.birthday as u32;
+        HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
+    }
+
+    /// The design of Hawaiian shirt `object`.
+    /// C: read.c:hawaiian_design()
+    fn hawaiian_design(&self, clock: &Clock, object: ObjectId) -> String {
+        let background = self.get(object).id ^ !(clock.birthday as u32);
+        let background = an(HAWAIIAN_BGS[background as usize % HAWAIIAN_BGS.len()]);
+        format!(
+            "{} on {background} background",
+            plural(self.hawaiian_motif(clock, object))
+        )
     }
 }
 

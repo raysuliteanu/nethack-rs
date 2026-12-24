@@ -2190,7 +2190,7 @@ impl Game {
     fn sacrifice_value(&self, offering: ObjectId) -> i32 {
         let o = self.objects.get(offering);
         if o.corpse_species != i32::from(PM_ACID_BLOB.0)
-            && self.clock.moves > self.peek_at_iced_corpse_age(offering) + 50
+            && self.clock.moves > self.objects.peek_at_iced_corpse_age(&self.clock, offering) + 50
         {
             return 0;
         }

@@ -1876,7 +1876,7 @@ impl Game {
         self.you(&format!("hit {name} with {what} egg{s}."));
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        if blow.target.touch_petrifies() && !self.is_stale_egg(object) {
+        if blow.target.touch_petrifies() && !self.objects.is_stale_egg(&self.clock, object) {
             let are = if count == 1 { "isn't" } else { "aren't" };
             self.print_message_the(&format!("egg{s} {are} alive any more..."));
             if self.objects.get(object).timer_count != 0 {

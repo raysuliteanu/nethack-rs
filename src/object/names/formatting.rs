@@ -537,9 +537,10 @@ impl Game {
             match object_type {
                 T_SHIRT | ALCHEMY_SMOCK => {
                     let text = if object_type == T_SHIRT {
-                        self.t_shirt_text(object)
+                        self.objects
+                            .t_shirt_text(&self.clock, &mut self.rng, object)
                     } else {
-                        self.apron_text(object)
+                        self.objects.apron_text(&self.clock, &mut self.rng, object)
                     };
                     buf.push_str(&format!(" with text \"{text}\""));
                 }
@@ -550,7 +551,7 @@ impl Game {
                     }
                 }
                 HAWAIIAN_SHIRT => {
-                    let motif = an(self.hawaiian_motif(object));
+                    let motif = an(self.objects.hawaiian_motif(&self.clock, object));
                     buf.push_str(&format!(" with {motif} motif"));
                 }
                 _ => {}

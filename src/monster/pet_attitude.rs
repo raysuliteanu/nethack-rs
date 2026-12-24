@@ -12,6 +12,7 @@
 //!
 //! C: dog.c
 
+use crate::game::Clock;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::EYE;
 use crate::monster::death::DismountReason;
@@ -22,17 +23,11 @@ use crate::monster::movement::{
 use crate::monster::pet_movement::FULL_MOON;
 use crate::monster::traits::Creature;
 use crate::monster::{MonsterExtensions, PetMemory};
+use crate::object::ObjectStore;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
 
 impl Game {
-    /// Whether egg `object` is too old to hatch.
-    /// C macro: obj.h:stale_egg()
-    pub(crate) fn is_stale_egg(&self, object: ObjectId) -> bool {
-        const MAX_EGG_HATCH_TIME: i64 = 200;
-        self.clock.moves - self.objects.get(object).age > 2 * MAX_EGG_HATCH_TIME
-    }
-
     /// How good `object` is for pet `monster`: `DOGFOOD`, `CADAVER` and so
     /// on.
     /// C: dog.c:dogfood()
@@ -131,7 +126,7 @@ impl Game {
         // Even carnivores will eat carrots if they're temporarily blind.
         let blind = !m.can_see && t.has_eyes();
         let old_corpse = |g: &Game| {
-            g.peek_at_iced_corpse_age(object) + 50 <= g.clock.moves
+            g.objects.peek_at_iced_corpse_age(&g.clock, object) + 50 <= g.clock.moves
                 && species != PM_LIZARD
                 && species != PM_LICHEN
         };
@@ -143,7 +138,7 @@ impl Game {
                 CORPSE if old_corpse(self) => DOGFOOD,
                 CORPSE if starving && !food.vegan() => ACCFOOD,
                 CORPSE => POISON,
-                EGG if self.is_stale_egg(object) => CADAVER,
+                EGG if self.objects.is_stale_egg(&self.clock, object) => CADAVER,
                 EGG if starving => ACCFOOD,
                 EGG => POISON,
                 _ => TABU,
@@ -587,5 +582,14 @@ impl Game {
             self.update_inventory();
         }
         self.monsters.get_mut(monster).leashed = false;
+    }
+}
+
+impl ObjectStore {
+    /// Whether egg `object` is too old to hatch.
+    /// C macro: obj.h:stale_egg()
+    pub(crate) fn is_stale_egg(&self, clock: &Clock, object: ObjectId) -> bool {
+        const MAX_EGG_HATCH_TIME: i64 = 200;
+        clock.moves - self.get(object).age > 2 * MAX_EGG_HATCH_TIME
     }
 }
