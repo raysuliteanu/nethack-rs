@@ -85,6 +85,10 @@ pub struct CoreScript {
     /// How many callbacks Lua registered for each `NHCB_*` event.
     /// C: nhcb_counts
     pub callback_counts: [i32; NUM_NHCB],
+    /// The state that keeps `quest.lua` loaded, made when the first quest
+    /// or common text is shown.
+    /// C: questpgr.c:questlua
+    pub(crate) quest_texts: Option<super::quest::QuestTextState>,
 }
 
 /// The core Lua state the game keeps (C `gl.luacore`). Like a kept
@@ -112,10 +116,12 @@ impl Game {
         Ok(())
     }
 
-    /// Closes the core Lua state.
+    /// Closes the core Lua state and the quest-text one.
     /// C: nhlua.c:l_nhcore_done()
+    /// C: questpgr.c:free_questpager()
     pub(crate) fn core_done(&mut self) {
         self.core_script.state = None;
+        self.core_script.quest_texts = None;
     }
 
     /// Calls `nhcore[name]` for core callback `callback_index`; one that is not a

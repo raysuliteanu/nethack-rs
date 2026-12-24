@@ -61,13 +61,9 @@ impl Game {
     pub(crate) fn nemesis_stinks(&mut self) -> bool {
         let data_dir = self.program.data_dir.clone();
         let role = self.hero_extras.role.file_code.expect("a role");
-        let found = (|| {
-            let mut engine = LuaEngine::new(self)?;
-            engine.load_nethack_library(&data_dir)?;
-            engine.load_file(&data_dir.join(QTEXT_FILE))?;
-            engine.quest_text(role, "killed_nemesis")
-        })()
-        .expect("the quest's texts load");
+        let found = self
+            .find_quest_text(&data_dir, role, "killed_nemesis")
+            .expect("the quest's texts load");
         let Some(found) = found else { return false };
         let text = found.text.replace('\n', " ").to_ascii_lowercase();
         ["noxious", "poisonous", "toxic"]
@@ -76,9 +72,33 @@ impl Game {
             .is_some_and(|at| text[at..].contains(" gas") || text[at..].contains(" fumes"))
     }
 
-    /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
-    /// the RNG), finds `questtext[section][message_id]` and shows it, keeping
-    /// its synopsis in the message history. C reports an error and shows
+    /// `questtext[section][message_id]` from `quest.lua`, in the Lua state
+    /// kept for it. The first text of a game makes that state, whose
+    /// `nhlib.lua` draws from the RNG, and parses `quest.lua` in it.
+    /// C: questpgr.c:com_pager_core()
+    fn find_quest_text(
+        &mut self,
+        data_dir: &Path,
+        section: &str,
+        message_id: &str,
+    ) -> Result<Option<crate::lua::quest::QuestText>, LuaError> {
+        let mut engine = match self.core_script.quest_texts.take() {
+            Some(state) => LuaEngine::resume_quest_texts(state, self),
+            None => {
+                let mut engine = LuaEngine::new(self)?;
+                engine.load_nethack_library(data_dir)?;
+                engine.load_file(&data_dir.join(QTEXT_FILE))?;
+                engine
+            }
+        };
+        let found = engine.quest_text(section, message_id);
+        let state = engine.into_quest_texts();
+        self.core_script.quest_texts = Some(state);
+        found
+    }
+
+    /// Finds `questtext[section][message_id]` and shows it, keeping its
+    /// synopsis in the message history. C reports an error and shows
     /// nothing when the text is missing; false here.
     /// C: questpgr.c:com_pager_core()
     /// C: questpgr.c:skip_pager()
@@ -88,12 +108,7 @@ impl Game {
         section: &str,
         message_id: &str,
     ) -> Result<bool, LuaError> {
-        let found = {
-            let mut engine = LuaEngine::new(self)?;
-            engine.load_nethack_library(data_dir)?;
-            engine.load_file(&data_dir.join(QTEXT_FILE))?;
-            engine.quest_text(section, message_id)?
-        };
+        let found = self.find_quest_text(data_dir, section, message_id)?;
         let Some(found) = found else {
             return Ok(false);
         };

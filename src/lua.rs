@@ -212,7 +212,7 @@ mod ffi {
 pub mod core_state;
 pub mod des;
 pub(crate) mod obj;
-mod quest;
+pub(crate) mod quest;
 pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;

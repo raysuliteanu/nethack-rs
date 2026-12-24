@@ -7,7 +7,27 @@
 
 //! Looking up quest and common texts in `quest.lua` for `show_quest_text()`.
 
-use super::{LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaError, ffi};
+use super::{
+    LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaError, LuaState, LuaThemes, ffi,
+};
+use crate::game::Game;
+
+/// The Lua state that keeps `quest.lua` loaded from the first text shown
+/// until the game ends; it acts on no game between texts.
+/// C: questpgr.c:questlua
+pub(crate) struct QuestTextState(LuaState);
+
+impl<'g> LuaEngine<'g> {
+    /// Gives up the game, keeping the state for the next text.
+    pub(crate) fn into_quest_texts(self) -> QuestTextState {
+        QuestTextState(self.into_themes().0)
+    }
+
+    /// An engine for the kept quest-text state, acting on `game` from now on.
+    pub(crate) fn resume_quest_texts(state: QuestTextState, game: &'g mut Game) -> Self {
+        Self::resume(LuaThemes(state.0), game)
+    }
+}
 
 /// One message of `quest.lua`, as `show_quest_text_core()` picks it.
 #[derive(Clone, Debug, Eq, PartialEq)]
