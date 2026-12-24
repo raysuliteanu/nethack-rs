@@ -944,8 +944,12 @@ impl Game {
         let spot = match at {
             Some(at) => at,
             None => {
-                let prompt = (in_pit && !self.containers_at(hero.x, hero.y).is_empty())
-                    .then_some("Open where? [.>]");
+                let prompt = (in_pit
+                    && !self
+                        .level
+                        .containers_at(&self.objects, hero.x, hero.y)
+                        .is_empty())
+                .then_some("Open where? [.>]");
                 match self.ask_adjacent_location(prompt, None) {
                     Some(at) => at,
                     None => return ECMD_OK,
@@ -993,7 +997,7 @@ impl Game {
             return result;
         }
         if door.terrain != Terrain::Door {
-            if self.containers_at(x, y).is_empty() {
+            if self.level.containers_at(&self.objects, x, y).is_empty() {
                 let see = if self.hero.blind() { "feel" } else { "see" };
                 self.you(&format!("{see} no door there."));
             } else {

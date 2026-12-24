@@ -166,7 +166,7 @@ impl Game {
         self.level.traps[chasm].seen = true;
         let monster = self.level.monster_at_position(x, y);
         let seen = self.display.vision.can_see_location(x, y);
-        if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+        if let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             if seen {
                 let below = if self.hero.hero_at(x, y) {
                     " below you"

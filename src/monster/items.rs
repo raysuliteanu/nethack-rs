@@ -772,7 +772,7 @@ impl Game {
             let Some(trap) = self.level.trap_at(Coord { x: xx, y: yy }) else {
                 continue;
             };
-            if (!ignore_boulders && self.object_kind_at(BOULDER, xx, yy))
+            if (!ignore_boulders && self.level.object_kind_at(&self.objects, BOULDER, xx, yy))
                 || self.is_scary_square(xx, yy, monster)
             {
                 continue;
@@ -1613,7 +1613,7 @@ impl Game {
             if self.level.blocks_missiles(x, y) {
                 return false;
             }
-            if self.object_kind_at(CORPSE, x, y) {
+            if self.level.object_kind_at(&self.objects, CORPSE, x, y) {
                 return true;
             }
             if (x, y) == (target_x, target_y) {
@@ -1856,7 +1856,8 @@ impl Game {
                     && (diagonals || xx == x || yy == y)
                     && ((xx, yy) == (x, y) || self.level.monster_at_position(xx, yy).is_none())
                     && let Some(trap) = self.level.trap_at(spot)
-                    && (ignore_boulders || !self.object_kind_at(BOULDER, xx, yy))
+                    && (ignore_boulders
+                        || !self.level.object_kind_at(&self.objects, BOULDER, xx, yy))
                     && !self.is_scary_square(xx, yy, monster)
                     && i32::from(self.level.traps[trap].kind) == POLY_TRAP
                     && !iron_shoes

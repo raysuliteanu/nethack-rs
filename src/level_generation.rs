@@ -925,14 +925,14 @@ impl Game {
             let o = self.objects.get_mut(gold);
             o.weight = weight;
             o.position = Coord { x: m.x, y: m.y };
-            self.add_to_buried(gold);
+            self.objects.add_to_buried(&mut self.level, gold);
         }
         for _ in 0..self.rng.below(5) {
             let object = self.make_random_object(RANDOM_CLASS, true);
             self.curse(object);
             let o = self.objects.get_mut(object);
             o.position = Coord { x: m.x, y: m.y };
-            self.add_to_buried(object);
+            self.objects.add_to_buried(&mut self.level, object);
         }
         // A bell, in case someone was buried alive.
         if make_bell {
@@ -1530,7 +1530,7 @@ impl Game {
                         let weight = self.objects.weight(&self.catalog, object) as u32;
                         self.objects.get_mut(object).weight = weight;
                         if self.rng.below(3) == 0 {
-                            self.add_to_buried(object);
+                            self.objects.add_to_buried(&mut self.level, object);
                         } else {
                             self.place_object(object, x, y);
                         }
@@ -1545,7 +1545,7 @@ impl Game {
                                 let o = self.objects.get_mut(object);
                                 o.position = Coord { x, y };
                                 if self.rng.below(3) == 0 {
-                                    self.add_to_buried(object);
+                                    self.objects.add_to_buried(&mut self.level, object);
                                 } else {
                                     self.place_object(object, x, y);
                                 }

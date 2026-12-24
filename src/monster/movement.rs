@@ -174,7 +174,7 @@ impl Game {
         if !self.can_break_boulder(monster) {
             return;
         }
-        let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) else {
+        let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) else {
             return;
         };
         if !self.monster_type_of(monster).is_rider() {
@@ -870,8 +870,12 @@ impl Game {
         }
         // Killer bees eat royal jelly, and gelatinous cubes what they carry.
         if m.species == PM_KILLER_BEE
-            && let Some(jelly) =
-                self.object_kind_id_at(LUMP_OF_ROYAL_JELLY, m.position.x, m.position.y)
+            && let Some(jelly) = self.level.object_kind_id_at(
+                &self.objects,
+                LUMP_OF_ROYAL_JELLY,
+                m.position.x,
+                m.position.y,
+            )
             && let Some(died) = self.bee_eats_jelly(monster, jelly)
         {
             return died;
@@ -1245,7 +1249,7 @@ impl Game {
             return;
         };
         self.monster_drops(monster, gold, false);
-        if let Some(gold) = self.gold_at(x, y) {
+        if let Some(gold) = self.level.gold_at(&self.objects, x, y) {
             self.bury_an_object(gold);
         }
     }
@@ -1377,7 +1381,8 @@ impl Game {
             && !m.stunned
             && !self.hero.conflict()
             && self.hero.distance_to_hero(x, y) == 4
-            && self.object_kind_at(
+            && self.level.object_kind_at(
+                &self.objects,
                 BOULDER,
                 x + sign_of(i32::from(hero_x - x)) as i16,
                 y + sign_of(i32::from(hero_y - y)) as i16,
@@ -1787,7 +1792,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let here = self.level.objects_at[m.position.x as usize * ROWNO + m.position.y as usize];
         if t.hides_under()
-            && here.is_some_and(|o| self.can_hide_under_object(o))
+            && here.is_some_and(|o| self.objects.can_hide_under_object(&self.level, o))
             && self.rng.below(10) != 0
         {
             return MonsterMove::Nothing; // Do not leave hiding place.
@@ -2271,7 +2276,7 @@ impl Game {
                 return true;
             }
             // Pets avoid cursed locations.
-            if self.cursed_object_at(x, y) {
+            if self.level.cursed_object_at(&self.objects, x, y) {
                 return true;
             }
         } else if let Some((_, kind)) = trap
@@ -2424,7 +2429,10 @@ impl Game {
         {
             return true;
         }
-        if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
+        if self
+            .level
+            .object_kind_at(&self.objects, SCR_SCARE_MONSTER, x, y)
+        {
             return true;
         }
         // An engraved Elbereth, where the hero is or guarding objects; not

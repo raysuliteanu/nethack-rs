@@ -11,6 +11,7 @@
 //!
 //! C: wizard.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -209,14 +210,6 @@ impl Game {
         }
     }
 
-    /// C: wizard.c:on_ground()
-    fn prize_on_floor(&self, prize: Prize) -> Option<ObjectId> {
-        self.objects
-            .object_chain(self.level.floor_objects)
-            .into_iter()
-            .find(|&o| self.objects.is_prize(o, prize))
-    }
-
     /// How `monster` can get `prize`, if it wants it and someone else has it;
     /// its goal is then where that is.
     /// C: wizard.c:target_on()
@@ -236,7 +229,7 @@ impl Game {
         {
             if self.hero.hero_has_prize(prize) {
                 found = Some((self.hero.position, Strategy::Hero(prize)));
-            } else if let Some(object) = self.prize_on_floor(prize) {
+            } else if let Some(object) = self.level.prize_on_floor(&self.objects, prize) {
                 let o = self.objects.get(object);
                 found = Some((o.position, Strategy::Floor(prize)));
             } else if let Some(other) = self
@@ -433,7 +426,7 @@ impl Game {
         }
         // Teleport to it and pick it up.
         self.relocate_monster_to(monster, at);
-        if let Some(object) = self.prize_on_floor(prize) {
+        if let Some(object) = self.level.prize_on_floor(&self.objects, prize) {
             let m = self.monsters.get(monster);
             if self
                 .display
@@ -656,6 +649,16 @@ impl Game {
             }
         }
         self.wake_monsters_near(x, y, 5 * 5);
+    }
+}
+
+impl Level {
+    /// C: wizard.c:on_ground()
+    fn prize_on_floor(&self, objects: &ObjectStore, prize: Prize) -> Option<ObjectId> {
+        objects
+            .object_chain(self.floor_objects)
+            .into_iter()
+            .find(|&o| objects.is_prize(o, prize))
     }
 }
 

@@ -1455,7 +1455,9 @@ impl Game {
             return false;
         }
         // On map, presence of any trappable container will do.
-        if self.object_kind_at(CHEST, x, y) || self.object_kind_at(LARGE_BOX, x, y) {
+        if self.level.object_kind_at(&self.objects, CHEST, x, y)
+            || self.level.object_kind_at(&self.objects, LARGE_BOX, x, y)
+        {
             return true;
         }
         // In inventory, we need to find one which is actually trapped.

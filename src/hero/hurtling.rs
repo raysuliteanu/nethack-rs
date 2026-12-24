@@ -100,7 +100,7 @@ impl Game {
             } else if terrain == Terrain::IronBars {
                 why = Some("crashing into iron bars");
                 self.you("crash into some iron bars.  Ouch!");
-            } else if self.object_kind_at(BOULDER, x, y) {
+            } else if self.level.object_kind_at(&self.objects, BOULDER, x, y) {
                 why = Some("bumping into a boulder");
                 self.you("bump into a boulder.  Ouch!");
             } else if !may_pass {

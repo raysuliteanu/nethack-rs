@@ -1027,7 +1027,7 @@ impl Game {
                 .trap_at(Coord { x, y })
                 .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit {
-            if self.object_kind_at(BOULDER, x, y) {
+            if self.level.object_kind_at(&self.objects, BOULDER, x, y) {
                 // Prevent corpses/treasure being created "on top" of the
                 // boulder that is about to fall in.
                 no_corpse = true;

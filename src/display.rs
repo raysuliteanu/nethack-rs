@@ -42,6 +42,7 @@ use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::object::OBJ_FLOOR;
+use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -591,21 +592,6 @@ impl Game {
         monster_glyph(species, self.hero_own_form_is_female())
     }
 
-    /// Whether floor object `object` is on top of a pile.
-    /// C macro: display.h:obj_is_piletop()
-    fn object_is_pile_top(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        if o.location != OBJ_FLOOR {
-            return false;
-        }
-        let top = self.level.objects_at[o.position.x as usize * ROWNO + o.position.y as usize]
-            .expect("a floor object is on the floor");
-        match self.objects.get(top).next_here {
-            Some(next) => o.kind != BOULDER || self.objects.get(next).kind == BOULDER,
-            None => false,
-        }
-    }
-
     /// Records the terrain the hero last saw at `at`.
     /// C: dungeon.c:update_lastseentyp()
     pub(crate) fn update_last_seen_terrain(&mut self, at: Coord) {
@@ -858,6 +844,23 @@ impl Game {
             && !m.peaceful
             && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
+    }
+}
+
+impl ObjectStore {
+    /// Whether floor object `object` is on top of a pile.
+    /// C macro: display.h:obj_is_piletop()
+    fn object_is_pile_top(&self, level: &Level, object: ObjectId) -> bool {
+        let o = self.get(object);
+        if o.location != OBJ_FLOOR {
+            return false;
+        }
+        let top = level.objects_at[o.position.x as usize * ROWNO + o.position.y as usize]
+            .expect("a floor object is on the floor");
+        match self.get(top).next_here {
+            Some(next) => o.kind != BOULDER || self.get(next).kind == BOULDER,
+            None => false,
+        }
     }
 }
 
@@ -1141,7 +1144,7 @@ impl Game {
     /// object, or for a statue a random monster.
     /// C macro: display.h:obj_to_glyph()
     pub(crate) fn object_to_glyph(&mut self, object: ObjectId) -> i32 {
-        let on_pile = self.object_is_pile_top(object);
+        let on_pile = self.objects.object_is_pile_top(&self.level, object);
         let o = self.objects.get(object);
         let (object_type, class, corpse_species, special, description_known) = (
             o.kind,

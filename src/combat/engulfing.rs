@@ -309,7 +309,11 @@ impl Game {
             .level
             .trap_at(hero)
             .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
-        if in_pit && self.object_kind_at(BOULDER, hero.x, hero.y) {
+        if in_pit
+            && self
+                .level
+                .object_kind_at(&self.objects, BOULDER, hero.x, hero.y)
+        {
             return false;
         }
         if self.grab_fails(creature, Creature::Hero, attack) {

@@ -1628,7 +1628,7 @@ impl Game {
             if self.level.blocks_missiles(x, y) {
                 return None;
             }
-            boulder_spots += i32::from(self.object_kind_at(BOULDER, x, y));
+            boulder_spots += i32::from(self.level.object_kind_at(&self.objects, BOULDER, x, y));
             if (x, y) == (target_x, target_y) {
                 break;
             }

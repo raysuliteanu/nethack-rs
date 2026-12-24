@@ -25,11 +25,13 @@ use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
+use crate::dungeon::level::Level;
 use crate::game::HeroExtras;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::level_generation::special_rooms::get_shop_item;
 use crate::monster::MonsterStore;
+use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
@@ -429,8 +431,8 @@ impl Game {
         } else if monster_type.hides_under() {
             let index = crate::dungeon::level::cell_index(x, y);
             if let Some(top) = self.level.objects_at[index]
-                && self.can_hide_under_object(top)
-                && (m.tameness == 0 || !self.cursed_object_at(x, y))
+                && self.objects.can_hide_under_object(&self.level, top)
+                && (m.tameness == 0 || !self.level.cursed_object_at(&self.objects, x, y))
                 && !(self.is_pool(x, y) || self.level.is_lava(x, y))
             {
                 if seen {
@@ -465,52 +467,6 @@ impl Game {
             self.update_location(x, y);
         }
         undetected
-    }
-
-    /// C: monmove.c:can_hide_under_obj()
-    pub(crate) fn can_hide_under_object(&self, object: crate::game::ObjectId) -> bool {
-        let o = self.objects.get(object);
-        if o.location != crate::object::OBJ_FLOOR {
-            return false;
-        }
-        // Can't hide in, on or under traps (except pits) even when there is an
-        // object here.
-        if self
-            .level
-            .trap_at(o.position)
-            .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
-        {
-            return false;
-        }
-        if o.class == COIN_CLASS {
-            let mut coin_count = 0;
-            let mut current = Some(object);
-            loop {
-                let Some(c) = current else { return false };
-                let o = self.objects.get(c);
-                if o.class != COIN_CLASS {
-                    break;
-                }
-                coin_count += o.quantity;
-                if coin_count >= 10 {
-                    break;
-                }
-                current = o.next_here;
-                if current.is_none() {
-                    return false;
-                }
-            }
-        }
-        true
-    }
-
-    /// C: dogmove.c:cursed_object_at()
-    pub(in crate::monster) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
-        let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
-        self.objects
-            .next_here_chain(head)
-            .into_iter()
-            .any(|o| self.objects.get(o).cursed)
     }
 
     /// A random good position on the map for a new monster (of `monster`'s type,
@@ -1152,6 +1108,64 @@ impl Game {
                 break;
             }
         }
+    }
+}
+
+impl ObjectStore {
+    /// C: monmove.c:can_hide_under_obj()
+    pub(crate) fn can_hide_under_object(
+        &self,
+        level: &Level,
+        object: crate::game::ObjectId,
+    ) -> bool {
+        let o = self.get(object);
+        if o.location != crate::object::OBJ_FLOOR {
+            return false;
+        }
+        // Can't hide in, on or under traps (except pits) even when there is an
+        // object here.
+        if level
+            .trap_at(o.position)
+            .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(level.traps[t].kind)))
+        {
+            return false;
+        }
+        if o.class == COIN_CLASS {
+            let mut coin_count = 0;
+            let mut current = Some(object);
+            loop {
+                let Some(c) = current else { return false };
+                let o = self.get(c);
+                if o.class != COIN_CLASS {
+                    break;
+                }
+                coin_count += o.quantity;
+                if coin_count >= 10 {
+                    break;
+                }
+                current = o.next_here;
+                if current.is_none() {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+}
+
+impl Level {
+    /// C: dogmove.c:cursed_object_at()
+    pub(in crate::monster) fn cursed_object_at(
+        &self,
+        objects: &ObjectStore,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        let head = self.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
+        objects
+            .next_here_chain(head)
+            .into_iter()
+            .any(|o| objects.get(o).cursed)
     }
 }
 

@@ -332,7 +332,10 @@ impl Game {
         for _ in 0..self.rng.below(15 * map_fraction / 100) {
             let spot = self.random_maze_spot(DRY);
             let mut tried_trap = self.random_trap_type();
-            if self.object_kind_at(BOULDER, spot.x, spot.y) {
+            if self
+                .level
+                .object_kind_at(&self.objects, BOULDER, spot.x, spot.y)
+            {
                 while crate::dungeon::trap::is_pit(tried_trap)
                     || crate::dungeon::trap::is_hole(tried_trap)
                 {
@@ -430,7 +433,10 @@ impl Game {
                     .set_seen_angles(here, crate::display::vision::SVALL);
                 self.level.set_was_lit(here, true);
                 self.map_background(x, y, true);
-                if let Some(boulder) = self.first_object_of_kind_at(BOULDER, x, y) {
+                if let Some(boulder) =
+                    self.level
+                        .first_object_of_kind_at(&self.objects, BOULDER, x, y)
+                {
                     self.map_object(boulder, true);
                 }
             }

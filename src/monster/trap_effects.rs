@@ -145,7 +145,7 @@ impl Game {
         }
         let easily = self.escapes_pits_easily(monster);
         if self.rng.below(40) == 0 || (is_pit(kind) && easily) {
-            if self.object_kind_at(BOULDER, x, y) && is_pit(kind) {
+            if self.level.object_kind_at(&self.objects, BOULDER, x, y) && is_pit(kind) {
                 if self.rng.below(2) == 0 {
                     self.monsters.get_mut(monster).trapped = false;
                     if self.can_see_monster(monster) {

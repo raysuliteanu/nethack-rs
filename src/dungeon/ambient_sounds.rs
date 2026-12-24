@@ -292,7 +292,7 @@ impl Game {
                         let mut gold_in_vault = false;
                         for room_x in low_x..=high_x {
                             for room_y in low_y..=high_y {
-                                if self.gold_at(room_x, room_y).is_some() {
+                                if self.level.gold_at(&self.objects, room_x, room_y).is_some() {
                                     gold_in_vault = true;
                                 }
                             }

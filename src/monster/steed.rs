@@ -644,7 +644,8 @@ impl Game {
                         let trap = &self.level.traps[t];
                         trap.seen && i32::from(trap.kind) != VIBRATING_SQUARE
                     });
-                let boulder = pass <= 1 && self.object_kind_at(BOULDER, x, y) && !giant;
+                let boulder =
+                    pass <= 1 && self.level.object_kind_at(&self.objects, BOULDER, x, y) && !giant;
                 if !known_trap && !boulder {
                     found = Some(Coord { x, y });
                     nearest = Some(distance);
@@ -839,7 +840,10 @@ impl Game {
                 // pickup while that happens.
                 self.context.loop_state.dismounting = true;
                 self.teleport_hero_to(spot, MOVE_ALLOW_DRAG);
-                if self.object_kind_at(BOULDER, spot.x, spot.y) {
+                if self
+                    .level
+                    .object_kind_at(&self.objects, BOULDER, spot.x, spot.y)
+                {
                     self.sokoban_guilt();
                 }
                 self.context.loop_state.dismounting = false;

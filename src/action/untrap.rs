@@ -227,7 +227,11 @@ impl Game {
             return Attempt::Impossible;
         }
         // We might be forced to move onto the trap's location.
-        if self.object_kind_at(BOULDER, at.x, at.y) && !self.hero.hero_passes_walls() && !under_hero
+        if self
+            .level
+            .object_kind_at(&self.objects, BOULDER, at.x, at.y)
+            && !self.hero.hero_passes_walls()
+            && !under_hero
         {
             self.there("is a boulder in your way.");
             return Attempt::Impossible;

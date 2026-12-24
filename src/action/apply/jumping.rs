@@ -334,7 +334,7 @@ impl Game {
                 && !(terrain == Terrain::Door
                     && (self.level.closed_door(x, y)
                         || (trajectory != ANY && door_blocks(Coord { x, y }))))
-                && !(self.object_kind_at(BOULDER, x, y)
+                && !(self.level.object_kind_at(&self.objects, BOULDER, x, y)
                     && !self.catalog.monster_types[self.hero.current_species.index()]
                         .throws_rocks())
         };

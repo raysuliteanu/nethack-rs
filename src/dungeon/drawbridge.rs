@@ -644,7 +644,7 @@ impl Game {
                 Terrain::Moat
             };
             cell.door_flags = 0;
-            if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+            if let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
                 self.extract_object(boulder);
                 self.floor_effects_with(boulder, x, y, "fall");
             }

@@ -829,7 +829,7 @@ impl Game {
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         // Upstream bug UB-036 (docs/upstream-bugs.md): bug-compatible with C,
         // which looks where the hero is going, not where the pet is.
-        let with_boulder = self.object_kind_at(BOULDER, x, y);
+        let with_boulder = self.level.object_kind_at(&self.objects, BOULDER, x, y);
         // Seemimic/newsym should be done before moving hero, otherwise the
         // display code will draw the hero here before we possibly cancel the
         // swap below.
@@ -853,7 +853,7 @@ impl Game {
         let in_pit = trap.is_some_and(|trap| {
             crate::dungeon::trap::is_pit(i32::from(self.level.traps[trap].kind))
         });
-        if in_pit && self.object_kind_at(BOULDER, x, y) {
+        if in_pit && self.level.object_kind_at(&self.objects, BOULDER, x, y) {
             // Can't swap places with pet pinned in a pit by a boulder.
             return false;
         }

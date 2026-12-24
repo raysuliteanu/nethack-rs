@@ -12,8 +12,10 @@
 //! C: zap.c
 //! C: trap.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
+use crate::object::ObjectStore;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -31,21 +33,6 @@ pub(crate) enum OnIce {
 }
 
 impl Game {
-    /// Whether `object`, or what holds it, is on or under ice.
-    /// C: mkobj.c:item_on_ice()
-    pub(crate) fn object_on_ice(&self, object: ObjectId) -> OnIce {
-        let mut outer = object;
-        while self.objects.get(outer).location == OBJ_CONTAINED {
-            outer = self.objects.get(outer).container.expect("contained");
-        }
-        let o = self.objects.get(outer);
-        match o.location {
-            OBJ_FLOOR if self.level.is_ice(o.position.x, o.position.y) => OnIce::OnTop,
-            OBJ_BURIED if self.level.is_ice(o.position.x, o.position.y) => OnIce::Under,
-            _ => OnIce::No,
-        }
-    }
-
     /// Ice at `at` has had its time.
     /// C: zap.c:melt_ice_away()
     pub(crate) fn ice_melts_away(&mut self, at: Coord) {
@@ -92,7 +79,7 @@ impl Game {
         if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
             self.message_no_repeat(message.unwrap_or("The ice crackles and melts."));
         }
-        if let Some(first) = self.object_kind_id_at(BOULDER, x, y) {
+        if let Some(first) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             if self.display.vision.can_see_location(x, y) {
                 let name = self.object_name(first);
                 let name = crate::object::names::grammar::capitalized(
@@ -108,7 +95,8 @@ impl Game {
                 }
                 // Try again if there's another boulder and pool didn't fill.
                 next = self
-                    .object_kind_id_at(BOULDER, x, y)
+                    .level
+                    .object_kind_id_at(&self.objects, BOULDER, x, y)
                     .filter(|_| self.is_pool(x, y));
             }
             self.update_location(x, y);
@@ -179,5 +167,22 @@ impl Game {
             self.monsters.get_mut(monster).trapped = false;
         }
         self.delete_trap(trap);
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object`, or what holds it, is on or under ice.
+    /// C: mkobj.c:item_on_ice()
+    pub(crate) fn object_on_ice(&self, level: &Level, object: ObjectId) -> OnIce {
+        let mut outer = object;
+        while self.get(outer).location == OBJ_CONTAINED {
+            outer = self.get(outer).container.expect("contained");
+        }
+        let o = self.get(outer);
+        match o.location {
+            OBJ_FLOOR if level.is_ice(o.position.x, o.position.y) => OnIce::OnTop,
+            OBJ_BURIED if level.is_ice(o.position.x, o.position.y) => OnIce::Under,
+            _ => OnIce::No,
+        }
     }
 }

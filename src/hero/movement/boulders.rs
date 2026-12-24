@@ -12,8 +12,10 @@
 //! C: trap.c
 
 use super::BoulderInTrap;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::NO_MM_FLAGS;
@@ -39,25 +41,11 @@ impl Game {
         result
     }
 
-    /// The first boulder at (`boulder_x`, `boulder_y`).
-    pub(crate) fn boulder_at(
-        &self,
-        boulder_x: i16,
-        boulder_y: i16,
-    ) -> Option<crate::game::ObjectId> {
-        let head = self.level.objects_at
-            [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize];
-        self.objects
-            .next_here_chain(head)
-            .into_iter()
-            .find(|&o| self.objects.get(o).kind == nethack_data::tables::ids::BOULDER)
-    }
-
     /// C: hack.c:moverock_core()
     fn move_boulder_core(&mut self, boulder_x: i16, boulder_y: i16) -> i32 {
         use nethack_data::tables::ids::BOULDER;
         let mut first_boulder = true;
-        while let Some(object) = self.boulder_at(boulder_x, boulder_y) {
+        while let Some(object) = self.level.boulder_at(&self.objects, boulder_x, boulder_y) {
             if self.hero.blind()
                 && crate::command::look::glyph_object(self.glyph_at(boulder_x, boulder_y))
                     != BOULDER
@@ -135,7 +123,9 @@ impl Game {
                 && (self.level.terrain_at(beyond_x, beyond_y) != Terrain::Door
                     || !(dx != 0 && dy != 0)
                     || self.doorless_door(beyond_x, beyond_y))
-                && !self.object_kind_at(BOULDER, beyond_x, beyond_y)
+                && !self
+                    .level
+                    .object_kind_at(&self.objects, BOULDER, beyond_x, beyond_y)
             {
                 let beyond_trap = self.level.trap_at(nethack_data::support::coord::Coord {
                     x: beyond_x,
@@ -177,7 +167,12 @@ impl Game {
                         BoulderInTrap::Unaffected => {}
                         BoulderInTrap::Pushed => continue,
                         BoulderInTrap::Stopped => {
-                            let more = self.object_kind_at(BOULDER, boulder_x, boulder_y);
+                            let more = self.level.object_kind_at(
+                                &self.objects,
+                                BOULDER,
+                                boulder_x,
+                                boulder_y,
+                            );
                             return if more { -1 } else { 0 };
                         }
                     }
@@ -651,5 +646,22 @@ impl Game {
         self.update_location(x, y);
         self.place_object(object, old_x, old_y);
         self.update_location(old_x, old_y);
+    }
+}
+
+impl Level {
+    /// The first boulder at (`boulder_x`, `boulder_y`).
+    pub(crate) fn boulder_at(
+        &self,
+        objects: &ObjectStore,
+        boulder_x: i16,
+        boulder_y: i16,
+    ) -> Option<crate::game::ObjectId> {
+        let head =
+            self.objects_at[boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize];
+        objects
+            .next_here_chain(head)
+            .into_iter()
+            .find(|&o| objects.get(o).kind == nethack_data::tables::ids::BOULDER)
     }
 }

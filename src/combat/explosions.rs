@@ -936,7 +936,7 @@ impl Game {
                 }
                 self.fracture_rock(object);
                 self.place_object(object, x, y);
-                if let Some(other) = self.object_kind_id_at(BOULDER, x, y) {
+                if let Some(other) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
                     // Another boulder here, restack it to the top.
                     self.extract_object(other);
                     self.place_object(other, x, y);

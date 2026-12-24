@@ -504,7 +504,7 @@ impl Game {
     pub(super) fn monster_picks_up_gold(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
-        let Some(gold) = self.gold_at(x, y) else {
+        let Some(gold) = self.level.gold_at(&self.objects, x, y) else {
             return;
         };
         let is_gold = self.objects.material(&self.catalog, gold) == GOLD;

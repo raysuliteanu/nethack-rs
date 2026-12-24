@@ -1323,7 +1323,11 @@ impl Game {
             // Marked as trapped so they can pick things up.
             self.you(&format!("ascend from the {pit}."));
             self.free_hero_from_trap(false);
-        } else if self.rng.below(2) == 0 && self.object_kind_at(BOULDER, hero.x, hero.y) {
+        } else if self.rng.below(2) == 0
+            && self
+                .level
+                .object_kind_at(&self.objects, BOULDER, hero.x, hero.y)
+        {
             let leg = self.body_part(LEG);
             self.your(&format!("{leg} gets stuck in a crevice."));
             let messages = self.interface.windows.message;
@@ -1571,7 +1575,9 @@ impl Game {
             self.context.loop_state.mine_exploding = true;
             self.trap_affects_steed(trap, None);
             self.context.loop_state.mine_exploding = false;
-            let saddle = self.object_kind_id_at(SADDLE, hero.x, hero.y);
+            let saddle = self
+                .level
+                .object_kind_id_at(&self.objects, SADDLE, hero.x, hero.y);
             lost_steed = steed.zip(saddle);
             for side in [LEFT_SIDE, RIGHT_SIDE] {
                 let turns = self.rng.range(35, 41);

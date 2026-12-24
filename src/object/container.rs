@@ -121,16 +121,6 @@ impl Game {
         );
     }
 
-    /// The containers at (`x`, `y`), top first.
-    /// C: pickup.c:container_at()
-    pub(crate) fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
-        self.objects
-            .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
-            .into_iter()
-            .filter(|&o| Self::is_container(self.objects.get(o).kind))
-            .collect()
-    }
-
     /// Whether a hand is free to use.
     /// C: engrave.c:freehand()
     pub(crate) fn freehand(&mut self) -> bool {
@@ -319,7 +309,10 @@ impl Game {
             return ECMD_OK;
         };
         let underfoot = self.hero.hero_at(at.x, at.y);
-        let has_container = !self.containers_at(at.x, at.y).is_empty();
+        let has_container = !self
+            .level
+            .containers_at(&self.objects, at.x, at.y)
+            .is_empty();
         if underfoot && has_container {
             return self.loot_containers_here();
         }
@@ -451,7 +444,7 @@ impl Game {
     /// C: pickup.c:doloot_core()
     fn loot_containers_here(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let conts = self.containers_at(x, y);
+        let conts = self.level.containers_at(&self.objects, x, y);
         let mut time_passed = 0;
         if conts.is_empty() {
             let cell = self.level.cell(self.hero.position).expect("on the map");
@@ -1673,7 +1666,7 @@ impl Game {
     /// C: pickup.c:dotip()
     pub(crate) fn tip_command(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let boxes = self.containers_at(x, y);
+        let boxes = self.level.containers_at(&self.objects, x, y);
         let one_by_one = self.flags.menu_style == MENU_TRADITIONAL;
         if !boxes.is_empty()
             && (!self.options.instance_flags.menu_requested || (one_by_one && boxes.len() > 1))
@@ -2188,6 +2181,18 @@ impl Game {
         }
         self.end_burn(object, true);
         true
+    }
+}
+
+impl Level {
+    /// The containers at (`x`, `y`), top first.
+    /// C: pickup.c:container_at()
+    pub(crate) fn containers_at(&self, objects: &ObjectStore, x: i16, y: i16) -> Vec<ObjectId> {
+        objects
+            .next_here_chain(self.objects_at[crate::dungeon::level::cell_index(x, y)])
+            .into_iter()
+            .filter(|&o| Game::is_container(objects.get(o).kind))
+            .collect()
     }
 }
 

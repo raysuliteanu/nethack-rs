@@ -198,7 +198,10 @@ impl Game {
     /// whips the `target` there.
     /// C: apply.c:use_whip()
     fn whip_out_of_pit(&mut self, target: Option<MonsterId>, at: Coord, proficient: i32) -> i32 {
-        let mut anchor = if self.object_kind_at(BOULDER, at.x, at.y) {
+        let mut anchor = if self
+            .level
+            .object_kind_at(&self.objects, BOULDER, at.x, at.y)
+        {
             Some("a boulder".to_owned())
         } else if self.level.terrain_at(at.x, at.y).is_furniture() {
             Some("something".to_owned())
@@ -705,7 +708,7 @@ impl Game {
                 }
             }
             self.missile_meets_monster(monster, object);
-        } else if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
+        } else if glyph_is_statue(glyph) && self.level.object_kind_at(&self.objects, STATUE, x, y) {
             let trap = self
                 .level
                 .trap_at(spot)
@@ -717,7 +720,9 @@ impl Game {
         } else {
             self.unmap_invisible(x, y);
             let terrain = self.level.terrain_at(x, y);
-            if glyph_object(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
+            if glyph_object(glyph) == BOULDER
+                && self.level.object_kind_at(&self.objects, BOULDER, x, y)
+            {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
                 self.wake_monsters_near(x, y, 25);
             } else if !self.level.accessible(x, y) || terrain.is_furniture() {

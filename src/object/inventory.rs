@@ -20,6 +20,7 @@
 //! C: hack.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
+use crate::dungeon::level::Level;
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
@@ -3010,12 +3011,6 @@ impl Game {
         self.delete_object(object, None);
     }
 
-    /// Whether an object of type `object_type` lies at (`x`, `y`).
-    /// C: invent.c:sobj_at()
-    pub(crate) fn object_kind_at(&self, object_type: ObjectTypeId, x: i16, y: i16) -> bool {
-        self.first_object_of_kind_at(object_type, x, y).is_some()
-    }
-
     /// Adds free object `object` to the inventory, merging it into a stack if
     /// it can; returns what it became.
     /// C: invent.c:addinv()
@@ -3124,21 +3119,6 @@ impl Game {
         }
     }
 
-    /// The topmost object of type `object_type` at (`x`, `y`).
-    /// C: invent.c:sobj_at()
-    pub(crate) fn first_object_of_kind_at(
-        &self,
-        object_type: ObjectTypeId,
-        x: i16,
-        y: i16,
-    ) -> Option<ObjectId> {
-        let head = self.level.objects_at[x as usize * ROWNO + y as usize];
-        self.objects
-            .next_here_chain(head)
-            .into_iter()
-            .find(|&o| self.objects.get(o).kind == object_type)
-    }
-
     /// C: invent.c:carry_obj_effects()
     pub(crate) fn carry_object_effects(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
@@ -3172,6 +3152,37 @@ impl Game {
         if let Some(species) = egg {
             self.learn_egg_type(species);
         }
+    }
+}
+
+impl Level {
+    /// Whether an object of type `object_type` lies at (`x`, `y`).
+    /// C: invent.c:sobj_at()
+    pub(crate) fn object_kind_at(
+        &self,
+        objects: &ObjectStore,
+        object_type: ObjectTypeId,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        self.first_object_of_kind_at(objects, object_type, x, y)
+            .is_some()
+    }
+
+    /// The topmost object of type `object_type` at (`x`, `y`).
+    /// C: invent.c:sobj_at()
+    pub(crate) fn first_object_of_kind_at(
+        &self,
+        objects: &ObjectStore,
+        object_type: ObjectTypeId,
+        x: i16,
+        y: i16,
+    ) -> Option<ObjectId> {
+        let head = self.objects_at[x as usize * ROWNO + y as usize];
+        objects
+            .next_here_chain(head)
+            .into_iter()
+            .find(|&o| objects.get(o).kind == object_type)
     }
 }
 

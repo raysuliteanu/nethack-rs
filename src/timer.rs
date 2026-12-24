@@ -880,7 +880,7 @@ impl Game {
             } else if description_known || !self.hero.blind() {
                 self.full_object_name(object)
             } else {
-                match self.object_kind_id_at(ROCK, x, y) {
+                match self.level.object_kind_id_at(&self.objects, ROCK, x, y) {
                     None => "something",
                     Some(r) if self.objects.get(r).quantity == 1 => "a rock",
                     Some(_) => "some rocks",
@@ -1222,7 +1222,7 @@ impl Game {
     fn shrink_glob(&mut self, object: ObjectId, expired: i64) {
         use crate::dungeon::ice::OnIce;
         use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT};
-        let on_ice = self.object_on_ice(object);
+        let on_ice = self.objects.object_on_ice(&self.level, object);
         let container = self
             .objects
             .get(object)

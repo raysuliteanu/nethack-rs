@@ -586,7 +586,7 @@ impl Game {
                     continue;
                 }
                 // Avoid cursed items unless starving.
-                if self.cursed_object_at(x, y)
+                if self.level.cursed_object_at(&self.objects, x, y)
                     && !(memory.max_hit_points_penalty != 0 && kind < MANFOOD)
                 {
                     continue;
@@ -1123,7 +1123,7 @@ impl Game {
             .filter(|p| {
                 !(self.level.monster_at_position(p.at.x, p.at.y).is_some()
                     && !p.info.intersects(ALLOW_M | ALLOW_MDISP))
-                    && !self.cursed_object_at(p.at.x, p.at.y)
+                    && !self.level.cursed_object_at(&self.objects, p.at.x, p.at.y)
             })
             .count() as i32;
         let better_with_displacing = self.should_displace(
@@ -1456,7 +1456,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         (!self.is_pool(x, y) || t.is_swimmer())
             && (!self.level.is_lava(x, y) || t.likes_lava())
-            && (!self.object_kind_at(BOULDER, x, y) || t.throws_rocks())
+            && (!self.level.object_kind_at(&self.objects, BOULDER, x, y) || t.throws_rocks())
     }
 
     /// Whether monster `monster` can get from (`x`, `y`) to (`goal_x`,

@@ -1425,7 +1425,7 @@ impl Game {
                 "cannot place a figurine in solid rock!"
             });
         }
-        if self.object_kind_at(BOULDER, x, y)
+        if self.level.object_kind_at(&self.objects, BOULDER, x, y)
             && !monster_type.passes_walls()
             && !monster_type.throws_rocks()
         {

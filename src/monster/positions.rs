@@ -467,13 +467,21 @@ impl Game {
                 info |= ALLOW_SANCT;
             }
         }
-        if objects_here && self.object_kind_at(CLOVE_OF_GARLIC, next_x, next_y) {
+        if objects_here
+            && self
+                .level
+                .object_kind_at(&self.objects, CLOVE_OF_GARLIC, next_x, next_y)
+        {
             if flags.contains(NOGARLIC) {
                 return None;
             }
             info |= NOGARLIC;
         }
-        if objects_here && self.object_kind_at(BOULDER, next_x, next_y) {
+        if objects_here
+            && self
+                .level
+                .object_kind_at(&self.objects, BOULDER, next_x, next_y)
+        {
             if !flags.contains(ALLOW_ROCK) {
                 return None;
             }

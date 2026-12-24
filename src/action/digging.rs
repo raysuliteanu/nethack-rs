@@ -199,9 +199,13 @@ impl Game {
                 None
             };
         }
-        if self.object_kind_at(STATUE, x, y) && self.pick_can_reach(tool, Coord { x, y }) {
+        if self.level.object_kind_at(&self.objects, STATUE, x, y)
+            && self.pick_can_reach(tool, Coord { x, y })
+        {
             Some(DigTarget::Statue)
-        } else if self.object_kind_at(BOULDER, x, y) && self.pick_can_reach(tool, Coord { x, y }) {
+        } else if self.level.object_kind_at(&self.objects, BOULDER, x, y)
+            && self.pick_can_reach(tool, Coord { x, y })
+        {
             Some(DigTarget::Boulder)
         } else if self.level.closed_door(x, y) {
             Some(DigTarget::Door)
@@ -374,7 +378,7 @@ impl Game {
     fn dig_in_vain(&mut self, tool: ObjectId, x: i16, y: i16) {
         let trap = self.level.trap_at(Coord { x, y });
         let terrain = self.level.terrain_at(x, y);
-        let boulder = self.object_kind_at(BOULDER, x, y);
+        let boulder = self.level.object_kind_at(&self.objects, BOULDER, x, y);
         let under_hero = self.level.trap_at(self.hero.position);
         if let Some(web) = trap.filter(|&t| i32::from(self.level.traps[t].kind) == WEB) {
             if !self.level.traps[web].seen {
@@ -400,7 +404,7 @@ impl Game {
             self.you("need an axe to cut down a tree.");
         } else if terrain.is_obstructed() {
             self.you("need a pick to dig rock.");
-        } else if boulder || self.object_kind_at(STATUE, x, y) {
+        } else if boulder || self.level.object_kind_at(&self.objects, STATUE, x, y) {
             let what = if boulder { "boulder" } else { "statue" };
             if self.objects.is_pick(&self.catalog, tool) {
                 self.you_cant(&format!("reach the {what}."));
@@ -536,7 +540,7 @@ impl Game {
                 Some(_) => DigCheck::CannotDig,
                 None => DigCheck::PitOnly,
             }
-        } else if self.object_kind_at(BOULDER, x, y) {
+        } else if self.level.object_kind_at(&self.objects, BOULDER, x, y) {
             DigCheck::Boulder
         } else if digger == Digger::BrokenWand
             && (trap.is_some() || self.is_pool(x, y) || self.level.is_lava(x, y))
@@ -803,7 +807,7 @@ impl Game {
             }
         };
         let text = if target == Some(DigTarget::Statue)
-            && let Some(statue) = self.object_kind_id_at(STATUE, x, y)
+            && let Some(statue) = self.level.object_kind_id_at(&self.objects, STATUE, x, y)
         {
             if self.break_statue(statue) {
                 "The statue shatters.".to_owned()
@@ -813,10 +817,10 @@ impl Game {
                 String::new()
             }
         } else if target == Some(DigTarget::Boulder)
-            && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y)
+            && let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y)
         {
             self.fracture_rock(boulder);
-            if let Some(other) = self.object_kind_id_at(BOULDER, x, y) {
+            if let Some(other) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
                 // Another boulder here, restack it to the top.
                 self.extract_object(other);
                 self.place_object(other, x, y);
@@ -1094,7 +1098,7 @@ impl Game {
     /// C: hack.c:still_chewing()
     pub(crate) fn still_chewing(&mut self, x: i16, y: i16) -> bool {
         let at = Coord { x, y };
-        let boulder = self.boulder_at(x, y);
+        let boulder = self.level.boulder_at(&self.objects, x, y);
         let you = self.creature_type(Creature::Hero);
         if self.context.action.digging.down {
             // Not continuing previous dig (with pick-axe).
@@ -1206,7 +1210,10 @@ impl Game {
             self.you("eat the boulder."); // Yum.
             // The location could still block because of more than one boulder,
             // or a boulder stuck in a wall, stone or door.
-            if rock || self.level.closed_door(x, y) || self.boulder_at(x, y).is_some() {
+            if rock
+                || self.level.closed_door(x, y)
+                || self.level.boulder_at(&self.objects, x, y).is_some()
+            {
                 self.display.block_point(x, y); // That will have unblocked the point.
                 self.context.forget_digging();
                 return true;
@@ -1426,7 +1433,7 @@ impl Game {
             }
             return true;
         }
-        if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+        if let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             if let Some(trap) = trap.filter(|_| kind.is_some_and(is_pit))
                 && self.rng.below(2) != 0
             {
@@ -1638,7 +1645,7 @@ impl Game {
     /// C: apply.c:maybe_dunk_boulders()
     pub(crate) fn boulders_sink_in_liquid(&mut self, x: i16, y: i16) {
         while (self.is_pool(x, y) || self.level.is_lava(x, y))
-            && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y)
+            && let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y)
         {
             self.extract_object(boulder);
             self.boulder_hits_pool(boulder, x, y, false);
@@ -2163,7 +2170,7 @@ impl Game {
             }
         }
         self.update_location(x, y);
-        if !self.object_kind_at(BOULDER, x, y) {
+        if !self.level.object_kind_at(&self.objects, BOULDER, x, y) {
             self.display.unblock_point(x, y);
         }
         false

@@ -1019,7 +1019,11 @@ impl Game {
                 } else {
                     found += i32::from(append_text(&mut out_str, x_str));
                 }
-                if looked && self.object_kind_at(BOULDER, at.x, at.y) {
+                if looked
+                    && self
+                        .level
+                        .object_kind_at(&self.objects, BOULDER, at.x, at.y)
+                {
                     out_str.push_str(" co-located with a boulder");
                 }
                 break;

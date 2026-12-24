@@ -147,7 +147,9 @@ impl Game {
                 continue;
             };
             if from_corpses
-                && let Some(corpse) = self.first_object_of_kind_at(CORPSE, at.x, at.y)
+                && let Some(corpse) =
+                    self.level
+                        .first_object_of_kind_at(&self.objects, CORPSE, at.x, at.y)
                 && self.revive(corpse, false).is_some()
             {
                 continue;
@@ -389,7 +391,10 @@ impl Game {
         }
         // Clear boulders; leave some rocks for non-{moat|trap} locations.
         let mut makes_rocks = !matches!(distance, 1 | 4 | 5);
-        while let Some(boulder) = self.first_object_of_kind_at(BOULDER, x, y) {
+        while let Some(boulder) = self
+            .level
+            .first_object_of_kind_at(&self.objects, BOULDER, x, y)
+        {
             if makes_rocks {
                 self.fracture_rock(boulder);
                 makes_rocks = false; // Don't bother with more rocks.

@@ -638,7 +638,10 @@ impl Game {
         let hero = self.hero.position;
         [PICK_AXE, DWARVISH_MATTOCK].into_iter().any(|tool| {
             self.hero_extras.carrying(&self.objects, tool).is_some()
-                || (self.hero.fast() && self.object_kind_at(tool, hero.x, hero.y))
+                || (self.hero.fast()
+                    && self
+                        .level
+                        .object_kind_at(&self.objects, tool, hero.x, hero.y))
         })
     }
 
@@ -1139,8 +1142,12 @@ impl Game {
             }
             let hero = self.hero.position;
             return self.hero.fast()
-                && (self.object_kind_at(PICK_AXE, hero.x, hero.y)
-                    || self.object_kind_at(DWARVISH_MATTOCK, hero.x, hero.y));
+                && (self
+                    .level
+                    .object_kind_at(&self.objects, PICK_AXE, hero.x, hero.y)
+                    || self
+                        .level
+                        .object_kind_at(&self.objects, DWARVISH_MATTOCK, hero.x, hero.y));
         }
         let (tool, count) = if picks != 0 && mattocks != 0 {
             ("digging tool", 2)

@@ -189,7 +189,9 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     }
     // SPACE_POS(): everything after DOOR.
     if humidity & (DRY | SPACELOC) != 0 && terrain > Terrain::Door {
-        let boulder_char = game.object_kind_at(nethack_data::tables::ids::BOULDER, x, y);
+        let boulder_char =
+            game.level
+                .object_kind_at(&game.objects, nethack_data::tables::ids::BOULDER, x, y);
         if !boulder_char || humidity & SOLID != 0 {
             return true;
         }

@@ -516,12 +516,12 @@ impl Game {
     fn guard_shatters_boulders(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
-        let Some(first) = self.object_kind_id_at(BOULDER, x, y) else {
+        let Some(first) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) else {
             return;
         };
         let name = self.simple_object_names(first);
         let mut count = 0;
-        while let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+        while let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             count += 1;
             self.fracture_rock(boulder);
         }
@@ -760,9 +760,9 @@ impl Game {
                     continue;
                 }
                 let intact = self.level.terrain_at(x, y).is_wall()
-                    && self.gold_at(x, y).is_none()
-                    && !self.object_kind_at(ROCK, x, y)
-                    && !self.object_kind_at(BOULDER, x, y);
+                    && self.level.gold_at(&self.objects, x, y).is_none()
+                    && !self.level.object_kind_at(&self.objects, ROCK, x, y)
+                    && !self.level.object_kind_at(&self.objects, BOULDER, x, y);
                 if intact || self.monsters.in_guard_corridor(guard, Coord { x, y }) {
                     continue;
                 }
@@ -772,13 +772,14 @@ impl Game {
                     self.clear_monster_from_vault_spot(monster);
                 }
                 // Move gold at wall locations into the vault.
-                if let Some(gold) = self.gold_at(x, y) {
+                if let Some(gold) = self.level.gold_at(&self.objects, x, y) {
                     self.move_gold_into_vault(gold, vault);
                     moved_gold = true;
                 }
                 // Destroy rocks and boulders; other objects become embedded.
                 for kind in [ROCK, BOULDER] {
-                    while let Some(rocks) = self.object_kind_id_at(kind, x, y) {
+                    while let Some(rocks) = self.level.object_kind_id_at(&self.objects, kind, x, y)
+                    {
                         self.extract_object(rocks);
                         self.free_object_tree(rocks);
                     }
@@ -866,7 +867,7 @@ impl Game {
         if under_hero {
             // Grab the gold from between the hero's feet. If the guard is two
             // or more steps away, bring him closer first.
-            let Some(gold) = self.gold_at(at.x, at.y) else {
+            let Some(gold) = self.level.gold_at(&self.objects, at.x, at.y) else {
                 return; // Should not happen.
             };
             let distance = self.hero.distance_to_hero(from.x, from.y);
@@ -1059,7 +1060,7 @@ impl Game {
         let gold = info.corridor[info.corridor_start..]
             .iter()
             .map(|spot| spot.position)
-            .find(|at| self.gold_at(at.x, at.y).is_some());
+            .find(|at| self.level.gold_at(&self.objects, at.x, at.y).is_some());
         if let Some(at) = gold.filter(|_| !info.done) {
             self.guard_picks_corridor_gold(guard, at);
             if !self.monsters.get(guard).peaceful {
@@ -1279,7 +1280,7 @@ impl Game {
         self.monsters.guard_info_mut(guard).last_position = from;
         self.level.take_monster_off_map(x, y);
         self.place_monster(guard, to.x, to.y);
-        if self.gold_at(to.x, to.y).is_some() {
+        if self.level.gold_at(&self.objects, to.x, to.y).is_some() {
             // Pick gold that is already here up now, so that the guard doesn't
             // later think that the hero dropped it.
             self.monster_picks_up_gold(guard);

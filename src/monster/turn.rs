@@ -578,8 +578,9 @@ impl Game {
         }
         let t = self.creature_type(creature);
         let objects = self.level.objects_at[x as usize * ROWNO + y as usize];
-        let exposed =
-            t.hides_under() && (trapped || objects.is_none_or(|o| !self.can_hide_under_object(o)));
+        let exposed = t.hides_under()
+            && (trapped
+                || objects.is_none_or(|o| !self.objects.can_hide_under_object(&self.level, o)));
         if exposed || (t.symbol == S_EEL && !self.is_pool(x, y)) {
             match monster {
                 Some(id) => {

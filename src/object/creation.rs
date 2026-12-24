@@ -20,6 +20,7 @@
 //! C: mkobj.c
 //! C: shk.c
 
+use crate::dungeon::level::Level;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
 use crate::object::ObjectStore;
@@ -1574,21 +1575,6 @@ impl Game {
         self.off_level_lists.migrating_objects = Some(object);
     }
 
-    /// Buries free object `object`.
-    /// C: mkobj.c:add_to_buried()
-    pub(crate) fn add_to_buried(&mut self, object: ObjectId) {
-        assert_eq!(
-            self.object(object).location,
-            OBJ_FREE,
-            "add_to_buried: obj not free"
-        );
-        let head = self.level.buried_objects;
-        let o = self.object_mut(object);
-        o.location = OBJ_BURIED;
-        o.next = head;
-        self.level.buried_objects = Some(object);
-    }
-
     /// Whether free object `object` can join stack `otmp`.
     /// C: invent.c:mergable()
     pub(crate) fn mergeable(&self, object: ObjectId, item: ObjectId) -> bool {
@@ -2294,7 +2280,7 @@ impl Game {
     /// level, added to any gold already there.
     /// C: mkobj.c:mkgold()
     pub(crate) fn make_gold(&mut self, amount: i64, x: i16, y: i16) -> ObjectId {
-        let gold = self.gold_at(x, y);
+        let gold = self.level.gold_at(&self.objects, x, y);
         let mut amount = amount;
         if amount <= 0 {
             let depth = self.topology.depth(self.hero.level);
@@ -2317,16 +2303,6 @@ impl Game {
         gold
     }
 
-    /// The gold on the floor at (`x`, `y`), if any.
-    /// C: invent.c:g_at()
-    pub(crate) fn gold_at(&self, x: i16, y: i16) -> Option<ObjectId> {
-        let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
-        self.objects
-            .next_here_chain(self.level.objects_at[index])
-            .into_iter()
-            .find(|&o| self.object(o).class == COIN_CLASS)
-    }
-
     /// Frees free object `object` and everything in it.
     /// C: shk.c:obfree()
     /// C: shk.c:delete_contents()
@@ -2341,6 +2317,35 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl ObjectStore {
+    /// Buries free object `object`.
+    /// C: mkobj.c:add_to_buried()
+    pub(crate) fn add_to_buried(&mut self, level: &mut Level, object: ObjectId) {
+        assert_eq!(
+            self.get(object).location,
+            OBJ_FREE,
+            "add_to_buried: obj not free"
+        );
+        let head = level.buried_objects;
+        let o = self.get_mut(object);
+        o.location = OBJ_BURIED;
+        o.next = head;
+        level.buried_objects = Some(object);
+    }
+}
+
+impl Level {
+    /// The gold on the floor at (`x`, `y`), if any.
+    /// C: invent.c:g_at()
+    pub(crate) fn gold_at(&self, objects: &ObjectStore, x: i16, y: i16) -> Option<ObjectId> {
+        let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
+        objects
+            .next_here_chain(self.objects_at[index])
+            .into_iter()
+            .find(|&o| objects.get(o).class == COIN_CLASS)
     }
 }
 

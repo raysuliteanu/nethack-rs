@@ -64,7 +64,10 @@ impl Game {
             return false;
         }
         // Boulders block most creatures.
-        !(self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y) && !you.throws_rocks())
+        !(self
+            .level
+            .object_kind_at(&self.objects, nethack_data::tables::ids::BOULDER, x, y)
+            && !you.throws_rocks())
     }
 
     /// Whether the hero may step diagonally (or straight) to `at`
@@ -195,8 +198,12 @@ impl Game {
                             continue;
                         }
                         if (!self.hero.hero_passes_walls() && self.level.closed_door(x, y))
-                            || (self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
-                                && !self.could_move_onto_boulder(x, y))
+                            || (self.level.object_kind_at(
+                                &self.objects,
+                                nethack_data::tables::ids::BOULDER,
+                                x,
+                                y,
+                            ) && !self.could_move_onto_boulder(x, y))
                             || self.test_move(x, y, next_x - x, next_y - y, TEST_TRAP)
                         {
                             // Closed doors and boulders usually delay, so

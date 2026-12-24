@@ -43,7 +43,10 @@ impl Game {
         if self.level.terrain_at(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
             return true;
         }
-        if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
+        if self
+            .level
+            .object_kind_at(&self.objects, SCR_SCARE_MONSTER, x, y)
+        {
             return true;
         }
         let hero_level = self.hero.level;
@@ -141,7 +144,9 @@ impl Game {
         {
             return false;
         }
-        if self.object_kind_at(BOULDER, x, y) && !monster_kind.is_some_and(|m| m.throws_rocks()) {
+        if self.level.object_kind_at(&self.objects, BOULDER, x, y)
+            && !monster_kind.is_some_and(|m| m.throws_rocks())
+        {
             return false;
         }
         // Avoiding monsters means one is being created.

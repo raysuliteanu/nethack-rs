@@ -234,7 +234,7 @@ impl Game {
         (dx != 0 && dy != 0 && self.sokoban_rules())
             || !is_on_map(x, y)
             || self.level.terrain_at(x, y).is_obstructed()
-            || self.object_kind_at(BOULDER, x, y)
+            || self.level.object_kind_at(&self.objects, BOULDER, x, y)
     }
 
     /// What keeps the hero from taking off `ring`, if it is of `kind`.

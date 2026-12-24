@@ -1227,7 +1227,7 @@ impl Game {
             self.context.loop_state.allow_other_choice = true;
         }
         if self.hero.current_species != PM_RUST_MONSTER
-            && let Some(gold) = self.gold_at(hero.x, hero.y)
+            && let Some(gold) = self.level.gold_at(&self.objects, hero.x, hero.y)
         {
             let count = self.objects.get(gold).quantity;
             let query = if count == 1 {

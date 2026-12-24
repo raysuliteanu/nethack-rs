@@ -23,9 +23,11 @@ use super::{
     map_symbol_terrain, monster_glyph, object_glyph, pet_glyph, warning_to_glyph,
 };
 use crate::display::random_object_glyph;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -487,7 +489,8 @@ impl Game {
                 || (cell.terrain == Terrain::Door && cell.door_flags & (D_LOCKED | D_CLOSED) != 0)
             {
                 self.map_background(x, y, true);
-            } else if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+            } else if let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y)
+            {
                 self.map_object(boulder, true);
             } else if cell.terrain == Terrain::Door {
                 self.map_background(x, y, true);
@@ -603,24 +606,6 @@ impl Game {
             let tail = self.monsters.is_worm_tail(m, x, y);
             self.display_monster(x, y, m, sight, tail);
         }
-    }
-
-    /// The first object of type `object_type` at (`x`, `y`).
-    pub(crate) fn object_kind_id_at(
-        &self,
-        object_type: ObjectTypeId,
-        x: i16,
-        y: i16,
-    ) -> Option<ObjectId> {
-        let mut o = self.level.visible_object_at(x, y);
-        while let Some(id) = o {
-            let object = self.objects.get(id);
-            if object.kind == object_type {
-                return Some(id);
-            }
-            o = object.next_here;
-        }
-        None
     }
 
     /// Redraws map position (`x`, `y`) from what the hero sees, senses or
@@ -776,6 +761,27 @@ impl Game {
                 None => self.show_glyph(x, y, glyph),
             }
         }
+    }
+}
+
+impl Level {
+    /// The first object of type `object_type` at (`x`, `y`).
+    pub(crate) fn object_kind_id_at(
+        &self,
+        objects: &ObjectStore,
+        object_type: ObjectTypeId,
+        x: i16,
+        y: i16,
+    ) -> Option<ObjectId> {
+        let mut o = self.visible_object_at(x, y);
+        while let Some(id) = o {
+            let object = objects.get(id);
+            if object.kind == object_type {
+                return Some(id);
+            }
+            o = object.next_here;
+        }
+        None
     }
 }
 

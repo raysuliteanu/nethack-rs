@@ -188,7 +188,9 @@ impl Game {
     pub(crate) fn bad_rock(&self, monster_kind: Species, x: i16, y: i16) -> bool {
         let monster_type = &self.catalog.monster_types[monster_kind.index()];
         (self.topology.in_sokoban(self.hero.level)
-            && self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y))
+            && self
+                .level
+                .object_kind_at(&self.objects, nethack_data::tables::ids::BOULDER, x, y))
             || (self.level.terrain_at(x, y).is_obstructed()
                 && (!monster_type.tunnels()
                     || monster_type.needs_pick()
@@ -481,7 +483,9 @@ impl Game {
             return false;
         }
         let sokoban = self.topology.in_sokoban(self.hero.level);
-        if self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
+        if self
+            .level
+            .object_kind_at(&self.objects, nethack_data::tables::ids::BOULDER, x, y)
             && (sokoban || !self.hero.hero_passes_walls())
         {
             if mode != TEST_TRAV
@@ -518,8 +522,12 @@ impl Game {
                 }
                 // Don't pick two boulders in a row, unless there's a way
                 // through.
-                if self.object_kind_at(nethack_data::tables::ids::BOULDER, hero_x, hero_y)
-                    && !self.hero.hero_passes_walls()
+                if self.level.object_kind_at(
+                    &self.objects,
+                    nethack_data::tables::ids::BOULDER,
+                    hero_x,
+                    hero_y,
+                ) && !self.hero.hero_passes_walls()
                     && !self.could_move_onto_boulder(hero_x, hero_y)
                     && !(self.catalog.monster_types[you.index()].tunnels()
                         && !self.catalog.monster_types[you.index()].needs_pick())

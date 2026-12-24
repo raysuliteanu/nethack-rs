@@ -74,7 +74,7 @@ impl Game {
                 && (!self.underwater() || !self.display.vision.could_see(x, y))
         } else if you.hides_under()
             && let Some(top) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
-            && self.can_hide_under_object(top)
+            && self.objects.can_hide_under_object(&self.level, top)
             && !(self.is_pool(x, y) || self.level.is_lava(x, y))
         {
             // Can't hide under cockatrice corpses alone.

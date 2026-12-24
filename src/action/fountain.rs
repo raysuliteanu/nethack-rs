@@ -272,7 +272,7 @@ impl Game {
                 .below(1 + nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }))
                 != 0
             || self.level.terrain_at(x, y) != Terrain::Room
-            || self.object_kind_at(BOULDER, x, y)
+            || self.level.object_kind_at(&self.objects, BOULDER, x, y)
             || self.level.adjacent_to_door(x, y)
         {
             return;
@@ -1104,7 +1104,7 @@ impl Game {
             o.in_use = false;
             o.position.x = hero.x;
             o.position.y = hero.y;
-            self.add_to_buried(ring);
+            self.objects.add_to_buried(&mut self.level, ring);
         } else {
             self.use_up(ring);
         }

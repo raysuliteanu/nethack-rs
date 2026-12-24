@@ -1598,7 +1598,10 @@ impl Game {
             let name = g.distant_name(ball, Game::object_name);
             g.the_upper(&name)
         };
-        if let Some(boulder) = self.first_object_of_kind_at(BOULDER, at.x, at.y) {
+        if let Some(boulder) =
+            self.level
+                .first_object_of_kind_at(&self.objects, BOULDER, at.x, at.y)
+        {
             if seen {
                 let what = name(self);
                 let boulder = an(&self.object_name(boulder));

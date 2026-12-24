@@ -106,7 +106,9 @@ impl Game {
                 }
                 _ => {}
             }
-        } else if self.object_kind_at(BOULDER, hero.x, hero.y)
+        } else if self
+            .level
+            .object_kind_at(&self.objects, BOULDER, hero.x, hero.y)
             && !self.hero.has_property(PASSES_WALLS)
         {
             self.print_message("There's not enough room to kick in here.");
@@ -228,7 +230,7 @@ impl Game {
             && (!self.hero.levitation()
                 || in_air
                 || self.topology.is_water_plane(self.hero.level)
-                || self.object_kind_at(BOULDER, x, y))
+                || self.level.object_kind_at(&self.objects, BOULDER, x, y))
         {
             // Formatted object name matters only if the kick hurts.
             let name = self.killer_object_name(object);

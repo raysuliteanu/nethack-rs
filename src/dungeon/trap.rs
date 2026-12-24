@@ -328,7 +328,8 @@ impl Game {
                         m
                     };
                     if !self.level.occupied(m)
-                        && !(avoid_boulder && self.object_kind_at(BOULDER, m.x, m.y))
+                        && !(avoid_boulder
+                            && self.level.object_kind_at(&self.objects, BOULDER, m.x, m.y))
                     {
                         break m;
                     }
@@ -582,7 +583,7 @@ impl Game {
                 );
             }
         }
-        self.add_to_buried(object);
+        self.objects.add_to_buried(&mut self.level, object);
         false
     }
 
@@ -1175,7 +1176,7 @@ impl Game {
             let kind = i32::from(self.level.traps[t].kind);
             crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
         });
-        if pit && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+        if pit && let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             self.extract_object(boulder);
             self.floor_effects_with(boulder, x, y, "settle");
         }
@@ -1274,14 +1275,19 @@ impl Game {
     /// C: trap.c:launch_drop_spot()
     pub(crate) fn roll_boulder(&mut self, first: Coord, second: Coord, launch: Launch) -> bool {
         // Try the other side too.
-        let (from, mut to, boulder) =
-            if let Some(boulder) = self.object_kind_id_at(BOULDER, first.x, first.y) {
-                (first, second, boulder)
-            } else if let Some(boulder) = self.object_kind_id_at(BOULDER, second.x, second.y) {
-                (second, first, boulder)
-            } else {
-                return false;
-            };
+        let (from, mut to, boulder) = if let Some(boulder) =
+            self.level
+                .object_kind_id_at(&self.objects, BOULDER, first.x, first.y)
+        {
+            (first, second, boulder)
+        } else if let Some(boulder) =
+            self.level
+                .object_kind_id_at(&self.objects, BOULDER, second.x, second.y)
+        {
+            (second, first, boulder)
+        } else {
+            return false;
+        };
         let mut boulder = boulder;
         if self.objects.get(boulder).quantity == 1 {
             self.extract_object(boulder);
@@ -1525,7 +1531,7 @@ impl Game {
         if self.floor_effects_with(boulder, x, y, "fall") {
             return Rolled::Gone;
         }
-        let Some(other) = self.object_kind_id_at(BOULDER, x, y) else {
+        let Some(other) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) else {
             return Rolled::On(boulder);
         };
         let ahead = Coord {
