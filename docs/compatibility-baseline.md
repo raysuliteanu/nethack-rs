@@ -164,6 +164,8 @@ three jobs on macOS runners, as a second check of what the development host
 runs before each push: GitHub's free macOS runners are few, and jobs can
 wait for one, or be cancelled for want of one. That lane has its own workflow
 (`.github/workflows/macos.yml`), so that this does not fail the Linux run.
+Jobs that got no runner are rerun up to three times, half an hour apart, by
+`.github/workflows/macos-retry.yml`; a job that ran and failed is not.
 
 ## Quality tooling and `just verify`
 

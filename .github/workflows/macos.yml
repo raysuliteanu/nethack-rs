@@ -2,8 +2,9 @@
 # runs nightly and by hand (`gh workflow run macos`), not on each push, and in
 # fewer jobs than the Linux lanes in linux.yml: GitHub's free macOS runners
 # are few, and the lane is checked on the development host before each push. A
-# job that gets no runner is cancelled, which fails the run; being apart from
-# linux.yml, it does not make the Linux lanes look broken.
+# job that gets no runner is cancelled, which fails the run; macos-retry.yml
+# then reruns it. Being apart from linux.yml, it does not make the Linux lanes
+# look broken.
 name: macos
 
 on:
