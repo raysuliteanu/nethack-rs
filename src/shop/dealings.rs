@@ -791,8 +791,8 @@ impl Game {
         let several = count > 1
             || first < entry.quantity
             || lines[0].status == ItemStatus::UndisclosedContainer;
-        let cheapest = lines.iter().map(|l| l.cost).min().unwrap_or(0);
-        if money + credit < cheapest {
+        let lowest_cost = lines.iter().map(|l| l.cost).min().unwrap_or(0);
+        if money + credit < lowest_cost {
             let (any, s) = if several { (" any of", "s") } else { ("", "") };
             let which = if count > 1 {
                 "you've picked"
