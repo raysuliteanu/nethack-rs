@@ -18,11 +18,13 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{LEG, STOMACH};
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::monster_type::NATTK;
 use crate::monster::names::{Article, species_name};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
@@ -1163,12 +1165,13 @@ impl Game {
         let damage_type = attack.damage_type;
         let object = if damage_type == AD_DRIN {
             // Intelligence drain attacks the head.
-            self.which_armor(monster, W_ARMH)
+            self.monsters.which_armor(&self.objects, monster, W_ARMH)
         } else {
             // Grabbing attacks the body.
-            self.which_armor(monster, W_ARMC)
-                .or_else(|| self.which_armor(monster, W_ARM))
-                .or_else(|| self.which_armor(monster, W_ARMU))
+            self.monsters
+                .which_armor(&self.objects, monster, W_ARMC)
+                .or_else(|| self.monsters.which_armor(&self.objects, monster, W_ARM))
+                .or_else(|| self.monsters.which_armor(&self.objects, monster, W_ARMU))
         };
         let Some(object) = object else { return false };
         let o = self.objects.get(object);
@@ -1218,7 +1221,7 @@ impl Game {
         if self.monster_slips_free(monster, attack) {
             return;
         }
-        if let Some(helmet) = self.which_armor(monster, W_ARMH)
+        if let Some(helmet) = self.monsters.which_armor(&self.objects, monster, W_ARMH)
             && self.rng.below(8) != 0
         {
             let whose = possessive(&self.monster_name_upper(monster));
@@ -1227,7 +1230,9 @@ impl Game {
             self.print_message(&format!("{whose} {name} blocks your attack to {his} head."));
             return;
         }
-        let had_life_saving = self.monster_wears_life_saving(monster);
+        let had_life_saving = self
+            .monsters
+            .monster_wears_life_saving(&self.objects, monster);
         let extra = self.rng.roll(10);
         if t.noncorporeal() {
             let whose = possessive(&self.monster_name_upper(monster));
@@ -1275,14 +1280,14 @@ impl Game {
             }
         }
         // Skip further attacks if amulet of life-saving got used up.
-        if had_life_saving && self.which_armor(monster, W_AMUL).is_none() {
+        if had_life_saving
+            && self
+                .monsters
+                .which_armor(&self.objects, monster, W_AMUL)
+                .is_none()
+        {
             self.context.fight_state.skip_brain_eating = true;
         }
-    }
-
-    fn monster_wears_life_saving(&self, monster: MonsterId) -> bool {
-        self.which_armor(monster, W_AMUL)
-            .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_LIFE_SAVING)
     }
 
     /// C: uhitm.c:mhitm_ad_wrap()
@@ -1395,12 +1400,13 @@ impl Game {
             != 0
             && self.monsters.get(monster).can_move;
         let suit = if seduces {
-            self.which_armor(monster, W_ARM)
+            self.monsters.which_armor(&self.objects, monster, W_ARM)
         } else {
             None
         };
         if let Some(suit) = suit {
-            self.move_to_end_of_inventory(monster, suit);
+            self.monsters
+                .move_to_end_of_inventory(&mut self.objects, monster, suit);
         }
         let mut gold = self.objects.gold_in(self.monsters.get(monster).inventory);
         if suit.is_some() {
@@ -1483,19 +1489,6 @@ impl Game {
         }
         if let Some(gold) = gold {
             self.monster_pick_up(monster, gold);
-        }
-    }
-
-    /// Moves `object` behind everything else that `monster` carries.
-    fn move_to_end_of_inventory(&mut self, monster: MonsterId, object: ObjectId) {
-        let chain = self
-            .objects
-            .object_chain(self.monsters.get(monster).inventory);
-        let mut order: Vec<_> = chain.into_iter().filter(|&o| o != object).collect();
-        order.push(object);
-        self.monsters.get_mut(monster).inventory = order.first().copied();
-        for (i, &o) in order.iter().enumerate() {
-            self.objects.get_mut(o).next = order.get(i + 1).copied();
         }
     }
 
@@ -1810,6 +1803,29 @@ impl Game {
             self.temporary_glyph_at(DISP_END, 0);
             let hero = self.hero.position;
             self.update_location(hero.x, hero.y);
+        }
+    }
+}
+
+impl MonsterStore {
+    fn monster_wears_life_saving(&self, objects: &ObjectStore, monster: MonsterId) -> bool {
+        self.which_armor(objects, monster, W_AMUL)
+            .is_some_and(|a| objects.get(a).kind == AMULET_OF_LIFE_SAVING)
+    }
+
+    /// Moves `object` behind everything else that `monster` carries.
+    fn move_to_end_of_inventory(
+        &mut self,
+        objects: &mut ObjectStore,
+        monster: MonsterId,
+        object: ObjectId,
+    ) {
+        let chain = objects.object_chain(self.get(monster).inventory);
+        let mut order: Vec<_> = chain.into_iter().filter(|&o| o != object).collect();
+        order.push(object);
+        self.get_mut(monster).inventory = order.first().copied();
+        for (i, &o) in order.iter().enumerate() {
+            objects.get_mut(o).next = order.get(i + 1).copied();
         }
     }
 }

@@ -405,18 +405,6 @@ impl Game {
         }
     }
 
-    /// The best healing potion that monster `monster` carries.
-    /// C: muse.c:m_use_healing()
-    fn find_healing_potion(&self, monster: MonsterId) -> Option<(Defense, Option<ObjectId>)> {
-        [
-            (POT_FULL_HEALING, Defense::FullHealing),
-            (POT_EXTRA_HEALING, Defense::ExtraHealing),
-            (POT_HEALING, Defense::Healing),
-        ]
-        .into_iter()
-        .find_map(|(kind, use_)| self.monster_carries(monster, kind).map(|o| (use_, Some(o))))
-    }
-
     /// Whether monster `monster`, a soldier, sees one near that is asleep.
     /// C: muse.c:m_sees_sleepy_soldier()
     fn sees_sleeping_soldier(&self, monster: MonsterId) -> bool {
@@ -546,7 +534,7 @@ impl Game {
         if !m.can_see
             && has_hands
             && m.species != PM_PESTILENCE
-            && let Some(potion) = self.find_healing_potion(monster)
+            && let Some(potion) = self.monsters.find_healing_potion(&self.objects, monster)
         {
             return Some(potion);
         }
@@ -590,7 +578,7 @@ impl Game {
             }
             if m.peaceful {
                 return if has_hands {
-                    self.find_healing_potion(monster)
+                    self.monsters.find_healing_potion(&self.objects, monster)
                 } else {
                     None
                 };
@@ -602,7 +590,7 @@ impl Game {
             return found;
         }
         if t.is_mercenary()
-            && let Some(bugle) = self.monster_carries(monster, BUGLE)
+            && let Some(bugle) = self.monsters.monster_carries(&self.objects, monster, BUGLE)
             && self.sees_sleeping_soldier(monster)
         {
             found = Some((Defense::Bugle, Some(bugle)));
@@ -659,7 +647,7 @@ impl Game {
                 // noteleport on this level or not. Avoids ineffective
                 // re-use of teleportation. This does mean if the monster
                 // leaves the level, they'll know about teleport traps.
-                let how = if self.monster_has_amulet(monster) {
+                let how = if self.monsters.monster_has_amulet(&self.objects, monster) {
                     Defense::TeleportOther
                 } else {
                     Defense::TeleportSelf
@@ -1043,7 +1031,9 @@ impl Game {
         if cursed || self.monsters.get(monster).confused {
             let here = self.hero.level;
             let depth = self.random_teleport_level();
-            let stays = if self.monster_has_amulet(monster) || self.topology.in_endgame(here) {
+            let stays = if self.monsters.monster_has_amulet(&self.objects, monster)
+                || self.topology.in_endgame(here)
+            {
                 Some("seems very disoriented")
             } else if depth == self.topology.depth(here) {
                 Some("shudders")
@@ -1096,7 +1086,8 @@ impl Game {
                     .get_mut(monster)
                     .monster_learns_traps(TELEP_TRAP);
             }
-        } else if (self.monster_has_amulet(monster) || self.is_wizards_tower_level())
+        } else if (self.monsters.monster_has_amulet(&self.objects, monster)
+            || self.is_wizards_tower_level())
             && self.rng.below(3) == 0
         {
             if seen {
@@ -1177,7 +1168,9 @@ impl Game {
         let first_level = self.hero.level.dungeon == 0 && self.hero.level.level == 1;
         if first_level && matches!(way, Defense::Upstairs | Defense::BranchStairs) {
             // Monster upstairs escapes the dungeon.
-            if self.monster_has_special_item(monster)
+            if self
+                .monsters
+                .monster_has_special_item(&self.objects, monster)
                 || (m.is_wizard && self.context.action.wizard_count < 2)
             {
                 return false;
@@ -1191,7 +1184,7 @@ impl Game {
         }
         if way == Defense::Upstairs
             && self.topology.in_hell(self.hero.level)
-            && self.monster_has_amulet(monster)
+            && self.monsters.monster_has_amulet(&self.objects, monster)
             && self.rng.below(4) == 0
             && i32::from(self.hero.level.level)
                 < i32::from(self.topology.dungeons[self.hero.level.dungeon as usize].level_count)
@@ -1472,7 +1465,7 @@ impl Game {
                     y: from_y,
                 },
             );
-        let helmet = self.which_armor(monster, W_ARMH);
+        let helmet = self.monsters.which_armor(&self.objects, monster, W_ARMH);
         let hero = self.hero.position;
         let adjacent = distance_squared(
             m.position,
@@ -1660,7 +1653,10 @@ impl Game {
             m.position.y,
         );
         let ignore_boulders = self.monster_type_of(monster).throws_rocks()
-            || self.monster_carries(monster, WAN_STRIKING).is_some();
+            || self
+                .monsters
+                .monster_carries(&self.objects, monster, WAN_STRIKING)
+                .is_some();
         self.line_to(
             target_x,
             target_y,
@@ -1849,7 +1845,8 @@ impl Game {
         let ignore_boulders = self.ignores_boulders(monster);
         let diagonals = !cannot_go_diagonally(m.species);
         let iron_shoes = self
-            .which_armor(monster, W_ARMF)
+            .monsters
+            .which_armor(&self.objects, monster, W_ARMF)
             .is_some_and(|b| self.objects.material(&self.catalog, b) == IRON);
         for xx in x - 1..=x + 1 {
             for yy in y - 1..=y + 1 {
@@ -1875,9 +1872,12 @@ impl Game {
     /// whose scales it wears, or any.
     /// C: muse.c:muse_newcham_mon()
     fn form_for_self_polymorph(&mut self, monster: MonsterId) -> Option<Species> {
-        let dragon = self.which_armor(monster, W_ARM).and_then(|armor| {
-            crate::monster::shapechange::dragon_of_armor(self.objects.get(armor).kind)
-        });
+        let dragon = self
+            .monsters
+            .which_armor(&self.objects, monster, W_ARM)
+            .and_then(|armor| {
+                crate::monster::shapechange::dragon_of_armor(self.objects.get(armor).kind)
+            });
         dragon.or_else(|| self.random_species())
     }
 
@@ -2485,7 +2485,8 @@ impl Game {
         monster: MonsterId,
     ) -> Option<(&'static str, Option<ObjectTypeId>)> {
         let worn_kind = |mask| {
-            self.which_armor(monster, mask)
+            self.monsters
+                .which_armor(&self.objects, monster, mask)
                 .map(|a| self.objects.get(a).kind)
         };
         let m = self.monsters.get(monster);
@@ -2881,7 +2882,7 @@ impl Game {
             .below(9 - i32::from(difficulty < 4) + 4 * i32::from(difficulty > 6))
         {
             0 => {
-                let helmet = self.which_armor(monster, W_ARMH);
+                let helmet = self.monsters.which_armor(&self.objects, monster, W_ARMH);
                 if self.objects.hard_helmet(&self.catalog, helmet)
                     || monster_type.amorphous()
                     || monster_type.passes_walls()
@@ -2932,6 +2933,27 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl MonsterStore {
+    /// The best healing potion that monster `monster` carries.
+    /// C: muse.c:m_use_healing()
+    fn find_healing_potion(
+        &self,
+        objects: &ObjectStore,
+        monster: MonsterId,
+    ) -> Option<(Defense, Option<ObjectId>)> {
+        [
+            (POT_FULL_HEALING, Defense::FullHealing),
+            (POT_EXTRA_HEALING, Defense::ExtraHealing),
+            (POT_HEALING, Defense::Healing),
+        ]
+        .into_iter()
+        .find_map(|(kind, use_)| {
+            self.monster_carries(objects, monster, kind)
+                .map(|o| (use_, Some(o)))
+        })
     }
 }
 

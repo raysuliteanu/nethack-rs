@@ -1,14 +1,14 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mondata.c, mon.c, worn.c, mthrowu.c,
-// shk.c, wizard.c and teleport.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from mondata.c, mon.c, worn.c, shk.c,
+// teleport.c, mthrowu.c and wizard.c. The Git history records each change and
+// its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
-// Copyright (c) Pasi Kallinen, 2016.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Pasi Kallinen, 2016.
 // Copyright (c) Robert Patrick Rankin, 2016.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -147,7 +147,7 @@ impl Game {
     /// C: worn.c:which_armor(), for the hero too
     pub(crate) fn creature_armor(&self, creature: Creature, mask: WornSlots) -> Option<ObjectId> {
         match creature {
-            Creature::Monster(id) => self.which_armor(id, mask),
+            Creature::Monster(id) => self.monsters.which_armor(&self.objects, id, mask),
             Creature::Hero => match mask {
                 W_ARM => self.hero_extras.worn.body_armor,
                 W_ARMC => self.hero_extras.worn.cloak,
@@ -199,24 +199,6 @@ impl Game {
     /// C macro: rm.h:Sokoban
     pub(crate) fn sokoban_rules(&self) -> bool {
         self.level.sokoban_rules
-    }
-
-    /// The first object of type `object_type` that monster `monster` carries.
-    /// C: mthrowu.c:m_carrying()
-    pub(crate) fn monster_carries(
-        &self,
-        monster: MonsterId,
-        object_type: ObjectTypeId,
-    ) -> Option<ObjectId> {
-        let mut next = self.monsters.get(monster).inventory;
-        while let Some(id) = next {
-            let o = self.objects.get(id);
-            if o.kind == object_type {
-                return Some(id);
-            }
-            next = o.next;
-        }
-        None
     }
 
     /// Whether the weapon or dragon scales of creature `creature` protect it
@@ -558,7 +540,8 @@ impl Game {
             Creature::Monster(id) => {
                 t.breathless()
                     || self
-                        .which_armor(id, W_AMUL)
+                        .monsters
+                        .which_armor(&self.objects, id, W_AMUL)
                         .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_MAGICAL_BREATHING)
             }
         };
@@ -627,7 +610,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         // The Wizard does not bother to follow once he has the Amulet.
-        if m.is_wizard && self.monster_has_amulet(monster) {
+        if m.is_wizard && self.monsters.monster_has_amulet(&self.objects, monster) {
             return false;
         }
         // C macro: mextra.h:is_fshk()
@@ -643,12 +626,6 @@ impl Game {
             .flags2
             .intersects(M2_STALK)
             && (!m.fleeing || self.hero.special_items.amulet)
-    }
-
-    /// Whether monster `monster` carries the Amulet of Yendor.
-    /// C: wizard.c:mon_has_amulet()
-    pub(crate) fn monster_has_amulet(&self, monster: MonsterId) -> bool {
-        self.monster_carries(monster, AMULET_OF_YENDOR).is_some()
     }
 
     /// Monsters that see the hero learn that the hero resists `resistances`
@@ -772,6 +749,34 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl MonsterStore {
+    /// The first object of type `object_type` that monster `monster` carries.
+    /// C: mthrowu.c:m_carrying()
+    pub(crate) fn monster_carries(
+        &self,
+        objects: &ObjectStore,
+        monster: MonsterId,
+        object_type: ObjectTypeId,
+    ) -> Option<ObjectId> {
+        let mut next = self.get(monster).inventory;
+        while let Some(id) = next {
+            let o = objects.get(id);
+            if o.kind == object_type {
+                return Some(id);
+            }
+            next = o.next;
+        }
+        None
+    }
+
+    /// Whether monster `monster` carries the Amulet of Yendor.
+    /// C: wizard.c:mon_has_amulet()
+    pub(crate) fn monster_has_amulet(&self, objects: &ObjectStore, monster: MonsterId) -> bool {
+        self.monster_carries(objects, monster, AMULET_OF_YENDOR)
+            .is_some()
     }
 }
 

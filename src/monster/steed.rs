@@ -91,7 +91,10 @@ impl Game {
         };
         // Is this a valid monster?
         if self.monsters.get(monster).worn_mask.contains(W_SADDLE)
-            || self.which_armor(monster, W_SADDLE).is_some()
+            || self
+                .monsters
+                .which_armor(&self.objects, monster, W_SADDLE)
+                .is_some()
         {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} doesn't need another one."));
@@ -320,7 +323,7 @@ impl Game {
             return false;
         }
         // Is this a valid monster?
-        let Some(saddle) = self.which_armor(monster, W_SADDLE) else {
+        let Some(saddle) = self.monsters.which_armor(&self.objects, monster, W_SADDLE) else {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} is not saddled."));
             return false;
@@ -672,7 +675,7 @@ impl Game {
         let (flying, levitating) = (self.flying(), self.hero.levitation());
         let falls = self.hero_locomotion("fall");
         self.hero.steed = Some(steed);
-        let saddle = self.which_armor(steed, W_SADDLE);
+        let saddle = self.monsters.which_armor(&self.objects, steed, W_SADDLE);
         match reason {
             DismountReason::Thrown | DismountReason::Knocked | DismountReason::Fell => {
                 let how = if reason == DismountReason::Thrown {
@@ -1079,7 +1082,7 @@ impl Game {
     pub(crate) fn saddle_is_cursed(&self) -> bool {
         self.hero
             .steed
-            .and_then(|steed| self.which_armor(steed, W_SADDLE))
+            .and_then(|steed| self.monsters.which_armor(&self.objects, steed, W_SADDLE))
             .is_some_and(|saddle| self.objects.get(saddle).cursed)
     }
 
@@ -1137,7 +1140,12 @@ impl Game {
         saddle: Option<crate::game::ObjectId>,
         monster: MonsterId,
     ) {
-        if !self.can_saddle(monster) || self.which_armor(monster, W_SADDLE).is_some() {
+        if !self.can_saddle(monster)
+            || self
+                .monsters
+                .which_armor(&self.objects, monster, W_SADDLE)
+                .is_some()
+        {
             // C reports a saddle that would be orphaned with impossible().
             return;
         }

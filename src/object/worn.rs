@@ -14,6 +14,7 @@
 
 use crate::game::Catalog;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DamageType;
@@ -386,18 +387,6 @@ impl Game {
         }
     }
 
-    /// Extra preference for armor beyond its armor class (speed boots).
-    /// C: worn.c:extra_pref()
-    fn extra_preference(&self, monster: MonsterId, object: ObjectId) -> i32 {
-        if self.objects.get(object).kind == SPEED_BOOTS
-            && self.monsters.get(monster).permanent_speed != MFAST
-        {
-            20
-        } else {
-            0
-        }
-    }
-
     /// 1 if monster `monster`'s race may wear `object` against the usual rules
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
@@ -485,7 +474,7 @@ impl Game {
             self.monster_name(monster)
         };
         let monster_type = self.catalog.monster_types[m.species.index()];
-        let old = self.which_armor(monster, flag);
+        let old = self.monsters.which_armor(&self.objects, monster, flag);
         if let Some(old) = old {
             let o = self.objects.get(old);
             if o.cursed || (flag == W_AMUL && o.kind != AMULET_OF_GUARDING) {
@@ -581,9 +570,12 @@ impl Game {
                 continue;
             }
             if let Some(b) = best
-                && self.objects.armor_bonus(&self.catalog, b) + self.extra_preference(monster, b)
+                && self.objects.armor_bonus(&self.catalog, b)
+                    + self.monsters.extra_preference(&self.objects, monster, b)
                     >= self.objects.armor_bonus(&self.catalog, object)
-                        + self.extra_preference(monster, object)
+                        + self
+                            .monsters
+                            .extra_preference(&self.objects, monster, object)
             {
                 continue;
             }
@@ -854,19 +846,6 @@ impl Game {
         self.recalculate_telepathy_range();
     }
 
-    /// The first object of monster `monster` worn in slot `flag` (`W_*`).
-    /// C: worn.c:which_armor()
-    pub fn which_armor(
-        &self,
-        monster: crate::game::MonsterId,
-        flag: WornSlots,
-    ) -> Option<crate::game::ObjectId> {
-        self.objects
-            .object_chain(self.monster(monster).inventory)
-            .into_iter()
-            .find(|&o| self.objects.get(o).worn_mask.intersects(flag))
-    }
-
     /// Marks `object` as already dealt with.
     /// C: worn.c:bypass_obj()
     pub(crate) fn bypass_object(&mut self, object: ObjectId) {
@@ -970,6 +949,32 @@ impl Game {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
+    }
+}
+
+impl MonsterStore {
+    /// Extra preference for armor beyond its armor class (speed boots).
+    /// C: worn.c:extra_pref()
+    fn extra_preference(&self, objects: &ObjectStore, monster: MonsterId, object: ObjectId) -> i32 {
+        if objects.get(object).kind == SPEED_BOOTS && self.get(monster).permanent_speed != MFAST {
+            20
+        } else {
+            0
+        }
+    }
+
+    /// The first object of monster `monster` worn in slot `flag` (`W_*`).
+    /// C: worn.c:which_armor()
+    pub fn which_armor(
+        &self,
+        objects: &ObjectStore,
+        monster: crate::game::MonsterId,
+        flag: WornSlots,
+    ) -> Option<crate::game::ObjectId> {
+        objects
+            .object_chain(self.get(monster).inventory)
+            .into_iter()
+            .find(|&o| objects.get(o).worn_mask.intersects(flag))
     }
 }
 

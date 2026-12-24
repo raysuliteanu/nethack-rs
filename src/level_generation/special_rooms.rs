@@ -402,7 +402,7 @@ impl Game {
         }
         // The robe, from makemon().
         if self.rng.below(2) != 0
-            && let Some(robe) = self.which_armor(priest, W_ARMC)
+            && let Some(robe) = self.monsters.which_armor(&self.objects, priest, W_ARMC)
         {
             if self.hero.alignment.kind == self.monster_alignment_type(priest) {
                 self.uncurse(robe);

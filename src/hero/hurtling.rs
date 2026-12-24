@@ -355,7 +355,7 @@ impl Game {
         let bare = |g: &Game, m: MonsterId| {
             BODY_ARMOR
                 .iter()
-                .all(|&mask| g.which_armor(m, mask).is_none())
+                .all(|&mask| g.monsters.which_armor(&g.objects, m, mask).is_none())
         };
         let by_hero = !self.context.action.monster_moving;
         if let Some(other) = self

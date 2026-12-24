@@ -14,6 +14,7 @@
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::object::ObjectStore;
@@ -208,14 +209,6 @@ impl Game {
         }
     }
 
-    /// C: wizard.c:mon_has_arti()
-    fn monster_has_prize(&self, monster: MonsterId, prize: Prize) -> bool {
-        self.objects
-            .object_chain(self.monsters.get(monster).inventory)
-            .into_iter()
-            .any(|o| self.objects.is_prize(o, prize))
-    }
-
     /// C: wizard.c:on_ground()
     fn prize_on_floor(&self, prize: Prize) -> Option<ObjectId> {
         self.objects
@@ -237,7 +230,10 @@ impl Game {
             return None;
         }
         let mut found = None;
-        if !self.monster_has_prize(monster, prize) {
+        if !self
+            .monsters
+            .monster_has_prize(&self.objects, monster, prize)
+        {
             if self.hero.hero_has_prize(prize) {
                 found = Some((self.hero.position, Strategy::Hero(prize)));
             } else if let Some(object) = self.prize_on_floor(prize) {
@@ -247,7 +243,7 @@ impl Game {
                 .monsters
                 .monster_chain(self.level.monsters)
                 .into_iter()
-                .find(|&m| m != monster && self.monster_has_prize(m, prize))
+                .find(|&m| m != monster && self.monsters.monster_has_prize(&self.objects, m, prize))
                 // When seeking the Amulet, avoid targeting the Wizard or temple
                 // priests (to protect Moloch's high priest).
                 .filter(|&m| {
@@ -375,7 +371,9 @@ impl Game {
         // Covetous monsters attack while fleeing.
         self.monsters.get_mut(monster).deserves_retaliation = true;
         if self.in_wizards_tower(Coord { x, y })
-            || (is_wizard && stairs.is_none() && !self.monster_has_amulet(monster))
+            || (is_wizard
+                && stairs.is_none()
+                && !self.monsters.monster_has_amulet(&self.objects, monster))
         {
             if !self.no_teleport_level(monster) && self.rng.below(3 + hit_points / 10) == 0 {
                 self.relocate_monster_with(monster, RLOC_MSG);
@@ -515,7 +513,10 @@ impl Game {
         {
             let m = self.monsters.get(monster);
             let elapsed = self.clock.moves - m.last_move;
-            if m.is_wizard && !self.monster_has_amulet(monster) && elapsed > 0 {
+            if m.is_wizard
+                && !self.monsters.monster_has_amulet(&self.objects, monster)
+                && elapsed > 0
+            {
                 self.monster_catches_up(monster, elapsed);
                 let odds = (elapsed.min(i64::from(i16::MAX) - 1) / 50) as i32 + 1;
                 if self.monsters.get(monster).sleeping && self.rng.below(odds) != 0 {
@@ -655,6 +656,16 @@ impl Game {
             }
         }
         self.wake_monsters_near(x, y, 5 * 5);
+    }
+}
+
+impl MonsterStore {
+    /// C: wizard.c:mon_has_arti()
+    fn monster_has_prize(&self, objects: &ObjectStore, monster: MonsterId, prize: Prize) -> bool {
+        objects
+            .object_chain(self.get(monster).inventory)
+            .into_iter()
+            .any(|o| objects.is_prize(o, prize))
     }
 }
 

@@ -141,7 +141,14 @@ impl Game {
                 }
             };
             let kept = match o.kind {
-                DWARVISH_MATTOCK if self.which_armor(monster, W_ARMS).is_some() => Err(()),
+                DWARVISH_MATTOCK
+                    if self
+                        .monsters
+                        .which_armor(&self.objects, monster, W_ARMS)
+                        .is_some() =>
+                {
+                    Err(())
+                }
                 DWARVISH_MATTOCK | PICK_AXE => {
                     // Keep mattock in preference to pick-axe.
                     if o.kind == DWARVISH_MATTOCK

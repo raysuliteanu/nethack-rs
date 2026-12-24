@@ -355,7 +355,7 @@ impl Game {
         let deaf = self.hero.deaf();
         // The demand is unmeetable if the monster has the Amulet, or if the
         // hero cannot hear it.
-        if self.monster_has_amulet(demon) || deaf {
+        if self.monsters.monster_has_amulet(&self.objects, demon) || deaf {
             demand = cash + i64::from(self.rng.range(1000, 125));
         }
         if !deaf {
@@ -587,7 +587,8 @@ impl Game {
             self.objects.get_mut(weapon).special += extra as i8;
         }
         let reflects = self
-            .which_armor(angel, W_ARMS)
+            .monsters
+            .which_armor(&self.objects, angel, W_ARMS)
             .is_some_and(|shield| self.objects.get(shield).kind == SHIELD_OF_REFLECTION);
         if !reflects {
             self.give_monster_object(angel, AMULET_OF_REFLECTION);

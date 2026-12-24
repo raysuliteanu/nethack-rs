@@ -292,7 +292,8 @@ impl Game {
     fn polymorph_trap_changes_monster(&mut self, monster: MonsterId, trap: usize) {
         let in_sight = self.sees_monster_in_trap(monster);
         let iron_shoes = self
-            .which_armor(monster, W_ARMF)
+            .monsters
+            .which_armor(&self.objects, monster, W_ARMF)
             .filter(|&b| self.objects.material(&self.catalog, b) == IRON);
         if let Some(shoes) = iron_shoes {
             // Remove and readd the shoes to forcibly unwear them.
@@ -327,7 +328,8 @@ impl Game {
     /// Whether `monster` wears iron shoes.
     /// C: trap.c:wearing_iron_shoes()
     fn wears_iron_shoes(&self, monster: MonsterId) -> bool {
-        self.which_armor(monster, W_ARMF)
+        self.monsters
+            .which_armor(&self.objects, monster, W_ARMF)
             .is_some_and(|boots| self.objects.material(&self.catalog, boots) == IRON)
     }
 
@@ -636,10 +638,11 @@ impl Game {
                         self.splash_lit(object);
                     }
                 }
-                if let Some(slot) = [W_ARMC, W_ARM, W_ARMU]
-                    .into_iter()
-                    .find(|&slot| self.which_armor(monster, slot).is_some())
-                {
+                if let Some(slot) = [W_ARMC, W_ARM, W_ARMU].into_iter().find(|&slot| {
+                    self.monsters
+                        .which_armor(&self.objects, monster, slot)
+                        .is_some()
+                }) {
                     self.water_damages_armor(monster, slot);
                 }
             }
@@ -666,11 +669,13 @@ impl Game {
     /// Water hits what monster `monster` wears in `slot`; true if that had an
     /// effect.
     fn water_damages_armor(&mut self, monster: MonsterId, slot: WornSlots) -> bool {
-        self.which_armor(monster, slot).is_some_and(|armor| {
-            let name = self.armor_simple_name(armor);
-            self.water_damage_called(armor, Some(&name), true)
-                != crate::object::erosion::ErosionOutcome::Nothing
-        })
+        self.monsters
+            .which_armor(&self.objects, monster, slot)
+            .is_some_and(|armor| {
+                let name = self.armor_simple_name(armor);
+                self.water_damage_called(armor, Some(&name), true)
+                    != crate::object::erosion::ErosionOutcome::Nothing
+            })
     }
 
     /// C: trap.c:trapeffect_pit()
@@ -894,7 +899,7 @@ impl Game {
             }
             MAGIC_PORTAL => {
                 if self.topology.in_endgame(here)
-                    && (self.monster_has_amulet(monster)
+                    && (self.monsters.monster_has_amulet(&self.objects, monster)
                         || self.is_home_elemental(&self.monster_type_of(monster))
                         || self.rng.below(7) != 0)
                 {
@@ -917,7 +922,9 @@ impl Game {
                 destination
             }
             _ => {
-                if self.monster_has_amulet(monster) || self.topology.in_endgame(here) {
+                if self.monsters.monster_has_amulet(&self.objects, monster)
+                    || self.topology.in_endgame(here)
+                {
                     if in_sight {
                         let name = self.monster_name_upper(monster);
                         self.print_monster_message(
@@ -1112,7 +1119,7 @@ impl Game {
     /// C: trap.c:trapeffect_anti_magic()
     fn anti_magic_field_affects_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
         if self.wears_iron_shoes(monster)
-            && let Some(shoes) = self.which_armor(monster, W_ARMF)
+            && let Some(shoes) = self.monsters.which_armor(&self.objects, monster, W_ARMF)
             && self.objects.get(shoes).special > 0
         {
             // The trap drains the enchantment rather than the wearer. No

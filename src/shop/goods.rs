@@ -123,22 +123,6 @@ impl Game {
         default
     }
 
-    /// What `shopkeeper` bills from `head` on is paid for.
-    /// C: shk.c:clear_unpaid()
-    /// C: shk.c:clear_unpaid_obj()
-    fn clear_unpaid(&mut self, shopkeeper: Option<MonsterId>, head: Option<ObjectId>) {
-        let Some(shopkeeper) = shopkeeper else {
-            return;
-        };
-        for object in self.objects.object_chain(head) {
-            let contents = self.objects.get(object).contents;
-            self.clear_unpaid(Some(shopkeeper), contents);
-            if self.monsters.bill_index(object, shopkeeper).is_some() {
-                self.objects.get_mut(object).unpaid = false;
-            }
-        }
-    }
-
     /// What is free from `head` on is so no longer, except (with a
     /// `shopkeeper`) things on the floor of another's shop.
     /// C: shk.c:clear_no_charge()
@@ -192,9 +176,11 @@ impl Game {
     /// C: shk.c:setpaid()
     pub(crate) fn settle_bill(&mut self, shopkeeper: Option<MonsterId>) {
         let (floor, buried) = (self.level.floor_objects, self.level.buried_objects);
-        self.clear_unpaid(shopkeeper, self.hero_extras.inventory);
-        self.clear_unpaid(shopkeeper, floor);
-        self.clear_unpaid(shopkeeper, buried);
+        self.objects
+            .clear_unpaid(&self.monsters, shopkeeper, self.hero_extras.inventory);
+        self.objects.clear_unpaid(&self.monsters, shopkeeper, floor);
+        self.objects
+            .clear_unpaid(&self.monsters, shopkeeper, buried);
         if let (Some(thrown), Some(shopkeeper)) =
             (self.context.loop_state.thrown_object, shopkeeper)
             && self.objects.contains(thrown)
@@ -205,7 +191,8 @@ impl Game {
         for head in [self.level.monsters, self.off_level_lists.migrating_monsters] {
             for monster in self.monsters.monster_chain(head) {
                 let inventory = self.monsters.get(monster).inventory;
-                self.clear_unpaid(shopkeeper, inventory);
+                self.objects
+                    .clear_unpaid(&self.monsters, shopkeeper, inventory);
             }
         }
         self.clear_no_charge(shopkeeper, floor);
@@ -1704,6 +1691,29 @@ impl Game {
         self.monsters.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.monsters.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl ObjectStore {
+    /// What `shopkeeper` bills from `head` on is paid for.
+    /// C: shk.c:clear_unpaid()
+    /// C: shk.c:clear_unpaid_obj()
+    fn clear_unpaid(
+        &mut self,
+        monsters: &MonsterStore,
+        shopkeeper: Option<MonsterId>,
+        head: Option<ObjectId>,
+    ) {
+        let Some(shopkeeper) = shopkeeper else {
+            return;
+        };
+        for object in self.object_chain(head) {
+            let contents = self.get(object).contents;
+            self.clear_unpaid(monsters, Some(shopkeeper), contents);
+            if monsters.bill_index(object, shopkeeper).is_some() {
+                self.get_mut(object).unpaid = false;
+            }
+        }
     }
 }
 

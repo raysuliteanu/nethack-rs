@@ -16,8 +16,10 @@
 //! C: mon.c
 
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
 use nethack_data::support::coord::Coord;
@@ -158,24 +160,6 @@ impl Game {
         result
     }
 
-    /// Whether monster `monster` carries an item of the endgame quest.
-    /// C: wizard.c:mon_has_special()
-    pub(super) fn monster_has_special_item(&self, monster: MonsterId) -> bool {
-        self.objects
-            .object_chain(self.monsters.get(monster).inventory)
-            .into_iter()
-            .any(|o| {
-                let o = self.objects.get(o);
-                matches!(
-                    o.kind,
-                    AMULET_OF_YENDOR
-                        | BELL_OF_OPENING
-                        | CANDELABRUM_OF_INVOCATION
-                        | SPE_BOOK_OF_THE_DEAD
-                ) || ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
-            })
-    }
-
     /// A vampire's next shape: a bat, a fog cloud, a wolf (for lords and
     /// Vlad), or its own.
     /// C: mon.c:pickvampshape()
@@ -189,7 +173,10 @@ impl Game {
         let mut species = shifter_species;
         let mut stage = shifter_species;
         if stage == PM_VLAD_THE_IMPALER {
-            if self.monster_has_special_item(monster) {
+            if self
+                .monsters
+                .monster_has_special_item(&self.objects, monster)
+            {
                 stage = NON_PM;
             } else {
                 wolf_chance = 3;
@@ -306,7 +293,7 @@ impl Game {
                 species = self.pick_vampire_shape(monster);
             }
             NON_PM => {
-                if let Some(armor) = self.which_armor(monster, W_ARM) {
+                if let Some(armor) = self.monsters.which_armor(&self.objects, monster, W_ARM) {
                     species = crate::hero::polymorph::armor_to_dragon(self.objects.get(armor).kind);
                 }
             }
@@ -353,7 +340,11 @@ impl Game {
                 .valid_special_monster(monster, species)
                 .then_some(species);
         }
-        if own == PM_VLAD_THE_IMPALER && self.monster_has_special_item(monster) {
+        if own == PM_VLAD_THE_IMPALER
+            && self
+                .monsters
+                .monster_has_special_item(&self.objects, monster)
+        {
             return Some(own);
         }
         if species >= LOW_PM && self.catalog.monster_types[species.index()].is_shapeshifter() {
@@ -971,7 +962,8 @@ impl Game {
     /// adapts to small and very big sizes.
     fn ill_fitting_cloak(&self, monster: MonsterId) -> Option<ObjectId> {
         let wrapping_allowed = self.monster_type_of(monster).wrapping_allowed();
-        self.which_armor(monster, W_ARMC)
+        self.monsters
+            .which_armor(&self.objects, monster, W_ARMC)
             .filter(|&o| self.objects.get(o).kind != MUMMY_WRAPPING || !wrapping_allowed)
     }
 
@@ -993,7 +985,7 @@ impl Game {
             g.print_monster_message(Some(monster), &format!("{name} {text}"));
         };
         if t.breaks_armor() {
-            if let Some(armor) = self.which_armor(monster, W_ARM) {
+            if let Some(armor) = self.monsters.which_armor(&self.objects, monster, W_ARM) {
                 let kind = self.objects.get(armor).kind;
                 if dragon_of_armor(kind) == Some(Species(t.index as i16)) {
                     // No message here.
@@ -1021,7 +1013,7 @@ impl Game {
                     self.monster_uses_up(monster, cloak);
                 }
             }
-            if let Some(shirt) = self.which_armor(monster, W_ARMU) {
+            if let Some(shirt) = self.monsters.which_armor(&self.objects, monster, W_ARMU) {
                 if seen {
                     say(self, true, "shirt rips to shreds!");
                 } else {
@@ -1031,7 +1023,7 @@ impl Game {
             }
         } else if t.slips_out_of_armor() {
             // Whirly, noncorporeal, and small or under.
-            if let Some(armor) = self.which_armor(monster, W_ARM) {
+            if let Some(armor) = self.monsters.which_armor(&self.objects, monster, W_ARM) {
                 if seen {
                     say(self, true, &format!("armor falls around {him}!"));
                 } else {
@@ -1050,7 +1042,7 @@ impl Game {
                 }
                 self.monster_loses_armor(monster, cloak, by_polymorph);
             }
-            if let Some(shirt) = self.which_armor(monster, W_ARMU) {
+            if let Some(shirt) = self.monsters.which_armor(&self.objects, monster, W_ARMU) {
                 if seen {
                     let how = if t.size > MZ_SMALL {
                         "seeps right through"
@@ -1064,7 +1056,7 @@ impl Game {
         }
         if no_hands {
             // Caller needs to handle weapon checks.
-            if let Some(gloves) = self.which_armor(monster, W_ARMG) {
+            if let Some(gloves) = self.monsters.which_armor(&self.objects, monster, W_ARMG) {
                 if seen {
                     let weapon = if self.monsters.get(monster).weapon.is_some() {
                         " and weapon"
@@ -1075,7 +1067,7 @@ impl Game {
                 }
                 self.monster_loses_armor(monster, gloves, by_polymorph);
             }
-            if let Some(shield) = self.which_armor(monster, W_ARMS) {
+            if let Some(shield) = self.monsters.which_armor(&self.objects, monster, W_ARMS) {
                 if seen {
                     say(self, false, &format!("can no longer hold {his} shield!"));
                 } else {
@@ -1085,7 +1077,7 @@ impl Game {
             }
         }
         if (no_hands || t.has_horns())
-            && let Some(helmet) = self.which_armor(monster, W_ARMH)
+            && let Some(helmet) = self.monsters.which_armor(&self.objects, monster, W_ARMH)
             // Flimsy test for horns matches polyself handling.
             && (no_hands || !self.objects.is_flimsy(&self.catalog, helmet))
         {
@@ -1098,7 +1090,7 @@ impl Game {
             self.monster_loses_armor(monster, helmet, by_polymorph);
         }
         if (no_hands || t.slithy() || t.symbol == S_CENTAUR)
-            && let Some(boots) = self.which_armor(monster, W_ARMF)
+            && let Some(boots) = self.monsters.which_armor(&self.objects, monster, W_ARMF)
         {
             if seen {
                 if t.is_whirly() {
@@ -1115,7 +1107,7 @@ impl Game {
             self.monster_loses_armor(monster, boots, by_polymorph);
         }
         if !self.can_saddle(monster)
-            && let Some(saddle) = self.which_armor(monster, W_SADDLE)
+            && let Some(saddle) = self.monsters.which_armor(&self.objects, monster, W_SADDLE)
         {
             self.monster_loses_armor(monster, saddle, by_polymorph);
             if seen {
@@ -1142,6 +1134,30 @@ impl Game {
             }
             self.dismount(crate::monster::death::DismountReason::Fell);
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` carries an item of the endgame quest.
+    /// C: wizard.c:mon_has_special()
+    pub(super) fn monster_has_special_item(
+        &self,
+        objects: &ObjectStore,
+        monster: MonsterId,
+    ) -> bool {
+        objects
+            .object_chain(self.get(monster).inventory)
+            .into_iter()
+            .any(|o| {
+                let o = objects.get(o);
+                matches!(
+                    o.kind,
+                    AMULET_OF_YENDOR
+                        | BELL_OF_OPENING
+                        | CANDELABRUM_OF_INVOCATION
+                        | SPE_BOOK_OF_THE_DEAD
+                ) || ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
+            })
     }
 }
 

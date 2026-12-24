@@ -128,7 +128,7 @@ impl Game {
                 self.print_monster_message(Some(monster), &format!("{name} is still {how}."));
             }
             true
-        } else if self.monster_has_amulet(monster) {
+        } else if self.monsters.monster_has_amulet(&self.objects, monster) {
             if seen {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} seems very disoriented for a moment."));

@@ -330,7 +330,7 @@ impl Game {
         }
         // In case someone is daft enough to add artifact or silver saddle.
         if let Some(steed) = self.hero.steed
-            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && let Some(saddle) = self.monsters.which_armor(&self.objects, steed, W_SADDLE)
             && self.is_untouchable(saddle, false)
         {
             self.dismount(crate::monster::death::DismountReason::Thrown);

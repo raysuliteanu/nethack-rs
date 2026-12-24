@@ -955,7 +955,11 @@ impl Game {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
         if !self.display.vision.can_see_location(x, y) || !self.monster_visible(guard) {
-            let what = if self.monster_carries(guard, TIN_WHISTLE).is_some() {
+            let what = if self
+                .monsters
+                .monster_carries(&self.objects, guard, TIN_WHISTLE)
+                .is_some()
+            {
                 "the shrill sound of a guard's whistle"
             } else {
                 "angry shouting"

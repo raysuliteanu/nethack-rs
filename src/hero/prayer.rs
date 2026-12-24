@@ -357,9 +357,10 @@ impl Game {
         }
         // Can't voluntarily dismount from a cursed saddle.
         if let Some(steed) = self.hero.steed
-            && self
-                .objects
-                .is_cursed_kind(self.which_armor(steed, W_SADDLE), SADDLE)
+            && self.objects.is_cursed_kind(
+                self.monsters.which_armor(&self.objects, steed, W_SADDLE),
+                SADDLE,
+            )
         {
             return Some(Trouble::Saddle);
         }
@@ -633,7 +634,7 @@ impl Game {
                 let saddle = self
                     .hero
                     .steed
-                    .and_then(|steed| self.which_armor(steed, W_SADDLE));
+                    .and_then(|steed| self.monsters.which_armor(&self.objects, steed, W_SADDLE));
                 if let Some(saddle) = saddle {
                     if !self.hero.blind() {
                         self.object_glows(saddle, "amber", "");

@@ -820,7 +820,11 @@ impl Player {
             game.level
                 .monster_at_position(hero.x + dx, hero.y + dy)
                 .is_some_and(|m| {
-                    game.monsters.get(m).tameness != 0 && game.which_armor(m, W_SADDLE).is_some()
+                    game.monsters.get(m).tameness != 0
+                        && game
+                            .monsters
+                            .which_armor(&game.objects, m, W_SADDLE)
+                            .is_some()
                 })
         })?;
         Some(vec![meta(b'R'), DIRECTIONS[direction]])

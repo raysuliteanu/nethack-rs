@@ -342,7 +342,8 @@ impl Game {
             .filter(|&m| self.can_spot_monster(m));
         if let Some(monster) = monster {
             let saddled = self
-                .which_armor(monster, nethack_data::tables::ids::W_SADDLE)
+                .monsters
+                .which_armor(&self.objects, monster, nethack_data::tables::ids::W_SADDLE)
                 .is_some();
             if saddled {
                 let name =

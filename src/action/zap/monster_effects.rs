@@ -485,7 +485,7 @@ impl Game {
                 self.wake_up(monster, angry);
                 self.abuse_pet(monster);
             }
-        } else if let Some(saddle) = self.which_armor(monster, W_SADDLE) {
+        } else if let Some(saddle) = self.monsters.which_armor(&self.objects, monster, W_SADDLE) {
             let name = self.monster_name_upper(monster);
             let whose = crate::object::names::grammar::possessive(&name);
             let what = self.distant_name(saddle, Game::object_name);

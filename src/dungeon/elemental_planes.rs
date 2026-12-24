@@ -363,7 +363,7 @@ impl Game {
             if m.is_dead()
                 || other == monster
                 || m.position == (Coord { x: 0, y: 0 })
-                || self.monster_has_amulet(other)
+                || self.monsters.monster_has_amulet(&self.objects, other)
                 || !self.can_be_crowded_out(other)
             {
                 continue;

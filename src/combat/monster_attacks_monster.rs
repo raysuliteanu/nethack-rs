@@ -360,7 +360,10 @@ impl Game {
         // displacement works.
         if self.monster_type_of(defender).touch_petrifies()
             && !self.resists_stoning(Creature::Monster(aggressor))
-            && self.which_armor(aggressor, W_ARMG).is_none()
+            && self
+                .monsters
+                .which_armor(&self.objects, aggressor, W_ARMG)
+                .is_none()
         {
             if self.golem_when_stoned(aggressor) {
                 self.golem_turns_to_stone(aggressor);

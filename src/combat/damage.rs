@@ -299,7 +299,7 @@ impl Game {
                 1 => {
                     let target = [W_ARMC, W_ARM, W_ARMU]
                         .into_iter()
-                        .find_map(|mask| self.which_armor(monster, mask));
+                        .find_map(|mask| self.monsters.which_armor(&self.objects, monster, mask));
                     if let Some(target) = target {
                         let name = self.object_name(target);
                         self.erode_object(target, Some(&name), kind, EF_GREASE | EF_VERBOSE);
@@ -310,7 +310,7 @@ impl Game {
                 3 => W_ARMG,
                 _ => W_ARMF,
             };
-            if let Some(target) = self.which_armor(monster, mask) {
+            if let Some(target) = self.monsters.which_armor(&self.objects, monster, mask) {
                 let name = self.object_name(target);
                 if self.erode_object(target, Some(&name), kind, EF_GREASE)
                     != ErosionOutcome::Nothing

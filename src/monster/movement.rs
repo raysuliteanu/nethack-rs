@@ -1,12 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from monmove.c, lock.c, artifact.c, quest.c
-// and trap.c. The Git history records each change and its date.
+// from 2026. This file is derived from monmove.c, lock.c, quest.c, trap.c and
+// artifact.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright 1991, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! How a monster spends its move (`monmove.c`): noticing the hero, fleeing,
@@ -32,6 +32,7 @@ use crate::monster::positions::*;
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, MonsterStore};
+use crate::object::ObjectStore;
 use crate::object::names::grammar::{an, capitalized, make_plural};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
@@ -125,14 +126,6 @@ impl Game {
         false
     }
 
-    /// Whether monster `monster` carries something that opens locks.
-    /// C: monmove.c:monhaskey()
-    pub(super) fn monster_has_key(&self, monster: MonsterId, for_unlocking: bool) -> bool {
-        (for_unlocking && self.monster_carries(monster, CREDIT_CARD).is_some())
-            || self.monster_carries(monster, SKELETON_KEY).is_some()
-            || self.monster_carries(monster, LOCK_PICK).is_some()
-    }
-
     /// Monster `monster` yells `shout`, or waves its arms at a deaf hero.
     /// C: monmove.c:mon_yells()
     pub(crate) fn monster_yells(&mut self, monster: MonsterId, shout: &str) {
@@ -224,23 +217,6 @@ impl Game {
         picking.then(|| Coord {
             x: self.hero.position.x + self.hero.dx as i16,
             y: self.hero.position.y + self.hero.dy as i16,
-        })
-    }
-
-    /// Whether monster `monster` carries the Master Key of Thievery in a state
-    /// that disarms traps.
-    /// C: artifact.c:has_magic_key()
-    /// C: artifact.c:is_magic_key()
-    fn monster_has_magic_key(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        self.objects.object_chain(m.inventory).into_iter().any(|o| {
-            let o = self.objects.get(o);
-            ArtifactNumber(o.artifact as i16) == ART_MASTER_KEY_OF_THIEVERY
-                && if m.species == PM_ROGUE {
-                    !o.cursed
-                } else {
-                    o.blessed
-                }
         })
     }
 
@@ -1708,7 +1684,7 @@ impl Game {
         let did_see_it = *can_see_it;
         let mut trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
         // If the monster has the Master Key, disarm a door trap.
-        if trapped && self.monster_has_magic_key(monster) {
+        if trapped && self.monsters.monster_has_magic_key(&self.objects, monster) {
             self.level.set_door_flags(x, y, |f| f & !D_TRAPPED);
             trapped = false;
         }
@@ -1826,8 +1802,9 @@ impl Game {
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
         let mut can_tunnel = !rogue_level && t.tunnels();
         let can_open = !(t.has_no_hands() || t.is_very_small());
-        let can_unlock =
-            (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
+        let can_unlock = (can_open && self.monsters.monster_has_key(&self.objects, monster, true))
+            || m.is_wizard
+            || t.is_rider();
         let skills = |can_tunnel| DoorSkills {
             species: Species(t.index as i16),
             can_tunnel,
@@ -2554,6 +2531,43 @@ impl Game {
             x: guess.x,
             y: guess.y,
         };
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` carries something that opens locks.
+    /// C: monmove.c:monhaskey()
+    pub(super) fn monster_has_key(
+        &self,
+        objects: &ObjectStore,
+        monster: MonsterId,
+        for_unlocking: bool,
+    ) -> bool {
+        (for_unlocking
+            && self
+                .monster_carries(objects, monster, CREDIT_CARD)
+                .is_some())
+            || self
+                .monster_carries(objects, monster, SKELETON_KEY)
+                .is_some()
+            || self.monster_carries(objects, monster, LOCK_PICK).is_some()
+    }
+
+    /// Whether monster `monster` carries the Master Key of Thievery in a state
+    /// that disarms traps.
+    /// C: artifact.c:has_magic_key()
+    /// C: artifact.c:is_magic_key()
+    fn monster_has_magic_key(&self, objects: &ObjectStore, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        objects.object_chain(m.inventory).into_iter().any(|o| {
+            let o = objects.get(o);
+            ArtifactNumber(o.artifact as i16) == ART_MASTER_KEY_OF_THIEVERY
+                && if m.species == PM_ROGUE {
+                    !o.cursed
+                } else {
+                    o.blessed
+                }
+        })
     }
 }
 

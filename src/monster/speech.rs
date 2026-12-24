@@ -227,7 +227,7 @@ impl Game {
         const REACTIONS: [&str; 3] = ["curses", "gestures rudely", "gestures offensively"];
         if self.monsters.get(monster).peaceful && !self.hero.conflict() {
             let name = self.monster_name_upper(monster);
-            let Some(hat) = self.which_armor(monster, W_ARMH) else {
+            let Some(hat) = self.monsters.which_armor(&self.objects, monster, W_ARMH) else {
                 self.print_message(&format!("{name} waves."));
                 return;
             };

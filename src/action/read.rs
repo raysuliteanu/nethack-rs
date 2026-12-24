@@ -1812,7 +1812,11 @@ impl Game {
                 }
             }
             // If riding, treat the steed's saddle as if it were the hero's.
-            if let Some(saddle) = self.hero.steed.and_then(|s| self.which_armor(s, W_SADDLE)) {
+            if let Some(saddle) = self
+                .hero
+                .steed
+                .and_then(|s| self.monsters.which_armor(&self.objects, s, W_SADDLE))
+            {
                 if confused {
                     self.bless_or_curse(saddle, 2);
                     self.objects.get_mut(saddle).buc_known = false;
@@ -2487,7 +2491,7 @@ impl Game {
             return;
         }
         if let Some(monster) = victim {
-            let helmet = self.which_armor(monster, W_ARMH);
+            let helmet = self.monsters.which_armor(&self.objects, monster, W_ARMH);
             let m = self.monsters.get(monster);
             let (at_x, at_y, invisible) = (m.position.x, m.position.y, m.invisible);
             if self.display.vision.can_see_location(at_x, at_y) {

@@ -1015,7 +1015,10 @@ impl Game {
         }
         if request.saddled
             && self.can_saddle(monster)
-            && self.which_armor(monster, W_SADDLE).is_none()
+            && self
+                .monsters
+                .which_armor(&self.objects, monster, W_SADDLE)
+                .is_none()
         {
             self.put_saddle_on_monster(None, monster);
         }

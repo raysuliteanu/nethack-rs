@@ -325,7 +325,8 @@ impl Game {
         {
             return None;
         }
-        self.which_armor(monster, W_AMUL)
+        self.monsters
+            .which_armor(&self.objects, monster, W_AMUL)
             .filter(|&a| self.objects.get(a).kind == AMULET_OF_LIFE_SAVING)
     }
 
@@ -1031,7 +1032,11 @@ impl Game {
                 // boulder that is about to fall in.
                 no_corpse = true;
             }
-            if self.monster_carries(monster, BOULDER).is_some() {
+            if self
+                .monsters
+                .monster_carries(&self.objects, monster, BOULDER)
+                .is_some()
+            {
                 bury_corpse = true;
             }
         }
@@ -1539,7 +1544,10 @@ impl Game {
         self.petrify_monster(monster, by_hero);
         // If life-saved, might not be able to continue wielding.
         if !self.monsters.get(monster).is_dead()
-            && self.which_armor(monster, W_ARMG).is_none()
+            && self
+                .monsters
+                .which_armor(&self.objects, monster, W_ARMG)
+                .is_none()
             && !self.resists_stoning(creature)
         {
             self.monster_stops_wielding(monster);

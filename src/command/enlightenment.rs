@@ -1169,7 +1169,7 @@ impl Game {
             }
         }
         if let Some((steed, name)) = steed.zip(steed_name.as_ref())
-            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && let Some(saddle) = self.monsters.which_armor(&self.objects, steed, W_SADDLE)
             && self.objects.get(saddle).cursed
         {
             let whose = crate::object::names::grammar::possessive(name);

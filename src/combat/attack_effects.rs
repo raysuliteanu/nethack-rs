@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from uhitm.c, mhitm.c, timeout.c, mon.c,
-// mhitu.c, eat.c and muse.c. The Git history records each change and its date.
+// eat.c, muse.c and mhitu.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -893,27 +893,6 @@ impl Game {
         }
     }
 
-    /// What poisons: a weapon, a bite and so on.
-    /// C: mhitu.c:mpoisons_subj()
-    fn poisonous_part(&self, aggressor: MonsterId, attack: &Attack) -> &'static str {
-        match attack.kind {
-            AT_WEAP => {
-                let weapon = self.monsters.get(aggressor).weapon;
-                // "Foo's attack was poisoned." is pretty lame, but at least it's
-                // better than "sting" when not a stinging attack...
-                if weapon.is_some_and(|w| self.objects.get(w).poisoned()) {
-                    "weapon"
-                } else {
-                    "attack"
-                }
-            }
-            AT_TUCH => "contact",
-            AT_GAZE => "gaze",
-            AT_BITE => "bite",
-            _ => "sting",
-        }
-    }
-
     /// Monster `aggressor`'s attack poisons monster `defender`.
     /// C: uhitm.c:mhitm_really_poison()
     fn attack_really_poisons(
@@ -927,7 +906,9 @@ impl Game {
         let aggressor_seen = visible && self.can_spot_monster(aggressor);
         if aggressor_seen {
             let whose = possessive(&self.monster_name_upper(aggressor));
-            let what = self.poisonous_part(aggressor, attack);
+            let what = self
+                .monsters
+                .poisonous_part(&self.objects, aggressor, attack);
             self.print_message(&format!("{whose} {what} was poisoned!"));
         }
         if self.resists_poison(Creature::Monster(defender)) {
@@ -965,7 +946,9 @@ impl Game {
                 self.report_hit(aggressor, attack);
                 if !negated && self.rng.below(8) == 0 {
                     let whose = possessive(&self.monster_name_upper(aggressor));
-                    let what = self.poisonous_part(aggressor, attack);
+                    let what = self
+                        .monsters
+                        .poisonous_part(&self.objects, aggressor, attack);
                     self.monster_poisons_hero(aggressor, &format!("{whose} {what}"), attribute, 30);
                 }
             }
@@ -1015,13 +998,19 @@ impl Game {
             return;
         }
         let saving = |g: &Self| {
-            g.which_armor(d, W_AMUL)
+            g.monsters
+                .which_armor(&g.objects, d, W_AMUL)
                 .is_some_and(|a| g.objects.get(a).kind == AMULET_OF_LIFE_SAVING)
         };
         let had_life_saving = saving(self);
         result.flags = self.monster_eats_monster_brain(aggressor, d, &mut result.damage);
         // Skip further AD_DRIN if amulet of life-saving got used up.
-        if had_life_saving && self.which_armor(d, W_AMUL).is_none() {
+        if had_life_saving
+            && self
+                .monsters
+                .which_armor(&self.objects, d, W_AMUL)
+                .is_none()
+        {
             self.context.fight_state.skip_brain_eating = true;
         }
     }
@@ -1773,18 +1762,6 @@ impl Game {
         }
     }
 
-    /// The bonus of gauntlets of power to a monster's damage.
-    fn gauntlets_bonus(&mut self, aggressor: MonsterId) -> i32 {
-        let powerful = self
-            .which_armor(aggressor, W_ARMG)
-            .is_some_and(|g| self.objects.get(g).kind == GAUNTLETS_OF_POWER);
-        if powerful {
-            self.rng.range(4, 3) // 3..6
-        } else {
-            0
-        }
-    }
-
     /// C: uhitm.c:mhitm_ad_phys()
     fn attack_hurts_hero(
         &mut self,
@@ -1846,7 +1823,9 @@ impl Game {
             }
         }
         result.damage += self.weapon_damage(weapon, Creature::Hero);
-        result.damage += self.gauntlets_bonus(aggressor);
+        result.damage += self
+            .monsters
+            .gauntlets_bonus(&self.objects, &mut self.rng, aggressor);
         result.damage = result.damage.max(1);
         let roll = self.context.fight_state.die_roll;
         if !is_artifact
@@ -1899,7 +1878,9 @@ impl Game {
         // The initial damage roll was for hitting; poison works on a low one.
         if poisoned && self.context.fight_state.die_roll <= 5 {
             let whose = possessive(&self.monster_name_upper(aggressor));
-            let what = self.poisonous_part(aggressor, attack);
+            let what = self
+                .monsters
+                .poisonous_part(&self.objects, aggressor, attack);
             self.monster_poisons_hero(aggressor, &format!("{whose} {what}"), A_STR, 10);
         }
     }
@@ -1955,7 +1936,9 @@ impl Game {
             }
         }
         result.damage += self.weapon_damage(weapon, d);
-        result.damage += self.gauntlets_bonus(aggressor);
+        result.damage += self
+            .monsters
+            .gauntlets_bonus(&self.objects, &mut self.rng, aggressor);
         // Is this still needed?  Dmgval() handles negative enchantment.
         result.damage = result.damage.max(1);
         if self.objects.get(weapon).artifact != 0 {
@@ -2477,7 +2460,9 @@ impl Game {
                 crate::monster::names::NameSuppression::empty(),
                 false,
             );
-            if self.hero.steed == Some(d) && self.which_armor(d, W_SADDLE) == Some(object) {
+            if self.hero.steed == Some(d)
+                && self.monsters.which_armor(&self.objects, d, W_SADDLE) == Some(object)
+            {
                 // "You can no longer ride <steed>."
                 self.dismount(crate::monster::death::DismountReason::Polymorph);
             }
@@ -2989,6 +2974,51 @@ impl Game {
             *flags |= ATTACK_AGGRESSOR_DIED;
         }
         true
+    }
+}
+
+impl MonsterStore {
+    /// What poisons: a weapon, a bite and so on.
+    /// C: mhitu.c:mpoisons_subj()
+    fn poisonous_part(
+        &self,
+        objects: &ObjectStore,
+        aggressor: MonsterId,
+        attack: &Attack,
+    ) -> &'static str {
+        match attack.kind {
+            AT_WEAP => {
+                let weapon = self.get(aggressor).weapon;
+                // "Foo's attack was poisoned." is pretty lame, but at least it's
+                // better than "sting" when not a stinging attack...
+                if weapon.is_some_and(|w| objects.get(w).poisoned()) {
+                    "weapon"
+                } else {
+                    "attack"
+                }
+            }
+            AT_TUCH => "contact",
+            AT_GAZE => "gaze",
+            AT_BITE => "bite",
+            _ => "sting",
+        }
+    }
+
+    /// The bonus of gauntlets of power to a monster's damage.
+    fn gauntlets_bonus(
+        &self,
+        objects: &ObjectStore,
+        rng: &mut GameRng,
+        aggressor: MonsterId,
+    ) -> i32 {
+        let powerful = self
+            .which_armor(objects, aggressor, W_ARMG)
+            .is_some_and(|g| objects.get(g).kind == GAUNTLETS_OF_POWER);
+        if powerful {
+            rng.range(4, 3) // 3..6
+        } else {
+            0
+        }
     }
 }
 

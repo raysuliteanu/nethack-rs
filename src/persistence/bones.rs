@@ -365,7 +365,10 @@ impl Game {
             self.drop_upon_death(Some(monster), None, x, y);
             // `monster` may now be wearing a mummy wrapping.
             if self.monster_type_of(monster).symbol == S_MUMMY
-                && self.monster_carries(monster, MUMMY_WRAPPING).is_none()
+                && self
+                    .monsters
+                    .monster_carries(&self.objects, monster, MUMMY_WRAPPING)
+                    .is_none()
             {
                 self.give_monster_object(monster, MUMMY_WRAPPING);
             }

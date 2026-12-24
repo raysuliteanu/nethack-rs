@@ -693,12 +693,18 @@ impl Game {
                     shielded = true;
                 } else if worn.contains(W_ARMS) {
                     // Destroy shield; victim survives.
-                    let shield = self.which_armor(monster, W_ARMS).expect("a shield");
+                    let shield = self
+                        .monsters
+                        .which_armor(&self.objects, monster, W_ARMS)
+                        .expect("a shield");
                     return RayDamage::Armor(shield);
                 } else if worn.contains(W_ARM) {
                     // Destroy suit, also cloak if present.
-                    let suit = self.which_armor(monster, W_ARM).expect("a suit");
-                    if let Some(cloak) = self.which_armor(monster, W_ARMC) {
+                    let suit = self
+                        .monsters
+                        .which_armor(&self.objects, monster, W_ARM)
+                        .expect("a suit");
+                    if let Some(cloak) = self.monsters.which_armor(&self.objects, monster, W_ARMC) {
                         self.monster_uses_up(monster, cloak);
                     }
                     return RayDamage::Armor(suit);
@@ -706,7 +712,8 @@ impl Game {
                     // No suit, victim dies; destroy cloak and shirt now in
                     // case target gets life-saved.
                     for mask in [W_ARMC, W_ARMU] {
-                        if let Some(armor) = self.which_armor(monster, mask) {
+                        if let Some(armor) = self.monsters.which_armor(&self.objects, monster, mask)
+                        {
                             self.monster_uses_up(monster, armor);
                         }
                     }

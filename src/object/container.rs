@@ -372,7 +372,8 @@ impl Game {
     ) -> i32 {
         let mut time = 0;
         let saddle = self
-            .which_armor(monster, W_SADDLE)
+            .monsters
+            .which_armor(&self.objects, monster, W_SADDLE)
             .filter(|_| self.hero.steed != Some(monster));
         if let Some(saddle) = saddle {
             *asked = true;

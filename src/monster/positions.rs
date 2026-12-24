@@ -131,8 +131,9 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let t = self.catalog.monster_types[m.species.index()];
         let can_open = !(t.has_no_hands() || t.is_very_small());
-        let can_unlock =
-            (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
+        let can_unlock = (can_open && self.monsters.monster_has_key(&self.objects, monster, true))
+            || m.is_wizard
+            || t.is_rider();
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
         let mut can_tunnel = t.tunnels() && !rogue_level;
         if can_tunnel
@@ -247,8 +248,15 @@ impl Game {
                 rock_ok = matches!(kind(w), PICK_AXE | DWARVISH_MATTOCK);
                 tree_ok = matches!(kind(w), AXE | BATTLE_AXE);
             } else {
-                let shield = self.which_armor(monster, W_ARMS).is_some();
-                let has = |object_type| self.monster_carries(monster, object_type).is_some();
+                let shield = self
+                    .monsters
+                    .which_armor(&self.objects, monster, W_ARMS)
+                    .is_some();
+                let has = |object_type| {
+                    self.monsters
+                        .monster_carries(&self.objects, monster, object_type)
+                        .is_some()
+                };
                 rock_ok = has(PICK_AXE) || (has(DWARVISH_MATTOCK) && !shield);
                 tree_ok = has(AXE) || (has(BATTLE_AXE) && !shield);
             }

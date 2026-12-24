@@ -261,7 +261,7 @@ impl Game {
             // (Shooting rocks is already handled via the rwep[] ordering.)
             if kind == DART
                 && !t.likes_gems()
-                && let Some(sling) = self.monster_carries(monster, SLING)
+                && let Some(sling) = self.monsters.monster_carries(&self.objects, monster, SLING)
             {
                 let gem = self
                     .objects
@@ -426,9 +426,12 @@ impl Game {
     /// Monster `monster` wields the weapon it wants; true if it took its turn.
     /// C: weapon.c:mon_wield_item()
     pub(crate) fn monster_wields_item(&mut self, monster: MonsterId) -> bool {
-        let shield = self.which_armor(monster, W_ARMS).is_some();
+        let shield = self
+            .monsters
+            .which_armor(&self.objects, monster, W_ARMS)
+            .is_some();
         let check = self.monsters.get(monster).weapon_check;
-        let carried = |g: &Game, kind| g.monster_carries(monster, kind);
+        let carried = |g: &Game, kind| g.monsters.monster_carries(&g.objects, monster, kind);
         // This case actually should never happen.
         let (wanted, exclaim) = match check {
             NO_WEAPON_WANTED => return false,

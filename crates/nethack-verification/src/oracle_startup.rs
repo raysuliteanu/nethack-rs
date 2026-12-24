@@ -328,7 +328,8 @@ fn supply_steed(game: &mut Game, name: &str) {
         game.tame_monster(steed, None, false);
         if game.can_saddle(steed)
             && game
-                .which_armor(steed, nethack_data::tables::ids::W_SADDLE)
+                .monsters
+                .which_armor(&game.objects, steed, nethack_data::tables::ids::W_SADDLE)
                 .is_none()
         {
             game.put_saddle_on_monster(None, steed);

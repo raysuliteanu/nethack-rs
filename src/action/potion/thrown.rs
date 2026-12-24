@@ -152,7 +152,9 @@ impl Game {
     /// The saddle of monster `monster`, if potion `potion` hits that.
     /// C: potion.c:potionhit()
     fn potion_hits_saddle(&mut self, monster: MonsterId, potion: ObjectId) -> Option<ObjectId> {
-        let saddle = self.which_armor(monster, W_SADDLE)?;
+        let saddle = self
+            .monsters
+            .which_armor(&self.objects, monster, W_SADDLE)?;
         let o = self.objects.get(potion);
         let (water, cursed, blessed) = (o.kind == POT_WATER, o.cursed, o.blessed);
         let luck = self.luck();

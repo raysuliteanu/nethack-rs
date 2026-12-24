@@ -223,7 +223,7 @@ impl Game {
         // Treat steed's saddle as extended part of hero's inventory.
         if let Some(steed) = self.hero.steed
             && self.rng.below(4) == 0
-            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && let Some(saddle) = self.monsters.which_armor(&self.objects, steed, W_SADDLE)
             && !self.objects.get(saddle).cursed
         {
             if self.objects.get(saddle).blessed {

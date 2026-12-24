@@ -116,7 +116,7 @@ impl Game {
         // No pack mules for the Amulet.
         self.hero
             .steed
-            .is_some_and(|steed| self.monster_has_amulet(steed))
+            .is_some_and(|steed| self.monsters.monster_has_amulet(&self.objects, steed))
     }
 
     /// The hero has moved from `at`, which may pull on leashes.
