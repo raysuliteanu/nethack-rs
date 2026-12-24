@@ -1513,7 +1513,10 @@ impl Game {
         };
         // Nothing, fruit or trouble? 75:23.5:1.5%
         if self.rng.below(3) != 0 {
-            if self.rng.below(6) == 0 && !gone(self, PM_KILLER_BEE) {
+            if self.rng.below(6) == 0
+                && !gone(self, PM_KILLER_BEE)
+                && self.door_flags_at(x, y) & TREE_SWARMED == 0
+            {
                 self.you_hear("a low buzzing."); // A warning.
             }
             self.kick_hurts(x, y, "");
