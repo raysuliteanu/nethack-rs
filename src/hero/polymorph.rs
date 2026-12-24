@@ -126,6 +126,7 @@ impl Game {
             // Polymorphing from one vulnerable form into another causes the
             // counter to be reset.
             let Some(amulet) = self
+                .hero_extras
                 .worn
                 .amulet
                 .filter(|&a| self.objects.get(a).kind == AMULET_OF_STRANGULATION)
@@ -254,7 +255,7 @@ impl Game {
     /// Whether the hero's role or race has been genocided.
     /// C: polyself.c:ugenocided()
     pub(crate) fn hero_is_genocided(&self) -> bool {
-        [self.role.species, self.race.species]
+        [self.hero_extras.role.species, self.hero_extras.race.species]
             .iter()
             .any(|&s| self.genocided(s))
     }
@@ -365,12 +366,12 @@ impl Game {
         } else {
             self.flags.female
         };
-        let names = self.race.individual;
+        let names = self.hero_extras.race.individual;
         let form = names
             .female
             .filter(|_| female)
             .or(names.male)
-            .or(self.race.noun)
+            .or(self.hero_extras.race.noun)
             .expect("a race has a noun");
         self.become_person(&format!("You feel like a new {form}!"));
         if new_level != old_level {
@@ -388,7 +389,7 @@ impl Game {
         self.see_monsters();
         self.encumbrance_message();
         self.retouch_equipment(DropUntouchable::Weapons);
-        if self.worn.gloves.is_none() {
+        if self.hero_extras.worn.gloves.is_none() {
             self.self_touch_as(NO_LONGER_RESISTANT);
         }
     }
@@ -406,6 +407,7 @@ impl Game {
     /// C: polyself.c:polyself()
     pub(crate) fn polymorph_hero(&mut self, options: PolymorphOptions) {
         let draconian = self
+            .hero_extras
             .worn
             .body_armor
             .is_some_and(|a| armor_to_dragon(self.objects.get(a).kind) != NON_PM);
@@ -492,7 +494,7 @@ impl Game {
         let t = self.catalog.monster_types[species.index()];
         if !t.can_polymorph_into()
             || (!controlled && self.rng.below(5) == 0)
-            || t.your_race(self.race.self_mask)
+            || t.your_race(self.hero_extras.race.self_mask)
         {
             self.become_new_person(true);
         } else {
@@ -554,7 +556,7 @@ impl Game {
                 self.print_message("That's enough tries!");
             }
             // Allow skin merging, even when polymorph is controlled.
-            let armor = self.worn.body_armor;
+            let armor = self.hero_extras.worn.body_armor;
             if draconian
                 && (tries <= 0
                     || armor.is_some_and(|a| armor_to_dragon(self.objects.get(a).kind) == species))
@@ -601,7 +603,7 @@ impl Game {
                 if let Some(class) = class
                     && species == NON_PM
                 {
-                    let armor = self.worn.body_armor.filter(|_| draconian);
+                    let armor = self.hero_extras.worn.body_armor.filter(|_| draconian);
                     species = match armor {
                         Some(armor) if class == S_DRAGON => {
                             armor_to_dragon(self.objects.get(armor).kind)
@@ -613,7 +615,10 @@ impl Game {
                 // Placeholder monsters are for corpses; pick a suitable
                 // substitute.
                 let t = &self.catalog.monster_types[species.index()];
-                if t.is_placeholder() && !t.your_race(self.race.self_mask) && species != PM_HUMAN {
+                if t.is_placeholder()
+                    && !t.your_race(self.hero_extras.race.self_mask)
+                    && species != PM_HUMAN
+                {
                     let pair = match species {
                         PM_ORC => Some((PM_HILL_ORC, PM_MORDOR_ORC)),
                         PM_ELF => Some((PM_GREEN_ELF, PM_GREY_ELF)),
@@ -659,8 +664,8 @@ impl Game {
                 // An illegal monster forces a new person, which is what we
                 // want if they specified a human.
                 || species == PM_HUMAN
-                || (t.your_race(self.race.self_mask) && ordinary)
-                || species == self.role.species
+                || (t.your_race(self.hero_extras.race.self_mask) && ordinary)
+                || species == self.hero_extras.role.species
             {
                 return Err(species);
             }
@@ -793,7 +798,7 @@ impl Game {
     /// The hero's dragon armor becomes their skin, as they become a dragon.
     /// C: polyself.c:polyself()
     fn merge_with_armor(&mut self) -> Settled {
-        let armor = self.worn.body_armor.expect("dragon armor");
+        let armor = self.hero_extras.worn.body_armor.expect("dragon armor");
         let species = armor_to_dragon(self.objects.get(armor).kind);
         // Allow extinct.
         if !self.genocided(species) {
@@ -812,8 +817,8 @@ impl Game {
                 self.observe_object(armor);
                 self.display.state.update_status = true; // AC is changing.
             }
-            self.worn.skin = Some(armor);
-            self.worn.body_armor = None;
+            self.hero_extras.worn.skin = Some(armor);
+            self.hero_extras.worn.body_armor = None;
             // Save/restore hack.
             self.objects.get_mut(armor).worn_mask |= WornSlots::SPECIAL;
             if lit {
@@ -1027,7 +1032,7 @@ impl Game {
             self.hero.polymorph_turns_left =
                 self.hero.polymorph_turns_left * self.hero.experience_level / level;
         }
-        if let Some(skin) = self.worn.skin
+        if let Some(skin) = self.hero_extras.worn.skin
             && species != armor_to_dragon(self.objects.get(skin).kind)
         {
             self.skin_turns_to_armor(false);
@@ -1091,7 +1096,7 @@ impl Game {
         self.see_monsters();
         self.encumbrance_message();
         self.retouch_equipment(DropUntouchable::Weapons);
-        if self.worn.gloves.is_none() {
+        if self.hero_extras.worn.gloves.is_none() {
             self.self_touch_as(NO_LONGER_RESISTANT);
         }
         if self.flags.verbose {
@@ -1163,7 +1168,7 @@ impl Game {
             self.free_hero_from_trap(true);
         }
         if shapeless {
-            if self.worn.ball.is_some() {
+            if self.hero_extras.worn.ball.is_some() {
                 self.you("slip out of the iron chain.");
                 self.unpunish();
             } else if trapped(self) && self.hero.trap_type == TT_BURIEDBALL {
@@ -1257,7 +1262,11 @@ impl Game {
     /// Drops armor that came off, if it is still carried.
     /// C: polyself.c:dropp()
     fn drop_if_carried(&mut self, object: ObjectId) {
-        if self.objects.object_chain(self.inventory).contains(&object) {
+        if self
+            .objects
+            .object_chain(self.hero_extras.inventory)
+            .contains(&object)
+        {
             self.drop_carried(object);
         }
     }
@@ -1281,7 +1290,8 @@ impl Game {
     /// and very big sizes.
     fn ill_fitting_hero_cloak(&self) -> Option<ObjectId> {
         let fits = self.hero_type().wrapping_allowed();
-        self.worn
+        self.hero_extras
+            .worn
             .cloak
             .filter(|&c| self.objects.get(c).kind != MUMMY_WRAPPING || !fits)
     }
@@ -1292,7 +1302,7 @@ impl Game {
         let t = self.hero_type();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if t.breaks_armor() {
-            if let Some(armor) = self.worn.body_armor {
+            if let Some(armor) = self.hero_extras.worn.body_armor {
                 self.stop_donning_if(armor);
                 // For gold dragon scale mail, we don't want to hear that it
                 // stops shining _after_ we've been told that it is destroyed.
@@ -1322,12 +1332,12 @@ impl Game {
                     self.drop_if_carried(cloak);
                 }
             }
-            if let Some(shirt) = self.worn.shirt {
+            if let Some(shirt) = self.hero_extras.worn.shirt {
                 self.your("shirt rips to shreds!");
                 self.use_up(shirt);
             }
         } else if t.slips_out_of_armor() {
-            if let Some(armor) = self.worn.body_armor
+            if let Some(armor) = self.hero_extras.worn.body_armor
                 && self.racial_exception(Creature::Hero, armor) < 1
             {
                 self.stop_donning_if(armor);
@@ -1345,7 +1355,7 @@ impl Game {
                 self.armor_off(ArmorSlot::Cloak);
                 self.drop_if_carried(cloak);
             }
-            if let Some(shirt) = self.worn.shirt {
+            if let Some(shirt) = self.hero_extras.worn.shirt {
                 self.you(if t.is_whirly() {
                     "seep right through your shirt!"
                 } else {
@@ -1356,7 +1366,7 @@ impl Game {
             }
         }
         if t.has_horns()
-            && let Some(helmet) = self.worn.helmet
+            && let Some(helmet) = self.hero_extras.worn.helmet
         {
             if self.is_flimsy(helmet) && !self.donning(helmet) {
                 // Future possibilities: This could damage/destroy helmet.
@@ -1370,10 +1380,10 @@ impl Game {
         }
         let handless = t.has_no_hands() || t.is_very_small();
         if handless {
-            if let Some(gloves) = self.worn.gloves {
+            if let Some(gloves) = self.hero_extras.worn.gloves {
                 self.stop_donning_if(gloves);
                 // Drop weapon along with gloves.
-                let weapon = if self.worn.weapon.is_some() {
+                let weapon = if self.hero_extras.worn.weapon.is_some() {
                     " and weapon"
                 } else {
                     ""
@@ -1383,17 +1393,17 @@ impl Game {
                 self.armor_off(ArmorSlot::Gloves);
                 self.drop_if_carried(gloves);
             }
-            if let Some(shield) = self.worn.shield {
+            if let Some(shield) = self.hero_extras.worn.shield {
                 self.you("can no longer hold your shield!");
                 self.armor_off(ArmorSlot::Shield);
                 self.drop_if_carried(shield);
             }
-            if let Some(helmet) = self.worn.helmet {
+            if let Some(helmet) = self.hero_extras.worn.helmet {
                 self.helmet_falls(helmet, hero_x, hero_y);
             }
         }
         if (handless || t.slithy() || t.symbol == S_CENTAUR)
-            && let Some(boots) = self.worn.boots
+            && let Some(boots) = self.hero_extras.worn.boots
         {
             self.stop_donning_if(boots);
             self.your(if t.is_whirly() {
@@ -1409,7 +1419,7 @@ impl Game {
         // Not armor, but eyewear shouldn't stay worn without a head to wear it
         // on; amulet stays worn.
         if !t.has_head()
-            && let Some(eyewear) = self.worn.blindfold
+            && let Some(eyewear) = self.hero_extras.worn.blindfold
         {
             let name = self.simple_object_names(eyewear);
             let name = name.strip_prefix("pair of ").unwrap_or(&name).to_owned();
@@ -1435,7 +1445,7 @@ impl Game {
     /// gloves.
     /// C: polyself.c:drop_weapon()
     fn form_drops_weapon(&mut self, alone: bool) {
-        let Some(weapon) = self.worn.weapon else {
+        let Some(weapon) = self.hero_extras.worn.weapon else {
             return;
         };
         if alone && !self.hero_type().cant_wield() {
@@ -1444,7 +1454,11 @@ impl Game {
             }
             return;
         }
-        let second = self.worn.swap_weapon.filter(|_| self.hero.two_weapon);
+        let second = self
+            .hero_extras
+            .worn
+            .swap_weapon
+            .filter(|_| self.hero.two_weapon);
         let can_drop = self.can_let_go(weapon, "");
         let can_drop_second = second.is_none_or(|w| self.can_let_go(w, ""));
         if alone {
@@ -1512,6 +1526,7 @@ impl Game {
                 return;
             }
             if let Some(amulet) = self
+                .hero_extras
                 .worn
                 .amulet
                 .filter(|&a| self.objects.get(a).kind == AMULET_OF_UNCHANGING)
@@ -1528,7 +1543,7 @@ impl Game {
         if self.hero_type().emits_light() != 0 {
             self.delete_light_source(LS_MONSTER, LightId::Hero);
         }
-        let race = self.race.adjective.expect("a race adjective");
+        let race = self.hero_extras.race.adjective.expect("a race adjective");
         self.become_person(&format!("You return to {race} form!"));
         if self.hero.hit_points < 1 {
             self.your("old form was not healthy enough to survive.");
@@ -1547,7 +1562,7 @@ impl Game {
             self.you(&format!("and {name} return gently to the {surface}."));
         }
         self.retouch_equipment(DropUntouchable::Weapons);
-        if self.worn.gloves.is_none() {
+        if self.hero_extras.worn.gloves.is_none() {
             self.self_touch_as(NO_LONGER_RESISTANT);
         }
     }
@@ -1567,13 +1582,15 @@ impl Game {
     /// A dragon hero's skin becomes the armor that it was.
     /// C: polyself.c:skinback()
     fn skin_turns_to_armor(&mut self, silently: bool) {
-        let Some(skin) = self.worn.skin else { return };
+        let Some(skin) = self.hero_extras.worn.skin else {
+            return;
+        };
         let light = self.artifact_light_radius(skin);
         if !silently {
             self.your("skin returns to its original form.");
         }
-        self.worn.body_armor = Some(skin);
-        self.worn.skin = None;
+        self.hero_extras.worn.body_armor = Some(skin);
+        self.hero_extras.worn.skin = None;
         // Undo save/restore hack.
         self.objects.get_mut(skin).worn_mask &= !WornSlots::SPECIAL;
         if self.artifact_light(skin) {
@@ -1646,7 +1663,7 @@ impl Game {
             NO_MINVENT | MM_EDOG | MM_NOMSG,
         )?;
         self.monsters.get_mut(clone).cloned = true;
-        let name = self.player_name.clone();
+        let name = self.hero_extras.player_name.clone();
         self.name_monster(clone, &name);
         self.init_pet_memory(clone, true);
         let level = self.hero_type().level;
@@ -1876,7 +1893,7 @@ impl Game {
         if self.hero_polymorphed() {
             test(&self.hero_type())
         } else {
-            self.race.species == race
+            self.hero_extras.race.species == race
         }
     }
 
@@ -2007,9 +2024,9 @@ impl Game {
 
         let resistances = monster_type.resists;
         // What the wielded weapon does is not due to the form.
-        let weapon = self.worn.weapon.take();
+        let weapon = self.hero_extras.worn.weapon.take();
         let resists_drain = self.resists_level_drain(crate::monster::traits::Creature::Hero);
-        self.worn.weapon = weapon;
+        self.hero_extras.worn.weapon = weapon;
         let props = [
             (FIRE_RES, resistances & MR_FIRE != 0),
             (COLD_RES, resistances & MR_COLD != 0),
@@ -2041,7 +2058,7 @@ impl Game {
                 let form = if self.hero_polymorphed() {
                     monster_type
                 } else {
-                    self.catalog.monster_types[self.race.species.index()]
+                    self.catalog.monster_types[self.hero_extras.race.species.index()]
                 };
                 form.infravision()
             }),

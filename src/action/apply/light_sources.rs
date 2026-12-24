@@ -118,7 +118,7 @@ impl Game {
             self.print_message(&format!("This {name} has no {s}."));
             let candles = self
                 .objects
-                .object_chain(self.inventory)
+                .object_chain(self.hero_extras.inventory)
                 .into_iter()
                 .any(|o| Game::is_candle(self.objects.get(o).kind));
             if candles {

@@ -254,7 +254,7 @@ impl Game {
                 add(SpotAction::Eat, &format!("Eat {name}"));
             }
         }
-        if self.inventory.is_some() {
+        if self.hero_extras.inventory.is_some() {
             add(SpotAction::Inventory, "Inventory");
             add(SpotAction::Drop, "Drop items");
         }

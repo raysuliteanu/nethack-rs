@@ -267,7 +267,7 @@ impl Game {
     fn check_quest_status(&mut self, monster: MonsterId) {
         if self.monster_type_of(monster).sound == MS_NEMESIS {
             let hero = self.hero.position;
-            self.quest_status.in_battle =
+            self.hero_extras.quest_status.in_battle =
                 !self.monsters.get(monster).is_helpless() && self.is_near_monster(monster, hero);
         }
     }
@@ -488,7 +488,7 @@ impl Game {
             o.is_some_and(|o| self.objects.get(o).lit && self.artifact_light(o))
         };
         m.species == PM_GREMLIN
-            && (shines(self.worn.weapon) || shines(self.worn.body_armor))
+            && (shines(self.hero_extras.worn.weapon) || shines(self.hero_extras.worn.body_armor))
             // Not applicable if the monster can't see or the hero's out of
             // its line of sight.
             && m.can_see
@@ -564,9 +564,19 @@ impl Game {
                 self.print_monster_message(Some(monster), &format!("{name} is frightened."));
             } else if self.rng.below(10) != 0 || self.deaf() {
                 // Via flees_light(), the hero is wielding or wearing a light.
-                let source = if let Some(w) = self.worn.weapon.filter(|&w| self.artifact_light(w)) {
+                let source = if let Some(w) = self
+                    .hero_extras
+                    .worn
+                    .weapon
+                    .filter(|&w| self.artifact_light(w))
+                {
                     self.bare_artifact_name(w)
-                } else if let Some(a) = self.worn.body_armor.filter(|&a| self.artifact_light(a)) {
+                } else if let Some(a) = self
+                    .hero_extras
+                    .worn
+                    .body_armor
+                    .filter(|&a| self.artifact_light(a))
+                {
                     self.your_object_name(a)
                 } else {
                     "[its imagination?]".to_owned()
@@ -1045,7 +1055,7 @@ impl Game {
             || m.stunned
             || (m.invisible && self.rng.below(3) == 0)
             || (t.symbol == S_LEPRECHAUN
-                && self.gold_in(self.inventory).is_none()
+                && self.gold_in(self.hero_extras.inventory).is_none()
                 && (self.gold_in(m.inventory).is_some() || self.rng.below(2) != 0))
             || (t.is_wanderer() && self.rng.below(4) == 0)
             || (self.conflict() && !m.is_wizard)
@@ -1103,7 +1113,8 @@ impl Game {
             RING_CLASS,
             SPBOOK_CLASS,
         ];
-        if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
+        if Some(object) == self.hero_extras.worn.ball || Some(object) == self.hero_extras.worn.chain
+        {
             return false;
         }
         let m = self.monsters.get(monster);
@@ -1243,7 +1254,7 @@ impl Game {
         };
         m.species == PM_LEPRECHAUN
             && self.gold_in(m.inventory).is_some()
-            && amount(m.inventory) > amount(self.inventory)
+            && amount(m.inventory) > amount(self.hero_extras.inventory)
     }
 
     /// Leprechaun `monster`, out of sight, may bury its gold.

@@ -261,7 +261,7 @@ impl Game {
             return;
         }
         let (was_female, female) = (before != 0, after != 0);
-        let name = self.role.name;
+        let name = self.hero_extras.role.name;
         let role = |female: bool| name.female.filter(|_| female).or(name.male);
         let level = self.hero.experience_level;
         let rank = self.rank_of(level, female);

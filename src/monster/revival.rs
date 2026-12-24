@@ -174,8 +174,10 @@ impl Game {
         old.inventory = new.inventory;
         old.id = new.id;
         // Might be bringing quest leader back to life.
-        if self.quest_status.leader_is_dead && old.id == self.quest_status.leader_id {
-            self.quest_status.leader_is_dead = false;
+        if self.hero_extras.quest_status.leader_is_dead
+            && old.id == self.hero_extras.quest_status.leader_id
+        {
+            self.hero_extras.quest_status.leader_is_dead = false;
         }
         old.position = new.position;
         old.believed_hero_position.x = new.believed_hero_position.x;
@@ -493,7 +495,7 @@ impl Game {
         let o = self.objects.get(corpse);
         let location = o.location;
         let chewed = o.nutrition_left != 0;
-        let wielded = self.worn.weapon == Some(corpse);
+        let wielded = self.hero_extras.worn.weapon == Some(corpse);
         let mut carrier = o.carrier.filter(|_| location == OBJ_MINVENT);
         let t = self.catalog.monster_types[o.corpse_species as usize];
         let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
@@ -912,7 +914,7 @@ impl Game {
         let seen = monster.is_none_or(|m| self.can_see_monster(m));
         let head = match monster {
             Some(m) => self.monsters.get(m).inventory,
-            None => self.inventory,
+            None => self.hero_extras.inventory,
         };
         let mut revived = 0;
         for object in self.objects.object_chain(head) {
@@ -1011,7 +1013,7 @@ impl Game {
             }
         } else {
             // Couldn't see corpse's location.
-            if self.role.species == PM_HEALER && !self.deaf() && !t.nonliving() {
+            if self.hero_extras.role.species == PM_HEALER && !self.deaf() && !t.nonliving() {
                 if self.hallucination() {
                     self.you_hear("a defibrillator.");
                 } else {

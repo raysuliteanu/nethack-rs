@@ -298,7 +298,7 @@ impl Game {
                 // This overrides hallucination, for the monster's perspective.
                 let who = self.monster_exact_name(monster);
                 let form = self.hero_form_name();
-                let name = self.player_name.clone();
+                let name = self.hero_extras.player_name.clone();
                 if you.symbol == S_EEL || self.hero.current_species == PM_TRAPPER {
                     self.print_message(&format!(
                         "Wait, {who}!  There's a hidden {form} named {name} there!"
@@ -326,7 +326,7 @@ impl Game {
             } else {
                 let who = self.monster_exact_name(monster);
                 let form = self.hero_form_name();
-                let name = self.player_name.clone();
+                let name = self.hero_extras.player_name.clone();
                 self.print_message(&format!("Wait, {who}!  That's a {form} named {name}!"));
             }
             if sticky {
@@ -347,7 +347,7 @@ impl Game {
         if seen {
             let who = self.monster_exact_name(monster);
             let what = self.posing_object_name(pose, self.hero.appearance);
-            let name = self.player_name.clone();
+            let name = self.hero_extras.player_name.clone();
             self.print_message(&format!(
                 "Wait, {who}!  That {what} is really {form} named {name}!"
             ));
@@ -983,8 +983,12 @@ impl Game {
         }
         if result.damage > 0 {
             // The Mitre of Holiness protects, even if not currently blessed.
-            let mitre = self.role.species == nethack_data::tables::ids::PM_CLERIC
-                && self.worn.helmet.is_some_and(|h| self.is_quest_artifact(h))
+            let mitre = self.hero_extras.role.species == nethack_data::tables::ids::PM_CLERIC
+                && self
+                    .hero_extras
+                    .worn
+                    .helmet
+                    .is_some_and(|h| self.is_quest_artifact(h))
                 && self.hates_blessings(Creature::Monster(monster));
             result.damage = if mitre {
                 (result.damage + 1) / 2
@@ -1125,7 +1129,7 @@ impl Game {
             return false;
         }
         let damage_type = attack.damage_type;
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         let object = if damage_type == AD_DRIN {
             w.helmet
         } else {
@@ -1181,7 +1185,7 @@ impl Game {
     pub(super) fn erode_hero_armor(&mut self, kind: ErosionType) {
         loop {
             let place = self.rng.below(5);
-            let w = &self.worn;
+            let w = &self.hero_extras.worn;
             if place == 1 {
                 if let Some(target) = w.cloak.or(w.body_armor).or(w.shirt) {
                     let name = self.object_name(target);
@@ -1354,7 +1358,7 @@ impl Game {
 
     /// C macro: youprop.h:Half_gas_damage()
     pub(crate) fn wears_wet_towel(&self) -> bool {
-        self.worn.blindfold.is_some_and(|b| {
+        self.hero_extras.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0
         })

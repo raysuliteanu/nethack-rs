@@ -206,7 +206,7 @@ impl Game {
                         0
                     };
                 }
-                match self.role.species {
+                match self.hero_extras.role.species {
                     PM_CLERIC | PM_MONK | PM_WIZARD => hero_damage /= 5,
                     PM_HEALER | PM_KNIGHT => hero_damage /= 2,
                     _ => {}
@@ -387,7 +387,7 @@ impl Game {
             }
             if damage_type == AD_FIRE {
                 self.burn_armor(Creature::Hero);
-                let head = self.inventory;
+                let head = self.hero_extras.inventory;
                 self.ignite_items(head);
             }
             self.destroy_items(damage_type, damage);
@@ -803,8 +803,10 @@ impl Game {
         } else {
             self.level.objects_at[index]
         } {
-            if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
-                let was_chain = Some(object) == self.worn.chain;
+            if Some(object) == self.hero_extras.worn.ball
+                || Some(object) == self.hero_extras.worn.chain
+            {
+                let was_chain = Some(object) == self.hero_extras.worn.chain;
                 self.print_message_the("chain shatters!");
                 self.unpunish();
                 if was_chain {

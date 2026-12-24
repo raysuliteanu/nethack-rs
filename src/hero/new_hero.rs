@@ -770,7 +770,7 @@ impl Game {
 
     /// C macro: you.h:Role_if()
     pub(crate) fn role_if(&self, species: Species) -> bool {
-        self.role.species == species
+        self.hero_extras.role.species == species
     }
 
     /// The role's starting inventory and the object types it knows. C
@@ -778,7 +778,7 @@ impl Game {
     /// C: u_init.c:u_init_role()
     fn hero_init_role(&mut self) {
         self.clock.moves = 1;
-        match self.role.species {
+        match self.hero_extras.role.species {
             PM_ARCHEOLOGIST => {
                 self.initial_inventory(&INI_ARCHEOLOGIST);
                 if self.rng.below(10) == 0 {
@@ -902,13 +902,13 @@ impl Game {
             }
             _ => {}
         }
-        self.no_create_types = [STRANGE_OBJECT; 4];
+        self.hero_extras.no_create_types = [STRANGE_OBJECT; 4];
     }
 
     /// The race's extra starting objects and the object types it knows.
     /// C: u_init.c:u_init_race()
     fn hero_init_race(&mut self) {
-        match self.race.species {
+        match self.hero_extras.race.species {
             PM_ELF => {
                 if self.role_if(PM_CLERIC) || self.role_if(PM_WIZARD) {
                     const TROTYP: [ObjectTypeId; 6] = [
@@ -1008,8 +1008,8 @@ impl Game {
         self.hero.moved = false;
         self.hero.deaths = 0;
         self.hero.rises_as = NON_PM.0;
-        self.hero.current_species = self.role.species;
-        self.hero.original_species = self.role.species;
+        self.hero.current_species = self.hero_extras.role.species;
+        self.hero.original_species = self.hero_extras.role.species;
         self.hero.lycanthropy = NON_PM;
         self.set_hero_as_monster();
 
@@ -1028,7 +1028,7 @@ impl Game {
         self.hero.max_experience_level = 1;
 
         self.init_hero_hunger();
-        for spell in &mut self.spellbook {
+        for spell in &mut self.hero_extras.spellbook {
             spell.id = NO_SPELL;
         }
         self.hero.prayer_timeout = 300;
@@ -1054,12 +1054,12 @@ impl Game {
     /// C: botl.c:max_rank_sz()
     pub(crate) fn max_rank_title_length(&mut self) {
         let mut max_roll = 0;
-        for rank in &self.role.rank {
+        for rank in &self.hero_extras.role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
                 max_roll = max_roll.max(title.len());
             }
         }
-        self.max_rank_title_length = max_roll as i32;
+        self.hero_extras.max_rank_title_length = max_roll as i32;
     }
 
     /// The hero starts out not hungry.
@@ -1126,7 +1126,7 @@ impl Game {
     /// The skills the role can learn.
     /// C: u_init.c:skills_for_role()
     fn skills_for_role(&self) -> &'static [(SkillKind, i8)] {
-        match self.role.species {
+        match self.hero_extras.role.species {
             PM_ARCHEOLOGIST => &SKILL_A,
             PM_BARBARIAN => &SKILL_B,
             PM_CAVE_DWELLER => &SKILL_C,
@@ -1166,7 +1166,7 @@ impl Game {
         let mut object_type = self.objects.get(object).kind;
         let mut tries = 0;
         while object_type == WAN_WISHING
-            || self.no_create_types.contains(&object_type)
+            || self.hero_extras.no_create_types.contains(&object_type)
             || object_type == RIN_LEVITATION
             || object_type == POT_HALLUCINATION
             || object_type == POT_ACID
@@ -1177,7 +1177,7 @@ impl Game {
             || object_type == RIN_AGGRAVATE_MONSTER
             || object_type == RIN_HUNGER
             || object_type == WAN_NOTHING
-            || (object_type == RIN_POISON_RESISTANCE && self.race.species == PM_ORC)
+            || (object_type == RIN_POISON_RESISTANCE && self.hero_extras.race.species == PM_ORC)
             || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(object).class == SPBOOK_CLASS
@@ -1201,12 +1201,11 @@ impl Game {
     /// Substitutes the race's version of a starting object.
     /// C: u_init.c:ini_inv_obj_substitution()
     fn initial_inventory_substitution(&mut self, object: ObjectId) -> ObjectTypeId {
-        if self.race.species != PM_HUMAN {
+        if self.hero_extras.race.species != PM_HUMAN {
             let object_type = self.objects.get(object).kind;
-            if let Some(&(_, _, substitute)) = INV_SUBS
-                .iter()
-                .find(|&&(race, item, _)| race == self.race.species && item == object_type)
-            {
+            if let Some(&(_, _, substitute)) = INV_SUBS.iter().find(|&&(race, item, _)| {
+                race == self.hero_extras.race.species && item == object_type
+            }) {
                 self.objects.get_mut(object).kind = substitute;
             }
         }
@@ -1291,7 +1290,7 @@ impl Game {
         }
         let armor_category = class.subtype;
         if o.class == ARMOR_CLASS {
-            let w = self.worn;
+            let w = self.hero_extras.worn;
             let weapon_bimanual = w.weapon.is_some_and(|u| self.bimanual(u));
             if armor_category == ARM_SHIELD && w.shield.is_none() && !weapon_bimanual {
                 self.set_two_weapon(false);
@@ -1317,14 +1316,14 @@ impl Game {
             || o.kind == ROCK
         {
             if self.is_ammo(object) || self.is_missile(object) {
-                if self.worn.quiver.is_none() {
+                if self.hero_extras.worn.quiver.is_none() {
                     self.set_quiver(Some(object));
                 }
-            } else if self.worn.weapon.is_none()
-                && (self.worn.shield.is_none() || !self.bimanual(object))
+            } else if self.hero_extras.worn.weapon.is_none()
+                && (self.hero_extras.worn.shield.is_none() || !self.bimanual(object))
             {
                 self.set_weapon(Some(object));
-            } else if self.worn.swap_weapon.is_none() {
+            } else if self.hero_extras.worn.swap_weapon.is_none() {
                 self.set_swap_weapon(Some(object));
             }
         }
@@ -1351,18 +1350,18 @@ impl Game {
                 let object_type = self.objects.get(object).kind;
                 match object_type {
                     WAN_POLYMORPH | RIN_POLYMORPH | POT_POLYMORPH => {
-                        self.no_create_types[0] = RIN_POLYMORPH_CONTROL;
+                        self.hero_extras.no_create_types[0] = RIN_POLYMORPH_CONTROL;
                     }
                     RIN_POLYMORPH_CONTROL => {
-                        self.no_create_types[0] = RIN_POLYMORPH;
-                        self.no_create_types[1] = SPE_POLYMORPH;
-                        self.no_create_types[2] = POT_POLYMORPH;
+                        self.hero_extras.no_create_types[0] = RIN_POLYMORPH;
+                        self.hero_extras.no_create_types[1] = SPE_POLYMORPH;
+                        self.hero_extras.no_create_types[2] = POT_POLYMORPH;
                     }
                     _ => {}
                 }
                 let class = self.objects.get(object).class;
                 if class == RING_CLASS || class == SPBOOK_CLASS {
-                    self.no_create_types[3] = object_type;
+                    self.hero_extras.no_create_types[3] = object_type;
                 }
                 object
             };
@@ -1395,9 +1394,9 @@ impl Game {
     /// Gives the hero the starting inventory and attributes.
     /// C: u_init.c:u_init_inventory_attrs()
     pub fn hero_init_inventory_attributes(&mut self) {
-        self.last_inventory_letter = 51;
+        self.hero_extras.last_inventory_letter = 51;
         // What an earlier roll gave.
-        while let Some(object) = self.inventory {
+        while let Some(object) = self.hero_extras.inventory {
             self.use_up_all(object);
         }
         self.hero.starting_gold = 0;
@@ -1429,7 +1428,7 @@ impl Game {
             }
         }
         self.hero.skill_slots = 2;
-        let known = match self.role.species {
+        let known = match self.hero_extras.role.species {
             PM_HEALER => SPE_HEALING,
             PM_CLERIC | PM_KNIGHT | PM_MONK => SPE_PROTECTION,
             PM_WIZARD => SPE_FORCE_BOLT,
@@ -1478,7 +1477,7 @@ impl Game {
         add(self, 0, no, "", false);
         // Identify what there is, without discovering it.
         self.options.instance_flags.override_id += 1;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let glyph = self.object_to_glyph(object);
             let name = self.distant_name(object, Self::full_object_name);
             add(self, 0, glyph, &name, false);
@@ -1504,7 +1503,7 @@ impl Game {
     /// armor class.
     /// C: u_init.c:u_init_skills_discoveries()
     pub fn hero_init_skills_discoveries(&mut self) {
-        let mut object = self.inventory;
+        let mut object = self.hero_extras.inventory;
         while let Some(item) = object {
             self.initial_inventory_use_object(item);
             object = self.objects.get(item).next;
@@ -1556,7 +1555,7 @@ impl Game {
             if before.is_some()
                 && let Some(previous) = self
                     .objects
-                    .object_chain(self.inventory)
+                    .object_chain(self.hero_extras.inventory)
                     .into_iter()
                     .find(|&o| self.objects.get(o).next == before)
             {
@@ -1565,13 +1564,13 @@ impl Game {
                 self.objects.get_mut(item).location = OBJ_INVENT;
                 break 'added item;
             }
-            if let Some(q) = self.worn.quiver
+            if let Some(q) = self.hero_extras.worn.quiver
                 && let Some(merged) = self.merged(q, item)
             {
                 break 'added merged;
             }
             let mut previous = None;
-            let mut object = self.inventory;
+            let mut object = self.hero_extras.inventory;
             while let Some(o) = object {
                 if let Some(merged) = self.merged(o, item) {
                     break 'added merged;
@@ -1586,8 +1585,8 @@ impl Game {
                     self.objects.get_mut(item).next = None;
                 }
                 _ => {
-                    self.objects.get_mut(item).next = self.inventory;
-                    self.inventory = Some(item);
+                    self.objects.get_mut(item).next = self.hero_extras.inventory;
+                    self.hero_extras.inventory = Some(item);
                     if self.flags.invlet_constant {
                         self.reorder_inventory();
                     }
@@ -1598,7 +1597,7 @@ impl Game {
             // return is not to go there.
             if was_thrown
                 && self.flags.pickup_thrown
-                && self.worn.quiver.is_none()
+                && self.hero_extras.worn.quiver.is_none()
                 && ArtifactNumber(i16::from(self.objects.get(item).artifact)) != ART_MJOLLNIR
                 && self.objects.get(item).kind != AKLYS
                 && (self.is_throwing_weapon(item) || self.is_ammo(item))
@@ -1647,7 +1646,7 @@ impl Game {
     /// C: attrib.c:stone_luck()
     pub(crate) fn stone_luck(&self, include_uncursed: bool) -> i64 {
         let mut bonus_chance = 0;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.confers_luck(object) {
                 let o = self.objects.get(object);
                 if o.cursed {
@@ -1707,7 +1706,7 @@ impl Game {
             s.max_skill = P_ISRESTRICTED.into();
             s.advance = 0;
         }
-        let mut object = self.inventory;
+        let mut object = self.hero_extras.inventory;
         while let Some(o) = object {
             if !self.is_ammo(o) {
                 let skill = self.weapon_type(Some(o));
@@ -1718,11 +1717,11 @@ impl Game {
             object = self.objects.get(o).next;
         }
         let skills = &mut self.hero.weapon_skills;
-        if self.role.species == PM_HEALER || self.role.species == PM_MONK {
+        if self.hero_extras.role.species == PM_HEALER || self.hero_extras.role.species == PM_MONK {
             skills[P_HEALING_SPELL.index()].skill = P_BASIC.into();
-        } else if self.role.species == PM_CLERIC {
+        } else if self.hero_extras.role.species == PM_CLERIC {
             skills[P_CLERIC_SPELL.index()].skill = P_BASIC.into();
-        } else if self.role.species == PM_WIZARD {
+        } else if self.hero_extras.role.species == PM_WIZARD {
             skills[P_ATTACK_SPELL.index()].skill = P_BASIC.into();
             skills[P_ENCHANTMENT_SPELL.index()].skill = P_BASIC.into();
         }
@@ -1737,7 +1736,7 @@ impl Game {
         if bare.max_skill > i16::from(P_EXPERT) {
             bare.skill = P_BASIC.into();
         }
-        if self.role.pet_species == PM_PONY {
+        if self.hero_extras.role.pet_species == PM_PONY {
             skills[P_RIDING.index()].skill = P_BASIC.into();
         }
         for s in skills.iter_mut() {
@@ -1748,7 +1747,8 @@ impl Game {
                 s.advance = (level * level * 20) as u16;
             }
         }
-        let special = self.spell_skill_type(ObjectTypeId(self.role.special_spell as i16));
+        let special =
+            self.spell_skill_type(ObjectTypeId(self.hero_extras.role.special_spell as i16));
         self.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
@@ -1794,15 +1794,17 @@ impl Game {
     /// C: spell.c:initialspell()
     fn initial_spell(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
-        let i = (0..MAXSPELL)
-            .find(|&i| self.spellbook[i].id == NO_SPELL || self.spellbook[i].id == object_type);
+        let i = (0..MAXSPELL).find(|&i| {
+            self.hero_extras.spellbook[i].id == NO_SPELL
+                || self.hero_extras.spellbook[i].id == object_type
+        });
         match i {
             None => panic!("Too many spells memorized!"),
-            Some(i) if self.spellbook[i].id != NO_SPELL => {
+            Some(i) if self.hero_extras.spellbook[i].id != NO_SPELL => {
                 panic!("Spell {} already known.", object_type.0)
             }
             Some(i) => {
-                self.spellbook[i] = KnownSpell {
+                self.hero_extras.spellbook[i] = KnownSpell {
                     id: object_type,
                     level: self.catalog.object_types.types[object_type.index()]
                         .spell_level()

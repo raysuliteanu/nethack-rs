@@ -60,7 +60,7 @@ impl Game {
             .next_here_chain(self.level.objects_at[index])
             .into_iter()
             .find(|&o| self.objects.get(o).kind == GOLD_PIECE);
-        let carried = self.gold_in(self.inventory);
+        let carried = self.gold_in(self.hero_extras.inventory);
         let more = |g: &Game, floor: ObjectId| match carried {
             Some(carried) => g.objects.get(floor).quantity > g.objects.get(carried).quantity,
             None => true,
@@ -160,7 +160,7 @@ impl Game {
         let wanted = std::mem::take(&mut self.context.loop_state.stolen_object_id);
         let found = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.objects.get(o).id == wanted);
         if let Some(object) = found {
@@ -179,7 +179,7 @@ impl Game {
         }
         let object = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.objects.get(o).id == wanted);
         let monster = self
@@ -228,7 +228,7 @@ impl Game {
         for article in ["the ", "an ", "a "] {
             if let Some(rest) = what.strip_prefix(article) {
                 // "An iron chain (attached to you)" is not "your".
-                let whose = if Some(object) == self.worn.chain {
+                let whose = if Some(object) == self.hero_extras.worn.chain {
                     "the"
                 } else {
                     "your"
@@ -271,7 +271,7 @@ impl Game {
         // At most one item will pass donning() test at any given time.
         let Some(object) = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.objects.get(o).worn_mask.intersects(W_ARMOR) && self.donning(o))
         else {
@@ -309,6 +309,7 @@ impl Game {
     /// C: steal.c:steal()
     fn nothing_to_steal(&mut self, monster: MonsterId, monkey: bool, name: &str) -> Theft {
         if let Some(chain) = self
+            .hero_extras
             .worn
             .chain
             .filter(|_| !monkey && self.rng.below(4) != 0)
@@ -367,10 +368,10 @@ impl Game {
     /// What monster thieves go for, by weight, if anything.
     /// C: steal.c:steal()
     fn choose_loot(&mut self) -> Option<ObjectId> {
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let candidates: Vec<(ObjectId, i32)> = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .filter(|&o| {
                 (worn.body_armor.is_none() || Some(o) != worn.cloak)
@@ -421,7 +422,7 @@ impl Game {
     /// Whether `object` is stuck to the hero, for a monkey.
     /// C: steal.c:steal()
     fn loot_is_stuck(&mut self, object: ObjectId) -> bool {
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         if Some(object) == worn.quiver
             || (Some(object) == worn.swap_weapon && !self.hero.two_weapon)
         {
@@ -466,10 +467,10 @@ impl Game {
             self.maybe_finished_meal(false);
         }
         let count = self.inventory_count(false);
-        if count == 0 || (count == 1 && self.worn.skin.is_some()) {
+        if count == 0 || (count == 1 && self.hero_extras.worn.skin.is_some()) {
             return self.nothing_to_steal(monster, monkey, &name);
         }
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let adorned = self.hero.properties[ADORNED].extrinsic;
         let mut retried = false;
         let mut object = if monkey || worn.gloves.is_some() {
@@ -642,7 +643,7 @@ impl Game {
         let Some(target) = self.special_item_to_steal(monster) else {
             return;
         };
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let is = |o: Option<ObjectId>| o == Some(target);
         let take_off = |g: &mut Self, o: Option<ObjectId>| {
             if let Some(o) = o {
@@ -692,7 +693,7 @@ impl Game {
         // Any quest artifact, not just the hero's own.
         let wanted = |g: &Self, wants: &dyn Fn(&crate::object::Object) -> bool| {
             g.objects
-                .object_chain(g.inventory)
+                .object_chain(g.hero_extras.inventory)
                 .into_iter()
                 .filter(|&o| wants(g.objects.get(o)))
                 .collect::<Vec<_>>()
@@ -734,7 +735,7 @@ impl Game {
         chance: i32,
         artifact_chance: i32,
     ) {
-        if [self.worn.ball, self.worn.chain].contains(&Some(object))
+        if [self.hero_extras.worn.ball, self.hero_extras.worn.chain].contains(&Some(object))
             || self.objects.get(object).class == ROCK_CLASS
             || self.object_resists(object, 100 - chance, 100 - artifact_chance)
             || !self.monster_can_touch_artifact(monster, object)

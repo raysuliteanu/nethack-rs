@@ -346,10 +346,10 @@ fn create_monster(
     };
     if game.topology.in_mines(game.hero.level)
         && species.is_some_and(|species| {
-            game.catalog.monster_types[species.index()].your_race(game.race.self_mask)
+            game.catalog.monster_types[species.index()].your_race(game.hero_extras.race.self_mask)
         })
         && matches!(
-            game.race.species,
+            game.hero_extras.race.species,
             nethack_data::tables::ids::PM_DWARF | nethack_data::tables::ids::PM_GNOME
         )
         && game.rng.below(3) != 0

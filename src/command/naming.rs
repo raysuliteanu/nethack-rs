@@ -125,7 +125,7 @@ impl Game {
             let line = format!(
                 "This {} creature is called {} and cannot be renamed.",
                 self.beautiful(),
-                self.player_name
+                self.hero_extras.player_name
             );
             self.print_message(&line);
             return;
@@ -391,7 +391,7 @@ impl Game {
 
     /// Asks what the `C` command is to name, as a key in "miofda".
     fn call_command_menu(&mut self) -> u8 {
-        let carrying = self.inventory.is_some();
+        let carrying = self.hero_extras.inventory.is_some();
         let items = [
             (b'm', b'C', "a monster", true),
             (b'i', b'y', "a particular object in inventory", carrying),
@@ -583,9 +583,9 @@ impl Game {
         let plural = self.objects.get(object).quantity > 1;
         if self.hallucination() {
             let female = self.hero_own_form_is_female();
-            let role = match self.role.name.female {
+            let role = match self.hero_extras.role.name.female {
                 Some(name) if female => name,
-                _ => self.role.name.male.unwrap_or_default(),
+                _ => self.hero_extras.role.name.male.unwrap_or_default(),
             };
             let level = self.rng.below_on_display_rng(30) + 1;
             let rank = self.rank_of(level, female);

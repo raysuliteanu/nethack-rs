@@ -224,7 +224,7 @@ impl Game {
             return self.teleport_at_will(true);
         }
         let old_property = self.hero.properties[TELEPORT];
-        let old_spells = self.spellbook.clone();
+        let old_spells = self.hero_extras.spellbook.clone();
         let property = &mut self.hero.properties[TELEPORT];
         if way == b'n' {
             property.intrinsic |= I_SPECIAL; // Confer intrinsic teleportation.
@@ -280,6 +280,7 @@ impl Game {
     /// C: spell.c:tport_spell()
     fn pretend_teleport_spell(&mut self, know: bool) {
         let at = self
+            .hero_extras
             .spellbook
             .iter()
             .position(|s| s.id == SPE_TELEPORT_AWAY || s.id == NO_SPELL);
@@ -288,12 +289,12 @@ impl Game {
             self.impossible("tport_spell: spellbook full");
             return;
         };
-        let known = self.spellbook[at].id == SPE_TELEPORT_AWAY;
+        let known = self.hero_extras.spellbook[at].id == SPE_TELEPORT_AWAY;
         if known && !know {
-            self.spellbook[at].id = NO_SPELL;
+            self.hero_extras.spellbook[at].id = NO_SPELL;
         } else if !known && know {
             let level = self.catalog.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
-            let spell = &mut self.spellbook[at];
+            let spell = &mut self.hero_extras.spellbook[at];
             spell.id = SPE_TELEPORT_AWAY;
             spell.level = level as _;
             spell.retention = KEEN;
@@ -303,7 +304,7 @@ impl Game {
     /// Undoes `pretend_teleport_spell()`, given the spells before it.
     /// C: spell.c:tport_spell()
     fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::KnownSpell]) {
-        for (spell, old) in self.spellbook.iter_mut().zip(old_spells) {
+        for (spell, old) in self.hero_extras.spellbook.iter_mut().zip(old_spells) {
             if spell.id != old.id {
                 *spell = *old;
             }
@@ -384,7 +385,7 @@ impl Game {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let mut casts = false;
         let able = self.teleportation();
-        let wizard = self.role.species == PM_WIZARD;
+        let wizard = self.hero_extras.role.species == PM_WIZARD;
         let level = self.hero.experience_level;
         let natural = self
             .creature_type(crate::monster::traits::Creature::Hero)
@@ -392,7 +393,7 @@ impl Game {
         if !able || (level < if wizard { 8 } else { 12 } && !natural) {
             // Try to use the spell.
             let spell = self.spell_index(SPE_TELEPORT_AWAY);
-            let fresh = spell.is_some_and(|i| self.spellbook[i].retention > KEEN / 10);
+            let fresh = spell.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10);
             casts = fresh && !self.confusion();
             if !casts {
                 self.you(if able {
@@ -814,7 +815,7 @@ impl Game {
         let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         self.you("cease to exist.");
-        if self.inventory.is_some() {
+        if self.hero_extras.inventory.is_some() {
             let hero = self.hero.position;
             let surface = self.surface(hero.x, hero.y);
             self.your(&format!("possessions land on the {surface} with a thud."));
@@ -824,7 +825,7 @@ impl Game {
             crate::end_of_game::Killer::Plain("committed suicide"),
         );
         self.print_message("An energized cloud of dust begins to coalesce.");
-        let gather = if self.inventory.is_some() {
+        let gather = if self.hero_extras.inventory.is_some() {
             ", and you gather up all your possessions"
         } else {
             ""
@@ -992,6 +993,7 @@ impl Game {
         // dragging is allowed; otherwise they are teleporting, so it leaves
         // the map and follows.
         let mut ball_active = self
+            .hero_extras
             .worn
             .ball
             .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
@@ -1003,7 +1005,7 @@ impl Game {
             && self.near_capacity() <= crate::hero::movement::SLT_ENCUMBER
             && step <= 1;
         let mut ball_in_range = false;
-        if let Some(ball) = self.worn.ball.filter(|_| ball_active) {
+        if let Some(ball) = self.hero_extras.worn.ball.filter(|_| ball_active) {
             let o = self.objects.get(ball);
             let (x, y) = (o.position.x, o.position.y);
             if !self.carried(ball)
@@ -1030,7 +1032,7 @@ impl Game {
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
         }
         if was_swallowed {
-            if self.worn.ball.is_some() {
+            if self.hero_extras.worn.ball.is_some() {
                 // Ball&chain are off map while swallowed.
                 ball_active = true;
                 ball_in_range = false;
@@ -1045,10 +1047,10 @@ impl Game {
                 // Dragging fails if hero is encumbered beyond 'burdened'. The
                 // ball might've been cleared via drag_ball -> spoteffects ->
                 // dotrap -> magic trap unless dragging is disallowed.
-                ball_active = self
-                    .worn
-                    .ball
-                    .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
+                ball_active =
+                    self.hero_extras.worn.ball.is_some_and(|ball| {
+                        self.objects.get(ball).location != crate::object::OBJ_FREE
+                    });
                 if ball_active {
                     self.lift_ball_and_chain(); // To match placing it below.
                 }

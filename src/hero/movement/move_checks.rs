@@ -266,14 +266,14 @@ impl Game {
             } else if self.flags.autodig
                 && self.context.action.run_mode == 0
                 && !self.context.action.no_pickup
-                && self.worn.weapon.is_some_and(|w| {
+                && self.hero_extras.worn.weapon.is_some_and(|w| {
                     let object_type = self.objects.get(w).kind;
                     object_type == nethack_data::tables::ids::PICK_AXE
                         || object_type == nethack_data::tables::ids::DWARVISH_MATTOCK
                 })
             {
                 if mode == DO_MOVE {
-                    let tool = self.worn.weapon.expect("a digging tool");
+                    let tool = self.hero_extras.worn.weapon.expect("a digging tool");
                     self.use_digging_tool(tool);
                 }
                 return false;

@@ -110,8 +110,8 @@ fn rust_game(seed: u64, choices: Choices, rfilter: &RoleFilter, plname: &str) ->
     game.flags.initial_alignment = choices.align;
     game.flags.female = choices.female;
     game.flags.pantheon = -1;
-    game.player_name = plname.to_owned();
-    game.role_filter = *rfilter;
+    game.hero_extras.player_name = plname.to_owned();
+    game.hero_extras.role_filter = *rfilter;
     rng_trace::start(&mut game.rng);
     game
 }
@@ -187,21 +187,25 @@ fn role_init_matches_c() {
                     &*(&raw const g::svq),
                 )
             };
-            assert_eq!(c_text(&svp.plname), game.player_name, "{context}: plname");
+            assert_eq!(
+                c_text(&svp.plname),
+                game.hero_extras.player_name,
+                "{context}: plname"
+            );
             assert_eq!(
                 c_text(&svp.pl_character),
-                game.role_name,
+                game.hero_extras.role_name,
                 "{context}: pl_character"
             );
-            assert_eq!(c_role(&gu.urole), game.role, "{context}: urole");
-            assert_eq!(c_race(&gu.urace), game.race, "{context}: urace");
+            assert_eq!(c_role(&gu.urole), game.hero_extras.role, "{context}: urole");
+            assert_eq!(c_race(&gu.urace), game.hero_extras.race, "{context}: urace");
             let status = &svq.quest_status;
             assert_eq!(
                 (status.ldrgend(), status.nemgend(), status.godgend()),
                 (
-                    game.quest_status.leader_gender.into(),
-                    game.quest_status.nemesis_gender.into(),
-                    game.quest_status.god_gender.into()
+                    game.hero_extras.quest_status.leader_gender.into(),
+                    game.hero_extras.quest_status.nemesis_gender.into(),
+                    game.hero_extras.quest_status.god_gender.into()
                 ),
                 "{context}: leader, nemesis and god genders"
             );

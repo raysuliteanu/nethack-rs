@@ -117,12 +117,12 @@ impl Game {
         if self.objects.get(object).contents.is_some() {
             self.monster_empties_container(monster, object);
         }
-        if Some(object) == self.worn.ball {
+        if Some(object) == self.hero_extras.worn.ball {
             self.unpunish();
             self.destroy_object(object);
             return;
         }
-        if Some(object) == self.worn.chain {
+        if Some(object) == self.hero_extras.worn.chain {
             self.unpunish(); // Frees the chain.
             return;
         }
@@ -369,8 +369,8 @@ impl Game {
                 && !self.resists_stoning(creature))
                 // Don't engulf boulders and statues or ball and chain.
                 || class == ROCK_CLASS
-                || Some(object) == self.worn.ball
-                || Some(object) == self.worn.chain
+                || Some(object) == self.hero_extras.worn.ball
+                || Some(object) == self.hero_extras.worn.chain
                 || kind == SCR_SCARE_MONSTER
             {
                 // Do nothing -- neither eaten nor engulfed.

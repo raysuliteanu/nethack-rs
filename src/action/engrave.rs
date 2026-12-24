@@ -791,7 +791,7 @@ impl Game {
                     }
                 }
             }
-            TOOL_CLASS if Some(object) == self.worn.blindfold => {
+            TOOL_CLASS if Some(object) == self.hero_extras.worn.blindfold => {
                 self.print_message("That is a bit difficult to engrave with, don't you think?");
                 attempt.result = ECMD_FAIL;
                 return false;
@@ -880,8 +880,8 @@ impl Game {
     pub(crate) fn finish_towel_change(&mut self, object: ObjectId, new_special: i8) {
         self.objects.get_mut(object).special = new_special.min(7);
         if self.carried(object) {
-            if Some(object) == self.worn.weapon {
-                self.wielding_non_weapon = new_special <= 0;
+            if Some(object) == self.hero_extras.worn.weapon {
+                self.hero_extras.wielding_non_weapon = new_special <= 0;
             }
             self.update_inventory();
         }
@@ -948,7 +948,7 @@ impl Game {
         };
         if !self.freehand()
             && object.is_none_or(|o| {
-                Some(o) != self.worn.weapon && self.objects.get(o).worn_mask.is_empty()
+                Some(o) != self.hero_extras.worn.weapon && self.objects.get(o).worn_mask.is_empty()
             })
         {
             let hand = self.hands(false);
@@ -1281,7 +1281,11 @@ impl Game {
             return 0;
         }
         let stylus = self.context.action.engraving.stylus;
-        let held = stylus.is_some_and(|s| self.objects.object_chain(self.inventory).contains(&s));
+        let held = stylus.is_some_and(|s| {
+            self.objects
+                .object_chain(self.hero_extras.inventory)
+                .contains(&s)
+        });
         if !self.context.loop_state.engraving_by_hand && !held {
             self.you("are unable to continue engraving.");
             return 0;

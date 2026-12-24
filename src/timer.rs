@@ -282,11 +282,12 @@ impl Game {
         if self.flags.friday_13th {
             base_luck -= 1;
         }
-        if self.quest_status.killed_leader {
+        if self.hero_extras.quest_status.killed_leader {
             base_luck -= 4;
         }
-        if self.role.species == PM_ARCHEOLOGIST
+        if self.hero_extras.role.species == PM_ARCHEOLOGIST
             && self
+                .hero_extras
                 .worn
                 .helmet
                 .is_some_and(|h| self.objects.get(h).kind == FEDORA)
@@ -623,7 +624,7 @@ impl Game {
                 self.survive_timeout(STRANGLED);
                 // Must be declining to die in wizard or explore mode; treat it
                 // like being cured of strangulation by prayer.
-                if let Some(amulet) = self.worn.amulet
+                if let Some(amulet) = self.hero_extras.worn.amulet
                     && self.objects.get(amulet).kind == AMULET_OF_STRANGULATION
                 {
                     self.your("amulet vanishes!");
@@ -754,7 +755,7 @@ impl Game {
                     });
                 }
                 if prop == STONE_RES {
-                    let weapon = self.worn.weapon;
+                    let weapon = self.hero_extras.worn.weapon;
                     self.wielded_corpse_petrifies(weapon, None, false);
                 }
             }
@@ -893,7 +894,7 @@ impl Game {
             } else {
                 self.you(&format!("trip over {what}."));
             }
-            if self.worn.boots.is_none()
+            if self.hero_extras.worn.boots.is_none()
                 && self.is_petrifying_corpse(object)
                 && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
@@ -1290,7 +1291,10 @@ impl Game {
             if self.objects.get(outer).location == OBJ_INVENT {
                 let lighter = self.objects.get(outer).weight != old_weight;
                 // For a bag of holding the total weight might not change.
-                if gone || (shrinks && lighter) || self.near_capacity() != self.last_encumbrance {
+                if gone
+                    || (shrinks && lighter)
+                    || self.near_capacity() != self.hero_extras.last_encumbrance
+                {
                     let name = self.your_object_name_capitalized(outer);
                     let becomes = if lighter { "becomes" } else { "seems" };
                     let slightly = if gone { "" } else { " slightly" };
@@ -1513,7 +1517,7 @@ impl Game {
             OBJ_INVENT => {
                 let worn = o.worn_mask;
                 if self.flags.verbose {
-                    let wielded = self.worn.weapon == Some(object);
+                    let wielded = self.hero_extras.worn.weapon == Some(object);
                     let name = self.corpse_name(
                         object,
                         None,

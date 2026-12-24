@@ -278,7 +278,7 @@ impl Game {
     /// C: do_wear.c:unchanger()
     fn what_holds_ring(&mut self, ring: Option<ObjectId>, kind: ObjectTypeId) -> Option<ObjectId> {
         let ring = ring.filter(|&ring| self.objects.get(ring).kind == kind)?;
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         // Limbless poly'd hero can't remove rings when amulet is cursed.
         if self.creature_type(Creature::Hero).has_no_limbs()
             && self.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)
@@ -323,7 +323,7 @@ impl Game {
         let properties = self.hero.properties;
         let intrinsic = |p: u8| properties[p].intrinsic;
         let t = self.creature_type(Creature::Hero);
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let trap = (self.hero.trap_turns != 0).then_some(self.hero.trap_type);
         let held_by = |kind: crate::dungeon::trap::HeroHold| trap == Some(kind);
         // Major troubles.
@@ -443,7 +443,7 @@ impl Game {
     /// The cursed item that the hero most needs to be rid of.
     /// C: pray.c:worst_cursed_item()
     fn worst_cursed_item(&mut self) -> Option<ObjectId> {
-        let inventory = self.objects.object_chain(self.inventory);
+        let inventory = self.objects.object_chain(self.hero_extras.inventory);
         // If strained or worse, check for loadstone first.
         if self.near_capacity() >= HVY_ENCUMBER
             && let Some(&stone) = inventory
@@ -452,7 +452,7 @@ impl Game {
         {
             return Some(stone);
         }
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         // Weapon takes precedence if it's interfering with taking off a ring or
         // putting on a shield.
         if let Some(weapon) = w.weapon.filter(|&weapon| self.welded(weapon))
@@ -508,7 +508,7 @@ impl Game {
             self.impossible("fix_curse_trouble: nothing to uncurse.");
             return;
         };
-        if Some(object) == self.worn.gloves && self.glib() {
+        if Some(object) == self.hero_extras.worn.gloves && self.glib() {
             self.make_glib(0);
             let gloves = self.armor_simple_name(object);
             self.your(&format!("{gloves} are no longer slippery."));
@@ -537,9 +537,9 @@ impl Game {
     fn ring_glow(&self, object: Option<ObjectId>) -> Option<&'static str> {
         if object.is_none() {
             None
-        } else if object == self.worn.left_ring {
+        } else if object == self.hero_extras.worn.left_ring {
             Some("Your left ring softly glows")
-        } else if object == self.worn.right_ring {
+        } else if object == self.hero_extras.worn.right_ring {
             Some("Your right ring softly glows")
         } else {
             None
@@ -548,8 +548,8 @@ impl Game {
 
     /// What keeps a ring of `kind` on the hero's finger.
     pub(crate) fn what_holds_either_ring(&mut self, kind: ObjectTypeId) -> Option<ObjectId> {
-        self.what_holds_ring(self.worn.left_ring, kind)
-            .or_else(|| self.what_holds_ring(self.worn.right_ring, kind))
+        self.what_holds_ring(self.hero_extras.worn.left_ring, kind)
+            .or_else(|| self.what_holds_ring(self.hero_extras.worn.right_ring, kind))
     }
 
     /// The hero's god fixes `trouble`.
@@ -560,6 +560,7 @@ impl Game {
             Trouble::Slimed => self.make_slimed(0, Some("The slime disappears.")),
             Trouble::Strangled => {
                 if let Some(amulet) = self
+                    .hero_extras
                     .worn
                     .amulet
                     .filter(|&a| self.objects.get(a).kind == AMULET_OF_STRANGULATION)
@@ -620,15 +621,15 @@ impl Game {
                 }
             }
             Trouble::CursedLevitation => {
-                let held = if self.is_cursed_kind(self.worn.boots, LEVITATION_BOOTS) {
-                    self.worn.boots
+                let held = if self.is_cursed_kind(self.hero_extras.worn.boots, LEVITATION_BOOTS) {
+                    self.hero_extras.worn.boots
                 } else {
                     self.what_holds_either_ring(RIN_LEVITATION)
                 };
                 self.fix_curse(held, self.ring_glow(held));
             }
             Trouble::UnusableHands => self.god_frees_hands(),
-            Trouble::CursedBlindfold => self.fix_curse(self.worn.blindfold, None),
+            Trouble::CursedBlindfold => self.fix_curse(self.hero_extras.worn.blindfold, None),
             Trouble::Lycanthropy => self.hero_turns_back(true),
             Trouble::Punished => {
                 self.your("chain disappears.");
@@ -639,11 +640,12 @@ impl Game {
                 }
             }
             Trouble::Fumbling => {
-                let object = if self.is_cursed_kind(self.worn.gloves, GAUNTLETS_OF_FUMBLING) {
-                    self.worn.gloves
-                } else {
-                    self.worn.boots
-                };
+                let object =
+                    if self.is_cursed_kind(self.hero_extras.worn.gloves, GAUNTLETS_OF_FUMBLING) {
+                        self.hero_extras.worn.gloves
+                    } else {
+                        self.hero_extras.worn.boots
+                    };
                 self.fix_curse(object, None);
             }
             Trouble::CursedItems => {
@@ -720,7 +722,12 @@ impl Game {
 
     /// C: pray.c:fix_worst_trouble()
     fn god_frees_hands(&mut self) {
-        if let Some(weapon) = self.worn.weapon.filter(|&weapon| self.welded(weapon)) {
+        if let Some(weapon) = self
+            .hero_extras
+            .worn
+            .weapon
+            .filter(|&weapon| self.welded(weapon))
+        {
             self.fix_curse(Some(weapon), None);
             return;
         }
@@ -728,8 +735,8 @@ impl Game {
             if !self.unchanging() {
                 self.your("shape becomes uncertain.");
                 self.return_to_own_form(); // "You return to {normal} form."
-            } else if self.is_cursed_kind(self.worn.amulet, AMULET_OF_UNCHANGING) {
-                self.fix_curse(self.worn.amulet, None);
+            } else if self.is_cursed_kind(self.hero_extras.worn.amulet, AMULET_OF_UNCHANGING) {
+                self.fix_curse(self.hero_extras.worn.amulet, None);
                 return;
             }
         }
@@ -845,7 +852,7 @@ impl Game {
                 self.adjust_attribute(A_WIS, -1, 0);
                 self.lose_experience_level(None);
             }
-            6 if self.worn.ball.is_none() => {
+            6 if self.hero_extras.worn.ball.is_none() => {
                 self.god_is_angered(god);
                 self.punish(None);
             }
@@ -961,18 +968,23 @@ impl Game {
             (g.hero.properties[REFLECTING].extrinsic | g.hero.properties[DISINT_RES].extrinsic)
                 .intersects(mask)
         };
-        if self.worn.shield.is_some() && !protects(self, W_ARMS) {
-            self.disintegrate_arm(self.worn.shield);
+        if self.hero_extras.worn.shield.is_some() && !protects(self, W_ARMS) {
+            self.disintegrate_arm(self.hero_extras.worn.shield);
         }
-        if self.worn.cloak.is_some() && !protects(self, W_ARMC) {
-            self.disintegrate_arm(self.worn.cloak);
+        if self.hero_extras.worn.cloak.is_some() && !protects(self, W_ARMC) {
+            self.disintegrate_arm(self.hero_extras.worn.cloak);
         }
-        if self.worn.body_armor.is_some() && !protects(self, W_ARM) && self.worn.cloak.is_none() {
-            self.disintegrate_arm(self.worn.body_armor);
-        }
-        if self.worn.shirt.is_some() && self.worn.body_armor.is_none() && self.worn.cloak.is_none()
+        if self.hero_extras.worn.body_armor.is_some()
+            && !protects(self, W_ARM)
+            && self.hero_extras.worn.cloak.is_none()
         {
-            self.disintegrate_arm(self.worn.shirt);
+            self.disintegrate_arm(self.hero_extras.worn.body_armor);
+        }
+        if self.hero_extras.worn.shirt.is_some()
+            && self.hero_extras.worn.body_armor.is_none()
+            && self.hero_extras.worn.cloak.is_none()
+        {
+            self.disintegrate_arm(self.hero_extras.worn.shirt);
         }
         if self.has_property(DISINT_RES) {
             self.you("bask in its black glow for a minute...");
@@ -1040,16 +1052,16 @@ impl Game {
         }
         let alignment = self.hero.alignment.kind;
         self.god_speaks(alignment, None);
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let artifact_in_hand = weapon.is_some_and(|weapon| self.objects.get(weapon).artifact != 0);
         // Wizards and Monks get a spellbook.
-        let book = if self.role.species == PM_WIZARD
+        let book = if self.hero_extras.role.species == PM_WIZARD
             && !self.wields_artifact(ART_VORPAL_BLADE)
             && !self.wields_artifact(ART_STORMBRINGER)
             && self.carrying(SPE_FINGER_OF_DEATH).is_none()
         {
             Some(SPE_FINGER_OF_DEATH)
-        } else if self.role.species == PM_MONK
+        } else if self.hero_extras.role.species == PM_MONK
             && !artifact_in_hand
             && self.carrying(SPE_RESTORE_ABILITY).is_none()
         {
@@ -1416,10 +1428,10 @@ impl Game {
                     self.you(&format!("are surrounded by {color} aura."));
                 }
                 let mut any = false;
-                for object in self.objects.object_chain(self.inventory) {
+                for object in self.objects.object_chain(self.hero_extras.inventory) {
                     let o = self.objects.get(object);
-                    let keeps =
-                        Some(object) == self.worn.helmet && o.kind == HELM_OF_OPPOSITE_ALIGNMENT;
+                    let keeps = Some(object) == self.hero_extras.worn.helmet
+                        && o.kind == HELM_OF_OPPOSITE_ALIGNMENT;
                     if !o.cursed || keeps {
                         continue;
                     }
@@ -1450,6 +1462,7 @@ impl Game {
     /// C: pray.c:pleased()
     fn god_repairs_weapon(&mut self) {
         let Some(weapon) = self
+            .hero_extras
             .worn
             .weapon
             .filter(|&weapon| self.welded(weapon) || self.is_weapon(Some(weapon)))
@@ -2015,7 +2028,7 @@ impl Game {
     /// The final Test. Did the hero win?
     /// C: pray.c:offer_real_amulet()
     fn offer_real_amulet(&mut self, amulet: ObjectId, alignment: i8) {
-        if self.worn.amulet == Some(amulet) {
+        if self.hero_extras.worn.amulet == Some(amulet) {
             self.amulet_off();
         }
         self.use_up_offering(amulet); // Well, it's gone now.
@@ -2183,7 +2196,7 @@ impl Game {
             return;
         }
         let species = self.objects.get(offering).corpse_species as usize;
-        if self.catalog.monster_types[species].your_race(self.race.self_mask) {
+        if self.catalog.monster_types[species].your_race(self.hero_extras.race.self_mask) {
             self.sacrifice_own_race(offering, high, altar);
             return;
         }
@@ -2492,7 +2505,7 @@ impl Game {
         }
         if altar != A_CHAOTIC && altar != A_NONE {
             // Curse the lawful/neutral altar.
-            let race = self.race.adjective.unwrap_or_default();
+            let race = self.hero_extras.race.adjective.unwrap_or_default();
             self.print_message_the(&format!("altar is stained with {race} blood."));
             self.level
                 .cell_mut(Coord { x, y })
@@ -2565,7 +2578,7 @@ impl Game {
     pub(crate) fn turn_undead_command(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         // Knights & Priest(esse)s only please.
-        if !matches!(self.role.species, PM_CLERIC | PM_KNIGHT) {
+        if !matches!(self.hero_extras.role.species, PM_CLERIC | PM_KNIGHT) {
             // Try to use the "turn undead" spell. C takes a forgotten one for
             // known.
             if self.spell_knowledge(SPE_TURN_UNDEAD) != SpellKnowledge::Unknown {
@@ -2692,9 +2705,9 @@ impl Game {
     pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
         let name = match alignment {
             -128 => Some("Moloch"),
-            1 => self.role.lawful_god,
-            0 => self.role.neutral_god,
-            -1 => self.role.chaotic_god,
+            1 => self.hero_extras.role.lawful_god,
+            0 => self.hero_extras.role.neutral_god,
+            -1 => self.hero_extras.role.chaotic_god,
             _ => panic!("unknown alignment."),
         }
         .unwrap_or_default();

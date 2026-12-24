@@ -114,12 +114,16 @@ impl Game {
     /// Whether a hand is free to use.
     /// C: engrave.c:freehand()
     pub(crate) fn freehand(&mut self) -> bool {
-        match self.worn.weapon {
+        match self.hero_extras.worn.weapon {
             None => true,
             Some(weapon) => {
                 !self.welded(weapon)
                     || (!self.bimanual(weapon)
-                        && self.worn.shield.is_none_or(|s| !self.objects.get(s).cursed))
+                        && self
+                            .hero_extras
+                            .worn
+                            .shield
+                            .is_none_or(|s| !self.objects.get(s).cursed))
             }
         }
     }
@@ -192,7 +196,7 @@ impl Game {
     fn reverse_loot(&mut self) -> bool {
         if self.rng.below(3) == 0 {
             let mut n = self.inventory_count(true) as i32;
-            for object in self.objects.object_chain(self.inventory) {
+            for object in self.objects.object_chain(self.hero_extras.inventory) {
                 if self.rng.below(n + 1) == 0 {
                     self.print_inventory_item("You find old loot:", object, 0);
                     return true;
@@ -203,7 +207,7 @@ impl Game {
         }
         let gold = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.objects.get(o).class == COIN_CLASS);
         let Some(mut gold) = gold else { return false };
@@ -705,7 +709,8 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, worn, cursed, quantity) = (o.kind, o.worn_mask, o.cursed, o.quantity);
         let icebox = self.objects.get(container).kind == ICE_BOX;
-        if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
+        if Some(object) == self.hero_extras.worn.ball || Some(object) == self.hero_extras.worn.chain
+        {
             self.you("must be kidding.");
             return 0;
         } else if object == container {
@@ -731,15 +736,15 @@ impl Game {
             let name = self.the_object_with_verb(object, Some("are"));
             self.print_message(&format!("{name} attached to your pet."));
             return 0;
-        } else if Some(object) == self.worn.weapon {
+        } else if Some(object) == self.hero_extras.worn.weapon {
             if self.welded(object) {
                 self.weld_message(object);
                 return 0;
             }
             self.set_weapon(None);
-        } else if Some(object) == self.worn.swap_weapon {
+        } else if Some(object) == self.hero_extras.worn.swap_weapon {
             self.set_swap_weapon(None);
-        } else if Some(object) == self.worn.quiver {
+        } else if Some(object) == self.hero_extras.worn.quiver {
             self.set_quiver(None);
         }
         if self.fatal_corpse_mistake(object) {
@@ -978,7 +983,8 @@ impl Game {
 
     /// Whether the hero carries something besides `container`.
     fn carries_besides(&self, container: ObjectId) -> bool {
-        self.inventory
+        self.hero_extras
+            .inventory
             .is_some_and(|o| o != container || self.objects.get(o).next.is_some())
     }
 
@@ -1108,7 +1114,7 @@ impl Game {
                 may_put_in = self.carries_besides(item);
             }
             if (loot_in || stash_one) && !may_put_in {
-                let else_ = if self.inventory.is_some() {
+                let else_ = if self.hero_extras.inventory.is_some() {
                     " else"
                 } else {
                     ""
@@ -1350,7 +1356,7 @@ impl Game {
                 .current_container
                 .expect("using a container");
             let (task, head) = if put_in {
-                (Task::PutIn, self.inventory)
+                (Task::PutIn, self.hero_extras.inventory)
             } else {
                 self.context.loop_state.pickup_encumbrance = 0;
                 (Task::TakeOut, self.objects.get(container).contents)
@@ -1389,7 +1395,7 @@ impl Game {
         self.context.loop_state.pickup_encumbrance = 0;
         let head = |g: &Game| {
             if put_in {
-                g.inventory
+                g.hero_extras.inventory
             } else {
                 g.objects.get(container).contents
             }
@@ -1750,7 +1756,7 @@ impl Game {
             let name = self.object_name(contained);
             let are = self.object_tense(contained, "are");
             self.print_message_the(&format!("{name} {are} securely sealed."));
-        } else if Some(contained) == self.worn.helmet {
+        } else if Some(contained) == self.hero_extras.worn.helmet {
             return if self.hero_tips_hat() {
                 ECMD_TIME
             } else {
@@ -1774,7 +1780,7 @@ impl Game {
             let name = self.full_object_name(b);
             self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
         }
-        if self.inventory.is_some() {
+        if self.hero_extras.inventory.is_some() {
             self.add_menu_text(win, "");
             let ch = if boxes.len() <= usize::from(b'i' - b'a') && !self.flags.lootabc {
                 b'i'
@@ -1960,7 +1966,7 @@ impl Game {
         // The container each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = vec![None, None];
         let mut hands = None;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             let object_type = o.kind;
             if object == box_

@@ -111,7 +111,7 @@ impl Game {
     /// C: shk.c:money2mon()
     pub(crate) fn pay_monster(&mut self, monster: MonsterId, amount: i64) {
         let Some(mut gold) = self
-            .gold_in(self.inventory)
+            .gold_in(self.hero_extras.inventory)
             .filter(|&gold| self.objects.get(gold).quantity >= amount)
         else {
             self.impossible("Paying without enough gold?");
@@ -707,7 +707,9 @@ impl Game {
                 "try to appease {name} by giving {him} 1000 gold pieces."
             ));
             self.pay_shopkeeper(1000, shopkeeper);
-            if self.shop_of(shopkeeper).customer != self.player_name || self.rng.below(3) != 0 {
+            if self.shop_of(shopkeeper).customer != self.hero_extras.player_name
+                || self.rng.below(3) != 0
+            {
                 self.pacify_shopkeeper(shopkeeper, false);
             } else {
                 let name = self.shopkeeper_name(shopkeeper);
@@ -1246,7 +1248,7 @@ impl Game {
                 && !shop.following
                 && self.hero.rises_as < LOW_PM.0
             {
-                taken = self.inventory.is_some();
+                taken = self.hero_extras.inventory.is_some();
                 if taken && !quiet {
                     let name = self.shopkeeper_name_upper(shopkeeper);
                     self.print_message(&format!(
@@ -1270,7 +1272,7 @@ impl Game {
                 self.settle_bill(Some(shopkeeper));
                 return false;
             }
-            if self.inventory.is_none() {
+            if self.hero_extras.inventory.is_none() {
                 break 'skip;
             }
             let money = self.money_count();
@@ -1301,7 +1303,7 @@ impl Game {
                         |g| g.shopkeeper_name_upper(shopkeeper),
                         |g| g.in_call_order(|g| g.currency(loss), |g| g.shopkeeper_him(shopkeeper)),
                     );
-                    let you = if self.shop_of(shopkeeper).customer == self.player_name {
+                    let you = if self.shop_of(shopkeeper).customer == self.hero_extras.player_name {
                         "you "
                     } else {
                         ""
@@ -1885,7 +1887,7 @@ impl Game {
     /// The `Iu` command: what the hero carries and has not paid for.
     /// C: invent.c:dounpaid()
     pub(crate) fn show_unpaid(&mut self) {
-        let carried = self.all_unpaid(self.inventory);
+        let carried = self.all_unpaid(self.hero_extras.inventory);
         let on_floor = self.count_unpaid(self.level.floor_objects);
         let buried = self.count_unpaid(self.level.buried_objects);
         let elsewhere = on_floor + buried;
@@ -1909,7 +1911,7 @@ impl Game {
         if !self.flags.invlet_constant {
             self.reassign_inventory_letters();
         }
-        let inventory = self.objects.object_chain(self.inventory);
+        let inventory = self.objects.object_chain(self.hero_extras.inventory);
         let mut total = 0;
         let mut listed = 0;
         for class in self.class_passes(true, false).into_iter().flatten() {
@@ -2040,8 +2042,9 @@ impl Game {
                 continue;
             }
             let (has_contents, globby, quantity) = (o.contents.is_some(), o.globby, o.quantity);
-            let free =
-                o.no_charge || self.worn.ball == Some(object) || self.worn.chain == Some(object);
+            let free = o.no_charge
+                || self.hero_extras.worn.ball == Some(object)
+                || self.hero_extras.worn.chain == Some(object);
             let mut cost = if free {
                 0
             } else {
@@ -2171,7 +2174,7 @@ impl Game {
             return;
         }
         let hears = self.hears_shopkeeper(shopkeeper);
-        let player = self.player_name.clone();
+        let player = self.hero_extras.player_name.clone();
         let shop = self.shop_of(shopkeeper);
         let (robbed, following, surcharge) = (shop.robbed, shop.following, shop.surcharge);
         let (bill_count, debit, credit) = (shop.bill_count, shop.debit, shop.credit);

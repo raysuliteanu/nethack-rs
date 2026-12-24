@@ -169,7 +169,7 @@ classDiagram
   instances; gameplay lists link objects by ID.
 - **Object Extension (`ObjectExtensions`)** — Optional object data such as an individual
   name, associated corpse or statue monster, or mail command.
-- **Inventory (`Game::inventory`, `Monster::inventory`)** — The ordered chain of
+- **Inventory (`HeroExtras::inventory`, `Monster::inventory`)** — The ordered chain of
   objects carried by the hero or a monster.
 - **Object Stack (`Object::next_here`, `Level::objects_at`)** — The ordered chain of
   objects occupying the same floor coordinate.

@@ -770,7 +770,10 @@ impl Game {
             self.shield_effect(x, y);
         }
         // A Knight's spells are stronger with the Magic Mirror.
-        if spell && self.role.species == PM_KNIGHT && self.hero.special_items.quest_artifact {
+        if spell
+            && self.hero_extras.role.species == PM_KNIGHT
+            && self.hero.special_items.quest_artifact
+        {
             damage *= 2;
         }
         if damage > 0 && saves {
@@ -901,7 +904,7 @@ impl Game {
                         self.destroy_items(AD_FIRE, original);
                     }
                     if self.rng.below(3) == 0 {
-                        self.ignite_items(self.inventory);
+                        self.ignite_items(self.hero_extras.inventory);
                     }
                 }
             }
@@ -975,13 +978,13 @@ impl Game {
                 // Using two weapons at once makes both of them more vulnerable.
                 let two = self.hero.two_weapon;
                 if self.rng.below(if two { 3 } else { 6 }) == 0
-                    && let Some(weapon) = self.worn.weapon
+                    && let Some(weapon) = self.hero_extras.worn.weapon
                 {
                     self.acid_damages(weapon);
                 }
                 if two
                     && self.rng.below(3) == 0
-                    && let Some(weapon) = self.worn.swap_weapon
+                    && let Some(weapon) = self.hero_extras.worn.swap_weapon
                 {
                     self.acid_damages(weapon);
                 }
@@ -1038,7 +1041,7 @@ impl Game {
                 return false;
             }
             self.monsters_forget_resistance(M_SEEN_DISINT);
-            let worn = self.worn;
+            let worn = self.hero_extras.worn;
             if worn.shield.is_some() {
                 // Destroy shield; other possessions are safe.
                 self.disintegrate_arm(worn.shield);
@@ -1803,7 +1806,7 @@ impl Game {
         } else if from.contains(W_AMUL) {
             ("medallion", Some(AMULET_OF_REFLECTION))
         } else if from.contains(W_ARM) {
-            let skin = self.worn.skin.is_some();
+            let skin = self.hero_extras.worn.skin.is_some();
             (if skin { "luster" } else { "armor" }, None)
         } else if self.hero.current_species == PM_SILVER_DRAGON {
             ("scales", None)

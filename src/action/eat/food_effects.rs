@@ -252,7 +252,7 @@ impl Game {
                 }
             }
             APPLE if cursed && !self.has_property(SLEEP_RES) => {
-                if self.race.species == PM_DWARF && self.hallucination() {
+                if self.hero_extras.race.species == PM_DWARF && self.hallucination() {
                     self.verbalize("Heigh-ho, ho-hum, I think I'll skip work today.");
                 } else if self.deaf() || !self.flags.acoustics {
                     self.you("fall asleep.");

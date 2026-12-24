@@ -98,7 +98,7 @@ impl Game {
             (learned, wakes) = (true, true);
         } else if blessed {
             let mut opened = 0;
-            if self.worn.chain.is_some() {
+            if self.hero_extras.worn.chain.is_some() {
                 self.unpunish();
                 opened = 1;
             } else if self.hero.trap_turns != 0
@@ -191,7 +191,7 @@ impl Game {
                 return;
             }
             let (mut candles_burn, mut bell_rung, mut any_cursed) = (false, false, false);
-            for object in self.objects.object_chain(self.inventory) {
+            for object in self.objects.object_chain(self.hero_extras.inventory) {
                 let o = self.objects.get(object);
                 let ready = match o.kind {
                     CANDELABRUM_OF_INVOCATION if self.is_lit_with_seven_candles(object) => {

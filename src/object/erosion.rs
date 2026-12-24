@@ -310,7 +310,8 @@ impl Game {
         };
         let worn = W_ARMOR | W_ACCESSORY | W_WEP | W_ART;
         let dwarvish_cloak = || {
-            self.worn
+            self.hero_extras
+                .worn
                 .cloak
                 .is_some_and(|c| self.objects.get(c).kind == DWARVISH_CLOAK)
         };
@@ -339,7 +340,7 @@ impl Game {
         if !self.options.wizard_mode || from.is_empty() {
             return String::new();
         }
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let armor = [
             (W_ARMC, w.cloak),
             (W_ARM, w.body_armor),

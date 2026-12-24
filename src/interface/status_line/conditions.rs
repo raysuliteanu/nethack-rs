@@ -211,7 +211,8 @@ impl Game {
         applies[STRANGLED] = has(nethack_data::tables::ids::STRANGLED);
         applies[STUNNED] = has(nethack_data::tables::ids::STUNNED);
         applies[SUBMERGED] = self.underwater();
-        applies[BARE_HANDED] = self.worn.gloves.is_none() && self.worn.weapon.is_none();
+        applies[BARE_HANDED] =
+            self.hero_extras.worn.gloves.is_none() && self.hero_extras.worn.weapon.is_none();
         let place = self.hero.position;
         applies[ON_ICE] = self.terrain_at(place.x, place.y) == crate::dungeon::level::Terrain::Ice;
         applies[SLIPPERY] = self.glib();

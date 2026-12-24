@@ -1305,13 +1305,14 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"uhave_amulet" => i64::from(hero.special_items.amulet),
                 b"depth" => i64::from(game.topology.depth(level)),
                 b"inventory" => {
-                    let inventory = game.inventory;
+                    let inventory = game.hero_extras.inventory;
                     obj::push_lua_object(state, game, inventory);
                     return 1;
                 }
                 b"role" => {
-                    let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
-                        .expect("no NUL");
+                    let name =
+                        std::ffi::CString::new(game.hero_extras.role.name.male.unwrap_or_default())
+                            .expect("no NUL");
                     ffi::lua_pushstring(state, name.as_ptr());
                     return 1;
                 }

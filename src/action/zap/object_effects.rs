@@ -120,10 +120,10 @@ impl Game {
             }
             self.objects.get_mut(object).bypass = false;
         }
-        if Some(object) == self.worn.ball {
+        if Some(object) == self.hero_extras.worn.ball {
             return 0;
         }
-        if Some(object) == self.worn.chain {
+        if Some(object) == self.hero_extras.worn.chain {
             if !matches!(self.objects.get(wand).kind, WAN_OPENING | SPE_KNOCK) {
                 return 0;
             }
@@ -443,7 +443,7 @@ impl Game {
             self.place_object(item, x, y);
         }
         if !self.context.action.monster_moving
-            && self.role.species == PM_ARCHEOLOGIST
+            && self.hero_extras.role.species == PM_ARCHEOLOGIST
             && special & CORPSTAT_HISTORIC != 0
         {
             self.you_feel("guilty about damaging such a historic statue.");
@@ -476,7 +476,7 @@ impl Game {
         self.objects.get_mut(object).special -= 1;
         let o = self.objects.get(object);
         let (kind, mask) = (o.kind, o.worn_mask);
-        let worn = &self.worn;
+        let worn = &self.hero_extras.worn;
         let ring = worn.left_ring == Some(object) || worn.right_ring == Some(object);
         let helmet = worn.helmet == Some(object);
         let gloves = worn.gloves == Some(object);
@@ -614,7 +614,7 @@ impl Game {
         matches!(
             self.objects.get(object).kind,
             WAN_POLYMORPH | SPE_POLYMORPH | POT_POLYMORPH | AMULET_OF_UNCHANGING
-        ) || Some(object) == self.worn.ball
+        ) || Some(object) == self.hero_extras.worn.ball
             || self.object_resists(object, 5, 95)
     }
 
@@ -731,7 +731,7 @@ impl Game {
             let o = self.objects.get(object);
             let (object_type, quantity) = (o.kind, o.quantity);
             if (bypasses && o.bypass)
-                || [self.worn.ball, self.worn.chain].contains(&Some(object))
+                || [self.hero_extras.worn.ball, self.hero_extras.worn.chain].contains(&Some(object))
                 || self.object_resists(object, 0, 0)
                 || object_type == SCR_MAIL
             {
@@ -1050,17 +1050,23 @@ impl Game {
         };
         self.remove_worn_item_or_chain(object, true);
         if new_worn_mask.contains(W_WEP) {
-            if was_two_handed || !self.bimanual(new) || self.worn.shield.is_none() {
+            if was_two_handed || !self.bimanual(new) || self.hero_extras.worn.shield.is_none() {
                 self.set_weapon(Some(new));
             }
-            if was_two_weapon && self.worn.weapon.is_some_and(|w| !self.bimanual(w)) {
+            if was_two_weapon
+                && self
+                    .hero_extras
+                    .worn
+                    .weapon
+                    .is_some_and(|w| !self.bimanual(w))
+            {
                 self.set_two_weapon(true);
             }
         } else if new_worn_mask.contains(W_SWAPWEP) {
             if was_two_handed || !self.bimanual(new) {
                 self.set_swap_weapon(Some(new));
             }
-            if was_two_weapon && self.worn.swap_weapon.is_some() {
+            if was_two_weapon && self.hero_extras.worn.swap_weapon.is_some() {
                 self.set_two_weapon(true);
             }
         } else if new_worn_mask.contains(W_QUIVER) {
@@ -1112,9 +1118,9 @@ impl Game {
         n.next = object_count;
         self.objects.get_mut(object).next = Some(new);
         if where_ == OBJ_INVENT {
-            let mut head = self.inventory;
+            let mut head = self.hero_extras.inventory;
             self.extract_from_chain(object, &mut head);
-            self.inventory = head;
+            self.hero_extras.inventory = head;
         } else if let Some(carrier) = self.objects.get(object).carrier
             && where_ == crate::object::OBJ_MINVENT
         {
@@ -1248,7 +1254,7 @@ impl Game {
             _ => return 0,
         };
         self.polymorph_object(object, id);
-        let herbivore = self.role.species == PM_MONK
+        let herbivore = self.hero_extras.role.species == PM_MONK
             || self.hero.conduct.unvegetarian == 0
             || !self.creature_type(Creature::Hero).carnivorous();
         self.message_no_repeat(if herbivore {

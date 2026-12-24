@@ -352,7 +352,7 @@ impl Game {
         {
             return false;
         }
-        if self.monsters.get(monster).id == self.quest_status.leader_id {
+        if self.monsters.get(monster).id == self.hero_extras.quest_status.leader_id {
             return false;
         }
         // Add the pet extension.
@@ -557,7 +557,7 @@ impl Game {
         let id = self.monsters.get(monster).id;
         let leash = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| {
                 let o = self.objects.get(o);

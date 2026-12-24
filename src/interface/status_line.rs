@@ -328,7 +328,7 @@ impl Game {
         let role = nethack_data::tables::ROLES
             .iter()
             .find(|r| r.name.male.is_some() && r.species == species)
-            .unwrap_or(&self.role);
+            .unwrap_or(&self.hero_extras.role);
         for i in (0..=level_to_rank(level)).rev() {
             if female && let Some(f) = role.rank[i].female {
                 return f;
@@ -348,7 +348,7 @@ impl Game {
     /// C: botl.c:rank_of()
     /// C: botl.c:xlev_to_rank()
     pub(crate) fn rank_of(&self, level: i32, female: bool) -> &'static str {
-        let role = &self.role;
+        let role = &self.hero_extras.role;
         for i in (0..=level_to_rank(level)).rev() {
             if female && let Some(f) = role.rank[i].female {
                 return f;
@@ -518,13 +518,13 @@ impl Game {
     /// window ports ported take each field by itself.
     /// C: botl.c:do_statusline1()
     pub(super) fn first_status_line(&self) -> String {
-        let mut name = self.player_name.clone();
+        let mut name = self.hero_extras.player_name.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
         name.truncate(name.floor_char_boundary(NAME_LENGTH));
         let title = self.status_title();
-        let width = (self.max_rank_title_length + 15) as usize;
+        let width = (self.hero_extras.max_rank_title_length + 15) as usize;
         let named = format!("{name} the {title}  ");
         let alignment = match self.hero.alignment.kind {
             -1 => "Chaotic",
@@ -639,7 +639,7 @@ impl Game {
             percent: old[field].percent,
             ..StatusField::default()
         });
-        let mut name = self.player_name.clone();
+        let mut name = self.hero_extras.player_name.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
@@ -741,9 +741,9 @@ impl Game {
     /// What the hero wields, in a word.
     /// C: botl.c:weapon_status()
     fn weapon_status(&self) -> String {
-        let Some(weapon) = self.worn.weapon else {
+        let Some(weapon) = self.hero_extras.worn.weapon else {
             let form = &self.catalog.monster_types[self.hero.current_species.index()];
-            return if self.worn.gloves.is_some() {
+            return if self.hero_extras.worn.gloves.is_some() {
                 "Empty-hnd"
             } else if form.humanoid() {
                 "Bare-hnds"
@@ -755,8 +755,9 @@ impl Game {
         let mounted = self.hero.steed.is_some();
         let skill = self.weapon_type(Some(weapon));
         if self.hero.two_weapon {
-            let jousts =
-                mounted && (skill == P_LANCE || self.weapon_type(self.worn.swap_weapon) == P_LANCE);
+            let jousts = mounted
+                && (skill == P_LANCE
+                    || self.weapon_type(self.hero_extras.worn.swap_weapon) == P_LANCE);
             return if jousts { "Dual+joust" } else { "Dual-weps" }.to_owned();
         }
         let kind = self.objects.get(weapon).kind;
@@ -801,7 +802,7 @@ impl Game {
     /// What the hero wears: a word for one piece, a letter for each of more.
     /// C: botl.c:armor_status()
     fn armor_status(&mut self) -> String {
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let pieces = [
             (worn.gloves, 'G', "Gloves"),
             (worn.cloak, 'C', "Cloak"),

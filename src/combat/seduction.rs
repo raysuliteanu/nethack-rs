@@ -33,7 +33,7 @@ enum Garment {
 impl Game {
     /// What the hero wears as `garment`.
     fn garment(&self, garment: Garment) -> Option<ObjectId> {
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         match garment {
             Garment::Cloak => w.cloak,
             Garment::Suit => w.body_armor,
@@ -93,7 +93,7 @@ impl Game {
         // Interrupt putting armor on or taking it off.
         self.stop_dressing(None);
         // Don't try to take off gloves if cursed weapon blocks them.
-        let mut tried_gloves = self.worn.weapon.is_some_and(|w| self.welded(w));
+        let mut tried_gloves = self.hero_extras.worn.weapon.is_some_and(|w| self.welded(w));
         let done = if female {
             self.seducer_takes_rings(monster, &who, &mut tried_gloves);
             false
@@ -109,7 +109,7 @@ impl Game {
         if self.seduction_interrupted(monster) {
             return true;
         }
-        if self.worn.body_armor.is_some() || self.worn.cloak.is_some() {
+        if self.hero_extras.worn.body_armor.is_some() || self.hero_extras.worn.cloak.is_some() {
             self.seducer_gives_up(monster, seen);
             return true;
         }
@@ -158,17 +158,19 @@ impl Game {
     /// Succubus `monster`, called `who`, takes rings of adornment.
     /// C: mhitu.c:doseduce()
     fn seducer_takes_rings(&mut self, monster: MonsterId, who: &str, tried_gloves: &mut bool) {
-        for ring in self.objects.object_chain(self.inventory) {
+        for ring in self.objects.object_chain(self.hero_extras.inventory) {
             if !self.objects.contains(ring) || self.objects.get(ring).kind != RIN_ADORNMENT {
                 continue;
             }
-            if !self.objects.get(ring).worn_mask.is_empty() && self.worn.gloves.is_some() {
+            if !self.objects.get(ring).worn_mask.is_empty()
+                && self.hero_extras.worn.gloves.is_some()
+            {
                 // Don't take off a worn ring if gloves are in the way.
                 if !*tried_gloves {
                     *tried_gloves = true;
                     self.maybe_remove_garment(monster, who, Garment::Gloves, "gloves");
                 }
-                if self.worn.gloves.is_some() {
+                if self.hero_extras.worn.gloves.is_some() {
                     continue; // Next ring might not be worn.
                 }
             }
@@ -200,27 +202,30 @@ impl Game {
         who: &str,
         tried_gloves: &mut bool,
     ) -> bool {
-        for ring in self.objects.object_chain(self.inventory) {
+        for ring in self.objects.object_chain(self.hero_extras.inventory) {
             if !self.objects.contains(ring) || self.objects.get(ring).kind != RIN_ADORNMENT {
                 continue;
             }
             let adorns = |g: &Self, slot: Option<ObjectId>| {
                 slot.is_some_and(|r| g.objects.get(r).kind == RIN_ADORNMENT)
             };
-            let (left, right) = (self.worn.left_ring, self.worn.right_ring);
+            let (left, right) = (
+                self.hero_extras.worn.left_ring,
+                self.hero_extras.worn.right_ring,
+            );
             if adorns(self, left) && adorns(self, right) {
                 break;
             }
             if left == Some(ring) || right == Some(ring) {
                 continue;
             }
-            if self.worn.gloves.is_some() {
+            if self.hero_extras.worn.gloves.is_some() {
                 // Don't put on ring if gloves are in the way.
                 if !*tried_gloves {
                     *tried_gloves = true;
                     self.maybe_remove_garment(monster, who, Garment::Gloves, "gloves");
                 }
-                if self.worn.gloves.is_some() {
+                if self.hero_extras.worn.gloves.is_some() {
                     break; // No point trying further rings.
                 }
             }
@@ -237,7 +242,10 @@ impl Game {
                 self.print_message("and puts it on your finger.");
             }
             self.make_known(RIN_ADORNMENT);
-            let (left, right) = (self.worn.left_ring, self.worn.right_ring);
+            let (left, right) = (
+                self.hero_extras.worn.left_ring,
+                self.hero_extras.worn.right_ring,
+            );
             let hand = self.body_part(HAND);
             let slot = match (right, left) {
                 (None, _) | (_, None) => {
@@ -310,7 +318,7 @@ impl Game {
         };
         let cloak = named(self, Garment::Cloak);
         self.maybe_remove_garment(monster, who, Garment::Cloak, &cloak);
-        if self.worn.cloak.is_none() {
+        if self.hero_extras.worn.cloak.is_none() {
             let suit = named(self, Garment::Suit);
             self.maybe_remove_garment(monster, who, Garment::Suit, &suit);
         }
@@ -321,7 +329,7 @@ impl Game {
         self.maybe_remove_garment(monster, who, Garment::Shield, "shield");
         let helmet = named(self, Garment::Helmet);
         self.maybe_remove_garment(monster, who, Garment::Helmet, &helmet);
-        if self.worn.cloak.is_none() && self.worn.body_armor.is_none() {
+        if self.hero_extras.worn.cloak.is_none() && self.hero_extras.worn.body_armor.is_none() {
             self.maybe_remove_garment(monster, who, Garment::Shirt, "shirt");
         }
     }
@@ -383,7 +391,7 @@ impl Game {
             if leap_day && self.monsters.get(monster).female {
                 let gloves = self
                     .objects
-                    .object_chain(self.inventory)
+                    .object_chain(self.hero_extras.inventory)
                     .into_iter()
                     .find(|&o| {
                         let t = &self.catalog.object_types.types[self.objects.get(o).kind.index()];

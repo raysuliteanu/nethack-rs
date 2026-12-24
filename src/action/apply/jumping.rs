@@ -48,6 +48,7 @@ impl Game {
         if physical
             && !jumping
             && self
+                .hero_extras
                 .spellbook
                 .iter()
                 .any(|s| s.id == SPE_JUMPING && s.retention > 0)

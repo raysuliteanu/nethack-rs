@@ -74,7 +74,9 @@ impl Game {
     /// C: weapon.c:skill_name()
     /// C macro: skills.h:martial_bonus()
     pub(crate) fn skill_name(&self, skill: SkillKind) -> &'static str {
-        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
+        if skill == P_BARE_HANDED_COMBAT
+            && matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
+        {
             "martial arts"
         } else {
             SKILL_NAMES[skill.index()]
@@ -87,7 +89,7 @@ impl Game {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
-            self.weapon_type(self.worn.weapon)
+            self.weapon_type(self.hero_extras.worn.weapon)
         }
     }
 

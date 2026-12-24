@@ -620,7 +620,7 @@ impl Game {
     /// choices force, such as a Valkyrie's gender.
     /// C: role.c:rigid_role_checks()
     pub fn rigid_role_checks(&mut self) {
-        let filter = self.role_filter;
+        let filter = self.hero_extras.role_filter;
         let rng = &mut self.rng;
         let flags = &mut self.flags;
         if flags.initial_role == ROLE_RANDOM {
@@ -715,7 +715,7 @@ impl Game {
     pub(crate) fn player_name_suffix_after(&mut self, user_name_length: usize) {
         let mut length = user_name_length;
         if let Some(generic) = self.options.system.generic_users.clone() {
-            let name = &self.player_name;
+            let name = &self.hero_extras.player_name;
             let end = name[length..]
                 .find('-')
                 .map_or(name.len(), |at| at + length);
@@ -724,18 +724,18 @@ impl Game {
                     .split_ascii_whitespace()
                     .any(|it| it == &name[..end])
             {
-                self.player_name.clear();
+                self.hero_extras.player_name.clear();
                 length = 0;
             }
         }
-        while self.player_name.is_empty() {
+        while self.hero_extras.player_name.is_empty() {
             self.ask_hero_name();
             if self.options.instance_flags.defer_player_name {
                 break;
             }
             length = 0;
         }
-        let (kept, rest) = self.player_name.split_at(length);
+        let (kept, rest) = self.hero_extras.player_name.split_at(length);
         let mut tokens = rest.split('-');
         let name = format!("{kept}{}", tokens.next().unwrap_or_default());
         for token in tokens {
@@ -760,7 +760,7 @@ impl Game {
                 flags.initial_alignment = i;
             }
         }
-        self.player_name = name.replace(',', " ");
+        self.hero_extras.player_name = name.replace(',', " ");
     }
 
     /// As [`Game::player_name_suffix_after`], for a name that is not a user's.
@@ -778,14 +778,15 @@ impl Game {
 
         let flags = &mut self.flags;
         if !valid_role(flags.initial_role) {
-            flags.initial_role = role_from_name(&self.role_name);
+            flags.initial_role = role_from_name(&self.hero_extras.role_name);
             if flags.initial_role < 0 {
-                flags.initial_role = random_role_filtered(&self.role_filter, &mut self.rng);
+                flags.initial_role =
+                    random_role_filtered(&self.hero_extras.role_filter, &mut self.rng);
             }
         }
         let role = &ROLES[flags.initial_role as usize];
         // C copies at most PL_CSIZ - 1 bytes; every role name is shorter.
-        self.role_name = role.name.male.unwrap_or_default().to_owned();
+        self.hero_extras.role_name = role.name.male.unwrap_or_default().to_owned();
 
         if !valid_race(flags.initial_role, flags.initial_race) {
             flags.initial_race = random_race(flags.initial_role, &mut self.rng);
@@ -814,25 +815,26 @@ impl Game {
         }
         let alignment = ALIGNS[flags.initial_alignment as usize].value;
 
-        self.role = *role;
-        self.race = RACES[flags.initial_race as usize];
+        self.hero_extras.role = *role;
+        self.hero_extras.race = RACES[flags.initial_race as usize];
 
-        let leader_species = self.role.leader_species;
+        let leader_species = self.hero_extras.role.leader_species;
         if leader_species >= Species(0) {
             let leader = &mut self.catalog.monster_types[leader_species.index()];
             leader.sound = MS_LEADER;
             leader.flags2 |= M2_PEACEFUL;
             leader.flags3 |= M3_CLOSE;
             leader.alignment = alignment.wrapping_mul(3);
-            self.quest_status.leader_gender = monster_gender(leader.flags2, &mut self.rng);
+            self.hero_extras.quest_status.leader_gender =
+                monster_gender(leader.flags2, &mut self.rng);
         }
-        let guardian_species = self.role.guard_species;
+        let guardian_species = self.hero_extras.role.guard_species;
         if guardian_species >= Species(0) {
             let guardian = &mut self.catalog.monster_types[guardian_species.index()];
             guardian.flags2 |= M2_PEACEFUL;
             guardian.alignment = alignment.wrapping_mul(3);
         }
-        let nemesis_species = self.role.nemesis_species;
+        let nemesis_species = self.hero_extras.role.nemesis_species;
         if nemesis_species >= Species(0) {
             let nemesis = &mut self.catalog.monster_types[nemesis_species.index()];
             nemesis.sound = MS_NEMESIS;
@@ -840,7 +842,8 @@ impl Game {
             nemesis.flags2 |= M2_NASTY | M2_STALK | M2_HOSTILE;
             nemesis.flags3 &= !M3_CLOSE;
             nemesis.flags3 |= M3_WANTSARTI | M3_WAITFORU;
-            self.quest_status.nemesis_gender = monster_gender(nemesis.flags2, &mut self.rng);
+            self.hero_extras.quest_status.nemesis_gender =
+                monster_gender(nemesis.flags2, &mut self.rng);
         }
 
         let flags = &mut self.flags;
@@ -862,16 +865,16 @@ impl Game {
                 flags.pantheon = i as i32;
             }
         }
-        if self.role.lawful_god.is_none() {
+        if self.hero_extras.role.lawful_god.is_none() {
             let pantheon = &ROLES[flags.pantheon as usize];
-            self.role.lawful_god = pantheon.lawful_god;
-            self.role.neutral_god = pantheon.neutral_god;
-            self.role.chaotic_god = pantheon.chaotic_god;
+            self.hero_extras.role.lawful_god = pantheon.lawful_god;
+            self.hero_extras.role.neutral_god = pantheon.neutral_god;
+            self.hero_extras.role.chaotic_god = pantheon.chaotic_god;
         }
-        self.quest_status.god_gender =
-            u8::from(alignment_god_title(&self.role, alignment) == "goddess");
+        self.hero_extras.quest_status.god_gender =
+            u8::from(alignment_god_title(&self.hero_extras.role, alignment) == "goddess");
 
-        if self.role.species == PM_CLERIC {
+        if self.hero_extras.role.species == PM_CLERIC {
             self.catalog.object_types.types[SPE_LIGHT.index()].subtype = P_CLERIC_SPELL.0;
         }
     }
@@ -879,7 +882,7 @@ impl Game {
     /// How one greets in the hero's role, or is greeted by `monster`.
     /// C: role.c:Hello()
     pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
-        match self.role.species {
+        match self.hero_extras.role.species {
             nethack_data::tables::ids::PM_KNIGHT => "Salutations",
             nethack_data::tables::ids::PM_SAMURAI => {
                 if monster.is_some_and(|m| {

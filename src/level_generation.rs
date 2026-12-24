@@ -342,7 +342,11 @@ impl Game {
             return self.make_maze(data_dir, &fill);
         }
         if self.topology.in_quest(address) {
-            let file_code = self.role.file_code.expect("role_init() chose a role");
+            let file_code = self
+                .hero_extras
+                .role
+                .file_code
+                .expect("role_init() chose a role");
             let loca = self.topology.named_levels["x-loca"];
             let half = if address.level < loca.level { "a" } else { "b" };
             return self.make_maze(data_dir, &format!("{file_code}-fil{half}"));

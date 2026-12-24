@@ -370,7 +370,7 @@ impl Game {
         shop.following = false;
         shop.robbed = 0;
         let (home, door) = (shop.shop_level, shop.door);
-        if self.role.species != PM_ROGUE {
+        if self.hero_extras.role.species != PM_ROGUE {
             let kind = i32::from(self.hero.alignment.kind);
             self.adjust_alignment(kind.signum());
         }
@@ -471,7 +471,7 @@ impl Game {
             return;
         }
         self.rile_shopkeeper(shopkeeper);
-        let player = self.player_name.clone();
+        let player = self.hero_extras.player_name.clone();
         let shop = self.shop_of_mut(shopkeeper);
         shop.customer = player;
         shop.following = true;
@@ -730,7 +730,7 @@ impl Game {
     /// `shopkeeper`, next to the hero they follow, reminds them to pay.
     /// C: shk.c:shk_move()
     fn shopkeeper_dunning(&mut self, shopkeeper: MonsterId, distance: i32) -> Option<SpecialMove> {
-        let player = self.player_name.clone();
+        let player = self.hero_extras.player_name.clone();
         let customer = self.shop_of(shopkeeper).customer.clone();
         if customer != player {
             if self.hears_shopkeeper(shopkeeper) {
@@ -794,7 +794,7 @@ impl Game {
             return;
         };
         let like_thief = |g: &mut Game| {
-            if g.role.species == PM_KNIGHT {
+            if g.hero_extras.role.species == PM_KNIGHT {
                 g.you_feel("like a common thief.");
                 let kind = i32::from(g.hero.alignment.kind);
                 g.adjust_alignment(-kind.signum());
@@ -868,11 +868,11 @@ impl Game {
 
     /// C: shk.c:shopdig()
     fn shopkeeper_takes_pack(&mut self, shopkeeper: MonsterId) {
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             let spare = W_SWAPWEP | W_QUIVER;
             if o.worn_mask.intersects(!spare)
-                || (self.worn.swap_weapon == Some(object) && self.hero.two_weapon)
+                || (self.hero_extras.worn.swap_weapon == Some(object) && self.hero.two_weapon)
                 || (o.kind == LEASH && o.corpse_species != 0)
                 || self.context.loop_state.current_wand == Some(object)
             {
@@ -910,7 +910,7 @@ impl Game {
         if left.is_empty() && !self.is_mute(shopkeeper) {
             // Player just stepped onto shop-boundary (known from above logic).
             // Try to intimidate them into paying their bill.
-            let player = self.player_name.clone();
+            let player = self.hero_extras.player_name.clone();
             if self.hears_shopkeeper(shopkeeper) {
                 self.verbalize(&if not_upset {
                     format!("{player}!  Please pay before leaving.")
@@ -983,7 +983,7 @@ impl Game {
         let shop = self.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
-        if self.role.species != PM_ROGUE {
+        if self.hero_extras.role.species != PM_ROGUE {
             // Stealing is in character for Rogue.
             let kind = i32::from(self.hero.alignment.kind);
             self.adjust_alignment(-kind.signum());
@@ -1069,7 +1069,7 @@ impl Game {
         }
         const ACH_SHOP: i8 = 17;
         self.record_achievement(ACH_SHOP);
-        let player = self.player_name.clone();
+        let player = self.hero_extras.player_name.clone();
         let shop = self.shop_of_mut(shopkeeper);
         shop.bill_state = BillState::Active;
         if (shop.visit_count == 0 || !shop.customer.is_empty())
@@ -1119,7 +1119,7 @@ impl Game {
             .expect("a shop has a room")
             .kind;
         let kind = SHTYPES[kind as usize - RoomKind::Shop as usize].name;
-        let player = self.player_name.clone();
+        let player = self.hero_extras.player_name.clone();
         let hears = self.hears_shopkeeper(shopkeeper);
         let shop = self.shop_of(shopkeeper);
         let (surcharge, robbed) = (shop.surcharge, shop.robbed);
@@ -1187,7 +1187,7 @@ impl Game {
     fn shopkeeper_objects_to_tools(&mut self, shopkeeper: MonsterId) -> bool {
         let count = |g: &Game, kind: ObjectTypeId| {
             g.objects
-                .object_chain(g.inventory)
+                .object_chain(g.hero_extras.inventory)
                 .into_iter()
                 .filter(|&o| g.objects.get(o).kind == kind)
                 .count()
@@ -1615,8 +1615,8 @@ impl Game {
             o.position == (Coord { x, y })
         };
         if !self.hero.swallowed
-            && (self.worn.chain.is_some_and(lies_here)
-                || (self.ball_is_on_floor() && self.worn.ball.is_some_and(lies_here)))
+            && (self.hero_extras.worn.chain.is_some_and(lies_here)
+                || (self.ball_is_on_floor() && self.hero_extras.worn.ball.is_some_and(lies_here)))
         {
             // Either the ball or chain is in the repair location. Take the
             // easy way out and put ball&chain under hero.
@@ -1782,7 +1782,7 @@ impl Game {
             return;
         };
         let animal = self.monster_type_of(shopkeeper).sound <= MS_ANIMAL;
-        self.shop_of_mut(shopkeeper).customer = self.player_name.clone();
+        self.shop_of_mut(shopkeeper).customer = self.hero_extras.player_name.clone();
         // If the shopkeeper is already on the war path, be sure it's all out.
         if self.is_angry(shopkeeper) || self.shop_of(shopkeeper).following {
             self.shopkeeper_pursues(shopkeeper);

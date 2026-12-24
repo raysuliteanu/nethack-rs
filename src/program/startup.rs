@@ -106,7 +106,7 @@ impl StartupOptions {
             .join(",");
         game.read_environment_options("NETHACKOPTIONS", &options);
         game.settle_options();
-        game.player_name = if self.wizard {
+        game.hero_extras.player_name = if self.wizard {
             "wizard".to_owned()
         } else {
             self.player_name.clone()

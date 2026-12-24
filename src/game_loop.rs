@@ -188,7 +188,7 @@ impl Game {
     /// C: files.c:wizkit_addinv()
     fn add_kit_object(&mut self, object: ObjectId) {
         self.observe_object(object);
-        if self.role.species == PM_CLERIC {
+        if self.hero_extras.role.species == PM_CLERIC {
             self.objects.get_mut(object).buc_known = true;
         }
         let is_gold = self.objects.get(object).class == COIN_CLASS;
@@ -243,25 +243,26 @@ impl Game {
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;
         let tells_gender = if new_game {
-            self.role.allow & crate::hero::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
+            self.hero_extras.role.allow & crate::hero::role::ROLE_GENDMASK
+                == (ROLE_MALE | ROLE_FEMALE)
         } else {
             i32::from(female) != self.flags.initial_gender
         };
-        if self.role.name.female.is_none() && tells_gender {
+        if self.hero_extras.role.name.female.is_none() && tells_gender {
             let adjective = nethack_data::tables::GENDERS[usize::from(female)].adjective;
             buf.push_str(&format!(" {}", adjective.unwrap_or_default()));
         }
-        let role_name = match (female, self.role.name.female) {
+        let role_name = match (female, self.hero_extras.role.name.female) {
             (true, Some(f)) => f,
-            _ => self.role.name.male.unwrap_or_default(),
+            _ => self.hero_extras.role.name.male.unwrap_or_default(),
         };
         buf.push_str(&format!(
             " {} {}",
-            self.race.adjective.unwrap_or_default(),
+            self.hero_extras.race.adjective.unwrap_or_default(),
             role_name
         ));
         let hello = self.hello(None);
-        let name = &self.player_name;
+        let name = &self.hero_extras.player_name;
         let msg = if new_game {
             format!("{hello} {name}, welcome to NetHack!  You are a{buf}.")
         } else {
@@ -275,7 +276,10 @@ impl Game {
             return;
         }
         // So that there is always a major event.
-        let text = format!("{} the{buf} entered the dungeon", self.player_name);
+        let text = format!(
+            "{} the{buf} entered the dungeon",
+            self.hero_extras.player_name
+        );
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
     }
 
@@ -310,7 +314,7 @@ impl Game {
             self.context.action.random_encoding = self.rng.roll(9000);
             self.set_wear_all();
             // Nothing carried counts as just picked up any more.
-            let mut object = self.inventory;
+            let mut object = self.hero_extras.inventory;
             while let Some(o) = object {
                 self.objects.get_mut(o).previously_picked_up = false;
                 object = self.objects.get(o).next;
@@ -847,7 +851,7 @@ impl Game {
     fn regenerate_energy(&mut self, load: i32) {
         let period = (i64::from(nethack_data::tables::ids::MAXULEV as i32) + 8
             - i64::from(self.hero.experience_level))
-            * if self.role.species == nethack_data::tables::ids::PM_WIZARD {
+            * if self.hero_extras.role.species == nethack_data::tables::ids::PM_WIZARD {
                 3
             } else {
                 4
@@ -947,25 +951,26 @@ impl Game {
         let stealthy = |o: Option<crate::game::ObjectId>| {
             o.is_some_and(|o| self.objects.get(o).kind == nethack_data::tables::ids::RIN_STEALTH)
         };
-        if stealthy(self.worn.left_ring) || stealthy(self.worn.right_ring) {
+        if stealthy(self.hero_extras.worn.left_ring) || stealthy(self.hero_extras.worn.right_ring) {
             return;
         }
-        if (self.hero_track_count as usize) < UTSZ {
-            self.hero_track_count += 1;
+        if (self.hero_extras.hero_track_count as usize) < UTSZ {
+            self.hero_extras.hero_track_count += 1;
         }
-        if self.hero_track_index as usize == UTSZ {
-            self.hero_track_index = 0;
+        if self.hero_extras.hero_track_index as usize == UTSZ {
+            self.hero_extras.hero_track_index = 0;
         }
-        self.hero_track[self.hero_track_index as usize] = self.hero.position;
-        self.hero_track_index += 1;
+        self.hero_extras.hero_track[self.hero_extras.hero_track_index as usize] =
+            self.hero.position;
+        self.hero_extras.hero_track_index += 1;
     }
 
     /// Forgets the hero's trail.
     /// C: track.c:initrack()
     pub(crate) fn init_hero_track(&mut self) {
-        self.hero_track_count = 0;
-        self.hero_track_index = 0;
-        self.hero_track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
+        self.hero_extras.hero_track_count = 0;
+        self.hero_extras.hero_track_index = 0;
+        self.hero_extras.hero_track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 

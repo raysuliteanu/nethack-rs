@@ -399,7 +399,7 @@ impl Game {
         }
         let favourite = if t.is_giant() {
             Some(CLUB) // Giants just love to use clubs.
-        } else if t.index == i32::from(PM_BALROG.0) && self.worn.weapon.is_some() {
+        } else if t.index == i32::from(PM_BALROG.0) && self.hero_extras.worn.weapon.is_some() {
             Some(BULLWHIP)
         } else {
             None
@@ -616,7 +616,7 @@ impl Game {
         } else {
             1
         };
-        if self.worn.skin == Some(object) {
+        if self.hero_extras.worn.skin == Some(object) {
             radius = 1;
         } else if o.kind == GOLD_DRAGON_SCALE_MAIL {
             radius += 1; // DSM but not scales.

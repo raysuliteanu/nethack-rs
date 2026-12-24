@@ -191,7 +191,7 @@ impl Game {
             if (dead || !self.in_guard_corridor(guard, hero)) && info.done {
                 force_show = true;
             }
-            let ball_here = self.worn.ball.is_some_and(|ball| {
+            let ball_here = self.hero_extras.worn.ball.is_some_and(|ball| {
                 let o = self.objects.get(ball);
                 !self.carried(ball) && o.position == (Coord { x, y })
             });
@@ -669,7 +669,7 @@ impl Game {
         let is = |name: &[u8], length: i32| {
             nethack_data::support::util::compare_ignore_case_n(&answer, name, length) == 0
         };
-        let name = self.player_name.clone().into_bytes();
+        let name = self.hero_extras.player_name.clone().into_bytes();
         // Ignore trailing text, in case the player includes a rank.
         let liar = self.hero.alignment.kind == 1 && !is(&name, name.len() as i32);
         let croesus = is(b"Croesus", -1) || is(b"Kroisos", -1) || is(b"Creosote", -1);
@@ -725,7 +725,7 @@ impl Game {
                     self.verbalize("You have hidden gold.");
                 } else if !blind {
                     let name = self.monster_name_never_it_upper(guard);
-                    let stuff = if self.inventory.is_some() {
+                    let stuff = if self.hero_extras.inventory.is_some() {
                         "r stuff"
                     } else {
                         ""
@@ -1459,13 +1459,13 @@ impl Game {
             let t = self.catalog.monster_types[self.hero.original_species.index()];
             let text = format!(
                 "To Croesus: here's the gold recovered from {} the {}.",
-                self.player_name,
+                self.hero_extras.player_name,
                 crate::monster::names::species_name(&t, self.flags.female)
             );
             self.make_grave_at(to, Some(&text));
             to
         };
-        for coins in self.objects.object_chain(self.inventory) {
+        for coins in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.get(coins).class == COIN_CLASS {
                 self.remove_from_inventory(coins);
                 self.place_object(coins, to.x, to.y);
@@ -1499,7 +1499,7 @@ impl Game {
     /// C: vault.c:hidden_gold()
     pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut object = self.inventory;
+        let mut object = self.hero_extras.inventory;
         while let Some(o) = object {
             let item = self.objects.get(o);
             if item.contents.is_some() && (item.contents_known || even_if_unknown) {

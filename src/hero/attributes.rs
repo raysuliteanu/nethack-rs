@@ -233,7 +233,7 @@ impl Game {
     /// (its level).
     /// C: attrib.c:check_innate_abil()
     fn role_gives(&self, p: u8) -> Option<i32> {
-        role_abilities(self.role.species)
+        role_abilities(self.hero_extras.role.species)
             .iter()
             .find(|a| a.ability == p && self.hero.experience_level >= a.level)
             .map(|a| a.level)
@@ -242,7 +242,7 @@ impl Game {
     /// Whether the hero has property `p` from their race.
     /// C: attrib.c:check_innate_abil()
     fn race_gives(&self, p: u8) -> bool {
-        let abilities: &[InnateIntrinsic] = match self.race.species {
+        let abilities: &[InnateIntrinsic] = match self.hero_extras.race.species {
             PM_ELF => &ELF_ABIL,
             PM_ORC => &ORC_ABIL,
             PM_DWARF | PM_GNOME => return p == INFRAVISION,
@@ -276,7 +276,10 @@ impl Game {
             Some(InnateSource::Intrinsic)
         } else if property.intrinsic & FROMFORM != 0 {
             Some(InnateSource::Form)
-        } else if p == JUMPING && self.role.species == PM_KNIGHT && property.extrinsic.is_empty() {
+        } else if p == JUMPING
+            && self.hero_extras.role.species == PM_KNIGHT
+            && property.extrinsic.is_empty()
+        {
             // Knights can jump, but not while wearing jumping boots.
             Some(InnateSource::Role)
         } else if p == BLINDED
@@ -313,7 +316,7 @@ impl Game {
             .to_owned();
         }
         let because = if p == FAST && self.very_fast() {
-            let boots = self.worn.boots.filter(|&boots| {
+            let boots = self.hero_extras.worn.boots.filter(|&boots| {
                 let o = self.objects.get(boots);
                 property.extrinsic.contains(W_ARMF)
                     && o.description_known
@@ -335,6 +338,7 @@ impl Game {
                 self.your_simple_name(object)
             }
         } else if let Some(blindfold) = self
+            .hero_extras
             .worn
             .blindfold
             .filter(|&b| p == BLINDED && self.objects.get(b).kind != LENSES)
@@ -376,7 +380,7 @@ impl Game {
         let because = match p {
             BLINDED => {
                 // Wearing the Eyes of the Overworld overrides blindness.
-                let eyes = self.worn.blindfold.filter(|&eyes| {
+                let eyes = self.hero_extras.worn.blindfold.filter(|&eyes| {
                     !blocked.is_empty()
                         && ArtifactNumber(i16::from(self.objects.get(eyes).artifact))
                             == ART_EYES_OF_THE_OVERWORLD
@@ -384,13 +388,17 @@ impl Game {
                 eyes.map(|eyes| self.bare_artifact_name(eyes))
             }
             // Mummy wrapping.
-            INVIS if blocked.contains(W_ARMC) => {
-                self.worn.cloak.map(|cloak| self.your_simple_name(cloak))
-            }
+            INVIS if blocked.contains(W_ARMC) => self
+                .hero_extras
+                .worn
+                .cloak
+                .map(|cloak| self.your_simple_name(cloak)),
             // Cornuthaum.
-            CLAIRVOYANT if blocked.contains(W_ARMH) => {
-                self.worn.helmet.map(|helmet| self.your_simple_name(helmet))
-            }
+            CLAIRVOYANT if blocked.contains(W_ARMH) => self
+                .hero_extras
+                .worn
+                .helmet
+                .map(|helmet| self.your_simple_name(helmet)),
             _ => None,
         };
         because.map_or(String::new(), |because| format!(" because of {because}"))
@@ -401,12 +409,12 @@ impl Game {
         if attribute == A_STR && self.hero_polymorphed() {
             return self.form_maximum_strength();
         }
-        i32::from(self.race.attribute_max[attribute])
+        i32::from(self.hero_extras.race.attribute_max[attribute])
     }
 
     /// C macro: attrib.h:ATTRMIN()
     pub(crate) fn attribute_minimum(&self, attribute: usize) -> i32 {
-        i32::from(self.race.attribute_min[attribute])
+        i32::from(self.hero_extras.race.attribute_min[attribute])
     }
 
     /// The current value of attribute `attribute`, with bonuses, temporary
@@ -421,7 +429,8 @@ impl Game {
             |slot: Option<crate::game::ObjectId>| slot.map(|o| self.objects.get(o).kind);
         let mut result = 0;
         if attribute == A_STR {
-            result = if tmp >= str19(25) || worn_type(self.worn.gloves) == Some(GAUNTLETS_OF_POWER)
+            result = if tmp >= str19(25)
+                || worn_type(self.hero_extras.worn.gloves) == Some(GAUNTLETS_OF_POWER)
             {
                 str19(25)
             } else {
@@ -435,13 +444,13 @@ impl Game {
                 result = 18;
             }
         } else if attribute == A_CON {
-            if self.worn.weapon.is_some_and(|o| {
+            if self.hero_extras.worn.weapon.is_some_and(|o| {
                 ArtifactNumber(i16::from(self.objects.get(o).artifact)) == ART_OGRESMASHER
             }) {
                 result = 25;
             }
         } else if (attribute == A_INT || attribute == A_WIS)
-            && worn_type(self.worn.helmet) == Some(DUNCE_CAP)
+            && worn_type(self.hero_extras.worn.helmet) == Some(DUNCE_CAP)
         {
             result = 6;
         }
@@ -493,6 +502,7 @@ impl Game {
         }
         if (attribute == A_INT || attribute == A_WIS)
             && self
+                .hero_extras
                 .worn
                 .helmet
                 .is_some_and(|o| self.objects.get(o).kind == DUNCE_CAP)
@@ -581,7 +591,7 @@ impl Game {
         let mut x = self.rng.below(100);
         let mut i = 0;
         while i < A_MAX {
-            x -= i32::from(self.role.attribute_distribution[i]);
+            x -= i32::from(self.hero_extras.role.attribute_distribution[i]);
             if x < 0 {
                 break;
             }
@@ -622,7 +632,7 @@ impl Game {
     /// C: attrib.c:init_attr()
     pub fn init_attributes(&mut self, mut points: i32) {
         for i in 0..A_MAX {
-            let base = self.role.attribute_base[i];
+            let base = self.hero_extras.role.attribute_base[i];
             self.hero.attributes.values[i] = base as i8;
             self.hero.attribute_max.values[i] = base as i8;
             self.hero.attribute_temporary.values[i] = 0;
@@ -653,13 +663,13 @@ impl Game {
     pub fn adjust_abilities(&mut self, old_level: i32, new_level: i32) {
         // C has no race list for dwarves and gnomes here (their infravision
         // comes from their monster form).
-        let race_intrinsics: &[InnateIntrinsic] = match self.race.species {
+        let race_intrinsics: &[InnateIntrinsic] = match self.hero_extras.race.species {
             PM_ELF => &ELF_ABIL,
             PM_ORC => &ORC_ABIL,
             _ => &[],
         };
         let lists = [
-            (role_abilities(self.role.species), FROMEXPER),
+            (role_abilities(self.hero_extras.role.species), FROMEXPER),
             (race_intrinsics, FROMRACE),
         ];
         for (list, mask) in lists {
@@ -714,7 +724,10 @@ impl Game {
     /// new level. A new hero also gets the starting alignment here.
     /// C: attrib.c:newhp()
     pub fn new_hit_points(&mut self) -> i32 {
-        let (role, race) = (self.role.hit_point_advance, self.race.hit_point_advance);
+        let (role, race) = (
+            self.hero_extras.role.hit_point_advance,
+            self.hero_extras.race.hit_point_advance,
+        );
         let mut hit_points;
         if self.hero.experience_level == 0 {
             hit_points = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
@@ -727,10 +740,10 @@ impl Game {
             if self.clock.moves == 0 {
                 self.hero.alignment.kind =
                     nethack_data::tables::ALIGNS[self.flags.initial_alignment as usize].value;
-                self.hero.alignment.record = self.role.initial_alignment_record.into();
+                self.hero.alignment.record = self.hero_extras.role.initial_alignment_record.into();
             }
         } else {
-            if self.hero.experience_level < i32::from(self.role.cutoff_level) {
+            if self.hero.experience_level < i32::from(self.hero_extras.role.cutoff_level) {
                 hit_points = i32::from(role.low_fixed) + i32::from(race.low_fixed);
                 if role.low_random > 0 {
                     hit_points += self.rng.roll(role.low_random.into());
@@ -774,7 +787,10 @@ impl Game {
     /// level.
     /// C: exper.c:newpw()
     pub fn new_energy(&mut self) -> i32 {
-        let (role, race) = (self.role.energy_advance, self.race.energy_advance);
+        let (role, race) = (
+            self.hero_extras.role.energy_advance,
+            self.hero_extras.race.energy_advance,
+        );
         let mut energy;
         if self.hero.experience_level == 0 {
             energy = i32::from(role.initial_fixed) + i32::from(race.initial_fixed);
@@ -786,7 +802,7 @@ impl Game {
             }
         } else {
             let (random_part, fix) =
-                if self.hero.experience_level < i32::from(self.role.cutoff_level) {
+                if self.hero.experience_level < i32::from(self.hero_extras.role.cutoff_level) {
                     (
                         role.low_random + race.low_random,
                         role.low_fixed + race.low_fixed,
@@ -819,7 +835,7 @@ impl Game {
     /// Scales an energy gain by role.
     /// C: exper.c:enermod()
     fn energy_modifier(&self, energy: i32) -> i32 {
-        match self.role.species {
+        match self.hero_extras.role.species {
             PM_CLERIC | PM_WIZARD => 2 * energy,
             PM_HEALER | PM_KNIGHT => (3 * energy) / 2,
             PM_BARBARIAN | PM_VALKYRIE => (3 * energy) / 4,
@@ -1058,7 +1074,7 @@ impl Game {
             } else {
                 FAINTING
             };
-            let monk = self.role.species == PM_MONK;
+            let monk = self.hero_extras.role.species == PM_MONK;
             match hunger_state {
                 SATIATED => {
                     self.exercise(A_DEX, false);
@@ -1191,7 +1207,7 @@ impl Game {
         if new_score != old_score {
             self.hero.score_experience = new_score;
         }
-        let threshold = if self.role.species == PM_WIZARD {
+        let threshold = if self.hero_extras.role.species == PM_WIZARD {
             1000
         } else {
             2000
@@ -1280,7 +1296,7 @@ impl Game {
             drainer
         };
         if self.hero.experience_level > 1 || drainer.is_some() {
-            let farewell = match self.role.species {
+            let farewell = match self.hero_extras.role.species {
                 PM_KNIGHT => "Fare thee well",
                 PM_SAMURAI => "Sayonara",
                 PM_TOURIST => "Aloha",

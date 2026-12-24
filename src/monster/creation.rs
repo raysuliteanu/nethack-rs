@@ -156,7 +156,7 @@ impl Game {
         role_species: Species,
     ) -> bool {
         monster_type.symbol == S_HUMAN
-            && self.role.species == role_species
+            && self.hero_extras.role.species == role_species
             && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
     }
 
@@ -166,10 +166,10 @@ impl Game {
     /// C: questpgr.c:quest_info()
     pub(crate) fn quest_info(&self, kind: MonsterSound) -> i16 {
         match kind {
-            MS_SILENT => self.role.quest_artifact.0,
-            MS_LEADER => self.role.leader_species.0,
-            MS_NEMESIS => self.role.nemesis_species.0,
-            MS_GUARDIAN => self.role.guard_species.0,
+            MS_SILENT => self.hero_extras.role.quest_artifact.0,
+            MS_LEADER => self.hero_extras.role.leader_species.0,
+            MS_NEMESIS => self.hero_extras.role.nemesis_species.0,
+            MS_GUARDIAN => self.hero_extras.role.guard_species.0,
             _ => 0,
         }
     }
@@ -194,10 +194,10 @@ impl Game {
         if monster_type.index == i32::from(PM_ERINYS.0) {
             return self.hero.alignment.abuse == 0;
         }
-        if monster_type.race_peaceful(self.race.love_mask) {
+        if monster_type.race_peaceful(self.hero_extras.race.love_mask) {
             return true;
         }
-        if monster_type.race_hostile(self.race.hate_mask) {
+        if monster_type.race_hostile(self.hero_extras.race.hate_mask) {
             return false;
         }
         if sign_of(alignment) != sign_of(hero_alignment) {

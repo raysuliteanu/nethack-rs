@@ -114,7 +114,8 @@ impl Game {
         let t = self.monster_type_of(monster);
         let disguised_mimic = t.symbol == S_MIMIC
             && self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING;
-        let doubled = self.role.species == PM_KNIGHT && self.hero.special_items.quest_artifact;
+        let doubled =
+            self.hero_extras.role.species == PM_KNIGHT && self.hero.special_items.quest_artifact;
         let mut out = ZapOutcome {
             wakes: true, // Most 'zaps' should wake monster.
             helpful: false,
@@ -565,7 +566,7 @@ impl Game {
                 }
             }
         }
-        let healer = self.role.species == PM_HEALER;
+        let healer = self.hero_extras.role.species == PM_HEALER;
         let m = self.monsters.get(monster);
         let (tame, peaceful) = (m.tameness != 0, m.peaceful);
         if tame && healer && missing > 0 {

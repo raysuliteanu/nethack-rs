@@ -104,7 +104,7 @@ impl Game {
         }
         let t = self.monster_type_of(monster);
         if t.touch_petrifies()
-            && self.worn.gloves.is_none()
+            && self.hero_extras.worn.gloves.is_none()
             && !self.resists_stoning(Creature::Hero)
         {
             let name = self.monster_name(monster);
@@ -162,7 +162,7 @@ impl Game {
         if tameness == 0 {
             chance -= 10 * level;
         }
-        if self.role.species == PM_KNIGHT {
+        if self.hero_extras.role.species == PM_KNIGHT {
             chance += 20;
         }
         chance += match self.skill_level(P_RIDING) {
@@ -171,7 +171,7 @@ impl Game {
             P_EXPERT => 30,
             _ => -20,
         };
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         if self.confusion() || self.fumbling() || self.glib() {
             chance -= 20;
         } else if w
@@ -315,7 +315,7 @@ impl Game {
         }
         let hero = self.hero.position;
         let held = self.hero.swallowed || self.hero.stuck_to.is_some() || self.hero.trap_turns != 0;
-        let punished = self.worn.ball.is_some();
+        let punished = self.hero_extras.worn.ball.is_some();
         if held
             || punished
             || !self.test_move(hero.x, hero.y, at.x - hero.x, at.y - hero.y, TEST_MOVE)
@@ -356,8 +356,13 @@ impl Game {
             }
         }
         // Wielding handles polearms differently when you're mounted.
-        if self.worn.weapon.is_some_and(|w| self.is_polearm(w)) {
-            self.wielding_non_weapon = false;
+        if self
+            .hero_extras
+            .worn
+            .weapon
+            .is_some_and(|w| self.is_polearm(w))
+        {
+            self.hero_extras.wielding_non_weapon = false;
         }
         let was_stealthy = self.stealth();
         self.hero.steed = Some(monster);
@@ -402,7 +407,7 @@ impl Game {
             self.you_cant(&format!("mount {name} while {he}'s trapped in {what}."));
             return false;
         }
-        if !force && self.role.species != PM_KNIGHT {
+        if !force && self.hero_extras.role.species != PM_KNIGHT {
             let m = self.monsters.get_mut(monster);
             m.tameness -= 1;
             if m.tameness == 0 {
@@ -447,7 +452,7 @@ impl Game {
             self.you(&format!("cannot reach {name}."));
             return false;
         }
-        if let Some(armor) = self.worn.body_armor.filter(|&armor| {
+        if let Some(armor) = self.hero_extras.worn.body_armor.filter(|&armor| {
             let o = self.objects.get(armor);
             self.is_metallic(armor) && o.erosion.max(o.corrosion) != 0
         }) {
@@ -742,8 +747,13 @@ impl Game {
             self.display.state.update_status = true;
         }
         // Polearms behave differently when not mounted.
-        if self.worn.weapon.is_some_and(|w| self.is_polearm(w)) {
-            self.wielding_non_weapon = true;
+        if self
+            .hero_extras
+            .worn
+            .weapon
+            .is_some_and(|w| self.is_polearm(w))
+        {
+            self.hero_extras.wielding_non_weapon = true;
         }
     }
 

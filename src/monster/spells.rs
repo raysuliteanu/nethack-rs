@@ -802,7 +802,7 @@ impl Game {
         self.burn_away_slime();
         self.burn_armor(Creature::Hero);
         self.destroy_items(AD_FIRE, original);
-        self.ignite_items(self.inventory);
+        self.ignite_items(self.hero_extras.inventory);
         // Burn up flammable items on the floor, melt ice terrain.
         self.monster_spell_hits_spot(AD_FIRE);
         damage

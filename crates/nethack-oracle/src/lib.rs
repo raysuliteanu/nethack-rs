@@ -212,7 +212,11 @@ impl Oracle {
             flags.female = game.flags.female.into();
             let svp = &mut *(&raw mut g::svp);
             svp.plname = [0; g::PL_NSIZ as usize];
-            for (to, &from) in svp.plname.iter_mut().zip(game.player_name.as_bytes()) {
+            for (to, &from) in svp
+                .plname
+                .iter_mut()
+                .zip(game.hero_extras.player_name.as_bytes())
+            {
                 *to = from as std::ffi::c_char;
             }
             let context = &mut (*(&raw mut g::svc)).context;

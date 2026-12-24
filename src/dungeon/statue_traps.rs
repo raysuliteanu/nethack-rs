@@ -87,7 +87,8 @@ impl Game {
         let o = self.objects.get(statue);
         let species = Species(o.corpse_species as i16);
         let spell = cause == AnimationCause::Spell;
-        let historic = self.role.species == PM_ARCHEOLOGIST && o.special & CORPSTAT_HISTORIC != 0;
+        let historic =
+            self.hero_extras.role.species == PM_ARCHEOLOGIST && o.special & CORPSTAT_HISTORIC != 0;
         let gender = o.special & CORPSTAT_GENDER;
         let has_traits = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
         let given_name = o.given_name().map(str::to_owned);

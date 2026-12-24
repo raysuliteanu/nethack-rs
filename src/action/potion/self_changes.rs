@@ -254,6 +254,7 @@ impl Game {
         self.hero.base_alignments[0] = new;
         // Worn helm of opposite alignment might block change.
         let blocked = self
+            .hero_extras
             .worn
             .helmet
             .is_some_and(|helmet| self.objects.get(helmet).kind == HELM_OF_OPPOSITE_ALIGNMENT);
@@ -319,7 +320,7 @@ impl Game {
         if polymorphed {
             self.hero.own_female = !self.hero.own_female; // Also change saved sex.
         }
-        let name = &self.role.name;
+        let name = &self.hero_extras.role.name;
         let own_female = if polymorphed {
             self.hero.own_female
         } else {
@@ -330,7 +331,7 @@ impl Game {
         } else {
             name.male
         };
-        self.role_name = name.expect("a role name").to_owned();
+        self.hero_extras.role_name = name.expect("a role name").to_owned();
         if !polymorphed {
             self.hero.current_species = self.hero.original_species;
         } else if self.hero.current_species == PM_AMOROUS_DEMON {
@@ -382,12 +383,12 @@ impl Game {
             return;
         }
         self.context.loop_state.wail_message_turn = self.clock.moves;
-        let role = self.role.species;
+        let role = self.hero_extras.role.species;
         let namesake = role == PM_WIZARD || role == PM_VALKYRIE;
         let last = self.hero.hit_points == 1;
-        if namesake || self.race.species == PM_ELF {
+        if namesake || self.hero_extras.race.species == PM_ELF {
             let who = if namesake {
-                self.role.name.male.unwrap_or_default()
+                self.hero_extras.role.name.male.unwrap_or_default()
             } else {
                 "Elf"
             };
@@ -417,10 +418,10 @@ impl Game {
         if self.blind() {
             return;
         }
-        let cleric = self.role.species == PM_CLERIC;
-        let archeologist = self.role.species == PM_ARCHEOLOGIST;
+        let cleric = self.hero_extras.role.species == PM_CLERIC;
+        let archeologist = self.hero_extras.role.species == PM_ARCHEOLOGIST;
         let mut updated = false;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             if o.description_known
                 && (o.buc_known || !cleric)

@@ -50,7 +50,7 @@ impl Game {
     /// C: sit.c:take_gold()
     pub(super) fn lose_all_gold(&mut self) {
         let mut lost = false;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.get(object).class == COIN_CLASS {
                 lost = true;
                 self.remove_worn_item(object);
@@ -218,7 +218,7 @@ impl Game {
             }
             12 => {
                 self.you("are granted an insight!");
-                if self.inventory.is_some() {
+                if self.hero_extras.inventory.is_some() {
                     // Agrees with scrolls.
                     let limit = self.rng.below(5);
                     self.identify_pack(limit, false);
@@ -299,7 +299,7 @@ impl Game {
             }
             6 => {
                 self.print_message("A greasy liquid sprays all over you!");
-                for object in self.objects.object_chain(self.inventory) {
+                for object in self.objects.object_chain(self.hero_extras.inventory) {
                     let o = self.objects.get_mut(object);
                     if o.class != COIN_CLASS {
                         o.greased = true;
@@ -616,18 +616,18 @@ impl Game {
             return;
         }
         if self.rng.below(10) == 0
-            && let Some(armor) = self.worn.body_armor
+            && let Some(armor) = self.hero_extras.worn.body_armor
         {
             self.water_damage_called(armor, Some("armor"), true);
         }
         if self.rng.below(10) == 0
             && self
-                .worn
+                .hero_extras.worn
                 .boots
                 .is_some_and(|boots| self.objects.get(boots).kind != WATER_WALKING_BOOTS)
             // C wets the body armor again here, not the boots (UB-054,
             // bug-compatible with C).
-            && let Some(armor) = self.worn.body_armor
+            && let Some(armor) = self.hero_extras.worn.body_armor
         {
             self.water_damage_called(armor, Some("armor"), true);
         }

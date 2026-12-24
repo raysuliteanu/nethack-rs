@@ -69,11 +69,17 @@ fn squared(a: Coord, b: Coord) -> i32 {
 
 impl Game {
     fn ball_object(&self) -> ObjectId {
-        self.worn.ball.expect("a punished hero has a ball")
+        self.hero_extras
+            .worn
+            .ball
+            .expect("a punished hero has a ball")
     }
 
     fn chain_object(&self) -> ObjectId {
-        self.worn.chain.expect("a punished hero has a chain")
+        self.hero_extras
+            .worn
+            .chain
+            .expect("a punished hero has a chain")
     }
 
     fn object_position(&self, object: ObjectId) -> Coord {
@@ -92,7 +98,8 @@ impl Game {
 
     /// Whether the hero's chain is off the map.
     pub(crate) fn chain_is_free(&self) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .chain
             .is_some_and(|chain| self.objects.get(chain).location == OBJ_FREE)
     }
@@ -100,21 +107,21 @@ impl Game {
     /// The iron ball falls on the hero, or they drop it.
     /// C: ball.c:ballfall()
     pub(crate) fn ball_falls(&mut self) {
-        let Some(ball) = self.worn.ball else {
+        let Some(ball) = self.hero_extras.worn.ball else {
             return;
         };
         if self.carried(ball) && self.welded(ball) {
             return;
         }
         let hits = self.object_position(ball) != self.hero.position
-            && self.worn.weapon != Some(ball)
+            && self.hero_extras.worn.weapon != Some(ball)
             && self.rng.below(5) != 0;
         self.release_ball(true);
         if hits {
             let mut damage = self.rng.range(7, 25);
             let head = self.body_part(HEAD);
             self.print_message_the(&format!("iron ball falls on your {head}."));
-            if let Some(helmet) = self.worn.helmet {
+            if let Some(helmet) = self.hero_extras.worn.helmet {
                 if self.hard_helmet(Some(helmet)) {
                     self.print_message("Fortunately, you are wearing a hard helmet.");
                     damage = 3;
@@ -141,13 +148,13 @@ impl Game {
         if message {
             self.print_message("Startled, you drop the iron ball.");
         }
-        if self.worn.weapon == Some(ball) {
+        if self.hero_extras.worn.weapon == Some(ball) {
             self.set_weapon(None);
         }
-        if self.worn.swap_weapon == Some(ball) {
+        if self.hero_extras.worn.swap_weapon == Some(ball) {
             self.set_swap_weapon(None);
         }
-        if self.worn.quiver == Some(ball) {
+        if self.hero_extras.worn.quiver == Some(ball) {
             self.set_quiver(None);
         }
         // Remove from inventory but don't place on floor.
@@ -162,7 +169,7 @@ impl Game {
         if self.context.loop_state.ball_restriction != 0 {
             return;
         }
-        if self.worn.chain.is_some() && !self.chain_is_free() {
+        if self.hero_extras.worn.chain.is_some() && !self.chain_is_free() {
             self.impossible("bc already placed?");
             return;
         }
@@ -171,7 +178,8 @@ impl Game {
 
     /// C: ball.c:placebc_core()
     fn put_ball_and_chain_down(&mut self) {
-        let (Some(ball), Some(chain)) = (self.worn.ball, self.worn.chain) else {
+        let (Some(ball), Some(chain)) = (self.hero_extras.worn.ball, self.hero_extras.worn.chain)
+        else {
             self.impossible("Where are your ball and chain?");
             return;
         };
@@ -256,7 +264,7 @@ impl Game {
         if restriction != 0 && holder.is_some_and(|holder| holder != restriction) {
             return;
         }
-        if self.worn.chain.is_some() && !self.chain_is_free() {
+        if self.hero_extras.worn.chain.is_some() && !self.chain_is_free() {
             self.impossible("bc already placed?");
             return;
         }
@@ -608,7 +616,7 @@ impl Game {
         let (ball, chain) = (self.ball_object(), self.chain_object());
         let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
         if self.near_capacity() > SLT_ENCUMBER && squared(to, hero) <= 2 {
-            let all = if self.inventory.is_some() {
+            let all = if self.hero_extras.inventory.is_some() {
                 "carry all that and also "
             } else {
                 ""
@@ -814,8 +822,8 @@ impl Game {
     /// C: ball.c:litter()
     fn litter_stairs(&mut self) {
         let capacity = self.weight_cap();
-        for object in self.objects.object_chain(self.inventory) {
-            if Some(object) == self.worn.ball
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
+            if Some(object) == self.hero_extras.worn.ball
                 || self.rng.roll(capacity) > self.objects.get(object).weight as i32
                 || !self.can_let_go(object, "")
             {
@@ -846,8 +854,8 @@ impl Game {
         // it, or b) the character has both hands available to hold it, or c)
         // (perhaps) it falls forward out of his non-weapon hand.
         let forward = carried
-            && (self.worn.weapon == Some(ball)
-                || self.worn.weapon.is_none()
+            && (self.hero_extras.worn.weapon == Some(ball)
+                || self.hero_extras.worn.weapon.is_none()
                 || self.rng.below(3) == 0);
         if carried && !self.welded(ball) {
             self.you("lose your grip on the iron ball.");
@@ -896,7 +904,7 @@ impl Game {
         if reused.is_none() {
             self.you("are being punished for your misbehavior!");
         }
-        if let Some(ball) = self.worn.ball {
+        if let Some(ball) = self.hero_extras.worn.ball {
             self.your("iron ball gets heavier.");
             self.objects.get_mut(ball).weight += WT_IRON_BALL_INCR * (1 + u32::from(cursed));
             return;
@@ -990,7 +998,8 @@ impl Game {
 
     /// Whether the punished hero's ball lies on the floor.
     pub(crate) fn ball_is_on_floor(&self) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .ball
             .is_some_and(|ball| self.objects.get(ball).location == OBJ_FLOOR)
     }

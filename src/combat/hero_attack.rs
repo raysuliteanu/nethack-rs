@@ -118,7 +118,7 @@ impl Game {
             // thru walls and your pet cannot (KAA) or if your pet is a long
             // worm with a tail.
             let hero = self.hero.position;
-            let refuses = self.worn.ball.is_some()
+            let refuses = self.hero_extras.worn.ball.is_some()
                 || self.rng.below(7) == 0
                 || (t.index == i32::from(PM_LONG_WORM.0)
                     && self.monsters.get(monster).worm_number != 0)
@@ -174,7 +174,7 @@ impl Game {
             y: target_y,
         };
         self.context.not_on_head = (target_x, target_y) != (x, y);
-        if self.attack_is_stopped(monster, self.worn.weapon) {
+        if self.attack_is_stopped(monster, self.hero_extras.worn.weapon) {
             return true;
         }
         let you = self.creature_type(Creature::Hero);
@@ -189,8 +189,8 @@ impl Game {
             if self.hero.two_weapon && !self.can_two_weapon() {
                 self.stop_two_weapon();
             }
-            if self.wielding_non_weapon {
-                self.wielding_non_weapon = false;
+            if self.hero_extras.wielding_non_weapon {
+                self.hero_extras.wielding_non_weapon = false;
                 if self.flags.verbose {
                     self.report_bashing();
                 }
@@ -248,21 +248,21 @@ impl Game {
 
     /// C macro: skills.h:martial_bonus()
     fn knows_martial_arts(&self) -> bool {
-        matches!(self.role.species, PM_SAMURAI | PM_MONK)
+        matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
     }
 
     /// C: uhitm.c:do_attack()
     fn report_bashing(&mut self) {
-        if let Some(weapon) = self.worn.weapon {
+        if let Some(weapon) = self.hero_extras.worn.weapon {
             let what = self.your_object_name(weapon);
             self.you(&format!("begin bashing monsters with {what}."));
         } else if !self.creature_type(Creature::Hero).cant_wield() {
-            let verb = if self.role.species == PM_MONK {
+            let verb = if self.hero_extras.role.species == PM_MONK {
                 "striking"
             } else {
                 "bashing"
             };
-            let how = if self.worn.gloves.is_some() {
+            let how = if self.hero_extras.worn.gloves.is_some() {
                 "gloved"
             } else {
                 "bare"
@@ -552,14 +552,14 @@ impl Game {
         let m = self.monsters.get(monster);
         let (helpless, peaceful) = (m.is_helpless(), m.peaceful);
         let flees = m.fleeing && !m.deserves_retaliation;
-        if self.role.species == PM_KNIGHT
+        if self.hero_extras.role.species == PM_KNIGHT
             && self.hero.alignment.kind == LAWFUL
             && !self.monster_type_of(monster).is_undead()
             && (helpless || flees)
         {
             self.you("caitiff!");
             self.adjust_alignment(-1);
-        } else if self.role.species == PM_SAMURAI && peaceful {
+        } else if self.hero_extras.role.species == PM_SAMURAI && peaceful {
             // Attacking peaceful creatures is bad for the samurai's giri.
             self.you("dishonorably attack the innocent!");
             self.adjust_alignment(-1);
@@ -611,8 +611,9 @@ impl Game {
         let own = self.weapon_type(weapon);
         // Use two weapon skill only if attacking with one of the wielded
         // weapons.
-        let both =
-            self.hero.two_weapon && (weapon == self.worn.weapon || weapon == self.worn.swap_weapon);
+        let both = self.hero.two_weapon
+            && (weapon == self.hero_extras.worn.weapon
+                || weapon == self.hero_extras.worn.swap_weapon);
         if both {
             let level = self
                 .skill_level(P_TWO_WEAPON_COMBAT)
@@ -746,11 +747,13 @@ impl Game {
         }
         // Role/race adjustments.
         let mut penalty = 0;
-        if self.role.species == PM_MONK && !self.hero_polymorphed() {
-            if self.worn.body_armor.is_some() {
-                penalty = self.role.spell_armor;
+        if self.hero_extras.role.species == PM_MONK && !self.hero_polymorphed() {
+            if self.hero_extras.worn.body_armor.is_some() {
+                penalty = self.hero_extras.role.spell_armor;
                 bonus -= penalty;
-            } else if self.worn.weapon.is_none() && self.worn.shield.is_none() {
+            } else if self.hero_extras.worn.weapon.is_none()
+                && self.hero_extras.worn.shield.is_none()
+            {
                 bonus += self.hero.experience_level / 3 + 2;
             }
         }
@@ -802,9 +805,9 @@ impl Game {
         {
             return self.hero_cleaves(monster, attack);
         }
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let second = if self.hero.two_weapon {
-            self.worn.swap_weapon
+            self.hero_extras.worn.swap_weapon
         } else {
             None
         };
@@ -830,8 +833,15 @@ impl Game {
         // Bhitpos is set up by caller.
         let mut alive =
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
-        let destroyed = weapon.is_some() && self.worn.weapon.is_none();
-        self.monster_responds_to_hero(monster, self.worn.weapon, hit, alive, AT_WEAP, destroyed);
+        let destroyed = weapon.is_some() && self.hero_extras.worn.weapon.is_none();
+        self.monster_responds_to_hero(
+            monster,
+            self.hero_extras.worn.weapon,
+            hit,
+            alive,
+            AT_WEAP,
+            destroyed,
+        );
         // Second attack for two-weapon combat; won't occur if Stormbringer
         // overrode confirmation (assumes Stormbringer is primary weapon) or if
         // hero became paralyzed by passive counter-attack or if monster was
@@ -844,7 +854,7 @@ impl Game {
                 || self.monster_at_position(at.x, at.y) != Some(monster))
         {
             self.context.fight_state.hand = 2; // Second of 2 hits.
-            let other = self.worn.swap_weapon;
+            let other = self.hero_extras.worn.swap_weapon;
             let (needed, penalty) = self.roll_to_hit(monster, kind, other, false);
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
@@ -852,7 +862,7 @@ impl Game {
             alive = self.hero_lands_blow(monster, second, &mut hit, needed + penalty, attack, roll);
             // Second passive counter-attack only occurs if second attack hits.
             if hit {
-                let destroyed = second.is_some() && self.worn.swap_weapon.is_none();
+                let destroyed = second.is_some() && self.hero_extras.worn.swap_weapon.is_none();
                 self.monster_responds_to_hero(monster, second, hit, alive, AT_WEAP, destroyed);
             }
         }
@@ -892,7 +902,7 @@ impl Game {
                 self.unmap_invisible(x, y);
                 continue;
             };
-            let weapon = self.worn.weapon;
+            let weapon = self.hero_extras.worn.weapon;
             let kind = attack.kind;
             let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
             self.maybe_unparalyze_monster(monster);
@@ -903,7 +913,7 @@ impl Game {
             self.context.not_on_head = m.position != (Coord { x, y });
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
             let alive = !self.monsters.get(monster).is_dead();
-            let weapon = self.worn.weapon;
+            let weapon = self.hero_extras.worn.weapon;
             self.monster_responds_to_hero(monster, weapon, hit, alive, AT_WEAP, weapon.is_none());
             // Stop attacking if weapon is gone or the hero got paralyzed or
             // killed (and then life-saved) by passive counter-attack.
@@ -922,8 +932,8 @@ impl Game {
     fn punches_twice(&mut self) -> bool {
         // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
         let skill = self.skill_level(P_BARE_HANDED_COMBAT);
-        self.worn.weapon.is_none()
-            && self.worn.shield.is_none()
+        self.hero_extras.worn.weapon.is_none()
+            && self.hero_extras.worn.shield.is_none()
             && skill > P_BASIC
             && i32::from(skill - P_BASIC) > self.rng.below(5)
     }
@@ -1059,7 +1069,7 @@ impl Game {
         die_roll: i32,
     ) -> bool {
         let melee = kind == BlowKind::Melee;
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         // Not strictly 'unarmed', since armor counts too.
         let unarmed = w.weapon.is_none() && w.body_armor.is_none() && w.shield.is_none();
         let hand_to_hand =
@@ -1142,7 +1152,7 @@ impl Game {
             && melee
             && !self.hero_polymorphed()
             && !self.hero.two_weapon
-            && self.worn.weapon.is_some()
+            && self.hero_extras.worn.weapon.is_some()
         {
             may_knock_back = true;
         }
@@ -1152,8 +1162,8 @@ impl Game {
             && blow.damage > 0
             && self.hero.conduct.weapon_hits <= 1
             && let Some(object) = object
-            && (Some(object) == self.worn.weapon
-                || (Some(object) == self.worn.swap_weapon && self.hero.two_weapon))
+            && (Some(object) == self.hero_extras.worn.weapon
+                || (Some(object) == self.hero_extras.worn.swap_weapon && self.hero.two_weapon))
             && (self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_or_tool(object))
         {
             self.log_first_weapon_hit(object);
@@ -1348,7 +1358,7 @@ impl Game {
     ) -> (i32, bool, bool) {
         let mut bonus = 0;
         let hates_silver = self.creature_hates_silver(Creature::Monster(monster));
-        if let Some(gloves) = self.worn.gloves {
+        if let Some(gloves) = self.hero_extras.worn.gloves {
             if self.objects.get(gloves).blessed && self.monsters.get(monster).hates_blessings() {
                 bonus += self.rng.roll(4);
             }
@@ -1360,8 +1370,8 @@ impl Game {
         let silver = |g: &Self, ring: Option<ObjectId>| {
             hates_silver && ring.is_some_and(|r| g.material(r) == SILVER)
         };
-        let seared_left = left && silver(self, self.worn.left_ring);
-        let seared_right = right && silver(self, self.worn.right_ring);
+        let seared_left = left && silver(self, self.hero_extras.worn.left_ring);
+        let seared_right = right && silver(self, self.hero_extras.worn.right_ring);
         if seared_left || seared_right {
             // Two silver rings don't give double silver damage.
             bonus += self.rng.roll(20);
@@ -1393,7 +1403,7 @@ impl Game {
             // Or throw a missile without the proper bow...
             || (is_ammo
                 && (blow.kind != BlowKind::Thrown
-                    || !self.ammo_and_launcher(object, self.worn.weapon)));
+                    || !self.ammo_and_launcher(object, self.hero_extras.worn.weapon)));
         if improper {
             self.strike_improperly(monster, object, blow);
         } else {
@@ -1421,7 +1431,7 @@ impl Game {
         let o = self.objects.get(object);
         let (kind, quantity) = (o.kind, o.quantity);
         if blow.kind == BlowKind::Melee
-            && self.worn.weapon == Some(object)
+            && self.hero_extras.worn.weapon == Some(object)
             && kind == BOOMERANG
             && {
                 let luck = self.luck();
@@ -1478,7 +1488,7 @@ impl Game {
             o.artifact != 0,
             ArtifactNumber(o.artifact as i16),
         );
-        let role = self.role.species;
+        let role = self.hero_extras.role.species;
         // Special attack actions.
         if role == PM_HEALER
             && hand_to_hand
@@ -1510,10 +1520,10 @@ impl Game {
             blow.damage += self.rng.roll(self.hero.experience_level);
             blow.reported = true;
         } else if blow.die_roll == 2
-            && self.worn.weapon == Some(object)
+            && self.hero_extras.worn.weapon == Some(object)
             && class == WEAPON_CLASS
             && (self.bimanual(object)
-                || (role == PM_SAMURAI && kind == KATANA && self.worn.shield.is_none()))
+                || (role == PM_SAMURAI && kind == KATANA && self.hero_extras.worn.shield.is_none()))
         {
             self.maybe_shatter_weapon(monster, object, blow);
         }
@@ -1560,13 +1570,13 @@ impl Game {
             blow.trains_skill |= blow.joust.is_some();
         }
         if blow.kind == BlowKind::Thrown && (self.is_ammo(object) || self.is_missile(object)) {
-            let launcher = self.worn.weapon;
+            let launcher = self.hero_extras.worn.weapon;
             if self.ammo_and_launcher(object, launcher) {
                 // Elves and samurai do extra damage using their own bows with
                 // their own arrows; they're highly trained.
                 let with = launcher.map(|l| self.objects.get(l).kind);
                 if (role == PM_SAMURAI && kind == YA && with == Some(YUMI))
-                    || (self.race.species == PM_ELF
+                    || (self.hero_extras.race.species == PM_ELF
                         && kind == ELVEN_ARROW
                         && with == Some(ELVEN_BOW))
                 {
@@ -1784,8 +1794,8 @@ impl Game {
         blow.reported = true; // Message always given.
         // The egg is always either used up or transformed, so the next
         // hand-to-hand attack should yield a "bashing" message.
-        if self.worn.weapon == Some(object) {
-            self.wielding_non_weapon = true;
+        if self.hero_extras.worn.weapon == Some(object) {
+            self.hero_extras.wielding_non_weapon = true;
         }
         if laid_by_hero && is_species {
             self.change_luck(-(count.min(5) as i8));
@@ -1916,7 +1926,7 @@ impl Game {
 
     /// C: uhitm.c:hmon_hitmon_dmg_recalc()
     fn add_damage_bonuses(&mut self, object: Option<ObjectId>, blow: &mut Blow) {
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let fired = object.is_some_and(|o| self.ammo_and_launcher(o, weapon));
         let mut bonus = 0;
         // Potential bonus (or penalty) from worn ring of increase damage
@@ -1968,7 +1978,7 @@ impl Game {
         let weight = self.objects.get(object).weight as i32;
         let odds = (10 - weight / 10).max(2);
         let alignment = self.hero.alignment.kind;
-        if self.role.species == PM_SAMURAI {
+        if self.hero_extras.role.species == PM_SAMURAI {
             self.you("dishonorably use a poisoned weapon!");
             self.adjust_alignment(-sign_of(i32::from(alignment)));
         } else if alignment == LAWFUL && self.hero.alignment.record > -10 {
@@ -2019,8 +2029,8 @@ impl Game {
     /// `object`.
     /// C: uhitm.c:joust()
     fn jousts(&mut self, monster: MonsterId, object: ObjectId) -> Option<Joust> {
-        let wielded = Some(object) == self.worn.weapon
-            || (self.hero.two_weapon && Some(object) == self.worn.swap_weapon);
+        let wielded = Some(object) == self.hero_extras.worn.weapon
+            || (self.hero.two_weapon && Some(object) == self.hero_extras.worn.swap_weapon);
         if self.fumbling() || self.stunned() || !wielded || self.hero.trap_turns != 0 {
             return None;
         }
@@ -2057,7 +2067,7 @@ impl Game {
         joust: Joust,
         blow: &mut Blow,
     ) -> bool {
-        let wielded = Some(lance) == self.worn.weapon;
+        let wielded = Some(lance) == self.hero_extras.worn.weapon;
         blow.damage += self.rng.dice(2, if wielded { 10 } else { 2 });
         let name = self.monster_name(monster);
         let end = if self.can_see_monster(monster) {
@@ -2133,8 +2143,8 @@ impl Game {
             || m.cancelled
             // Iron weapon using melee or polearm hit [3.6.1: metal weapon too;
             // also allow either or both weapons to cause split when twoweap].
-            || !(self.worn.weapon == Some(object)
-                || (self.hero.two_weapon && self.worn.swap_weapon == Some(object)))
+            || !(self.hero_extras.worn.weapon == Some(object)
+                || (self.hero.two_weapon && self.hero_extras.worn.swap_weapon == Some(object)))
             || !matches!(self.material(object), IRON | METAL)
             // But not bashing with darts, arrows or ya.
             || self.is_ammo(object)
@@ -2194,7 +2204,7 @@ impl Game {
                 "bash"
             } else if lash {
                 "lash"
-            } else if self.role.species == PM_BARBARIAN {
+            } else if self.hero_extras.role.species == PM_BARBARIAN {
                 "smite"
             } else {
                 "hit"
@@ -2368,7 +2378,7 @@ impl Game {
                 } else {
                     Self::attack_protection(kind)
                 };
-                let w = &self.worn;
+                let w = &self.hero_extras.worn;
                 const CLOAK_AND_GLOVES: WornSlots = W_ARMC.union(W_ARMG);
                 // Hero using a weapon or gloves is safe.
                 let touches = match protection {
@@ -2410,7 +2420,7 @@ impl Game {
                 };
                 if hit && !no_object {
                     let object = weapon.or_else(|| {
-                        let worn = self.worn;
+                        let worn = self.hero_extras.worn;
                         worn.swap_weapon
                             .filter(|_| self.hero.two_weapon && self.rng.below(2) == 0)
                             .or(worn.weapon)
@@ -2476,7 +2486,9 @@ impl Game {
     /// C: uhitm.c:passive()
     fn passive_hits_boots(&mut self, damage_type: DamageType) {
         use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
-        let Some(boots) = self.worn.boots else { return };
+        let Some(boots) = self.hero_extras.worn.boots else {
+            return;
+        };
         let kind = match damage_type {
             AD_FIRE => ErosionType::Burn,
             AD_RUST => ErosionType::Rust,

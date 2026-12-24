@@ -652,6 +652,7 @@ impl Game {
         if o.class == SPBOOK_CLASS
             && blocked
             && let Some(cloak) = self
+                .hero_extras
                 .worn
                 .cloak
                 .filter(|&c| self.objects.get(c).kind == MUMMY_WRAPPING)
@@ -805,7 +806,7 @@ impl Game {
         // C `from_sink`
         let (blessed, cursed, from_sink) = (o.blessed, o.cursed, o.corpse_species != 0);
         self.print_message("Yecch!  This stuff tastes like poison.");
-        let healer = self.role.species == PM_HEALER;
+        let healer = self.hero_extras.role.species == PM_HEALER;
         let resists = self.has_property(POISON_RES);
         if blessed {
             let juice = self.fruit_name(true);
@@ -1013,7 +1014,7 @@ impl Game {
             } else if !self.topology.in_endgame(self.hero.level)
                 || self.topology.is_named(self.hero.level, "earth")
             {
-                let sides = match self.worn.helmet {
+                let sides = match self.hero_extras.worn.helmet {
                     None => 10,
                     Some(h) if !self.hard_helmet(Some(h)) => 6,
                     Some(_) => 3,
@@ -1165,7 +1166,7 @@ impl Game {
         let mut known = false;
         let free_action = !self.hero.properties[FREE_ACTION].extrinsic.is_empty();
         // A wet towel over the face keeps them out.
-        let towel = self.worn.blindfold.is_some_and(|b| {
+        let towel = self.hero_extras.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0
         });
@@ -1224,7 +1225,7 @@ impl Game {
                 self.exercise(A_CON, true);
             }
             POT_SICKNESS => {
-                if self.role.species != PM_HEALER {
+                if self.hero_extras.role.species != PM_HEALER {
                     let hit_points = if self.hero_polymorphed() {
                         &mut self.hero.polymorph_hit_points
                     } else {

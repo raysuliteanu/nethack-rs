@@ -245,7 +245,7 @@ impl Game {
 
     /// C macro: you.h:Role_if()
     fn role_is(&self, species: Species) -> bool {
-        self.role.species == species
+        self.hero_extras.role.species == species
     }
 
     /// C macro: obj.h:is_multigen()
@@ -1041,7 +1041,7 @@ impl Game {
                 .flags
                 .intersects(STATUS_NO_CORPSE | G_GONE)
             {
-                species = i32::from(self.role.species.0);
+                species = i32::from(self.hero_extras.role.species.0);
             }
             self.object_mut(object).corpse_species = species;
         }
@@ -1438,10 +1438,10 @@ impl Game {
         let already_cursed = o.cursed;
         o.blessed = false;
         o.cursed = true;
-        if self.worn.weapon == Some(object) && self.bimanual(object) {
+        if self.hero_extras.worn.weapon == Some(object) && self.bimanual(object) {
             self.reset_take_off();
         }
-        if self.worn.swap_weapon == Some(object) && self.hero.two_weapon {
+        if self.hero_extras.worn.swap_weapon == Some(object) && self.hero.two_weapon {
             self.drop_swap_weapon();
         }
         self.blessing_changed(object, old_light);
@@ -2323,7 +2323,7 @@ impl Game {
             OBJ_MIGRATING => self.off_level_lists.migrating_objects,
             OBJ_BURIED => self.level.buried_objects,
             OBJ_ONBILL => self.off_level_lists.bill_objects,
-            OBJ_INVENT => self.inventory,
+            OBJ_INVENT => self.hero_extras.inventory,
             _ => None,
         };
         if let Some(previous) = self
@@ -2362,7 +2362,7 @@ impl Game {
             OBJ_MIGRATING => repoint(&mut self.off_level_lists.migrating_objects),
             OBJ_BURIED => repoint(&mut self.level.buried_objects),
             OBJ_ONBILL => repoint(&mut self.off_level_lists.bill_objects),
-            OBJ_INVENT => repoint(&mut self.inventory),
+            OBJ_INVENT => repoint(&mut self.hero_extras.inventory),
             _ => {}
         }
         for content in self.objects.object_chain(o.contents) {
@@ -2493,7 +2493,7 @@ impl Game {
     pub(crate) fn unsplit_object(&mut self, object: ObjectId) -> Option<ObjectId> {
         let o = self.object(object);
         let list = match o.location {
-            OBJ_INVENT => self.inventory,
+            OBJ_INVENT => self.hero_extras.inventory,
             OBJ_CONTAINED => self.object(o.container.expect("a container")).contents,
             _ => return None,
         };

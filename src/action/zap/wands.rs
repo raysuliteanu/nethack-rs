@@ -226,7 +226,7 @@ impl Game {
             let mut lists = vec![g.level.buried_objects, g.level.floor_objects];
             lists.extend(monster.map(|m| g.monsters.get(m).inventory));
             if g.hero_at(x, y) {
-                lists.push(g.inventory);
+                lists.push(g.hero_extras.inventory);
             }
             for list in lists {
                 found[2] += g.find_trapped_boxes(list, at, FOUND_FLASH_COUNT);
@@ -464,7 +464,7 @@ impl Game {
     /// C: zap.c:boxlock_invent()
     fn box_lock_inventory(&mut self, object: ObjectId) {
         let mut boxing = false;
-        for o in self.objects.object_chain(self.inventory) {
+        for o in self.objects.object_chain(self.hero_extras.inventory) {
             if matches!(self.objects.get(o).kind, LARGE_BOX | CHEST) {
                 self.box_lock(o, object);
                 boxing = true;
@@ -494,7 +494,7 @@ impl Game {
     /// Locks or unlocks `box_` by magic; false if it was so already.
     /// C: lock.c:boxlock()
     pub(crate) fn locks_box(&mut self, box_: ObjectId, lock: bool) -> bool {
-        let wizard = self.role.species == PM_WIZARD;
+        let wizard = self.hero_extras.role.species == PM_WIZARD;
         let was_locked = self.objects.get(box_).locked;
         if was_locked == lock {
             if !lock {
@@ -745,7 +745,7 @@ impl Game {
                 }
                 self.burn_armor(Creature::Hero);
                 self.destroy_items(AD_FIRE, original);
-                self.ignite_items(self.inventory);
+                self.ignite_items(self.hero_extras.inventory);
             }
             WAN_COLD | SPE_CONE_OF_COLD | FROST_HORN => {
                 let original = self.rng.dice(12, 6);
@@ -780,7 +780,7 @@ impl Game {
                 }
             }
             WAN_CANCELLATION | SPE_CANCELLATION => {
-                for o in self.objects.object_chain(self.inventory) {
+                for o in self.objects.object_chain(self.hero_extras.inventory) {
                     self.cancel_item(o);
                 }
                 self.display.state.update_status = true;
@@ -804,6 +804,7 @@ impl Game {
                 let msg = !self.invisible() && !self.blind() && !blocked;
                 if blocked
                     && let Some(cloak) = self
+                        .hero_extras
                         .worn
                         .cloak
                         .filter(|&c| self.objects.get(c).kind == MUMMY_WRAPPING)
@@ -913,7 +914,7 @@ impl Game {
                     self.release_hold();
                     learn_it = true;
                 }
-                if self.worn.ball.is_some() {
+                if self.hero_extras.worn.ball.is_some() {
                     learn_it = true;
                     self.unpunish();
                 }
@@ -936,7 +937,7 @@ impl Game {
             }
             WAN_DIGGING | SPE_DIG | SPE_DETECT_UNSEEN | WAN_NOTHING => learn_it = false,
             WAN_PROBING => {
-                let things = self.objects.object_chain(self.inventory);
+                let things = self.objects.object_chain(self.hero_extras.inventory);
                 self.probe_objects(&things);
                 self.update_inventory();
                 self.report_hero_status();
@@ -947,7 +948,7 @@ impl Game {
                     learn_it = true;
                     self.fix_petrification();
                 }
-                for o in self.objects.object_chain(self.inventory) {
+                for o in self.objects.object_chain(self.hero_extras.inventory) {
                     learn_it |= self.beam_hit_object(o, object) != 0;
                 }
                 // Some things may be alike now.
@@ -963,7 +964,7 @@ impl Game {
 
     /// Merges two of the hero's things that are now alike, if any are.
     fn merge_some_inventory(&mut self) -> bool {
-        let list = self.objects.object_chain(self.inventory);
+        let list = self.objects.object_chain(self.hero_extras.inventory);
         for (i, &a) in list.iter().enumerate() {
             if !self.objects.get(a).worn_mask.is_empty() {
                 continue;
@@ -1300,7 +1301,7 @@ impl Game {
     /// A rock falls on the hero's head.
     pub(in crate::action) fn rock_falls(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let hard = self.hard_helmet(self.worn.helmet);
+        let hard = self.hard_helmet(self.hero_extras.worn.helmet);
         let damage = self.rng.roll(if hard { 2 } else { 6 });
         let damage = self.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "falling rock");

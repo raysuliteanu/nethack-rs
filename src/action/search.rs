@@ -46,6 +46,7 @@ impl Game {
         }
         // An artifact that helps searching does so by its enchantment.
         let mut spot_found = self
+            .hero_extras
             .worn
             .weapon
             .filter(|&w| {
@@ -53,6 +54,7 @@ impl Game {
             })
             .map_or(0, |w| i32::from(self.objects.get(w).special));
         if self
+            .hero_extras
             .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES)

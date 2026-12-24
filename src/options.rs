@@ -1336,13 +1336,13 @@ impl Game {
             if excluded || negated {
                 // Exclusions add up, but only those from the same place.
                 if !was_excluded {
-                    self.role_filter.clear(which);
+                    self.hero_extras.role_filter.clear(which);
                 }
-                if !self.role_filter.exclude(word) {
+                if !self.hero_extras.role_filter.exclude(word) {
                     self.config_error(&format!("Invalid {name} '{word}'"));
                     return None;
                 }
-                let all = self.role_filter.describe(which);
+                let all = self.hero_extras.role_filter.describe(which);
                 self.save_role_value(id, &all);
                 choice = RoleChoice::Excluded;
             } else {
@@ -1587,7 +1587,7 @@ impl Game {
     pub(crate) fn set_play_mode(&mut self) {
         if self.flags.debug {
             if self.may_use_wizard_mode() {
-                self.player_name = "wizard".to_owned();
+                self.hero_extras.player_name = "wizard".to_owned();
             } else {
                 self.flags.debug = false;
             }

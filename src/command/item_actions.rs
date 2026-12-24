@@ -267,10 +267,10 @@ impl Game {
         let letter = o.inventory_letter as u8;
         let object_class = self.catalog.object_types.types[object_type.index()];
         let one = o.quantity <= 1;
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let is_wielded = Some(object) == weapon;
-        let is_swap = Some(object) == self.worn.swap_weapon;
-        let is_quiver = Some(object) == self.worn.quiver;
+        let is_swap = Some(object) == self.hero_extras.worn.swap_weapon;
+        let is_quiver = Some(object) == self.hero_extras.worn.quiver;
         let is_weapon_tool = self.is_weapon_tool(object);
         let already_worn = o.worn_mask.intersects(W_ARMOR | W_ACCESSORY);
         let stack = if one { "item" } else { "stack" };
@@ -426,21 +426,23 @@ impl Game {
         }
         if !already_worn {
             let text = if class == AMULET_CLASS {
-                Some(if self.worn.amulet.is_none() {
+                Some(if self.hero_extras.worn.amulet.is_none() {
                     "Put this amulet on"
                 } else {
                     "[already wearing an amulet]"
                 })
             } else if class == RING_CLASS || object_type == MEAT_RING {
                 Some(
-                    if self.worn.left_ring.is_none() || self.worn.right_ring.is_none() {
+                    if self.hero_extras.worn.left_ring.is_none()
+                        || self.hero_extras.worn.right_ring.is_none()
+                    {
                         "Put this ring on"
                     } else {
                         "[both ring fingers in use]"
                     },
                 )
             } else if matches!(object_type, BLINDFOLD | TOWEL | LENSES) {
-                Some(if self.worn.blindfold.is_some() {
+                Some(if self.hero_extras.worn.blindfold.is_some() {
                     "[already wearing eyewear]"
                 } else if object_type == LENSES {
                     "Put these lenses on"
@@ -555,7 +557,7 @@ impl Game {
             add(self, &["wield"], &[letter], b'w', &text);
         }
         if !already_worn && class == ARMOR_CLASS {
-            let w = &self.worn;
+            let w = &self.hero_extras.worn;
             let worn = match object_class.subtype {
                 ARM_SHIELD => w.shield,
                 ARM_HELM => w.helmet,
@@ -571,7 +573,7 @@ impl Game {
             };
             add(self, &["wear"], &[letter], b'W', &text);
         }
-        let swap = if is_wielded && self.worn.swap_weapon.is_some() {
+        let swap = if is_wielded && self.hero_extras.worn.swap_weapon.is_some() {
             Some("Swap this with your alternate weapon")
         } else if is_wielded {
             Some("Ready this as an alternate weapon")
@@ -596,9 +598,9 @@ impl Game {
         if (is_wielded || is_swap)
             && (self.hero.two_weapon
                 || (two_weapon
-                    && self.worn.shield.is_none()
+                    && self.hero_extras.worn.shield.is_none()
                     && maybe(self, weapon)
-                    && maybe(self, self.worn.swap_weapon)))
+                    && maybe(self, self.hero_extras.worn.swap_weapon)))
         {
             let on_or_off = if self.hero.two_weapon { "off" } else { "on" };
             let text = format!("Toggle two-weapon combat {on_or_off}");

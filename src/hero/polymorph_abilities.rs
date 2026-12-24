@@ -147,7 +147,7 @@ impl Game {
 
     /// C: polyself.c:doremove()
     fn remove_chain_as_nymph(&mut self) -> i32 {
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.unpunish();
             return ECMD_TIME;
         }

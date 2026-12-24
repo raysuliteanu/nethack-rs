@@ -568,13 +568,13 @@ impl Game {
     /// C: dig.c:bury_an_obj()
     pub(crate) fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
         use nethack_data::tables::ids::{BOULDER, LEASH, POT_OIL, POTION_CLASS, ROCK};
-        if Some(object) == self.worn.ball {
+        if Some(object) == self.hero_extras.worn.ball {
             self.unpunish();
             let turns = self.rng.range(50, 20) as u32;
             self.set_hero_trapped(turns, TT_BURIEDBALL);
             self.print_message_the("iron ball gets buried!");
         }
-        if Some(object) == self.worn.chain || self.object_resists(object, 0, 0) {
+        if Some(object) == self.hero_extras.worn.chain || self.object_resists(object, 0, 0) {
             return false;
         }
         let o = self.objects.get(object);
@@ -1106,7 +1106,7 @@ impl Game {
                 // Like "tourist trap".
                 let female = self.hero_own_form_is_female();
                 let role = if self.rng.below(3) != 0 {
-                    let name = &self.role.name;
+                    let name = &self.hero_extras.role.name;
                     name.female
                         .filter(|_| female)
                         .or(name.male)

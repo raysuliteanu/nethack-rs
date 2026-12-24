@@ -52,7 +52,7 @@ impl Game {
     /// C: apply.c:number_leashed()
     pub(crate) fn leashes_in_use(&self) -> Vec<ObjectId> {
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .filter(|&o| self.objects.get(o).kind == LEASH && self.leash_in_use(o))
             .collect()

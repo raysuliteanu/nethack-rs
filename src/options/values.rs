@@ -448,7 +448,9 @@ impl Game {
                 }
             }
             O::Name => match self.startup_value_in(name, text, false) {
-                Some(value) => self.player_name = name_up_to_comma(value, PLAYER_NAME_SIZE),
+                Some(value) => {
+                    self.hero_extras.player_name = name_up_to_comma(value, PLAYER_NAME_SIZE)
+                }
                 None => return Error,
             },
             O::NumberPad => return self.set_number_pad(negated, text),
@@ -717,7 +719,9 @@ impl Game {
         }
         match id {
             OptionId::Gender => self.flags.female = index != 0,
-            OptionId::Role => self.role_name = name_up_to_comma(&value, PLAYER_NAME_SIZE),
+            OptionId::Role => {
+                self.hero_extras.role_name = name_up_to_comma(&value, PLAYER_NAME_SIZE)
+            }
             _ => {}
         }
         let chosen = self.role_option_name(id);
@@ -872,9 +876,9 @@ impl Game {
         let value = value.filter(|&value| !negated && value != "none" && value != NONE);
         let name = sanitized(&name_up_to_comma(value.unwrap_or_default(), PET_NAME_SIZE));
         match id {
-            OptionId::Catname => self.cat_name = name,
-            OptionId::Dogname => self.dog_name = name,
-            _ => self.horse_name = name,
+            OptionId::Catname => self.hero_extras.cat_name = name,
+            OptionId::Dogname => self.hero_extras.dog_name = name,
+            _ => self.hero_extras.horse_name = name,
         }
         OptionResult::Ok
     }
@@ -1487,7 +1491,7 @@ impl Game {
     fn set_pet_type(&mut self, negated: bool, text: &str) -> OptionResult {
         match self.startup_value_in(OptionId::Pettype.name(), text, negated) {
             Some(value) => {
-                self.preferred_pet = match initial(value) {
+                self.hero_extras.preferred_pet = match initial(value) {
                     b'd' => b'd',
                     b'c' | b'f' => b'c',
                     b'h' | b'q' => b'h',
@@ -1499,7 +1503,7 @@ impl Game {
                     }
                 };
             }
-            None if negated => self.preferred_pet = b'n',
+            None if negated => self.hero_extras.preferred_pet = b'n',
             None => {}
         }
         OptionResult::Ok
@@ -2080,9 +2084,9 @@ impl Game {
             }
             O::Catname | O::Dogname | O::Horsename => {
                 let name = match id {
-                    O::Catname => &self.cat_name,
-                    O::Dogname => &self.dog_name,
-                    _ => &self.horse_name,
+                    O::Catname => &self.hero_extras.cat_name,
+                    O::Dogname => &self.hero_extras.dog_name,
+                    _ => &self.hero_extras.horse_name,
                 };
                 match &**name {
                     "" if for_file => "none",
@@ -2157,7 +2161,7 @@ impl Game {
                 _ => "reversed",
             },
             O::Msghistory => return session.message_history.to_string(),
-            O::Name => &self.player_name,
+            O::Name => &self.hero_extras.player_name,
             O::NumberPad => {
                 let keys = &self.options.key_bindings;
                 let mode = match (keys.num_pad, keys.phone_layout, keys.hack_compatible) {
@@ -2199,12 +2203,12 @@ impl Game {
             O::PerminvMode => return self.inventory_mode_text(for_file, true),
             O::Petattr => attribute_name(session.wc2_petattr),
             O::Pettype if for_file => {
-                return match self.preferred_pet {
+                return match self.hero_extras.preferred_pet {
                     0 => String::new(),
                     pet => char::from(pet).to_string(),
                 };
             }
-            O::Pettype => match self.preferred_pet {
+            O::Pettype => match self.hero_extras.preferred_pet {
                 b'c' => "cat",
                 b'd' => "dog",
                 b'h' => "horse",

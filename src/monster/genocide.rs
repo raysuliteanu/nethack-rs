@@ -73,7 +73,7 @@ impl Game {
     }
 
     fn is_own_kind(&self, species: Species) -> bool {
-        species == self.role.species || species == self.race.species
+        species == self.hero_extras.role.species || species == self.hero_extras.race.species
     }
 
     /// Wipes out a class of monsters that the player names.
@@ -124,7 +124,7 @@ impl Game {
             let any = members
                 .iter()
                 .any(|&s| allowed(self, s) && !self.genocided(s));
-            let own = [self.role.species, self.race.species]
+            let own = [self.hero_extras.role.species, self.hero_extras.race.species]
                 .iter()
                 .any(|&s| Some(self.catalog.monster_types[s.index()].symbol) == class);
             if !any && !own {
@@ -232,7 +232,7 @@ impl Game {
                 let foreign = matches!(t.sound, MS_LEADER | MS_NEMESIS | MS_GUARDIAN)
                     && Species(self.quest_info(t.sound)) != species;
                 // Non-leader/nemesis/guardian role-specific monster.
-                let nuisance = species == PM_NINJA && self.role.species != PM_SAMURAI;
+                let nuisance = species == PM_NINJA && self.hero_extras.role.species != PM_SAMURAI;
                 if !foreign && !nuisance {
                     let named = t.type_is_proper_name();
                     let unique = t.generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC;
@@ -380,7 +380,7 @@ impl Game {
             let t = self.creature_type(Creature::Hero);
             crate::monster::names::species_name(&t, self.flags.female).to_owned()
         } else {
-            let names = self.role.name;
+            let names = self.hero_extras.role.name;
             let role = names
                 .female
                 .filter(|_| self.flags.female)
@@ -485,7 +485,7 @@ impl Game {
                 self.kill_eggs(self.monsters.get(monster).inventory);
             }
         }
-        self.kill_eggs(self.inventory);
+        self.kill_eggs(self.hero_extras.inventory);
         self.kill_eggs(self.level.floor_objects);
         self.kill_eggs(self.off_level_lists.migrating_objects);
         self.kill_eggs(self.level.buried_objects);

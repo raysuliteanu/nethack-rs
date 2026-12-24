@@ -342,7 +342,7 @@ impl Game {
             return;
         }
         // Move ball and chain.
-        let drag = if self.worn.ball.is_some() {
+        let drag = if self.hero_extras.worn.ball.is_some() {
             match self.drag_ball(Coord { x, y }, true) {
                 Some(drag) => Some(drag),
                 None => return,
@@ -529,7 +529,12 @@ impl Game {
     fn may_step_to(&mut self, x: i16, y: i16, terrain: Terrain) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.context.action.force_fight {
-            if let Some(weapon) = self.worn.weapon.filter(|_| terrain == Terrain::IronBars) {
+            if let Some(weapon) = self
+                .hero_extras
+                .worn
+                .weapon
+                .filter(|_| terrain == Terrain::IronBars)
+            {
                 self.hero_hits_bars(weapon, x, y);
                 return false;
             }
@@ -658,7 +663,7 @@ impl Game {
     fn hero_cuts_web(&mut self, web: usize) {
         use nethack_data::tables::ids::{AD_FIRE, ART_STING, P_UNSKILLED};
         let at = self.level.traps[web].position;
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let skill = self.wielded_weapon_skill_type();
         // Restricted or unskilled: -1, basic: 0, skilled: 1, expert: 2, and so
         // on.
@@ -682,7 +687,11 @@ impl Game {
         } else if let Some(weapon) = weapon.filter(|&w| {
             !self.is_blade(w)
                 && (!self.hero.two_weapon
-                    || !self.worn.swap_weapon.is_some_and(|s| self.is_blade(s)))
+                    || !self
+                        .hero_extras
+                        .worn
+                        .swap_weapon
+                        .is_some_and(|s| self.is_blade(s)))
         }) {
             let what = self.useless_web_cutters(weapon);
             self.you_cant(&format!("cut a web with {what}!"));
@@ -713,6 +722,7 @@ impl Game {
         };
         let first = self.weapon_description(weapon);
         let second = self
+            .hero_extras
             .worn
             .swap_weapon
             .filter(|_| self.hero.two_weapon)
@@ -897,7 +907,7 @@ impl Game {
                 || m.is_shopkeeper
                 || m.is_guard
                 || species == nethack_data::tables::ids::PM_ORACLE
-                || m.id == self.quest_status.leader_id; // These stay where they are.
+                || m.id == self.hero_extras.quest_status.leader_id; // These stay where they are.
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), NO_MM_FLAGS)
                 || self
@@ -1048,7 +1058,8 @@ impl Game {
         let skater = self.hero.steed.map_or(Creature::Hero, Creature::Monster);
         let t = self.creature_type(skater);
         let sure_footed = || {
-            self.worn
+            self.hero_extras
+                .worn
                 .boots
                 .is_some_and(|b| self.looks_like(b, "snow boots"))
                 || self.resists_cold(skater)
@@ -1460,7 +1471,7 @@ impl Game {
             // pick: start digging.
             if !underwater
                 && self.context.action.force_fight
-                && let Some(tool) = self.worn.weapon
+                && let Some(tool) = self.hero_extras.worn.weapon
                 && self.can_dig_at(tool, x, y)
                 && !crate::display::glyph_is_invisible(glyph)
                 && !crate::display::glyph_is_monster(glyph)

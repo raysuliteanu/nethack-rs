@@ -115,7 +115,7 @@ impl Game {
     /// The weapon creature `creature` wields.
     fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
         match creature {
-            Creature::Hero => self.worn.weapon,
+            Creature::Hero => self.hero_extras.worn.weapon,
             Creature::Monster(id) => self.monsters.get(id).weapon,
         }
     }
@@ -123,7 +123,7 @@ impl Game {
     /// The first object creature `creature` carries.
     pub(crate) fn creature_inventory(&self, creature: Creature) -> Option<ObjectId> {
         match creature {
-            Creature::Hero => self.inventory,
+            Creature::Hero => self.hero_extras.inventory,
             Creature::Monster(id) => self.monsters.get(id).inventory,
         }
     }
@@ -134,13 +134,13 @@ impl Game {
         match creature {
             Creature::Monster(id) => self.which_armor(id, mask),
             Creature::Hero => match mask {
-                W_ARM => self.worn.body_armor,
-                W_ARMC => self.worn.cloak,
-                W_ARMH => self.worn.helmet,
-                W_ARMS => self.worn.shield,
-                W_ARMG => self.worn.gloves,
-                W_ARMF => self.worn.boots,
-                W_ARMU => self.worn.shirt,
+                W_ARM => self.hero_extras.worn.body_armor,
+                W_ARMC => self.hero_extras.worn.cloak,
+                W_ARMH => self.hero_extras.worn.helmet,
+                W_ARMS => self.hero_extras.worn.shield,
+                W_ARMG => self.hero_extras.worn.gloves,
+                W_ARMF => self.hero_extras.worn.boots,
+                W_ARMU => self.hero_extras.worn.shirt,
                 _ => None,
             },
         }
@@ -272,12 +272,12 @@ impl Game {
                 // Artifacts and worn things set the hero's properties too.
                 let damage_type = DamageType(property + 1);
                 self.has_property(property)
-                    || self.worn.weapon.is_some_and(|w| {
+                    || self.hero_extras.worn.weapon.is_some_and(|w| {
                         self.objects.get(w).artifact != 0 && self.defends(damage_type, w)
                     })
                     || self
                         .objects
-                        .object_chain(self.inventory)
+                        .object_chain(self.hero_extras.inventory)
                         .into_iter()
                         .any(|o| {
                             self.objects.get(o).artifact != 0
@@ -361,8 +361,12 @@ impl Game {
             return true;
         }
         let mut slots = W_ARMOR | W_ACCESSORY;
-        let weapon_counts =
-            !creature.is_hero() || self.worn.weapon.is_some_and(|w| self.is_weapon_or_tool(w));
+        let weapon_counts = !creature.is_hero()
+            || self
+                .hero_extras
+                .worn
+                .weapon
+                .is_some_and(|w| self.is_weapon_or_tool(w));
         if weapon_counts {
             slots |= W_WEP;
         }
@@ -468,7 +472,9 @@ impl Game {
                     }
                     Some(BLINDING_VENOM) => {
                         // All eyewear protects.
-                        if is_hero && (self.worn.blindfold.is_some() || self.hero.creamed != 0) {
+                        if is_hero
+                            && (self.hero_extras.worn.blindfold.is_some() || self.hero.creamed != 0)
+                        {
                             return false;
                         }
                         check_visor = true;
@@ -493,7 +499,7 @@ impl Game {
             }
             AT_CLAW => {
                 // A raven's peck, for example.
-                if is_hero && self.worn.blindfold.is_some() {
+                if is_hero && self.hero_extras.worn.blindfold.is_some() {
                     return false;
                 }
                 if hero_engulfed_attack {
@@ -527,7 +533,8 @@ impl Game {
     /// The hero wears something that covers the eyes.
     /// C macro: youprop.h:Blindfolded
     pub(crate) fn hero_blindfolded(&self) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind != LENSES)
     }
@@ -588,7 +595,8 @@ impl Game {
     /// Whether the hero wields artifact `artifact`.
     /// C macro: obj.h:u_wield_art()
     pub(super) fn hero_wields_artifact(&self, artifact: ArtifactNumber) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .weapon
             .is_some_and(|w| ArtifactNumber(i16::from(self.objects.get(w).artifact)) == artifact)
     }

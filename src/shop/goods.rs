@@ -236,7 +236,7 @@ impl Game {
     /// C: shk.c:setpaid()
     pub(crate) fn settle_bill(&mut self, shopkeeper: Option<MonsterId>) {
         let (floor, buried) = (self.level.floor_objects, self.level.buried_objects);
-        self.clear_unpaid(shopkeeper, self.inventory);
+        self.clear_unpaid(shopkeeper, self.hero_extras.inventory);
         self.clear_unpaid(shopkeeper, floor);
         self.clear_unpaid(shopkeeper, buried);
         if let (Some(thrown), Some(shopkeeper)) =
@@ -382,15 +382,16 @@ impl Game {
 
     /// Whether the hero looks like someone to fleece.
     fn looks_gullible(&self) -> bool {
-        (self.role.species == PM_TOURIST && self.hero.experience_level < MAXULEV as i32 / 2)
+        (self.hero_extras.role.species == PM_TOURIST && self.hero.experience_level < MAXULEV as i32 / 2)
             // Touristy shirt visible.
-            || (self.worn.shirt.is_some()
-                && self.worn.body_armor.is_none()
-                && self.worn.cloak.is_none())
+            || (self.hero_extras.worn.shirt.is_some()
+                && self.hero_extras.worn.body_armor.is_none()
+                && self.hero_extras.worn.cloak.is_none())
     }
 
     fn wears_dunce_cap(&self) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .helmet
             .is_some_and(|helmet| self.objects.get(helmet).kind == DUNCE_CAP)
     }
@@ -574,8 +575,8 @@ impl Game {
         let o = self.objects.get(object);
         if self.hero.shops[0] == 0
             || o.class == COIN_CLASS
-            || self.worn.ball == Some(object)
-            || self.worn.chain == Some(object)
+            || self.hero_extras.worn.ball == Some(object)
+            || self.hero_extras.worn.chain == Some(object)
         {
             return None;
         }
@@ -1275,7 +1276,7 @@ impl Game {
             if !silent {
                 if self.can_see_monster(shopkeeper) {
                     let name = self.shopkeeper_name_upper(shopkeeper);
-                    let player = self.player_name.clone();
+                    let player = self.hero_extras.player_name.clone();
                     self.message_no_repeat(&format!(
                         "{name} booms: \"{player}, you are a thief!\""
                     ));

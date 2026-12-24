@@ -58,13 +58,14 @@ impl Game {
     /// Whether the hero kicks like a martial artist.
     /// C macro: dokick.c:martial()
     fn kicks_martially(&self) -> bool {
-        matches!(self.role.species, PM_SAMURAI | PM_MONK)
+        matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
             || self.creature_type(Creature::Hero).index == i32::from(PM_SASQUATCH.0)
             || self.wears_kicking_boots()
     }
 
     fn wears_kicking_boots(&self) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .boots
             .is_some_and(|boots| self.objects.get(boots).kind == KICKING_BOOTS)
     }
@@ -308,7 +309,7 @@ impl Game {
 
     /// `monster`'s passive attack answers a kick.
     fn monster_responds_to_kick(&mut self, monster: MonsterId, hit: bool, alive: bool) {
-        let boots = self.worn.boots;
+        let boots = self.hero_extras.worn.boots;
         self.monster_responds_to_hero(monster, boots, hit, alive, AT_KICK, false);
     }
 
@@ -382,7 +383,7 @@ impl Game {
         if !lands {
             if self.fumbling() {
                 clumsy = true;
-            } else if let Some(suit) = self.worn.body_armor
+            } else if let Some(suit) = self.hero_extras.worn.body_armor
                 && self.catalog.object_types.types[self.objects.get(suit).kind.index()].big
                 && i32::from(self.current_attribute(A_DEX)) < self.rng.roll(25)
             {
@@ -438,7 +439,7 @@ impl Game {
     /// The bonus for blessed or silver boots against `monster`.
     /// C: weapon.c:special_dmgval(), for the hero's boots
     fn boots_bonus(&mut self, monster: MonsterId) -> i32 {
-        let Some(boots) = self.worn.boots else {
+        let Some(boots) = self.hero_extras.worn.boots else {
             return 0;
         };
         let mut bonus = 0;
@@ -587,7 +588,7 @@ impl Game {
             self.exercise(A_DEX, true);
         }
         damage += special; // For blessed (or hypothetically, silver) boots.
-        if let Some(boots) = self.worn.boots {
+        if let Some(boots) = self.hero_extras.worn.boots {
             damage += i32::from(self.objects.get(boots).special);
         }
         damage += i32::from(self.hero.damage_bonus); // Add ring(s) of increase damage.
@@ -772,7 +773,10 @@ impl Game {
             let o = self.objects.get(object);
             (o.kind, o.class)
         };
-        if kind == BOULDER || self.worn.ball == Some(object) || self.worn.chain == Some(object) {
+        if kind == BOULDER
+            || self.hero_extras.worn.ball == Some(object)
+            || self.hero_extras.worn.chain == Some(object)
+        {
             return false;
         }
         if let Some(trap) = self.trap_at(Coord { x, y }) {
@@ -802,7 +806,7 @@ impl Game {
             self.your("clumsy kick missed.");
             return true;
         }
-        if self.worn.boots.is_none()
+        if self.hero_extras.worn.boots.is_none()
             && kind == CORPSE
             && self.catalog.monster_types[self.objects.get(object).corpse_species as usize]
                 .touch_petrifies()
@@ -1457,7 +1461,7 @@ impl Game {
             return;
         }
         // Make metal boots rust.
-        if let Some(boots) = self.worn.boots
+        if let Some(boots) = self.hero_extras.worn.boots
             && self.rng.below(3) != 0
             && self.water_damage_called(boots, Some("metal boots"), true)
                 == crate::object::erosion::ErosionOutcome::Nothing
@@ -1479,7 +1483,7 @@ impl Game {
         } else {
             self.exercise(A_WIS, false);
             let alignment = self.hero.alignment;
-            if matches!(self.role.species, PM_ARCHEOLOGIST | PM_SAMURAI)
+            if matches!(self.hero_extras.role.species, PM_ARCHEOLOGIST | PM_SAMURAI)
                 || (alignment.kind > 0 && alignment.record > -10)
             {
                 self.adjust_alignment(-i32::from(alignment.kind).signum());

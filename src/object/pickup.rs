@@ -501,7 +501,8 @@ impl Game {
                     .object_list(head, on_floor)
                     .into_iter()
                     .filter(|&o| {
-                        Some(o) != self.worn.chain && self.objects.get(o).quantity >= count
+                        Some(o) != self.hero_extras.worn.chain
+                            && self.objects.get(o).quantity >= count
                     })
                     .collect();
                 let prompt = format!("Pick {count} of what?");
@@ -514,7 +515,7 @@ impl Game {
                 let all: Vec<ObjectId> = self
                     .object_list(head, on_floor)
                     .into_iter()
-                    .filter(|&o| Some(o) != self.worn.chain)
+                    .filter(|&o| Some(o) != self.hero_extras.worn.chain)
                     .collect();
                 let flags = ObjectListFlags {
                     feels_corpses: true,
@@ -673,7 +674,7 @@ impl Game {
                 true,
             )
             .into_iter()
-            .filter(|&o| Some(o) != self.worn.chain)
+            .filter(|&o| Some(o) != self.hero_extras.worn.chain)
             .count() as i32;
         if count != 0 {
             if self.context.action.run_mode != 0 {
@@ -693,7 +694,7 @@ impl Game {
     /// Nothing carried counts as just picked up any more.
     /// C: pickup.c:reset_justpicked()
     pub(crate) fn reset_just_picked(&mut self) {
-        for o in self.objects.object_chain(self.inventory) {
+        for o in self.objects.object_chain(self.hero_extras.inventory) {
             self.objects.get_mut(o).previously_picked_up = false;
         }
     }
@@ -933,7 +934,7 @@ impl Game {
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut buc_unknown = Vec::new();
         if flags.buc_types {
-            if self.role.species == PM_CLERIC {
+            if self.hero_extras.role.species == PM_CLERIC {
                 for &o in &list {
                     let o = self.objects.get_mut(o);
                     o.buc_known = o.class != COIN_CLASS;
@@ -1191,7 +1192,7 @@ impl Game {
         if object_class == COIN_CLASS && class {
             return classes.0.contains(&i32::from(COIN_CLASS));
         }
-        if self.role.species == PM_CLERIC {
+        if self.hero_extras.role.species == PM_CLERIC {
             self.set_buc_known(object, true);
         }
         !(class && !classes.0.contains(&i32::from(object_class))
@@ -1222,7 +1223,7 @@ impl Game {
         if !self.blind() {
             self.observe_object(object);
         }
-        if Some(object) == self.worn.chain {
+        if Some(object) == self.hero_extras.worn.chain {
             return 0;
         }
         if self.hero_touches_artifact(object) == crate::object::artifact::ArtifactTouch::Evaded {
@@ -1277,7 +1278,7 @@ impl Game {
             object = self.split_object(object, count);
         }
         let object = self.pick_object(object);
-        self.context.loop_state.merging_into_wielded = self.worn.weapon == Some(object);
+        self.context.loop_state.merging_into_wielded = self.hero_extras.worn.weapon == Some(object);
         self.pickup_print_inventory(object, count, "lifting");
         self.adjust_ghostly_object(object);
         self.context.loop_state.merging_into_wielded = false;
@@ -1294,7 +1295,7 @@ impl Game {
         if from_floor {
             self.update_location(object_x, object_y);
         }
-        let mut robs_shop = Some(object) != self.worn.ball
+        let mut robs_shop = Some(object) != self.hero_extras.worn.ball
             && !self.hero.swallowed
             && self.is_costly_spot(object_x, object_y);
         if robs_shop {
@@ -1453,7 +1454,7 @@ impl Game {
             self.objects.get(object).weight,
         );
         let hero_money = self.money_count();
-        let mut weight_over = self.inventory_weight() - 2 * self.weight_capacity;
+        let mut weight_over = self.inventory_weight() - 2 * self.hero_extras.weight_capacity;
         let before = weight_over;
         if count != saved_quantity {
             self.objects.get_mut(object).quantity = count;
@@ -1557,7 +1558,7 @@ impl Game {
         }
         let are = self.object_tense(object, "are");
         let here = in_container.as_deref().unwrap_or("here");
-        if self.inventory.is_some() || hero_money != 0 {
+        if self.hero_extras.inventory.is_some() || hero_money != 0 {
             self.there(&format!(
                 "{are} {name} {here}, but you cannot {verb} any more."
             ));
@@ -1608,7 +1609,7 @@ impl Game {
             return None;
         }
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.mergeable(o, object))
     }

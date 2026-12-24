@@ -518,7 +518,7 @@ impl Game {
         if self.rng.below(7) != 0 {
             GHOSTNAMES[self.rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
         } else {
-            self.player_name.clone()
+            self.hero_extras.player_name.clone()
         }
     }
 
@@ -739,7 +739,7 @@ impl Game {
         self.level.monsters = Some(monster);
         if chosen_species.sound == MS_LEADER && Species(self.quest_info(MS_LEADER)) == species_index
         {
-            self.quest_status.leader_id = m_id;
+            self.hero_extras.quest_status.leader_id = m_id;
         }
         self.monster_mut(monster).species_index = species_index;
         self.new_monster_hit_points(monster, species_index);
@@ -755,11 +755,11 @@ impl Game {
         } else if chosen_species.sound == MS_LEADER
             && Species(self.quest_info(MS_LEADER)) == species_index
         {
-            self.quest_status.leader_gender != 0
+            self.hero_extras.quest_status.leader_gender != 0
         } else if chosen_species.sound == MS_NEMESIS
             && Species(self.quest_info(MS_NEMESIS)) == species_index
         {
-            self.quest_status.nemesis_gender != 0
+            self.hero_extras.quest_status.nemesis_gender != 0
         } else {
             female_allowed && self.rng.below(2) != 0
         };
@@ -837,7 +837,7 @@ impl Game {
                 }
             }
             S_ORC => {
-                if self.race.species == PM_ELF {
+                if self.hero_extras.race.species == PM_ELF {
                     self.monster_mut(monster).peaceful = false;
                 }
             }

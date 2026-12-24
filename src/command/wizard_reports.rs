@@ -860,7 +860,7 @@ impl Game {
         let mut grand_total = Tally::default();
         let mut total = Tally::default();
         for (what, head, always) in [
-            ("invent", self.inventory, true),
+            ("invent", self.hero_extras.inventory, true),
             ("fobj", self.level.floor_objects, true),
             ("buried", self.level.buried_objects, false),
             (
@@ -1016,7 +1016,7 @@ impl Game {
     /// C: wizcmds.c:count_obj()
     fn tally_contents(&self) -> Tally {
         let mut heads = vec![
-            self.inventory,
+            self.hero_extras.inventory,
             self.level.floor_objects,
             self.level.buried_objects,
             self.off_level_lists.migrating_objects,

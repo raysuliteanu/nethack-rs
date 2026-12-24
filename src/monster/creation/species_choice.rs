@@ -468,9 +468,15 @@ impl Game {
     /// C: questpgr.c:qt_montype()
     fn quest_monster_type(&mut self) -> Option<Species> {
         let (count, symbol) = if self.rng.below(5) != 0 {
-            (self.role.enemy1_species, self.role.enemy1_class)
+            (
+                self.hero_extras.role.enemy1_species,
+                self.hero_extras.role.enemy1_class,
+            )
         } else {
-            (self.role.enemy2_species, self.role.enemy2_class)
+            (
+                self.hero_extras.role.enemy2_species,
+                self.hero_extras.role.enemy2_class,
+            )
         };
         if count != NON_PM
             && self.rng.below(5) != 0

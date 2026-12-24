@@ -47,6 +47,7 @@ impl Game {
                 || ((fire.intrinsic != 0 || !fire.extrinsic.is_empty())
                     && self.water_walking()
                     && self
+                        .hero_extras
                         .worn
                         .boots
                         .is_some_and(|o| self.objects.get(o).erosion_proof))

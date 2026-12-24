@@ -585,7 +585,7 @@ impl Game {
         let species = if self.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
-            self.race.species
+            self.hero_extras.race.species
         };
         monster_glyph(species, self.hero_own_form_is_female())
     }

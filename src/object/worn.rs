@@ -94,7 +94,10 @@ impl Game {
         let o = self.objects.get(object);
         if o.kind == MUMMY_WRAPPING && mask.contains(W_ARMC) {
             INVIS
-        } else if o.kind == CORNUTHAUM && mask.contains(W_ARMH) && self.role.species != PM_WIZARD {
+        } else if o.kind == CORNUTHAUM
+            && mask.contains(W_ARMH)
+            && self.hero_extras.role.species != PM_WIZARD
+        {
             CLAIRVOYANT
         } else if ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
             && mask.contains(W_TOOL)
@@ -753,7 +756,10 @@ impl Game {
     /// C: worn.c:setnotworn()
     pub(crate) fn set_not_worn(&mut self, object: Option<ObjectId>) {
         let Some(o) = object else { return };
-        if self.hero.two_weapon && (object == self.worn.weapon || object == self.worn.swap_weapon) {
+        if self.hero.two_weapon
+            && (object == self.hero_extras.worn.weapon
+                || object == self.hero_extras.worn.swap_weapon)
+        {
             self.set_two_weapon(false);
         }
         let mut unworn = WornSlots::empty();
@@ -781,7 +787,7 @@ impl Game {
                 self.hero.properties[p].blocked &= !worn_mask;
             }
         }
-        if self.worn.body_armor.is_none() {
+        if self.hero_extras.worn.body_armor.is_none() {
             self.options.instance_flags.tux_penalty = false;
         }
         if (self.flags.weaponstatus && unworn.contains(W_WEP))
@@ -798,7 +804,7 @@ impl Game {
     pub(crate) fn set_worn(&mut self, object: Option<ObjectId>, mask: WornSlots) {
         if mask.contains(W_ARM | WornSlots::SPECIAL) {
             // Restoring saved game; no properties are conferred via skin.
-            self.worn.skin = object;
+            self.hero_extras.worn.skin = object;
             return;
         }
         for slot_mask in WORN_MASKS {
@@ -859,8 +865,9 @@ impl Game {
         {
             self.hero.roleplay.nudist = false;
         }
-        self.options.instance_flags.tux_penalty =
-            self.worn.body_armor.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
+        self.options.instance_flags.tux_penalty = self.hero_extras.worn.body_armor.is_some()
+            && self.role_if(PM_MONK)
+            && self.hero_extras.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))
         {
@@ -943,7 +950,7 @@ impl Game {
     pub(crate) fn clear_bypasses(&mut self) {
         let mut heads = vec![
             self.level.floor_objects,
-            self.inventory,
+            self.hero_extras.inventory,
             self.off_level_lists.migrating_objects,
             self.level.buried_objects,
             self.off_level_lists.bill_objects,
@@ -979,7 +986,10 @@ impl Game {
                 heads.push(o.contents);
             }
         }
-        for attached in [self.worn.ball, self.worn.chain].into_iter().flatten() {
+        for attached in [self.hero_extras.worn.ball, self.hero_extras.worn.chain]
+            .into_iter()
+            .flatten()
+        {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
@@ -987,7 +997,7 @@ impl Game {
 
     /// The hero's slot for equipment mask `mask` (one `W_*` bit).
     fn worn_slot(&mut self, mask: WornSlots) -> &mut Option<ObjectId> {
-        let w = &mut self.worn;
+        let w = &mut self.hero_extras.worn;
         match mask {
             W_ARM => &mut w.body_armor,
             W_ARMC => &mut w.cloak,

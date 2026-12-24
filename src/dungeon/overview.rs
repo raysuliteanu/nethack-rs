@@ -201,8 +201,8 @@ impl Game {
             && events.quest_called
             && !(events.quest_completed
                 || events.quest_expelled
-                || self.quest_status.leader_is_dead);
-        seen.questing = named(self, "x-strt") && self.quest_status.got_quest;
+                || self.hero_extras.quest_status.leader_is_dead);
+        seen.questing = named(self, "x-strt") && self.hero_extras.quest_status.got_quest;
         // Track rooms the hero is in.
         let rooms = self.hero.rooms;
         for &room in crate::hero::movement::room_chars(&rooms) {
@@ -694,7 +694,7 @@ impl Game {
 
         // We assume that these are mutually exclusive.
         let quest_home = self.topology.is_named(level, "x-strt");
-        let leader = self.quest_figure_name(self.role.leader_species);
+        let leader = self.quest_figure_name(self.hero_extras.role.leader_species);
         let castle;
         let special = if seen.oracle {
             "Oracle of Delphi."

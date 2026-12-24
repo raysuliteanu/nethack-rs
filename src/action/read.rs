@@ -482,8 +482,8 @@ impl Game {
                     self.you_cant(FIND_ANY_BRAILLE);
                     return ECMD_OK;
                 }
-                if self.worn.shirt == Some(object)
-                    && let Some(suit) = self.worn.body_armor
+                if self.hero_extras.worn.shirt == Some(object)
+                    && let Some(suit) = self.hero_extras.worn.body_armor
                 {
                     let suit = self.armor_simple_name(suit);
                     self.your(&format!("shirt is obscured by your {suit}."));
@@ -515,7 +515,7 @@ impl Game {
                 }
                 self.print_message(&format!("\"{message}\"{end_punctuation}"));
             }
-            DUNCE_CAP | CORNUTHAUM if self.role.species == PM_TOURIST => {
+            DUNCE_CAP | CORNUTHAUM if self.hero_extras.role.species == PM_TOURIST => {
                 let name = self.simple_object_names(object);
                 if !o_id.is_multiple_of(3) {
                     self.you_cant(&format!("find anything to read on this {name}."));
@@ -734,7 +734,8 @@ impl Game {
             } else {
                 1
             };
-            let is_on = self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object);
+            let is_on = self.hero_extras.worn.left_ring == Some(object)
+                || self.hero_extras.worn.right_ring == Some(object);
             let special = i32::from(self.objects.get(object).special);
             if special > self.rng.below(7) || special <= -5 {
                 let name = self.your_object_with_verb_capitalized(object, Some("pulsate"));
@@ -969,7 +970,7 @@ impl Game {
     /// `all_spells` is false.
     /// C: read.c:forget()
     fn forget(&mut self, all_spells: bool) {
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.hero.ball_and_chain_felt = 0; // Forget felt ball&chain.
         }
         if all_spells {
@@ -1038,7 +1039,7 @@ impl Game {
     /// the body.
     /// C: do_wear.c:some_armor()
     pub(crate) fn some_armor(&mut self) -> Option<ObjectId> {
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let mut found = w.cloak.or(w.body_armor).or(w.shirt);
         for slot in [w.helmet, w.gloves, w.boots, w.shield] {
             if slot.is_some() && (found.is_none() || self.rng.below(4) == 0) {
@@ -1054,7 +1055,7 @@ impl Game {
     /// C: do_wear.c:maybe_destroy_armor()
     /// C: do_wear.c:wornarm_destroyed()
     pub(crate) fn disintegrate_arm(&mut self, armor: Option<ObjectId>) -> bool {
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         // What resists protects what is under it.
         let mut resisted = false;
         let mut doomed = None;
@@ -1103,7 +1104,11 @@ impl Game {
         };
         self.urgent_message(&format!("Your {name} {how}"));
         self.remove_worn_item(object);
-        if self.objects.object_chain(self.inventory).contains(&object) {
+        if self
+            .objects
+            .object_chain(self.hero_extras.inventory)
+            .contains(&object)
+        {
             self.use_up(object);
         }
         if i == 4 {
@@ -1119,7 +1124,7 @@ impl Game {
     /// C: do_wear.c:obj_erode_type()
     pub(crate) fn destroy_arm(&mut self) -> bool {
         let hits = self.rng.below(4) + 1;
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let armors: Vec<ObjectId> = [
             w.body_armor,
             w.cloak,
@@ -1299,7 +1304,7 @@ impl Game {
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
                 } else if nethack_data::support::util::compare_ignore_case_n(
-                    self.player_name.as_bytes(),
+                    self.hero_extras.player_name.as_bytes(),
                     b"Maud",
                     4,
                 ) == 0
@@ -1396,7 +1401,7 @@ impl Game {
         self.objects.get_mut(object).erosion_proof = false;
         if self.blind() {
             self.objects.get_mut(object).erosion_proof_known = false;
-            if self.worn.weapon == Some(object) {
+            if self.hero_extras.worn.weapon == Some(object) {
                 self.your("weapon feels warm for a moment.");
             } else {
                 let name = self.your_object_with_verb_capitalized(object, Some("feel"));
@@ -1463,7 +1468,8 @@ impl Game {
         let special_armor = matches!(
             object_type,
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
-        ) || (self.role.species == PM_WIZARD && object_type == CORNUTHAUM);
+        ) || (self.hero_extras.role.species == PM_WIZARD
+            && object_type == CORNUTHAUM);
         let same_color = !blind
             && if scroll_cursed {
                 matches!(object_type, BLACK_DRAGON_SCALE_MAIL | BLACK_DRAGON_SCALES)
@@ -1624,7 +1630,7 @@ impl Game {
             }
             return false;
         }
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let worn = [
             w.body_armor,
             w.cloak,
@@ -1761,7 +1767,7 @@ impl Game {
         if scroll_cursed {
             self.print_message_the("scroll disintegrates.");
         } else {
-            let mut next = self.inventory;
+            let mut next = self.hero_extras.inventory;
             while let Some(object) = next {
                 let o = self.objects.get(object);
                 next = o.next;
@@ -1771,14 +1777,15 @@ impl Game {
                 }
                 let mut worn = worn_mask.intersects(!(W_BALL | W_ART | W_ARTI));
                 if worn && !scroll_blessed {
-                    if self.worn.swap_weapon == Some(object) {
+                    if self.hero_extras.worn.swap_weapon == Some(object) {
                         worn = self.hero.two_weapon;
-                    } else if self.worn.quiver == Some(object) {
+                    } else if self.hero_extras.worn.quiver == Some(object) {
                         worn = match class {
                             WEAPON_CLASS => {
                                 self.catalog.object_types.types[picked_type.index()].merge
                             }
                             GEM_CLASS => self
+                                .hero_extras
                                 .worn
                                 .weapon
                                 .is_some_and(|w| self.weapon_type(Some(w)) == P_SLING),
@@ -1827,7 +1834,7 @@ impl Game {
                 }
             }
         }
-        if self.worn.ball.is_some() && !confused {
+        if self.hero_extras.worn.ball.is_some() && !confused {
             self.unpunish();
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
@@ -1842,7 +1849,7 @@ impl Game {
     fn scroll_effect_enchant_weapon(&mut self, source_scroll: ObjectId) -> bool {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         if self.confusion()
             && let Some(object) = weapon
             && self.erosion_matters(object)
@@ -1860,7 +1867,7 @@ impl Game {
             Some(_) => 1,
         };
         let gone = !self.change_weapon_enchantment(Some(source_scroll), s);
-        if let Some(w) = self.worn.weapon {
+        if let Some(w) = self.hero_extras.worn.weapon {
             self.cap_enchantment(w);
         }
         gone
@@ -1872,11 +1879,12 @@ impl Game {
     fn change_weapon_enchantment(&mut self, source_scroll: Option<ObjectId>, amount: i32) -> bool {
         let color = self.hallucination_color(Some(if amount < 0 { "black" } else { "blue" }));
         let weapon = self
+            .hero_extras
             .worn
             .weapon
             .filter(|&w| self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_tool(w));
         let Some(object) = weapon else {
-            let msg = match self.worn.weapon {
+            let msg = match self.hero_extras.worn.weapon {
                 Some(w) if amount >= 0 && self.will_weld(w) => {
                     let msg = if self.blind() {
                         let hand = self.body_part(HAND);
@@ -2101,7 +2109,7 @@ impl Game {
         let blind = self.blind();
         if !on {
             let mut still_lit = false;
-            for o in self.objects.object_chain(self.inventory) {
+            for o in self.objects.object_chain(self.hero_extras.inventory) {
                 if self.objects.get(o).lit {
                     if self.artifact_light(o) {
                         // Maybe lower its curse state if not already cursed.
@@ -2123,7 +2131,7 @@ impl Game {
             }
         } else {
             if blessed {
-                for o in self.objects.object_chain(self.inventory) {
+                for o in self.objects.object_chain(self.hero_extras.inventory) {
                     if self.objects.get(o).lit && self.artifact_light(o) {
                         self.scroll_changes_artifact_light(o, false);
                     }
@@ -2156,7 +2164,7 @@ impl Game {
         if no_effect {
             return;
         }
-        let moves_ball = self.worn.ball.is_some() && !on && !blind;
+        let moves_ball = self.hero_extras.worn.ball.is_some() && !on && !blind;
         if moves_ball {
             self.pick_up_ball_and_chain(0);
         }
@@ -2558,7 +2566,12 @@ impl Game {
             let die = if confused { 3 } else { 20 };
             damage = self.rng.roll(die) * quantity;
         }
-        if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects && hits) {
+        if let Some(helm) = self
+            .hero_extras
+            .worn
+            .helmet
+            .filter(|_| helmet_protects && hits)
+        {
             if self.hard_helmet(Some(helm)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
                 damage = damage.min(2);
@@ -2597,7 +2610,7 @@ impl Game {
                 return true;
             }
         }
-        if self.inventory.is_some() {
+        if self.hero_extras.inventory.is_some() {
             let mut blessing = 1;
             if scroll_blessed || (!scroll_cursed && self.rng.below(5) == 0) {
                 blessing = self.rng.below(5);
@@ -2630,7 +2643,7 @@ impl Game {
             // Identifying one thing may identify others, which C counts
             // too.
             let mut left = unid.len();
-            for object in self.objects.object_chain(self.inventory) {
+            for object in self.objects.object_chain(self.hero_extras.inventory) {
                 if self.not_fully_identified(object) {
                     self.identify(object);
                     left -= 1;
@@ -2663,7 +2676,7 @@ impl Game {
     /// What the hero carries that is not fully identified.
     fn unidentified(&self) -> Vec<ObjectId> {
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .filter(|&o| self.not_fully_identified(o))
             .collect()

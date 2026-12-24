@@ -149,7 +149,8 @@ impl Game {
             }
             _ => {
                 forgets_pickup(self);
-                let Some(object) = object.filter(|&o| Some(o) != self.worn.gloves) else {
+                let Some(object) = object.filter(|&o| Some(o) != self.hero_extras.worn.gloves)
+                else {
                     self.wash_hands();
                     return;
                 };
@@ -198,7 +199,7 @@ impl Game {
         if !self.inaccessible_equipment(object, false) {
             return false;
         }
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         let (body_armor, hero_cloak, gloves) = (w.body_armor, w.cloak, w.gloves);
         let cover = if w.body_armor == Some(object) {
             self.your_object_name(hero_cloak.expect("a cloak"))
@@ -733,6 +734,7 @@ impl Game {
     fn dip_potion_explosion(&mut self, object: ObjectId, damage: i32) -> bool {
         let o = self.objects.get(object);
         let smock = self
+            .hero_extras
             .worn
             .cloak
             .is_some_and(|c| self.objects.get(c).kind == ALCHEMY_SMOCK);
@@ -777,7 +779,7 @@ impl Game {
     /// blindfold, which they see around.
     pub(crate) fn sees_own_object_glow(&self, object: ObjectId) -> bool {
         !self.blind()
-            || (self.worn.blindfold == Some(object)
+            || (self.hero_extras.worn.blindfold == Some(object)
                 && !self.hero.properties[BLINDED].extrinsic.is_empty()
                 && !self.eyes_blinded())
     }

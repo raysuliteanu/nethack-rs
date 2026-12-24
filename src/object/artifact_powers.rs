@@ -54,7 +54,7 @@ impl Game {
         // What other artifacts that the hero carries give is left alone.
         let others: Vec<_> = if carrying && !on {
             self.objects
-                .object_chain(self.inventory)
+                .object_chain(self.hero_extras.inventory)
                 .into_iter()
                 .filter(|&o| o != object && self.is_artifact(o))
                 .map(|o| *self.artifact_entry(o))
@@ -245,7 +245,10 @@ impl Game {
         if !self.objects.get(object).worn_mask.is_empty() {
             self.remove_worn_item(object);
         }
-        let carried = self.objects.object_chain(self.inventory).contains(&object);
+        let carried = self
+            .objects
+            .object_chain(self.hero_extras.inventory)
+            .contains(&object);
         if lose_it && carried {
             if self.levitation() {
                 self.remove_from_inventory(object);
@@ -302,8 +305,13 @@ impl Game {
     /// touch.
     /// C: artifact.c:retouch_equipment()
     pub(crate) fn retouch_equipment(&mut self, dropping: DropUntouchable) {
-        let had_gloves = self.worn.gloves.is_some();
-        let rings = |g: &Self| (g.worn.left_ring.is_some(), g.worn.right_ring.is_some());
+        let had_gloves = self.hero_extras.worn.gloves.is_some();
+        let rings = |g: &Self| {
+            (
+                g.hero_extras.worn.left_ring.is_some(),
+                g.hero_extras.worn.right_ring.is_some(),
+            )
+        };
         let had_rings = rings(self);
         let nested = std::mem::replace(&mut self.context.loop_state.retouching_equipment, true);
         if !nested {
@@ -312,12 +320,12 @@ impl Game {
         let drop = dropping != DropUntouchable::Nothing;
         // Check secondary weapon first, before possibly unwielding primary.
         if self.hero.two_weapon
-            && let Some(weapon) = self.worn.swap_weapon
+            && let Some(weapon) = self.hero_extras.worn.swap_weapon
         {
             self.bypass_object(weapon);
             self.is_untouchable(weapon, drop);
         }
-        if let Some(weapon) = self.worn.weapon {
+        if let Some(weapon) = self.hero_extras.worn.weapon {
             self.bypass_object(weapon);
             self.is_untouchable(weapon, drop);
         }
@@ -330,18 +338,18 @@ impl Game {
         }
         let drop = dropping == DropUntouchable::Everything;
         // The hero might lose inventory items, so rescan it each time.
-        while let Some(object) = self.next_unbypassed_object(self.inventory) {
+        while let Some(object) = self.next_unbypassed_object(self.hero_extras.inventory) {
             self.is_untouchable(object, drop);
         }
         let count = |(left, right): (bool, bool)| i32::from(left) + i32::from(right);
         if count(had_rings) != count(rings(self))
-            && let Some(gloves) = self.worn.gloves
+            && let Some(gloves) = self.hero_extras.worn.gloves
             && self.objects.get(gloves).cursed
         {
             // For ring removal's plausibility.
             self.uncurse(gloves);
         }
-        if had_gloves && self.worn.gloves.is_none() {
+        if had_gloves && self.hero_extras.worn.gloves.is_none() {
             self.self_touch_as("After losing your gloves, you");
         }
         if !nested {

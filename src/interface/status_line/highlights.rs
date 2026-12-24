@@ -486,7 +486,7 @@ impl Game {
                         .as_str();
                     if field == BL_TITLE {
                         // Only the title after "<name> the ".
-                        let start = self.player_name.len() + " the ".len();
+                        let start = self.hero_extras.player_name.len() + " the ".len();
                         shown = shown.get(start..).unwrap_or_default();
                     }
                     if text.is_empty() {

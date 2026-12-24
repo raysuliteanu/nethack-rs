@@ -456,7 +456,7 @@ impl Game {
         self.exercise(A_CON, false);
         // This is more severe than rndcurse().
         let mut changed = false;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             if o.class != COIN_CLASS && !o.cursed && self.rng.below(5) == 0 {
                 self.curse(object);
@@ -484,7 +484,9 @@ impl Game {
             return;
         }
         let outcome = match object {
-            Some(object) if Some(object) != self.worn.gloves => self.water_damage(object, true),
+            Some(object) if Some(object) != self.hero_extras.worn.gloves => {
+                self.water_damage(object, true)
+            }
             _ => self.wash_hands(),
         };
         if outcome == ErosionOutcome::Destroyed
@@ -560,7 +562,7 @@ impl Game {
     /// Whether dipping `object` brings the Lady of the Lake.
     /// C: fountain.c:dipfountain()
     fn lady_of_the_lake_notices(&mut self, object: ObjectId) -> bool {
-        let knight = self.role.species == PM_KNIGHT;
+        let knight = self.hero_extras.role.species == PM_KNIGHT;
         if self.objects.get(object).kind != LONG_SWORD
             || self.hero.experience_level < 5
             || self.rng.below(if knight { 6 } else { 30 }) != 0
@@ -639,7 +641,7 @@ impl Game {
             return;
         }
         let mut lost = self.some_gold(money) / 10;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if lost <= 0 {
                 break;
             }
@@ -666,7 +668,7 @@ impl Game {
     pub(super) fn wash_hands(&mut self) -> ErosionOutcome {
         let hands = plural(self.body_part(HAND));
         let was_slippery = self.glib();
-        let gloved = if self.worn.gloves.is_some() {
+        let gloved = if self.hero_extras.worn.gloves.is_some() {
             "gloved "
         } else {
             ""
@@ -679,7 +681,7 @@ impl Game {
             self.your(&format!("{what} are no longer slippery."));
         }
         // Not what ER_GREASED was intended for, but suits our purpose.
-        let outcome = match self.worn.gloves {
+        let outcome = match self.hero_extras.worn.gloves {
             Some(gloves) => self.water_damage(gloves, true),
             None => ErosionOutcome::Nothing,
         };
@@ -852,7 +854,7 @@ impl Game {
         let hero = self.hero.position;
         let ring_there = self.furniture_flags() & SINK_RING_FOUND == 0;
         let object = match what {
-            Dipped::Object(object) if Some(object) != self.worn.gloves => Some(object),
+            Dipped::Object(object) if Some(object) != self.hero_extras.worn.gloves => Some(object),
             _ => None,
         };
         if self.rng.below(if ring_there { 25 } else { 15 }) == 0 {
@@ -1167,8 +1169,8 @@ impl Game {
                 let hero = self.hero.position;
                 let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
                 for object in self.objects.next_here_chain(pile) {
-                    if Some(object) == self.worn.ball
-                        || Some(object) == self.worn.chain
+                    if Some(object) == self.hero_extras.worn.ball
+                        || Some(object) == self.hero_extras.worn.chain
                         || self.object_resists(object, 1, 99)
                     {
                         continue;

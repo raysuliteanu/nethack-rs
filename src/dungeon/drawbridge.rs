@@ -815,10 +815,10 @@ impl Game {
             if !self.objects.contains(object) {
                 continue; // The chain, gone with the ball.
             }
-            if Some(object) == self.worn.ball {
+            if Some(object) == self.hero_extras.worn.ball {
                 self.unpunish();
             }
-            if Some(object) != self.worn.chain {
+            if Some(object) != self.hero_extras.worn.chain {
                 self.destroy_object(object);
             }
         }

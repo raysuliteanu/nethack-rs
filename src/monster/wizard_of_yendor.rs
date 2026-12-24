@@ -162,7 +162,7 @@ impl Game {
     /// wielded, and the Wizard might wake.
     /// C: wizard.c:amulet()
     pub(crate) fn amulet_turn(&mut self) {
-        let amulet = [self.worn.amulet, self.worn.weapon]
+        let amulet = [self.hero_extras.worn.amulet, self.hero_extras.worn.weapon]
             .into_iter()
             .flatten()
             .find(|&o| self.objects.get(o).kind == AMULET_OF_YENDOR);

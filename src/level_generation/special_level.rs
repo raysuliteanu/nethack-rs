@@ -571,7 +571,8 @@ impl Game {
         // Someone punished stays attached, if need be by moving the ball.
         let mut ball_lifted = false;
         if in_play
-            && let (Some(ball), Some(chain)) = (self.worn.ball, self.worn.chain)
+            && let (Some(ball), Some(chain)) =
+                (self.hero_extras.worn.ball, self.hero_extras.worn.chain)
             && self.objects.get(ball).location != crate::object::OBJ_FREE
         {
             let hero = self.hero.position;
@@ -1491,7 +1492,7 @@ impl Game {
         if self.topology.is_named(hero_level, "medusa") {
             self.fixup_medusa_statues();
         } else if self.topology.in_quest(hero_level)
-            && self.role.species == nethack_data::tables::ids::PM_CLERIC
+            && self.hero_extras.role.species == nethack_data::tables::ids::PM_CLERIC
         {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;

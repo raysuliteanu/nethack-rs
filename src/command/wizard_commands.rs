@@ -614,7 +614,7 @@ impl Game {
                 _ => {}
             }
         }
-        let question = if self.role.species == PM_SAMURAI {
+        let question = if self.hero_extras.role.species == PM_SAMURAI {
             "Perform seppuku?"
         } else {
             "Commit suicide?"
@@ -823,7 +823,7 @@ impl Game {
     fn parse_monster_request(&mut self, text: &str) -> Option<MonsterRequest> {
         let mut request = MonsterRequest {
             count: 1 + self.context.multi_turn.max(0),
-            species: self.role.species,
+            species: self.hero_extras.role.species,
             ..Default::default()
         };
         let mut text = text;
@@ -1180,7 +1180,7 @@ impl Game {
             }
             self.context.action.achievements.sokoban_prize_id = 0;
         }
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.release_ball(false);
             self.lift_ball_and_chain();
         }
@@ -1293,7 +1293,7 @@ impl Game {
             self.hero_collides_with_monster(monster);
         }
         self.init_hero_track();
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain();
             self.place_ball_and_chain();
         }

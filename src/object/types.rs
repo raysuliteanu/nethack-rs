@@ -391,8 +391,8 @@ impl crate::game::Game {
             return;
         }
         let i = object_type.index();
-        let japanese =
-            self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&object_type);
+        let japanese = self.hero_extras.role.species == ids::PM_SAMURAI
+            && JAPANESE_ITEMS.contains(&object_type);
         let types = &mut self.catalog.object_types;
         let known = types.types[i].name_known;
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {

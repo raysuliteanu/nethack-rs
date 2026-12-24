@@ -140,7 +140,7 @@ impl Game {
             }
             // When using dual weapons, cursed secondary weapon doesn't weld, it
             // gets dropped; do the same when multiple attacks simulate it.
-            if let Some(second) = self.worn.swap_weapon
+            if let Some(second) = self.hero_extras.worn.swap_weapon
                 && turn.weapon == Some(second)
                 && self.objects.get(second).cursed
             {
@@ -173,7 +173,7 @@ impl Game {
     ) -> Strike {
         let t = self.creature_type(Creature::Hero);
         let kind = attack.kind;
-        let armed = self.worn.weapon.is_some();
+        let armed = self.hero_extras.worn.weapon.is_some();
         let weapon_instead = !turn.weapon_used
             && match kind {
                 AT_CLAW if armed && !t.cant_wield() => true,
@@ -230,22 +230,26 @@ impl Game {
         // another weapon attack.
         if turn.weapon_used
             && previous > ATTACK_MISSED
-            && self.worn.weapon.is_some_and(|w| self.bimanual(w))
+            && self
+                .hero_extras
+                .worn
+                .weapon
+                .is_some_and(|w| self.bimanual(w))
         {
             return Strike::Skipped;
         }
         // Monsters who don't use weapons have hands or claws as heroes. If
         // monster has multiple claw attacks, only one can use weapon.
         turn.weapon_used = true;
-        let second = turn.other_weapon && self.worn.swap_weapon.is_some();
+        let second = turn.other_weapon && self.hero_extras.worn.swap_weapon.is_some();
         if self.second_weapon_usable() {
             turn.other_weapon = !turn.other_weapon; // Toggle for next attack.
         }
         let slot = |g: &Self| {
             if second {
-                g.worn.swap_weapon
+                g.hero_extras.worn.swap_weapon
             } else {
-                g.worn.weapon
+                g.hero_extras.worn.weapon
             }
         };
         let weapon = slot(self);
@@ -261,7 +265,11 @@ impl Game {
         let alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
         // The weapon might have been destroyed during the hit. Without one, the
         // gloves might receive passive erosion.
-        turn.weapon = if bare { self.worn.gloves } else { slot(self) };
+        turn.weapon = if bare {
+            self.hero_extras.worn.gloves
+        } else {
+            slot(self)
+        };
         if !alive {
             return Strike::Made {
                 result: ATTACK_DEFENDER_DIED,
@@ -285,7 +293,10 @@ impl Game {
     /// Whether the hero's alternate weapon would do for a second blow.
     /// C: uhitm.c:hmonas()
     fn second_weapon_usable(&self) -> bool {
-        let (Some(first), Some(second)) = (self.worn.weapon, self.worn.swap_weapon) else {
+        let (Some(first), Some(second)) = (
+            self.hero_extras.worn.weapon,
+            self.hero_extras.worn.swap_weapon,
+        ) else {
             return false;
         };
         let is_weapon =
@@ -294,7 +305,7 @@ impl Game {
             && !self.bimanual(first)
             // Shield limitation is iffy since still get extra swings if
             // polyform has them, but it matches twoweap behavior.
-            && self.worn.shield.is_none()
+            && self.hero_extras.worn.shield.is_none()
             && self.objects.get(second).artifact == 0
             && is_weapon(second)
             && !(self.is_launcher(second) || self.is_ammo(second) || self.is_missile(second))
@@ -355,12 +366,12 @@ impl Game {
             AT_TENT => ("tentacles", 0, (false, false)),
             AT_KICK => (
                 "kick",
-                self.form_armor_bonus(monster, self.worn.boots),
+                self.form_armor_bonus(monster, self.hero_extras.worn.boots),
                 (false, false),
             ),
             AT_BUTT => (
                 "head butt",
-                self.form_armor_bonus(monster, self.worn.helmet),
+                self.form_armor_bonus(monster, self.hero_extras.worn.helmet),
                 (false, false),
             ),
             AT_BITE => ("bite", 0, (false, false)),
@@ -435,8 +446,10 @@ impl Game {
             let silver = g.catalog.object_types.types[kind.index()].material == SILVER && known;
             (kind, known, silver)
         };
-        let (left_kind, left_known, left_silver) = ring(self, self.worn.left_ring, left);
-        let (right_kind, right_known, right_silver) = ring(self, self.worn.right_ring, right);
+        let (left_kind, left_known, left_silver) =
+            ring(self, self.hero_extras.worn.left_ring, left);
+        let (right_kind, right_known, right_silver) =
+            ring(self, self.hero_extras.worn.right_ring, right);
         let both =
             (left_kind == right_kind && left_known == right_known) || (left_silver && right_silver);
         let which = if left_silver || right_silver {
@@ -469,12 +482,12 @@ impl Game {
         if target.sticks()
             || self.hero.swallowed
             || self.context.not_on_head
-            || (by_hand && (self.worn.weapon.is_some() || !target.has_head()))
+            || (by_hand && (self.hero_extras.worn.weapon.is_some() || !target.has_head()))
         {
             // Can't hold a holder, hug an engulfer from inside or a worm's
             // tail, or choke something that lacks a head or with a weapon.
             if by_hand
-                && self.worn.weapon.is_some()
+                && self.hero_extras.worn.weapon.is_some()
                 && let Some(held) = self.hero.stuck_to
                 && !(self.monster_type_of(held).sticks() || self.hero.swallowed)
             {
@@ -490,7 +503,7 @@ impl Game {
         let (special, silver) = if by_hand {
             self.form_hands_bonus(monster, true, true)
         } else {
-            let w = &self.worn;
+            let w = &self.hero_extras.worn;
             let outer = w.cloak.or(w.body_armor).or(w.shirt);
             (self.form_armor_bonus(monster, outer), (false, false))
         };
@@ -663,7 +676,7 @@ impl Game {
         let t = self.creature_type(Creature::Hero);
         if t.is_demon()
             && self.rng.below(13) == 0
-            && self.worn.weapon.is_none()
+            && self.hero_extras.worn.weapon.is_none()
             && !matches!(self.hero.current_species, PM_AMOROUS_DEMON | PM_BALROG)
         {
             self.demon_hero_gets_help();
@@ -879,7 +892,8 @@ impl Game {
             AD_POLY => {
                 let negated = self.form_attack_negated(monster, false);
                 // Require weaponless attack.
-                if self.worn.weapon.is_none() && hit.damage < self.monsters.get(monster).hit_points
+                if self.hero_extras.worn.weapon.is_none()
+                    && hit.damage < self.monsters.get(monster).hit_points
                 {
                     if negated {
                         self.form_target(monster, "is not transformed.");
@@ -1106,6 +1120,7 @@ impl Game {
         let what = match attack.kind {
             AT_WEAP => {
                 if self
+                    .hero_extras
                     .worn
                     .weapon
                     .is_some_and(|w| self.objects.get(w).poisoned())
@@ -1428,7 +1443,7 @@ impl Game {
             let Some(object) = held.filter(|&o| self.carried(o)) else {
                 continue;
             };
-            if self.worn.gloves.is_none()
+            if self.hero_extras.worn.gloves.is_none()
                 && self.is_petrifying_corpse(object)
                 && !self.resists_stoning(Creature::Hero)
             {

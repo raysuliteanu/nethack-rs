@@ -807,7 +807,7 @@ impl Game {
         let id = self.monsters.get(monster).id;
         let cursed = self
             .objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .map(|o| self.objects.get(o))
             .any(|o| o.kind == LEASH && o.corpse_species == id as i32 && o.cursed);

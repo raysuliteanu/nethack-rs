@@ -90,7 +90,7 @@ impl Game {
         let mut actual_name = object_class.name;
         let mut description = self.catalog.object_types.description(object_type.index());
         let mut name_known = object_class.name_known;
-        if self.role.species == PM_SAMURAI {
+        if self.hero_extras.role.species == PM_SAMURAI {
             actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
             if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
                 description = Some("koto");
@@ -211,7 +211,7 @@ impl Game {
         };
         let mut pluralize = o.quantity != 1 && !singular;
 
-        if self.role.species == PM_SAMURAI {
+        if self.hero_extras.role.species == PM_SAMURAI {
             actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
             if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
                 description = Some("koto");
@@ -232,7 +232,7 @@ impl Game {
         if !self.blind() && self.context.naming_from_afar == 0 {
             self.observe_object(object);
         }
-        if self.role.species == PM_CLERIC {
+        if self.hero_extras.role.species == PM_CLERIC {
             self.objects.get_mut(object).buc_known = true;
         }
         let o = self.objects.get(object).clone();
@@ -376,7 +376,7 @@ impl Game {
                     };
                     buf = format!(
                         "{}{actual_name} of {article}{statue_species_name}",
-                        if self.role.species == PM_ARCHEOLOGIST
+                        if self.hero_extras.role.species == PM_ARCHEOLOGIST
                             && o.special & CORPSTAT_HISTORIC != 0
                         {
                             "historic "
@@ -806,7 +806,7 @@ impl Game {
                     && o.kind != SCR_MAIL
                     && o.kind != FAKE_AMULET_OF_YENDOR
                     && o.kind != AMULET_OF_YENDOR
-                    && self.role.species != PM_CLERIC)
+                    && self.hero_extras.role.species != PM_CLERIC)
             {
                 prefix.push_str("uncursed ");
             }
@@ -850,7 +850,7 @@ impl Game {
             }
             ARMOR_CLASS | WEAPON_CLASS => {
                 if class == ARMOR_CLASS && o.worn_mask.intersects(W_ARMOR) {
-                    base.push_str(if self.worn.skin == Some(object) {
+                    base.push_str(if self.hero_extras.worn.skin == Some(object) {
                         " (embedded in your skin)"
                     } else if self.doffing(object) {
                         " (being doffed)"
@@ -859,7 +859,7 @@ impl Game {
                     } else {
                         " (being worn)"
                     });
-                    if Some(object) == self.worn.gloves && self.glib() {
+                    if Some(object) == self.hero_extras.worn.gloves && self.glib() {
                         // Bug-compatible with C (UB-048): the first ")" stays.
                         base.push_str("; slippery)");
                     }
@@ -1014,7 +1014,8 @@ impl Game {
         }
 
         if o.worn_mask.contains(W_WEP) && !self.context.loop_state.merging_into_wielded {
-            let two_weapon_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
+            let two_weapon_primary =
+                Some(object) == self.hero_extras.worn.weapon && self.hero.two_weapon;
             let tethered = o.kind == AKLYS;
             if (o.quantity != 1
                 || if o.class == WEAPON_CLASS {
@@ -1053,7 +1054,7 @@ impl Game {
                 let light = if self.blind() {
                     None
                 } else if self.context.warned_monster_count != 0
-                    && Some(object) == self.worn.weapon
+                    && Some(object) == self.hero_extras.worn.weapon
                     && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP)
                 {
                     Some(self.warning_glow(ArtifactNumber(o.artifact.into())))

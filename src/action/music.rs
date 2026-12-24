@@ -281,7 +281,7 @@ impl Game {
             self.self_touch_as("Falling, you");
             return;
         }
-        let sides = if self.role.species == PM_ARCHEOLOGIST {
+        let sides = if self.hero_extras.role.species == PM_ARCHEOLOGIST {
             3
         } else {
             9

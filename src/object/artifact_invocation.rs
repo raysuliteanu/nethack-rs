@@ -318,7 +318,7 @@ impl Game {
             return ECMD_CANCEL;
         };
         let o = self.objects.get(object);
-        let blessed = o.blessed && (role == self.role.species || role == NON_PM);
+        let blessed = o.blessed && (role == self.hero_extras.role.species || role == NON_PM);
         let curse_bless = if blessed { 1 } else { -i32::from(o.cursed) };
         self.recharge(charged, curse_bless);
         self.update_inventory();
@@ -431,7 +431,7 @@ impl Game {
                 continue;
             }
             let mut chance = 1;
-            if self.topology.in_quest(here) && !self.quest_status.killed_nemesis {
+            if self.topology.in_quest(here) && !self.hero_extras.quest_status.killed_nemesis {
                 chance += 10;
             }
             if t.is_demon_prince() {
@@ -581,7 +581,7 @@ impl Game {
     /// C: do.c:dodown()
     /// C: artifact.c:artifact_has_invprop()
     pub(crate) fn tire_floating_artifacts(&mut self) {
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.is_artifact(object) && self.artifact_entry(object).invoke_property == LEVITATION
             {
                 let rest = i64::from(self.random_around(100));
@@ -606,7 +606,9 @@ impl Game {
             "like fire",
         ];
         let mut traps = 0i32;
-        if self.worn.gloves.is_none() && self.wields_artifact(ART_MASTER_KEY_OF_THIEVERY) {
+        if self.hero_extras.worn.gloves.is_none()
+            && self.wields_artifact(ART_MASTER_KEY_OF_THIEVERY)
+        {
             let here = self.hero.position;
             for x in here.x - 1..=here.x + 1 {
                 for y in here.y - 1..=here.y + 1 {

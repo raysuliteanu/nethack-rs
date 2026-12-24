@@ -142,7 +142,9 @@ impl Game {
     /// A dwarf senses buried objects underfoot.
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
-        if self.race.species != nethack_data::tables::ids::PM_DWARF || self.hero_polymorphed() {
+        if self.hero_extras.race.species != nethack_data::tables::ids::PM_DWARF
+            || self.hero_polymorphed()
+        {
             return;
         }
         let level = self.hero.properties[nethack_data::tables::ids::LEVITATION];

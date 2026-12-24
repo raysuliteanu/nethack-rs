@@ -375,7 +375,9 @@ impl Game {
                     }
                     if source == LevelSource::Bones {
                         shop.shop_level = here;
-                        let same = shop.customer.eq_ignore_ascii_case(&self.player_name);
+                        let same = shop
+                            .customer
+                            .eq_ignore_ascii_case(&self.hero_extras.player_name);
                         if !self.monsters.get(id).peaceful && !same {
                             self.calm_shopkeeper(id, true);
                         }
@@ -898,14 +900,16 @@ impl Game {
             };
             self.level.exclusion_zones.insert(0, zone);
         }
-        self.hero_track_count = reader.i32()?;
-        self.hero_track_index = reader.i32()?;
-        let places = 0..=self.hero_track.len() as i32;
-        if !places.contains(&self.hero_track_count) || !places.contains(&self.hero_track_index) {
+        self.hero_extras.hero_track_count = reader.i32()?;
+        self.hero_extras.hero_track_index = reader.i32()?;
+        let places = 0..=self.hero_extras.hero_track.len() as i32;
+        if !places.contains(&self.hero_extras.hero_track_count)
+            || !places.contains(&self.hero_extras.hero_track_index)
+        {
             return Err(SaveError::Invalid("trail of the hero"));
         }
-        for index in 0..self.hero_track_count as usize {
-            self.hero_track[index] = reader.coord()?;
+        for index in 0..self.hero_extras.hero_track_count as usize {
+            self.hero_extras.hero_track[index] = reader.coord()?;
         }
         if source == LevelSource::Bones {
             self.catalog.bones_fruits.clear();
@@ -1108,7 +1112,7 @@ impl Game {
             self.options.instance_flags.deferred_x = false;
         } else if self.flags.debug {
             self.options.wizard_mode = true;
-            self.player_name = "wizard".to_owned();
+            self.hero_extras.player_name = "wizard".to_owned();
         }
         // C takes the gods of a role that has none (a Priest's) from the
         // role this names, which a game picks among those that have gods; -1
@@ -1198,9 +1202,9 @@ impl Game {
         }
         self.hero.previous_level = self.hero.level;
 
-        self.last_killer = reader.structure(SavedKiller::default())?;
+        self.hero_extras.last_killer = reader.structure(SavedKiller::default())?;
         self.context.loop_state.delayed_killers.clear();
-        let mut another = self.last_killer.another_follows;
+        let mut another = self.hero_extras.last_killer.another_follows;
         while another {
             let killer = reader.structure(SavedKiller::default())?;
             another = killer.another_follows;
@@ -1214,7 +1218,7 @@ impl Game {
         self.level_extras.next_timer_id = reader.u64()?;
         self.restore_timers(reader, 0)?;
         self.restore_lights(reader)?;
-        self.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
+        self.hero_extras.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
         // The ball and chain, if they are neither on the floor nor carried.
         let loose = self.restore_objects(reader, LevelSource::Game, false)?;
         for id in self.objects.object_chain(loose) {
@@ -1233,7 +1237,7 @@ impl Game {
         }
         // Some things from here on can show the map too early.
         self.context.defer_see_monsters = true;
-        for id in self.objects.object_chain(self.inventory) {
+        for id in self.objects.object_chain(self.hero_extras.inventory) {
             let mask = self.objects.get(id).worn_mask;
             if !mask.is_empty() {
                 self.set_worn(Some(id), mask);
@@ -1241,16 +1245,22 @@ impl Game {
         }
         // The player gets a reminder about bashing in the next fight with
         // bare hands or an unusual item.
-        let weapon = self.worn.weapon.take();
+        let weapon = self.hero_extras.worn.weapon.take();
         self.set_weapon(weapon);
         let unusual = [Some(PICK_AXE), Some(GRAPPLING_HOOK), None];
-        if unusual.contains(&self.worn.weapon.map(|w| self.objects.get(w).kind)) {
-            self.wielding_non_weapon = true;
+        if unusual.contains(
+            &self
+                .hero_extras
+                .worn
+                .weapon
+                .map(|w| self.objects.get(w).kind),
+        ) {
+            self.hero_extras.wielding_non_weapon = true;
         }
         self.restore_dungeon(reader)?;
         self.context.loop_state.hero_sequence = self.clock.moves << 3;
-        self.quest_status = reader.structure(Default::default())?;
-        for spell in &mut self.spellbook {
+        self.hero_extras.quest_status = reader.structure(Default::default())?;
+        for spell in &mut self.hero_extras.spellbook {
             *spell = reader.structure(Default::default())?;
         }
         for state in &mut self.catalog.artifacts.states {
@@ -1269,7 +1279,7 @@ impl Game {
         let offsets = (0..oracles).map(|_| reader.u64().map(|offset| offset as usize));
         let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
         self.oracle_offsets = (oracles > 0).then_some(offsets);
-        self.role_name = reader.text(32)?;
+        self.hero_extras.role_name = reader.text(32)?;
         self.catalog.player_fruit = reader.text(32)?;
         self.catalog.fruits = reader.fruits()?;
         self.restore_object_types(reader)?;
@@ -1453,8 +1463,8 @@ impl Game {
             PLAYER_ID_SIZE => {
                 const NAME_SIZE: usize = 32;
                 let mut id = SaveReader::new(reader.take(PLAYER_ID_SIZE)?.to_vec());
-                self.player_name = id.text(NAME_SIZE)?;
-                self.role_name = id.text(PLAYER_ID_SIZE - NAME_SIZE - 1)?;
+                self.hero_extras.player_name = id.text(NAME_SIZE)?;
+                self.hero_extras.role_name = id.text(PLAYER_ID_SIZE - NAME_SIZE - 1)?;
             }
             _ => return Err(SaveError::Invalid("player")),
         }
@@ -1633,7 +1643,7 @@ impl Game {
         }
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
         self.max_rank_title_length();
-        if self.worn.ball.is_some() != self.worn.chain.is_some() {
+        if self.hero_extras.worn.ball.is_some() != self.hero_extras.worn.chain.is_some() {
             self.impossible("restgamestate: lost ball & chain");
             self.set_worn(None, W_CHAIN);
             self.set_worn(None, W_BALL);
@@ -1676,7 +1686,7 @@ impl Game {
     /// Things that were being used up when the game was saved are gone.
     /// C: restore.c:inven_inuse()
     fn finish_objects_in_use(&mut self, quietly: bool) {
-        for id in self.objects.object_chain(self.inventory) {
+        for id in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.get(id).in_use {
                 if !quietly {
                     let name = self.object_name(id);
@@ -1797,7 +1807,7 @@ mod tests {
 
     /// Names everything the hero carries.
     fn name_inventory(game: &mut Game) {
-        for object in game.objects.object_chain(game.inventory) {
+        for object in game.objects.object_chain(game.hero_extras.inventory) {
             game.full_object_name(object);
         }
     }

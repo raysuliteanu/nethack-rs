@@ -289,7 +289,7 @@ impl Game {
             self.you("cannot handle the tin properly to open it.");
             return;
         }
-        let opener = self.worn.weapon.map(|w| {
+        let opener = self.hero_extras.worn.weapon.map(|w| {
             let o = self.objects.get(w);
             (w, o.kind, o.blessed, o.cursed)
         });
@@ -372,7 +372,7 @@ impl Game {
             return ECMD_OK;
         }
         let mut result = ECMD_OK;
-        if self.worn.weapon != Some(object) {
+        if self.hero_extras.worn.weapon != Some(object) {
             let o = self.objects.get(object);
             if o.cursed && o.buc_known {
                 let name = self

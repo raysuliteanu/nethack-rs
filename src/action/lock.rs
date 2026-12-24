@@ -319,7 +319,7 @@ impl Game {
         let pries = work.tool != 0;
         let skill = if pries { A_DEX } else { A_STR };
         self.context.loop_state.lock_work.used_time += 1;
-        let weapon = self.worn.weapon;
+        let weapon = self.hero_extras.worn.weapon;
         let Some(weapon) = weapon.filter(|_| work.used_time < 50 && !self.hero_has_no_hands())
         else {
             self.you("give up your attempt to force the lock.");
@@ -394,7 +394,7 @@ impl Game {
         // Mundane item or own role's quest artifact, and others' artifacts.
         let mut own: [Option<ObjectId>; 3] = [None; 3];
         let mut others: [Option<ObjectId>; 3] = [None; 3];
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             let kind = match o.kind {
                 SKELETON_KEY => 0,
@@ -439,7 +439,7 @@ impl Game {
     fn is_magic_key(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
-            && if self.role.species == PM_ROGUE {
+            && if self.hero_extras.role.species == PM_ROGUE {
                 !o.cursed // A rogue; non-cursed suffices for magic.
             } else {
                 o.blessed // Not a rogue; key must be blessed to behave as such.
@@ -651,7 +651,7 @@ impl Game {
                 return Err(true);
             }
             let dexterity = i32::from(self.current_attribute(A_DEX));
-            let rogue = i32::from(self.role.species == PM_ROGUE);
+            let rogue = i32::from(self.hero_extras.role.species == PM_ROGUE);
             let mut chance = match kind {
                 CREDIT_CARD => dexterity + 20 * rogue,
                 LOCK_PICK => 4 * dexterity + 25 * rogue,
@@ -758,7 +758,7 @@ impl Game {
             return Err(true);
         }
         let dexterity = i32::from(self.current_attribute(A_DEX));
-        let rogue = i32::from(self.role.species == PM_ROGUE);
+        let rogue = i32::from(self.hero_extras.role.species == PM_ROGUE);
         self.context.loop_state.lock_work.door = Some(at);
         self.context.loop_state.lock_work.container = None;
         Ok(match kind {
@@ -826,7 +826,7 @@ impl Game {
     /// Whether the hero can pry or bash a lock with what they wield.
     /// C: lock.c:u_have_forceable_weapon()
     pub(crate) fn has_forcing_weapon(&self) -> bool {
-        let Some(weapon) = self.worn.weapon else {
+        let Some(weapon) = self.hero_extras.worn.weapon else {
             return false;
         };
         let o = self.objects.get(weapon);
@@ -845,7 +845,7 @@ impl Game {
             return ECMD_OK;
         }
         if !self.has_forcing_weapon() {
-            let text = match self.worn.weapon {
+            let text = match self.hero_extras.worn.weapon {
                 None => "when not wielding a weapon",
                 Some(weapon) => {
                     let o = self.objects.get(weapon);
@@ -869,7 +869,7 @@ impl Game {
             self.cant_reach_floor(x, y, true, false);
             return ECMD_OK;
         }
-        let weapon = self.worn.weapon.expect("a forcing weapon");
+        let weapon = self.hero_extras.worn.weapon.expect("a forcing weapon");
         let pries = self.is_blade(weapon) && !self.is_pick(weapon);
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && work.container.is_some() && i16::from(pries) == work.tool {
@@ -1497,8 +1497,8 @@ impl Game {
             let o = self.objects.get(o);
             o.position == (Coord { x, y })
         };
-        if self.worn.chain.is_some_and(lies_here)
-            || (self.ball_is_on_floor() && self.worn.ball.is_some_and(lies_here))
+        if self.hero_extras.worn.chain.is_some_and(lies_here)
+            || (self.ball_is_on_floor() && self.hero_extras.worn.ball.is_some_and(lies_here))
         {
             self.unpunish();
         }

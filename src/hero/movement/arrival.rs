@@ -280,7 +280,8 @@ impl Game {
         use nethack_data::tables::ids::*;
         const FELL: Killer = Killer::Plain("fell onto a sink");
         let wears_boots = |g: &Self| {
-            g.worn
+            g.hero_extras
+                .worn
                 .boots
                 .filter(|&b| g.objects.get(b).kind == LEVITATION_BOOTS)
         };
@@ -334,9 +335,9 @@ impl Game {
         p.intrinsic += 1;
         for left in [true, false] {
             let ring = if left {
-                self.worn.left_ring
+                self.hero_extras.worn.left_ring
             } else {
-                self.worn.right_ring
+                self.hero_extras.worn.right_ring
             };
             if let Some(ring) = ring.filter(|&r| self.objects.get(r).kind == RIN_LEVITATION) {
                 self.ring_off(ring, false);

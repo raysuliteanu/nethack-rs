@@ -55,12 +55,12 @@ impl Game {
     /// C: artifact.c:has_magic_key(), for the hero
     pub(super) fn hero_has_magic_key(&self) -> bool {
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .any(|o| {
                 let o = self.objects.get(o);
                 ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
-                    && if self.role.species == PM_ROGUE {
+                    && if self.hero_extras.role.species == PM_ROGUE {
                         !o.cursed
                     } else {
                         o.blessed
@@ -92,6 +92,7 @@ impl Game {
             format!("You'll have to let go of {name} first.")
         } else if self.hero.stuck_to.is_some()
             || self
+                .hero_extras
                 .worn
                 .weapon
                 .is_some_and(|w| self.welded(w) && self.bimanual(w))
@@ -113,11 +114,16 @@ impl Game {
     /// The hero's blade that cuts webs, if any: the one wielded, or the second
     /// of two weapons.
     fn web_cutting_blade(&self) -> Option<ObjectId> {
-        self.worn.weapon.filter(|&w| self.is_blade(w)).or_else(|| {
-            self.worn
-                .swap_weapon
-                .filter(|&w| self.hero.two_weapon && self.is_blade(w))
-        })
+        self.hero_extras
+            .worn
+            .weapon
+            .filter(|&w| self.is_blade(w))
+            .or_else(|| {
+                self.hero_extras
+                    .worn
+                    .swap_weapon
+                    .filter(|&w| self.hero.two_weapon && self.is_blade(w))
+            })
     }
 
     /// Whether `weapon` is an artifact that attacks with fire.
@@ -160,11 +166,11 @@ impl Game {
         if own {
             chance -= 1;
         }
-        let ranger = self.role.species == PM_RANGER;
+        let ranger = self.hero_extras.role.species == PM_RANGER;
         if ranger && kind == BEAR_TRAP && chance <= 3 {
             return false; // Always succeeds.
         }
-        if self.role.species == PM_ROGUE {
+        if self.hero_extras.role.species == PM_ROGUE {
             if self.rng.below(2 * MAX_EXPERIENCE_LEVEL) < self.hero.experience_level {
                 chance -= 1;
             }
@@ -184,7 +190,7 @@ impl Game {
         let (kind, Coord { x, y }) = (i32::from(t.kind), t.position);
         let hero = self.hero.position;
         let (dx, dy) = ((x - hero.x).signum(), (y - hero.y).signum());
-        let punished = self.worn.ball.is_some();
+        let punished = self.hero_extras.worn.ball.is_some();
         let mut drag = None;
         let mut moves = self.test_move(hero.x, hero.y, dx, dy, TEST_MOVE);
         if moves && punished {
@@ -255,7 +261,7 @@ impl Game {
             && self.hero.dy != 0
             && self.bad_rock(form, hero.x, at.y)
             && self.bad_rock(form, at.x, hero.y)
-            && ((self.inventory.is_some()
+            && ((self.hero_extras.inventory.is_some()
                 && self.inventory_weight() + self.weight_cap() > MAX_WEIGHT_DIAGONALLY)
                 || self.creature_type(Creature::Hero).is_big())
         {
@@ -364,7 +370,7 @@ impl Game {
                 && self.objects.get(blade).artifact != 0
                 && (sting || self.attacks_with_fire(blade))
             {
-                let wielded = self.worn.weapon.unwrap_or(blade);
+                let wielded = self.hero_extras.worn.weapon.unwrap_or(blade);
                 let name = self.bare_artifact_name(wielded);
                 let how = if sting { "cuts" } else { "burns" };
                 self.print_message(&format!("{name} {how} through {whose} web!"));
@@ -508,7 +514,7 @@ impl Game {
         }
         // Is it a cockatrice?...
         if self.monster_type_of(monster).touch_petrifies()
-            && self.worn.gloves.is_none()
+            && self.hero_extras.worn.gloves.is_none()
             && !self.resists_stoning(Creature::Hero)
         {
             let species = self.monster_species_name(monster);
@@ -602,7 +608,7 @@ impl Game {
             return;
         }
         let mut skill = i32::from(self.current_attribute(A_DEX)) + self.hero.experience_level;
-        if self.role.species == PM_ROGUE {
+        if self.hero_extras.role.species == PM_ROGUE {
             skill *= 2;
         }
         if self.bungles_disarming(sure, confused, skill) {
@@ -901,7 +907,7 @@ impl Game {
             self.print_message("This door was not trapped.");
             return true;
         }
-        let rogue = self.role.species == PM_ROGUE;
+        let rogue = self.hero_extras.role.species == PM_ROGUE;
         let skill = 15 + if rogue { level * 3 } else { level };
         self.exercise(A_DEX, true);
         if self.bungles_disarming(sure, confused, skill) {

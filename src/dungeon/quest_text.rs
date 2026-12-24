@@ -46,7 +46,7 @@ impl Game {
     /// C: questpgr.c:qt_pager()
     pub(crate) fn show_role_text(&mut self, message_id: &str) {
         let data_dir = self.program.data_dir.clone();
-        let role = self.role.file_code.expect("a role");
+        let role = self.hero_extras.role.file_code.expect("a role");
         let shown = self
             .show_quest_text_core(&data_dir, role, message_id)
             .expect("the quest's texts load");
@@ -60,7 +60,7 @@ impl Game {
     /// C: quest.c:nemesis_stinks()
     pub(crate) fn nemesis_stinks(&mut self) -> bool {
         let data_dir = self.program.data_dir.clone();
-        let role = self.role.file_code.expect("a role");
+        let role = self.hero_extras.role.file_code.expect("a role");
         let found = (|| {
             let mut engine = LuaEngine::new(self)?;
             engine.load_nethack_library(&data_dir)?;
@@ -233,16 +233,24 @@ impl Game {
         let female = self.flags.female;
         let original = self.hero.base_alignments[1];
         match c {
-            b'p' => self.player_name.clone(),
-            b'c' => match (female, self.role.name.female) {
+            b'p' => self.hero_extras.player_name.clone(),
+            b'c' => match (female, self.hero_extras.role.name.female) {
                 (true, Some(f)) => f.to_owned(),
-                _ => self.role.name.male.unwrap_or_default().to_owned(),
+                _ => self
+                    .hero_extras
+                    .role
+                    .name
+                    .male
+                    .unwrap_or_default()
+                    .to_owned(),
             },
             b'r' => self.rank_of(self.hero.experience_level, female).to_owned(),
             b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
-            b'G' => crate::hero::role::alignment_god_title(&self.role, original).to_owned(),
+            b'G' => {
+                crate::hero::role::alignment_god_title(&self.hero_extras.role, original).to_owned()
+            }
             b'a' => alignment_text(original).to_owned(),
             b'A' => alignment_text(self.hero.alignment.kind).to_owned(),
             b'd' => self.alignment_god_name(original).to_owned(),
@@ -253,18 +261,29 @@ impl Game {
             b'x' => if self.blind() { "sense" } else { "see" }.to_owned(),
             b'Z' => self.topology.dungeons[0].definition.name.clone(),
             b'%' => "%".to_owned(),
-            b'l' => self.quest_figure_name(self.role.leader_species),
-            b'n' => self.quest_figure_name(self.role.nemesis_species),
+            b'l' => self.quest_figure_name(self.hero_extras.role.leader_species),
+            b'n' => self.quest_figure_name(self.hero_extras.role.nemesis_species),
             b'g' => {
-                let guard = &self.catalog.monster_types[self.role.guard_species.index()];
+                let guard =
+                    &self.catalog.monster_types[self.hero_extras.role.guard_species.index()];
                 guard.names[2].unwrap_or_default().to_owned()
             }
-            b'i' => self.role.intermediate_goal.unwrap_or_default().to_owned(),
-            b'H' => self.role.home_base.unwrap_or_default().to_owned(),
+            b'i' => self
+                .hero_extras
+                .role
+                .intermediate_goal
+                .unwrap_or_default()
+                .to_owned(),
+            b'H' => self
+                .hero_extras
+                .role
+                .home_base
+                .unwrap_or_default()
+                .to_owned(),
             b'O' | b'o' => {
                 let name = crate::object::artifact::artifact_name(
                     &self.catalog.artifacts.list,
-                    i32::from(self.role.quest_artifact.0),
+                    i32::from(self.hero_extras.role.quest_artifact.0),
                 );
                 let name = self.the(name);
                 match name.split_once(" of ") {
@@ -289,7 +308,7 @@ impl Game {
     /// artifact called `name`, in the case that `which` asks for.
     /// C: questpgr.c:qtext_pronoun()
     fn quest_text_pronoun(&self, who: u8, name: &str, which: u8) -> String {
-        let status = &self.quest_status;
+        let status = &self.hero_extras.quest_status;
         let gender = match who {
             b'd' => status.god_gender,
             b'l' => status.leader_gender,

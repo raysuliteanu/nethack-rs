@@ -432,7 +432,7 @@ mod tests {
         let (options, rest) =
             parse(&["--no-monsters", "--options", "pettype:none", "x"]).expect("valid");
         assert!(options.no_monsters);
-        assert_eq!(options.game().preferred_pet, b'n');
+        assert_eq!(options.game().hero_extras.preferred_pet, b'n');
         assert_eq!(rest, ["x"]);
         assert!(parse(&["--options"]).is_err());
     }
@@ -453,7 +453,7 @@ mod tests {
         assert_eq!(game.flags.initial_alignment, ROLE_NONE);
 
         let game = OracleOptions::default().game();
-        assert_eq!(game.player_name, "Oracle");
+        assert_eq!(game.hero_extras.player_name, "Oracle");
         assert_eq!(game.flags.initial_race, race_from_name("human"));
         assert_eq!((game.flags.initial_gender, game.flags.female), (0, false));
         assert_eq!(game.flags.initial_alignment, alignment_from_name("lawful"));

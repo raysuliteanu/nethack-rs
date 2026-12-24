@@ -136,17 +136,17 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         directory(game, FileKind::Trouble, value)
     }),
     ("NAME", 4, false, |game, value| {
-        game.player_name = limited(value, PLAYER_NAME_SIZE);
+        game.hero_extras.player_name = limited(value, PLAYER_NAME_SIZE);
         true
     }),
     ("ROLE", 4, false, set_role),
     ("CHARACTER", 4, false, set_role),
     ("dogname", 3, false, |game, value| {
-        game.dog_name = limited(value, PET_NAME_SIZE);
+        game.hero_extras.dog_name = limited(value, PET_NAME_SIZE);
         true
     }),
     ("catname", 3, false, |game, value| {
-        game.cat_name = limited(value, PET_NAME_SIZE);
+        game.hero_extras.cat_name = limited(value, PET_NAME_SIZE);
         true
     }),
     ("WIZARDS", 7, true, |game, value| {

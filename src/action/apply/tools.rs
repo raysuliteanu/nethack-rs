@@ -568,7 +568,8 @@ impl Game {
             } else if class == GEM_CLASS
                 && (blessed
                     || (!cursed
-                        && (self.role.species == PM_ARCHEOLOGIST || self.race.species == PM_GNOME)))
+                        && (self.hero_extras.role.species == PM_ARCHEOLOGIST
+                            || self.hero_extras.race.species == PM_GNOME)))
             {
                 self.make_known(TOUCHSTONE);
                 self.make_known(object_type);
@@ -750,7 +751,7 @@ impl Game {
     pub(super) fn use_stethoscope(&mut self, object: ObjectId) -> i32 {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let interferes = engulfer.filter(|&m| self.monster_type_of(m).is_whirly());
-        let odds = if self.role.species == PM_HEALER {
+        let odds = if self.hero_extras.role.species == PM_HEALER {
             10
         } else {
             3
@@ -903,7 +904,7 @@ impl Game {
         let one = quantity == 1 && corpses.len() == 1;
         let here = self.hero_at(target_x, target_y);
         let monster_type = &self.catalog.monster_types[corpse_species as usize];
-        let healer = self.role.species == PM_HEALER;
+        let healer = self.hero_extras.role.species == PM_HEALER;
         if self.hallucination() {
             let who = if !is_corpse {
                 "You're both stoned"
@@ -1198,7 +1199,7 @@ impl Game {
             self.print_message("Sorry, I don't know how to use that.");
             return ECMD_OK;
         }
-        if Some(object) != self.worn.weapon {
+        if Some(object) != self.hero_extras.worn.weapon {
             if !self.wield_tool(object, "rub") {
                 return ECMD_OK;
             }
@@ -1618,13 +1619,13 @@ impl Game {
             self.you(&format!("have no free {hand}!"));
             return ECMD_OK;
         }
-        if Some(object) == self.worn.blindfold {
+        if Some(object) == self.hero_extras.worn.blindfold {
             self.you("cannot use it while you're wearing it!");
             return ECMD_OK;
         }
         let dry = |g: &mut Game| {
             if g.objects.get(object).special > 0 {
-                let feedback = Some(object) == g.worn.weapon;
+                let feedback = Some(object) == g.hero_extras.worn.weapon;
                 g.dry_a_towel(object, -1, feedback);
             }
             ECMD_TIME
@@ -1644,7 +1645,7 @@ impl Game {
                     return dry(self);
                 }
                 1 => {
-                    match self.worn.blindfold {
+                    match self.hero_extras.worn.blindfold {
                         None => {
                             let old = self.hero.creamed;
                             let n = self.rng.range(10, 3);
@@ -1683,7 +1684,7 @@ impl Game {
         }
         if self.glib() {
             self.make_glib(0);
-            let what = match self.worn.gloves {
+            let what = match self.hero_extras.worn.gloves {
                 None => hands,
                 Some(gloves) => self.armor_simple_name(gloves),
             };

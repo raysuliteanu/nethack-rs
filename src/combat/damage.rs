@@ -88,7 +88,8 @@ impl Game {
             t.flags2.bits() & artifact.target != 0
                 || (hero
                     && ((!self.hero_polymorphed()
-                        && u64::from(self.race.self_mask as u32) & artifact.target != 0)
+                        && u64::from(self.hero_extras.race.self_mask as u32) & artifact.target
+                            != 0)
                         || (artifact.target & M2_WERE.bits() != 0
                             && self.hero.lycanthropy >= LOW_PM)))
         } else if effects.contains(SPFX_DALIGN) {

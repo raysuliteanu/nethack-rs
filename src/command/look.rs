@@ -151,7 +151,10 @@ impl Game {
         let race = if self.hero_polymorphed() {
             String::new()
         } else {
-            format!("{} ", self.race.adjective.expect("a race adjective"))
+            format!(
+                "{} ",
+                self.hero_extras.race.adjective.expect("a race adjective")
+            )
         };
         let p = self.hero.properties[INVIS];
         let sense_self = self.senses_self();
@@ -211,7 +214,7 @@ impl Game {
             Some(_) => ", in a cloud of vapor",
             None => "",
         };
-        let chain = match self.worn.ball {
+        let chain = match self.hero_extras.worn.ball {
             Some(ball) => format!(", chained to {}", self.a_simple_object_name(ball)),
             None => String::new(),
         };
@@ -222,7 +225,7 @@ impl Game {
         };
         format!(
             "{invisible}{race}{name} called {}{steed}{hidden}{cloud}{chain}{trap}",
-            self.player_name
+            self.hero_extras.player_name
         )
     }
 
@@ -590,8 +593,8 @@ impl Game {
             && (mode == 0 || mode & TER_MON != 0);
         let next_to_hero = self.distance_to_hero(x, y) <= 2;
         let buf = if shows_self {
-            if self.role.species == PM_WIZARD
-                && self.race.species == PM_GNOME
+            if self.hero_extras.role.species == PM_WIZARD
+                && self.hero_extras.race.species == PM_GNOME
                 && !self.hero_polymorphed()
             {
                 species = Some(PM_WIZARD);
@@ -820,7 +823,8 @@ impl Game {
                 } else {
                     !self.flags.showrace
                 })
-                && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
+                && !(self.hero_extras.race.species == PM_HUMAN
+                    || self.hero_extras.race.species == PM_ELF)
                 && !self.hero_polymorphed()
             {
                 found += i32::from(append_text(&mut out_str, "you"));
@@ -1204,7 +1208,7 @@ impl Game {
                     "shallow sea"
                 } else if self.topology.is_named(hero_level, "juiblex") {
                     "swamp"
-                } else if self.role.species == PM_SAMURAI
+                } else if self.hero_extras.role.species == PM_SAMURAI
                     && self.topology.is_named(hero_level, "x-strt")
                 {
                     "pond"
@@ -1364,7 +1368,7 @@ impl Game {
                 }
                 let object = self
                     .objects
-                    .object_chain(self.inventory)
+                    .object_chain(self.hero_extras.inventory)
                     .into_iter()
                     .find(|&o| self.objects.get(o).inventory_letter as u8 == letter)?;
                 let name = self.singular(object, Game::object_name);

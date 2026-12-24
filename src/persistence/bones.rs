@@ -75,7 +75,7 @@ impl Game {
     /// The hero's leashes and pets are let go.
     /// C: apply.c:unleash_all()
     pub(crate) fn unleash_all(&mut self) {
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get_mut(object);
             if o.kind == LEASH {
                 o.corpse_species = 0; // No longer on a leash.
@@ -151,7 +151,7 @@ impl Game {
     ) {
         // Not all that silly (dual wielding).
         self.hero.two_weapon = false;
-        while let Some(object) = self.inventory {
+        while let Some(object) = self.hero_extras.inventory {
             self.extract_object(object);
             // When turning into green slime, all gear remains held; other
             // types "arise from the dead" and do aggressively "let go".
@@ -190,7 +190,7 @@ impl Game {
         let species = if self.hero_polymorphed() {
             self.hero.current_species
         } else {
-            self.race.species
+            self.hero_extras.race.species
         };
         if self.hero.rises_as != NON_PM.0
             || self.catalog.monster_vitals[self.hero.current_species.index()]
@@ -202,7 +202,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         let was_grave = self.terrain_at(x, y) == Terrain::Grave;
         let corpse = self.make_corpse_or_statue(CORPSE, Some(species), x, y, CORPSTAT_INIT);
-        let name = self.player_name.clone();
+        let name = self.hero_extras.player_name.clone();
         let corpse = self.name_object(corpse, &name, 0);
         self.make_grave_at(Coord { x, y }, Some(&format!("{name}, {story}")));
         if self.terrain_at(x, y) == Terrain::Grave && !was_grave {
@@ -308,7 +308,7 @@ impl Game {
     /// C: engrave.c:forget_engravings()
     fn lay_out_bones(&mut self, corpse: Option<ObjectId>) -> bool {
         self.unleash_all();
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.unpunish();
         }
         if self.hero.steed.is_some() {
@@ -340,9 +340,9 @@ impl Game {
         for fruit in &mut self.catalog.fruits {
             fruit.id = -fruit.id;
         }
-        self.mark_ghostly(self.inventory);
+        self.mark_ghostly(self.hero_extras.inventory);
         let Coord { x, y } = self.hero.position;
-        let name = self.player_name.clone();
+        let name = self.hero_extras.player_name.clone();
         let rises_as = self.hero.rises_as;
         let monster = if (LOW_PM.0..NUMMONS).contains(&rises_as) {
             // Give possessions to the monster.
@@ -412,8 +412,10 @@ impl Game {
     fn remember_hero(&mut self, monster: MonsterId) {
         let hero = &self.hero;
         let role = ROLES.iter();
-        let role = role.take_while(|r| r.name.male != self.role.name.male);
-        let race = RACES.iter().take_while(|r| r.noun != self.race.noun);
+        let role = role.take_while(|r| r.name.male != self.hero_extras.role.name.male);
+        let race = RACES
+            .iter()
+            .take_while(|r| r.noun != self.hero_extras.race.noun);
         let mut remnant = RemnantInfo {
             owner_id: 0,
             role: role.count() as u8,
@@ -421,7 +423,7 @@ impl Game {
             alignment: hero.alignment,
             death_level: hero.experience_level as u8,
             luck: hero.luck,
-            species: self.role.species,
+            species: self.hero_extras.role.species,
             female: self.flags.female,
             demigod: hero.events.demigod,
             // C keeps one bit of a number up to 3.
@@ -478,14 +480,14 @@ impl Game {
         const HOW_LENGTH: usize = 100;
         let code = |code: Option<&str>| code.unwrap_or_default().chars().take(3).collect();
         let codes: [String; 4] = [
-            code(self.role.file_code),
-            code(self.race.file_code),
+            code(self.hero_extras.role.file_code),
+            code(self.hero_extras.race.file_code),
             code(GENDERS[usize::from(self.flags.female)].file_code),
             code(ALIGNS[(1 - self.hero.alignment.kind) as usize].file_code),
         ];
         let dead = DeadHero {
             another_follows: !self.level.dead_heroes.is_empty(),
-            who: format!("{}-{}", self.player_name, codes.join("-")),
+            who: format!("{}-{}", self.hero_extras.player_name, codes.join("-")),
             how: self.story_of_death(how, killer, true, HOW_LENGTH),
             when: yyyymmddhhmmss(&LocalTime::from_epoch(self.clock.now)),
             position: self.hero.previous_position,
@@ -690,7 +692,7 @@ impl Game {
     /// Whether a hero of this player's name left bones on the level.
     /// C: bones.c:bones_include_name()
     pub(crate) fn died_here_before(&self) -> bool {
-        let start = format!("{}-", self.player_name);
+        let start = format!("{}-", self.hero_extras.player_name);
         let heroes = &self.level.dead_heroes;
         heroes.iter().any(|dead| dead.who.starts_with(&start))
     }

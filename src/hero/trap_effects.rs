@@ -284,7 +284,7 @@ impl Game {
         ));
         let mut harmless = false;
         let passes = self.creature_type(Creature::Hero).passes_rocks();
-        if let Some(helmet) = self.worn.helmet {
+        if let Some(helmet) = self.hero_extras.worn.helmet {
             if passes {
                 let what = an(&self.armor_simple_name(helmet));
                 self.print_message(&format!("Unfortunately, you are wearing {what}."));
@@ -378,6 +378,7 @@ impl Game {
             self.you("howl in anger!");
         }
         if let Some(boots) = self
+            .hero_extras
             .worn
             .boots
             .filter(|&boots| self.material(boots) == IRON)
@@ -412,40 +413,41 @@ impl Game {
             0 => {
                 let head = self.body_part(HEAD);
                 self.print_message(&format!("{GUSH_OF_WATER} you on the {head}!"));
-                self.water_hits(self.worn.helmet);
+                self.water_hits(self.hero_extras.worn.helmet);
             }
             1 | 2 => {
                 let side = if place == 1 { "left" } else { "right" };
                 let arm = self.body_part(ARM);
                 self.print_message(&format!("{GUSH_OF_WATER} your {side} {arm}!"));
                 if place == 1 {
-                    if self.water_hits(self.worn.shield) {
+                    if self.water_hits(self.hero_extras.worn.shield) {
                         self.update_inventory();
                         return self.hero_may_rust_away();
                     }
-                    let weapon = self.worn.weapon;
+                    let weapon = self.hero_extras.worn.weapon;
                     if self.hero.two_weapon {
-                        self.water_hits_weapon(self.worn.swap_weapon);
+                        self.water_hits_weapon(self.hero_extras.worn.swap_weapon);
                     } else if weapon.is_some_and(|w| self.bimanual(w)) {
                         self.water_hits_weapon(weapon);
                     }
                 } else {
-                    self.water_hits_weapon(self.worn.weapon);
+                    self.water_hits_weapon(self.hero_extras.worn.weapon);
                 }
-                self.water_hits(self.worn.gloves);
+                self.water_hits(self.hero_extras.worn.gloves);
             }
             _ => {
                 self.print_message(&format!("{GUSH_OF_WATER} you!"));
                 // Note: exclude primary and secondary weapons from splashing
                 // because cases 1 and 2 target them.
-                for object in self.objects.object_chain(self.inventory) {
-                    let held = self.worn.weapon == Some(object)
-                        || (self.hero.two_weapon && self.worn.swap_weapon == Some(object));
+                for object in self.objects.object_chain(self.hero_extras.inventory) {
+                    let held = self.hero_extras.worn.weapon == Some(object)
+                        || (self.hero.two_weapon
+                            && self.hero_extras.worn.swap_weapon == Some(object));
                     if self.objects.get(object).lit && !held {
                         self.splash_lit(object);
                     }
                 }
-                let w = &self.worn;
+                let w = &self.hero_extras.worn;
                 let outer = w.cloak.or(w.body_armor).or(w.shirt);
                 self.water_hits(outer);
             }
@@ -475,7 +477,11 @@ impl Game {
             format!("{} onto", self.hero_locomotion("step"))
         };
         self.you(&format!("{verb} a polymorph trap!"));
-        let iron_shoes = self.worn.boots.filter(|&b| self.material(b) == IRON);
+        let iron_shoes = self
+            .hero_extras
+            .worn
+            .boots
+            .filter(|&b| self.material(b) == IRON);
         if let Some(boots) = iron_shoes {
             self.delete_trap(trap);
             let name = self.your_object_name_capitalized(boots);
@@ -487,7 +493,7 @@ impl Game {
             };
             self.polymorph_object(boots, kind);
             self.update_inventory();
-            if let Some(boots) = self.worn.boots {
+            if let Some(boots) = self.hero_extras.worn.boots {
                 self.print_inventory_item("", boots, 0);
             }
         } else if self.has_property(ANTIMAGIC) || self.unchanging() {
@@ -584,7 +590,7 @@ impl Game {
         }
         // Wumpus reference.
         let t = &self.level.traps[trap];
-        if self.role.species == PM_RANGER
+        if self.hero_extras.role.species == PM_RANGER
             && !own
             && !t.once
             && self.topology.in_quest(self.hero.level)
@@ -598,6 +604,7 @@ impl Game {
         let mut spikes = spiked;
         if spiked {
             if let Some(boots) = self
+                .hero_extras
                 .worn
                 .boots
                 .filter(|&boots| self.material(boots) == IRON)
@@ -670,7 +677,12 @@ impl Game {
                 }),
             );
         }
-        if self.worn.ball.is_some_and(|ball| !self.carried(ball)) {
+        if self
+            .hero_extras
+            .worn
+            .ball
+            .is_some_and(|ball| !self.carried(ball))
+        {
             self.lift_ball_and_chain();
             self.ball_falls();
             self.place_ball_and_chain();
@@ -1069,10 +1081,10 @@ impl Game {
     fn anti_magic_field_affects_hero(&mut self, trap: usize) {
         // Iron shoes protect against antimagic traps only if positively
         // enchanted; the trap drains the enchantment rather than the wearer.
-        if let Some(boots) = self
-            .worn
-            .boots
-            .filter(|&boots| self.material(boots) == IRON && self.objects.get(boots).special > 0)
+        if let Some(boots) =
+            self.hero_extras.worn.boots.filter(|&boots| {
+                self.material(boots) == IRON && self.objects.get(boots).special > 0
+            })
         {
             self.see_trap(trap);
             let what = self.your_object_name(boots);
@@ -1098,7 +1110,7 @@ impl Game {
             // effect.
             let carries = self
                 .objects
-                .object_chain(self.inventory)
+                .object_chain(self.hero_extras.inventory)
                 .into_iter()
                 .any(|o| {
                     self.objects.get(o).artifact != 0
@@ -1397,10 +1409,10 @@ impl Game {
                 t.index != i32::from(PM_IRON_GOLEM.0)
                     && !self
                         .objects
-                        .object_chain(self.inventory)
+                        .object_chain(self.hero_extras.inventory)
                         .into_iter()
                         .any(|o| {
-                            let w = &self.worn;
+                            let w = &self.hero_extras.worn;
                             let idle = w.quiver == Some(o)
                                 || (w.swap_weapon == Some(o) && !self.hero.two_weapon);
                             self.is_rust_prone(o)
@@ -1450,7 +1462,12 @@ impl Game {
         if tame {
             return; // Jumps to greet you, not attack.
         }
-        if let Some(helmet) = self.worn.helmet.filter(|&h| self.hard_helmet(Some(h))) {
+        if let Some(helmet) = self
+            .hero_extras
+            .worn
+            .helmet
+            .filter(|&h| self.hard_helmet(Some(h)))
+        {
             let what = self.armor_simple_name(helmet);
             self.print_message(&format!("Its blow glances off your {what}."));
             return;
@@ -1685,7 +1702,7 @@ impl Game {
         self.burn_away_slime();
         if self.burn_armor(Creature::Hero) || self.rng.below(3) != 0 {
             self.destroy_items(AD_FIRE, first);
-            let head = self.inventory;
+            let head = self.hero_extras.inventory;
             self.ignite_items(head);
         }
         if box_.is_none() && self.burn_floor_objects(hero, sees, true) && !sees {

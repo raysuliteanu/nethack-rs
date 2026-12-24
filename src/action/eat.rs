@@ -66,7 +66,10 @@ impl Game {
             if conflict.intrinsic != 0 || conflict.extrinsic.intersects(!W_ARTI) {
                 self.hero.nutrition -= 1;
             }
-            let (left_ring, right_ring) = (self.worn.left_ring, self.worn.right_ring);
+            let (left_ring, right_ring) = (
+                self.hero_extras.worn.left_ring,
+                self.hero_extras.worn.right_ring,
+            );
             match accessory_roll {
                 0 => {
                     if self.slow_digestion()
@@ -97,6 +100,7 @@ impl Game {
                 }
                 8 => {
                     if self
+                        .hero_extras
                         .worn
                         .amulet
                         .is_some_and(|a| self.objects.get(a).kind != FAKE_AMULET_OF_YENDOR)
@@ -227,7 +231,7 @@ impl Game {
                     self.end_running(true);
                 }
                 WEAK => {
-                    let role = self.role.species;
+                    let role = self.hero_extras.role.species;
                     if self.hallucination() {
                         self.print_message(if !increase {
                             "You still have the munchies."
@@ -235,10 +239,12 @@ impl Game {
                             "The munchies are interfering with your motor capabilities."
                         });
                     } else if increase
-                        && (role == PM_WIZARD || self.race.species == PM_ELF || role == PM_VALKYRIE)
+                        && (role == PM_WIZARD
+                            || self.hero_extras.race.species == PM_ELF
+                            || role == PM_VALKYRIE)
                     {
                         let who = if role == PM_WIZARD || role == PM_VALKYRIE {
-                            self.role.name.male.unwrap_or_default()
+                            self.hero_extras.role.name.male.unwrap_or_default()
                         } else {
                             "Elf"
                         };
@@ -472,7 +478,7 @@ impl Game {
             if !strangler {
                 return;
             }
-        } else if self.role.species == PM_KNIGHT && self.hero.alignment.kind == 1 {
+        } else if self.hero_extras.role.species == PM_KNIGHT && self.hero.alignment.kind == 1 {
             self.adjust_alignment(-1);
             self.you_feel("like a glutton!");
         }
@@ -668,7 +674,7 @@ impl Game {
 
     /// C macro: eat.c:CANNIBAL_ALLOWED()
     fn cannibal_allowed(&self) -> bool {
-        self.role.species == PM_CAVE_DWELLER || self.race.species == PM_ORC
+        self.hero_extras.role.species == PM_CAVE_DWELLER || self.hero_extras.race.species == PM_ORC
     }
 
     /// If the hero has fainted, wakes them up.
@@ -893,7 +899,7 @@ impl Game {
         } else if cadaver
             && !is(|p| p.vegetarian())
             && conduct.unvegetarian == 0
-            && self.role.species == PM_MONK
+            && self.hero_extras.role.species == PM_MONK
         {
             "unhealthy.".to_owned()
         } else if cadaver && is(|p| p.acidic()) && !self.has_property(ACID_RES) {

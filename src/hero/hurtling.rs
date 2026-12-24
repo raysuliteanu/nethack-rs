@@ -108,7 +108,7 @@ impl Game {
                 self.you("smack into something!");
             } else if squeezing {
                 const WT_TOOMUCH_DIAGONAL: i32 = 600;
-                let too_much = self.inventory.is_some()
+                let too_much = self.hero_extras.inventory.is_some()
                     && self.inventory_weight() + self.weight_cap() > WT_TOOMUCH_DIAGONAL;
                 if too_much || self.catalog.monster_types[you.index()].is_big() {
                     why = Some("wedging into a narrow crevice");
@@ -138,7 +138,7 @@ impl Game {
         }
         // Caller has already determined that dragging the ball is allowed; if
         // ball is carried we might still need to drag the chain.
-        if self.worn.ball.is_some()
+        if self.hero_extras.worn.ball.is_some()
             && let Some(drag) = self.drag_ball(Coord { x, y }, true)
         {
             self.settle_ball_and_chain(drag);
@@ -233,7 +233,7 @@ impl Game {
             self.map_invisible(x, y);
         }
         self.make_monster_angry(monster, false);
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let bare = w.shirt.is_none() && w.body_armor.is_none() && w.cloak.is_none();
         let t = self.monster_type_of(monster);
         if t.touch_petrifies() && bare {
@@ -381,7 +381,7 @@ impl Game {
             let name = self.monster_name_or_someone_upper(monster);
             self.print_message(&format!("{name} bumps into you."));
             self.stop_occupation();
-            let w = self.worn;
+            let w = self.hero_extras.worn;
             // The monster may turn to stone by touching the hero's form.
             if self.hero_polymorphed()
                 && self.creature_type(Creature::Hero).touch_petrifies()
@@ -420,7 +420,12 @@ impl Game {
         // The chain is stretched vertically, so you shouldn't be able to move
         // very far diagonally. Rather than bother with all of that, assume
         // that there is no slack in the chain for diagonal movement.
-        if self.worn.ball.is_some_and(|ball| !self.carried(ball)) {
+        if self
+            .hero_extras
+            .worn
+            .ball
+            .is_some_and(|ball| !self.carried(ball))
+        {
             self.you_feel("a tug from the iron ball.");
             self.set_multi_turn(0);
             return;

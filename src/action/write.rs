@@ -262,13 +262,13 @@ impl Game {
         let know = self
             .spell_index(object_type)
             .filter(|_| book)
-            .map_or(0, |i| self.spellbook[i].retention);
+            .map_or(0, |i| self.hero_extras.spellbook[i].retention);
         let fresh = know > KEEN / 10;
         if !object_class.name_known
             && !(by_description && self.catalog.object_types.encountered[object_type.index()])
             && !fresh
         {
-            let easy = (self.role.species == PM_WIZARD && !book) || know > 0;
+            let easy = (self.hero_extras.role.species == PM_WIZARD && !book) || know > 0;
             let luck = self.luck();
             if self.rng.luck_adjusted(if easy { 5 } else { 15 }, luck) != 0 {
                 let how = if by_description {
@@ -291,7 +291,7 @@ impl Game {
                         self.wipeout_text(&mut text, count, 0);
                         String::from_utf8_lossy(&text).into_owned()
                     } else {
-                        format!("{} was here!", self.player_name)
+                        format!("{} was here!", self.hero_extras.player_name)
                     };
                     self.you(&format!("write \"{text}\" and the scroll disappears."));
                     self.use_up(paper);

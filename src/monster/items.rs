@@ -553,7 +553,7 @@ impl Game {
         // Monsters aren't given wands of undead turning but if they happen to
         // have picked one up, use it against corpse wielder; when applicable,
         // use it now even if 'mtmp' isn't wounded.
-        let hero_wields_cockatrice = self.worn.weapon.is_some_and(|w| {
+        let hero_wields_cockatrice = self.hero_extras.worn.weapon.is_some_and(|w| {
             let o = self.objects.get(w);
             o.kind == CORPSE
                 && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
@@ -1440,7 +1440,7 @@ impl Game {
         if self.hero.swallowed || self.monster_in_hero_sanctuary(monster) {
             return None;
         }
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         let undressed = [
             w.weapon,
             w.shirt,
@@ -1720,7 +1720,10 @@ impl Game {
     /// Whether a whip could take a weapon out of the hero's hands.
     /// C: muse.c:find_misc()
     fn hero_could_lose_weapon(&mut self) -> bool {
-        let (weapon, other) = (self.worn.weapon, self.worn.swap_weapon);
+        let (weapon, other) = (
+            self.hero_extras.worn.weapon,
+            self.hero_extras.worn.swap_weapon,
+        );
         weapon.is_some_and(|w| self.can_let_go(w, ""))
             || (self.hero.two_weapon && other.is_some_and(|w| self.can_let_go(w, "")))
     }
@@ -1790,7 +1793,7 @@ impl Game {
                 && !m.peaceful
                 // The random test prevents whip-wielding monster from
                 // attempting disarm every turn.
-                && self.worn.weapon.is_some()
+                && self.hero_extras.worn.weapon.is_some()
                 && self.rng.below(5) == 0
                 && m.weapon == Some(id)
                 // Hero's location must be known and adjacent.
@@ -1935,17 +1938,18 @@ impl Game {
     fn monster_disarms_hero(&mut self, monster: MonsterId, seen: bool) {
         let whip = if seen { "The bullwhip" } else { "A whip" };
         let mut where_to = self.rng.below(4);
-        let mut target = self.worn.weapon;
+        let mut target = self.hero_extras.worn.weapon;
         let held_fast = target.is_none_or(|w| !self.can_let_go(w, ""));
         if held_fast
             || (self.hero.two_weapon
                 && self
+                    .hero_extras
                     .worn
                     .swap_weapon
                     .is_some_and(|w| self.can_let_go(w, ""))
                 && self.rng.below(2) != 0)
         {
-            target = self.worn.swap_weapon;
+            target = self.hero_extras.worn.swap_weapon;
         }
         let Some(target) = target else { return }; // Shouldn't happen.
         let name = self.object_name(target);
@@ -2921,7 +2925,7 @@ impl Game {
         for object in self.objects.object_chain(inventory) {
             let quest_artifact = {
                 let a = self.objects.get(object).artifact;
-                a != 0 && ArtifactNumber(i16::from(a)) == self.role.quest_artifact
+                a != 0 && ArtifactNumber(i16::from(a)) == self.hero_extras.role.quest_artifact
             };
             if self.object_resists(object, 0, 0) || quest_artifact {
                 if self.monsters.get(monster).position.x != 0 {

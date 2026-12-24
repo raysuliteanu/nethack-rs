@@ -233,22 +233,22 @@ impl Game {
     /// C: nhlua.c:nhl_gamestate()
     fn store_game(&mut self) {
         let mut inventory = Vec::new();
-        while let Some(object) = self.inventory {
+        while let Some(object) = self.hero_extras.inventory {
             let worn = self.objects.get(object).worn_mask;
             self.set_not_worn(Some(object));
             self.remove_from_inventory(object);
             inventory.push((object, worn));
         }
-        self.last_inventory_letter = 51; // The next is 'a'.
+        self.hero_extras.last_inventory_letter = 51; // The next is 'a'.
         self.core_script.stored_game = Some(Box::new(StoredGame {
             moves: self.clock.moves,
             inventory,
             hero: self.hero,
             discoveries: self.catalog.object_types.discoveries.clone(),
             monster_vitals: self.catalog.monster_vitals.clone(),
-            spellbook: self.spellbook.clone(),
+            spellbook: self.hero_extras.spellbook.clone(),
         }));
-        self.spellbook.fill(KnownSpell::default());
+        self.hero_extras.spellbook.fill(KnownSpell::default());
     }
 
     /// Gives the hero back what [`Game::store_game`] put away.
@@ -257,8 +257,8 @@ impl Game {
     fn restore_stored_game(&mut self, stored: StoredGame) {
         self.clock.moves = stored.moves;
         self.print_message(&format!("Resetting time to move #{}.", self.clock.moves));
-        self.last_inventory_letter = 51;
-        while let Some(object) = self.inventory {
+        self.hero_extras.last_inventory_letter = 51;
+        while let Some(object) = self.hero_extras.inventory {
             self.use_up_all(object);
         }
         for (object, worn) in stored.inventory.into_iter().rev() {
@@ -278,7 +278,7 @@ impl Game {
         self.catalog.monster_vitals = stored.monster_vitals;
         self.catalog.object_types.called_names.fill(None);
         self.init_hero_hunger();
-        self.spellbook = stored.spellbook;
+        self.hero_extras.spellbook = stored.spellbook;
     }
 
     /// Whether the core Lua state allows the command named `command`.

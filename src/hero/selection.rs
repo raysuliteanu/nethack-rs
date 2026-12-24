@@ -147,7 +147,7 @@ impl Game {
         let mut choices = choices;
         choices[aspect] = at;
         let [role, race, gender, alignment] = choices;
-        let filter = &self.role_filter;
+        let filter = &self.hero_extras.role_filter;
         ok_role(filter, role, race, gender, alignment)
             && ok_race(filter, role, race, gender, alignment)
             && (matches!(aspect, ASPECT_RACE | ASPECT_ALIGNMENT)
@@ -204,7 +204,7 @@ impl Game {
         const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
         let choices = self.hero_choices();
         let chosen = choices[aspect];
-        let filter = self.role_filter;
+        let filter = self.hero_extras.role_filter;
         let role = usize::try_from(choices[ASPECT_ROLE]).ok();
         let race = usize::try_from(choices[ASPECT_RACE]).ok();
         let mut forced = None;
@@ -303,12 +303,12 @@ impl Game {
         };
         let gender = word(ASPECT_GENDER, "<gender>");
         let alignment_text = word(ASPECT_ALIGNMENT, "<alignment>");
-        let text = if self.player_name.is_empty() || choices.iter().any(|&at| at < 0) {
+        let text = if self.hero_extras.player_name.is_empty() || choices.iter().any(|&at| at < 0) {
             let race = word(ASPECT_RACE, "<race>");
             format!("{role_text:.20} {race:.20} {gender:.20} {alignment_text:.20}")
         } else {
             let race = RACES[race as usize].adjective.unwrap_or_default();
-            let name = &self.player_name;
+            let name = &self.hero_extras.player_name;
             format!("{name:.20} the {alignment_text:.20} {gender:.20} {race:.20} {role_text:.20}")
         };
         let _ = alignment;
@@ -345,7 +345,7 @@ impl Game {
         }
         let others = ASPECTS.into_iter().filter(|&other| other != aspect);
         lines.extend(others.map(|other| self.other_aspect_line(other)));
-        let set = if self.role_filter.is_set() {
+        let set = if self.hero_extras.role_filter.is_set() {
             "Reset"
         } else {
             "Set"
@@ -388,7 +388,7 @@ impl Game {
                 lines.push(line);
             }
         }
-        let unpick = if self.role_filter.is_set() {
+        let unpick = if self.hero_extras.role_filter.is_set() {
             " and/or unpick any that no longer apply"
         } else {
             ""
@@ -397,10 +397,10 @@ impl Game {
         let Some(picks) = self.pick_lines(&lines, &prompt, PICK_ANY) else {
             return false;
         };
-        self.role_filter.clear(usize::MAX);
+        self.hero_extras.role_filter.clear(usize::MAX);
         for pick in &picks {
             if let Choice::Value(at) = *pick {
-                self.role_filter.exclude(names[at as usize]);
+                self.hero_extras.role_filter.exclude(names[at as usize]);
             }
         }
         for aspect in ASPECTS {
@@ -414,7 +414,7 @@ impl Game {
     fn random_hero_aspect(&mut self, aspect: usize, complains: bool) -> i32 {
         const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
         let [role, race, gender, alignment] = self.hero_choices();
-        let (filter, how) = (self.role_filter, Pick::Random);
+        let (filter, how) = (self.hero_extras.role_filter, Pick::Random);
         let rng = &mut self.rng;
         let pick = match aspect {
             ASPECT_ROLE => pick_role(&filter, race, gender, alignment, how, rng),
@@ -454,7 +454,7 @@ impl Game {
     /// if there are none, those that go with what is chosen before it.
     fn hero_aspect_choices(&self, aspect: usize) -> Vec<i32> {
         let [role, race, gender, alignment] = self.hero_choices();
-        let filter = &self.role_filter;
+        let filter = &self.hero_extras.role_filter;
         let all = || 0..count_of(aspect);
         let ok: Vec<i32> = all()
             .filter(|&at| match aspect {
@@ -623,7 +623,7 @@ impl Game {
                     self.options.instance_flags.rename_in_progress = true;
                     // Only the name counts, not what comes after it.
                     let choices = self.hero_choices();
-                    self.player_name.clear();
+                    self.hero_extras.player_name.clear();
                     self.player_name_suffix();
                     for (aspect, value) in ASPECTS.into_iter().zip(choices) {
                         self.set_hero_choice(aspect, value);
@@ -643,7 +643,7 @@ impl Game {
     /// C: role.c:role_gendercount()
     fn hero_prompt(&self) -> String {
         let [role, race, gender, alignment] = self.hero_choices();
-        let filter = &self.role_filter;
+        let filter = &self.hero_extras.role_filter;
         let is_role = valid_role(role);
         let is_race = race >= 0;
         let mut words: Vec<String> = Vec::new();
@@ -741,7 +741,7 @@ impl Game {
     /// a new game, or -1 to quit.
     /// C: restore.c:restore_menu()
     fn choose_saved_game(&mut self, banner: WindowId) -> i32 {
-        self.player_name.clear();
+        self.hero_extras.player_name.clear();
         let saved = self.saved_games();
         if saved.is_empty() {
             return 0;
@@ -803,7 +803,9 @@ impl Game {
         self.clear_window(banner);
         match pick {
             Some(Choice::Value(at)) => {
-                self.player_name.clone_from(&saved[at as usize].0);
+                self.hero_extras
+                    .player_name
+                    .clone_from(&saved[at as usize].0);
                 1
             }
             Some(Choice::Random) => {
@@ -835,7 +837,7 @@ impl Game {
         let Some(name) = name else {
             self.quit_before_game("Giving up after 10 tries.\n");
         };
-        self.player_name = name;
+        self.hero_extras.player_name = name;
         // Another name can be chosen together with the role.
         self.options.instance_flags.rename_allowed = true;
     }

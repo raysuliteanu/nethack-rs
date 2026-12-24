@@ -217,11 +217,11 @@ impl Game {
             death_date: date(self.clock.now),
             birth_date: date(self.clock.birthday),
             user: user_id() as i32,
-            role: code(self.role.file_code),
-            race: code(self.race.file_code),
+            role: code(self.hero_extras.role.file_code),
+            race: code(self.hero_extras.race.file_code),
             gender: code(gender.file_code),
             alignment: code(alignment.file_code),
-            name: cut(&self.player_name, NAME_LENGTH),
+            name: cut(&self.hero_extras.player_name, NAME_LENGTH),
             death: self.story_of_death(how, killer, true, DEATH_LENGTH),
         };
         if let Some(lock) = self.lock_file("logfile", 10) {
@@ -407,10 +407,10 @@ impl Game {
         }
         let mut wanted = arguments.to_vec();
         if wanted.is_empty() && !self.options.system.player_is_user {
-            wanted.push(if self.player_name.is_empty() {
+            wanted.push(if self.hero_extras.player_name.is_empty() {
                 "all".to_owned()
             } else {
-                self.player_name.clone()
+                self.hero_extras.player_name.clone()
             });
         }
         self.window.raw_print("");
@@ -683,7 +683,7 @@ impl Game {
             ("race", score.race.clone()),
             ("gender", score.gender.clone()),
             ("align", score.alignment.clone()),
-            ("name", self.player_name.clone()),
+            ("name", self.hero_extras.player_name.clone()),
             (
                 "death",
                 self.story_of_death(how, killer, false, DEATH_LENGTH),
@@ -969,9 +969,9 @@ impl Game {
         let line = format!(
             "lltype={kind}\tname={}\trole={}\trace={}\tgender={}\talign={}\tturns={}\t\
              starttime={}\tcurtime={}\tmessage={text}\n",
-            self.player_name,
-            self.role.file_code.unwrap_or_default(),
-            self.race.file_code.unwrap_or_default(),
+            self.hero_extras.player_name,
+            self.hero_extras.role.file_code.unwrap_or_default(),
+            self.hero_extras.race.file_code.unwrap_or_default(),
             gender.file_code.unwrap_or_default(),
             alignment.file_code.unwrap_or_default(),
             self.clock.moves,

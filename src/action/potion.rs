@@ -89,6 +89,7 @@ impl Game {
             if permanent || !g.creature_type(Creature::Hero).has_eyes() {
                 g.strange_feeling(None, None);
             } else if g
+                .hero_extras
                 .worn
                 .blindfold
                 .is_some_and(|b| g.objects.get(b).kind != LENSES)
@@ -123,7 +124,7 @@ impl Game {
                 });
             }
             // Before the hero goes blind, note what is under the ball & chain.
-            if self.worn.ball.is_some() {
+            if self.hero_extras.worn.ball.is_some() {
                 self.remember_under_ball_and_chain(false);
             }
         } else if old == 0 && turns != 0 && talk {
@@ -145,7 +146,7 @@ impl Game {
             let p = g.hero.properties[p];
             p.intrinsic != 0 || !p.extrinsic.is_empty()
         };
-        let warning_blade = self.worn.weapon.is_some()
+        let warning_blade = self.hero_extras.worn.weapon.is_some()
             && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP);
         if self.blind_telepathy() || has(self, INFRAVISION) || warning_blade {
             self.see_monsters();
@@ -242,7 +243,7 @@ impl Game {
             self.display.state.update_status = true;
         }
         self.set_intrinsic_timeout(GLIB, turns);
-        if self.worn.gloves.is_some() {
+        if self.hero_extras.worn.gloves.is_some() {
             self.update_inventory();
         }
     }

@@ -650,7 +650,7 @@ impl Game {
             if approach == 0 {
                 let carries_treat = |g: &mut Game| {
                     g.objects
-                        .object_chain(g.inventory)
+                        .object_chain(g.hero_extras.inventory)
                         .into_iter()
                         .any(|o| g.pet_food_quality(monster, o) == DOGFOOD)
                 };

@@ -397,7 +397,7 @@ impl Game {
         // list gives.
         if self.topology.dungeons.is_empty() {
             let data_dir = self.program.data_dir.clone();
-            let file_code = self.role.file_code.unwrap_or_default();
+            let file_code = self.hero_extras.role.file_code.unwrap_or_default();
             let _ = self.init_dungeons(&data_dir, false, file_code);
         }
         let program = self.program.name.clone();
@@ -614,8 +614,8 @@ impl Game {
                         Some(name) => {
                             let end =
                                 name.floor_char_boundary(crate::options::PLAYER_NAME_SIZE - 1);
-                            self.player_name = name[..end].to_owned();
-                            self.user_name_length = 0;
+                            self.hero_extras.player_name = name[..end].to_owned();
+                            self.hero_extras.user_name_length = 0;
                         }
                         None => self.config_error("Character name expected after -u"),
                     }
@@ -708,21 +708,21 @@ impl Game {
         let mut has_chosen = false;
         loop {
             // A hero renamed while being chosen may have a saved game.
-            if !self.player_name.is_empty() {
+            if !self.hero_extras.player_name.is_empty() {
                 self.start_level_files();
             }
-            if !self.player_name.is_empty() && self.restore_saved_game() {
+            if !self.hero_extras.player_name.is_empty() && self.restore_saved_game() {
                 self.announce_play_mode();
                 self.move_loop_preamble(true);
                 break;
             }
-            let needs_lock = self.player_name.is_empty();
+            let needs_lock = self.hero_extras.player_name.is_empty();
             let renamed = self.options.instance_flags.rename_in_progress;
             if !renamed || self.options.instance_flags.defer_player_name || needs_lock {
                 if !std::mem::replace(&mut has_chosen, true) && !self.choose_hero() {
                     self.quit_before_game("");
                 }
-                if needs_lock && !self.player_name.is_empty() {
+                if needs_lock && !self.hero_extras.player_name.is_empty() {
                     continue;
                 }
                 if self.options.instance_flags.rename_in_progress {
@@ -867,7 +867,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.finish_options();
     game.start_linux_console();
     if game.name_hero_after_user() {
-        game.user_name_length = game.player_name.len();
+        game.hero_extras.user_name_length = game.hero_extras.player_name.len();
     }
     game.command_line_options(&arguments);
     game.init_windows();
@@ -875,7 +875,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         game.get_mail_status();
     }
     game.set_play_mode();
-    let length = game.user_name_length;
+    let length = game.hero_extras.user_name_length;
     game.player_name_suffix_after(length);
     if game.options.wizard_mode {
         // Files are named after the hero, not by letter.

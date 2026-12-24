@@ -228,7 +228,7 @@ impl Game {
     /// C: trap.c:burnarmor()
     pub(crate) fn burn_armor(&mut self, victim: Creature) -> bool {
         let carried = match victim {
-            Creature::Hero => self.inventory,
+            Creature::Hero => self.hero_extras.inventory,
             Creature::Monster(monster) => self.monsters.get(monster).inventory,
         };
         // It may dry a wet towel.
@@ -320,7 +320,7 @@ impl Game {
         }
         let carried = |g: &Game| {
             let head = match carrier {
-                Creature::Hero => g.inventory,
+                Creature::Hero => g.hero_extras.inventory,
                 Creature::Monster(m) => g.monsters.get(m).inventory,
             };
             g.objects.object_chain(head)
@@ -445,7 +445,7 @@ impl Game {
             }
             (_, RING_CLASS) => {
                 let shielded = worn.intersects(W_RING)
-                    && self.worn.gloves.is_some_and(|g| {
+                    && self.hero_extras.worn.gloves.is_some_and(|g| {
                         let object_type = self.objects.get(g).kind;
                         let material =
                             self.catalog.object_types.types[object_type.index()].material;

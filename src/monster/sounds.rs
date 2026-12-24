@@ -153,7 +153,7 @@ impl Game {
         let t = self.catalog.monster_types[m.species.index()];
         let mut sound = t.sound;
         // Other roles' guardians and cross-aligned priests don't gasp.
-        if (sound == MS_GUARDIAN && m.species != self.role.guard_species)
+        if (sound == MS_GUARDIAN && m.species != self.hero_extras.role.guard_species)
             || (sound == MS_PRIEST && !self.is_coaligned(monster))
         {
             sound = MS_SILENT;

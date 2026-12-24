@@ -277,7 +277,7 @@ impl Game {
         if report.in_menu {
             self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         }
-        let name = capitalized(self.player_name.clone());
+        let name = capitalized(self.hero_extras.player_name.clone());
         let role = self.role_name();
         self.report_line(&report, &format!("{name} the {role}'s attributes:"));
         if basic {
@@ -508,7 +508,7 @@ impl Game {
         };
         let text = format!(
             "Status of {} ({pious}{alignment}):  Level {level}  HP {now}({most})  AC {}{info}.",
-            self.player_name, self.hero.armor_class
+            self.hero_extras.player_name, self.hero.armor_class
         );
         self.print_message(&text);
     }
@@ -543,7 +543,7 @@ impl Game {
 
     /// What the hero's role is called.
     fn role_name(&self) -> &'static str {
-        let name = &self.role.name;
+        let name = &self.hero_extras.role.name;
         name.female
             .filter(|_| self.hero_own_form_is_female())
             .or(name.male)
@@ -566,8 +566,9 @@ impl Game {
         // Report role; omit gender if it's redundant (eg, "female priestess").
         const ROLE_GENDERS: u16 = 0xf000;
         const ROLE_EITHER: u16 = 0x3000;
-        let sex = if self.role.name.female.is_none()
-            && (self.role.allow as u16 & ROLE_GENDERS == ROLE_EITHER || female != started_female)
+        let sex = if self.hero_extras.role.name.female.is_none()
+            && (self.hero_extras.role.allow as u16 & ROLE_GENDERS == ROLE_EITHER
+                || female != started_female)
         {
             format!("{} ", gender(female))
         } else {
@@ -576,7 +577,7 @@ impl Game {
         let level = self.hero.experience_level;
         let rank = self.rank_of(level, female);
         let role = self.role_name();
-        let race = &self.race;
+        let race = &self.hero_extras.race;
         // If rank title matches role name, omit the latter ("a Wizard").
         let text = if rank.eq_ignore_ascii_case(role) {
             let noun = race.noun.unwrap_or_default();
@@ -885,7 +886,7 @@ impl Game {
         };
         // Being polymorphed or wearing certain cursed items prevents hero from
         // reliably tracking changes to characteristics.
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let polymorphed = self.hero_polymorphed();
         let mut hidden = polymorphed
             || (!self.hero.properties[FIXED_ABIL].extrinsic.is_empty()
@@ -909,7 +910,7 @@ impl Game {
             // Show abase, amax, and/or attrmax if acurr doesn't match abase.
             let base = i32::from(self.hero.attributes.values[index]);
             let peak = i32::from(self.hero.attribute_max.values[index]);
-            let limit = i32::from(self.race.attribute_max[index]);
+            let limit = i32::from(self.hero_extras.race.attribute_max[index]);
             // Criterium for whether the limit is interesting varies.
             let usual = if index == A_STR { 118 } else { 18 };
             let mut parts = Vec::new();
@@ -1083,6 +1084,7 @@ impl Game {
             };
             let only_timed = blinded & !crate::hero::attributes::TIMEOUT == 0
                 && self
+                    .hero_extras
                     .worn
                     .blindfold
                     .is_none_or(|blindfold| self.objects.get(blindfold).kind == LENSES);
@@ -1103,7 +1105,7 @@ impl Game {
             self.you_were_by(report, "deaf", DEAF);
         }
         // External troubles, more or less.
-        if let Some(ball) = self.worn.ball {
+        if let Some(ball) = self.hero_extras.worn.ball {
             let ball = self.a_simple_object_name(ball);
             self.you_were(report, &format!("chained to {ball}"));
         }
@@ -1257,15 +1259,15 @@ impl Game {
         // is too blatant to be restricted to magical enlightenment.
         if self.options.instance_flags.tux_penalty
             && !self.hero_polymorphed()
-            && let Some(suit) = self.worn.body_armor
+            && let Some(suit) = self.hero_extras.worn.body_armor
         {
             let exact = over || self.options.wizard_mode;
-            let penalty = combat_bonus("to hit", -self.role.spell_armor, exact);
+            let penalty = combat_bonus("to hit", -self.hero_extras.role.spell_armor, exact);
             let suit = self.armor_simple_name(suit);
             self.you_had(report, &format!("{penalty} due to your {suit}"));
         }
         // Report 'nudity'.
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let pieces = [
             w.body_armor,
             w.shirt,
@@ -1373,7 +1375,7 @@ impl Game {
         // or non-worn items.
         let mask = W_ARMOR | W_AMUL | W_RING | W_TOOL;
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .map(|o| self.objects.get(o))
             .any(|o| {
@@ -1390,7 +1392,7 @@ impl Game {
     fn report_weapons(&mut self, report: &Report) {
         let over = report.when.is_over();
         // Report being weaponless; distinguish whether gloves are worn.
-        let text = match self.worn.weapon {
+        let text = match self.hero_extras.worn.weapon {
             None => self.empty_handed().to_owned(),
             // Two-weaponing implies hands and a weapon or wep-tool (not other
             // odd stuff) in each hand.
@@ -1422,8 +1424,12 @@ impl Game {
 
         // Skill with current weapon. Might help players who've never noticed
         // #enhance or decided that it was pointless.
-        let skill = self.weapon_type(self.worn.weapon);
-        let ammunition = self.worn.weapon.is_some_and(|w| self.is_ammo(w));
+        let skill = self.weapon_type(self.hero_extras.worn.weapon);
+        let ammunition = self
+            .hero_extras
+            .worn
+            .weapon
+            .is_some_and(|w| self.is_ammo(w));
         if skill == P_NONE || ammunition {
             return;
         }
@@ -1460,7 +1466,7 @@ impl Game {
     /// hero is as `text` tells.
     /// C: insight.c:weapon_insight()
     fn report_two_weapon_skill(&mut self, report: &Report, first: SkillKind, text: &str) {
-        let second = self.weapon_type(self.worn.swap_weapon);
+        let second = self.weapon_type(self.hero_extras.worn.swap_weapon);
         let level_name = |g: &Self, skill: SkillKind| g.skill_level_name(skill).to_lowercase();
         let both = self.skill_level(P_TWO_WEAPON_COMBAT);
         let (both, both_name) = if both == P_ISRESTRICTED {
@@ -1796,7 +1802,7 @@ impl Game {
 
         // Appearance and behavior.
         let ring_bonus = |g: &Game, kind: ObjectTypeId| -> i32 {
-            [g.worn.left_ring, g.worn.right_ring]
+            [g.hero_extras.worn.left_ring, g.hero_extras.worn.right_ring]
                 .into_iter()
                 .flatten()
                 .map(|r| g.objects.get(r))
@@ -1950,7 +1956,7 @@ impl Game {
         if to_hit != 0 {
             let mut text = combat_bonus("to hit", to_hit, exact);
             if self.options.instance_flags.tux_penalty && !self.hero_polymorphed() {
-                let penalty = self.role.spell_armor;
+                let penalty = self.hero_extras.role.spell_armor;
                 let how = if to_hit < 0 {
                     "increasing"
                 } else if to_hit < 4 * penalty / 5 {
@@ -1972,6 +1978,7 @@ impl Game {
         if self.hero.spell_protection != 0 || has(self, PROTECTION) {
             let mut protection = ring_bonus(self, RIN_PROTECTION);
             if self
+                .hero_extras
                 .worn
                 .amulet
                 .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_GUARDING)
@@ -2010,10 +2017,12 @@ impl Game {
             // Skip if no spells are known yet. Greatly simplified edition of
             // percent_success(spell.c); just metallic armor and robe.
             let metal = self
+                .hero_extras
                 .worn
                 .body_armor
                 .is_some_and(|suit| self.is_metallic(suit));
             let robe = self
+                .hero_extras
                 .worn
                 .cloak
                 .is_some_and(|c| self.objects.get(c).kind == ROBE);
@@ -2249,7 +2258,7 @@ impl Game {
         // Note: we don't report "you are without possessions" unless the game
         // started with the pauper option set.
         if options.pauper {
-            let now = if self.inventory.is_some() {
+            let now = if self.hero_extras.inventory.is_some() {
                 "started"
             } else {
                 "are"

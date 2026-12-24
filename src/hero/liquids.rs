@@ -287,7 +287,7 @@ impl Game {
                 });
             }
         }
-        self.water_damage_chain(self.inventory, false);
+        self.water_damage_chain(self.hero_extras.inventory, false);
         if self.hero.current_species == PM_GREMLIN && self.rng.below(3) != 0 {
             self.split_monster(Creature::Hero, None);
         } else if self.hero.current_species == PM_IRON_GOLEM {
@@ -370,7 +370,7 @@ impl Game {
                 }
             }
         }
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain();
             self.place_ball_and_chain();
         }
@@ -448,7 +448,7 @@ impl Game {
         let mut count = self.inventory_count(true) as i32;
         let mut lost = false;
         loop {
-            let most = if self.worn.ball.is_some() {
+            let most = if self.hero_extras.worn.ball.is_some() {
                 UNENCUMBERED
             } else {
                 SLT_ENCUMBER
@@ -460,7 +460,7 @@ impl Game {
             let mut chosen = None;
             if count > 0 {
                 let mut i = self.rng.below(count);
-                for object in self.objects.object_chain(self.inventory) {
+                for object in self.objects.object_chain(self.hero_extras.inventory) {
                     if self.can_shed(object) {
                         chosen = Some(object);
                     }
@@ -488,7 +488,7 @@ impl Game {
     fn can_shed(&mut self, object: ObjectId) -> bool {
         // Undroppable things: amulets, rings and eyewear take too long, as do
         // body armor, cloaks, gloves, boots and shirts.
-        let w = self.worn;
+        let w = self.hero_extras.worn;
         let slow = [
             w.amulet,
             w.left_ring,
@@ -533,7 +533,7 @@ impl Game {
             self.mark_things_lava_burns()
         };
         let (mut burnt, mut told) = (0, 0);
-        if let Some(boots) = self.worn.boots.filter(|&b| {
+        if let Some(boots) = self.hero_extras.worn.boots.filter(|&b| {
             let o = self.objects.get(b);
             o.in_use || (self.is_organic(b) && !o.erosion_proof)
         }) {
@@ -585,7 +585,7 @@ impl Game {
     /// C: trap.c:lava_effects(), from `burn_stuff`
     fn lava_burns_things(&mut self, damage: i32) {
         self.destroy_carried_items(Creature::Hero, AD_FIRE, damage);
-        self.ignite_items(self.inventory);
+        self.ignite_items(self.hero_extras.inventory);
     }
 
     /// Marks what the hero carries that lava destroys with `in_use`; gives the
@@ -593,7 +593,7 @@ impl Game {
     /// C: trap.c:lava_effects()
     fn mark_things_lava_burns(&mut self) -> u32 {
         let mut protected = 0;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             let id = o.id;
             if o.in_use {
@@ -631,7 +631,7 @@ impl Game {
             self.has_property(LIFESAVED) || self.flags.explore || self.options.wizard_mode;
         let (mut burnt, mut told) = (burnt, told);
         self.options.instance_flags.in_lava_effects += 1; // (See above.)
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if !self.objects.contains(object) {
                 continue;
             }

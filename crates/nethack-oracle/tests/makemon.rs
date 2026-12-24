@@ -162,7 +162,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         }
         let q = &(*(&raw const g::svq)).quest_status;
         assert_eq!(
-            q.leader_m_id, game.quest_status.leader_id,
+            q.leader_m_id, game.hero_extras.quest_status.leader_id,
             "{context}: leader"
         );
     }

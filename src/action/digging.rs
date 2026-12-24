@@ -253,7 +253,7 @@ impl Game {
     /// C: dig.c:use_pick_axe()
     /// C: cmd.c:cmd_from_dir()
     pub(super) fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
-        if self.worn.weapon != Some(tool) {
+        if self.hero_extras.worn.weapon != Some(tool) {
             return self.wield_to_apply(tool, "swing");
         }
         let verb = if self.is_pick(tool) { "dig" } else { "chop" };
@@ -573,7 +573,7 @@ impl Game {
     /// C: dig.c:digcheck_fail_message()
     fn report_dig_check(&mut self, result: DigCheck, at: Coord) {
         let Coord { x, y } = at;
-        let axe = self.worn.weapon.is_some_and(|w| self.is_axe(w));
+        let axe = self.hero_extras.worn.weapon.is_some_and(|w| self.is_axe(w));
         let verb = if axe { "chop" } else { "dig in" };
         match result {
             DigCheck::AirLevel => self.you(&format!("cannot {verb} thin air.")),
@@ -631,6 +631,7 @@ impl Game {
         // Perhaps a nymph stole your pick-axe while you were busy digging, or
         // perhaps you teleported away.
         let Some(tool) = self
+            .hero_extras
             .worn
             .weapon
             .filter(|&w| self.is_pick(w) || self.is_axe(w))
@@ -683,7 +684,7 @@ impl Game {
             + i32::from(self.hero.damage_bonus);
         // C doubles all the effort so far, not only this turn's.
         effort += self.context.action.digging.effort;
-        if self.race.species == PM_DWARF {
+        if self.hero_extras.race.species == PM_DWARF {
             effort *= 2;
         }
         self.context.action.digging.effort = effort;
@@ -780,7 +781,7 @@ impl Game {
                         self.weapon_damage(tool, Creature::Hero) + self.strength_damage_bonus();
                     if damage < 1 {
                         damage = 1;
-                    } else if self.worn.boots.is_some() {
+                    } else if self.hero_extras.worn.boots.is_some() {
                         damage = (damage + 1) / 2;
                     }
                     let foot = self.body_part(FOOT);
@@ -884,7 +885,9 @@ impl Game {
                 if self.rng.below(5) == 0 {
                     self.make_tree_fruit(x, y);
                 }
-                if self.race.species == PM_ELF || self.role.species == PM_RANGER {
+                if self.hero_extras.race.species == PM_ELF
+                    || self.hero_extras.role.species == PM_RANGER
+                {
                     self.adjust_alignment(-1);
                 }
                 "You cut down the tree.".to_owned()
@@ -1549,10 +1552,10 @@ impl Game {
         self.exercise(A_WIS, false);
         let alignment = self.hero.alignment;
         let side = i32::from(alignment.kind).signum();
-        if self.role.species == PM_ARCHEOLOGIST {
+        if self.hero_extras.role.species == PM_ARCHEOLOGIST {
             self.adjust_alignment(-side * 3);
             self.you_feel("like a despicable grave-robber!");
-        } else if self.role.species == PM_SAMURAI {
+        } else if self.hero_extras.role.species == PM_SAMURAI {
             self.adjust_alignment(-side);
             self.you("disturb the honorable dead!");
         } else if alignment.kind > 0 {

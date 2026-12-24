@@ -379,13 +379,13 @@ impl Game {
         // What the hero may rise as.
         self.hero.rises_as = if t.symbol == S_WRAITH {
             PM_WRAITH.0
-        } else if t.symbol == S_MUMMY && self.race.mummy_species != NON_PM {
-            self.race.mummy_species.0
+        } else if t.symbol == S_MUMMY && self.hero_extras.race.mummy_species != NON_PM {
+            self.hero_extras.race.mummy_species.0
         } else if self.makes_zombies(Creature::Monster(monster))
-            && self.race.zombie_species != NON_PM
+            && self.hero_extras.race.zombie_species != NON_PM
         {
-            self.race.zombie_species.0
-        } else if t.symbol == S_VAMPIRE && self.race.species == PM_HUMAN {
+            self.hero_extras.race.zombie_species.0
+        } else if t.symbol == S_VAMPIRE && self.hero_extras.race.species == PM_HUMAN {
             PM_VAMPIRE.0
         } else if m.species == PM_GHOUL {
             PM_GHOUL.0
@@ -443,7 +443,7 @@ impl Game {
             }
             self.you_feel("much better!");
             self.print_message_the("medallion crumbles to dust!");
-            if let Some(amulet) = self.worn.amulet {
+            if let Some(amulet) = self.hero_extras.worn.amulet {
                 self.use_up(amulet);
             }
             self.adjust_attribute(A_CON, -1, 1);
@@ -553,7 +553,7 @@ impl Game {
             Some("You survived that attempt on your life.".to_owned());
         self.context.action.hero_moved = false;
         self.context.multi_turn = -1; // Can't move again during the current turn.
-        let doing = if self.role.species == PM_TOURIST {
+        let doing = if self.hero_extras.role.species == PM_TOURIST {
             "being toyed with by Fate"
         } else {
             "attempting to cheat Death"
@@ -667,7 +667,7 @@ impl Game {
         // This is needed for both inventory disclosure and the dump log, so it
         // is done whether or not the player wants to see.
         let mut has_cat = false;
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             let kind = self.objects.get(object).kind;
             self.discover_object(kind, true, true, false);
             self.mark_as_identified(object);
@@ -850,7 +850,7 @@ impl Game {
     /// Things in flight or being used up when the hero dies are settled.
     /// C: end.c:done_object_cleanup()
     pub(crate) fn place_objects_in_limbo(&mut self) {
-        for object in self.objects.object_chain(self.inventory) {
+        for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.get(object).in_use {
                 self.use_up(object);
             }
@@ -950,7 +950,7 @@ impl Game {
             LookedAt::Alive
         };
         let (ask, default) = self.disclosure('i');
-        if self.inventory.is_some() {
+        if self.hero_extras.inventory.is_some() {
             let query = if taken && how == Death::Quit {
                 "Do you want to see what you had when you quit?"
             } else if taken {
@@ -962,7 +962,7 @@ impl Game {
                 b'y' => {
                     self.options.instance_flags.force_invmenu = false;
                     self.display_inventory(&[], true);
-                    let carried = self.objects.object_chain(self.inventory);
+                    let carried = self.objects.object_chain(self.hero_extras.inventory);
                     self.show_contents(&carried, true);
                 }
                 b'q' => return true,
@@ -1067,7 +1067,12 @@ impl Game {
             .iter()
             .map(|line| line.chars().collect())
             .collect();
-        let name: String = self.player_name.chars().take(STONE_WIDTH).collect();
+        let name: String = self
+            .hero_extras
+            .player_name
+            .chars()
+            .take(STONE_WIDTH)
+            .collect();
         engrave_stone(&mut stone, NAME_LINE, &name);
         let gold = gold.clamp(0, 999_999_999);
         engrave_stone(&mut stone, GOLD_LINE, &format!("{gold} Au"));
@@ -1107,14 +1112,14 @@ impl Game {
     /// C: end.c:really_done()
     /// C: role.c:Goodbye()
     fn show_epitaph(&mut self, window: Option<WindowId>, how: Death, gold: i64, has_cat: bool) {
-        let goodbye = match self.role.species {
+        let goodbye = match self.hero_extras.role.species {
             PM_KNIGHT => "Fare thee well",
             PM_SAMURAI => "Sayonara",
             PM_TOURIST => "Aloha",
             PM_VALKYRIE => "Farvel",
             _ => "Goodbye",
         };
-        let name = &self.role.name;
+        let name = &self.hero_extras.role.name;
         let title = match (how == Death::Ascended, self.flags.female) {
             (true, true) => "Demigoddess",
             (true, false) => "Demigod",
@@ -1124,7 +1129,7 @@ impl Game {
                 .or(name.male)
                 .unwrap_or_default(),
         };
-        let line = format!("{goodbye} {} the {title}...", self.player_name);
+        let line = format!("{goodbye} {} the {title}...", self.hero_extras.player_name);
         self.write_ending(window, &line);
         self.write_ending(window, "");
         let verb = how.verb();
@@ -1184,12 +1189,12 @@ impl Game {
     /// C: end.c:sort_valuables()
     fn show_escape(&mut self, window: Option<WindowId>, how: Death, has_cat: bool) {
         let mut valuables = Valuables::default();
-        self.count_valuables(self.inventory, &mut valuables);
+        self.count_valuables(self.hero_extras.inventory, &mut valuables);
         for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
             let cost = i64::from(self.catalog.object_types.types[kind.index()].cost);
             self.add_to_score(count * cost);
         }
-        let artifacts = self.carried_artifacts(self.inventory);
+        let artifacts = self.carried_artifacts(self.hero_extras.inventory);
         for &artifact in &artifacts {
             let value = self.artifact_value(artifact);
             self.add_to_score(value * 5 / 2);

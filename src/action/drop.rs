@@ -245,13 +245,13 @@ impl Game {
 
     /// Takes `object` out of the hero's hands and quiver.
     fn unwield_dropped(&mut self, object: ObjectId) {
-        if Some(object) == self.worn.weapon {
+        if Some(object) == self.hero_extras.worn.weapon {
             self.set_weapon(None);
         }
-        if Some(object) == self.worn.quiver {
+        if Some(object) == self.hero_extras.worn.quiver {
             self.set_quiver(None);
         }
-        if Some(object) == self.worn.swap_weapon {
+        if Some(object) == self.hero_extras.worn.swap_weapon {
             self.set_swap_weapon(None);
         }
     }
@@ -288,7 +288,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             // It doesn't pick up the ball.
-            if Some(object) != self.worn.ball {
+            if Some(object) != self.hero_extras.worn.ball {
                 // Moving shop item into engulfer's inventory treated as theft.
                 if self.is_unpaid(object) {
                     self.steal_from_shop(object, x, y, true, false);
@@ -309,7 +309,7 @@ impl Game {
             self.container_impact_damage(object, x, y, false);
         }
         self.impact_disturbs_zombies(object, with_impact);
-        if Some(object) == self.worn.ball {
+        if Some(object) == self.hero_extras.worn.ball {
             self.drop_ball(x, y);
         } else if self.level.has_shop {
             self.sell_object(object, x, y);
@@ -493,7 +493,7 @@ impl Game {
                             .creature_type(crate::monster::traits::Creature::Hero)
                             .has_eyes())
                 {
-                    let towel = self.worn.blindfold.is_some_and(|b| {
+                    let towel = self.hero_extras.worn.blindfold.is_some_and(|b| {
                         let b = self.objects.get(b);
                         b.kind == TOWEL && b.special > 0
                     });
@@ -1220,7 +1220,7 @@ impl Game {
     /// The `D` command.
     /// C: do.c:doddrop()
     pub(crate) fn multi_drop_command(&mut self) -> i32 {
-        if self.inventory.is_none() {
+        if self.hero_extras.inventory.is_none() {
             self.you("have nothing to drop.");
             return ECMD_OK;
         }
@@ -1300,8 +1300,12 @@ impl Game {
             ..CategoryFlags::default()
         };
         if asks_for_classes {
-            picks =
-                self.query_category("Drop what type of items?", self.inventory, flags, PICK_ANY);
+            picks = self.query_category(
+                "Drop what type of items?",
+                self.hero_extras.inventory,
+                flags,
+                PICK_ANY,
+            );
             if picks.is_empty() {
                 return ECMD_OK;
             }
@@ -1323,7 +1327,7 @@ impl Game {
                 drop_everything = false;
             }
         }
-        let invent = self.objects.object_chain(self.inventory);
+        let invent = self.objects.object_chain(self.hero_extras.inventory);
         let just: Vec<ObjectId> = invent
             .iter()
             .copied()
@@ -1331,13 +1335,13 @@ impl Game {
             .collect();
         let mut n_dropped = 0;
         if auto_pick {
-            self.bypass_object_list(self.inventory, false);
-            while let Some(object) = self.next_unbypassed_object(self.inventory) {
+            self.bypass_object_list(self.hero_extras.inventory, false);
+            while let Some(object) = self.next_unbypassed_object(self.hero_extras.inventory) {
                 if drop_everything || all_categories || self.allow_category(object) {
                     n_dropped += self.drop_object(object) & ECMD_TIME;
                 }
             }
-            self.bypass_object_list(self.inventory, false);
+            self.bypass_object_list(self.hero_extras.inventory, false);
         } else if let (Some(quantity), [only]) = (picked_before, &just[..]) {
             n_dropped += self.menu_drop_split(*only, quantity) & ECMD_TIME;
         } else {
@@ -1358,15 +1362,18 @@ impl Game {
                 .unwrap_or_default();
             if !picks.is_empty() {
                 // What is still in the inventory, and was there before.
-                self.bypass_object_list(self.inventory, true);
+                self.bypass_object_list(self.hero_extras.inventory, true);
                 for (object, count) in picks {
-                    let still = self.objects.object_chain(self.inventory).contains(&object)
+                    let still = self
+                        .objects
+                        .object_chain(self.hero_extras.inventory)
+                        .contains(&object)
                         && self.objects.get(object).bypass;
                     if still {
                         n_dropped += self.menu_drop_split(object, count) & ECMD_TIME;
                     }
                 }
-                self.bypass_object_list(self.inventory, false);
+                self.bypass_object_list(self.hero_extras.inventory, false);
             }
         }
         if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
@@ -1453,13 +1460,14 @@ impl Game {
         let Some(fall) = self.down_gate(Coord { x, y }) else {
             return false;
         };
-        let ball_or_chain = Some(object) == self.worn.ball || Some(object) == self.worn.chain;
+        let ball_or_chain = Some(object) == self.hero_extras.worn.ball
+            || Some(object) == self.hero_extras.worn.chain;
         let no_drop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.below(3) != 0);
         let mut chain_there = false;
         let mut n = 0;
         let here = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         for o in self.objects.next_here_chain(here) {
-            if Some(o) == self.worn.chain {
+            if Some(o) == self.hero_extras.worn.chain {
                 chain_there = true;
             } else if o != object {
                 n += self.objects.get(o).quantity;
@@ -1635,7 +1643,9 @@ impl Game {
             let o = self.objects.get(object);
             let (quantity, boulder) = (o.quantity, o.kind == BOULDER);
             object_count += quantity;
-            if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
+            if Some(object) == self.hero_extras.worn.ball
+                || Some(object) == self.hero_extras.worn.chain
+            {
                 continue;
             }
             if (is_rock && boulder) || self.rng.below(if boulder { 30 } else { 3 }) != 0 {
@@ -1708,7 +1718,7 @@ impl Game {
                 .vision
                 .can_see_location(m.position.x, m.position.y)
             {
-                let player = self.player_name.clone();
+                let player = self.hero_extras.player_name.clone();
                 if self.shop_of(shopkeeper).customer.is_empty() {
                     self.shop_of_mut(shopkeeper).customer.clone_from(&player);
                 }

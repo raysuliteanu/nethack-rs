@@ -81,7 +81,7 @@ impl Game {
             || t.is_reviver()
             // Normally quest leader will be unique, but he or she might have
             // been polymorphed.
-            || m.id == self.quest_status.leader_id
+            || m.id == self.hero_extras.quest_status.leader_id
             // Special cancellation handling for these.
             || t.has_damage_type(AD_SEDU)
             || t.has_damage_type(AD_SSEX)
@@ -555,8 +555,8 @@ impl Game {
         let (species, id) = (m.species, m.id);
         let vitals = &mut self.catalog.monster_vitals[species.index()];
         vitals.died = vitals.died.saturating_add(1);
-        if id == self.quest_status.leader_id {
-            self.quest_status.leader_is_dead = true;
+        if id == self.hero_extras.quest_status.leader_id {
+            self.hero_extras.quest_status.leader_is_dead = true;
         }
         if self.catalog.monster_types[species.index()].symbol == S_KOP {
             // Dead Kops may come back.
@@ -885,7 +885,7 @@ impl Game {
                 self.quest_nemesis_dies(x, y);
             }
             if sound == MS_LEADER {
-                self.quest_status.killed_leader = true;
+                self.hero_extras.quest_status.killed_leader = true;
             }
             // Release (drop onto map) all objects carried by the monster.
             self.monster_drops_all(monster, true, false);
@@ -929,8 +929,8 @@ impl Game {
     /// The hero's nemesis is dead, at (`x`, `y`).
     /// C: quest.c:nemdead()
     fn quest_nemesis_dies(&mut self, x: i16, y: i16) {
-        if !self.quest_status.killed_nemesis {
-            self.quest_status.killed_nemesis = true;
+        if !self.hero_extras.quest_status.killed_nemesis {
+            self.hero_extras.quest_status.killed_nemesis = true;
             self.show_role_text("killed_nemesis");
         }
         // Some quest texts describe the nemesis's body creating noxious fumes
@@ -957,6 +957,7 @@ impl Game {
             let m = self.monsters.get(monster);
             self.hero.position = m.position;
             if self
+                .hero_extras
                 .worn
                 .chain
                 .is_some_and(|chain| self.objects.get(chain).location != crate::object::OBJ_FLOOR)
@@ -1046,7 +1047,7 @@ impl Game {
         // Dispose of a missile thrown from inside.
         if was_inside
             && let Some(thrown) = self.context.loop_state.thrown_object
-            && Some(thrown) != self.worn.ball
+            && Some(thrown) != self.hero_extras.worn.ball
             && self.objects.get(thrown).class != POTION_CLASS
             && self.context.loop_state.returning_missile != Some(thrown)
         {
@@ -1150,7 +1151,7 @@ impl Game {
             return;
         }
         self.context.zombify = self.context.loop_state.thrown_object.is_none()
-            && self.worn.weapon.is_none()
+            && self.hero_extras.worn.weapon.is_none()
             && self.makes_zombies(Creature::Hero)
             && crate::object::creation::zombie_form(&t) != i32::from(NON_PM.0);
         let flags = if bury_corpse {
@@ -1209,7 +1210,7 @@ impl Game {
         self.check_new_experience_level();
 
         let limit = self.alignment_limit();
-        if dead.id == self.quest_status.leader_id {
+        if dead.id == self.hero_extras.quest_status.leader_id {
             // REAL BAD!
             let change = -(self.hero.alignment.record + limit / 2);
             self.adjust_alignment(change);
@@ -1226,7 +1227,7 @@ impl Game {
             }
         } else if t.sound == MS_NEMESIS {
             // Real good!
-            if !self.quest_status.killed_leader {
+            if !self.hero_extras.quest_status.killed_leader {
                 self.adjust_alignment(limit / 4);
             }
         } else if t.sound == MS_GUARDIAN {

@@ -225,7 +225,7 @@ impl Player {
     /// The command that uses one of the things in the inventory, and a
     /// direction for it, towards a monster if there is one.
     fn use_thing(&mut self, game: &Game) -> Vec<u8> {
-        let things = game.objects.object_chain(game.inventory);
+        let things = game.objects.object_chain(game.hero_extras.inventory);
         if things.is_empty() {
             return vec![b's'];
         }
@@ -336,7 +336,7 @@ impl Player {
 
     /// The letter of one of the things in the inventory.
     fn pick_thing(&mut self, game: &Game) -> u8 {
-        let things = game.objects.object_chain(game.inventory);
+        let things = game.objects.object_chain(game.hero_extras.inventory);
         if things.is_empty() {
             return 0x1b;
         }
@@ -390,7 +390,7 @@ impl Player {
             _ => {
                 let artifact = game
                     .objects
-                    .object_chain(game.inventory)
+                    .object_chain(game.hero_extras.inventory)
                     .into_iter()
                     .find(|&o| game.objects.get(o).artifact != 0);
                 let letter = match artifact {
@@ -739,7 +739,7 @@ impl Player {
         if game.hero.hunger_state as i32 >= 2 && self.below(3) == 0 {
             let food = game
                 .objects
-                .object_chain(game.inventory)
+                .object_chain(game.hero_extras.inventory)
                 .into_iter()
                 .find(|&o| game.objects.get(o).class == FOOD_CLASS);
             if let Some(food) = food {
@@ -772,7 +772,7 @@ impl Player {
         let spot = game.level.invocation_position?;
         let find = |kind: ObjectTypeId| {
             game.objects
-                .object_chain(game.inventory)
+                .object_chain(game.hero_extras.inventory)
                 .into_iter()
                 .map(|o| game.objects.get(o))
                 .find(|o| o.kind == kind)
@@ -875,7 +875,7 @@ impl Player {
     fn whim(&mut self, game: &Game) -> Vec<u8> {
         let letters: Vec<u8> = game
             .objects
-            .object_chain(game.inventory)
+            .object_chain(game.hero_extras.inventory)
             .into_iter()
             .map(|o| game.objects.get(o).inventory_letter as u8)
             .filter(u8::is_ascii_alphabetic)

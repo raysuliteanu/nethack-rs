@@ -198,7 +198,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             }
             assert_eq!(
                 (*(&raw const g::gp)).petname_used,
-                game.pet_name_used,
+                game.hero_extras.pet_name_used,
                 "{context}: petname_used"
             );
         }

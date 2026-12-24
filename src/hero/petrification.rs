@@ -39,7 +39,7 @@ impl Game {
 
     /// Whether touching `object` with the hand petrifies the hero.
     pub(crate) fn hand_is_petrified_by(&self, object: ObjectId) -> bool {
-        self.worn.gloves.is_none()
+        self.hero_extras.worn.gloves.is_none()
             && self.is_petrifying_corpse(object)
             && !self.resists_stoning(Creature::Hero)
     }
@@ -150,7 +150,12 @@ impl Game {
     /// `who` ("Falling, you") touches the corpse that the hero wields.
     /// C: trap.c:selftouch()
     pub(crate) fn self_touch_as(&mut self, who: &str) {
-        let Some(weapon) = self.worn.weapon.filter(|&w| self.is_petrifying_corpse(w)) else {
+        let Some(weapon) = self
+            .hero_extras
+            .worn
+            .weapon
+            .filter(|&w| self.is_petrifying_corpse(w))
+        else {
             return;
         };
         if self.resists_stoning(Creature::Hero) {

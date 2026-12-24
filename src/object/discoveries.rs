@@ -159,7 +159,8 @@ impl Game {
 
     /// Whether the hero, a Samurai, has another name for object type `kind`.
     fn has_samurai_name(&self, kind: ObjectTypeId) -> bool {
-        self.role.species == PM_SAMURAI && crate::object::types::JAPANESE_ITEMS.contains(&kind)
+        self.hero_extras.role.species == PM_SAMURAI
+            && crate::object::types::JAPANESE_ITEMS.contains(&kind)
     }
 
     /// What object type `kind` is called in the list of discoveries, with

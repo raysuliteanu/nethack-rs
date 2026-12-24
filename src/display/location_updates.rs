@@ -543,7 +543,7 @@ impl Game {
                 }
             }
             self.map_location(x, y, true);
-            if self.worn.ball.is_some() {
+            if self.hero_extras.worn.ball.is_some() {
                 // A ball or chain is only felt if it is first on the object
                 // location list. Otherwise, we need to clear the felt bit --
                 // something has been dropped on the ball/chain. If the bit is
@@ -551,7 +551,10 @@ impl Game {
                 // the wrong glyph.
                 let top = self.level.objects_at[index];
                 use crate::hero::ball_and_chain::{BC_BALL, BC_CHAIN};
-                for (object, bit) in [(self.worn.chain, BC_CHAIN), (self.worn.ball, BC_BALL)] {
+                for (object, bit) in [
+                    (self.hero_extras.worn.chain, BC_CHAIN),
+                    (self.hero_extras.worn.ball, BC_BALL),
+                ] {
                     if object.is_some() && object == top {
                         self.hero.ball_and_chain_felt |= bit;
                     } else {

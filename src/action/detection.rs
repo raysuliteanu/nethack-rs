@@ -561,7 +561,7 @@ impl Game {
             }
         };
         if observes {
-            for object in self.objects.object_chain(self.inventory) {
+            for object in self.objects.object_chain(self.hero_extras.inventory) {
                 self.observe_with_contents(object);
             }
         }
@@ -874,7 +874,7 @@ impl Game {
             let inventory = self.monsters.get(monster).inventory;
             self.find_object_traps(inventory, true, as_gold);
         }
-        self.find_object_traps(self.inventory, true, as_gold);
+        self.find_object_traps(self.hero_extras.inventory, true, as_gold);
         for trap in 0..self.level.traps.len() {
             let t = &self.level.traps[trap];
             let (kind, at) = (i32::from(t.kind), t.position);
@@ -946,7 +946,7 @@ impl Game {
             }
             here |= found.here;
         }
-        let carried = self.find_object_traps(self.inventory, false, false);
+        let carried = self.find_object_traps(self.hero_extras.inventory, false, false);
         here |= carried.here || carried.there;
         // Door traps.
         for at in self.trapped_doors() {
@@ -1501,7 +1501,7 @@ impl Game {
         };
         let carries = |monster: MonsterId| has_trapped(self.monsters.get(monster).inventory);
         (self.hero_at(x, y)
-            && (has_trapped(self.inventory) || self.hero.steed.is_some_and(carries)))
+            && (has_trapped(self.hero_extras.inventory) || self.hero.steed.is_some_and(carries)))
             || self.monster_at_position(x, y).is_some_and(carries)
     }
 

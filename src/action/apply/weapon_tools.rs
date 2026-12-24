@@ -63,7 +63,7 @@ fn display_grapple_positions(game: &mut Game, on_off: bool) {
 impl Game {
     /// C: apply.c:use_whip()
     pub(crate) fn use_whip(&mut self, object: ObjectId) -> i32 {
-        if Some(object) != self.worn.weapon {
+        if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "lash");
         }
         if !self.get_direction(None) {
@@ -83,7 +83,7 @@ impl Game {
         }
         let target = self.monster_at_position(target_x, target_y);
         let dexterity = i32::from(self.current_attribute(A_DEX));
-        let mut proficient = i32::from(self.role.species == PM_ARCHEOLOGIST);
+        let mut proficient = i32::from(self.hero_extras.role.species == PM_ARCHEOLOGIST);
         if dexterity < 6 {
             proficient -= 1;
         } else if dexterity >= 14 {
@@ -363,7 +363,7 @@ impl Game {
                 let whose = self.your_object_name(weapon);
                 self.you(&format!("snatch {whose}!"));
                 if self.is_petrifying_corpse(weapon)
-                    && self.worn.gloves.is_none()
+                    && self.hero_extras.worn.gloves.is_none()
                     && !self.resists_stoning(Creature::Hero)
                     && !self.stone_makes_golem()
                 {
@@ -426,7 +426,7 @@ impl Game {
             self.print_message(NOT_ENOUGH_ROOM);
             return ECMD_OK;
         }
-        if Some(object) != self.worn.weapon {
+        if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "cast");
         }
         self.print_message(WHERE_TO_HIT);
@@ -628,7 +628,7 @@ impl Game {
             self.print_message(NOT_ENOUGH_ROOM);
             return ECMD_OK;
         }
-        if Some(object) != self.worn.weapon {
+        if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "swing");
         }
         self.polearm_range();
@@ -676,7 +676,7 @@ impl Game {
         self.context.projectile_position = spot;
         let mut free_hit = false;
         if let Some(monster) = self.monster_at_position(x, y) {
-            if self.attack_is_stopped(monster, self.worn.weapon) {
+            if self.attack_is_stopped(monster, self.hero_extras.worn.weapon) {
                 return if self.context.action.hero_moved {
                     ECMD_TIME
                 } else {

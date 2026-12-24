@@ -194,7 +194,7 @@ impl Game {
         let mut cargo: Vec<Vec<Cargo>> = vec![Vec::new(); count];
         let mut ball_holder = 0;
         let water = self.on_water_plane();
-        let punished = self.worn.ball.is_some();
+        let punished = self.hero_extras.worn.ball.is_some();
         if water {
             // Keep attached ball and chain separate from bubble objects.
             if punished {

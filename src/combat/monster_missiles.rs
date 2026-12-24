@@ -780,7 +780,7 @@ impl Game {
         // Some objects are more likely to hit than others.
         match self.objects.get(object).kind {
             HEAVY_IRON_BALL => {
-                if self.worn.ball != Some(object) {
+                if self.hero_extras.worn.ball != Some(object) {
                     bonus += 2;
                 }
             }
@@ -1144,7 +1144,7 @@ impl Game {
     /// The hero may catch `missile`.
     /// C: mthrowu.c:u_catch_thrown_obj()
     fn hero_catches(&mut self, missile: ObjectId) -> bool {
-        let quick = matches!(self.role.species, PM_MONK | PM_ROGUE);
+        let quick = matches!(self.hero_extras.role.species, PM_MONK | PM_ROGUE);
         let chance = 100 - i32::from(self.current_attribute(A_DEX)) - if quick { 20 } else { 0 };
         let o = self.objects.get(missile);
         let (class, weight) = (o.class, o.weight as i32);

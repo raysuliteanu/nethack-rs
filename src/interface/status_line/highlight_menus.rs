@@ -313,7 +313,7 @@ impl Game {
             }
             BL_TITLE => {
                 let mut titles = Vec::new();
-                for rank in &self.role.rank {
+                for rank in &self.hero_extras.role.rank {
                     let male = format!("\"{}\"", rank.male.unwrap_or_default());
                     let Some(female) = rank.female else {
                         titles.push(male);

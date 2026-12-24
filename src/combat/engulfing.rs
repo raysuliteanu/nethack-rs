@@ -309,7 +309,7 @@ impl Game {
         if self.grab_fails(creature, Creature::Hero, attack) {
             return false;
         }
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain(); // Ball&chain go away.
         }
         let m = self.monsters.get(monster);
@@ -369,7 +369,7 @@ impl Game {
             self.petrify_monster(monster, true);
             // Normally unstuck() would do this, but we're not fully swallowed
             // yet so that won't work here.
-            if self.worn.ball.is_some() {
+            if self.hero_extras.worn.ball.is_some() {
                 self.place_ball_and_chain();
             }
             self.set_hero_stuck_to(None);
@@ -397,7 +397,7 @@ impl Game {
         self.hero.swallow_turns = turns.max(2) as _;
         self.swallowed(true); // Update the map display.
         if !t.flaming() {
-            for object in self.objects.object_chain(self.inventory) {
+            for object in self.objects.object_chain(self.hero_extras.inventory) {
                 self.snuff_lit(object);
             }
         }
@@ -850,7 +850,7 @@ impl Game {
         }
         if level > self.rng.below(20) {
             self.destroy_items(AD_FIRE, damage);
-            let inventory = self.inventory;
+            let inventory = self.hero_extras.inventory;
             self.ignite_items(inventory);
         }
         if !resists {

@@ -215,7 +215,7 @@ impl Game {
     pub(super) fn anger_quest_guardians(&mut self) {
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            if !m.is_dead() && !m.is_off_map() && m.species == self.role.guard_species {
+            if !m.is_dead() && !m.is_off_map() && m.species == self.hero_extras.role.guard_species {
                 self.make_monster_angry(id, true);
             }
         }
@@ -307,7 +307,7 @@ impl Game {
     /// C: mon.c:peacefuls_respond()
     fn humanoid_responds(&mut self, monster: MonsterId, victim_species: Species) {
         let m = self.monsters.get(monster).clone();
-        let guardian = self.role.guard_species;
+        let guardian = self.hero_extras.role.guard_species;
         let (mut said, mut exclaimed, mut needs_stop) = (String::new(), false, false);
         if !self.deaf()
             && self.rng.below(5) == 0

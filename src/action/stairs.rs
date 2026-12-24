@@ -206,7 +206,7 @@ impl Game {
             // hero has escaped that one above.
             if self.flags.autodig
                 && !self.context.action.no_pickup
-                && let Some(tool) = self.worn.weapon.filter(|&w| self.is_pick(w))
+                && let Some(tool) = self.hero_extras.worn.weapon.filter(|&w| self.is_pick(w))
             {
                 return self.use_digging_tool(tool);
             }
@@ -513,7 +513,7 @@ impl Game {
             self.impact_drop(None, hero.x, hero.y, Some(new_level.level));
         }
         self.check_special_room(true);
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain();
         }
         self.free_hero_from_trap(false);
@@ -634,7 +634,7 @@ impl Game {
                 self.hero_on_up_stairs();
             }
             if up {
-                let great_effort = self.worn.ball.is_some() && !self.levitation();
+                let great_effort = self.hero_extras.worn.ball.is_some() && !self.levitation();
                 if self.flags.verbose || great_effort {
                     let climb = self.hero_locomotion("climb");
                     let who = if great_effort {
@@ -666,12 +666,12 @@ impl Game {
                     ));
                 }
             } else if self.near_capacity() > crate::hero::movement::UNENCUMBERED
-                || self.worn.ball.is_some()
+                || self.hero_extras.worn.ball.is_some()
                 || self.fumbling()
             {
                 let what = if at_ladder { "ladder" } else { "stairs" };
                 self.you(&format!("fall down the {what}."));
-                if let Some(ball) = self.worn.ball {
+                if let Some(ball) = self.hero_extras.worn.ball {
                     self.ball_drags_hero_downstairs();
                     if !self.welded(ball) {
                         self.release_ball(false);
@@ -703,7 +703,12 @@ impl Game {
         } else {
             self.hero_on_random_spot(up, was_in_tower);
             if falling {
-                if self.worn.ball.is_some_and(|ball| !self.welded(ball)) {
+                if self
+                    .hero_extras
+                    .worn
+                    .ball
+                    .is_some_and(|ball| !self.welded(ball))
+                {
                     self.ball_falls();
                 }
                 self.self_touch(); // "Falling, you"
@@ -711,7 +716,7 @@ impl Game {
             }
         }
 
-        if self.worn.ball.is_some() {
+        if self.hero_extras.worn.ball.is_some() {
             self.place_ball_and_chain();
         }
         self.deliver_objects(false);
@@ -802,11 +807,11 @@ impl Game {
                 && self.at_quest_entrance()
                 && !(events.quest_completed
                     || events.quest_expelled
-                    || self.quest_status.leader_is_dead)
+                    || self.hero_extras.quest_status.leader_is_dead)
             {
                 let text = if !events.quest_called {
                     "quest_portal" // Main "leader needs help" message.
-                } else if self.role.species == PM_ROGUE {
+                } else if self.hero_extras.role.species == PM_ROGUE {
                     "quest_portal_demand"
                 } else {
                     "quest_portal_again"
@@ -827,7 +832,7 @@ impl Game {
             };
             let what = self.level_description(hero_level, true);
             self.live_log(flags, &format!("entered {what}"));
-            if self.role.species == nethack_data::tables::ids::PM_TOURIST {
+            if self.hero_extras.role.species == nethack_data::tables::ids::PM_TOURIST {
                 let difference = self.level_difficulty();
                 self.more_experienced(difference, 0);
                 self.check_new_experience_level();

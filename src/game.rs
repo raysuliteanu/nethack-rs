@@ -883,32 +883,11 @@ impl Default for Catalog {
     }
 }
 
-/// All engine state. Fields are added as the C state they hold is ported.
-pub struct Game {
-    /// The core and display streams of C `rnd.c`.
-    pub rng: GameRng,
-    /// The dungeons, branches and special levels, and the tune.
-    /// C: svd.dungeons, svb.branches, svs.sp_levchn
-    pub topology: DungeonTopology,
-    /// The active level.
-    /// C: svl.level
-    pub level: Level,
-    /// C: u
-    pub hero: Hero,
-    /// The options saved with the game.
-    /// C: flags
-    pub flags: crate::flags::Flags,
-    /// This session's options, the key bindings, wizard mode and what `sysconf`
-    /// says: the options beside `flags`.
-    pub options: Options,
-    /// The state of the command in progress: C's context, the move loop's
-    /// state, the command's count, and what an attack or a death keeps.
-    pub context: Context,
-    /// The turn counter and the time of day.
-    pub clock: Clock,
-    /// The object and monster types, the monster records, the artifacts and the
-    /// fruits: what this game knows of the kinds of things.
-    pub catalog: Catalog,
+/// What belongs with the hero beside C's `struct you`: the role and race, the
+/// names, the inventory and what is worn, the spellbook, the pet names, the
+/// hero's trail, what killed the hero last, and the counters kept between
+/// turns.
+pub struct HeroExtras {
     /// The hero's role and race, which `role_init()` copies from the tables
     /// and adjusts.
     /// C: gu.urole
@@ -925,10 +904,6 @@ pub struct Game {
     pub role_name: String,
     /// C: gr.rfilter
     pub role_filter: RoleFilter,
-    /// Every object and monster, by id; the lists below and in `Level`
-    /// link them.
-    pub objects: ObjectStore,
-    pub monsters: MonsterStore,
     /// The hero's inventory.
     /// C: gi.invent
     pub inventory: Option<ObjectId>,
@@ -977,6 +952,86 @@ pub struct Game {
     pub(crate) hero_track_count: i32,
     /// C: utpnt
     pub(crate) hero_track_index: i32,
+    /// How much of the hero's name is the user's name, which can have hyphens
+    /// that start no role.
+    /// C: gp.plnamelen
+    pub(crate) user_name_length: usize,
+    /// What killed the hero last, if their life was saved, or will have.
+    /// C: svk.killer
+    pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
+}
+
+impl Default for HeroExtras {
+    fn default() -> Self {
+        Self {
+            // C's zeroed globals; the tables' terminators are all zero.
+            role: ROLES[NUM_ROLES],
+            race: RACES[RACES.len() - 1],
+            quest_status: QuestStatus::default(),
+            player_name: String::new(),
+            role_name: String::new(),
+            role_filter: RoleFilter::default(),
+            inventory: None,
+            worn: crate::object::worn::HeroWorn::default(),
+            spellbook: vec![
+                crate::hero::new_hero::KnownSpell::default();
+                crate::hero::new_hero::MAXSPELL + 1
+            ],
+            last_inventory_letter: 51,
+            no_create_types: [ObjectTypeId(0); 4],
+            wielding_non_weapon: false,
+            max_rank_title_length: 0,
+            weight_capacity: 0,
+            preferred_pet: 0,
+            dog_name: String::new(),
+            cat_name: String::new(),
+            horse_name: String::new(),
+            pet_name_used: 0,
+            last_encumbrance: 0,
+            donning_initial_gear: false,
+            hero_track: [nethack_data::support::coord::Coord { x: 0, y: 0 };
+                crate::game_loop::UTSZ],
+            hero_track_count: 0,
+            hero_track_index: 0,
+            user_name_length: 0,
+            last_killer: Default::default(),
+        }
+    }
+}
+
+/// All engine state. Fields are added as the C state they hold is ported.
+pub struct Game {
+    /// The core and display streams of C `rnd.c`.
+    pub rng: GameRng,
+    /// The dungeons, branches and special levels, and the tune.
+    /// C: svd.dungeons, svb.branches, svs.sp_levchn
+    pub topology: DungeonTopology,
+    /// The active level.
+    /// C: svl.level
+    pub level: Level,
+    /// C: u
+    pub hero: Hero,
+    /// The options saved with the game.
+    /// C: flags
+    pub flags: crate::flags::Flags,
+    /// This session's options, the key bindings, wizard mode and what `sysconf`
+    /// says: the options beside `flags`.
+    pub options: Options,
+    /// The state of the command in progress: C's context, the move loop's
+    /// state, the command's count, and what an attack or a death keeps.
+    pub context: Context,
+    /// The turn counter and the time of day.
+    pub clock: Clock,
+    /// The object and monster types, the monster records, the artifacts and the
+    /// fruits: what this game knows of the kinds of things.
+    pub catalog: Catalog,
+    /// The role and race, the names, the inventory, the worn objects, the
+    /// spellbook and the trail: what belongs with the hero beside `hero`.
+    pub hero_extras: HeroExtras,
+    /// Every object and monster, by id; the lists below and in `Level`
+    /// link them.
+    pub objects: ObjectStore,
+    pub monsters: MonsterStore,
     /// The window port.
     pub window: Box<dyn crate::interface::window::WindowPort>,
     /// The ids of the game's windows, the hooks, the messages, the status lines
@@ -1006,13 +1061,6 @@ pub struct Game {
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
     pub(crate) oracle_offsets: Option<Vec<usize>>,
-    /// How much of the hero's name is the user's name, which can have hyphens
-    /// that start no role.
-    /// C: gp.plnamelen
-    pub(crate) user_name_length: usize,
-    /// What killed the hero last, if their life was saved, or will have.
-    /// C: svk.killer
-    pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -1052,37 +1100,9 @@ impl Game {
             context: Context::default(),
             clock: Clock::default(),
             catalog: Catalog::default(),
-            // C's zeroed globals; the tables' terminators are all zero.
-            role: ROLES[NUM_ROLES],
-            race: RACES[RACES.len() - 1],
-            quest_status: QuestStatus::default(),
-            player_name: String::new(),
-            role_name: String::new(),
-            role_filter: RoleFilter::default(),
+            hero_extras: HeroExtras::default(),
             objects: ObjectStore::default(),
             monsters: MonsterStore::default(),
-            inventory: None,
-            worn: crate::object::worn::HeroWorn::default(),
-            spellbook: vec![
-                crate::hero::new_hero::KnownSpell::default();
-                crate::hero::new_hero::MAXSPELL + 1
-            ],
-            last_inventory_letter: 51,
-            no_create_types: [ObjectTypeId(0); 4],
-            wielding_non_weapon: false,
-            max_rank_title_length: 0,
-            weight_capacity: 0,
-            preferred_pet: 0,
-            dog_name: String::new(),
-            cat_name: String::new(),
-            horse_name: String::new(),
-            pet_name_used: 0,
-            last_encumbrance: 0,
-            donning_initial_gear: false,
-            hero_track: [nethack_data::support::coord::Coord { x: 0, y: 0 };
-                crate::game_loop::UTSZ],
-            hero_track_count: 0,
-            hero_track_index: 0,
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
             interface: Default::default(),
             dungeon_state: Default::default(),
@@ -1093,8 +1113,6 @@ impl Game {
             level_generation: Default::default(),
             core_script: Default::default(),
             oracle_offsets: None,
-            user_name_length: 0,
-            last_killer: Default::default(),
             strong_seed: None,
         }
     }
@@ -1183,7 +1201,11 @@ impl Game {
         self.flags.pantheon = -1; // role_init() sets it
         self.role_init();
 
-        let file_code = self.role.file_code.expect("role_init() chose a role");
+        let file_code = self
+            .hero_extras
+            .role
+            .file_code
+            .expect("role_init() chose a role");
         self.rng.report_phase(GamePhase::DungeonLayoutBegins);
         let result = self.init_dungeons(data_dir, wizard, file_code);
         self.rng.report_phase(GamePhase::DungeonLayoutEnds);

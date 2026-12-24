@@ -67,7 +67,7 @@ impl Game {
     /// C: eat.c:violated_vegetarian()
     pub(in crate::action) fn violated_vegetarian(&mut self) {
         self.hero.conduct.unvegetarian += 1;
-        if self.role.species == PM_MONK {
+        if self.hero_extras.role.species == PM_MONK {
             self.you_feel("guilty.");
             self.adjust_alignment(-1);
         }
@@ -84,7 +84,7 @@ impl Game {
         // Non-cannibalistic heroes shouldn't eat own species ever and also
         // shouldn't eat current species when polymorphed.
         let eaten = self.catalog.monster_types[species.index()];
-        let own = eaten.your_race(self.race.self_mask);
+        let own = eaten.your_race(self.hero_extras.race.self_mask);
         let polymorphed = self.hero_polymorphed();
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let lycanthropy = self.hero.lycanthropy;
@@ -353,7 +353,7 @@ impl Game {
         let own = crate::object::names::grammar::an(if self.hero_polymorphed() {
             self.hero_form_name()
         } else {
-            self.race.noun.expect("a race noun")
+            self.hero_extras.race.noun.expect("a race noun")
         });
         self.context.loop_state.can_move_message = Some(if hallucinating {
             format!("You suddenly dread being peeled and mimic {own} again!")

@@ -54,7 +54,7 @@ impl Game {
         let the = self.the(&name);
         let o = self.objects.get(object);
         let (cursed, worn) = (o.cursed, o.worn_mask);
-        if (self.worn.weapon == Some(object) && self.welded(object))
+        if (self.hero_extras.worn.weapon == Some(object) && self.welded(object))
             || (cursed && worn.intersects(W_RING))
         {
             self.set_buc_known(object, true);
@@ -219,7 +219,7 @@ impl Game {
             self.print_message("Yabba-dabba delicious!");
             self.exercise(A_CON, true);
         }
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         let mask = if quantity != 1 {
             WornSlots::empty()
         } else if w.weapon == Some(object) {
@@ -234,10 +234,10 @@ impl Game {
         if !mask.is_empty() {
             self.weapon_slot_gone(mask);
         }
-        if self.worn.ball == Some(object) {
+        if self.hero_extras.worn.ball == Some(object) {
             self.unpunish();
         }
-        if self.worn.chain == Some(object) {
+        if self.hero_extras.worn.chain == Some(object) {
             self.unpunish(); // But no using it up!
             return;
         }
@@ -267,7 +267,9 @@ impl Game {
         let (kind, class, special) = (o.kind, o.class, i32::from(o.special));
         let property = self.catalog.object_types.types[kind.index()].property;
         let before = self.hero.properties[property].intrinsic;
-        if self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object) {
+        if self.hero_extras.worn.left_ring == Some(object)
+            || self.hero_extras.worn.right_ring == Some(object)
+        {
             self.ring_off(object, true);
             if self.hero.hit_points <= 0 {
                 return; // Died from sink fall.
@@ -434,13 +436,16 @@ impl Game {
     fn bounded_increase(&mut self, old: i32, increase: i32, kind: ObjectTypeId) -> i32 {
         // Don't include any amount coming from worn rings (except for
         // protection, which is kept elsewhere).
-        let worn: i32 = [self.worn.right_ring, self.worn.left_ring]
-            .into_iter()
-            .flatten()
-            .map(|r| self.objects.get(r))
-            .filter(|r| r.kind == kind && kind != RIN_PROTECTION)
-            .map(|r| i32::from(r.special))
-            .sum();
+        let worn: i32 = [
+            self.hero_extras.worn.right_ring,
+            self.hero_extras.worn.left_ring,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|r| self.objects.get(r))
+        .filter(|r| r.kind == kind && kind != RIN_PROTECTION)
+        .map(|r| i32::from(r.special))
+        .sum();
         let own = old - worn;
         let (size, more) = (own.abs(), increase.abs());
         let sign = increase.signum();

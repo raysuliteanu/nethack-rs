@@ -37,7 +37,7 @@ fn c_invent() -> Vec<Object> {
 
 fn rust_invent(game: &Game) -> Vec<Object> {
     let mut out = Vec::new();
-    let mut o = game.inventory;
+    let mut o = game.hero_extras.inventory;
     while let Some(object) = o {
         out.push(game.objects.get(object).clone());
         o = game.objects.get(object).next;
@@ -73,7 +73,7 @@ fn c_worn() -> HeroWorn {
 fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
     assert_eq!(oracle.hero(), game.hero, "{context}: hero (C left)");
     assert_eq!(c_invent(), rust_invent(game), "{context}: inventory");
-    assert_eq!(c_worn(), game.worn, "{context}: equipment");
+    assert_eq!(c_worn(), game.hero_extras.worn, "{context}: equipment");
     // SAFETY: the oracle owns the C globals.
     unsafe {
         let svs = &*(&raw const g::svs);
@@ -83,6 +83,7 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             .map(|s| (s.sp_id, s.sp_lev, s.sp_know))
             .collect();
         let rust: Vec<_> = game
+            .hero_extras
             .spellbook
             .iter()
             .map(|s| (s.id.0, s.level, s.retention))
@@ -112,14 +113,14 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
         }
         let gl = &*(&raw const g::gl);
         assert_eq!(
-            gl.lastinvnr, game.last_inventory_letter,
+            gl.lastinvnr, game.hero_extras.last_inventory_letter,
             "{context}: lastinvnr"
         );
         let ident = (*(&raw const g::svc)).context.ident;
         assert_eq!(ident, game.context.action.next_id, "{context}: ident");
         assert_eq!(
             (*(&raw const g::gm)).mrank_sz,
-            game.max_rank_title_length,
+            game.hero_extras.max_rank_title_length,
             "{context}: mrank_sz"
         );
     }

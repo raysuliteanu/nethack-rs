@@ -470,7 +470,7 @@ impl Game {
 
     /// What files of the player are named after.
     fn player_file_name(&self) -> String {
-        regularize(&format!("{}{}", user_id(), self.player_name))
+        regularize(&format!("{}{}", user_id(), self.hero_extras.player_name))
     }
 
     /// C: files.c:set_levelfile_name()
@@ -646,7 +646,7 @@ impl Game {
         let dungeon = &self.topology.dungeon(level).definition;
         let letter = dungeon.bone_id.unwrap_or('\0');
         let role = if self.topology.in_quest(level) {
-            self.role.file_code.unwrap_or_default()
+            self.hero_extras.role.file_code.unwrap_or_default()
         } else {
             "0"
         };

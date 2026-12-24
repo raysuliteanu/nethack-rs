@@ -338,7 +338,7 @@ impl Game {
                     if let Some(oracle) = self
                         .monster_of_type_in_room(nethack_data::tables::ids::PM_ORACLE, room_number)
                     {
-                        let name = self.player_name.clone();
+                        let name = self.hero_extras.player_name.clone();
                         let welcome = if self.monsters.get(oracle).peaceful {
                             let hello = self.hello(None);
                             format!("{hello}, {name}, welcome to Delphi!")
@@ -452,10 +452,10 @@ impl Game {
         if weight <= 0 {
             return UNENCUMBERED;
         }
-        if self.weight_capacity <= 1 {
+        if self.hero_extras.weight_capacity <= 1 {
             return OVERLOADED;
         }
-        let cap = (weight * 2 / self.weight_capacity) + 1;
+        let cap = (weight * 2 / self.hero_extras.weight_capacity) + 1;
         cap.min(OVERLOADED)
     }
 
@@ -468,7 +468,7 @@ impl Game {
     /// C: pickup.c:encumber_msg()
     pub(crate) fn encumbrance_message(&mut self) {
         let new_load = self.near_capacity();
-        if self.last_encumbrance < new_load {
+        if self.hero_extras.last_encumbrance < new_load {
             match new_load {
                 1 => self.your("movements are slowed slightly because of your load."),
                 2 => self.you("rebalance your load.  Movement is difficult."),
@@ -489,7 +489,7 @@ impl Game {
                 )),
             }
             self.display.state.update_status = true;
-        } else if self.last_encumbrance > new_load {
+        } else if self.hero_extras.last_encumbrance > new_load {
             match new_load {
                 0 => self.your("movements are now unencumbered."),
                 1 => self.your("movements are only slowed slightly by your load."),
@@ -505,7 +505,7 @@ impl Game {
             }
             self.display.state.update_status = true;
         }
-        self.last_encumbrance = new_load;
+        self.hero_extras.last_encumbrance = new_load;
     }
 }
 
@@ -543,7 +543,7 @@ impl Game {
         if you.is_very_small() {
             return true;
         }
-        self.inventory.is_none() || self.inventory_weight() <= -WT_SQUEEZABLE_INV
+        self.hero_extras.inventory.is_none() || self.inventory_weight() <= -WT_SQUEEZABLE_INV
     }
 
     /// Whether a shopkeeper blocks the hero leaving diagonally through
@@ -584,7 +584,11 @@ impl Game {
     /// Water walking the hero knows about.
     /// C macro: hack.c:Known_wwalking
     fn known_water_walking(&self) -> bool {
-        let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
+        let boots = self
+            .hero_extras
+            .worn
+            .boots
+            .map(|o| self.objects.get(o).kind);
         boots == Some(nethack_data::tables::ids::WATER_WALKING_BOOTS)
             && self.catalog.object_types.types
                 [nethack_data::tables::ids::WATER_WALKING_BOOTS.index()]
@@ -599,12 +603,13 @@ impl Game {
         self.known_water_walking()
             && (fire.intrinsic != 0 || !fire.extrinsic.is_empty())
             && self
+                .hero_extras
                 .worn
                 .boots
                 .is_some_and(|o| self.objects.get(o).erosion_proof)
             && self
                 .objects
-                .get(self.worn.boots.expect("checked"))
+                .get(self.hero_extras.worn.boots.expect("checked"))
                 .erosion_proof_known
     }
 }
@@ -745,6 +750,7 @@ impl Game {
         }
         // The ball pulls the hero into what it hangs over.
         let ball_place = self
+            .hero_extras
             .worn
             .ball
             .filter(|&ball| !self.carried(ball))
@@ -768,7 +774,7 @@ impl Game {
                 self.hero.previous_position.x = hero.x;
                 self.hero.previous_position.y = hero.y;
                 self.hero.position = at;
-                if let Some(chain) = self.worn.chain {
+                if let Some(chain) = self.hero_extras.worn.chain {
                     self.move_object(chain, at);
                 }
                 self.update_location(hero.x, hero.y);
@@ -901,7 +907,7 @@ impl Game {
     /// C: hack.c:inv_weight()
     pub(crate) fn inventory_weight(&mut self) -> i32 {
         let mut weight = 0;
-        let mut object = self.inventory;
+        let mut object = self.hero_extras.inventory;
         let throws_rocks =
             self.catalog.monster_types[self.hero.current_species.index()].throws_rocks();
         while let Some(o) = object {
@@ -913,8 +919,8 @@ impl Game {
             }
             object = item.next;
         }
-        self.weight_capacity = self.weight_cap();
-        weight - self.weight_capacity
+        self.hero_extras.weight_capacity = self.weight_cap();
+        weight - self.hero_extras.weight_capacity
     }
 
     /// How much the hero can carry.

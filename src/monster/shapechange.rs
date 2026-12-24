@@ -229,7 +229,10 @@ impl Game {
     /// C: mon.c:isspecmon()
     fn is_special_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        m.is_shopkeeper || m.is_priest || m.is_guard || m.id == self.quest_status.leader_id
+        m.is_shopkeeper
+            || m.is_priest
+            || m.is_guard
+            || m.id == self.hero_extras.quest_status.leader_id
     }
 
     /// C: mon.c:validspecmon()
@@ -275,7 +278,7 @@ impl Game {
                         i32::from(PM_APPRENTICE.0 - PM_STUDENT.0) + 1,
                         i32::from(PM_STUDENT.0),
                     ) as i16);
-                    if species == self.role.guard_species {
+                    if species == self.hero_extras.role.guard_species {
                         species = NON_PM;
                     }
                 } else {

@@ -482,7 +482,7 @@ impl Game {
         if i32::from(self.monsters.get(aggressor).level) > self.rng.below(20) {
             self.destroy_items(damage_type, damage);
             if damage_type == AD_FIRE {
-                let inventory = self.inventory;
+                let inventory = self.hero_extras.inventory;
                 self.ignite_items(inventory);
             }
         }
@@ -1034,7 +1034,11 @@ impl Game {
         result: &mut AttackResult,
     ) {
         self.report_hit(aggressor, attack);
-        let defends = self.worn.weapon.is_some_and(|w| self.defends(AD_DRIN, w));
+        let defends = self
+            .hero_extras
+            .worn
+            .weapon
+            .is_some_and(|w| self.defends(AD_DRIN, w));
         if defends || !self.creature_type(Creature::Hero).has_head() {
             self.you("don't seem harmed.");
             // Attacker should skip remaining AT_TENT+AD_DRIN attacks.
@@ -1044,7 +1048,7 @@ impl Game {
         if self.hero_slips_free(aggressor, attack) {
             return;
         }
-        if let Some(helmet) = self.worn.helmet
+        if let Some(helmet) = self.hero_extras.worn.helmet
             && self.rng.below(8) != 0
         {
             let name = self.armor_simple_name(helmet);
@@ -1058,6 +1062,7 @@ impl Game {
         self.monster_damages_hero(aggressor, result.damage);
         result.damage = 0; // Don't inflict a second dose.
         let dunce = self
+            .hero_extras
             .worn
             .helmet
             .is_some_and(|h| self.objects.get(h).kind == DUNCE_CAP);
@@ -1492,10 +1497,10 @@ impl Game {
             // Some rings are susceptible; amulets and blindfolds aren't (at
             // present).
             None => match self.rng.below(5) {
-                1 => self.worn.right_ring,
-                2 => self.worn.left_ring,
-                3 => self.worn.amulet,
-                4 => self.worn.blindfold,
+                1 => self.hero_extras.worn.right_ring,
+                2 => self.hero_extras.worn.left_ring,
+                3 => self.hero_extras.worn.amulet,
+                4 => self.hero_extras.worn.blindfold,
                 _ => None,
             },
         };
@@ -2052,7 +2057,11 @@ impl Game {
         if self.rng.below(4) == 0
             && self.hero.lycanthropy == NON_PM
             && !self.protected_from_shape_changers()
-            && !self.worn.weapon.is_some_and(|w| self.defends(AD_WERE, w))
+            && !self
+                .hero_extras
+                .worn
+                .weapon
+                .is_some_and(|w| self.defends(AD_WERE, w))
             && !self.magic_attack_negated(aggressor, defender, true)
         {
             self.urgent_message("You feel feverish.");
@@ -2083,7 +2092,7 @@ impl Game {
             return;
         }
         // Weapon in hand, or armor, prevents healing.
-        let w = &self.worn;
+        let w = &self.hero_extras.worn;
         let armed = w.weapon.is_some_and(|w| self.is_weapon_or_tool(w));
         let dressed = [
             w.shirt,
@@ -2097,7 +2106,7 @@ impl Game {
         .iter()
         .any(Option::is_some);
         if armed || dressed {
-            if self.role.species == PM_HEALER {
+            if self.hero_extras.role.species == PM_HEALER {
                 if !self.deaf() && self.clock.moves % 5 == 0 {
                     self.verbalize("Doc, I can't help you unless you cooperate.");
                 }
@@ -2245,7 +2254,7 @@ impl Game {
             result.damage = 0;
             return;
         }
-        if let Some(boots) = self.worn.boots {
+        if let Some(boots) = self.hero_extras.worn.boots {
             let low = matches!(self.objects.get(boots).kind, LOW_BOOTS | IRON_SHOES);
             if self.rng.below(2) != 0 && low {
                 self.print_message(&format!(
@@ -2577,7 +2586,10 @@ impl Game {
     /// C: uhitm.c:m_is_steadfast()
     pub(crate) fn is_steadfast(&self, creature: Creature) -> bool {
         let (weapon, airborne) = match creature {
-            Creature::Hero => (self.worn.weapon, self.flying() || self.levitation()),
+            Creature::Hero => (
+                self.hero_extras.worn.weapon,
+                self.flying() || self.levitation(),
+            ),
             Creature::Monster(m) => {
                 let t = self.monster_type_of(m);
                 (self.monsters.get(m).weapon, t.is_flyer() || t.is_floater())
@@ -2772,7 +2784,7 @@ impl Game {
         // 67%: 1 step, 33%: 2 steps; default chance of it happening is 1/6.
         let distance = if self.rng.below(3) != 0 { 1 } else { 2 };
         let weapon = match aggressor {
-            Creature::Hero => self.worn.weapon,
+            Creature::Hero => self.hero_extras.worn.weapon,
             Creature::Monster(m) => self.monsters.get(m).weapon,
         }
         .filter(|_| weapon_used);

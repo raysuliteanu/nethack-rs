@@ -104,7 +104,7 @@ impl Game {
     /// C: sounds.c:tiphat()
     pub(crate) fn hero_tips_hat(&mut self) -> bool {
         const BOLT_LIM: i16 = 8;
-        let Some(helmet) = self.worn.helmet else {
+        let Some(helmet) = self.hero_extras.worn.helmet else {
             return false;
         };
         let learned = !self.objects.get(helmet).buc_known;
@@ -437,12 +437,12 @@ impl Game {
             return ECMD_OK;
         }
         let hero = self.creature_type(Creature::Hero);
-        let race = self.catalog.monster_types[self.race.species.index()];
+        let race = self.catalog.monster_types[self.hero_extras.race.species.index()];
         let mut sound = t.sound;
-        if m.id == self.quest_status.leader_id && sound > MS_ANIMAL {
+        if m.id == self.hero_extras.quest_status.leader_id && sound > MS_ANIMAL {
             // Leader might be poly'd; if he can still speak, give leader speech.
             sound = MS_LEADER;
-        } else if sound == MS_GUARDIAN && m.species != self.role.guard_species {
+        } else if sound == MS_GUARDIAN && m.species != self.hero_extras.role.guard_species {
             // Make sure it's your role's quest guardian; adjust if not.
             let kind = crate::monster::monster_type::genus(m.species, true);
             sound = self.catalog.monster_types[kind.index()].sound;
@@ -664,7 +664,7 @@ impl Game {
             }
             MS_SPELL => Speech::Does("seems to mutter a cantrip."),
             MS_NURSE => {
-                let worn = self.worn;
+                let worn = self.hero_extras.worn;
                 let armed = worn.weapon.is_some_and(|w| {
                     self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_tool(w)
                 });
@@ -680,7 +680,7 @@ impl Game {
                 .any(Option::is_some);
                 says(if armed {
                     "Put that weapon away before you hurt someone!"
-                } else if dressed && self.role.species == PM_HEALER {
+                } else if dressed && self.hero_extras.role.species == PM_HEALER {
                     "Doc, I can't help you unless you cooperate."
                 } else if dressed {
                     "Please undress so I can examine you."
@@ -832,12 +832,12 @@ impl Game {
             let blood = self.body_part(BLOOD);
             Speech::Says(format!("I vant to suck your {blood}!"))
         } else {
-            let name = &self.race.individual;
+            let name = &self.hero_extras.race.individual;
             let race = name
                 .female
                 .filter(|_| self.flags.female)
                 .or(name.male)
-                .or(self.race.noun)
+                .or(self.hero_extras.race.noun)
                 .unwrap_or_default();
             let race = crate::object::names::grammar::an(if polymorphed {
                 self.hero_form_name_by_current_sex()
@@ -867,7 +867,7 @@ impl Game {
                     "Fight, scum!",
                     "Here is what I have to say!",
                 ];
-                let lines = if m.species == self.role.species {
+                let lines = if m.species == self.hero_extras.role.species {
                     SAME_ROLE
                 } else {
                     OTHER_ROLE

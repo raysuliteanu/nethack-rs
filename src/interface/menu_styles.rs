@@ -104,7 +104,7 @@ impl Game {
     /// C: invent.c:count_buc()
     /// C: invent.c:tally_BUCX()
     pub(crate) fn curse_letters_of(&mut self, objects: &[ObjectId]) -> Vec<u8> {
-        if self.role.species == PM_CLERIC {
+        if self.hero_extras.role.species == PM_CLERIC {
             for &object in objects {
                 let object = self.objects.get_mut(object);
                 object.buc_known = object.class != COIN_CLASS;
@@ -146,7 +146,7 @@ impl Game {
         let Some(&first) = objects.first() else {
             return ClassAnswer::Cancelled;
         };
-        let carried = self.inventory == Some(first);
+        let carried = self.hero_extras.inventory == Some(first);
         let mut symbols = self.class_symbols_of(objects);
         if symbols.len() > 1 {
             symbols.extend(b" aA");
@@ -239,7 +239,7 @@ impl Game {
     /// can be taken off.
     /// C: invent.c:ggetobj()
     fn refuses_to_take_off(&mut self, class: i8) -> bool {
-        let worn = self.worn;
+        let worn = self.hero_extras.worn;
         let in_hand = [worn.weapon, worn.swap_weapon, worn.quiver];
         let is_of_class = |object: ObjectId| self.objects.get(object).class == class;
         if in_hand.into_iter().flatten().any(is_of_class) {
@@ -278,12 +278,12 @@ impl Game {
         combination: bool,
     ) -> ClassChoice {
         let verb = task.verb();
-        if self.inventory.is_none() {
+        if self.hero_extras.inventory.is_none() {
             self.you(&format!("have nothing to {verb}."));
             return ClassChoice::Finished(0);
         }
         self.context.loop_state.menu_classes.add(0);
-        let carried = self.objects.object_chain(self.inventory);
+        let carried = self.objects.object_chain(self.hero_extras.inventory);
         let is_limited = matches!(task, Task::TakeOff | Task::Identify);
         // Priests see the curse state of all they carry.
         self.curse_letters_of(&carried);
@@ -297,7 +297,7 @@ impl Game {
             return ClassChoice::Done(-1);
         }
         symbols.push(b' ');
-        if self.count_unpaid(self.inventory) != 0 {
+        if self.count_unpaid(self.hero_extras.inventory) != 0 {
             symbols.push(b'u');
         }
         symbols.extend(self.curse_letters_of(&suitable));
@@ -416,7 +416,7 @@ impl Game {
         let container = self.context.loop_state.current_container;
         let head = |game: &Self| match (task, container) {
             (Task::TakeOut, Some(container)) => game.objects.get(container).contents,
-            _ => game.inventory,
+            _ => game.hero_extras.inventory,
         };
         let uses_container = matches!(task, Task::PutIn | Task::TakeOut);
         let by_category = self.context.loop_state.menu_classes.has_category();

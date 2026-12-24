@@ -318,7 +318,7 @@ impl Game {
         if self.rush_mail_daemon(daemon, stop) {
             if !self.deaf() {
                 let hello = self.hello(Some(daemon));
-                let name = self.player_name.clone();
+                let name = self.hero_extras.player_name.clone();
                 self.verbalize(&format!("{hello}, {name}!  {text}."));
             } else {
                 self.print_message(&format!("Message:  {text}."));

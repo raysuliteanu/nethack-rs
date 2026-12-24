@@ -79,7 +79,7 @@ impl Game {
             0 => self.you_hear("a low buzzing."),
             1 => self.you_hear("an angry drone."),
             _ => {
-                let bonnet = if self.worn.helmet.is_some() {
+                let bonnet = if self.hero_extras.worn.helmet.is_some() {
                     "bonnet"
                 } else {
                     "(nonexistent) bonnet"

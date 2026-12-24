@@ -286,9 +286,15 @@ impl Game {
                 Some('D') => date(self.clock.now),
                 Some('v') => crate::program::playground::VERSION.to_owned(),
                 Some('u') => crate::program::playground::user_id().to_string(),
-                Some('n') if self.player_name.is_empty() => "unknown".to_owned(),
-                Some('n') => self.player_name.clone(),
-                Some('N') => self.player_name.chars().next().unwrap_or('u').to_string(),
+                Some('n') if self.hero_extras.player_name.is_empty() => "unknown".to_owned(),
+                Some('n') => self.hero_extras.player_name.clone(),
+                Some('N') => self
+                    .hero_extras
+                    .player_name
+                    .chars()
+                    .next()
+                    .unwrap_or('u')
+                    .to_string(),
                 Some(_) => break,
             };
             if name.len() + field.len() >= BUFSZ - 1 {
@@ -364,13 +370,13 @@ impl Game {
     fn character_summary(&self) -> String {
         let female = self.flags.female;
         let alignment = &ALIGNS[(1 - self.hero.alignment.kind) as usize];
-        let role = &self.role.name;
+        let role = &self.hero_extras.role.name;
         format!(
             "{}, {} {} {} {}",
-            self.player_name,
+            self.hero_extras.player_name,
             alignment.adjective.unwrap_or_default(),
             GENDERS[usize::from(female)].adjective.unwrap_or_default(),
-            self.race.adjective.unwrap_or_default(),
+            self.hero_extras.race.adjective.unwrap_or_default(),
             role.female
                 .filter(|_| female)
                 .or(role.male)
@@ -411,7 +417,7 @@ impl Game {
         self.dump_line("");
         self.dump_line("Inventory:");
         self.display_inventory(&[], true);
-        let carried = self.objects.object_chain(self.inventory);
+        let carried = self.objects.object_chain(self.hero_extras.inventory);
         self.show_contents(&carried, true);
         let when = if how.hero_died() {
             LookedAt::Dead
@@ -466,7 +472,7 @@ mod tests {
     #[test]
     fn a_name_is_filled_in_as_in_c() {
         let mut game = Game::new(1, 1);
-        game.player_name = "A b/c".to_owned();
+        game.hero_extras.player_name = "A b/c".to_owned();
         game.clock.birthday = 1_709_294_400;
         game.clock.now = game.clock.birthday + 60;
         let name = |format: &str| game.dump_log_name(format);
@@ -478,7 +484,7 @@ mod tests {
         // A field that does not fit does too.
         let long = "x".repeat(250);
         assert_eq!(name(&format!("{long}%t")), long);
-        game.player_name.clear();
+        game.hero_extras.player_name.clear();
         assert_eq!(game.dump_log_name("%n%N"), "unknownu");
     }
 

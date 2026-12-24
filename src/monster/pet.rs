@@ -53,11 +53,11 @@ impl Game {
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
     fn pet_type(&mut self) -> Species {
-        if self.role.pet_species != NON_PM {
-            self.role.pet_species
-        } else if self.preferred_pet == b'c' {
+        if self.hero_extras.role.pet_species != NON_PM {
+            self.hero_extras.role.pet_species
+        } else if self.hero_extras.preferred_pet == b'c' {
             PM_KITTEN
-        } else if self.preferred_pet == b'd' {
+        } else if self.hero_extras.preferred_pet == b'd' {
             PM_LITTLE_DOG
         } else if self.rng.below(2) != 0 {
             PM_KITTEN
@@ -69,20 +69,20 @@ impl Game {
     /// Makes the hero's starting pet next to the hero, named and tame.
     /// C: dog.c:makedog()
     pub fn make_starting_pet(&mut self) -> Option<MonsterId> {
-        if self.preferred_pet == b'n' {
+        if self.hero_extras.preferred_pet == b'n' {
             self.context.action.starting_pet_species = i32::from(NON_PM.0);
             return None;
         }
         let pet_type = self.pet_type();
         self.context.action.starting_pet_species = i32::from(pet_type.0);
         let mut pet_name = match pet_type {
-            PM_LITTLE_DOG => self.dog_name.clone(),
-            PM_KITTEN => self.cat_name.clone(),
-            PM_PONY => self.horse_name.clone(),
+            PM_LITTLE_DOG => self.hero_extras.dog_name.clone(),
+            PM_KITTEN => self.hero_extras.cat_name.clone(),
+            PM_PONY => self.hero_extras.horse_name.clone(),
             _ => String::new(),
         };
         if pet_name.is_empty() && pet_type == PM_LITTLE_DOG {
-            let role = self.role.species;
+            let role = self.hero_extras.role.species;
             if role == PM_CAVE_DWELLER {
                 pet_name = "Slasher".to_owned();
             }
@@ -120,8 +120,8 @@ impl Game {
             panic!("makedog() when startingpet_mid is already non-zero?");
         }
 
-        let used = self.pet_name_used;
-        self.pet_name_used += 1;
+        let used = self.hero_extras.pet_name_used;
+        self.hero_extras.pet_name_used += 1;
         if used == 0 && !pet_name.is_empty() {
             self.name_monster(monster, &pet_name);
         }
@@ -336,7 +336,7 @@ impl Game {
             let is_starting_pet = m.id == self.context.action.starting_pet_id
                 && i32::from(species.0) == self.context.action.starting_pet_species;
             // Tourists earn points for the first instance of each type.
-            if self.role.species == PM_TOURIST
+            if self.hero_extras.role.species == PM_TOURIST
                 && !is_starting_pet
                 && species == self.monster_type_of(monster).species_index_of()
             {

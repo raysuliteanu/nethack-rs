@@ -234,7 +234,7 @@ impl Game {
         let object_type = self.objects.get(object).kind;
         Some(match object_type {
             BLINDFOLD | LENSES => {
-                match self.worn.blindfold {
+                match self.hero_extras.worn.blindfold {
                     Some(worn) if worn == object => {
                         if !self.cursed(object) {
                             self.blindfold_off(object);

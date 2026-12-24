@@ -295,10 +295,10 @@ impl Game {
         let object = self.objects.remove(id);
         let mask = object.worn_mask & (W_BALL | W_CHAIN);
         if mask.contains(W_BALL) {
-            self.worn.ball = None;
+            self.hero_extras.worn.ball = None;
         }
         if mask.contains(W_CHAIN) {
-            self.worn.chain = None;
+            self.hero_extras.worn.chain = None;
         }
         // The game's state, which comes after the level, has them unworn.
         let property = self.catalog.object_types.types[object.kind.index()].property;
@@ -511,9 +511,9 @@ impl Game {
                 writer.i16(number);
             }
         }
-        writer.i32(self.hero_track_count);
-        writer.i32(self.hero_track_index);
-        for &place in &self.hero_track[..self.hero_track_count as usize] {
+        writer.i32(self.hero_extras.hero_track_count);
+        writer.i32(self.hero_extras.hero_track_index);
+        for &place in &self.hero_extras.hero_track[..self.hero_extras.hero_track_count as usize] {
             writer.coord(place);
         }
         if free {
@@ -722,7 +722,7 @@ impl Game {
     /// C: save.c:store_plname_in_file()
     fn save_player_id(&self, writer: &mut SaveWriter) {
         let mut id = self.player_id().into_bytes();
-        id[self.player_name.len()] = 0; // Hides all but the name.
+        id[self.hero_extras.player_name.len()] = 0; // Hides all but the name.
         id.resize(PLAYER_ID_SIZE, 0);
         id[PLAYER_ID_SIZE - 1] = self.play_mode_letter() as u8;
         writer.i32(PLAYER_ID_SIZE as i32);
@@ -738,9 +738,9 @@ impl Game {
         };
         format!(
             "{}-{}-{}-{}-{alignment}",
-            self.player_name,
-            self.role.file_code.unwrap_or_default(),
-            self.race.file_code.unwrap_or_default(),
+            self.hero_extras.player_name,
+            self.hero_extras.role.file_code.unwrap_or_default(),
+            self.hero_extras.race.file_code.unwrap_or_default(),
             if self.flags.female { "Fem" } else { "Mal" },
         )
     }
@@ -784,7 +784,7 @@ impl Game {
 
         // The killer, then those that a property will bring, newest first.
         let delayed = self.context.loop_state.delayed_killers.iter().rev();
-        let mut killers = vec![self.last_killer.clone()];
+        let mut killers = vec![self.hero_extras.last_killer.clone()];
         killers.extend(delayed.map(|killer| SavedKiller {
             another_follows: false,
             property: killer.property.into(),
@@ -803,8 +803,11 @@ impl Game {
         let in_limbo = |id: Option<ObjectId>| {
             id.filter(|&id| self.objects.get(id).location == crate::object::OBJ_FREE)
         };
-        let (ball, chain) = (in_limbo(self.worn.ball), in_limbo(self.worn.chain));
-        self.save_objects(writer, self.inventory, free);
+        let (ball, chain) = (
+            in_limbo(self.hero_extras.worn.ball),
+            in_limbo(self.hero_extras.worn.chain),
+        );
+        self.save_objects(writer, self.hero_extras.inventory, free);
         for object in [ball, chain].into_iter().flatten() {
             writer.object(self.objects.get(object).clone(), turn);
             if free {
@@ -815,9 +818,12 @@ impl Game {
         self.save_objects(writer, self.off_level_lists.migrating_objects, free);
         self.save_monsters(writer, self.off_level_lists.migrating_monsters, free);
         if free {
-            (self.inventory, self.off_level_lists.migrating_objects) = (None, None);
+            (
+                self.hero_extras.inventory,
+                self.off_level_lists.migrating_objects,
+            ) = (None, None);
             self.off_level_lists.migrating_monsters = None;
-            self.worn = Default::default();
+            self.hero_extras.worn = Default::default();
         }
         for vitals in &mut self.catalog.monster_vitals {
             writer.structure(vitals);
@@ -827,8 +833,8 @@ impl Game {
         for level in &mut self.topology.special_levels {
             writer.structure(level);
         }
-        writer.structure(&mut self.quest_status);
-        for spell in &mut self.spellbook {
+        writer.structure(&mut self.hero_extras.quest_status);
+        for spell in &mut self.hero_extras.spellbook {
             writer.structure(spell);
         }
         for state in &mut self.catalog.artifacts.states {
@@ -842,7 +848,7 @@ impl Game {
         for &offset in oracles {
             writer.u64(offset as u64);
         }
-        writer.text(32, &self.role_name);
+        writer.text(32, &self.hero_extras.role_name);
         writer.text(32, &self.catalog.player_fruit);
         self.save_fruits(writer);
         self.save_object_types(writer);

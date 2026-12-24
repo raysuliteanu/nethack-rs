@@ -95,7 +95,7 @@ impl Game {
     /// C: artifact.c:hack_artifacts()
     pub(crate) fn customize_artifacts(&mut self) {
         let alignment = ALIGNS[self.flags.initial_alignment as usize].value;
-        let role = self.role.species;
+        let role = self.hero_extras.role.species;
         let list = &mut self.catalog.artifacts.list;
         for art in list[1..]
             .iter_mut()
@@ -108,7 +108,7 @@ impl Game {
         if role != PM_KNIGHT {
             list[ART_EXCALIBUR].role = nethack_data::tables::ids::NON_PM;
         }
-        let quest_artifact = self.role.quest_artifact.0 as usize;
+        let quest_artifact = self.hero_extras.role.quest_artifact.0 as usize;
         if quest_artifact != 0 {
             list[quest_artifact].alignment = alignment;
             list[quest_artifact].role = role;
@@ -258,7 +258,7 @@ impl Game {
         let bits = worn & extrinsic;
         let warned = p != WARN_OF_MON || !self.context.action.warning_type.object.is_empty();
         self.objects
-            .object_chain(self.inventory)
+            .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&object| {
                 let o = self.objects.get(object);
@@ -275,7 +275,7 @@ impl Game {
                         && (a.carried_special_effects.contains(effect)
                             || (a.special_effects.contains(effect) && !o.worn_mask.is_empty())))
                     // Sunsword.
-                    || (Some(object) == self.worn.weapon
+                    || (Some(object) == self.hero_extras.worn.weapon
                         && p == BLND_RES
                         && extrinsic.contains(W_WEP))
             })
@@ -290,7 +290,7 @@ impl Game {
         max_gift_value: u8,
     ) -> Option<ObjectId> {
         use nethack_data::tables::ids::{NON_PM, P_BASIC, P_SKILLED, WEAPON_CLASS};
-        let role = self.role.species;
+        let role = self.hero_extras.role.species;
         let mut eligible = Vec::new();
         // Resorted to if there is nothing better.
         let mut fallback = Vec::new();
@@ -305,7 +305,7 @@ impl Game {
                 || (a.alignment != alignment && a.alignment != A_NONE)
                 // Avoid enemies' equipment.
                 || (a.race != NON_PM
-                    && self.catalog.monster_types[a.race.index()].race_hostile(self.race.hate_mask))
+                    && self.catalog.monster_types[a.race.index()].race_hostile(self.hero_extras.race.hate_mask))
             {
                 continue;
             }
@@ -358,7 +358,7 @@ impl Game {
     ) -> ObjectId {
         let object_type = self.objects.get(object).kind;
         let unique = self.catalog.object_types.types[object_type.index()].unique;
-        let role = self.role.species;
+        let role = self.hero_extras.role.species;
         let eligible: Vec<usize> = self
             .catalog
             .artifacts
@@ -440,11 +440,11 @@ impl Game {
         }
         if self.objects.get(object).artifact != 0 {
             // Can't dual-wield with artifact as secondary weapon.
-            if Some(object) == self.worn.swap_weapon {
+            if Some(object) == self.hero_extras.worn.swap_weapon {
                 self.stop_two_weapon();
             }
             // Activate warning if you've just named your weapon "Sting".
-            if Some(object) == self.worn.weapon {
+            if Some(object) == self.hero_extras.worn.weapon {
                 self.set_artifact_powers(object, true, nethack_data::tables::ids::W_WEP);
             }
             // If obj is owned by a shop, increase your bill.
@@ -764,8 +764,8 @@ impl Game {
         // All quest artifacts are self-willed.
         let self_willed = effects.contains(SPFX_INTEL);
         let bad_class = self_willed
-            && ((artifact.role != NON_PM && artifact.role != self.role.species)
-                || (artifact.race != NON_PM && artifact.race != self.race.species));
+            && ((artifact.role != NON_PM && artifact.role != self.hero_extras.role.species)
+                || (artifact.race != NON_PM && artifact.race != self.hero_extras.race.species));
         let alignment = self.hero.alignment;
         let mut bad_alignment = effects.contains(SPFX_RESTR)
             && artifact.alignment != A_NONE
@@ -831,8 +831,9 @@ impl Game {
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
                 || (!self.hero_polymorphed()
-                    && nethack_data::tables::monster_type::race_mask(self.race.self_mask)
-                        & artifact.target
+                    && nethack_data::tables::monster_type::race_mask(
+                        self.hero_extras.race.self_mask,
+                    ) & artifact.target
                         != 0)
                 || (artifact.target & M2_WERE.bits() != 0 && self.hero.lycanthropy >= LOW_PM)
         } else if effects.contains(SPFX_DALIGN) {
@@ -919,7 +920,7 @@ impl Game {
     /// C: artifact.c:glow_color()
     pub(crate) fn warning_blade_glows(&mut self, count: i32) {
         use nethack_data::tables::ids::{ART_GRIMTOOTH, ART_ORCRIST, ART_STING};
-        let Some(blade) = self.worn.weapon else {
+        let Some(blade) = self.hero_extras.worn.weapon else {
             return;
         };
         let artifact = ArtifactNumber(self.objects.get(blade).artifact as i16);
@@ -961,7 +962,8 @@ impl Game {
     /// C macro: obj.h:u_wield_art()
     /// C: artifact.c:is_art()
     pub(crate) fn wields_artifact(&self, artifact: ArtifactNumber) -> bool {
-        self.worn
+        self.hero_extras
+            .worn
             .weapon
             .is_some_and(|w| ArtifactNumber(self.objects.get(w).artifact as i16) == artifact)
     }
@@ -971,7 +973,7 @@ impl Game {
     pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
         let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
-            && artifact == self.role.quest_artifact
+            && artifact == self.hero_extras.role.quest_artifact
     }
 
     /// Whether `object` is Grimtooth, which is always poisoned.

@@ -228,7 +228,7 @@ impl Game {
     /// name has a hyphen, which then does not start a role.
     /// C: unixmain.c:whoami()
     pub(super) fn name_hero_after_user(&mut self) -> bool {
-        if !self.player_name.is_empty() {
+        if !self.hero_extras.player_name.is_empty() {
             return false;
         }
         let name = ["USER", "LOGNAME"]
@@ -240,8 +240,8 @@ impl Game {
             return false;
         };
         let end = name.floor_char_boundary(crate::options::PLAYER_NAME_SIZE - 1);
-        self.player_name = name[..end].to_owned();
-        self.player_name.contains('-')
+        self.hero_extras.player_name = name[..end].to_owned();
+        self.hero_extras.player_name.contains('-')
     }
 
     /// Whether `users`, names with spaces between or "*", has the user.
@@ -254,7 +254,7 @@ impl Game {
             return true;
         }
         let name = if self.options.system.checks_player_name {
-            Some(self.player_name.clone())
+            Some(self.hero_extras.player_name.clone())
         } else {
             account_name()
         };
@@ -423,7 +423,7 @@ mod tests {
     fn only_listed_users_may_use_wizard_mode() {
         let mut game = Game::new(1, 1);
         game.options.system.checks_player_name = true;
-        game.player_name = "bob".to_owned();
+        game.hero_extras.player_name = "bob".to_owned();
         assert!(!game.may_use_wizard_mode());
         game.options.system.wizards = Some("ann bobby".to_owned());
         assert!(!game.may_use_wizard_mode());
