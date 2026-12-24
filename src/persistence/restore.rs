@@ -1632,9 +1632,6 @@ impl Game {
         }
         // After the object classes are known.
         self.catalog.object_types.init_class_probabilities();
-        if self.flags.insurance_checkpoint {
-            self.save_state_for_recovery();
-        }
         let here = self.topology.ledger_no(self.hero.level);
         // C indexes its levels with these; a game's are in range.
         let is_level = |ledger: i32| (1..MAX_LEVELS as i32).contains(&ledger);
@@ -1679,6 +1676,9 @@ impl Game {
         self.display.vision.full_recalc = true;
         self.run_timers(); // Expire all timers that have gone off while away.
         self.program.state.restoring = Restoring::No;
+        // The first checkpoint of the restored session: every level file has
+        // been written and the current level read back in.
+        self.save_current_state();
         if self.interface.message_state.early_raw_messages != 0
             && !self.program.state.beyond_savefile_load
         {

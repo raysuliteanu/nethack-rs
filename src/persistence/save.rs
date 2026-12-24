@@ -726,6 +726,9 @@ impl Game {
         writer.text(SAVE_NAME_SIZE, &self.save_file_name());
         writer.header();
         self.save_player_id(&mut writer);
+        // The monsters are still in memory, unlike when the game is saved,
+        // and recovery needs to know who they are.
+        (self.hero.saved_stuck_to, self.hero.saved_steed) = (self.hero.stuck_to, self.hero.steed);
         self.save_game_state(&mut writer, false);
         self.program.state.saving = was_saving;
         if let Err(why) = self.write_level_file(0, &writer.finish().0) {
@@ -791,6 +794,8 @@ impl Game {
         writer.i64(self.program.reserved.0);
         writer.i32(self.program.reserved.1);
         writer.structure(&mut self.hero);
+        // Only the file needs them.
+        (self.hero.saved_stuck_to, self.hero.saved_steed) = (None, None);
         let digits = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
         writer.bytes(digits(self.clock.birthday).as_bytes());
         writer.i64(self.clock.play_time.total);
