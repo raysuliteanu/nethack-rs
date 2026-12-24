@@ -437,7 +437,7 @@ impl Game {
             self.you(&format!("give {name} {offer} {currency}."));
         }
         self.pay_monster(monster, offer);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         offer
     }
 

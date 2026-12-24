@@ -124,7 +124,7 @@ impl Game {
         }
         self.remove_from_inventory(gold);
         self.add_to_monster_inventory(monster, gold);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// `monster` gives the hero `amount` of gold.
@@ -147,7 +147,7 @@ impl Game {
             self.drop_free(gold, false);
         } else {
             self.add_to_inventory(gold);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
     }
 
@@ -166,7 +166,7 @@ impl Game {
         } else if balance < 0 {
             self.paid_by_monster(shopkeeper, -balance);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if robbed != 0 {
             self.shop_of_mut(shopkeeper).robbed = (robbed - amount).max(0);
         }

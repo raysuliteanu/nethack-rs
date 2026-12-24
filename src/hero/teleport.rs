@@ -438,7 +438,7 @@ impl Game {
         }
         // Bypassing spelleffects(); apply energy cost directly.
         self.hero.energy -= energy;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         None
     }
 

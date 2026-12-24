@@ -165,7 +165,7 @@ impl Game {
                     self.stop_occupation();
                     self.you("faint from lack of food.");
                     self.increment_intrinsic_timeout(DEAF, i64::from(duration));
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     self.set_multi_turn(-duration);
                     self.loop_state.multi_reason = Some("fainted from lack of food".to_owned());
                     self.loop_state.can_move_message = Some("You regain consciousness.".to_owned());
@@ -177,7 +177,7 @@ impl Game {
                 }
             } else if h < -(100 + 10 * i32::from(self.current_attribute(A_CON))) {
                 self.hero.hunger_state = STARVED;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 self.update_status_lines();
                 self.you("die from starvation.");
                 self.hero_dies(Death::Starved, Killer::By("starvation"));
@@ -253,7 +253,7 @@ impl Game {
                 _ => {}
             }
             self.hero.hunger_state = new_hunger_state;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             self.update_status_lines();
             let hit_points = if self.hero_polymorphed() {
                 self.hero.polymorph_hit_points
@@ -445,7 +445,7 @@ impl Game {
     /// C: eat.c:fpostfx()
     fn royal_jelly_heals_form(&mut self, amount: i32) {
         self.hero.polymorph_hit_points += amount;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if self.hero.polymorph_hit_points > self.hero.polymorph_max_hit_points {
             if self.rng.below(17) == 0 {
                 self.set_max_hit_points(self.hero.polymorph_max_hit_points + 1);
@@ -675,7 +675,7 @@ impl Game {
     pub(crate) fn hear_again(&mut self) {
         if self.rng.below(2) == 0 {
             self.make_deaf(0, false);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
     }
 
@@ -722,7 +722,7 @@ impl Game {
             };
             self.print_message_the(&format!("world spins and {how}."));
             self.increment_intrinsic_timeout(DEAF, i64::from(duration));
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             self.set_multi_turn(-duration);
             self.loop_state.multi_reason = Some("unconscious from rotten food".to_owned());
             self.loop_state.can_move_message = Some("You are conscious again.".to_owned());
@@ -1208,7 +1208,7 @@ impl Game {
             self.hero.hunger_state = FAINTING;
         }
         self.stop_occupation();
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// Asks a metal eater whether to eat the bear trap, iron bars or gold where

@@ -783,7 +783,7 @@ impl Game {
                 for o in self.objects.object_chain(self.inventory) {
                     self.cancel_item(o);
                 }
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 self.find_armor_class();
                 if self.hero_polymorphed() {
                     self.cancel_hero_form();
@@ -1057,15 +1057,15 @@ impl Game {
                 RIN_ADORNMENT if ring => attributes = &[A_CHA],
                 RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= special,
                 RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= special,
-                RIN_PROTECTION if ring => self.display.display_state.update_status = true,
+                RIN_PROTECTION if ring => self.display.state.update_status = true,
                 GAUNTLETS_OF_DEXTERITY if worn.contains(W_ARMG) => attributes = &[A_DEX],
                 HELM_OF_BRILLIANCE if worn.contains(W_ARMH) => attributes = &[A_INT, A_WIS],
-                _ if worn.intersects(W_ARMOR) => self.display.display_state.update_status = true,
+                _ if worn.intersects(W_ARMOR) => self.display.state.update_status = true,
                 _ => {}
             }
             for &a in attributes {
                 self.hero.attribute_bonus.values[a] -= special;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
         }
         let enchanted = special != 0

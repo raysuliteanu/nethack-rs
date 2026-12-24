@@ -211,7 +211,7 @@ impl Game {
     pub(in crate::action) fn hero_change_alignment(&mut self, new: i8, helm_on: bool) {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.hero.alignment.kind = new;
         let hallucinating = self.hallucination();
         let adjective = crate::hero::role::alignment_text(new);
@@ -247,7 +247,7 @@ impl Game {
     pub(crate) fn hero_converts(&mut self, new: i8) {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0; // Lose divine protection.
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         let adjective = crate::hero::role::alignment_text(new);
         let text = format!("permanently converted to {adjective}");
         self.live_log(crate::command::chronicle::LOG_ALIGNMENT, &text);

@@ -917,7 +917,7 @@ impl Game {
     /// The hero is stuck to `monster`, or to nothing.
     /// C: mon.c:set_ustuck()
     pub(crate) fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.hero.stuck_to = monster;
         if monster.is_none() {
             self.hero.swallowed = false;

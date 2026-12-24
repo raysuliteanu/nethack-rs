@@ -1269,7 +1269,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         if o.quantity != count && o.kind != LOADSTONE {
             object = self.split_object(object, count);

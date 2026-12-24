@@ -488,7 +488,7 @@ impl Game {
                     }
                 )),
             }
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else if self.last_encumbrance > new_load {
             match new_load {
                 0 => self.your("movements are now unencumbered."),
@@ -503,7 +503,7 @@ impl Game {
                 }
                 _ => {}
             }
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.last_encumbrance = new_load;
     }
@@ -721,7 +721,7 @@ impl Game {
             self.encumbrance_message(); // Carrying capacity might have changed.
             return false;
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.set_multi_turn(0); // Stop running or resting.
         if !self.hero.properties[FLYING].blocked.is_empty() {
             // Controlled flight no longer overridden by levitation.
@@ -837,7 +837,7 @@ impl Game {
     /// The hero starts to levitate.
     /// C: trap.c:float_up()
     pub(crate) fn float_up(&mut self) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if self.hero.trap_turns != 0 {
             self.trap_holds_floating_hero();
             // When still trapped, float_vs_flight() below will block

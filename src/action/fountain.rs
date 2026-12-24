@@ -430,7 +430,7 @@ impl Game {
             let limit = self.hero.attribute_max.values[i];
             if self.hero.attributes.values[i] < limit {
                 self.hero.attributes.values[i] = limit;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
         }
         // Gain ability, blessed if "natural" luck is high.

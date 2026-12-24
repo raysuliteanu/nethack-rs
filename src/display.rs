@@ -243,7 +243,7 @@ pub struct Display {
     /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
     pub vision: Box<crate::display::vision::Vision>,
     /// C: disp
-    pub(crate) display_state: crate::game::DisplayState,
+    pub(crate) state: crate::game::DisplayState,
     /// The map symbols in use (`symbols.c`).
     pub symbols: Box<crate::display::symbols::Symbols>,
     /// How each glyph is drawn on this level.
@@ -252,7 +252,7 @@ pub struct Display {
     /// C: gg.glyphmap_perlevel_flags
     pub(crate) glyph_map_level_flags: u32,
     /// `display.c`'s function statics.
-    pub(crate) display_statics: crate::display::DisplayStatics,
+    pub(crate) statics: crate::display::DisplayStatics,
     /// Each glyph's name in lower case, once one is asked for.
     /// C: glyphid_cache
     pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
@@ -269,7 +269,7 @@ impl Default for Display {
             glyph_buffer: Default::default(),
             flushing: false,
             vision: Box::default(),
-            display_state: crate::game::DisplayState::default(),
+            state: crate::game::DisplayState::default(),
             symbols: Box::default(),
             // C's zeroed table until the first reset_glyphmap().
             glyph_map: vec![
@@ -277,7 +277,7 @@ impl Default for Display {
                 nethack_data::tables::ids::MAX_GLYPH as usize
             ],
             glyph_map_level_flags: 0,
-            display_statics: Default::default(),
+            statics: Default::default(),
             glyph_names: None,
             last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
             customization_complaints: 0,

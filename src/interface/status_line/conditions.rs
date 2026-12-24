@@ -350,7 +350,7 @@ impl Game {
         let changes = state.enabled != chosen;
         state.enabled = chosen;
         if changes {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         changes
     }

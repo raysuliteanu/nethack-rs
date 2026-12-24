@@ -325,7 +325,7 @@ impl Game {
             let name = self.object_types.types[kind.index()].name.unwrap_or("");
             let damage = self.maybe_half_physical_damage(damage.max(1));
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else if self.hero.dz == 0 {
             self.dig_sideways(tool, digging_verb);
         } else {

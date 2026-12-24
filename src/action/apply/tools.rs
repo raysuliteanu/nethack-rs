@@ -1332,7 +1332,7 @@ impl Game {
             }
         }
         if limit > 0 {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else {
             self.print_message("Nothing seems to happen.");
         }

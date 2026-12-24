@@ -227,7 +227,7 @@ impl Game {
         }
         if !map_only {
             self.update_inventory();
-            self.display.display_state.redraw_status = true;
+            self.display.state.redraw_status = true;
         }
         self.program.state.redrawing = false;
     }
@@ -353,17 +353,17 @@ impl Game {
     /// Clears the screen and the glyph buffer.
     /// C: display.c:cls()
     pub(crate) fn clear_screen(&mut self) {
-        if self.display.display_statics.clearing_screen {
+        if self.display.statics.clearing_screen {
             return;
         }
-        self.display.display_statics.clearing_screen = true;
+        self.display.statics.clearing_screen = true;
         let win_message = self.interface.windows.message;
         self.window.display_window(win_message, false);
-        self.display.display_state.redraw_status = true;
+        self.display.state.redraw_status = true;
         let win_map = self.interface.windows.map;
         self.window.clear_window(win_map);
         self.clear_glyph_buffer();
-        self.display.display_statics.clearing_screen = false;
+        self.display.statics.clearing_screen = false;
     }
 
     /// Sends the changed glyphs to the map window, row by row, then puts
@@ -374,16 +374,16 @@ impl Game {
     /// C macro: display.c:reset_glyph_bbox()
     pub(crate) fn flush_screen(&mut self, cursor_on_u: bool) {
         if self.suppress_map_output()
-            || self.display.display_statics.delay_flushing
+            || self.display.statics.delay_flushing
             || self.display.flushing
         {
             return;
         }
         self.display.flushing = true;
         self.tell_port_settings();
-        if self.display.display_state.update_status || self.display.display_state.redraw_status {
+        if self.display.state.update_status || self.display.state.redraw_status {
             self.update_status_lines();
-        } else if self.display.display_state.update_status_time {
+        } else if self.display.state.update_status_time {
             self.update_time_status();
         }
         let win_map = self.interface.windows.map;
@@ -422,7 +422,7 @@ impl Game {
             return;
         }
         self.toggle_delay_flushing();
-        if !self.display.display_statics.delay_flushing {
+        if !self.display.statics.delay_flushing {
             self.flush_screen(true);
         }
     }
@@ -430,7 +430,7 @@ impl Game {
     /// Toggles holding back all flushing.
     /// C: display.c:flush_screen()
     fn toggle_delay_flushing(&mut self) {
-        self.display.display_statics.delay_flushing = !self.display.display_statics.delay_flushing;
+        self.display.statics.delay_flushing = !self.display.statics.delay_flushing;
     }
 
     /// The glyph shown at (`x`, `y`).

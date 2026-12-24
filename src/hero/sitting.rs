@@ -59,7 +59,7 @@ impl Game {
         }
         if lost {
             self.you("notice you have no gold!");
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else {
             self.you_feel("a strange sensation.");
         }
@@ -169,7 +169,7 @@ impl Game {
                 self.make_blinded(0, true);
                 self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
                 self.heal_legs(0);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             5 => self.lose_all_gold(),
             6 => {

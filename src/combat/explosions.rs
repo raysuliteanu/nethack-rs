@@ -411,7 +411,7 @@ impl Game {
                 } else {
                     self.hero.hit_points -= hero_damage;
                 }
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             // They saw whether the hero resists it.
             let seen = match damage_type {

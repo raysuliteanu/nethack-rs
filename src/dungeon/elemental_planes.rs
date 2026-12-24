@@ -494,7 +494,7 @@ impl Game {
             self.print_message("Kaboom!!!  Boom!!  Boom!!");
             let turns = self.rng.range(20, 30);
             self.increment_intrinsic_timeout(nethack_data::tables::ids::DEAF, turns.into());
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             if !self.hero.invulnerable {
                 self.stop_occupation();
                 self.set_multi_turn(-3);

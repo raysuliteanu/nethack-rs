@@ -111,7 +111,7 @@ impl Game {
             return ECMD_OK;
         }
         self.hero.energy -= 15;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
@@ -288,7 +288,7 @@ impl Game {
             return ECMD_OK;
         }
         self.hero.energy -= 10;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.you("call upon your brethren for help!");
         self.exercise(A_WIS, true);
         if self.summon_for_were(self.hero.current_species, true).0 == 0 {
@@ -319,7 +319,7 @@ impl Game {
             return ECMD_OK;
         }
         self.hero.energy -= 15;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
 
         let mut looked = 0;
         for monster in self.monsters.monster_chain(self.level.monsters) {
@@ -597,7 +597,7 @@ impl Game {
             return ECMD_OK;
         }
         self.hero.energy -= 10;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.you("concentrate.");
         self.print_message("A wave of psychic energy pours out.");
         for monster in self.monsters.monster_chain(self.level.monsters) {

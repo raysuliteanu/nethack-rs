@@ -482,7 +482,7 @@ impl Game {
         let gloves = worn.gloves == Some(object);
         let mut drained = |attribute: usize| {
             self.hero.attribute_bonus.values[attribute] -= 1;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         };
         match kind {
             RIN_GAIN_STRENGTH if ring => drained(A_STR),
@@ -490,7 +490,7 @@ impl Game {
             RIN_ADORNMENT if ring => drained(A_CHA),
             RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= 1,
             RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= 1,
-            RIN_PROTECTION if ring => self.display.display_state.update_status = true,
+            RIN_PROTECTION if ring => self.display.state.update_status = true,
             HELM_OF_BRILLIANCE if helmet && mask.contains(W_ARMH) => {
                 drained(A_INT);
                 drained(A_WIS);
@@ -498,7 +498,7 @@ impl Game {
             GAUNTLETS_OF_DEXTERITY if gloves && mask.contains(W_ARMG) => drained(A_DEX),
             _ => {}
         }
-        if self.display.display_state.update_status {
+        if self.display.state.update_status {
             self.update_status_lines();
         }
         if self.objects.get(object).location == OBJ_INVENT {

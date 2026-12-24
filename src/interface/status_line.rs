@@ -455,7 +455,7 @@ impl Game {
                 .enable_status_field(info.field, info.name, format, enabled);
         }
         self.interface.status_lines.update_all = true;
-        self.display.display_state.redraw_status = true;
+        self.display.state.redraw_status = true;
     }
 
     /// Whether the options and the hero's form call for `field`.
@@ -489,9 +489,9 @@ impl Game {
         {
             self.update_status_via_window_port();
         }
-        self.display.display_state.update_status = false;
-        self.display.display_state.redraw_status = false;
-        self.display.display_state.update_status_time = false;
+        self.display.state.update_status = false;
+        self.display.state.redraw_status = false;
+        self.display.state.update_status_time = false;
     }
 
     /// The hero's rank, or what they have turned into.
@@ -887,7 +887,7 @@ impl Game {
     pub(crate) fn experience_percent_changing(&self) -> bool {
         let lines = &self.interface.status_lines;
         let percent = self.experience_percentage();
-        if self.display.display_state.update_status
+        if self.display.state.update_status
             || lines.rules[BL_XP].is_empty()
             || percent == lines.fields[lines.current_index][BL_XP].percent
         {
@@ -935,7 +935,7 @@ impl Game {
         if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
             self.status_update_time();
         }
-        self.display.display_state.update_status_time = false;
+        self.display.state.update_status_time = false;
     }
 
     /// Reports the turn counter, then flushes the status window.
@@ -963,16 +963,16 @@ impl Game {
             }
         }
         // Every window port here asks for both resets and flushes.
-        if self.display.display_state.redraw_status {
+        if self.display.state.redraw_status {
             self.window
                 .status_update(BL_RESET, None, 0, 0, NO_COLOR, None);
         } else if updated != 0 {
             self.window
                 .status_update(BL_FLUSH, None, 0, 0, NO_COLOR, None);
         }
-        self.display.display_state.update_status = false;
-        self.display.display_state.redraw_status = false;
-        self.display.display_state.update_status_time = false;
+        self.display.state.update_status = false;
+        self.display.state.redraw_status = false;
+        self.display.state.update_status_time = false;
         self.interface.status_lines.update_all = false;
     }
 

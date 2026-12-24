@@ -30,7 +30,7 @@ impl Game {
             // A bug fix by ab@unido.
             return;
         }
-        self.display.display_state.update_status |= self.multi_turn >= 0;
+        self.display.state.update_status |= self.multi_turn >= 0;
         self.hero.invulnerable = false;
         self.hero.fell_asleep_at = 0;
         self.multi_turn = turns;
@@ -46,7 +46,7 @@ impl Game {
     /// C: hack.c:unmul()
     /// C: eat.c:Finish_digestion()
     pub(crate) fn end_multi_turn(&mut self, msg_override: Option<&str>) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.multi_turn = 0;
         if let Some(msg) = msg_override {
             self.loop_state.can_move_message = Some(msg.to_owned());
@@ -90,7 +90,7 @@ impl Game {
         if self.action_context.run_mode != 0 {
             self.action_context.run_mode = 0;
             if self.flags.time {
-                self.display.display_state.update_status_time = true;
+                self.display.state.update_status_time = true;
             }
             if self.flags.terrainstatus {
                 // Changes while running did not update the status line.
@@ -119,7 +119,7 @@ impl Game {
             // Leap mode updates every 7th step; walk and crawl every step.
             if self.flags.runmode != RUN_LEAP || self.clock.moves % 7 == 0 {
                 // moveloop() suppresses time_botl while running.
-                self.display.display_state.update_status_time = self.flags.time;
+                self.display.state.update_status_time = self.flags.time;
                 self.cursor_on_hero();
                 self.window.delay_output();
                 if self.flags.runmode == RUN_CRAWL {
@@ -141,7 +141,7 @@ impl Game {
         };
         if *hit_points > 1 {
             *hit_points -= 1;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else {
             self.you("pass out from exertion!");
             self.exercise(nethack_data::tables::ids::A_CON, false);

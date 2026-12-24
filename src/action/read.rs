@@ -2274,7 +2274,7 @@ impl Game {
                 self.hero.energy = max;
                 self.hero.max_energy = max;
             }
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             return false;
         }
         if !self.object_types.types[object_type.index()].name_known {

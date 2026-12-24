@@ -506,7 +506,7 @@ impl Game {
         self.hero_dies(Death::Slimed, killer);
         // Life-saved; even so, hero still has turned into green slime.
         self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if flags.intersects(G_GENOD) {
             let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
             self.urgent_message(if self.instance_flags.last_msg == declined {
@@ -551,7 +551,7 @@ impl Game {
         );
         // Life-saved.
         self.hero.properties[SICK].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.hero.sickness_type = 0;
     }
 
@@ -559,7 +559,7 @@ impl Game {
     /// C: timeout.c:done_timeout()
     fn survive_timeout(&mut self, property: u8) {
         self.hero.properties[property].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// The hero will soon stop passing through walls.
@@ -674,7 +674,7 @@ impl Game {
             DEAF => {
                 self.set_intrinsic_timeout(DEAF, 1);
                 self.make_deaf(0, true);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 if !self.deaf() {
                     self.stop_occupation();
                 }
@@ -731,7 +731,7 @@ impl Game {
             }
             FLYING => {
                 if was_flying && !self.flying() {
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     self.you("land.");
                     self.spot_effects(true);
                 }

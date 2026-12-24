@@ -1889,7 +1889,7 @@ impl Game {
             }
             // Inflict damage now; we know it can't be fatal.
             self.hero.polymorph_hit_points -= taken;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             result.damage = 0; // Don't inflict more damage below.
             if self.clone_hero().is_some() {
                 let name = self.monster_name(aggressor);
@@ -2150,7 +2150,7 @@ impl Game {
         if self.hero.properties[SICK].intrinsic != 0 {
             self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if leaves {
             self.remove_monster(nurse);
             result.finish(ATTACK_DEFENDER_DIED);

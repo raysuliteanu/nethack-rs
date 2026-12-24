@@ -38,7 +38,7 @@ impl Game {
             self.you_feel(&format!("less {how} now."));
         }
         if (turns != 0) != (old != 0) {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.set_intrinsic_timeout(CONFUSION, turns);
     }
@@ -66,7 +66,7 @@ impl Game {
             }
         }
         if (turns != 0) != (old != 0) {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.set_intrinsic_timeout(STUNNED, turns);
     }
@@ -138,7 +138,7 @@ impl Game {
     /// What changes when the hero goes blind or can see again.
     /// C: potion.c:toggle_blindness()
     pub(super) fn toggle_blindness(&mut self) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.display.vision.full_recalc = true;
         self.recalculate_vision(0);
         let has = |g: &Game, p: u8| {
@@ -202,7 +202,7 @@ impl Game {
                 self.see_traps();
             }
             self.update_inventory();
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             if talk {
                 self.print_message(&if turns == 0 {
                     format!("Everything {verb} SO boring now.")
@@ -221,7 +221,7 @@ impl Game {
         let talk = talk && !self.unaware();
         self.set_intrinsic_timeout(DEAF, turns);
         if (turns != 0) != (old != 0) {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             if talk {
                 self.you(if old != 0 && !self.deaf() {
                     "can hear again."
@@ -239,7 +239,7 @@ impl Game {
         // UB-027: bug-compatible with C, which asks for a new status line
         // only when the fingers stay as they were.
         if self.glib() == (turns != 0) {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.set_intrinsic_timeout(GLIB, turns);
         if self.worn.gloves.is_some() {
@@ -271,7 +271,7 @@ impl Game {
         let was = self.hero.properties[SLIMED].intrinsic != 0;
         self.set_intrinsic_timeout(SLIMED, turns);
         if (turns != 0) != was {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             if let Some(message) = message {
                 self.print_message(message);
             }
@@ -306,7 +306,7 @@ impl Game {
             }
             self.set_intrinsic_timeout(SICK, turns);
             self.hero.sickness_type |= kind;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         } else if old != 0 && kind & self.hero.sickness_type != 0 {
             self.hero.sickness_type &= !kind;
             if self.hero.sickness_type != 0 {
@@ -320,7 +320,7 @@ impl Game {
                 }
                 self.hero.properties[SICK].intrinsic = 0;
             }
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         let known = self.delayed_killer_of(SICK).is_some();
         if self.hero.properties[SICK].intrinsic != 0 {
@@ -345,7 +345,7 @@ impl Game {
         let old = self.hero.properties[VOMITING].intrinsic;
         let talk = talk && !self.unaware();
         self.set_intrinsic_timeout(VOMITING, turns);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if turns == 0 && old != 0 && talk {
             self.you_feel("much less nauseated now.");
         }
@@ -358,7 +358,7 @@ impl Game {
         let old = self.hero.properties[STONED].intrinsic;
         self.set_intrinsic_timeout(STONED, turns);
         if (turns != 0) != (old != 0) {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             if let Some(msg) = msg {
                 self.print_message(msg);
             }

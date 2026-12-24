@@ -569,7 +569,7 @@ impl Game {
                 }
                 self.you("can breathe again.");
                 self.hero.properties[STRANGLED].intrinsic = 0;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             Trouble::Lava => {
                 // Teleport should always succeed, but if not, just untrap them.
@@ -582,7 +582,7 @@ impl Game {
                 let stomach = self.body_part(STOMACH);
                 self.your(&format!("{stomach} feels content."));
                 self.init_hero_hunger();
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             Trouble::Sick => {
                 self.you_feel("better.");
@@ -597,7 +597,7 @@ impl Game {
                 let much = if lost > 6 { "much " } else { "" };
                 self.you_feel(&format!("{much}stronger."));
                 self.hero.attributes.values[A_STR] = most;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 if self.has_property(FIXED_ABIL) {
                     let held = self.what_holds_either_ring(RIN_SUSTAIN_ABILITY);
                     if held.is_some() {
@@ -661,7 +661,7 @@ impl Game {
                     let most = self.hero.attribute_max.values[i];
                     if self.hero.attributes.values[i] < most {
                         self.hero.attributes.values[i] = most;
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                     }
                 }
                 self.encumbrance_message();
@@ -715,7 +715,7 @@ impl Game {
         }
         self.set_own_max_hit_points(most.max(6));
         self.hero.hit_points = self.hero.max_hit_points;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// C: pray.c:fix_worst_trouble()
@@ -1532,7 +1532,7 @@ impl Game {
         let most = self.hero.attribute_max.values[A_STR];
         if self.hero.attributes.values[A_STR] < most {
             self.hero.attributes.values[A_STR] = most;
-            self.display.display_state.update_status = true; // Before potential message.
+            self.display.state.update_status = true; // Before potential message.
             self.encumbrance_message();
         }
         if self.hero.nutrition < 900 {
@@ -1547,7 +1547,7 @@ impl Game {
         // issuing a pat-on-head.
         self.hero.creamed = 0;
         self.make_blinded(0, true);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// C: pray.c:pleased()

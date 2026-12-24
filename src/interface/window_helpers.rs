@@ -237,9 +237,9 @@ impl Game {
     pub(crate) fn redraw_for_port(&mut self) {
         match self.window.take_redraw() {
             Redraw::None => {}
-            Redraw::StatusLater => self.display.display_state.redraw_status = true,
+            Redraw::StatusLater => self.display.state.redraw_status = true,
             Redraw::Status => {
-                self.display.display_state.redraw_status = true;
+                self.display.state.redraw_status = true;
                 // C's bot() waits for the hero too.
                 if self.interface.status_lines.initialized && self.hero.position.x != 0 {
                     self.update_status_lines();

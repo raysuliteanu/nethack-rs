@@ -843,7 +843,7 @@ impl Game {
             self.spell_backfire(spell);
             let n = self.rng.roll(energy);
             self.hero.energy = (self.hero.energy - n).max(0);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             return Err(ECMD_TIME);
         } else if sp_know <= KEEN / 200 {
             self.you("strain to recall the spell.");
@@ -873,7 +873,7 @@ impl Game {
             self.you_feel("the amulet draining your energy away.");
             let drained = self.rng.roll(2 * energy);
             self.hero.energy = (self.hero.energy - drained).max(0);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             result = ECMD_TIME;
         }
         if energy > self.hero.energy {
@@ -908,7 +908,7 @@ impl Game {
         if confused || self.rng.roll(100) > chance {
             self.you("fail to cast the spell correctly.");
             self.hero.energy -= energy / 2;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             return Err(ECMD_TIME);
         }
         Ok(energy)
@@ -1074,7 +1074,7 @@ impl Game {
         energy: i32,
     ) -> i32 {
         self.hero.energy -= energy;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.exercise(A_WIS, true);
         // An object for the spell to act through.
         let pseudo = self.make_object(object_type, false, false);

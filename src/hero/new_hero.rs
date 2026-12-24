@@ -1065,7 +1065,7 @@ impl Game {
     /// The hero starts out not hungry.
     /// C: eat.c:init_uhunger()
     pub(crate) fn init_hero_hunger(&mut self) {
-        self.display.display_state.update_status =
+        self.display.state.update_status =
             self.hero.hunger_state != NOT_HUNGRY || self.hero.attribute_temporary.values[A_STR] < 0;
         self.hero.nutrition = 900;
         self.hero.hunger_state = NOT_HUNGRY;

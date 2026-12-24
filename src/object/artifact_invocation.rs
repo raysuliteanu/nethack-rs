@@ -172,7 +172,7 @@ impl Game {
         };
         self.you_feel("drained...");
         self.hero.energy -= cost;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         true
     }
 
@@ -288,7 +288,7 @@ impl Game {
         if self.hero.properties[BLINDED].intrinsic & TIMEOUT > creamed {
             self.make_blinded(creamed, false);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// C: artifact.c:invoke_energy_boost()
@@ -304,7 +304,7 @@ impl Game {
             return;
         }
         self.hero.energy += boost;
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.you_feel("re-energized.");
     }
 

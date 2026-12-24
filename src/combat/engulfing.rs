@@ -44,7 +44,7 @@ impl Game {
     /// Monster `monster` lets the engulfed hero out, saying so if `message`.
     /// C: mhitu.c:expels()
     pub(crate) fn expel_hero(&mut self, monster: MonsterId, message: bool) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if message {
             self.report_expulsion(monster);
         }
@@ -497,7 +497,7 @@ impl Game {
         if healed != 0 && form.polymorph_hit_points < form.polymorph_max_hit_points {
             form.polymorph_hit_points =
                 (form.polymorph_hit_points + healed).min(form.polymorph_max_hit_points);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             self.print_message("Strangely, you feel better than before.");
             self.exercise(A_STR, true);
         }

@@ -582,7 +582,7 @@ impl Game {
                 if self.hero.energy > 0 {
                     self.hero.energy -= 1;
                 }
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 self.you("lose magical energy!");
             }
             return true;
@@ -604,7 +604,7 @@ impl Game {
             hero.max_energy += 1;
             hero.peak_energy = hero.peak_energy.max(hero.max_energy);
             hero.energy += 1;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             self.you("absorb magical energy!");
         }
         true

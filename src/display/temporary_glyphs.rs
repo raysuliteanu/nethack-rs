@@ -56,36 +56,27 @@ impl Game {
     pub fn temporary_glyph_at(&mut self, x: i16, y: i16) {
         match x {
             DISP_BEAM | DISP_ALL | DISP_TETHER | DISP_FLASH | DISP_ALWAYS => {
-                self.display
-                    .display_statics
-                    .temporary_glyphs
-                    .push(TemporaryGlyph {
-                        saved: Vec::new(),
-                        style: x,
-                        glyph: i32::from(y),
-                    });
+                self.display.statics.temporary_glyphs.push(TemporaryGlyph {
+                    saved: Vec::new(),
+                    style: x,
+                    glyph: i32::from(y),
+                });
                 self.flush_screen(false);
                 return;
             }
             DISP_FREEMEM => {
-                self.display.display_statics.temporary_glyphs.clear();
+                self.display.statics.temporary_glyphs.clear();
                 return;
             }
             _ => {}
         }
-        let Some(temporary) = self
-            .display
-            .display_statics
-            .temporary_glyphs
-            .last()
-            .cloned()
-        else {
+        let Some(temporary) = self.display.statics.temporary_glyphs.last().cloned() else {
             panic!("tmp_at: tglyph not initialized");
         };
         match x {
             DISP_CHANGE => {
                 self.display
-                    .display_statics
+                    .statics
                     .temporary_glyphs
                     .last_mut()
                     .expect("an effect")
@@ -113,7 +104,7 @@ impl Game {
                 } else if let Some(c) = temporary.saved.first() {
                     self.update_location(c.x, c.y);
                 }
-                self.display.display_statics.temporary_glyphs.pop();
+                self.display.statics.temporary_glyphs.pop();
             }
             _ => {
                 if !crate::dungeon::level::is_on_map(x, y) {
@@ -128,7 +119,7 @@ impl Game {
                         return;
                     }
                     self.display
-                        .display_statics
+                        .statics
                         .temporary_glyphs
                         .last_mut()
                         .expect("an effect")
@@ -143,7 +134,7 @@ impl Game {
                         self.show_glyph(p.x, p.y, g);
                     }
                     self.display
-                        .display_statics
+                        .statics
                         .temporary_glyphs
                         .last_mut()
                         .expect("an effect")
@@ -153,7 +144,7 @@ impl Game {
                     if let Some(&p) = temporary.saved.first() {
                         self.update_location(p.x, p.y);
                         self.display
-                            .display_statics
+                            .statics
                             .temporary_glyphs
                             .last_mut()
                             .expect("an effect")
@@ -165,7 +156,7 @@ impl Game {
                     }
                     let t = self
                         .display
-                        .display_statics
+                        .statics
                         .temporary_glyphs
                         .last_mut()
                         .expect("an effect");
@@ -174,7 +165,7 @@ impl Game {
                 }
                 let glyph = self
                     .display
-                    .display_statics
+                    .statics
                     .temporary_glyphs
                     .last()
                     .expect("an effect")
@@ -225,7 +216,7 @@ impl Game {
             self.clear_screen();
             self.update_status_lines();
         } else {
-            let last = self.display.display_statics.swallow_last;
+            let last = self.display.statics.swallow_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
                     if crate::dungeon::level::is_on_map(x, y) {
@@ -276,7 +267,7 @@ impl Game {
                 self.show_glyph(hero_x + 1, hero_y + 1, g);
             }
         }
-        self.display.display_statics.swallow_last = Coord {
+        self.display.statics.swallow_last = Coord {
             x: hero_x,
             y: hero_y,
         };
@@ -289,14 +280,14 @@ impl Game {
         if self.topology.is_named(self.hero.level, "water") || self.hero.swallowed {
             return;
         }
-        if mode == 1 || self.display.display_statics.water_delay {
+        if mode == 1 || self.display.statics.water_delay {
             self.clear_screen();
-            self.display.display_statics.water_delay = false;
+            self.display.statics.water_delay = false;
         } else if mode == 2 {
-            self.display.display_statics.water_delay = true;
+            self.display.statics.water_delay = true;
             return;
         } else {
-            let last = self.display.display_statics.water_last;
+            let last = self.display.statics.water_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
                     if crate::dungeon::level::is_on_map(x, y) {
@@ -319,7 +310,7 @@ impl Game {
                 }
             }
         }
-        self.display.display_statics.water_last = Coord {
+        self.display.statics.water_last = Coord {
             x: hero_x,
             y: hero_y,
         };
@@ -332,11 +323,11 @@ impl Game {
         if self.hero.swallowed {
             return;
         }
-        if mode == 1 || self.display.display_statics.ground_delay {
+        if mode == 1 || self.display.statics.ground_delay {
             self.clear_screen();
-            self.display.display_statics.ground_delay = false;
+            self.display.statics.ground_delay = false;
         } else if mode == 2 {
-            self.display.display_statics.ground_delay = true;
+            self.display.statics.ground_delay = true;
         } else {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.update_location(hero_x, hero_y);

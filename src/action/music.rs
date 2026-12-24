@@ -662,7 +662,7 @@ impl Game {
         }
         let loudness = if mundane { 5 } else { 40 };
         self.noise_wakes_monsters(self.hero.experience_level * loudness);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// The hero plays a fire or frost horn, which works like the wand.

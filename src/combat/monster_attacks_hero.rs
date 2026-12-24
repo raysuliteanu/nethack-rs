@@ -596,7 +596,7 @@ impl Game {
                 continue; // C's `continue` skips what follows too.
             };
             results[index] = result;
-            if self.display.display_state.update_status {
+            if self.display.state.update_status {
                 self.update_status_lines();
             }
             // Give player a chance of waking up before dying -kaa.
@@ -1060,13 +1060,13 @@ impl Game {
         } else if *most > minimum {
             *most = minimum;
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// The hero loses `damage` hit points to monster `monster`.
     /// C: mhitu.c:mdamageu()
     pub(crate) fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if self.hero_polymorphed() {
             self.hero.polymorph_hit_points -= damage;
             self.show_damage(damage);
@@ -1215,7 +1215,7 @@ impl Game {
             if self.hero.energy != 0 || self.hero.max_energy != 0 {
                 self.hero.energy = 0;
                 self.hero.max_energy = 0;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             "momentarily lethargic"
         } else {
@@ -1235,7 +1235,7 @@ impl Game {
             } else if self.hero.energy > self.hero.max_energy {
                 self.hero.energy = self.hero.max_energy;
             }
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             "your magical energy drain away"
         };
         self.you_feel(&format!("{what}{mark}"));
@@ -1301,7 +1301,7 @@ impl Game {
             let loss = 6 + self.rng.dice(4, 6);
             if self.hero.hit_points <= loss {
                 self.hero.hit_points = -1;
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 self.print_message_the("poison was deadly...");
                 let death = if killer.name().contains("poison") {
                     crate::end_of_game::Death::Died // "Poisoned by poison" is redundant.

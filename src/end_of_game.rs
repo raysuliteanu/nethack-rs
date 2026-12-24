@@ -419,7 +419,7 @@ impl Game {
             killer,
             Killer::An("riding accident") | Killer::By("riding accident")
         );
-        self.display.display_state.redraw_status = true; // Force full status update.
+        self.display.state.redraw_status = true; // Force full status update.
         self.update_status_lines();
         self.hero.deaths += 1;
         if self.hero.hit_points != 0
@@ -427,7 +427,7 @@ impl Game {
         {
             self.hero.hit_points = 0;
             self.hero.polymorph_hit_points = 0;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         if self.has_property(LIFESAVED) {
             self.print_message("But wait...");
@@ -474,11 +474,11 @@ impl Game {
     /// C: end.c:done()
     pub(crate) fn end_game_alive(&mut self, how: Death) -> ! {
         if how == Death::Quit && self.program.state.output_stopped {
-            self.display.display_state.update_status = false;
-            self.display.display_state.redraw_status = false;
-            self.display.display_state.update_status_time = false;
+            self.display.state.update_status = false;
+            self.display.state.redraw_status = false;
+            self.display.state.update_status_time = false;
         } else {
-            self.display.display_state.redraw_status = true; // Force full status update.
+            self.display.state.redraw_status = true; // Force full status update.
             self.update_status_lines();
         }
         let killer = match how {
@@ -562,7 +562,7 @@ impl Game {
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
             self.free_hero_from_trap(false);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.hero.rises_as = NON_PM.0;
         self.hero.properties[UNCHANGING].intrinsic = 0;
         self.cursor_on_hero();

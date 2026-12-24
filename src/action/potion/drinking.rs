@@ -409,7 +409,7 @@ impl Game {
                 self.hero.attributes.values[i] = limit;
                 self.hero.attribute_exercise.values[i] =
                     self.hero.attribute_exercise.values[i].max(0);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 if !blessed {
                     break;
                 }
@@ -1064,7 +1064,7 @@ impl Game {
         h.max_energy = (h.max_energy + count).max(0);
         h.peak_energy = h.peak_energy.max(h.max_energy);
         h.energy = (h.energy + 3 * count).min(h.max_energy).max(0);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         self.exercise(A_WIS, true);
     }
 
@@ -1105,7 +1105,7 @@ impl Game {
             self.make_vomiting(0, true);
             self.make_sick(0, None, true, SICK_ALL);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// The hero uses up `object` to no effect, saying `text`.
@@ -1182,7 +1182,7 @@ impl Game {
                     for _ in 0..A_MAX {
                         if self.hero.attributes.values[i] < self.hero.attribute_max.values[i] {
                             self.hero.attributes.values[i] += 1;
-                            self.display.display_state.update_status = true;
+                            self.display.state.update_status = true;
                             if !blessed {
                                 break;
                             }
@@ -1204,11 +1204,11 @@ impl Game {
                         && hero.polymorph_hit_points < hero.polymorph_max_hit_points
                     {
                         hero.polymorph_hit_points += 1;
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                     }
                     if hero.hit_points < hero.max_hit_points {
                         hero.hit_points += 1;
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                     }
                 }
                 if blessed
@@ -1229,7 +1229,7 @@ impl Game {
                         &mut self.hero.hit_points
                     };
                     *hit_points = (*hit_points - 5).max(1);
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     self.exercise(A_CON, false);
                 }
             }

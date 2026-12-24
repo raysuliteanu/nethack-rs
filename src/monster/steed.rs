@@ -366,7 +366,7 @@ impl Game {
         }
         self.take_monster_off_map(at.x, at.y);
         self.teleport_hero_to(at, MOVE_ALLOW_DRAG);
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         true
     }
 
@@ -734,11 +734,11 @@ impl Game {
             self.loop_state.dismounting = true;
             self.float_down(0, W_SADDLE);
             self.loop_state.dismounting = false;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
             self.encumbrance_message();
             self.display.vision.full_recalc = true;
         } else {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         // Polearms behave differently when not mounted.
         if self.worn.weapon.is_some_and(|w| self.is_polearm(w)) {

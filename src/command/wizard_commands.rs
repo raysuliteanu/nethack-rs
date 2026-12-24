@@ -769,7 +769,7 @@ impl Game {
                 } else {
                     self.increment_intrinsic_timeout(property, turns);
                 }
-                self.display.display_state.update_status = true; // With the message.
+                self.display.state.update_status = true; // With the message.
                 let how = if old != 0 { "increased by" } else { "set to" };
                 self.print_message(&format!("Timeout for {name} {how} {turns}."));
             }

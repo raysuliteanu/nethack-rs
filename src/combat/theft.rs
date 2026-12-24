@@ -115,7 +115,7 @@ impl Game {
             self.your("purse feels lighter.");
             self.thief_vanishes(monster);
             self.monster_flees(monster, 0, false, false);
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
     }
 

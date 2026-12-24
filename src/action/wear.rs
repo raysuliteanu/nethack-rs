@@ -280,7 +280,7 @@ impl Game {
                 self.hero.attribute_bonus.values[a] += delta;
             }
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// Finishes putting on the armor in `slot`, which is already worn.
@@ -364,7 +364,7 @@ impl Game {
                     && !p.blocked.contains(WornSlots::FROM_OUTSIDE)
                 {
                     self.objects.get_mut(object).known = true;
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     self.make_known(object_type);
                     self.float_up();
                     if self.levitation() {
@@ -376,7 +376,7 @@ impl Game {
             }
             GAUNTLETS_OF_POWER => {
                 self.make_known(object_type);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             GAUNTLETS_OF_DEXTERITY | HELM_OF_BRILLIANCE => {
                 self.adjust_attribute_bonus(object, special)
@@ -390,7 +390,7 @@ impl Game {
             CORNUTHAUM => {
                 let wizard = self.role.species == PM_WIZARD;
                 self.hero.attribute_bonus.values[A_CHA] += if wizard { 1 } else { -1 };
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 self.make_known(object_type);
             }
             HELM_OF_OPPOSITE_ALIGNMENT | DUNCE_CAP => self.cursing_helm_on(object),
@@ -442,7 +442,7 @@ impl Game {
                 self.update_inventory();
             }
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
         if self.hallucination() {
             self.print_message("My brain hurts!");
         } else if object_type == DUNCE_CAP {
@@ -486,11 +486,11 @@ impl Game {
                             self.change_luck(-1);
                         }
                     }
-                    DUNCE_CAP => self.display.display_state.update_status = true,
+                    DUNCE_CAP => self.display.state.update_status = true,
                     CORNUTHAUM if !cancelled => {
                         let wizard = self.role.species == PM_WIZARD;
                         self.hero.attribute_bonus.values[A_CHA] += if wizard { -1 } else { 1 };
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                     }
                     HELM_OF_TELEPATHY | HELM_OF_CAUTION => {
                         self.set_worn(None, mask);
@@ -515,7 +515,7 @@ impl Game {
                     GAUNTLETS_OF_FUMBLING => self.stop_fumbling(old_property),
                     GAUNTLETS_OF_POWER => {
                         self.make_known(object_type);
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                     }
                     GAUNTLETS_OF_DEXTERITY if !cancelled => {
                         self.adjust_attribute_bonus(object, -special)
@@ -714,7 +714,7 @@ impl Game {
                 // Don't use same message as polymorph.
                 if changed {
                     self.update_location(self.hero.position.x, self.hero.position.y);
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     let sex = if self.flags.female {
                         "feminine"
                     } else {
@@ -740,7 +740,7 @@ impl Game {
                 {
                     self.make_known(object_type);
                     self.hero.properties[STRANGLED].intrinsic = 6;
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     self.on_message(object);
                     on_msg_done = true;
                     self.print_message("It constricts your throat!");
@@ -764,7 +764,7 @@ impl Game {
                         self.make_known(object_type);
                         self.on_message(object);
                         on_msg_done = true;
-                        self.display.display_state.update_status = true;
+                        self.display.state.update_status = true;
                         self.you("are now in flight.");
                     }
                 }
@@ -822,7 +822,7 @@ impl Game {
             AMULET_OF_STRANGULATION => {
                 if self.hero.properties[STRANGLED].intrinsic != 0 {
                     self.hero.properties[STRANGLED].intrinsic = 0;
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     if self.hero_breathless() {
                         let neck = self.body_part(crate::monster::body_parts::NECK);
                         self.your(&format!("{neck} is no longer constricted!"));
@@ -842,7 +842,7 @@ impl Game {
             AMULET_OF_FLYING => {
                 self.float_vs_flight();
                 if was_flying && !self.flying() {
-                    self.display.display_state.update_status = true;
+                    self.display.state.update_status = true;
                     let at = self.hero.position;
                     let level = self.hero.level;
                     let over_liquid = self.is_pool(at.x, at.y)
@@ -895,7 +895,7 @@ impl Game {
         if observable || !self.extreme_attribute(which) {
             self.learn_ring(object, observable);
         }
-        self.display.display_state.update_status = true;
+        self.display.state.update_status = true;
     }
 
     /// Whether attribute `which` is as low or high as it can be.
@@ -1848,7 +1848,7 @@ impl Game {
                 });
                 self.hero.divine_protection = 0; // Lose your god's protection.
                 self.make_known(object_type);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
                 return ECMD_TIME;
             }
         } else if ring {
@@ -2583,7 +2583,7 @@ impl Game {
         }
         if armor_class != i32::from(self.hero.armor_class) {
             self.hero.armor_class = armor_class as i8;
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
     }
 

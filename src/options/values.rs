@@ -1968,11 +1968,11 @@ impl Game {
                     return;
                 }
                 self.status_initialize(true);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             O::Showscore | O::Showvers | O::Showexp | O::Time => {
                 self.status_initialize(true);
-                self.display.display_state.update_status = true;
+                self.display.state.update_status = true;
             }
             O::Fixinv | O::PriceQuotes | O::Sortpack | O::ImplicitUncursed | O::Wizweight => {
                 if !self.flags.invlet_constant {

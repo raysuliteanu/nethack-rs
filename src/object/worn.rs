@@ -786,7 +786,7 @@ impl Game {
         if (self.flags.weaponstatus && unworn.contains(W_WEP))
             || (self.flags.armorstatus && unworn.intersects(W_ARMOR))
         {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.update_inventory();
         self.recalculate_telepathy_range();
@@ -863,7 +863,7 @@ impl Game {
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))
         {
-            self.display.display_state.update_status = true;
+            self.display.state.update_status = true;
         }
         self.update_inventory();
         self.recalculate_telepathy_range();
