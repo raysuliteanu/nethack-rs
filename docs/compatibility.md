@@ -55,7 +55,9 @@ is meant to show no difference.
   complaint comes after the last screen's escape sequences, not before them
   as in C's buffered output.
 - A save or bones file whose values C would use to index its tables without
-  a check (undefined behaviour in C) is refused as damaged.
+  a check (undefined behaviour in C) is refused as damaged. So is a save
+  file whose hero's name has an impossible size or mode, for which C panics
+  ("get_plname_from_file() invalid plname size read").
 - On purpose, as not part of the game's play: a failure to give up a setuid
   game's rights stops the program ([UB-101](upstream-bugs.md)); and the menu
   of saved games finds compressed saves in a separate directory, as

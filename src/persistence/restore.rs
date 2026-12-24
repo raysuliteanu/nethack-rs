@@ -1288,6 +1288,17 @@ impl Game {
         let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
         self.dungeon_state.oracle_offsets = (oracles > 0).then_some(offsets);
         self.hero_extras.role_name = reader.text(32)?;
+        // A game that C 5.0.0 restored was saved again without it (UB-081).
+        if self.hero_extras.role_name.is_empty() {
+            let female = if self.hero_polymorphed() {
+                self.hero.own_female
+            } else {
+                self.flags.female
+            };
+            let names = self.hero_extras.role.name;
+            let name = names.female.filter(|_| female).or(names.male);
+            self.hero_extras.role_name = name.unwrap_or_default().to_owned();
+        }
         self.catalog.player_fruit = reader.text(32)?;
         self.catalog.fruits = reader.fruits()?;
         self.restore_object_types(reader)?;
@@ -1462,20 +1473,21 @@ impl Game {
         Ok(())
     }
 
-    /// Reads who the hero of a save file is; only the name matters. But C
-    /// copies it all over the name, and what does not fit over the role name
-    /// after it: UB-081 (docs/upstream-bugs.md), bug-compatible with C.
+    /// Reads who the hero of a save file is; only the name matters. C panics
+    /// at a size or a mode that cannot be; the port gives up on the file as
+    /// for anything else impossible in it.
     /// C: restore.c:get_plname_from_file()
+    /// C: restore.c:plnabort()
     fn restore_player_name(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        match reader.count()? {
-            PLAYER_ID_SIZE => {
-                const NAME_SIZE: usize = 32;
-                let mut id = SaveReader::new(reader.take(PLAYER_ID_SIZE)?.to_vec());
-                self.hero_extras.player_name = id.text(NAME_SIZE)?;
-                self.hero_extras.role_name = id.text(PLAYER_ID_SIZE - NAME_SIZE - 1)?;
-            }
-            _ => return Err(SaveError::Invalid("player")),
+        const NAME_SIZE: usize = 32;
+        if reader.count()? != PLAYER_ID_SIZE {
+            return Err(SaveError::Invalid("player"));
         }
+        let id = reader.take(PLAYER_ID_SIZE)?.to_vec();
+        if !b"-XD".contains(&id[PLAYER_ID_SIZE - 1]) {
+            return Err(SaveError::Invalid("player"));
+        }
+        self.hero_extras.player_name = SaveReader::new(id).text(NAME_SIZE - 1)?;
         Ok(())
     }
 
@@ -1483,6 +1495,7 @@ impl Game {
     /// gender and alignment, and how the game is played.
     /// C: files.c:get_saved_games()
     /// C: files.c:plname_from_file()
+    /// C: restore.c:get_plname_from_file()
     /// C: files.c:strcmp_wrap()
     pub(crate) fn saved_games(&mut self) -> Vec<(String, char)> {
         let Some(directory) = self.program.playground.path("save") else {
@@ -1518,13 +1531,14 @@ impl Game {
                 }
                 let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
                 let mode = char::from(id[PLAYER_ID_SIZE - 1]);
+                if !"-XD".contains(mode) {
+                    return None;
+                }
                 // The role and the rest come after the name.
                 let shown = &id[..PLAYER_ID_SIZE - 2];
-                let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
+                let end = shown.iter().position(|&c| c == 0)?;
                 let mut text = shown.to_vec();
-                if end < text.len() {
-                    text[end] = b'-';
-                }
+                text[end] = b'-';
                 let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
                 Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
             });
@@ -1883,6 +1897,15 @@ mod tests {
             assert_eq!(g.context.loop_state.pending_terrain_effects, 0);
         };
         assert_eq!(panic_from(&save, parked), None);
+    }
+
+    /// C 5.0.1 gives the role's name back to a game that 5.0.0 restored and
+    /// saved without it (UB-081).
+    #[test]
+    fn a_lost_role_name_is_found_again() {
+        let save = damaged_save(|g| g.hero_extras.role_name.clear());
+        let found = |g: &mut Game| assert_eq!(g.hero_extras.role_name, "Valkyrie");
+        assert_eq!(panic_from(&save, found), None);
     }
 
     #[test]

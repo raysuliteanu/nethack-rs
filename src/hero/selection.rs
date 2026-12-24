@@ -804,9 +804,11 @@ impl Game {
         self.clear_window(banner);
         match pick {
             Some(Choice::Value(at)) => {
-                self.hero_extras
-                    .player_name
-                    .clone_from(&saved[at as usize].0);
+                // The name only, without the role and the rest.
+                let shown = saved[at as usize].0.as_bytes();
+                let name = shown.split(|&c| c == b'-').next().unwrap_or_default();
+                let name = &name[..name.len().min(31)];
+                self.hero_extras.player_name = String::from_utf8_lossy(name).into_owned();
                 1
             }
             Some(Choice::Random) => {
