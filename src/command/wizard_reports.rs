@@ -485,12 +485,29 @@ impl Game {
                 TimerArg::Location(at) => i64::from(at.x) << 16 | i64::from(at.y),
                 TimerArg::Global(argument) => argument,
             };
-            lines.push(format!(
-                " {:4}   {:4}  {kind:<6} {}(0x{argument:x})",
-                timer.timeout,
-                timer.id,
-                crate::timer::TIMER_NAMES[timer.function_index as usize]
-            ));
+            let call = crate::timer::TIMER_NAMES[timer.function_index as usize];
+            let (timeout, id) = (timer.timeout, timer.id);
+            if let (crate::timer::ROT_CORPSE, TimerArg::Object(corpse)) =
+                (timer.function_index, timer.argument)
+            {
+                // A rotting corpse also shows its species.
+                let species = self.objects.get(corpse).corpse_species;
+                let name = usize::try_from(species)
+                    .ok()
+                    .filter(|&s| s < NUMMONS as usize)
+                    .and_then(|s| {
+                        self.catalog.monster_types[s].names
+                            [nethack_data::tables::monster_type::NEUTRAL as usize]
+                    })
+                    .unwrap_or("");
+                lines.push(format!(
+                    " {timeout:4}   {id:4}  {kind:<6} {call}(0x{argument:x} {name})"
+                ));
+            } else {
+                lines.push(format!(
+                    " {timeout:4}   {id:4}  {kind:<6} {call}(0x{argument:x})"
+                ));
+            }
         }
         lines.push(String::new());
         self.list_timed_properties(&mut lines);
