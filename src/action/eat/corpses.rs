@@ -19,6 +19,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Catalog, Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::Species;
 use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::*;
@@ -191,39 +192,16 @@ impl Game {
         self.make_stoned(0, Some(&msg), None);
     }
 
-    /// Whether eating a `species` gives property `prop`, which it can.
-    /// C: eat.c:should_givit()
-    pub(crate) fn should_give_intrinsic(&mut self, prop: u8, species: Species) -> bool {
-        let chance = match prop {
-            POISON_RES => {
-                if (species == PM_KILLER_BEE || species == PM_SCORPION) && self.rng.below(4) == 0 {
-                    1
-                } else {
-                    15
-                }
-            }
-            TELEPORT => 10,
-            TELEPORT_CONTROL => 12,
-            TELEPAT => 1,
-            _ => 15,
-        };
-        i32::from(self.catalog.monster_types[species.index()].level) > self.rng.below(chance)
-    }
-
-    /// C: eat.c:temp_givit()
-    fn temporary_intrinsic(&mut self, prop: u8, species: Species) -> bool {
-        let chance = match prop {
-            STONE_RES => 6,
-            ACID_RES => 3,
-            _ => return false,
-        };
-        i32::from(self.catalog.monster_types[species.index()].level) > self.rng.below(chance)
-    }
-
     /// Perhaps gives the hero property `prop` from eating a `species`.
     /// C: eat.c:givit()
     fn give_intrinsic(&mut self, prop: u8, species: Species) {
-        if !self.should_give_intrinsic(prop, species) && !self.temporary_intrinsic(prop, species) {
+        if !self
+            .catalog
+            .should_give_intrinsic(&mut self.rng, prop, species)
+            && !self
+                .catalog
+                .temporary_intrinsic(&mut self.rng, prop, species)
+        {
             return;
         }
         let hallucinating = self.hero.hallucination();
@@ -504,33 +482,11 @@ impl Game {
         if magical {
             self.eye_of_newt_buzz();
         }
-        match self.corpse_intrinsic(species) {
+        match self.catalog.corpse_intrinsic(&mut self.rng, species) {
             Some(None) => self.gain_strength(None, 0, true),
             Some(Some(prop)) => self.give_intrinsic(prop, species),
             None => {}
         }
-    }
-
-    /// What eating a `species` might give: a property, or strength
-    /// (`Some(None)`).
-    /// C: eat.c:corpse_intrinsic()
-    pub(crate) fn corpse_intrinsic(&mut self, species: Species) -> Option<Option<u8>> {
-        let strong = self.catalog.monster_types[species.index()].is_giant();
-        let mut count = i32::from(strong);
-        let mut prop = strong.then_some(None);
-        for i in 1..=LAST_PROP {
-            if !self.catalog.intrinsic_possible(i, species) {
-                continue;
-            }
-            count += 1;
-            if self.rng.below(count) == 0 {
-                prop = Some(Some(i));
-            }
-        }
-        if strong && count == 1 && self.rng.below(2) == 0 {
-            prop = None;
-        }
-        prop
     }
 
     /// The age of corpse `object`, which ice slows.
@@ -788,5 +744,65 @@ impl Catalog {
             TELEPAT => monster_type.telepathic(),
             _ => false,
         }
+    }
+
+    /// Whether eating a `species` gives property `prop`, which it can.
+    /// C: eat.c:should_givit()
+    pub(crate) fn should_give_intrinsic(
+        &self,
+        rng: &mut GameRng,
+        prop: u8,
+        species: Species,
+    ) -> bool {
+        let chance = match prop {
+            POISON_RES => {
+                if (species == PM_KILLER_BEE || species == PM_SCORPION) && rng.below(4) == 0 {
+                    1
+                } else {
+                    15
+                }
+            }
+            TELEPORT => 10,
+            TELEPORT_CONTROL => 12,
+            TELEPAT => 1,
+            _ => 15,
+        };
+        i32::from(self.monster_types[species.index()].level) > rng.below(chance)
+    }
+
+    /// C: eat.c:temp_givit()
+    fn temporary_intrinsic(&self, rng: &mut GameRng, prop: u8, species: Species) -> bool {
+        let chance = match prop {
+            STONE_RES => 6,
+            ACID_RES => 3,
+            _ => return false,
+        };
+        i32::from(self.monster_types[species.index()].level) > rng.below(chance)
+    }
+
+    /// What eating a `species` might give: a property, or strength
+    /// (`Some(None)`).
+    /// C: eat.c:corpse_intrinsic()
+    pub(crate) fn corpse_intrinsic(
+        &self,
+        rng: &mut GameRng,
+        species: Species,
+    ) -> Option<Option<u8>> {
+        let strong = self.monster_types[species.index()].is_giant();
+        let mut count = i32::from(strong);
+        let mut prop = strong.then_some(None);
+        for i in 1..=LAST_PROP {
+            if !self.intrinsic_possible(i, species) {
+                continue;
+            }
+            count += 1;
+            if rng.below(count) == 0 {
+                prop = Some(Some(i));
+            }
+        }
+        if strong && count == 1 && rng.below(2) == 0 {
+            prop = None;
+        }
+        prop
     }
 }

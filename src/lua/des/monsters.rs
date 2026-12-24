@@ -23,6 +23,7 @@ use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::MonsterCreationFlags;
 use nethack_data::tables::Species;
@@ -70,31 +71,6 @@ struct ScriptMonster {
     creation_flags: MonsterCreationFlags,
 }
 
-/// The monster type a script names, with its gender: the species' own, or
-/// the name's, or random.
-/// C: sp_lev.c:find_montype()
-fn find_monster_type(game: &mut Game, s: &str) -> (Species, i32) {
-    const MALE: i32 = 0;
-    const FEMALE: i32 = 1;
-    const NEUTRAL: i32 = 2;
-    let mut gender = NEUTRAL;
-    let (i, _) = crate::monster::monster_type::name_to_monster_plus(s, Some(&mut gender));
-    if (LOW_PM.0..NUMMONS).contains(&i.0) {
-        let data = &game.catalog.monster_types[i.index()];
-        let gender = if data.is_male() || data.is_female() {
-            if data.is_female() { FEMALE } else { MALE }
-        } else if gender == FEMALE {
-            FEMALE
-        } else if gender == MALE {
-            MALE
-        } else {
-            game.rng.below(2)
-        };
-        return (i, gender);
-    }
-    (nethack_data::tables::ids::NON_PM, NEUTRAL)
-}
-
 /// C: sp_lev.c:lspo_monster()
 /// C: sp_lev.c:get_table_monclass()
 /// C: sp_lev.c:get_table_montype()
@@ -139,7 +115,9 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                     m.id = nethack_data::tables::ids::NON_PM;
                 } else {
                     m.class = -1;
-                    let (id, gender) = find_monster_type(game, &String::from_utf8_lossy(given));
+                    let (id, gender) = game
+                        .catalog
+                        .find_monster_type(&mut game.rng, &String::from_utf8_lossy(given));
                     m.id = id;
                     // find_montype() picked a gender for every known species.
                     m.female = if gender == NEUTRAL {
@@ -219,7 +197,9 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 let mut gender = NEUTRAL;
                 if let Some(id) = optional_table_string(state, c"id") {
                     let game = self::game(state);
-                    (m.id, gender) = find_monster_type(game, &String::from_utf8_lossy(&id));
+                    (m.id, gender) = game
+                        .catalog
+                        .find_monster_type(&mut game.rng, &String::from_utf8_lossy(&id));
                     if m.id == nethack_data::tables::ids::NON_PM {
                         return raise_error(state, "Unknown monster id");
                     }
@@ -304,6 +284,31 @@ impl Catalog {
             humidity |= HOT;
         }
         humidity
+    }
+
+    /// The monster type a script names, with its gender: the species' own, or
+    /// the name's, or random.
+    /// C: sp_lev.c:find_montype()
+    fn find_monster_type(&self, rng: &mut GameRng, s: &str) -> (Species, i32) {
+        const MALE: i32 = 0;
+        const FEMALE: i32 = 1;
+        const NEUTRAL: i32 = 2;
+        let mut gender = NEUTRAL;
+        let (i, _) = crate::monster::monster_type::name_to_monster_plus(s, Some(&mut gender));
+        if (LOW_PM.0..NUMMONS).contains(&i.0) {
+            let data = &self.monster_types[i.index()];
+            let gender = if data.is_male() || data.is_female() {
+                if data.is_female() { FEMALE } else { MALE }
+            } else if gender == FEMALE {
+                FEMALE
+            } else if gender == MALE {
+                MALE
+            } else {
+                rng.below(2)
+            };
+            return (i, gender);
+        }
+        (nethack_data::tables::ids::NON_PM, NEUTRAL)
     }
 }
 

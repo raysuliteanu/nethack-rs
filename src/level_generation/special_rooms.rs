@@ -1200,37 +1200,11 @@ impl Game {
         }
     }
 
-    /// A random vegetarian food type.
-    /// C: shknam.c:shkveg()
-    fn shopkeeper_vegetarian_food(&mut self) -> usize {
-        let base = self.catalog.object_types.bases[FOOD_CLASS as usize] as usize;
-        let ok: Vec<usize> = (base..nethack_data::tables::ids::NUM_OBJECTS as usize)
-            .take_while(|&i| self.catalog.object_types.types[i].class == FOOD_CLASS)
-            .filter(|&i| self.catalog.is_vegetarian_type(i))
-            .collect();
-        let max_probability: i32 = ok
-            .iter()
-            .map(|&i| i32::from(self.catalog.object_types.types[i].probability))
-            .sum();
-        assert!(max_probability >= 1, "shkveg no veggy objects");
-        let mut prob = self.rng.roll(max_probability);
-        let mut j = 0;
-        let mut i = ok[0];
-        loop {
-            prob -= i32::from(self.catalog.object_types.types[i].probability);
-            if prob <= 0 {
-                break;
-            }
-            j += 1;
-            i = ok[j];
-        }
-        i
-    }
-
     /// A random item for a health food store.
     /// C: shknam.c:mkveggy_at()
     fn make_vegetarian_object_at(&mut self, spot_x: i16, spot_y: i16) {
-        let object_type = ObjectTypeId(self.shopkeeper_vegetarian_food() as i16);
+        let object_type =
+            ObjectTypeId(self.catalog.shopkeeper_vegetarian_food(&mut self.rng) as i16);
         let object = self.make_object_at(object_type, spot_x, spot_y, true, true);
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
@@ -1414,5 +1388,32 @@ impl Catalog {
         // The vegetarian stand-in for a corpse type, a lichen.
         (object_type == TIN.index() || object_type == CORPSE.index())
             && self.monster_types[PM_LICHEN.index()].vegetarian()
+    }
+
+    /// A random vegetarian food type.
+    /// C: shknam.c:shkveg()
+    fn shopkeeper_vegetarian_food(&self, rng: &mut GameRng) -> usize {
+        let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
+        let ok: Vec<usize> = (base..nethack_data::tables::ids::NUM_OBJECTS as usize)
+            .take_while(|&i| self.object_types.types[i].class == FOOD_CLASS)
+            .filter(|&i| self.is_vegetarian_type(i))
+            .collect();
+        let max_probability: i32 = ok
+            .iter()
+            .map(|&i| i32::from(self.object_types.types[i].probability))
+            .sum();
+        assert!(max_probability >= 1, "shkveg no veggy objects");
+        let mut prob = rng.roll(max_probability);
+        let mut j = 0;
+        let mut i = ok[0];
+        loop {
+            prob -= i32::from(self.object_types.types[i].probability);
+            if prob <= 0 {
+                break;
+            }
+            j += 1;
+            i = ok[j];
+        }
+        i
     }
 }

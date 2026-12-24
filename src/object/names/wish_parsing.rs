@@ -15,9 +15,11 @@
 
 use super::grammar::{make_plural, make_singular};
 use super::{BUFSZ, JAPANESE_ITEMS};
+use crate::game::Catalog;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
+use nethack_data::rng::GameRng;
 use nethack_data::support::util::{
     compare_ignore_case, compare_ignore_case_n, digit, find_substring_ignore_case, fuzzy_match,
 };
@@ -422,75 +424,6 @@ pub(in crate::object) fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool 
 }
 
 impl Game {
-    /// The object type named `name` in class `class` (any class if 0),
-    /// chosen by probability among the matches; `extra_probability` is added to
-    /// each one's chance. `STRANGE_OBJECT` if none: not an `Option`, as
-    /// most callers store it where `STRANGE_OBJECT` means unknown.
-    /// C: objnam.c:rnd_otyp_by_namedesc()
-    pub(crate) fn random_type_by_name_or_description(
-        &mut self,
-        name: &[u8],
-        class: i8,
-        extra_probability: i32,
-    ) -> ObjectTypeId {
-        if name.is_empty() {
-            return STRANGE_OBJECT;
-        }
-        let check_of = find_substring_ignore_case(name, b" of ").is_none();
-        let (low, high) = if class != 0 {
-            (
-                self.catalog.object_types.bases[class as usize],
-                self.catalog.object_types.bases[class as usize + 1] - 1,
-            )
-        } else {
-            (MAXOCLASSES as i32, NUM_OBJECTS as i32 - 1)
-        };
-        let partial = |type_name: &str| {
-            check_of
-                && find_substring_ignore_case(type_name.as_bytes(), b" of ")
-                    .is_some_and(|of| wish_match(name, &type_name.as_bytes()[of + 4..], false))
-        };
-        let mut valid_objects = Vec::new();
-        let mut max_probability = 0;
-        for i in low..=high {
-            let Some(type_name) = self.catalog.object_types.types[i as usize].name else {
-                continue;
-            };
-            let description = self.catalog.object_types.description(i as usize);
-            let kind = ObjectTypeId(i as i16);
-            if wish_match(name, type_name.as_bytes(), true)
-                || (kind != BELL_OF_OPENING
-                    && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&kind)
-                    && partial(type_name))
-                || description.is_some_and(|d| wish_match(name, d.as_bytes(), false))
-                || description.is_some_and(partial)
-                || self.catalog.object_types.called_names[i as usize]
-                    .as_ref()
-                    .is_some_and(|called| wish_match(name, called.as_bytes(), false))
-            {
-                valid_objects.push(kind);
-                max_probability +=
-                    i32::from(self.catalog.object_types.types[i as usize].probability)
-                        + extra_probability;
-            }
-        }
-        if !valid_objects.is_empty() && max_probability != 0 {
-            let mut prob = self.rng.below(max_probability);
-            let mut i = 0;
-            while i < valid_objects.len() - 1 {
-                prob -= i32::from(
-                    self.catalog.object_types.types[valid_objects[i].index()].probability,
-                ) + extra_probability;
-                if prob < 0 {
-                    break;
-                }
-                i += 1;
-            }
-            return valid_objects[i];
-        }
-        STRANGE_OBJECT
-    }
-
     /// The object a player names, as when wishing; `None` text makes a
     /// random object.
     /// C: objnam.c:readobjnam()
@@ -571,11 +504,17 @@ impl Game {
         };
         loop {
             next = match next {
-                Next::Fallthrough | Next::Retry => match self.read_object_name_postparse2(&mut d) {
+                Next::Fallthrough | Next::Retry => match self
+                    .catalog
+                    .read_object_name_postparse2(&mut self.rng, &mut d)
+                {
                     Next::Fallthrough => Next::Srch,
                     other => other,
                 },
-                Next::Srch => match self.read_object_name_postparse3(&mut d)? {
+                Next::Srch => match self
+                    .catalog
+                    .read_object_name_postparse3(&mut self.rng, &mut d)?
+                {
                     Next::Fallthrough => Next::Wiztrap,
                     other => other,
                 },
@@ -605,7 +544,7 @@ impl Game {
                             None
                         };
                         if let Some(skill) = skill {
-                            d.kind = self.random_weapon_of_skill(skill);
+                            d.kind = self.catalog.random_weapon_of_skill(&mut self.rng, skill);
                             next = Next::Typfnd;
                             continue;
                         }
@@ -1181,8 +1120,12 @@ impl Game {
                             base,
                             l.min(BUFSZ as isize - 1) as i32,
                         );
-                        let k =
-                            self.random_type_by_name_or_description(&amulet_text, AMULET_CLASS, 0);
+                        let k = self.catalog.random_type_by_name_or_description(
+                            &mut self.rng,
+                            &amulet_text,
+                            AMULET_CLASS,
+                            0,
+                        );
                         if k != STRANGE_OBJECT {
                             d.kind = k;
                             return Ok(Next::Typfnd);
@@ -1223,248 +1166,6 @@ impl Game {
             }
         }
         Ok(Next::Fallthrough)
-    }
-
-    /// C: objnam.c:readobjnam_postparse2()
-    fn read_object_name_postparse2(&mut self, d: &mut ObjectNameParse) -> Next {
-        // "grey stone" must come before general "stone".
-        if let Some(r) = O_RANGES
-            .iter()
-            .find(|r| compare_ignore_case(d.s(d.cursor), r.0) == 0)
-        {
-            d.kind = self.random_type_in_range(r.2, r.3);
-            return Next::Typfnd;
-        }
-        let p = d.scan.expect("set by postparse1") as isize;
-        if !d.differs_at_ignore_case(p - 6, b" stone") || !d.differs_at_ignore_case(p - 4, b" gem")
-        {
-            let cut = if compare_ignore_case(d.s((p - 4) as usize), b" gem") == 0 {
-                4
-            } else {
-                6
-            };
-            d.mem[(p - cut) as usize] = 0;
-            d.class = GEM_CLASS;
-            d.description = Some(d.cursor);
-            d.actual_name = Some(d.cursor);
-            return Next::Srch;
-        } else if compare_ignore_case(d.s(d.cursor), b"looking glass") == 0 {
-            // Avoid a false hit on "* glass".
-        } else if !d.differs_at_ignore_case(p - 6, b" glass")
-            || compare_ignore_case(d.s(d.cursor), b"glass") == 0
-        {
-            let mut s = d.cursor;
-            // "broken glass" doesn't exist.
-            if d.broken || d.find_ignore_case(s, b"broken").is_some() {
-                return Next::Return(Wish::Nothing);
-            }
-            for prefix in [&b"worthless "[..], b"piece of "] {
-                if starts_with_ignore_case(d.s(s), prefix) {
-                    s += prefix.len();
-                }
-            }
-            if starts_with_ignore_case(d.s(s), b"colored ") {
-                s += 8;
-            } else if starts_with_ignore_case(d.s(s), b"coloured ") {
-                s += 9;
-            }
-            if compare_ignore_case(d.s(s), b"glass") == 0 {
-                // A random color, of 9.
-                d.kind = ObjectTypeId(
-                    FIRST_GLASS_GEM.0
-                        + self
-                            .rng
-                            .below(i32::from(LAST_GLASS_GEM.0 - FIRST_GLASS_GEM.0 + 1))
-                            as i16,
-                );
-                if self.catalog.object_types.types[d.kind.index()].class == GEM_CLASS {
-                    return Next::Typfnd;
-                }
-                d.kind = ObjectTypeId(0);
-            } else {
-                let mut text = b"worthless piece of ".to_vec();
-                text.extend_from_slice(d.s(s));
-                d.write_string_at(d.cursor, &text);
-            }
-        }
-        d.actual_name = Some(d.cursor);
-        if d.description.is_none() {
-            d.description = d.actual_name;
-        }
-        Next::Fallthrough
-    }
-
-    /// C: objnam.c:readobjnam_postparse3()
-    fn read_object_name_postparse3(
-        &mut self,
-        d: &mut ObjectNameParse,
-    ) -> Result<Next, &'static str> {
-        // Real names of gems first.
-        if d.class == 0
-            && let Some(actual_name) = d.actual_name
-        {
-            let actual = d.s(actual_name);
-            for i in
-                self.catalog.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM.0)
-            {
-                if self.catalog.object_types.types[i as usize]
-                    .name
-                    .is_some_and(|type_name| compare_ignore_case(actual, type_name.as_bytes()) == 0)
-                {
-                    d.kind = ObjectTypeId(i as i16);
-                    return Ok(Next::Typfnd);
-                }
-            }
-            // Plain "tin" could otherwise yield a "tin wand".
-            if compare_ignore_case(actual, b"tin") == 0 {
-                d.kind = TIN;
-                return Ok(Next::Typfnd);
-            }
-        }
-        // A null name matches nothing, without a draw.
-        let name = |d: &ObjectNameParse, at: Option<usize>| {
-            at.map(|at| d.s(at).to_vec()).unwrap_or_default()
-        };
-        let class = d.class;
-        d.kind = self.random_type_by_name_or_description(&name(d, d.actual_name), class, 1);
-        if d.kind == STRANGE_OBJECT && d.description != d.actual_name {
-            d.kind = self.random_type_by_name_or_description(&name(d, d.description), class, 1);
-        }
-        if d.kind == STRANGE_OBJECT {
-            d.kind = self.random_type_by_name_or_description(&name(d, d.called), class, 1);
-        }
-        if d.kind == STRANGE_OBJECT && Some(d.original_start) != d.actual_name {
-            d.kind =
-                self.random_type_by_name_or_description(&name(d, Some(d.original_start)), class, 1);
-        }
-        if d.kind != STRANGE_OBJECT {
-            return Ok(Next::Typfnd);
-        }
-        d.kind = ObjectTypeId(0);
-        if let Some(actual_name) = d.actual_name
-            && let Some(&(item, _)) = JAPANESE_ITEMS
-                .iter()
-                .find(|(_, name)| compare_ignore_case(d.s(actual_name), name) == 0)
-        {
-            d.kind = item;
-            return Ok(Next::Typfnd);
-        }
-        // "plate armor" with "armor" stripped: try "plate mail".
-        if d.class == ARMOR_CLASS && d.find_ignore_case(d.cursor, b"mail").is_none() {
-            let end = d.end_of_string(d.cursor);
-            d.write_string_at(end, b" mail");
-            return Ok(Next::Retry);
-        }
-        if compare_ignore_case(d.s(d.cursor), b"spinach") == 0 {
-            d.contents = TIN_SPINACH;
-            d.kind = TIN;
-            return Ok(Next::Typfnd);
-        }
-        // Fruits come last, so that they can't shadow real objects; strip
-        // the prefixes that food can have from the whole text again.
-        let mut fruit_cursor = FRUITBUF;
-        let (mut has_count, mut is_blessed, mut is_cursed, mut is_uncursed, mut is_half_eaten) =
-            (0, false, false, false, false);
-        loop {
-            let f = d.s(fruit_cursor);
-            if f.is_empty() {
-                break;
-            }
-            let l;
-            if starts_with_ignore_case(f, b"an ") {
-                (has_count, l) = (1, 3);
-            } else if starts_with_ignore_case(f, b"a ") {
-                (has_count, l) = (1, 2);
-            } else if has_count == 0 && digit(f[0]) {
-                has_count = d.number_at(fruit_cursor);
-                while digit(d.mem[fruit_cursor]) {
-                    fruit_cursor += 1;
-                }
-                while d.mem[fruit_cursor] == b' ' {
-                    fruit_cursor += 1;
-                }
-                l = 0;
-            } else if starts_with_ignore_case(f, b"blessed ") {
-                (is_blessed, l) = (true, 8);
-            } else if starts_with_ignore_case(f, b"cursed ") {
-                (is_cursed, l) = (true, 7);
-            } else if starts_with_ignore_case(f, b"uncursed ") {
-                (is_uncursed, l) = (true, 9);
-            } else if starts_with_ignore_case(f, b"partly eaten ") {
-                (is_half_eaten, l) = (true, 13);
-            } else if starts_with_ignore_case(f, b"partially eaten ") {
-                (is_half_eaten, l) = (true, 16);
-            } else {
-                break;
-            }
-            fruit_cursor += l;
-        }
-        let fruit_cursor = d.s(fruit_cursor).to_vec();
-        for fruit in &self.catalog.fruits {
-            // 1 exact, 2 singular, 3 plural; case matters.
-            let fruit_kind = if fruit_cursor == fruit.name {
-                1
-            } else if fruit_cursor == make_singular(&fruit.name) {
-                2
-            } else if fruit_cursor == make_plural(&fruit.name) {
-                3
-            } else {
-                continue;
-            };
-            d.kind = SLIME_MOLD;
-            d.blessed = is_blessed;
-            d.cursed = is_cursed;
-            d.uncursed = is_uncursed;
-            d.half_eaten = is_half_eaten;
-            if fruit_kind == 2 && has_count == 0 {
-                has_count = 1;
-            } else if fruit_kind == 3 && has_count == 0 {
-                has_count = 2;
-            }
-            d.count = has_count;
-            d.fruit_id = fruit.id;
-            return Ok(Next::Typfnd);
-        }
-        if d.class == 0
-            && let Some(actual) = d.actual_name
-            && let Some((name, kind)) = crate::object::artifact::find_artifact_by_name(
-                &self.catalog.artifacts.list,
-                d.s(actual),
-                true,
-            )
-        {
-            // It's an artifact specified by name, not type.
-            d.artifact_name = Some(name);
-            d.kind = kind;
-            return Ok(Next::Typfnd);
-        }
-        // A class but no type: alternate spellings in that class.
-        if d.class != 0 && d.kind == ObjectTypeId(0) {
-            let class = d.class;
-            if let Some(&(_, object_type)) = SPELLINGS.iter().find(|(spelled, object_type)| {
-                self.catalog.object_types.types[object_type.index()].class == class
-                    && wish_match(d.s(d.cursor), spelled, true)
-            }) {
-                d.kind = object_type;
-                return Ok(Next::Typfnd);
-            }
-        }
-        Ok(Next::Fallthrough)
-    }
-
-    /// A random type of weapon that `skill` applies to.
-    /// C: objnam.c:rnd_otyp_by_wpnskill()
-    fn random_weapon_of_skill(&mut self, skill: SkillKind) -> ObjectTypeId {
-        let kinds: Vec<ObjectTypeId> = (self.catalog.object_types.bases[WEAPON_CLASS as usize]
-            as i16..NUM_OBJECTS)
-            .map(ObjectTypeId)
-            .take_while(|&k| self.catalog.object_types.types[k.index()].class == WEAPON_CLASS)
-            .filter(|&k| self.catalog.object_types.types[k.index()].subtype == skill.0)
-            .collect();
-        if kinds.is_empty() {
-            return STRANGE_OBJECT;
-        }
-        kinds[self.rng.below(kinds.len() as i32) as usize]
     }
 
     /// Makes `object`, of type `kind`, one of `species` as far as a wish can.
@@ -1530,7 +1231,9 @@ impl Game {
             }
             EGG => {
                 // This also sets hatch timer if appropriate.
-                let species = self.can_be_hatched(i32::from(species.0));
+                let species = self
+                    .catalog
+                    .can_be_hatched(&mut self.rng, i32::from(species.0));
                 self.set_corpse_species(object, species);
             }
             FIGURINE => {
@@ -1568,7 +1271,9 @@ impl Game {
             match d.kind {
                 AMULET_OF_YENDOR => d.kind = FAKE_AMULET_OF_YENDOR,
                 CANDELABRUM_OF_INVOCATION => {
-                    d.kind = self.random_type_in_range(TALLOW_CANDLE, WAX_CANDLE)
+                    d.kind =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, TALLOW_CANDLE, WAX_CANDLE)
                 }
                 BELL_OF_OPENING => d.kind = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.kind = SPE_BLANK_PAPER,
@@ -1886,6 +1591,319 @@ impl Game {
             o.weight += WT_IRON_BALL_INCR;
         }
         Ok(Wish::Object(object))
+    }
+}
+
+impl Catalog {
+    /// The object type named `name` in class `class` (any class if 0),
+    /// chosen by probability among the matches; `extra_probability` is added to
+    /// each one's chance. `STRANGE_OBJECT` if none: not an `Option`, as
+    /// most callers store it where `STRANGE_OBJECT` means unknown.
+    /// C: objnam.c:rnd_otyp_by_namedesc()
+    pub(crate) fn random_type_by_name_or_description(
+        &self,
+        rng: &mut GameRng,
+        name: &[u8],
+        class: i8,
+        extra_probability: i32,
+    ) -> ObjectTypeId {
+        if name.is_empty() {
+            return STRANGE_OBJECT;
+        }
+        let check_of = find_substring_ignore_case(name, b" of ").is_none();
+        let (low, high) = if class != 0 {
+            (
+                self.object_types.bases[class as usize],
+                self.object_types.bases[class as usize + 1] - 1,
+            )
+        } else {
+            (MAXOCLASSES as i32, NUM_OBJECTS as i32 - 1)
+        };
+        let partial = |type_name: &str| {
+            check_of
+                && find_substring_ignore_case(type_name.as_bytes(), b" of ")
+                    .is_some_and(|of| wish_match(name, &type_name.as_bytes()[of + 4..], false))
+        };
+        let mut valid_objects = Vec::new();
+        let mut max_probability = 0;
+        for i in low..=high {
+            let Some(type_name) = self.object_types.types[i as usize].name else {
+                continue;
+            };
+            let description = self.object_types.description(i as usize);
+            let kind = ObjectTypeId(i as i16);
+            if wish_match(name, type_name.as_bytes(), true)
+                || (kind != BELL_OF_OPENING
+                    && !(GLOB_OF_GRAY_OOZE..=GLOB_OF_BLACK_PUDDING).contains(&kind)
+                    && partial(type_name))
+                || description.is_some_and(|d| wish_match(name, d.as_bytes(), false))
+                || description.is_some_and(partial)
+                || self.object_types.called_names[i as usize]
+                    .as_ref()
+                    .is_some_and(|called| wish_match(name, called.as_bytes(), false))
+            {
+                valid_objects.push(kind);
+                max_probability +=
+                    i32::from(self.object_types.types[i as usize].probability) + extra_probability;
+            }
+        }
+        if !valid_objects.is_empty() && max_probability != 0 {
+            let mut prob = rng.below(max_probability);
+            let mut i = 0;
+            while i < valid_objects.len() - 1 {
+                prob -= i32::from(self.object_types.types[valid_objects[i].index()].probability)
+                    + extra_probability;
+                if prob < 0 {
+                    break;
+                }
+                i += 1;
+            }
+            return valid_objects[i];
+        }
+        STRANGE_OBJECT
+    }
+
+    /// C: objnam.c:readobjnam_postparse2()
+    fn read_object_name_postparse2(&self, rng: &mut GameRng, d: &mut ObjectNameParse) -> Next {
+        // "grey stone" must come before general "stone".
+        if let Some(r) = O_RANGES
+            .iter()
+            .find(|r| compare_ignore_case(d.s(d.cursor), r.0) == 0)
+        {
+            d.kind = self.random_type_in_range(rng, r.2, r.3);
+            return Next::Typfnd;
+        }
+        let p = d.scan.expect("set by postparse1") as isize;
+        if !d.differs_at_ignore_case(p - 6, b" stone") || !d.differs_at_ignore_case(p - 4, b" gem")
+        {
+            let cut = if compare_ignore_case(d.s((p - 4) as usize), b" gem") == 0 {
+                4
+            } else {
+                6
+            };
+            d.mem[(p - cut) as usize] = 0;
+            d.class = GEM_CLASS;
+            d.description = Some(d.cursor);
+            d.actual_name = Some(d.cursor);
+            return Next::Srch;
+        } else if compare_ignore_case(d.s(d.cursor), b"looking glass") == 0 {
+            // Avoid a false hit on "* glass".
+        } else if !d.differs_at_ignore_case(p - 6, b" glass")
+            || compare_ignore_case(d.s(d.cursor), b"glass") == 0
+        {
+            let mut s = d.cursor;
+            // "broken glass" doesn't exist.
+            if d.broken || d.find_ignore_case(s, b"broken").is_some() {
+                return Next::Return(Wish::Nothing);
+            }
+            for prefix in [&b"worthless "[..], b"piece of "] {
+                if starts_with_ignore_case(d.s(s), prefix) {
+                    s += prefix.len();
+                }
+            }
+            if starts_with_ignore_case(d.s(s), b"colored ") {
+                s += 8;
+            } else if starts_with_ignore_case(d.s(s), b"coloured ") {
+                s += 9;
+            }
+            if compare_ignore_case(d.s(s), b"glass") == 0 {
+                // A random color, of 9.
+                d.kind = ObjectTypeId(
+                    FIRST_GLASS_GEM.0
+                        + rng.below(i32::from(LAST_GLASS_GEM.0 - FIRST_GLASS_GEM.0 + 1)) as i16,
+                );
+                if self.object_types.types[d.kind.index()].class == GEM_CLASS {
+                    return Next::Typfnd;
+                }
+                d.kind = ObjectTypeId(0);
+            } else {
+                let mut text = b"worthless piece of ".to_vec();
+                text.extend_from_slice(d.s(s));
+                d.write_string_at(d.cursor, &text);
+            }
+        }
+        d.actual_name = Some(d.cursor);
+        if d.description.is_none() {
+            d.description = d.actual_name;
+        }
+        Next::Fallthrough
+    }
+
+    /// C: objnam.c:readobjnam_postparse3()
+    fn read_object_name_postparse3(
+        &self,
+        rng: &mut GameRng,
+        d: &mut ObjectNameParse,
+    ) -> Result<Next, &'static str> {
+        // Real names of gems first.
+        if d.class == 0
+            && let Some(actual_name) = d.actual_name
+        {
+            let actual = d.s(actual_name);
+            for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM.0) {
+                if self.object_types.types[i as usize]
+                    .name
+                    .is_some_and(|type_name| compare_ignore_case(actual, type_name.as_bytes()) == 0)
+                {
+                    d.kind = ObjectTypeId(i as i16);
+                    return Ok(Next::Typfnd);
+                }
+            }
+            // Plain "tin" could otherwise yield a "tin wand".
+            if compare_ignore_case(actual, b"tin") == 0 {
+                d.kind = TIN;
+                return Ok(Next::Typfnd);
+            }
+        }
+        // A null name matches nothing, without a draw.
+        let name = |d: &ObjectNameParse, at: Option<usize>| {
+            at.map(|at| d.s(at).to_vec()).unwrap_or_default()
+        };
+        let class = d.class;
+        d.kind = self.random_type_by_name_or_description(rng, &name(d, d.actual_name), class, 1);
+        if d.kind == STRANGE_OBJECT && d.description != d.actual_name {
+            d.kind =
+                self.random_type_by_name_or_description(rng, &name(d, d.description), class, 1);
+        }
+        if d.kind == STRANGE_OBJECT {
+            d.kind = self.random_type_by_name_or_description(rng, &name(d, d.called), class, 1);
+        }
+        if d.kind == STRANGE_OBJECT && Some(d.original_start) != d.actual_name {
+            d.kind = self.random_type_by_name_or_description(
+                rng,
+                &name(d, Some(d.original_start)),
+                class,
+                1,
+            );
+        }
+        if d.kind != STRANGE_OBJECT {
+            return Ok(Next::Typfnd);
+        }
+        d.kind = ObjectTypeId(0);
+        if let Some(actual_name) = d.actual_name
+            && let Some(&(item, _)) = JAPANESE_ITEMS
+                .iter()
+                .find(|(_, name)| compare_ignore_case(d.s(actual_name), name) == 0)
+        {
+            d.kind = item;
+            return Ok(Next::Typfnd);
+        }
+        // "plate armor" with "armor" stripped: try "plate mail".
+        if d.class == ARMOR_CLASS && d.find_ignore_case(d.cursor, b"mail").is_none() {
+            let end = d.end_of_string(d.cursor);
+            d.write_string_at(end, b" mail");
+            return Ok(Next::Retry);
+        }
+        if compare_ignore_case(d.s(d.cursor), b"spinach") == 0 {
+            d.contents = TIN_SPINACH;
+            d.kind = TIN;
+            return Ok(Next::Typfnd);
+        }
+        // Fruits come last, so that they can't shadow real objects; strip
+        // the prefixes that food can have from the whole text again.
+        let mut fruit_cursor = FRUITBUF;
+        let (mut has_count, mut is_blessed, mut is_cursed, mut is_uncursed, mut is_half_eaten) =
+            (0, false, false, false, false);
+        loop {
+            let f = d.s(fruit_cursor);
+            if f.is_empty() {
+                break;
+            }
+            let l;
+            if starts_with_ignore_case(f, b"an ") {
+                (has_count, l) = (1, 3);
+            } else if starts_with_ignore_case(f, b"a ") {
+                (has_count, l) = (1, 2);
+            } else if has_count == 0 && digit(f[0]) {
+                has_count = d.number_at(fruit_cursor);
+                while digit(d.mem[fruit_cursor]) {
+                    fruit_cursor += 1;
+                }
+                while d.mem[fruit_cursor] == b' ' {
+                    fruit_cursor += 1;
+                }
+                l = 0;
+            } else if starts_with_ignore_case(f, b"blessed ") {
+                (is_blessed, l) = (true, 8);
+            } else if starts_with_ignore_case(f, b"cursed ") {
+                (is_cursed, l) = (true, 7);
+            } else if starts_with_ignore_case(f, b"uncursed ") {
+                (is_uncursed, l) = (true, 9);
+            } else if starts_with_ignore_case(f, b"partly eaten ") {
+                (is_half_eaten, l) = (true, 13);
+            } else if starts_with_ignore_case(f, b"partially eaten ") {
+                (is_half_eaten, l) = (true, 16);
+            } else {
+                break;
+            }
+            fruit_cursor += l;
+        }
+        let fruit_cursor = d.s(fruit_cursor).to_vec();
+        for fruit in &self.fruits {
+            // 1 exact, 2 singular, 3 plural; case matters.
+            let fruit_kind = if fruit_cursor == fruit.name {
+                1
+            } else if fruit_cursor == make_singular(&fruit.name) {
+                2
+            } else if fruit_cursor == make_plural(&fruit.name) {
+                3
+            } else {
+                continue;
+            };
+            d.kind = SLIME_MOLD;
+            d.blessed = is_blessed;
+            d.cursed = is_cursed;
+            d.uncursed = is_uncursed;
+            d.half_eaten = is_half_eaten;
+            if fruit_kind == 2 && has_count == 0 {
+                has_count = 1;
+            } else if fruit_kind == 3 && has_count == 0 {
+                has_count = 2;
+            }
+            d.count = has_count;
+            d.fruit_id = fruit.id;
+            return Ok(Next::Typfnd);
+        }
+        if d.class == 0
+            && let Some(actual) = d.actual_name
+            && let Some((name, kind)) = crate::object::artifact::find_artifact_by_name(
+                &self.artifacts.list,
+                d.s(actual),
+                true,
+            )
+        {
+            // It's an artifact specified by name, not type.
+            d.artifact_name = Some(name);
+            d.kind = kind;
+            return Ok(Next::Typfnd);
+        }
+        // A class but no type: alternate spellings in that class.
+        if d.class != 0 && d.kind == ObjectTypeId(0) {
+            let class = d.class;
+            if let Some(&(_, object_type)) = SPELLINGS.iter().find(|(spelled, object_type)| {
+                self.object_types.types[object_type.index()].class == class
+                    && wish_match(d.s(d.cursor), spelled, true)
+            }) {
+                d.kind = object_type;
+                return Ok(Next::Typfnd);
+            }
+        }
+        Ok(Next::Fallthrough)
+    }
+
+    /// A random type of weapon that `skill` applies to.
+    /// C: objnam.c:rnd_otyp_by_wpnskill()
+    fn random_weapon_of_skill(&self, rng: &mut GameRng, skill: SkillKind) -> ObjectTypeId {
+        let kinds: Vec<ObjectTypeId> = (self.object_types.bases[WEAPON_CLASS as usize] as i16
+            ..NUM_OBJECTS)
+            .map(ObjectTypeId)
+            .take_while(|&k| self.object_types.types[k.index()].class == WEAPON_CLASS)
+            .filter(|&k| self.object_types.types[k.index()].subtype == skill.0)
+            .collect();
+        if kinds.is_empty() {
+            return STRANGE_OBJECT;
+        }
+        kinds[rng.below(kinds.len() as i32) as usize]
     }
 }
 

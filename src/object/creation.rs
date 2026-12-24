@@ -380,37 +380,6 @@ impl Game {
         }
     }
 
-    /// A random object type between `first` and `last` by probability, or
-    /// any of them with equal chance if none has a probability.
-    /// C: objnam.c:rnd_class()
-    pub(crate) fn random_type_in_range(
-        &mut self,
-        first: ObjectTypeId,
-        last: ObjectTypeId,
-    ) -> ObjectTypeId {
-        if last > first {
-            let sum: i32 = (first.0..=last.0)
-                .map(ObjectTypeId)
-                .map(|i| i32::from(self.catalog.class_of_type(i).probability))
-                .sum();
-            if sum == 0 {
-                return ObjectTypeId(
-                    self.rng
-                        .range(i32::from(last.0 - first.0) + 1, i32::from(first.0))
-                        as i16,
-                );
-            }
-            let mut x = self.rng.roll(sum);
-            for i in (first.0..=last.0).map(ObjectTypeId) {
-                x -= i32::from(self.catalog.class_of_type(i).probability);
-                if x <= 0 {
-                    return i;
-                }
-            }
-        }
-        if first == last { first } else { STRANGE_OBJECT }
-    }
-
     /// A random object of class `class` (any class for `RANDOM_CLASS`,
     /// spellbooks other than the novel for [`SPBOOK_NO_NOVEL`]), possibly
     /// an artifact if `artifact`.
@@ -442,7 +411,8 @@ impl Game {
         }
         let mut i;
         if class == SPBOOK_NO_NOVEL {
-            i = self.random_type_in_range(
+            i = self.catalog.random_type_in_range(
+                &mut self.rng,
                 ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16),
                 SPE_BLANK_PAPER,
             );
@@ -545,7 +515,11 @@ impl Game {
                     self.object_mut(object).weight = self.weight(object) as u32;
                 } else {
                     while self.object(object).kind == ROCK {
-                        let object_type = self.random_type_in_range(DILITHIUM_CRYSTAL, LOADSTONE);
+                        let object_type = self.catalog.random_type_in_range(
+                            &mut self.rng,
+                            DILITHIUM_CRYSTAL,
+                            LOADSTONE,
+                        );
                         let o = self.object_mut(object);
                         o.kind = object_type;
                         if o.quantity > 2 {
@@ -562,7 +536,11 @@ impl Game {
                         self.object_mut(object).weight = self.weight(object) as u32;
                     } else {
                         while self.object(object).kind == WAN_CANCELLATION {
-                            let object_type = self.random_type_in_range(WAN_LIGHT, WAN_LIGHTNING);
+                            let object_type = self.catalog.random_type_in_range(
+                                &mut self.rng,
+                                WAN_LIGHT,
+                                WAN_LIGHTNING,
+                            );
                             self.object_mut(object).kind = object_type;
                         }
                     }
@@ -704,7 +682,7 @@ impl Game {
                         if self.rng.below(3) == 0 {
                             for _ in 0..200 {
                                 let species = self.random_monster_species();
-                                let species = self.can_be_hatched(species);
+                                let species = self.catalog.can_be_hatched(&mut self.rng, species);
                                 if species != i32::from(NON_PM.0)
                                     && !self.catalog.dead_species(species, true)
                                 {
@@ -1237,27 +1215,6 @@ impl Game {
             when = 25 + i64::from(self.rng.below(5)) - 2;
         }
         self.start_timer(when, TIMER_OBJECT, SHRINK_GLOB, TimerArg::Object(object));
-    }
-
-    /// The egg type monster type `species` hatches from, or `NON_PM`.
-    /// C: mon.c:can_be_hatched()
-    pub(crate) fn can_be_hatched(&mut self, species: i32) -> i32 {
-        let mut species = species;
-        if species == i32::from(PM_SCORPIUS.0) {
-            species = i32::from(PM_SCORPION.0);
-        }
-        species = crate::monster::monster_type::little_to_big(species);
-        if species == i32::from(PM_KILLER_BEE.0)
-            || species == i32::from(PM_GARGOYLE.0)
-            || (self.catalog.monster_types[species as usize].lays_eggs()
-                && (self.rng.below(77) == 0
-                    || (species != i32::from(PM_QUEEN_BEE.0)
-                        && species != i32::from(PM_WINGED_GARGOYLE.0))))
-        {
-            species
-        } else {
-            i32::from(NON_PM.0)
-        }
     }
 
     /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
@@ -2755,6 +2712,57 @@ impl Catalog {
             i32::from(object_id.is_multiple_of(4))
         } else {
             0
+        }
+    }
+
+    /// A random object type between `first` and `last` by probability, or
+    /// any of them with equal chance if none has a probability.
+    /// C: objnam.c:rnd_class()
+    pub(crate) fn random_type_in_range(
+        &self,
+        rng: &mut GameRng,
+        first: ObjectTypeId,
+        last: ObjectTypeId,
+    ) -> ObjectTypeId {
+        if last > first {
+            let sum: i32 = (first.0..=last.0)
+                .map(ObjectTypeId)
+                .map(|i| i32::from(self.class_of_type(i).probability))
+                .sum();
+            if sum == 0 {
+                return ObjectTypeId(
+                    rng.range(i32::from(last.0 - first.0) + 1, i32::from(first.0)) as i16,
+                );
+            }
+            let mut x = rng.roll(sum);
+            for i in (first.0..=last.0).map(ObjectTypeId) {
+                x -= i32::from(self.class_of_type(i).probability);
+                if x <= 0 {
+                    return i;
+                }
+            }
+        }
+        if first == last { first } else { STRANGE_OBJECT }
+    }
+
+    /// The egg type monster type `species` hatches from, or `NON_PM`.
+    /// C: mon.c:can_be_hatched()
+    pub(crate) fn can_be_hatched(&self, rng: &mut GameRng, species: i32) -> i32 {
+        let mut species = species;
+        if species == i32::from(PM_SCORPIUS.0) {
+            species = i32::from(PM_SCORPION.0);
+        }
+        species = crate::monster::monster_type::little_to_big(species);
+        if species == i32::from(PM_KILLER_BEE.0)
+            || species == i32::from(PM_GARGOYLE.0)
+            || (self.monster_types[species as usize].lays_eggs()
+                && (rng.below(77) == 0
+                    || (species != i32::from(PM_QUEEN_BEE.0)
+                        && species != i32::from(PM_WINGED_GARGOYLE.0))))
+        {
+            species
+        } else {
+            i32::from(NON_PM.0)
         }
     }
 }

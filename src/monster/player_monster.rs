@@ -104,23 +104,31 @@ impl Game {
         let mut weapon = if self.rng.below(2) == 0 {
             LONG_SWORD
         } else {
-            self.random_type_in_range(SPEAR, BULLWHIP)
+            self.catalog
+                .random_type_in_range(&mut self.rng, SPEAR, BULLWHIP)
         };
-        let mut armor = self.random_type_in_range(GRAY_DRAGON_SCALE_MAIL, YELLOW_DRAGON_SCALE_MAIL);
+        let mut armor = self.catalog.random_type_in_range(
+            &mut self.rng,
+            GRAY_DRAGON_SCALE_MAIL,
+            YELLOW_DRAGON_SCALE_MAIL,
+        );
         let mut cloak = if self.rng.below(8) == 0 {
             STRANGE_OBJECT
         } else {
-            self.random_type_in_range(OILSKIN_CLOAK, CLOAK_OF_DISPLACEMENT)
+            self.catalog
+                .random_type_in_range(&mut self.rng, OILSKIN_CLOAK, CLOAK_OF_DISPLACEMENT)
         };
         let mut helmet = if self.rng.below(8) == 0 {
             STRANGE_OBJECT
         } else {
-            self.random_type_in_range(ELVEN_LEATHER_HELM, HELM_OF_TELEPATHY)
+            self.catalog
+                .random_type_in_range(&mut self.rng, ELVEN_LEATHER_HELM, HELM_OF_TELEPATHY)
         };
         let mut shield = if self.rng.below(8) == 0 {
             STRANGE_OBJECT
         } else {
-            self.random_type_in_range(ELVEN_SHIELD, SHIELD_OF_REFLECTION)
+            self.catalog
+                .random_type_in_range(&mut self.rng, ELVEN_SHIELD, SHIELD_OF_REFLECTION)
         };
         // The role's choices; armor is only worn by the special ones.
         match monster_type {
@@ -139,7 +147,9 @@ impl Game {
                     shield = STRANGE_OBJECT;
                 }
                 if self.rng.below(2) != 0 {
-                    armor = self.random_type_in_range(PLATE_MAIL, CHAIN_MAIL);
+                    armor =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, PLATE_MAIL, CHAIN_MAIL);
                 }
                 if helmet == HELM_OF_BRILLIANCE {
                     helmet = STRANGE_OBJECT;
@@ -177,7 +187,9 @@ impl Game {
                     weapon = LONG_SWORD;
                 }
                 if self.rng.below(2) != 0 {
-                    armor = self.random_type_in_range(PLATE_MAIL, CHAIN_MAIL);
+                    armor =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, PLATE_MAIL, CHAIN_MAIL);
                 }
             }
             PM_MONK => {
@@ -197,7 +209,9 @@ impl Game {
                     weapon = MACE;
                 }
                 if self.rng.below(2) != 0 {
-                    armor = self.random_type_in_range(PLATE_MAIL, CHAIN_MAIL);
+                    armor =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, PLATE_MAIL, CHAIN_MAIL);
                 }
                 if self.rng.below(4) != 0 {
                     cloak = ROBE;
@@ -234,7 +248,9 @@ impl Game {
                     weapon = WAR_HAMMER;
                 }
                 if self.rng.below(2) != 0 {
-                    armor = self.random_type_in_range(PLATE_MAIL, CHAIN_MAIL);
+                    armor =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, PLATE_MAIL, CHAIN_MAIL);
                 }
             }
             PM_WIZARD => {
@@ -336,11 +352,17 @@ impl Game {
         if weapon == WAR_HAMMER {
             self.give_player_monster_armor(monster, GAUNTLETS_OF_POWER);
         } else if self.rng.below(8) != 0 {
-            let gloves = self.random_type_in_range(LEATHER_GLOVES, GAUNTLETS_OF_DEXTERITY);
+            let gloves = self.catalog.random_type_in_range(
+                &mut self.rng,
+                LEATHER_GLOVES,
+                GAUNTLETS_OF_DEXTERITY,
+            );
             self.give_player_monster_armor(monster, gloves);
         }
         if self.rng.below(8) != 0 {
-            let boots = self.random_type_in_range(LOW_BOOTS, LEVITATION_BOOTS);
+            let boots =
+                self.catalog
+                    .random_type_in_range(&mut self.rng, LOW_BOOTS, LEVITATION_BOOTS);
             self.give_player_monster_armor(monster, boots);
         }
         self.monster_wear(monster, true);
@@ -351,7 +373,9 @@ impl Game {
             self.rng.below(16)
         };
         for _ in 0..gems {
-            let gem = self.random_type_in_range(DILITHIUM_CRYSTAL, JADE);
+            let gem = self
+                .catalog
+                .random_type_in_range(&mut self.rng, DILITHIUM_CRYSTAL, JADE);
             self.give_monster_object(monster, gem);
         }
         let gold = self.rng.below(1000);

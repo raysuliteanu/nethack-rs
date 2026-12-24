@@ -369,7 +369,7 @@ impl Game {
         // Now change it into something laid by the hero.
         for _ in 0..100 {
             let species = self.rng.below(i32::from(NUMMONS));
-            let species = self.can_be_hatched(species);
+            let species = self.catalog.can_be_hatched(&mut self.rng, species);
             if species != i32::from(NON_PM.0) && !self.catalog.dead_species(species, true) {
                 self.objects.get_mut(new).special = 1; // Laid by hero.
                 self.set_corpse_species(new, species); // Also sets hatch timer.
@@ -900,7 +900,9 @@ impl Game {
             }
             WAND_CLASS => {
                 while matches!(self.objects.get(new).kind, WAN_WISHING | WAN_POLYMORPH) {
-                    let object_type = self.random_type_in_range(WAN_LIGHT, WAN_LIGHTNING);
+                    let object_type =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, WAN_LIGHT, WAN_LIGHTNING);
                     self.objects.get_mut(new).kind = object_type;
                 }
                 if i32::from(self.objects.get(new).recharge_count) < self.rng.below(7) {
@@ -909,7 +911,11 @@ impl Game {
             }
             POTION_CLASS => {
                 while self.objects.get(new).kind == POT_POLYMORPH {
-                    let object_type = self.random_type_in_range(POT_GAIN_ABILITY, POT_WATER);
+                    let object_type = self.catalog.random_type_in_range(
+                        &mut self.rng,
+                        POT_GAIN_ABILITY,
+                        POT_WATER,
+                    );
                     self.objects.get_mut(new).kind = object_type;
                 }
                 const MAX_OIL_IN_FLASK: i64 = 400;
@@ -935,7 +941,9 @@ impl Game {
                 while self.objects.get(new).kind == SPE_POLYMORPH {
                     let first =
                         ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16);
-                    let object_type = self.random_type_in_range(first, SPE_BLANK_PAPER);
+                    let object_type =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, first, SPE_BLANK_PAPER);
                     self.objects.get_mut(new).kind = object_type;
                 }
                 let n = self.objects.get_mut(new);

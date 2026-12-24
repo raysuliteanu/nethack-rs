@@ -1409,8 +1409,11 @@ impl Game {
             let gold = self.rng.range(201, 300);
             self.make_gold(gold.into(), x, y);
             for _ in 0..(luck + 1).min(6) {
-                let kind =
-                    self.random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
+                let kind = self.catalog.random_type_in_range(
+                    &mut self.rng,
+                    DILITHIUM_CRYSTAL,
+                    ObjectTypeId(LUCKSTONE.0 - 1),
+                );
                 self.make_object_at(kind, x, y, false, true);
             }
             if self.hero.blind() {

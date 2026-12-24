@@ -109,7 +109,9 @@ impl Game {
             } else {
                 self.random_ordinary_demon(alignment)
             };
-            count = self.summoned_count(species, MonsterType::is_ordinary_demon);
+            count =
+                self.catalog
+                    .summoned_count(&mut self.rng, species, MonsterType::is_ordinary_demon);
             species
         } else if t.is_demon_lord() {
             let species = if self.rng.below(50) == 0 {
@@ -119,7 +121,9 @@ impl Game {
             } else {
                 self.random_ordinary_demon(alignment)
             };
-            count = self.summoned_count(species, MonsterType::is_ordinary_demon);
+            count =
+                self.catalog
+                    .summoned_count(&mut self.rng, species, MonsterType::is_ordinary_demon);
             species
         } else if own == PM_BONE_DEVIL {
             count = 1;
@@ -141,7 +145,9 @@ impl Game {
             } else {
                 Some(own)
             };
-            count = self.summoned_count(species, |t| !t.is_lord());
+            count = self
+                .catalog
+                .summoned_count(&mut self.rng, species, |t| !t.is_lord());
             species
         } else if own == PM_ANGEL {
             // Non-lawful angels can also summon.
@@ -154,7 +160,9 @@ impl Game {
                     _ => None,
                 }
             };
-            count = self.summoned_count(species, |t| !t.is_lord());
+            count = self
+                .catalog
+                .summoned_count(&mut self.rng, species, |t| !t.is_lord());
             species
         } else {
             None
@@ -216,19 +224,6 @@ impl Game {
         } else {
             0
         }
-    }
-
-    /// Two of `species` are summoned one time in four if `may_pair` allows it,
-    /// else one.
-    fn summoned_count(
-        &mut self,
-        species: Option<Species>,
-        may_pair: fn(&MonsterType) -> bool,
-    ) -> i32 {
-        let Some(species) = species else { return 1 };
-        let pairs =
-            self.rng.below(4) == 0 && may_pair(&self.catalog.monster_types[species.index()]);
-        if pairs { 2 } else { 1 }
     }
 
     /// The god of `alignment` sends a minion against the hero, with a speech
@@ -645,6 +640,19 @@ impl Catalog {
         self.monster_types[monster.species.index()].is_minion()
             && alignment != crate::game::A_NONE
             && alignment > 0
+    }
+
+    /// Two of `species` are summoned one time in four if `may_pair` allows it,
+    /// else one.
+    fn summoned_count(
+        &self,
+        rng: &mut GameRng,
+        species: Option<Species>,
+        may_pair: fn(&MonsterType) -> bool,
+    ) -> i32 {
+        let Some(species) = species else { return 1 };
+        let pairs = rng.below(4) == 0 && may_pair(&self.monster_types[species.index()]);
+        if pairs { 2 } else { 1 }
     }
 }
 

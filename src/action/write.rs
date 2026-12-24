@@ -14,6 +14,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Catalog, Game, ObjectId};
 use crate::hero::new_hero::KEEN;
 use crate::object::inventory::{Chosen, ObjectSuitability};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
 
@@ -43,49 +44,6 @@ fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
 }
 
 impl Game {
-    /// The type of `class` the player means by `name`, and whether that
-    /// is by its description or the name the player gave it.
-    /// C: write.c:dowrite()
-    fn type_to_write(&mut self, class: i8, name: &str) -> Option<(ObjectTypeId, bool)> {
-        let first = self.catalog.object_types.bases[class as usize] as usize;
-        let last = self.catalog.object_types.bases[class as usize + 1] as usize;
-        let mut deferred = None;
-        let mut by_description = false;
-        for i in first..last {
-            let object_class = self.catalog.object_types.types[i];
-            let Some(real_name) = object_class.name else {
-                continue;
-            };
-            if same(real_name, name) {
-                if object_class.name_known || class == SPBOOK_CLASS {
-                    return Some((ObjectTypeId(i as i16), false));
-                }
-                // There may be something the player calls that.
-                deferred = Some(i);
-                break;
-            }
-            let description = self.catalog.object_types.description(i);
-            if description.is_some_and(|d| same(d, name)) {
-                return Some((ObjectTypeId(i as i16), true));
-            }
-        }
-        let real = deferred.is_some();
-        let mut chance = 0;
-        for i in first..last {
-            let called = self.catalog.object_types.called_names[i]
-                .as_deref()
-                .is_some_and(|u| same(u, name));
-            if called && !(real && self.catalog.object_types.types[i].name_known) {
-                chance += 1;
-                if self.rng.below(chance) == 0 {
-                    deferred = Some(i);
-                    by_description = true;
-                }
-            }
-        }
-        deferred.map(|i| (ObjectTypeId(i as i16), by_description))
-    }
-
     /// Writes with magic marker `pen`.
     /// C: write.c:dowrite()
     /// C: spell.c:known_spell()
@@ -155,7 +113,10 @@ impl Game {
             scroll_name.replace_range(i..i + 7, " armor");
         }
         let class = if book { SPBOOK_CLASS } else { SCROLL_CLASS };
-        let Some((object_type, by_description)) = self.type_to_write(class, &scroll_name) else {
+        let Some((object_type, by_description)) =
+            self.catalog
+                .type_to_write(&mut self.rng, class, &scroll_name)
+        else {
             self.there(&format!("is no such {type_word}!"));
             return ECMD_TIME;
         };
@@ -343,5 +304,53 @@ impl Catalog {
             SCR_GENOCIDE => 30,
             _ => panic!("You can't write such a weird scroll!"),
         }
+    }
+
+    /// The type of `class` the player means by `name`, and whether that
+    /// is by its description or the name the player gave it.
+    /// C: write.c:dowrite()
+    fn type_to_write(
+        &self,
+        rng: &mut GameRng,
+        class: i8,
+        name: &str,
+    ) -> Option<(ObjectTypeId, bool)> {
+        let first = self.object_types.bases[class as usize] as usize;
+        let last = self.object_types.bases[class as usize + 1] as usize;
+        let mut deferred = None;
+        let mut by_description = false;
+        for i in first..last {
+            let object_class = self.object_types.types[i];
+            let Some(real_name) = object_class.name else {
+                continue;
+            };
+            if same(real_name, name) {
+                if object_class.name_known || class == SPBOOK_CLASS {
+                    return Some((ObjectTypeId(i as i16), false));
+                }
+                // There may be something the player calls that.
+                deferred = Some(i);
+                break;
+            }
+            let description = self.object_types.description(i);
+            if description.is_some_and(|d| same(d, name)) {
+                return Some((ObjectTypeId(i as i16), true));
+            }
+        }
+        let real = deferred.is_some();
+        let mut chance = 0;
+        for i in first..last {
+            let called = self.object_types.called_names[i]
+                .as_deref()
+                .is_some_and(|u| same(u, name));
+            if called && !(real && self.object_types.types[i].name_known) {
+                chance += 1;
+                if rng.below(chance) == 0 {
+                    deferred = Some(i);
+                    by_description = true;
+                }
+            }
+        }
+        deferred.map(|i| (ObjectTypeId(i as i16), by_description))
     }
 }

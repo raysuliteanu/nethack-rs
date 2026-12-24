@@ -207,7 +207,7 @@ impl Game {
     /// Monster `monster` gains what eating a corpse of type `species` gives.
     /// C: mon.c:mon_givit()
     pub(crate) fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: Species) {
-        let property = self.corpse_intrinsic(species);
+        let property = self.catalog.corpse_intrinsic(&mut self.rng, species);
         let seen = self.can_see_monster(monster);
         if self.monsters.get(monster).is_dead() {
             return;
@@ -237,7 +237,9 @@ impl Game {
         };
         // C draws for a giant's strength too, though it gives a monster none.
         let strength = 0;
-        if self.should_give_intrinsic(property.unwrap_or(strength), species)
+        if self
+            .catalog
+            .should_give_intrinsic(&mut self.rng, property.unwrap_or(strength), species)
             && let Some(property) = property
         {
             self.give_monster_property(monster, property);

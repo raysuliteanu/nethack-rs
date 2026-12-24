@@ -355,7 +355,9 @@ impl Game {
             let object_type = self.objects.get(object).kind;
             if self.catalog.object_types.types[object_type.index()].magic {
                 let object_type = loop {
-                    let object_type = self.random_type_in_range(POT_BOOZE, POT_WATER);
+                    let object_type =
+                        self.catalog
+                            .random_type_in_range(&mut self.rng, POT_BOOZE, POT_WATER);
                     if object_type != POT_SICKNESS {
                         break object_type;
                     }

@@ -754,8 +754,11 @@ impl Game {
                 } else if monster_type.is_giant() {
                     let mut count = self.rng.below(i32::from(self.monster(monster).level / 2));
                     while count > 0 {
-                        let object_type = self
-                            .random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
+                        let object_type = self.catalog.random_type_in_range(
+                            &mut self.rng,
+                            DILITHIUM_CRYSTAL,
+                            ObjectTypeId(LUCKSTONE.0 - 1),
+                        );
 
                         let object = self.make_object(object_type, false, false);
                         let quantity = i64::from(self.rng.range(2, 3));

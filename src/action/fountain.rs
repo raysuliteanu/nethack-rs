@@ -309,7 +309,11 @@ impl Game {
             self.you("spot a gem in the sparkling waters!");
         }
         let hero = self.hero.position;
-        let kind = self.random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
+        let kind = self.catalog.random_type_in_range(
+            &mut self.rng,
+            DILITHIUM_CRYSTAL,
+            ObjectTypeId(LUCKSTONE.0 - 1),
+        );
         self.make_object_at(kind, hero.x, hero.y, false, false);
         *self.furniture_flags_mut() |= LOOTED;
         self.update_location(hero.x, hero.y);

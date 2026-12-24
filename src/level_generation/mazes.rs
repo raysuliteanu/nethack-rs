@@ -453,7 +453,12 @@ impl Game {
             }
         }
         if is_captain || self.rng.below(8) == 0 {
-            let object_type = self.random_type_by_name_or_description(b"shiny", RING_CLASS, 0);
+            let object_type = self.catalog.random_type_by_name_or_description(
+                &mut self.rng,
+                b"shiny",
+                RING_CLASS,
+                0,
+            );
             if object_type != STRANGE_OBJECT {
                 let object = self.make_object(object_type, true, false);
                 self.add_to_monster_inventory(monster, object);

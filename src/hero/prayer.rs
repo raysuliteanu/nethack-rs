@@ -1204,7 +1204,9 @@ impl Game {
                 break;
             }
             let first = ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16);
-            let kind = self.random_type_in_range(first, SPE_BLANK_PAPER);
+            let kind = self
+                .catalog
+                .random_type_in_range(&mut self.rng, first, SPE_BLANK_PAPER);
             self.objects.get_mut(book).kind = kind;
         }
         // 25% chance of learning the spell directly instead of receiving the

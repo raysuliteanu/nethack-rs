@@ -353,7 +353,7 @@ impl Game {
                 );
             // Upstream bug UB-013 (docs/upstream-bugs.md): bug-compatible
             // with C, whose !can_be_hatched() is only true for monster 0.
-            } else if (appear16 == EGG && self.can_be_hatched(species) == 0)
+            } else if (appear16 == EGG && self.catalog.can_be_hatched(&mut self.rng, species) == 0)
                 || (appear16 == TIN && no_corpse)
             {
                 species = i32::from(NON_PM.0);
