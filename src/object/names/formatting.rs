@@ -1683,6 +1683,48 @@ impl Game {
         s
     }
 
+    /// [`Game::your_object_name`] as the shopkeeper who owns `object` says
+    /// it: "my name" rather than "Asidonhopo's name".
+    /// C: objnam.c:my_your_name()
+    pub fn my_your_name(&mut self, object: ObjectId) -> String {
+        let s = self.object_name_with_corpse(object);
+        let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
+        if !self.carried(object)
+            || !self.object_is_proper_name(object)
+            || artifact >= ART_ORB_OF_DETECTION
+        {
+            let mut out = self.my_your(object);
+            let room = crate::interface::message::BUFSZ - 1 - out.len();
+            out.push_str(&s[..s.len().min(room)]);
+            return out;
+        }
+        s
+    }
+
+    /// [`Game::shopkeeper_your`], with "my" for a shopkeeper's goods.
+    /// C: shk.c:my_your()
+    fn my_your(&mut self, object: ObjectId) -> String {
+        let o = self.objects.get(object);
+        let (kind, species, unpaid, no_charge) = (o.kind, o.corpse_species, o.unpaid, o.no_charge);
+        let on_floor = o.location == crate::object::OBJ_FLOOR;
+        let check_species = kind == CORPSE && (0..i32::from(NUMMONS)).contains(&species);
+        let unique_corpse = check_species && {
+            let t = &self.catalog.monster_types[species as usize];
+            t.type_is_proper_name() || the_unique_monster(t)
+        };
+        // A shopkeeper owns it as in `object_owner_name()`.
+        if !unique_corpse
+            && let Some((x, y)) = self.object_location(object)
+            && (unpaid || (on_floor && !no_charge && self.is_costly_spot(x, y)))
+            && self
+                .shopkeeper_of(self.shop_room_inside(nethack_data::support::coord::Coord { x, y }))
+                .is_some()
+        {
+            return "my ".to_owned();
+        }
+        self.shopkeeper_your(object)
+    }
+
     /// [`Game::your_object_name`] capitalized.
     /// C: objnam.c:Yname2()
     /// C: shk.c:Shk_Your()

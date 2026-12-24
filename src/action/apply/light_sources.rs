@@ -254,7 +254,12 @@ impl Game {
             return;
         }
         if self.objects.get(object).lit {
-            self.you("snuff the lit potion.");
+            let quantity = self.objects.get(object).quantity;
+            if quantity > 1 {
+                self.you(&format!("snuff the {quantity} lit potions."));
+            } else {
+                self.you("snuff the lit potion.");
+            }
             self.end_burn(object, true);
             if self.objects.get(object).worn_mask.is_empty() {
                 // It may merge again.

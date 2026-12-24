@@ -46,7 +46,7 @@ pub(crate) const SUPPRESS_IT: NameSuppression = NameSuppression::from_bits_retai
 pub(crate) const SUPPRESS_INVISIBLE: NameSuppression = NameSuppression::from_bits_retain(0x02);
 pub(crate) const SUPPRESS_HALLUCINATION: NameSuppression = NameSuppression::from_bits_retain(0x04);
 pub(crate) const SUPPRESS_SADDLE: NameSuppression = NameSuppression::from_bits_retain(0x08);
-const SUPPRESS_MAPPEARANCE: NameSuppression = NameSuppression::from_bits_retain(0x10);
+pub(crate) const SUPPRESS_MAPPEARANCE: NameSuppression = NameSuppression::from_bits_retain(0x10);
 /// Everything above: the monster's exact name.
 pub(crate) const EXACT_NAME: NameSuppression = SUPPRESS_IT
     .union(SUPPRESS_INVISIBLE)

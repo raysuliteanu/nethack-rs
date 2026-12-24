@@ -209,7 +209,7 @@ impl Game {
         if carried && self.objects.get(object).unpaid && self.is_costly_spot(hero.x, hero.y) {
             // If it catches while you have it, then it's your tough luck.
             self.charge_for_use(object, false);
-            let name = self.your_object_name(object);
+            let name = self.my_your_name(object);
             let itself = if self.objects.get(object).quantity == 1 {
                 "itself"
             } else {

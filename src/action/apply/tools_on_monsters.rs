@@ -449,8 +449,11 @@ impl Game {
     /// The hero listens to `monster` at (`x`, `y`) with a stethoscope.
     /// C: apply.c:use_stethoscope()
     pub(super) fn listen_to_monster(&mut self, monster: MonsterId, x: i16, y: i16) {
-        use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT};
-        let suppress = SUPPRESS_IT | SUPPRESS_INVISIBLE;
+        use crate::monster::names::{
+            Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_MAPPEARANCE,
+        };
+        // A stethoscope reveals the true form; the disguise is dropped below.
+        let suppress = SUPPRESS_IT | SUPPRESS_INVISIBLE | SUPPRESS_MAPPEARANCE;
         let name = self.monster_name_with(monster, Article::A, None, suppress, false);
         self.context.projectile_position = Coord { x, y };
         let m = self.monsters.get(monster);
