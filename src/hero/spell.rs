@@ -1600,7 +1600,7 @@ impl Game {
             caster_penalty += role.spell_heal;
         }
         caster_penalty = caster_penalty.min(20);
-        let mut chance = 11 * i32::from(self.current_attribute(role.spell_stat as usize)) / 2;
+        let mut chance = 11 * i32::from(self.current_attribute(role.spell_attribute as usize)) / 2;
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {

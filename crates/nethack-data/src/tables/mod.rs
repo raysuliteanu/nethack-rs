@@ -642,7 +642,7 @@ pub struct Role {
     /// C: spelarmr
     pub spell_armor: i32,
     /// C: spelstat
-    pub spell_stat: i32,
+    pub spell_attribute: i32,
     /// C: spelspec
     pub special_spell: i32,
     /// C: spelsbon

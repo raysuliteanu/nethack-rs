@@ -231,7 +231,7 @@ pub fn c_role(r: &c::Role) -> Role {
         spell_heal: r.spelheal,
         spell_shield: r.spelshld,
         spell_armor: r.spelarmr,
-        spell_stat: r.spelstat,
+        spell_attribute: r.spelstat,
         special_spell: r.spelspec,
         special_spell_bonus: r.spelsbon,
     }
