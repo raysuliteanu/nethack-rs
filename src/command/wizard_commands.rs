@@ -1376,7 +1376,12 @@ impl Game {
         if name.is_empty() || name.starts_with('\x1b') {
             return None;
         }
-        if !name.contains('.') {
+        if !name.ends_with(".lua") {
+            // C appends to a buffer of BUFSZ (256) bytes.
+            if name.len() + 4 >= 256 {
+                self.print_message("That file name is too long.");
+                return None;
+            }
             name.push_str(".lua");
         }
         Some(name)
