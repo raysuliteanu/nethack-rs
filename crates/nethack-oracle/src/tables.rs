@@ -484,11 +484,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("misc_arti_nums_", Integer("i16"), false),
     ("objclass_classes_", Integer("i8"), false),
     ("obj_material_types_", Integer("u8"), false),
-    (
-        "p_skills_",
-        Newtype("crate::hero::new_hero::SkillKind"),
-        false,
-    ),
+    ("p_skills_", Newtype("crate::tables::SkillKind"), false),
     ("obj_armor_types_", Integer("i8"), false),
     ("prop_types_", Integer("u8"), false),
     ("cmap_symbols_", Integer("u32"), false),

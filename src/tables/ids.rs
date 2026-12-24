@@ -19,7 +19,7 @@ use crate::tables::Species;
 use crate::tables::ObjectTypeId;
 use crate::tables::MonsterSound;
 use crate::tables::ArtifactNumber;
-use crate::hero::new_hero::SkillKind;
+use crate::tables::SkillKind;
 use crate::tables::MonsterFlags1;
 use crate::tables::MonsterFlags2;
 use crate::tables::MonsterFlags3;

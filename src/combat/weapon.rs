@@ -12,13 +12,13 @@
 use crate::command::ECMD_OK;
 use crate::game::Game;
 use crate::game::ObjectId;
-use crate::hero::new_hero::SkillKind;
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::plural_suffix;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::ids::*;
 
 /// The skills' names, but for bare-handed combat.

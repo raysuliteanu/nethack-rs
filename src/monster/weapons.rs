@@ -13,7 +13,6 @@
 //! C: weapon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::movement::{
     NEED_AXE, NEED_HTH_WEAPON, NEED_PICK_AXE, NEED_PICK_OR_AXE, NEED_RANGED_WEAPON, NEED_WEAPON,
@@ -23,6 +22,7 @@ use crate::monster::traits::Creature;
 use crate::support::util::distance_squared;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::ids::*;
 
 /// What monsters throw or shoot, best first.

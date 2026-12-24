@@ -17,13 +17,13 @@ use super::grammar::{make_plural, make_singular};
 use super::{BUFSZ, JAPANESE_ITEMS};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
-use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{
     compare_ignore_case, compare_ignore_case_n, digit, find_substring_ignore_case, fuzzy_match,
 };
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

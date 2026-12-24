@@ -438,6 +438,22 @@ impl WornSlots {
     pub const FROM_OUTSIDE: Self = Self::from_bits_retain(ids::FROMOUTSIDE);
 }
 
+/// A skill: the `P_*` constants in [`crate::tables::ids`], from `P_NONE`
+/// (0) to `P_RIDING`, ordered as C compares them with the last weapon and
+/// spell skills. Object types hold it in their `subtype` as an `i8`,
+/// negated for ammunition and missiles, and the record of advances as an
+/// `i16`.
+/// C: enum p_skills
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SkillKind(pub i8);
+
+impl SkillKind {
+    /// The skill's entry in `Skills` and the tables indexed by skill.
+    pub(crate) const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

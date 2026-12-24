@@ -17,7 +17,6 @@ use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -33,6 +32,7 @@ use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
+use crate::tables::SkillKind;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

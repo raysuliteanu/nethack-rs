@@ -22,7 +22,6 @@ use crate::dungeon::level::{
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
@@ -30,6 +29,7 @@ use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
 

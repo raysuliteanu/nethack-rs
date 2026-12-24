@@ -23,7 +23,6 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
@@ -33,6 +32,7 @@ use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

@@ -29,6 +29,7 @@ use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
@@ -98,22 +99,6 @@ pub struct KnownSpell {
     pub level: i16,
     /// C: sp_know
     pub retention: i32,
-}
-
-/// A skill: the `P_*` constants in [`crate::tables::ids`], from `P_NONE`
-/// (0) to `P_RIDING`, ordered as C compares them with the last weapon and
-/// spell skills. Object types hold it in their `subtype` as an `i8`,
-/// negated for ammunition and missiles, and the record of advances as an
-/// `i16`.
-/// C: enum p_skills
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SkillKind(pub i8);
-
-impl SkillKind {
-    /// The skill's entry in [`Skills`] and the tables indexed by skill.
-    pub(crate) const fn index(self) -> usize {
-        self.0 as usize
-    }
 }
 
 /// The hero's level in one skill.

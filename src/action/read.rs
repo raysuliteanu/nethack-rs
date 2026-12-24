@@ -20,7 +20,6 @@ use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
-use crate::hero::new_hero::SkillKind;
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
 use crate::monster::body_parts::{HAND, HEAD};
@@ -32,6 +31,7 @@ use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::SkillKind;
 use crate::tables::Species;
 use crate::tables::ids::*;
 
