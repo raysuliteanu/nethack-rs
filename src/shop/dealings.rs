@@ -389,11 +389,17 @@ impl Game {
             let name = self.billed_object_name(line.object);
             self.objects.get_mut(line.object).quantity = quantity;
             let text = format!("{:>width$} Zm, {name}", line.cost);
-            self.add_choice(
+            let glyph = self.object_to_glyph(line.object);
+            self.add_menu(
                 window,
+                glyph,
                 0,
+                0,
+                TextAttribute::NONE.0,
+                crate::interface::window_helpers::NO_COLOR,
                 &text,
                 crate::interface::window_helpers::MENU_ITEMFLAGS_NONE,
+                true,
             );
             rows.push(Some(i));
         }
