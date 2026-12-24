@@ -17,7 +17,7 @@
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::{D_NODOOR, D_TRAPPED};
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Clock, Game, MonsterId, ObjectId};
 use crate::monster::names::{
     AUGMENT_IT, Article, NameSuppression, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT,
     SUPPRESS_NAME, SUPPRESS_SADDLE, species_name,
@@ -1208,7 +1208,7 @@ impl Game {
         self.more_experienced(experience, 0);
         self.check_new_experience_level();
 
-        let limit = self.alignment_limit();
+        let limit = self.clock.alignment_limit();
         if dead.id == self.hero_extras.quest_status.leader_id {
             // REAL BAD!
             let change = -(self.hero.alignment.record + limit / 2);
@@ -1348,12 +1348,6 @@ impl Game {
             }
         }
         experience
-    }
-
-    /// How good the hero's alignment record can be.
-    /// C macro: align.h:ALIGNLIM
-    fn alignment_limit(&self) -> i32 {
-        (10 + self.clock.moves / 200) as i32
     }
 
     /// Golem `monster` hardens into a stone golem instead of a statue.
@@ -1559,6 +1553,14 @@ impl Game {
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn objects_lie_at(&self, x: i16, y: i16) -> bool {
         self.level.objects_at[x as usize * ROWNO + y as usize].is_some()
+    }
+}
+
+impl Clock {
+    /// How good the hero's alignment record can be.
+    /// C macro: align.h:ALIGNLIM
+    fn alignment_limit(&self) -> i32 {
+        (10 + self.moves / 200) as i32
     }
 }
 

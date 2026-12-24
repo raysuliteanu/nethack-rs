@@ -678,7 +678,7 @@ impl Game {
                 self.context.loop_state.change = 1;
             } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
                 && !self.hero_polymorphed()
-                && self.rng.below(80 - 20 * i32::from(self.night())) == 0
+                && self.rng.below(80 - 20 * i32::from(self.clock.night())) == 0
             {
                 self.context.loop_state.change = 2;
             }

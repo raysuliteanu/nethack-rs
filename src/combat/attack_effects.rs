@@ -836,7 +836,7 @@ impl Game {
         }
         let a = self.monsters.get(aggressor);
         let (gremlin, cancelled) = (a.species == PM_GREMLIN, a.cancelled);
-        if !self.night() && gremlin {
+        if !self.clock.night() && gremlin {
             return;
         }
         if cancelled || self.rng.below(10) != 0 {

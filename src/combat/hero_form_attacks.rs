@@ -804,7 +804,9 @@ impl Game {
                 hit.damage = 0;
             }
             AD_CURS => {
-                if self.night() && self.rng.below(10) == 0 && !self.monsters.get(monster).cancelled
+                if self.clock.night()
+                    && self.rng.below(10) == 0
+                    && !self.monsters.get(monster).cancelled
                 {
                     if self.monsters.get(monster).species == PM_CLAY_GOLEM {
                         if !self.blind() {

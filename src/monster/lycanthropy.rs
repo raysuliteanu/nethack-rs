@@ -74,7 +74,7 @@ impl Game {
             return;
         }
         let full_moon = self.flags.moon_phase as i32 == FULL_MOON;
-        let odds = match (self.night(), full_moon) {
+        let odds = match (self.clock.night(), full_moon) {
             (true, true) => 3,
             (true, false) => 30,
             (false, true) => 10,

@@ -271,7 +271,7 @@ impl Game {
         self.monsters.get_mut(monster).peaceful = true;
         self.set_malign(monster);
         if self.flags.moon_phase == FULL_MOON as u32
-            && self.night()
+            && self.clock.night()
             && self.rng.below(6) != 0
             && food.is_some()
             && t.symbol == S_DOG

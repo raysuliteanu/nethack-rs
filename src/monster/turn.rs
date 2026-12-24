@@ -18,7 +18,7 @@
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
-use crate::game::{Game, MonsterId};
+use crate::game::{Clock, Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::monster::MON_MIGRATING;
 use crate::monster::creation::{
@@ -702,12 +702,14 @@ impl Game {
     /// Frees objects whose deletion was deferred; the port defers none.
     /// C: mkobj.c:dobjsfree()
     pub(crate) fn free_dead_objects(&mut self) {}
+}
 
+impl Clock {
     /// Whether it is night by the clock.
     /// C: calendar.c:night()
     pub(crate) fn night(&self) -> bool {
         nethack_data::support::calendar::night(
-            &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
+            &nethack_data::support::calendar::LocalTime::from_epoch(self.now),
         )
     }
 }

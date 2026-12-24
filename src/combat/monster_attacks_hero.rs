@@ -880,7 +880,7 @@ impl Game {
         let protected = self.protected_from_shape_changers();
         if t.is_human() {
             // Maybe switch to animal form.
-            let night = i32::from(self.night());
+            let night = i32::from(self.clock.night());
             if !protected && self.rng.below(5 - night * 2) == 0 {
                 self.change_were(monster);
             }
