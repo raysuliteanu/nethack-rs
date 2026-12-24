@@ -299,12 +299,10 @@ impl Game {
                 row("", &first, "First page"),
                 row("", &last, "Last page"),
                 String::new(),
-                // Upstream bug UB-068 (docs/upstream-bugs.md): "Exter" is
-                // bug-compatible with C.
                 row(
                     "Search",
                     &search,
-                    "Exter a target string and invert all matching entries",
+                    "Enter a target string and invert all matching entries",
                 ),
                 String::new(),
             ]);

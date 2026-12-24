@@ -371,6 +371,7 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `2b331affe` (2026-12-13,
   "typofix"). No report needed.
 - **Port:** bug-compatible: `Game::put_menu_controls()`.
+- Fixed in NetHack 5.0.1 ("Enter"); the port follows.
 
 ### UB-069: turning into something bright and back at once reports a missing light
 
