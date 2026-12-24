@@ -713,8 +713,6 @@ impl Game {
             return;
         };
         let command = line.checked_sub(nothing + 2).map(|at| commands[at]);
-        // C adds the name to a buffer that it did not clear (UB-096); here the
-        // buffer is empty.
         let text = match command.map(command_info) {
             None => "nothing".to_owned(),
             Some(command) if command.flags & TAKES_PARAMETER != 0 => {
@@ -735,12 +733,9 @@ impl Game {
             self.print_message("Key binding failed?!");
             return;
         }
-        match before {
-            // C compares the old binding after changing it in place, so that it
-            // is silent unless the key is unbound (UB-096, bug-compatible with
-            // C).
-            Some(old) if command.is_none() => {
-                let old = old.map_or("(null)", |at| command_info(at).name);
+        match before.flatten() {
+            Some(old) if Some(old) != command => {
+                let old = command_info(old).name;
                 self.print_message(&format!(
                     "Changed key '{name}' from \"{old}\" to \"{text}\"."
                 ));

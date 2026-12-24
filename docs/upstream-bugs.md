@@ -608,6 +608,7 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   "Fix use of freed binding in key rebinding- #1739"). No report needed.
 - **Port:** bug-compatible, but with an empty buffer:
   `Game::add_key_binding()`.
+- Fixed in NetHack 5.0.1 (by that commit); the port does the same.
 
 ### UB-099: generic objects on top of piles have the wrong glyph names
 
