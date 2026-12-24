@@ -210,6 +210,10 @@ impl Game {
             if !fits {
                 return Err(SaveError::Invalid("kind of monster"));
             }
+            // C indexes its artifacts with this; 0 is none.
+            if !(0..=NROFARTIFACTS).contains(&i16::from(object.artifact)) {
+                return Err(SaveError::Invalid("artifact"));
+            }
             if source == LevelSource::Bones {
                 let id = self.next_id();
                 self.bones_ids.insert(object.id, id);
@@ -1211,6 +1215,10 @@ impl Game {
         }
         for artifact in &mut self.artifacts.discovered {
             let number = reader.i16()?;
+            // C indexes its artifacts with this; 0 is an empty place.
+            if !(0..=NROFARTIFACTS).contains(&number) {
+                return Err(SaveError::Invalid("artifact"));
+            }
             *artifact = (number != 0).then_some(crate::tables::ArtifactNumber(number));
         }
         self.customize_artifacts();
@@ -1796,5 +1804,21 @@ mod tests {
         for save in fine {
             assert_eq!(panic_from(&save, dump_remembered_map), None);
         }
+    }
+
+    #[test]
+    fn impossible_artifacts_are_refused() {
+        use crate::tables::ArtifactNumber;
+        use crate::tables::ids::LONG_SWORD;
+        let save = damaged_save(|g| {
+            let sword = g.make_object(LONG_SWORD, false, false);
+            g.objects.get_mut(sword).artifact = 100;
+            g.add_to_inventory(sword);
+        });
+        assert_refused(&save, name_inventory);
+        let save = damaged_save(|g| g.artifacts.discovered[0] = Some(ArtifactNumber(100)));
+        assert_refused(&save, |g| {
+            g.discoveries_command();
+        });
     }
 }
