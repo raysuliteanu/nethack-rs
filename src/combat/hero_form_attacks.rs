@@ -242,7 +242,7 @@ impl Game {
         // monster has multiple claw attacks, only one can use weapon.
         turn.weapon_used = true;
         let second = turn.other_weapon && self.hero_extras.worn.swap_weapon.is_some();
-        if self.second_weapon_usable() {
+        if self.second_weapon_can_strike() {
             turn.other_weapon = !turn.other_weapon; // Toggle for next attack.
         }
         let slot = |g: &Self| {
@@ -292,7 +292,7 @@ impl Game {
 
     /// Whether the hero's alternate weapon would do for a second blow.
     /// C: uhitm.c:hmonas()
-    fn second_weapon_usable(&self) -> bool {
+    fn second_weapon_can_strike(&self) -> bool {
         let (Some(first), Some(second)) = (
             self.hero_extras.worn.weapon,
             self.hero_extras.worn.swap_weapon,

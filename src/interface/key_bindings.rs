@@ -66,7 +66,7 @@ const fn ctrl(c: u8) -> u8 {
 }
 
 /// The meta key for `c`.
-/// C macro: amiconf.h:M()
+/// C macro: global.h:M()
 const fn meta(c: u8) -> u8 {
     0x80 | c
 }
