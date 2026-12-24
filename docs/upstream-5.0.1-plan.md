@@ -305,3 +305,109 @@ The first failures of the oracle tests, by file:
   `CONTRIBUTING.md`, `ARCHITECTURE.md` and the issue template still say
   5.0.0 where they mean the reference; `compare-make-install.sh` installs
   where `linux.500` did, and `dirs-perms.501` may put it elsewhere.
+
+## Phase 2 as done
+
+Done on 2026-12-24 (NH-148 tables, NH-149 data files, NH-150 Lua).
+
+- **Tables.** `just gen-tables` against 5.0.1: the three wand probabilities;
+  `BURNING_OIL`, `MON_EXPLODE` and `TRAP_EXPLODE` from the generated ids in
+  place of `explode.rs`'s own; `timed_delay` on by default, since both
+  `.501` hints define `TIMED_DELAY`; `#saveoptions` gone (5.0.1 builds it
+  only with `SAVECONFIG`, which fixes UB-098) and `#wizthrowranges` in the
+  command table. `MON_PARKED`, `TERRAIN_FALLOUT_MASK` and the
+  `mtimed_sleep` bit came in as constants and a field only, for the phases
+  that use them. `--dumpenums` prints what 5.0.1 prints, with the third
+  field of the enum tables (`just gen-enum-names`).
+- **Data files.** The members of the 5.0.1 C build's `nhdat` and its
+  `symbols` and `sysconf`: the Tourist quest retold, the Monk's locate
+  level, a themed room of meat, two tutorial lessons, Fort Ludios and
+  Medusa fixes, typos in the encyclopedia and the history; otherwise header
+  comments and the build options. The port accepts sysconf's new
+  `MAX_REROLL_RATE`. C 5.0.1 has no Lua submodule, so `check-data` compares
+  the version in `lua.h` instead of a commit.
+- **Lua.** `vendor/lua` builds Lua's tag `v5.5.1` (`7579fc9d`) into
+  `target/lua-5.5.1`. C's `nhlua/lua` is the same release; its only local
+  changes make `lua_error()` noreturn and reorder an include, which changes
+  nothing Lua does. The bindings follow the 5.5 headers: `lua_newstate()`
+  takes a seed, which C and the port set to 0 so that `pairs()` keeps C's
+  order; `lua_Debug` and `LUA_REGISTRYINDEX` changed, and a test pins the
+  layout. `nhlua.c`'s changes followed: the version from the headers (the
+  first `#version` of a game no longer draws two random numbers), the `u`
+  table's coordinates read as `int16`, and the tutorial's note on AC. The
+  gitlink of `vendor/lua` still names `v5.4.8`, since jj cannot move it;
+  `build-lua.sh` refuses the old checkout until it moves.
+
+## Phase 3 as done
+
+Done on 2026-12-24 (NH-162), in five commits.
+
+- **The dungeon's alignment.** `init_dungeon_dungeons()` stores it, and
+  `align_shift()` and `sp_amask_to_amask()` use it: random monsters, altars
+  and temples follow it. Fixes UB-008, UB-016 and UB-018.
+- **Objects.** `mkobj()` picks a type first with the new
+  `mkobj_otyp_from_oclass()`; corpses turn tainted at 100 turns, not 50;
+  Riders revive later; statues and corpses that level scripts name with a
+  gendered monster keep the gender. `des.object()` no longer returns an
+  object that merged into a monster's inventory (UB-010 fixed), so
+  `stack_object()` returns the stack the object ended in.
+- **Special levels.** The way out of a closed level, a temple's altar, and
+  flipped long worms, as `sp_lev.c` and `mkroom.c` now do.
+- **Monsters on liquids.** The new `maybe_set_terrain_effects()` and
+  `terrain_effects()`: a shapeshifter that takes a form unable to cross
+  water or lava meets it at the monsters' next move. The oracle tests of
+  special levels found it (a vampire on Baalzebub's level).
+- **New games.** `ini_inv()` picks a random item's type without making the
+  object, `newgame()` limits rerolls by `MAX_REROLL_RATE`, and the status
+  lines wait until there is something worth saving.
+
+## Phase 4 as done
+
+Done on 2026-12-24, a task per group of the table above, in parallel
+workspaces, then joined.
+
+| Group | Task | What changed for a player, in short |
+| --- | --- | --- |
+| Monsters | NH-151 | Forms undone mid-change, timed sleep against blinding light, fewer summoned insects, fleeing monsters hemmed in by others, pyrolisk eggs, zombie corpses refused by pets, the parked vault guard, revived monsters on water or lava, digestion, catching while unconscious, erinyes' level, shapeshifters killed by changing back |
+| Traps and terrain | NH-152 | Boxes known untrapped, the exploding chest's death, Sokoban's rolling boulders, iron shoes on a steed, lava burning up to four items in use, the iron ball and regions, drawbridges and long worms, vanishing engravings, swarmed trees, an exploding bag of holding |
+| Magic | NH-153 | Wish counting (`tally_wish()`, the conduct's `failed_wishes`), wands destroyed mid-zap, probing eggs, "your" pet, revived ghosts' names, a new T-shirt text, long worms of a given length in wizard mode, spellbooks destroyed mid-study, level gain while polymorphed, explosions' names |
+| Things | NH-154 | New wish spellings, container names in looting, tipping and stashing prompts, throwing ranges (`calc_othrow_ranges()`), the aklys's tether, stethoscopes on mimics, the shopkeeper's "my", lock picks, naming artifacts, zombie corpses' rot, corpses told apart by gender, objects that merge on landing |
+| Shops | NH-155 | Entering an untended shop keeps the shop you were in, item symbols in the pay menu, price changes look through shopkeepers one at a time, the deaf hero's "signs" |
+| Moving and the turn | NH-156 | The conduct screen's failed wishes, the menu of what to do at a spot, rebinding keys, the magic portal's unset destination, wizard-mode level teleport by file name, `quest.lua` loaded once a game, silent monsters, Minetown's extent, swapping with a pet, checkpoints only after something worth saving |
+| The display | NH-157 | Glyph names for `SYMBOLS` (the glyph id cache gives way to a name index), the aklys's tether drawn only where seen, status highlights, symbol sets, the dumplog's file creation, menu keys, and the terminal's resizing, messages and colors |
+| Options and files | NH-158 | The version 5.0.1 everywhere a player sees it (not yet in saved files), `--dumpglyphnames`, `--showpaths` naming the commit, opening the player's files with the player's rights (`hackperm.c`), `timed_delay` on, `mention_decor` read again after the tutorial, `menu_tab_sep` in more menus |
+| Wizard mode | NH-159 | `#wizthrowranges` (it panicked before), `#wizcustom`'s columns, `#wizloadlua` and `#wizloaddes` file names, `#wizmakemap` |
+
+Upstream bugs fixed by 5.0.1, whose bug-compatible code went where the
+port had any: UB-006, UB-007, UB-029, UB-034, UB-035, UB-041, UB-046,
+UB-066 (for the hero), UB-067, UB-068, UB-069, UB-075, UB-077, UB-091,
+UB-096, UB-099, UB-101 and UB-103, half of UB-072, and the comparison of
+UB-028. New in 5.0.1, and
+ported faithfully: UB-108 to UB-112.
+
+The groups added two ports each of `says()`, `my_your()` and
+`strsubsti()`, joined into one each when the groups came together. Then
+NH-164 cleared what the phase 1 inventory listed for this phase: the
+naming problems (renamed, no exception added), the 10 stale markers and 3
+stale exceptions, and markers or exceptions for the functions 5.0.1 adds.
+It also ported `savelev_core()`'s purge of dead monsters when a level is
+only freed (entering the endgame just after a kill reported a
+`dmonsfree` error), and `add_menu_cmd_alias()`'s table of menu keys. New
+item scenarios reach on 5.0.1 what the 5.0.0 ones no longer reach, since a
+seed now gives another first level and starting kit; the old ones stay.
+
+The checks at the end of the phase, on macOS only (the Linux lanes were
+not run):
+
+| Command | Result |
+| --- | --- |
+| `just level-sweep`, `just dungeon-sweep` | identical for every seed |
+| `just replay-sweep`, `just look-sweep`, `just move-sweep` | identical |
+| `just monster-sweep` | 87 of 87 |
+| `just play-sweep` | 598 of 598 |
+| `just item-sweep` | every group identical |
+| `just feature-sweep` | the supplied play 1,365 of 1,365, after the purge in `savelev_core()` |
+| `just endings` | 88 of 88 |
+| oracle tests | all but `layout` (`critical_sizes[]` gains the save revision, phase 5) |
+| `just check-data` | passes (phase 2's exit) |
+| `just port-coverage` | 4,879 of 5,453 C functions (89.5%), 567 excepted; the 7 missing are save functions, for phase 5 |
