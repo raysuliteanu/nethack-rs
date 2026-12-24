@@ -102,10 +102,15 @@ impl Game {
             return what;
         }
         if is_priest || aligned_priest || high_priest {
-            what = match (hallucinating, female) {
-                (true, _) => "poohbah",
-                (false, true) => "priestess",
-                (false, false) => "priest",
+            // A priest in another form is named for that form.
+            what = if hallucinating {
+                "poohbah"
+            } else if !aligned_priest && !high_priest {
+                self.monster_species_name(monster)
+            } else if female {
+                "priestess"
+            } else {
+                "priest"
             }
             .to_owned();
         }
@@ -860,8 +865,10 @@ impl Game {
                 self.print_message(&format!("{god} roars:  \"Thou dost profane my shrine!\""));
             }
         }
-        // A bolt of lightning cast by unspecified monster.
-        let wand = self.context.loop_state.current_wand.take();
+        // A bolt of lightning cast by unspecified monster; leave the current
+        // wand alone: the bolt might destroy the wand the hero is zapping,
+        // and destroying it clears the current wand so the zap code knows
+        // that it is gone.
         let (dx, dy) = (line.0.signum(), line.1.signum());
         self.ray_flies(crate::combat::rays::Ray {
             kind: -15, // A monster's lightning bolt.
@@ -874,7 +881,6 @@ impl Game {
             shooter: None,
             from_horn: false,
         });
-        self.context.loop_state.current_wand = wand;
         self.exercise(A_WIS, false);
     }
 
