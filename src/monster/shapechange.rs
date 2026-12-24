@@ -647,6 +647,11 @@ impl Game {
             let by_hero = !self.context.action.monster_moving;
             self.monster_self_touch(monster, Some("No longer petrify-resistant, "), by_hero);
         }
+        // A wielded cockatrice corpse petrifies the new form outright.
+        if self.monsters.get(monster).is_dead() {
+            return true; // The polymorph itself succeeded.
+        }
+        self.maybe_set_terrain_effects(monster, Some(old));
         self.check_gear_next_turn(monster);
         if !new.throws_rocks() {
             self.monster_drops_boulders(monster, by_polymorph);

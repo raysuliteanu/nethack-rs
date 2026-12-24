@@ -72,7 +72,7 @@ impl Monster {
     /// Not on the map: dead, or on its way to another level.
     /// C macro: monst.h:mon_offmap()
     pub(crate) fn is_off_map(&self) -> bool {
-        self.state != crate::monster::MON_FLOOR
+        self.state & crate::monster::MON_OFF_MAP_BITS != 0
     }
 
     /// Blind for good.

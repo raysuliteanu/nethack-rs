@@ -651,7 +651,8 @@ impl Game {
         let m = self.monster_mut(monster);
         m.position.x = x;
         m.position.y = y;
-        m.state = crate::monster::MON_FLOOR;
+        // Only the states that keep it off the map; the others stay.
+        m.state &= !crate::monster::MON_OFF_MAP_BITS;
         self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
             Some(monster);
     }

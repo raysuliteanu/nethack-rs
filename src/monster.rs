@@ -69,19 +69,37 @@ const MTSZ: usize = 4;
 
 /// Where a monster is.
 /// C: MON_FLOOR and the other `MON_*`
+#[expect(dead_code, reason = "no bit: C clears the others instead")]
 const MON_FLOOR: i64 = 0x00;
 pub(crate) const MON_OFFMAP: i64 = 0x01;
 pub(crate) const MON_DETACH: i64 = 0x02;
 pub(crate) const MON_MIGRATING: i64 = 0x04;
 pub(crate) const MON_LIMBO: i64 = 0x08;
+const MON_BUBBLEMOVE: i64 = 0x10;
 const MON_ENDGAME_FREE: i64 = 0x20;
 pub(crate) const MON_ENDGAME_MIGRATING: i64 = 0x40;
 /// A vault guard waiting at 0,0 for its corridor to go.
 /// C: MON_PARKED
 pub const MON_PARKED: i64 = 0x200;
+/// The states that keep a monster off the map.
+/// C: MON_OFF_MAP_BITS
+pub(crate) const MON_OFF_MAP_BITS: i64 = MON_OFFMAP
+    | MON_DETACH
+    | MON_LIMBO
+    | MON_MIGRATING
+    | MON_ENDGAME_FREE
+    | MON_ENDGAME_MIGRATING
+    | MON_BUBBLEMOVE
+    | MON_PARKED;
 /// The terrain effects still to come, C's `enum pending_terrain_effects`.
 /// C: TERRAIN_FALLOUT_MASK
 pub const TERRAIN_FALLOUT_MASK: i64 = 0x7000_0000;
+/// A monster in liquid that neither flies nor floats.
+/// C: nonflyer_vs_liquid
+pub const NONFLYER_VS_LIQUID: i64 = 0x1000_0000;
+/// A monster in liquid that can drown.
+/// C: candrown_vs_liquid
+pub const CANDROWN_VS_LIQUID: i64 = 0x2000_0000;
 
 /// A minion's extension.
 /// C: struct emin

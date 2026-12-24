@@ -233,6 +233,70 @@ impl Game {
 
     /// What water or lava where monster `monster` is does to it; true if it
     /// died.
+    /// Marks monster `monster`, which was of type `old` (`None` if it was
+    /// not there before), to face the liquid it is in at the start of the
+    /// monsters' next move; true if that is new.
+    /// C: mon.c:maybe_set_terrain_effects()
+    pub(crate) fn maybe_set_terrain_effects(
+        &mut self,
+        monster: MonsterId,
+        old: Option<nethack_data::tables::MonsterType>,
+    ) -> bool {
+        use crate::monster::{CANDROWN_VS_LIQUID, NONFLYER_VS_LIQUID};
+        let t = self.monster_type_of(monster);
+        let position = self.monsters.get(monster).position;
+        let (x, y) = (position.x, position.y);
+        let mut changed = false;
+        if self.is_pool(x, y)
+            || self.is_water_plane(self.hero.level)
+            || self.is_lava(x, y)
+            || self.terrain_at(x, y) == Terrain::Fountain
+        {
+            let steed_aloft =
+                self.hero.steed == Some(monster) && (self.flying() || self.levitation());
+            let above_water = (t.is_flyer() || t.is_floater()) && !steed_aloft;
+            let was_above_water =
+                old.is_some_and(|o| (o.is_flyer() || o.is_floater()) && !steed_aloft);
+            if !above_water {
+                changed = old.is_none() || above_water != was_above_water;
+                self.context.loop_state.pending_terrain_effects |= NONFLYER_VS_LIQUID;
+                self.monsters.get_mut(monster).state |= NONFLYER_VS_LIQUID;
+            }
+            if !t.cant_drown() {
+                if !changed {
+                    changed = old.is_none_or(|o| o.cant_drown() != t.cant_drown());
+                }
+                self.context.loop_state.pending_terrain_effects |= CANDROWN_VS_LIQUID;
+                self.monsters.get_mut(monster).state |= CANDROWN_VS_LIQUID;
+            }
+        }
+        changed
+    }
+
+    /// Monsters that changed, marked by `maybe_set_terrain_effects()`, face
+    /// the liquid they are in.
+    /// C: mon.c:terrain_effects()
+    pub(crate) fn terrain_effects(&mut self) {
+        use crate::monster::{CANDROWN_VS_LIQUID, NONFLYER_VS_LIQUID, TERRAIN_FALLOUT_MASK};
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            if !self.monsters.contains(monster) {
+                continue;
+            }
+            let state = self.monsters.get(monster).state;
+            if state & TERRAIN_FALLOUT_MASK != 0 {
+                if !self.monsters.get(monster).is_dead()
+                    && state & (NONFLYER_VS_LIQUID | CANDROWN_VS_LIQUID) != 0
+                {
+                    self.monster_in_liquid(monster);
+                }
+                // Always cleared, even for a dead monster.
+                if self.monsters.contains(monster) {
+                    self.monsters.get_mut(monster).state &= !TERRAIN_FALLOUT_MASK;
+                }
+            }
+        }
+    }
+
     /// C: mon.c:minliquid()
     pub(crate) fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
         // The hero's pet may drown out of sight.

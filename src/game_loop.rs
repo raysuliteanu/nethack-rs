@@ -391,6 +391,10 @@ impl Game {
                 // The hero can't move this turn.
                 self.encumbrance_message();
                 self.context.action.monster_moving = true;
+                if self.context.loop_state.pending_terrain_effects != 0 {
+                    self.terrain_effects();
+                    self.context.loop_state.pending_terrain_effects = 0;
+                }
                 let mut monsters_can_move;
                 loop {
                     monsters_can_move = self.move_monsters();
@@ -1053,6 +1057,10 @@ pub(crate) enum AfterMove {
 /// `struct you` and the context.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LoopState {
+    /// The terrain effects some monster still has to face
+    /// (`NONFLYER_VS_LIQUID`, `CANDROWN_VS_LIQUID`).
+    /// C: gp.pending_terrain_effects
+    pub(crate) pending_terrain_effects: i64,
     /// Where the player clicked, or looked through a menu; not on the map if
     /// nowhere.
     /// C: gc.clicklook_cc

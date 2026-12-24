@@ -109,8 +109,11 @@ impl Game {
         creature: crate::monster::traits::Creature,
     ) -> i32 {
         let t = self.creature_type(creature);
-        // C never sets the level of the hero as a monster.
-        let level = creature.monster().map_or(0, |m| self.monsters.get(m).level);
+        // For the hero, the level of the form taken.
+        let level = match creature.monster() {
+            Some(m) => i32::from(self.monsters.get(m).level),
+            None => i32::from(t.level),
+        };
         let hit_points = self.rng.roll(8);
         if t.is_golem() {
             // Draining usually won't be applicable for these critters.
