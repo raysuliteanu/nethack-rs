@@ -577,7 +577,7 @@ impl Game {
                         continue;
                     }
                     let steed = self.hero.steed.filter(|_| dx == 0 && dy == 0);
-                    let Some(monster) = self.monster_at_position(x, y).or(steed) else {
+                    let Some(monster) = self.level.monster_at_position(x, y).or(steed) else {
                         continue;
                     };
                     candidates += 1;

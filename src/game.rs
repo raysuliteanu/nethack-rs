@@ -1153,7 +1153,7 @@ impl Game {
         self.vision_reset();
         self.check_special_room(false);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if let Some(monster) = self.monster_at_position(hero_x, hero_y) {
+        if let Some(monster) = self.level.monster_at_position(hero_x, hero_y) {
             self.move_monster_next_to(monster);
         }
         self.make_starting_pet();

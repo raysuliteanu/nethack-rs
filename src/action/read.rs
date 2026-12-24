@@ -17,7 +17,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
@@ -2140,7 +2140,9 @@ impl Game {
                     }
                 }
             }
-            let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
+            let here = self
+                .level
+                .terrain_at(self.hero.position.x, self.hero.position.y);
             if blind || (engulfer.is_none() && rogue && here == Terrain::Corridor) {
                 // No feedback.
             } else if let Some(engulfer) = engulfer {
@@ -2176,7 +2178,8 @@ impl Game {
             g.level.cell_mut(Coord { x, y }).expect("on the map").lit = on;
             if on {
                 gremlins.extend(
-                    g.monster_at_position(x, y)
+                    g.level
+                        .monster_at_position(x, y)
                         .filter(|&m| g.monsters.get(m).species == PM_GREMLIN),
                 );
             } else {
@@ -2417,7 +2420,7 @@ impl Game {
                     if !crate::dungeon::level::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
                         continue;
                     }
-                    if self.boulder_can_fall(x, y) {
+                    if self.level.boulder_can_fall(x, y) {
                         self.drop_boulder_on_monster(x, y, confused, true);
                         dropped = true;
                     }
@@ -2451,15 +2454,6 @@ impl Game {
         }
     }
 
-    /// Whether a boulder can fall at (`x`, `y`).
-    /// C: read.c:seffect_earth()
-    pub(crate) fn boulder_can_fall(&self, x: i16, y: i16) -> bool {
-        crate::dungeon::level::is_on_map(x, y) && !self.closed_door(x, y) && {
-            let terrain = self.terrain_at(x, y);
-            !terrain.is_obstructed() && !matches!(terrain, Terrain::Air | Terrain::Cloud)
-        }
-    }
-
     /// A boulder, or rocks if `confused`, falls at (`x`, `y`), on the monster
     /// there if any; `by_hero` says whose doing it is.
     /// C: read.c:drop_boulder_on_monster()
@@ -2471,7 +2465,7 @@ impl Game {
         by_hero: bool,
     ) {
         let rock = self.falling_rock(confused);
-        let there = self.monster_at_position(x, y);
+        let there = self.level.monster_at_position(x, y);
         let engulfer = there.filter(|&m| self.hero.is_engulfing_hero(m));
         let victim = there.filter(|&m| {
             let t = self.monster_type_of(m);
@@ -2768,7 +2762,9 @@ impl Game {
     pub(crate) fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
         crate::dungeon::level::is_on_map(x, y) && {
             // As C's `ACCESSIBLE()`, which closed doors are too.
-            self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
+            self.level.terrain_at(x, y) >= Terrain::Door
+                || self.is_pool(x, y)
+                || self.level.is_lava(x, y)
         }
     }
 
@@ -2796,6 +2792,17 @@ impl Game {
                     self.temporary_glyph_at(x, y);
                 }
             }
+        }
+    }
+}
+
+impl Level {
+    /// Whether a boulder can fall at (`x`, `y`).
+    /// C: read.c:seffect_earth()
+    pub(crate) fn boulder_can_fall(&self, x: i16, y: i16) -> bool {
+        crate::dungeon::level::is_on_map(x, y) && !self.closed_door(x, y) && {
+            let terrain = self.terrain_at(x, y);
+            !terrain.is_obstructed() && !matches!(terrain, Terrain::Air | Terrain::Cloud)
         }
     }
 }

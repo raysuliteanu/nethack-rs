@@ -11,7 +11,7 @@
 //!
 //! C: priest.c
 
-use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Catalog, Game, MonsterId};
 use crate::monster::MinionInfo;
 use crate::monster::Monster;
@@ -143,20 +143,6 @@ impl Game {
         self.hero.alignment.kind == self.monster_alignment_type(monster)
     }
 
-    /// The first room number in `rooms` that is a temple, or 0.
-    /// C: priest.c:temple_occupied()
-    pub(crate) fn temple_occupied(&self, rooms: &crate::hero::movement::RoomString) -> u8 {
-        crate::hero::movement::room_chars(rooms)
-            .iter()
-            .copied()
-            .find(|&c| {
-                self.level
-                    .room_by_c_index(usize::from(c - ROOM_OFFSET))
-                    .is_some_and(|r| r.kind == RoomKind::Temple)
-            })
-            .unwrap_or(0)
-    }
-
     fn priest_info(&self, priest: MonsterId) -> &crate::monster::PriestInfo {
         self.monsters
             .get(priest)
@@ -174,18 +160,10 @@ impl Game {
             return false;
         }
         let info = self.priest_info(priest);
-        let here = self.first_room_at(m.position.x, m.position.y, RoomKind::Temple);
+        let here = self
+            .level
+            .first_room_at(m.position.x, m.position.y, RoomKind::Temple);
         info.shrine_room as u8 == here && info.shrine_level == self.hero.level
-    }
-
-    /// The first room of `kind` that covers (`x`, `y`), as a C `roomno`, or
-    /// 0: C's `*in_rooms(x, y, kind)`.
-    pub(super) fn first_room_at(&self, x: i16, y: i16, kind: RoomKind) -> u8 {
-        self.level
-            .in_rooms(x, y, Some(kind))
-            .first()
-            .copied()
-            .unwrap_or(0)
     }
 
     /// Whether priest `priest`'s altar is still a shrine of its god.
@@ -226,8 +204,8 @@ impl Game {
         if self.hero.alignment.record <= ALIGNMENT_SINNED {
             return false;
         }
-        let room_no = self.temple_occupied(&self.hero.rooms);
-        if room_no == 0 || room_no != self.first_room_at(x, y, RoomKind::Temple) {
+        let room_no = self.level.temple_occupied(&self.hero.rooms);
+        if room_no == 0 || room_no != self.level.first_room_at(x, y, RoomKind::Temple) {
             return false;
         }
         self.find_priest(room_no).is_some_and(|priest| {
@@ -301,7 +279,7 @@ impl Game {
         loop {
             let mut choices = 0;
             for p in &positions {
-                let room = self.terrain_at(p.at.x, p.at.y).is_room();
+                let room = self.level.terrain_at(p.at.x, p.at.y).is_room();
                 if !room && !(is_shopkeeper && (!in_his_shop || following)) {
                     continue;
                 }
@@ -342,10 +320,10 @@ impl Game {
                 _ => {}
             }
         }
-        if self.monster_at_position(x, y).is_some() || self.hero.hero_at(x, y) {
+        if self.level.monster_at_position(x, y).is_some() || self.hero.hero_at(x, y) {
             return SpecialMove::Stayed;
         }
-        self.take_monster_off_map(old_x, old_y);
+        self.level.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, x, y);
         self.update_location(x, y);
         if is_shopkeeper && !in_his_shop && self.in_own_shop(monster) {
@@ -410,7 +388,7 @@ impl Game {
     /// the hero feel.
     /// C: priest.c:intemple()
     pub(crate) fn enter_temple(&mut self, room_no: u8) {
-        if self.temple_occupied(&self.hero.previous_rooms) != 0 {
+        if self.level.temple_occupied(&self.hero.previous_rooms) != 0 {
             return;
         }
         let Some(priest) = self.find_priest(room_no) else {
@@ -780,7 +758,7 @@ impl Game {
     /// The god of an attacked priest strikes at the hero with lightning.
     /// C: priest.c:ghod_hitsu()
     pub(crate) fn god_strikes_for_priest(&mut self, priest: MonsterId) {
-        let room_no = self.temple_occupied(&self.hero.rooms);
+        let room_no = self.level.temple_occupied(&self.hero.rooms);
         if room_no == 0 || !self.priest_has_shrine(priest) {
             return;
         }
@@ -795,7 +773,7 @@ impl Game {
         };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.hero.hero_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
-            if self.terrain_at(hero_x, hero_y) == Terrain::Door {
+            if self.level.terrain_at(hero_x, hero_y) == Terrain::Door {
                 if hero_x == low_x - 1 {
                     (x, y) = (high_x, hero_y);
                 } else if hero_x == high_x + 1 {
@@ -866,7 +844,7 @@ impl Game {
     /// The hero has desecrated the altar of the temple the hero is in.
     /// C: priest.c:angry_priest()
     pub(crate) fn anger_priest(&mut self) {
-        let room_no = self.temple_occupied(&self.hero.rooms);
+        let room_no = self.level.temple_occupied(&self.hero.rooms);
         let Some(priest) = self.find_priest(room_no) else {
             return;
         };
@@ -919,6 +897,30 @@ impl Game {
     }
 }
 
+impl Level {
+    /// The first room number in `rooms` that is a temple, or 0.
+    /// C: priest.c:temple_occupied()
+    pub(crate) fn temple_occupied(&self, rooms: &crate::hero::movement::RoomString) -> u8 {
+        crate::hero::movement::room_chars(rooms)
+            .iter()
+            .copied()
+            .find(|&c| {
+                self.room_by_c_index(usize::from(c - ROOM_OFFSET))
+                    .is_some_and(|r| r.kind == RoomKind::Temple)
+            })
+            .unwrap_or(0)
+    }
+
+    /// The first room of `kind` that covers (`x`, `y`), as a C `roomno`, or
+    /// 0: C's `*in_rooms(x, y, kind)`.
+    pub(super) fn first_room_at(&self, x: i16, y: i16, kind: RoomKind) -> u8 {
+        self.in_rooms(x, y, Some(kind))
+            .first()
+            .copied()
+            .unwrap_or(0)
+    }
+}
+
 impl Catalog {
     /// The alignment of `monster`: lawful (1), neutral (0), chaotic (-1) or
     /// `A_NONE`.
@@ -961,7 +963,7 @@ impl Game {
     /// C: pray.c:altarmask_at()
     pub(crate) fn altar_mask_at(&self, x: i16, y: i16) -> u8 {
         use crate::monster::creation::APPEARANCE_FURNITURE;
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             let m = self.monsters.get(monster);
             if m.appearance_kind() == APPEARANCE_FURNITURE && m.appearance == S_altar {
                 return m
@@ -1067,7 +1069,7 @@ mod tests {
     fn no_temple_without_rooms() {
         let game = Game::new(1, 1);
         let rooms = game.hero.rooms;
-        assert_eq!(game.temple_occupied(&rooms), 0);
+        assert_eq!(game.level.temple_occupied(&rooms), 0);
         assert!(!game.in_hero_sanctuary(5, 5));
     }
 }

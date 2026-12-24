@@ -1,8 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from restore.c, shk.c, priest.c, timeout.c,
-// light.c, mkroom.c, worm.c, engrave.c, region.c, mkmaze.c, decl.c, dungeon.c,
-// track.c, save.c, end.c, artifact.c, rumors.c, nhlua.c, files.c, o_init.c and
-// calendar.c. The Git history records each change and its date.
+// light.c, engrave.c, region.c, mkmaze.c, decl.c, dungeon.c, track.c, save.c,
+// end.c, artifact.c, rumors.c, nhlua.c, files.c, mkroom.c, worm.c, o_init.c
+// and calendar.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2009.
@@ -10,14 +10,14 @@
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Dean Luick, 1994
-// Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) Robert Patrick Rankin, 2009.
 // Copyright (c) 1996 by Jean-Christophe Collet
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 2018 by Pasi Kallinen
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2009.
 // Copyright (c) Michael Allison, 2007.
 // Copyright (c) Robert Patrick Rankin, 1991
 // NetHack may be freely redistributed.  See license for details.
@@ -27,7 +27,7 @@
 
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
-use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{
     Catalog, Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
 };
@@ -473,86 +473,6 @@ impl Game {
         }
     }
 
-    /// C: mkroom.c:rest_rooms()
-    /// C: mkroom.c:rest_room()
-    fn restore_rooms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        /// Reads a room's subrooms into `subrooms`. C counts a subroom only
-        /// after reading it, so one that has subrooms itself is overwritten by
-        /// them: UB-079 (docs/upstream-bugs.md), bug-compatible with C.
-        fn read_room(
-            reader: &mut SaveReader,
-            subrooms: &mut Vec<Room>,
-            count: &mut usize,
-            at: Option<usize>,
-        ) -> Result<Room, SaveError> {
-            let mut room = reader.structure(Room::ordinary(0, 0, 0, 0))?;
-            if let Some(at) = at {
-                put(subrooms, at, room.clone());
-            }
-            let mut index = 0;
-            // The count is in the room that the subroom may overwrite.
-            while index < at.map_or(room.subrooms.len(), |at| subrooms[at].subrooms.len()) {
-                let place = *count;
-                match at {
-                    Some(at) => subrooms[at].subrooms[index] = place,
-                    None => room.subrooms[index] = place,
-                }
-                read_room(reader, subrooms, count, Some(place))?;
-                *count += 1;
-                index += 1;
-            }
-            Ok(room)
-        }
-        fn put(subrooms: &mut Vec<Room>, at: usize, room: Room) {
-            let empty = Room {
-                needs_joining: false,
-                ..Room::ordinary(0, 0, 0, 0)
-            };
-            if subrooms.len() <= at {
-                subrooms.resize(at + 1, empty);
-            }
-            subrooms[at] = room;
-        }
-        let rooms = reader.count()?;
-        if rooms > crate::dungeon::level::MAX_ROOMS {
-            return Err(SaveError::Invalid("number of rooms"));
-        }
-        let (mut subrooms, mut count) = (Vec::new(), 0);
-        self.level.rooms = (0..rooms)
-            .map(|_| read_room(reader, &mut subrooms, &mut count, None))
-            .collect::<Result<_, _>>()?;
-        if count > subrooms.len() {
-            put(
-                &mut subrooms,
-                count - 1,
-                Room {
-                    needs_joining: false,
-                    ..Room::ordinary(0, 0, 0, 0)
-                },
-            );
-        }
-        if count > crate::dungeon::level::MAX_ROOMS {
-            return Err(SaveError::Invalid("number of subrooms"));
-        }
-        self.level.subrooms = subrooms;
-        Ok(())
-    }
-
-    /// C: worm.c:rest_worm()
-    fn restore_worms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        let worms = &mut self.level.worms;
-        for segments in &mut worms.segments[1..] {
-            let count = reader.count()?;
-            let places = (0..count).map(|_| reader.coord());
-            let places: Vec<Coord> = places.collect::<Result<_, _>>()?;
-            *segments = (count > 0).then_some(places);
-        }
-        for turn in &mut worms.grow_time {
-            *turn = reader.i64()?;
-        }
-        Ok(())
-    }
-
     /// C: engrave.c:rest_engravings()
     fn restore_engravings(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
         self.level.engravings.clear();
@@ -793,7 +713,7 @@ impl Game {
         let doors = (0..door_room).map(|_| reader.coord());
         self.level.doors = doors.collect::<Result<_, _>>()?;
         self.level.door_room = door_room;
-        self.restore_rooms(reader)?;
+        self.level.restore_rooms(reader)?;
         let used = self
             .level
             .rooms
@@ -813,7 +733,7 @@ impl Game {
         let restored = self.level_extras.restore_timers(reader, adjustment)?;
         self.level_extras.restore_lights(reader)?;
         self.level.monsters = self.restore_monsters(reader, source)?;
-        self.restore_worms(reader)?;
+        self.level.restore_worms(reader)?;
         loop {
             let mut trap = reader.structure(crate::dungeon::trap::Trap {
                 position: NOWHERE,
@@ -1616,6 +1536,88 @@ impl Game {
                 self.use_up(id);
             }
         }
+    }
+}
+
+impl Level {
+    /// C: mkroom.c:rest_rooms()
+    /// C: mkroom.c:rest_room()
+    fn restore_rooms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        /// Reads a room's subrooms into `subrooms`. C counts a subroom only
+        /// after reading it, so one that has subrooms itself is overwritten by
+        /// them: UB-079 (docs/upstream-bugs.md), bug-compatible with C.
+        fn read_room(
+            reader: &mut SaveReader,
+            subrooms: &mut Vec<Room>,
+            count: &mut usize,
+            at: Option<usize>,
+        ) -> Result<Room, SaveError> {
+            let mut room = reader.structure(Room::ordinary(0, 0, 0, 0))?;
+            if let Some(at) = at {
+                put(subrooms, at, room.clone());
+            }
+            let mut index = 0;
+            // The count is in the room that the subroom may overwrite.
+            while index < at.map_or(room.subrooms.len(), |at| subrooms[at].subrooms.len()) {
+                let place = *count;
+                match at {
+                    Some(at) => subrooms[at].subrooms[index] = place,
+                    None => room.subrooms[index] = place,
+                }
+                read_room(reader, subrooms, count, Some(place))?;
+                *count += 1;
+                index += 1;
+            }
+            Ok(room)
+        }
+        fn put(subrooms: &mut Vec<Room>, at: usize, room: Room) {
+            let empty = Room {
+                needs_joining: false,
+                ..Room::ordinary(0, 0, 0, 0)
+            };
+            if subrooms.len() <= at {
+                subrooms.resize(at + 1, empty);
+            }
+            subrooms[at] = room;
+        }
+        let rooms = reader.count()?;
+        if rooms > crate::dungeon::level::MAX_ROOMS {
+            return Err(SaveError::Invalid("number of rooms"));
+        }
+        let (mut subrooms, mut count) = (Vec::new(), 0);
+        self.rooms = (0..rooms)
+            .map(|_| read_room(reader, &mut subrooms, &mut count, None))
+            .collect::<Result<_, _>>()?;
+        if count > subrooms.len() {
+            put(
+                &mut subrooms,
+                count - 1,
+                Room {
+                    needs_joining: false,
+                    ..Room::ordinary(0, 0, 0, 0)
+                },
+            );
+        }
+        if count > crate::dungeon::level::MAX_ROOMS {
+            return Err(SaveError::Invalid("number of subrooms"));
+        }
+        self.subrooms = subrooms;
+        Ok(())
+    }
+
+    /// C: worm.c:rest_worm()
+    fn restore_worms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        let worms = &mut self.worms;
+        for segments in &mut worms.segments[1..] {
+            let count = reader.count()?;
+            let places = (0..count).map(|_| reader.coord());
+            let places: Vec<Coord> = places.collect::<Result<_, _>>()?;
+            *segments = (count > 0).then_some(places);
+        }
+        for turn in &mut worms.grow_time {
+            *turn = reader.i64()?;
+        }
+        Ok(())
     }
 }
 

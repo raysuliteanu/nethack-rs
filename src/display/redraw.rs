@@ -18,7 +18,7 @@ use super::{
     glyph_is_generic_object, glyph_is_trap,
 };
 use crate::display::Display;
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::{Game, MonsterId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -123,7 +123,7 @@ impl Game {
             let item = self.objects.get(o);
             object = item.next;
             let (x, y) = (item.position.x, item.position.y);
-            if self.visible_object_at(x, y) == Some(o) {
+            if self.level.visible_object_at(x, y) == Some(o) {
                 self.update_location(x, y);
             }
         }
@@ -146,7 +146,7 @@ impl Game {
                 if !crate::dungeon::level::is_on_map(near_x, near_y) {
                     continue;
                 }
-                let Some(object) = self.visible_object_at(near_x, near_y) else {
+                let Some(object) = self.level.visible_object_at(near_x, near_y) else {
                     continue;
                 };
                 if self.objects.get(object).description_known {
@@ -502,17 +502,6 @@ impl Game {
         (temporary_background, frame_color.unwrap_or(NO_COLOR))
     }
 
-    /// Forgets seeing (`x1`, `y1`) from (`x0`, `y0`), as when a vault
-    /// guard's corridor goes away.
-    /// C: display.c:unset_seenv()
-    pub(crate) fn unset_seen_angles(&mut self, x0: i16, y0: i16, x1: i16, y1: i16) {
-        let (dx, dy) = (x1 - x0, y0 - y1);
-        let position = Coord { x: x1, y: y1 };
-        let angles = crate::display::vision::SEENV_MATRIX[(dy + 1) as usize][(dx + 1) as usize];
-        let seen_angles = self.level.seen_angles_at(position);
-        self.level.set_seen_angles(position, seen_angles & !angles);
-    }
-
     /// Tells the window port to update the permanent inventory, once the
     /// game is under way.
     /// C: invent.c:update_inventory()
@@ -524,6 +513,19 @@ impl Game {
         self.options.instance_flags.suppress_price = 0;
         self.window.update_inventory();
         self.options.instance_flags.suppress_price = save_suppress_price;
+    }
+}
+
+impl Level {
+    /// Forgets seeing (`x1`, `y1`) from (`x0`, `y0`), as when a vault
+    /// guard's corridor goes away.
+    /// C: display.c:unset_seenv()
+    pub(crate) fn unset_seen_angles(&mut self, x0: i16, y0: i16, x1: i16, y1: i16) {
+        let (dx, dy) = (x1 - x0, y0 - y1);
+        let position = Coord { x: x1, y: y1 };
+        let angles = crate::display::vision::SEENV_MATRIX[(dy + 1) as usize][(dx + 1) as usize];
+        let seen_angles = self.seen_angles_at(position);
+        self.set_seen_angles(position, seen_angles & !angles);
     }
 }
 

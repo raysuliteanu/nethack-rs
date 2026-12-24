@@ -19,7 +19,8 @@ use crate::combat::monster_attacks_monster::{
 };
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{
-    COLNO, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROWNO, RoomKind, Terrain,
+    COLNO, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROWNO, RoomKind,
+    Terrain,
 };
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -239,12 +240,6 @@ impl Game {
         })
     }
 
-    /// Takes the monster at (`x`, `y`) off the map, but not off the level.
-    /// C macro: rm.h:remove_monster()
-    pub(crate) fn take_monster_off_map(&mut self, x: i16, y: i16) {
-        self.level.monster_at[x as usize * ROWNO + y as usize] = None;
-    }
-
     /// Whether monster `monster` carries the Master Key of Thievery in a state
     /// that disarms traps.
     /// C: artifact.c:has_magic_key()
@@ -289,8 +284,8 @@ impl Game {
             return;
         }
         if let Some(door) = self.door_being_picked()
-            && self.terrain_at(door.x, door.y) == Terrain::Door
-            && self.door_flags_at(door.x, door.y) & D_LOCKED != 0
+            && self.level.terrain_at(door.x, door.y) == Terrain::Door
+            && self.level.door_flags_at(door.x, door.y) & D_LOCKED != 0
         {
             let m = self.monsters.get(monster);
             if self.display.vision.could_see(m.position.x, m.position.y) {
@@ -723,7 +718,7 @@ impl Game {
     pub(crate) fn monster_every_turn_effect(&mut self, creature: Creature) {
         if self.creature_type(creature).index == i32::from(PM_FOG_CLOUD.0) {
             let (x, y) = self.creature_position(creature);
-            if !self.closed_door(x, y) && self.visible_region_at(x, y).is_none() {
+            if !self.level.closed_door(x, y) && self.level.visible_region_at(x, y).is_none() {
                 self.create_gas_cloud(x, y, 1, 0);
             }
         }
@@ -1188,7 +1183,7 @@ impl Game {
         let (mut with, mut without): (Option<i32>, Option<i32>) = (None, None);
         for p in positions {
             let distance = distance_squared(p.at, goal);
-            let shortest = if self.monster_at_position(p.at.x, p.at.y).is_some()
+            let shortest = if self.level.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
                 && !self.is_undesirable_displacement(monster, p.at)
@@ -1214,18 +1209,18 @@ impl Game {
         let t = self.monster_type_of(monster);
         let weapon = self.monsters.get(monster).weapon;
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
-        let door = self.closed_door(x, y);
+        let door = self.level.closed_door(x, y);
         if rogue_level
             || !t.tunnels()
             || !t.needs_pick()
             || weapon.is_some_and(|w| self.is_welded_to_monster(w))
-            || !(self.may_dig(x, y) || door)
+            || !(self.level.may_dig(x, y) || door)
         {
             return false;
         }
         let pick = weapon.is_some_and(|w| self.is_pick(w));
         let axe = weapon.is_some_and(|w| self.is_axe(w));
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let wanted = if door {
             // C asks for a tool that is both, which none is, so a monster
             // always looks for one; having the same one already costs nothing.
@@ -1266,9 +1261,9 @@ impl Game {
         if m.species != PM_LEPRECHAUN
             || m.is_dead()
             || self.monster_sees_hero(monster)
-            || self.first_room_at(x, y, RoomKind::Shop) != 0
-            || self.terrain_at(x, y) != Terrain::Room
-            || self.trap_at(Coord { x, y }).is_some()
+            || self.level.first_room_at(x, y, RoomKind::Shop) != 0
+            || self.level.terrain_at(x, y) != Terrain::Room
+            || self.level.trap_at(Coord { x, y }).is_some()
             || self.rng.below(4) == 0
         {
             return;
@@ -1315,20 +1310,6 @@ impl Game {
         (approach, 0, 0)
     }
 
-    /// C: monmove.c:holds_up_web()
-    fn holds_up_web(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return true;
-        }
-        let terrain = self.terrain_at(x, y);
-        terrain.is_obstructed()
-            || terrain == Terrain::IronBars
-            || (matches!(terrain, Terrain::Stairs | Terrain::Ladder)
-                && self
-                    .stairway_at(x, y)
-                    .is_some_and(|s| self.level.stairs[s].up))
-    }
-
     /// Whether a spider may spin a web in Sokoban: only in sight of the way
     /// up.
     /// C: monmove.c:soko_allow_web()
@@ -1354,14 +1335,14 @@ impl Game {
         if !self.monster_type_of(monster).webmaker()
             || m.is_helpless()
             || m.special_attack_timeout != 0
-            || self.trap_at(Coord { x, y }).is_some()
+            || self.level.trap_at(Coord { x, y }).is_some()
             || !self.sokoban_allows_web(monster)
         {
             return;
         }
         let walls = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)]
             .into_iter()
-            .filter(|&(x, y)| self.holds_up_web(x, y))
+            .filter(|&(x, y)| self.level.holds_up_web(x, y))
             .count() as i32;
         let webs = self
             .level
@@ -1389,7 +1370,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} spins a web."));
             self.level.traps[trap].seen = true;
         }
-        if self.first_room_at(x, y, RoomKind::Shop) != 0 {
+        if self.level.first_room_at(x, y, RoomKind::Shop) != 0 {
             self.add_damage(x, y, 0);
         }
     }
@@ -1454,7 +1435,7 @@ impl Game {
         if !m.peaceful && t.is_mercenary() {
             radius = 1;
         }
-        let in_shop = self.first_room_at(old_x, old_y, RoomKind::Shop) != 0;
+        let in_shop = self.level.first_room_at(old_x, old_y, RoomKind::Shop) != 0;
         if !(in_shop && (self.rng.below(25) != 0 || m.is_shopkeeper)) {
             let high_x = (COLNO as i32 - 1).min(i32::from(old_x) + radius) as i16;
             let high_y = (ROWNO as i32 - 1).min(i32::from(old_y) + radius) as i16;
@@ -1474,7 +1455,7 @@ impl Game {
                     // Don't get stuck circling around an object that's
                     // underneath an immobile or hidden monster; paralysis
                     // victims excluded.
-                    if let Some(other) = self.monster_at_position(x, y) {
+                    if let Some(other) = self.level.monster_at_position(x, y) {
                         let o = self.monsters.get(other);
                         if o.is_helpless()
                             || o.undetected
@@ -1487,7 +1468,7 @@ impl Game {
                     if self.is_scary_square(x, y, monster) {
                         continue;
                     }
-                    if let Some(trap) = self.trap_at(Coord { x, y }) {
+                    if let Some(trap) = self.level.trap_at(Coord { x, y }) {
                         let kind = i32::from(self.level.traps[trap].kind);
                         if m.monster_knows_traps(kind) {
                             if (goal.x, goal.y) == (x, y) {
@@ -1565,21 +1546,21 @@ impl Game {
             let shifter = m.is_vampire_shapeshifter();
             if shifter
                 && !self.monster_type_of(monster).amorphous()
-                && self.closed_door(x, y)
+                && self.level.closed_door(x, y)
                 && self.can_turn_to_fog(monster)
             {
                 let (was_seen, was_spotted) = seen;
                 let noticed = was_seen || was_spotted;
                 if noticed {
                     // Put it back to show it changing before it moves.
-                    self.take_monster_off_map(x, y);
+                    self.level.take_monster_off_map(x, y);
                     self.place_monster(monster, old_x, old_y);
                     self.update_location(x, y);
                     self.update_location(old_x, old_y);
                 }
                 self.shift_vampire(monster, PM_FOG_CLOUD, was_seen);
                 if noticed {
-                    self.take_monster_off_map(old_x, old_y);
+                    self.level.take_monster_off_map(old_x, old_y);
                     self.place_monster(monster, x, y);
                     self.update_location(old_x, old_y);
                     self.update_location(x, y);
@@ -1602,13 +1583,14 @@ impl Game {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             let t = self.monster_type_of(monster);
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             if terrain == Terrain::Door && !t.passes_walls() && !skills.can_tunnel {
                 if !self.monster_opens_door(monster, &mut can_see_it, skills) {
                     return MonsterMove::Died;
                 }
             } else if terrain == Terrain::IronBars {
-                let diggable = self.door_flags_at(x, y) & crate::dungeon::level::W_NONDIGGABLE == 0;
+                let diggable =
+                    self.level.door_flags_at(x, y) & crate::dungeon::level::W_NONDIGGABLE == 0;
                 if diggable
                     && (t.has_damage_type(AD_RUST)
                         || t.has_damage_type(AD_CORR)
@@ -1636,7 +1618,7 @@ impl Game {
                 }
             }
             // Possibly dig.
-            if skills.can_tunnel && self.may_dig(x, y) && self.monster_digs_tunnel(monster) {
+            if skills.can_tunnel && self.level.may_dig(x, y) && self.monster_digs_tunnel(monster) {
                 return MonsterMove::Died;
             }
             // Set also in domove(), hack.c.
@@ -1727,13 +1709,13 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         let t = self.monster_type_of(monster);
         let did_see_it = *can_see_it;
-        let mut trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
+        let mut trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
         // If the monster has the Master Key, disarm a door trap.
         if trapped && self.monster_has_magic_key(monster) {
-            self.set_door_flags(x, y, |f| f & !D_TRAPPED);
+            self.level.set_door_flags(x, y, |f| f & !D_TRAPPED);
             trapped = false;
         }
-        let flags = self.door_flags_at(x, y);
+        let flags = self.level.door_flags_at(x, y);
         let closed = flags & (D_LOCKED | D_CLOSED) != 0;
         let (new_flags, verbs) = if closed && t.amorphous() {
             if self.flags.verbose && self.can_see_monster(monster) {
@@ -1767,7 +1749,7 @@ impl Game {
             return true;
         };
         let smashed = verbs.1 == "crash open";
-        self.set_door_flags(x, y, |_| new_flags);
+        self.level.set_door_flags(x, y, |_| new_flags);
         self.update_location(x, y);
         self.recalculate_block_point(x, y);
         self.recalculate_vision(0);
@@ -1791,20 +1773,11 @@ impl Game {
         if smashed {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.first_room_at(x, y, RoomKind::Shop) != 0 {
+            if self.level.first_room_at(x, y, RoomKind::Shop) != 0 {
                 self.add_damage(x, y, 0);
             }
         }
         true
-    }
-
-    /// Changes the door flags of (`x`, `y`).
-    pub(crate) fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
-        let cell = self
-            .level
-            .cell_mut(Coord { x, y })
-            .expect("a door is on the map");
-        cell.door_flags = change(cell.door_flags);
     }
 
     /// Moves monster `monster`: towards or away from the hero, to something it
@@ -2025,6 +1998,7 @@ impl Game {
         }
         if chosen.info.contains(ALLOW_MDISP) {
             let other = self
+                .level
                 .monster_at_position(x, y)
                 .expect("a monster to displace");
             let result = self.displace_monster(monster, other, false);
@@ -2045,7 +2019,7 @@ impl Game {
         }
         // The monster's previous location is affected.
         self.creature_leaves_trail(Creature::Monster(monster));
-        self.take_monster_off_map(old_x, old_y);
+        self.level.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, x, y);
         self.report_monster_movement(monster, old_x, old_y);
         // Place a segment at the old position.
@@ -2088,7 +2062,7 @@ impl Game {
         if t.is_covetous() {
             let (x, y) = (m.goal.x, m.goal.y);
             let intruder = if is_on_map(x, y) {
-                self.monster_at_position(x, y)
+                self.level.monster_at_position(x, y)
             } else {
                 None
             };
@@ -2198,7 +2172,7 @@ impl Game {
             if self.avoids_kicked_location(monster, p.at) {
                 continue;
             }
-            if self.monster_at_position(p.at.x, p.at.y).is_some()
+            if self.level.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
                 && !better_with_displacing
@@ -2244,7 +2218,7 @@ impl Game {
         y: i16,
     ) -> MonsterMove {
         let mut result = 0;
-        let other = self.monster_at_position(x, y);
+        let other = self.level.monster_at_position(x, y);
         if let Some(other) = other {
             let o = self.monsters.get(other);
             let on_head = (x, y) == (o.position.x, o.position.y);
@@ -2312,7 +2286,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let is_pet = m.tameness != 0 && !m.is_minion;
         let (monster_x, monster_y) = (m.position.x, m.position.y);
-        let trap = self.trap_at(Coord { x, y }).map(|t| {
+        let trap = self.level.trap_at(Coord { x, y }).map(|t| {
             let t = &self.level.traps[t];
             (t.seen, i32::from(t.kind))
         });
@@ -2334,7 +2308,7 @@ impl Game {
         }
         // Oversimplification: creatures that can swim or fly are dealt with
         // by the caller.
-        !self.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(monster_x, monster_y))
+        !self.level.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(monster_x, monster_y))
     }
 
     /// Whether `creature` can flow under a door.
@@ -2470,7 +2444,7 @@ impl Game {
         if by_sound {
             return true;
         }
-        if self.terrain_at(x, y) == Terrain::Altar
+        if self.level.terrain_at(x, y) == Terrain::Altar
             && (monster_type.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())
         {
             return true;
@@ -2480,7 +2454,11 @@ impl Game {
         }
         // An engraved Elbereth, where the hero is or guarding objects; not
         // in Gehennom or the endgame.
-        let Some(engraving) = self.engraving_at(x, y).map(|i| &self.level.engravings[i]) else {
+        let Some(engraving) = self
+            .level
+            .engraving_at(x, y)
+            .map(|i| &self.level.engravings[i])
+        else {
             return false;
         };
         let elbereth = self.engraving_text_at_strict(x, y, "Elbereth");
@@ -2557,8 +2535,8 @@ impl Game {
                     && (spread == 2 || (target_x, target_y) != (x, y))
                     && ((target_x, target_y) == (hero.x, hero.y)
                         || t.passes_walls()
-                        || self.accessible(target_x, target_y)
-                        || (self.closed_door(target_x, target_y)
+                        || self.level.accessible(target_x, target_y)
+                        || (self.level.closed_door(target_x, target_y)
                             && (self
                                 .can_ooze(crate::monster::traits::Creature::Monster(monster))
                                 || self.can_turn_to_fog(monster))))
@@ -2577,6 +2555,32 @@ impl Game {
             x: guess.x,
             y: guess.y,
         };
+    }
+}
+
+impl Level {
+    /// Takes the monster at (`x`, `y`) off the map, but not off the level.
+    /// C macro: rm.h:remove_monster()
+    pub(crate) fn take_monster_off_map(&mut self, x: i16, y: i16) {
+        self.monster_at[x as usize * ROWNO + y as usize] = None;
+    }
+
+    /// C: monmove.c:holds_up_web()
+    fn holds_up_web(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return true;
+        }
+        let terrain = self.terrain_at(x, y);
+        terrain.is_obstructed()
+            || terrain == Terrain::IronBars
+            || (matches!(terrain, Terrain::Stairs | Terrain::Ladder)
+                && self.stairway_at(x, y).is_some_and(|s| self.stairs[s].up))
+    }
+
+    /// Changes the door flags of (`x`, `y`).
+    pub(crate) fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
+        let cell = self.cell_mut(Coord { x, y }).expect("a door is on the map");
+        cell.door_flags = change(cell.door_flags);
     }
 }
 

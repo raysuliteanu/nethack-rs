@@ -277,7 +277,7 @@ impl Game {
                         seen.fort |= throne;
                     }
                     // Possibly a lowered drawbridge's open portcullis.
-                    Terrain::Door if self.is_drawbridge_wall(x, y) => {
+                    Terrain::Door if self.level.is_drawbridge_wall(x, y) => {
                         seen.castle |= named(self, "castle");
                         seen.has_drawbridge |= named(self, "castle");
                     }

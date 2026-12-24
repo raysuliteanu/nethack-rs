@@ -208,7 +208,7 @@ impl Game {
         self.check_strangling(true);
         if !self.hero.levitation()
             && self.hero.stuck_to.is_none()
-            && (self.is_pool(x, y) || self.is_lava(x, y))
+            && (self.is_pool(x, y) || self.level.is_lava(x, y))
         {
             self.spot_effects(true);
         }
@@ -1047,7 +1047,7 @@ impl Game {
         let over_liquid = !self.hero.levitation()
             && self.hero.stuck_to.is_none()
             && !self.flying()
-            && (self.is_pool(x, y) || self.is_lava(x, y));
+            && (self.is_pool(x, y) || self.level.is_lava(x, y));
         // If expelled above, that already had the effects of the spot.
         if (over_liquid || (self.underwater() && !self.swimming())) && !expelled {
             self.spot_effects(true);

@@ -119,7 +119,7 @@ impl Game {
                 {
                     continue;
                 }
-                let Some(monster) = self.monster_at_position(near_x, near_y) else {
+                let Some(monster) = self.level.monster_at_position(near_x, near_y) else {
                     continue;
                 };
                 // This doesn't do any checks on otmp's class or the like.
@@ -201,12 +201,12 @@ impl Game {
             return None;
         }
         let Coord { x, y } = self.hero.position;
-        let was_grave = self.terrain_at(x, y) == Terrain::Grave;
+        let was_grave = self.level.terrain_at(x, y) == Terrain::Grave;
         let corpse = self.make_corpse_or_statue(CORPSE, Some(species), x, y, CORPSTAT_INIT);
         let name = self.hero_extras.player_name.clone();
         let corpse = self.name_object(corpse, &name, 0);
         self.make_grave_at(Coord { x, y }, Some(&format!("{name}, {story}")));
-        if self.terrain_at(x, y) == Terrain::Grave && !was_grave {
+        if self.level.terrain_at(x, y) == Terrain::Grave && !was_grave {
             // Corpse isn't buried.
             self.level
                 .cell_mut(Coord { x, y })
@@ -687,9 +687,9 @@ impl Game {
             return false;
         }
         let o = self.objects.get(top);
-        self.inside_shop(o.position)
+        self.level.inside_shop(o.position)
             && self
-                .shop_resident(self.shop_room_at(o.position.x, o.position.y))
+                .shop_resident(self.level.shop_room_at(o.position.x, o.position.y))
                 .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
     }
 

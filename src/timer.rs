@@ -855,6 +855,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallucinating = self.hero.hallucination();
         let object = self
+            .level
             .visible_object_at(x, y)
             .filter(|_| self.hero.steed.is_none() && (self.hero.underwater || !self.is_pool(x, y)));
         if let Some(object) = object {
@@ -902,7 +903,7 @@ impl Game {
             return;
         }
         let outside = self.hero.properties[FUMBLING].intrinsic & FROMOUTSIDE != 0;
-        if outside || (self.is_ice(x, y) && self.rng.below(3) == 0) {
+        if outside || (self.level.is_ice(x, y) && self.rng.below(3) == 0) {
             // Is fumbling from ice alone?
             let p = self.hero.properties[FUMBLING];
             let ice_only = p.extrinsic.is_empty() && p.intrinsic & !FROMOUTSIDE == 0;
@@ -921,7 +922,7 @@ impl Game {
             };
             // Sometimes slipping due to ice occurs during turn that hero has
             // just moved off the ice.
-            let on = if self.is_ice(x, y) { "on" } else { "off" };
+            let on = if self.level.is_ice(x, y) { "on" } else { "off" };
             let riding = who.is_some();
             let who = who.unwrap_or_else(|| "You".to_owned());
             self.print_message(&format!("{who} {verb} {on} the ice."));
@@ -1162,8 +1163,8 @@ impl Game {
             return;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let wet = self.is_pool(x, y) || self.is_lava(x, y);
-        if self.terrain_at(x, y) < crate::dungeon::level::Terrain::Door && !wet {
+        let wet = self.is_pool(x, y) || self.level.is_lava(x, y);
+        if self.level.terrain_at(x, y) < crate::dungeon::level::Terrain::Door && !wet {
             return;
         }
         let t = self.hero.intrinsic_timeout_of(LEVITATION);
@@ -1564,7 +1565,7 @@ impl Game {
         }
         if on_floor {
             // A hiding monster may be exposed.
-            if let Some(monster) = self.monster_at_position(x, y)
+            if let Some(monster) = self.level.monster_at_position(x, y)
                 && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
                 && self.monster_type_of(monster).hides_under()
             {

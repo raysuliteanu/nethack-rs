@@ -60,7 +60,9 @@ impl Game {
         }
         self.context.loop_state.allow_other_choice = false;
         if !self.options.instance_flags.menu_requested {
-            let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
+            let here = self
+                .level
+                .terrain_at(self.hero.position.x, self.hero.position.y);
             // Is there a fountain to drink from here? Or a kitchen sink? Not as
             // low as floor level but similar restrictions apply.
             if here == Terrain::Fountain && self.can_reach_floor(false) {
@@ -497,7 +499,7 @@ impl Game {
             for x in 1..crate::dungeon::level::COLNO as i16 {
                 for y in 0..crate::dungeon::level::ROWNO as i16 {
                     self.unmap_invisible(x, y);
-                    if self.monster_at_position(x, y).is_some() {
+                    if self.level.monster_at_position(x, y).is_some() {
                         feedback.unidentified = 0;
                     }
                 }
@@ -982,6 +984,7 @@ impl Game {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             self.hero.properties[LEVITATION].intrinsic &= !I_SPECIAL;
             let upstairs = self
+                .level
                 .stairway_at(x, y)
                 .is_some_and(|s| self.level.stairs[s].up);
             if blocked {
@@ -1017,7 +1020,9 @@ impl Game {
             self.hero
                 .increment_intrinsic_timeout(LEVITATION, i64::from(n));
         }
-        let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
+        let here = self
+            .level
+            .terrain_at(self.hero.position.x, self.hero.position.y);
         if self.hero.levitation() && here == Terrain::Sink {
             self.spot_effects(false);
         }

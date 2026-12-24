@@ -36,7 +36,7 @@ pub(crate) mod vision;
 mod wall_angles;
 
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
-use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, Level, ROWNO, Terrain};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -612,21 +612,12 @@ impl Game {
         }
     }
 
-    /// Always on but for the endgame's Plane of Water and some special
-    /// levels.
-    /// C: svl.level.flags.hero_memory
-    pub(crate) fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
-        if self.level.hero_memory {
-            self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph;
-        }
-    }
-
     /// Records the terrain the hero last saw at `at`.
     /// C: dungeon.c:update_lastseentyp()
     pub(crate) fn update_last_seen_terrain(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        let mut terrain = self.surface_at(x, y);
-        if let Some(m) = self.monster_at_position(x, y)
+        let mut terrain = self.level.surface_at(x, y);
+        if let Some(m) = self.level.monster_at_position(x, y)
             && self.monsters.get(m).appearance_kind() == APPEARANCE_FURNITURE
             && self.can_see_monster(m)
         {
@@ -873,6 +864,17 @@ impl Game {
             && !m.peaceful
             && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
+    }
+}
+
+impl Level {
+    /// Always on but for the endgame's Plane of Water and some special
+    /// levels.
+    /// C: svl.level.flags.hero_memory
+    pub(crate) fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
+        if self.hero_memory {
+            self.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph;
+        }
     }
 }
 
@@ -1238,12 +1240,6 @@ impl Game {
         }
     }
 
-    /// The top object at (`x`, `y`).
-    /// C macro: display.h:vobj_at()
-    pub(crate) fn visible_object_at(&self, x: i16, y: i16) -> Option<ObjectId> {
-        self.level.objects_at[x as usize * ROWNO + y as usize]
-    }
-
     /// Water (unless the hero is in it) and lava hide what is under them.
     /// C macro: display.h:covers_objects()
     /// C macro: display.h:covers_traps()
@@ -1254,14 +1250,6 @@ impl Game {
             || terrain == Terrain::LavaWall
     }
 
-    /// C macro: engrave.h:spot_shows_engravings()
-    fn spot_shows_engravings(&self, at: Coord) -> bool {
-        matches!(
-            self.level.cell(at).expect("on the map").terrain,
-            Terrain::Corridor | Terrain::Ice | Terrain::Room
-        )
-    }
-
     /// Dark floor on the Rogue level is blank.
     /// C macro: sym.h:DARKROOMSYM
     fn dark_room_symbol(&self) -> u32 {
@@ -1270,6 +1258,22 @@ impl Game {
         } else {
             S_darkroom
         }
+    }
+}
+
+impl Level {
+    /// The top object at (`x`, `y`).
+    /// C macro: display.h:vobj_at()
+    pub(crate) fn visible_object_at(&self, x: i16, y: i16) -> Option<ObjectId> {
+        self.objects_at[x as usize * ROWNO + y as usize]
+    }
+
+    /// C macro: engrave.h:spot_shows_engravings()
+    fn spot_shows_engravings(&self, at: Coord) -> bool {
+        matches!(
+            self.cell(at).expect("on the map").terrain,
+            Terrain::Corridor | Terrain::Ice | Terrain::Room
+        )
     }
 }
 

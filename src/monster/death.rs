@@ -15,7 +15,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::ROWNO;
-use crate::dungeon::level::{D_NODOOR, D_TRAPPED};
+use crate::dungeon::level::{D_NODOOR, D_TRAPPED, Level};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Clock, Game, MonsterId, ObjectId};
 use crate::monster::names::{
@@ -462,8 +462,8 @@ impl Game {
             self.context.death_state.vampire_rise_message = true;
         }
         // Changing while under a closed door breaks it.
-        if self.closed_door(x, y) {
-            let trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
+        if self.level.closed_door(x, y) {
+            let trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
             let seen = self.display.vision.can_see_location(x, y);
             self.interface.set_message_location(x, y);
             if !seen {
@@ -483,7 +483,7 @@ impl Game {
                 self.print_message_the(&format!("door is smashed{how}"));
             }
             self.interface.set_message_location(0, 0);
-            self.set_door_flags(x, y, |_| D_NODOOR);
+            self.level.set_door_flags(x, y, |_| D_NODOOR);
             self.recalculate_block_point(x, y);
             if trapped {
                 // Suppress the door's own message.
@@ -694,7 +694,7 @@ impl Game {
         if self.leaves_corpse(monster, None, false) {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.accessible(x, y) || self.is_pool(x, y) {
+            if self.level.accessible(x, y) || self.is_pool(x, y) {
                 self.make_monster_corpse(monster, CORPSTAT_NONE);
             }
         }
@@ -1027,6 +1027,7 @@ impl Game {
         }
         let in_pit = self.monsters.get(monster).trapped
             && self
+                .level
                 .trap_at(Coord { x, y })
                 .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit {
@@ -1106,7 +1107,7 @@ impl Game {
         no_message: bool,
     ) {
         let (x, y) = position;
-        if !(self.accessible(x, y) || self.is_pool(x, y)) {
+        if !(self.level.accessible(x, y) || self.is_pool(x, y)) {
             return;
         }
         let m = self.monsters.get(monster).clone();
@@ -1413,7 +1414,7 @@ impl Game {
                 self.expel_hero(monster, false);
             }
             if t.amorphous()
-                && self.closed_door(x, y)
+                && self.level.closed_door(x, y)
                 && let Some(spot) = self.nearby_position(Coord { x, y }, own_species)
             {
                 self.relocate_monster_to(monster, spot);
@@ -1547,12 +1548,14 @@ impl Game {
     pub(crate) fn check_gear_next_turn(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).worn_mask |= WornSlots::SPECIAL;
     }
+}
 
+impl Level {
     /// Whether any object lies at (`x`, `y`).
     /// C macro: rm.h:OBJ_AT()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn objects_lie_at(&self, x: i16, y: i16) -> bool {
-        self.level.objects_at[x as usize * ROWNO + y as usize].is_some()
+        self.objects_at[x as usize * ROWNO + y as usize].is_some()
     }
 }
 

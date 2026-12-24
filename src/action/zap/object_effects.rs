@@ -52,7 +52,7 @@ impl Game {
         if matches!(object_type, SPE_FORCE_BOLT | WAN_STRIKING) {
             let top = self.level.objects_at[index];
             // Not left to break_statue(), which might change the next object.
-            if let Some(trap) = self.trap_at(Coord { x, y })
+            if let Some(trap) = self.level.trap_at(Coord { x, y })
                 && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
                 && self
                     .statue_trap_goes_off(trap, Coord { x, y }, true)
@@ -385,7 +385,7 @@ impl Game {
         if !self.context.action.monster_moving
             && let Some((x, y)) = self.object_location(object)
             && self.is_costly_spot(x, y)
-            && let room = self.shop_room_at(x, y)
+            && let room = self.level.shop_room_at(x, y)
             && let (true, Some(shopkeeper)) = self.can_bill(None, object, room, false)
         {
             let whose = self.shopkeeper_name(shopkeeper);
@@ -435,7 +435,7 @@ impl Game {
     pub(crate) fn break_statue(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (x, y, special) = (o.position.x, o.position.y, o.special);
-        if let Some(trap) = self.trap_at(Coord { x, y })
+        if let Some(trap) = self.level.trap_at(Coord { x, y })
             && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
             && self
                 .statue_trap_goes_off(trap, Coord { x, y }, true)
@@ -588,7 +588,7 @@ impl Game {
             return;
         }
         let hero = self.hero.position;
-        let hero_shop = self.shop_room_at(hero.x, hero.y);
+        let hero_shop = self.level.shop_room_at(hero.x, hero.y);
         let m = self.monsters.get(shopkeeper);
         let (keeper_x, keeper_y) = (m.position.x, m.position.y);
         let hero_in_shop = hero_shop != 0
@@ -1010,7 +1010,7 @@ impl Game {
         if !self.is_costly_spot(x, y) {
             return;
         }
-        let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
+        let Some(shopkeeper) = self.shopkeeper_of(self.level.shop_room_at(x, y)) else {
             return;
         };
         let owned = !no_charge
@@ -1180,7 +1180,7 @@ impl Game {
                 let (timed, carried) = (o.timer_count != 0, self.carried(object));
                 let owned = if carried { o.unpaid } else { !o.no_charge };
                 if owned && self.is_costly_spot(x, y) {
-                    let shopkeeper = self.shopkeeper_of(self.shop_room_at(x, y));
+                    let shopkeeper = self.shopkeeper_of(self.level.shop_room_at(x, y));
                     let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
                     self.steal_from_shop(object, x, y, peaceful, false);
                 }

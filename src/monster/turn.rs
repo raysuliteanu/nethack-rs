@@ -250,8 +250,8 @@ impl Game {
         let mut changed = false;
         if self.is_pool(x, y)
             || self.topology.is_water_plane(self.hero.level)
-            || self.is_lava(x, y)
-            || self.terrain_at(x, y) == Terrain::Fountain
+            || self.level.is_lava(x, y)
+            || self.level.terrain_at(x, y) == Terrain::Fountain
         {
             let steed_aloft =
                 self.hero.steed == Some(monster) && (self.flying() || self.hero.levitation());
@@ -316,12 +316,12 @@ impl Game {
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         let t = self.monster_type_of(monster);
         let creature = Creature::Monster(monster);
-        let water_wall = self.is_water_wall(x, y);
+        let water_wall = self.level.is_water_wall(x, y);
         let water_level = self.topology.is_named(self.hero.level, "water");
         let aloft = t.is_flyer() || t.is_floater();
         let in_pool = self.is_pool(x, y) && (!aloft || water_level);
-        let in_lava = self.is_lava(x, y) && !aloft;
-        let in_fountain = self.terrain_at(x, y) == Terrain::Fountain;
+        let in_lava = self.level.is_lava(x, y) && !aloft;
+        let in_fountain = self.level.terrain_at(x, y) == Terrain::Fountain;
         // A flying hero's steed stays above it.
         if self.hero.steed == Some(monster)
             && (self.flying() || self.hero.levitation())
@@ -504,7 +504,7 @@ impl Game {
         }
         // Can't hide while trapped, except in pits.
         let held = m.trapped
-            && self.trap_at(m.position).is_some_and(|t| {
+            && self.level.trap_at(m.position).is_some_and(|t| {
                 !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind))
             });
         if held
@@ -520,7 +520,7 @@ impl Game {
             }
             self.set_mimic_appearance(monster);
             true
-        } else if self.terrain_at(m.position.x, m.position.y) == Terrain::Room {
+        } else if self.level.terrain_at(m.position.x, m.position.y) == Terrain::Room {
             self.monsters.get_mut(monster).undetected = true;
             true
         } else {
@@ -560,7 +560,7 @@ impl Game {
     /// place.
     /// C: mon.c:maybe_unhide_at()
     pub(crate) fn maybe_unhide_at(&mut self, x: i16, y: i16) {
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let (creature, undetected, trapped) = match monster {
             Some(id) => {
                 let m = self.monsters.get(id);
@@ -640,7 +640,7 @@ impl Game {
                 if !is_on_map(x, y) {
                     continue;
                 }
-                let Some(monster) = self.monster_at_position(x, y) else {
+                let Some(monster) = self.level.monster_at_position(x, y) else {
                     continue;
                 };
                 let m = self.monsters.get(monster);
@@ -673,7 +673,7 @@ impl Game {
                 if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
-                let Some(monster) = self.monster_at_position(x, y) else {
+                let Some(monster) = self.level.monster_at_position(x, y) else {
                     continue;
                 };
                 let m = self.monsters.get(monster);

@@ -637,8 +637,8 @@ impl Game {
         if crate::display::glyph_is_trap(self.glyph_at(x, y)) {
             return false;
         }
-        self.trap_at(at).is_some()
-            || (self.terrain_at(x, y) == crate::dungeon::level::Terrain::Door
+        self.level.trap_at(at).is_some()
+            || (self.level.terrain_at(x, y) == crate::dungeon::level::Terrain::Door
                 && self.level.cell(at).expect("on the map").door_flags & D_TRAPPED != 0)
             || self
                 .objects

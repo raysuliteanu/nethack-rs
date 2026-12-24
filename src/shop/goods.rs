@@ -586,11 +586,11 @@ impl Game {
             top = self.objects.get(top).container.expect("contained");
         }
         let (x, y) = self.object_location(top)?;
-        if self.shop_room_at(x, y) != self.hero.shops[0] {
+        if self.level.shop_room_at(x, y) != self.hero.shops[0] {
             return None;
         }
         let shopkeeper = self
-            .shopkeeper_of(self.shop_room_inside(Coord { x, y }))
+            .shopkeeper_of(self.level.shop_room_inside(Coord { x, y }))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let location = self.objects.get(top).location;
         let on_floor = location == OBJ_FLOOR;
@@ -1197,7 +1197,7 @@ impl Game {
     ) -> i64 {
         let room = match self.owner_of(object, x, y) {
             Some(shopkeeper) => self.shop_of(shopkeeper).shop_room as u8,
-            None => self.shop_room_at(x, y),
+            None => self.level.shop_room_at(x, y),
         };
         let o = self.objects.get(object);
         let was_unpaid = o.unpaid;
@@ -1330,7 +1330,7 @@ impl Game {
             return;
         }
         // `shkp` now guaranteed to exist by is_costly_spot().
-        let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
+        let Some(shopkeeper) = self.shopkeeper_of(self.level.shop_room_at(x, y)) else {
             return;
         };
         let shop = self.shop_of(shopkeeper);
@@ -1392,7 +1392,7 @@ impl Game {
             if !self.is_costly_spot(place.0, place.1) {
                 return;
             }
-            room = self.shop_room_at(place.0, place.1);
+            room = self.level.shop_room_at(place.0, place.1);
             // If no shop cares about it, we're done.
             if !self.can_bill(None, object, room, false).0 {
                 return;
@@ -1580,7 +1580,7 @@ impl Game {
             && (unpaid || (on_floor && !no_charge && self.is_costly_spot(x, y)))
         {
             return Some(
-                match self.shopkeeper_of(self.shop_room_inside(Coord { x, y })) {
+                match self.shopkeeper_of(self.level.shop_room_inside(Coord { x, y })) {
                     Some(_) if shopkeeper_says_my => "my".to_owned(),
                     Some(shopkeeper) => possessive(&self.shopkeeper_name(shopkeeper)),
                     None => "the".to_owned(),
@@ -1680,7 +1680,7 @@ impl Game {
                 .into_iter()
                 .find(|&shopkeeper| self.bill_index(kept, shopkeeper).is_some());
         } else if absorbed_unpaid && absorbed_free && on_floor && self.is_costly_spot(x, y) {
-            shopkeeper = self.shopkeeper_of(self.shop_room_at(x, y));
+            shopkeeper = self.shopkeeper_of(self.level.shop_room_at(x, y));
         }
         let Some(shopkeeper) = shopkeeper.or_else(|| self.shopkeeper_of(self.hero.shops[0])) else {
             return;

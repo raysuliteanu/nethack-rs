@@ -13,6 +13,7 @@
 //! C: questpgr.c
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
+use crate::dungeon::level::Level;
 use crate::game::{A_NEUTRAL, A_NONE, Catalog, Game};
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::GenerationFlags;
@@ -230,19 +231,6 @@ impl Game {
         }
     }
 
-    /// 3 if monster type `monster_type` resists the level's heat or cold, else 0.
-    /// C: makemon.c:temperature_shift()
-    fn temperature_shift(&self, monster_type: &MonsterType) -> i32 {
-        let temperature = self.level.temperature;
-        if temperature != 0
-            && monster_type.species_resistance(if temperature > 0 { MR_FIRE } else { MR_COLD })
-        {
-            3
-        } else {
-            0
-        }
-    }
-
     /// C: makemon.c:rndmonst()
     pub(crate) fn random_species(&mut self) -> Option<Species> {
         self.random_species_adjusted(0, 0)
@@ -296,7 +284,7 @@ impl Game {
             }
             let mut weight = i32::from(monster_type.generation_flags.frequency())
                 + self.align_shift(&monster_type);
-            weight += self.temperature_shift(&monster_type);
+            weight += self.level.temperature_shift(&monster_type);
             if !(0..=127).contains(&weight) {
                 // C reports this with impossible().
                 weight = 0;
@@ -475,6 +463,21 @@ impl Game {
             return Some(count);
         }
         self.random_species_of_class(symbol, GenerationFlags::empty())
+    }
+}
+
+impl Level {
+    /// 3 if monster type `monster_type` resists the level's heat or cold, else 0.
+    /// C: makemon.c:temperature_shift()
+    fn temperature_shift(&self, monster_type: &MonsterType) -> i32 {
+        let temperature = self.temperature;
+        if temperature != 0
+            && monster_type.species_resistance(if temperature > 0 { MR_FIRE } else { MR_COLD })
+        {
+            3
+        } else {
+            0
+        }
     }
 }
 

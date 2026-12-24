@@ -14,7 +14,7 @@
 //! C: mon.c
 //! C: steed.c
 
-use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, Level, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use nethack_data::support::coord::Coord;
@@ -203,7 +203,7 @@ impl Game {
 
     /// Whether the gas of a poison cloud shows at (`x`, `y`).
     fn poison_cloud_at(&self, x: i16, y: i16) -> bool {
-        self.visible_region_at(x, y).is_some_and(|region| {
+        self.level.visible_region_at(x, y).is_some_and(|region| {
             self.level.regions[region].glyph == self.map_symbol_glyph(S_poisoncloud)
         })
     }
@@ -220,7 +220,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let t = self.catalog.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
-        let terrain_here = self.terrain_at(x, y);
+        let terrain_here = self.level.terrain_at(x, y);
         let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
         let no_diagonal = Self::cannot_move_diagonally(m.species);
@@ -275,7 +275,7 @@ impl Game {
                     if (next_x, next_y) == (x, y) {
                         continue;
                     }
-                    let terrain = self.terrain_at(next_x, next_y);
+                    let terrain = self.level.terrain_at(next_x, next_y);
                     let cell_flags = self
                         .level
                         .cell(Coord {
@@ -289,8 +289,8 @@ impl Game {
                         rock_ok
                     };
                     if terrain.is_obstructed()
-                        && !(flags.contains(ALLOW_WALL) && self.may_pass_wall(next_x, next_y))
-                        && !(can_dig && self.may_dig(next_x, next_y))
+                        && !(flags.contains(ALLOW_WALL) && self.level.may_pass_wall(next_x, next_y))
+                        && !(can_dig && self.level.may_dig(next_x, next_y))
                     {
                         continue;
                     }
@@ -300,8 +300,8 @@ impl Game {
                         && rock_ok
                         && !t.mindless()
                         && (m.peaceful || m.tameness != 0)
-                        && self.in_shop_or_temple(next_x, next_y)
-                        && !self.in_shop_or_temple(x, y)
+                        && self.level.in_shop_or_temple(next_x, next_y)
+                        && !self.level.in_shop_or_temple(x, y)
                     {
                         continue;
                     }
@@ -336,10 +336,10 @@ impl Game {
                                 && rogue_level)
                             // A long worm cannot squeeze between its own or
                             // another's segments.
-                            || (self.monster_at_position(x, next_y).is_some()
-                                && self.monster_at_position(next_x, y).is_some()
+                            || (self.level.monster_at_position(x, next_y).is_some()
+                                && self.level.monster_at_position(next_x, y).is_some()
                                 && self.worm_crosses(x, y, next_x, next_y)
-                                && self.monster_at_position(next_x, next_y).is_none()
+                                && self.level.monster_at_position(next_x, next_y).is_none()
                                 && !self.hero.hero_at(next_x, next_y)))
                     {
                         continue;
@@ -348,7 +348,7 @@ impl Game {
                         continue;
                     }
                     if !((pool_ok || self.is_pool(next_x, next_y) == want_pool)
-                        && (lava_ok || !self.is_lava(next_x, next_y)))
+                        && (lava_ok || !self.level.is_lava(next_x, next_y)))
                     {
                         continue;
                     }
@@ -371,11 +371,6 @@ impl Game {
             }
             return positions;
         }
-    }
-
-    fn in_shop_or_temple(&self, x: i16, y: i16) -> bool {
-        self.first_room_at(x, y, RoomKind::Temple) != 0
-            || self.first_room_at(x, y, RoomKind::Shop) != 0
     }
 
     /// What it takes monster `monster` to step to (`next_x`, `next_y`), whose terrain
@@ -428,6 +423,7 @@ impl Game {
             info |= ALLOW_U;
         } else {
             if let Some(other) = self
+                .level
                 .monster_at_position(next_x, next_y)
                 .filter(|_| !flags.contains(IGNORE_MONSTERS))
             {
@@ -452,8 +448,8 @@ impl Game {
             // Note: ALLOW_SANCT only prevents movement, not attack, into a
             // temple.
             if self.level.has_temple
-                && self.first_room_at(next_x, next_y, RoomKind::Temple) != 0
-                && self.first_room_at(x, y, RoomKind::Temple) == 0
+                && self.level.first_room_at(next_x, next_y, RoomKind::Temple) != 0
+                && self.level.first_room_at(x, y, RoomKind::Temple) == 0
                 && self.in_hero_sanctuary(next_x, next_y)
             {
                 if !flags.contains(ALLOW_SANCT) {
@@ -499,11 +495,11 @@ impl Game {
         }
         // The monster avoids a particular type of trap if it's familiar
         // with the trap type; pets get ALLOW_TRAPS and must be careful.
-        if let Some(trap) = self.trap_at(Coord {
+        if let Some(trap) = self.level.trap_at(Coord {
             x: next_x,
             y: next_y,
         }) {
-            if self.is_fixed_teleport_trap(trap)
+            if self.level.is_fixed_teleport_trap(trap)
                 && self.hero_extras.hero_passed(Coord {
                     x: next_x,
                     y: next_y,
@@ -638,6 +634,13 @@ impl Game {
         m.state &= !crate::monster::MON_OFF_MAP_BITS;
         self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
             Some(monster);
+    }
+}
+
+impl Level {
+    fn in_shop_or_temple(&self, x: i16, y: i16) -> bool {
+        self.first_room_at(x, y, RoomKind::Temple) != 0
+            || self.first_room_at(x, y, RoomKind::Shop) != 0
     }
 }
 

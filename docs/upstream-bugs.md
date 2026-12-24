@@ -1096,7 +1096,7 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** test `IS_SHOP(roomno - ROOMOFFSET)`.
 - **Reported:** 2026-12-22, by someone else,
   [NetHack#1841](https://github.com/NetHack/NetHack/issues/1841).
-- **Port:** bug-compatible: `Game::blocked_door_room_is_shop()`.
+- **Port:** bug-compatible: `Level::blocked_door_room_is_shop()`.
 
 ### UB-013: mimics posing as eggs keep unhatchable monster types
 
@@ -1674,7 +1674,7 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** rooms with each other's data after a save or a level change.
 - **Fix:** count the subroom before reading its own.
 - **Reported:** 2026-12-20, [NetHack#1821](https://github.com/NetHack/NetHack/issues/1821).
-- **Port:** bug-compatible: `Game::restore_rooms()`.
+- **Port:** bug-compatible: `Level::restore_rooms()`.
 
 ### UB-082: flipping a level leaves the innermost rooms where they were
 

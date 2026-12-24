@@ -14,7 +14,7 @@
 
 use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Terrain, cell_index};
+use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::teleport::MOVE_QUIETLY;
@@ -57,58 +57,6 @@ struct Occupant {
 type Occupants = [Option<Occupant>; 2];
 
 impl Game {
-    /// Whether (`x`, `y`) is a raised drawbridge's portcullis.
-    /// C: dbridge.c:is_db_wall()
-    pub(crate) fn is_portcullis(&self, x: i16, y: i16) -> bool {
-        self.terrain_at(x, y) == Terrain::DrawbridgeWall
-    }
-
-    /// Whether (`x`, `y`) is the span of a drawbridge.
-    /// C macro: rm.h:IS_DRAWBRIDGE()
-    fn is_drawbridge_span(&self, x: i16, y: i16) -> bool {
-        matches!(
-            self.terrain_at(x, y),
-            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
-        )
-    }
-
-    /// The span of the drawbridge that (`x`, `y`) is part of, if any.
-    /// C: dbridge.c:find_drawbridge()
-    pub(crate) fn drawbridge_span(&self, x: i16, y: i16) -> Option<Coord> {
-        if self.is_drawbridge_span(x, y) {
-            return Some(Coord { x, y });
-        }
-        if !self.is_drawbridge_wall(x, y) {
-            return None;
-        }
-        [
-            (1, 0, DB_WEST),
-            (-1, 0, DB_EAST),
-            (0, -1, DB_SOUTH),
-            (0, 1, DB_NORTH),
-        ]
-        .into_iter()
-        .map(|(dx, dy, direction)| (x + dx, y + dy, direction))
-        .find(|&(x, y, direction)| {
-            is_on_map(x, y)
-                && self.is_drawbridge_span(x, y)
-                && self.door_flags_at(x, y) & DB_DIR == direction
-        })
-        .map(|(x, y, _)| Coord { x, y })
-    }
-
-    /// Where the portcullis of the drawbridge with span `span` is.
-    /// C: dbridge.c:get_wall_for_db()
-    fn portcullis_of(&self, span: Coord) -> Coord {
-        let Coord { x, y } = span;
-        match self.door_flags_at(x, y) & DB_DIR {
-            DB_NORTH => Coord { x, y: y - 1 },
-            DB_SOUTH => Coord { x, y: y + 1 },
-            DB_EAST => Coord { x: x + 1, y },
-            _ => Coord { x: x - 1, y },
-        }
-    }
-
     /// Who is at `at`, the span or portcullis.
     /// C: dbridge.c:set_entity()
     /// C: dbridge.c:u_to_e()
@@ -122,7 +70,7 @@ impl Game {
                 at,
             });
         }
-        let monster = self.monster_at_position(at.x, at.y)?;
+        let monster = self.level.monster_at_position(at.x, at.y)?;
         let m = self.monsters.get(monster);
         let tail = m.worm_number != 0 && m.position != (Coord { x: at.x, y: at.y });
         Some(Occupant {
@@ -186,12 +134,12 @@ impl Game {
             return hero_lives || t.is_swimmer() || t.is_flyer() || t.is_floater();
         }
         // Must force call to lava_effects() for the hero.
-        if self.is_lava(x, y) {
+        if self.level.is_lava(x, y) {
             return (hero && (self.hero.levitation() || self.flying()))
                 || t.likes_lava()
                 || t.is_flyer();
         }
-        !self.is_portcullis(x, y) || self.occupant_passes_walls(occupant)
+        !self.level.is_portcullis(x, y) || self.occupant_passes_walls(occupant)
     }
 
     fn occupant_passes_walls(&self, occupant: &Occupant) -> bool {
@@ -233,7 +181,7 @@ impl Game {
         } else {
             0
         };
-        if self.is_portcullis(occupant.at.x, occupant.at.y) {
+        if self.level.is_portcullis(occupant.at.x, occupant.at.y) {
             misses -= 3; // Less airspace.
         }
         misses >= self.rng.roll(8)
@@ -263,7 +211,7 @@ impl Game {
         if stunned {
             chance -= 3;
         }
-        if self.is_portcullis(occupant.at.x, occupant.at.y) {
+        if self.level.is_portcullis(occupant.at.x, occupant.at.y) {
             chance -= 2; // Less room to maneuver.
         }
         chance >= self.rng.roll(10)
@@ -363,11 +311,11 @@ impl Game {
         let hero = occupant.who.is_hero();
         let mut seen = self.sees_occupant(&occupant);
         let old = occupant.at;
-        let at_portcullis = self.is_portcullis(old.x, old.y);
+        let at_portcullis = self.level.is_portcullis(old.x, old.y);
         let death_flags =
             |seen: bool| XKILL_NOCORPSE | if seen { XKILL_GIVEMSG } else { XKILL_NOMSG };
         if self.bridge_passes_through(&occupant) && self.occupant_survives_at(&occupant, old) {
-            if seen && (at_portcullis || self.is_drawbridge_span(old.x, old.y)) {
+            if seen && (at_portcullis || self.level.is_drawbridge_span(old.x, old.y)) {
                 let what = if at_portcullis {
                     "portcullis"
                 } else {
@@ -397,7 +345,7 @@ impl Game {
                 relocates = true; // Just ride drawbridge in.
             }
         } else {
-            if self.terrain_at(old.x, old.y) == Terrain::DrawbridgeDown {
+            if self.level.terrain_at(old.x, old.y) == Terrain::DrawbridgeDown {
                 // No jump, and no corpse.
                 let who = self.occupant_phrase(&occupant, "are");
                 self.print_message(&format!("{who} crushed underneath the drawbridge."));
@@ -445,9 +393,9 @@ impl Game {
         // since this square would be inaccessible (i.e. the entity started on
         // the drawbridge square) or unnecessary (i.e. it started here) in such
         // a situation.
-        let span = self.drawbridge_span(old.x, old.y).unwrap_or(old);
+        let span = self.level.drawbridge_span(old.x, old.y).unwrap_or(old);
         let new = if span == old {
-            self.portcullis_of(old)
+            self.level.portcullis_of(old)
         } else {
             span
         };
@@ -489,7 +437,7 @@ impl Game {
                     self.relocate_monster_to(monster, new);
                 }
                 Creature::Monster(monster) => {
-                    self.take_monster_off_map(old.x, old.y);
+                    self.level.take_monster_off_map(old.x, old.y);
                     self.place_monster(monster, new.x, new.y);
                     self.update_monster_regions(monster);
                 }
@@ -502,7 +450,7 @@ impl Game {
             seen = self.sees_occupant(&occupant);
         }
         let Coord { x, y } = occupant.at;
-        if self.is_portcullis(x, y) {
+        if self.level.is_portcullis(x, y) {
             if seen {
                 if hero {
                     self.you("tumble towards the closed portcullis!");
@@ -527,7 +475,7 @@ impl Game {
             }
             return;
         }
-        let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
+        let (pool, lava) = (self.is_pool(x, y), self.level.is_lava(x, y));
         if pool && !seen && !self.hero.deaf() {
             self.you_hear("a splash.");
         }
@@ -581,12 +529,12 @@ impl Game {
     /// The traps and engravings at the drawbridge go.
     fn clear_bridge(&mut self, span: Coord, portcullis: Coord) {
         for at in [span, portcullis] {
-            if let Some(trap) = self.trap_at(at) {
+            if let Some(trap) = self.level.trap_at(at) {
                 self.delete_trap(trap);
             }
         }
         for at in [span, portcullis] {
-            self.delete_engraving_at(at.x, at.y);
+            self.level.delete_engraving_at(at.x, at.y);
         }
     }
 
@@ -595,11 +543,11 @@ impl Game {
     /// C: dbridge.c:nokiller()
     pub(crate) fn close_drawbridge(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if self.terrain_at(x, y) != Terrain::DrawbridgeDown {
+        if self.level.terrain_at(x, y) != Terrain::DrawbridgeDown {
             return;
         }
         let span = Coord { x, y };
-        let portcullis = self.portcullis_of(span);
+        let portcullis = self.level.portcullis_of(span);
         let Coord { x: x2, y: y2 } = portcullis;
         if self.display.vision.can_see_location(x, y)
             || self.display.vision.can_see_location(x2, y2)
@@ -613,7 +561,7 @@ impl Game {
             // "5 gears turn" for castle drawbridge tune.
             self.you_hear("chains rattling and gears turning.");
         }
-        let direction = self.door_flags_at(x, y) & DB_DIR;
+        let direction = self.level.door_flags_at(x, y) & DB_DIR;
         self.level.cell_mut(span).expect("on the map").terrain = Terrain::DrawbridgeUp;
         let cell = self.level.cell_mut(portcullis).expect("on the map");
         cell.terrain = Terrain::DrawbridgeWall;
@@ -637,11 +585,11 @@ impl Game {
     /// C: dbridge.c:open_drawbridge()
     pub(crate) fn open_drawbridge(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if self.terrain_at(x, y) != Terrain::DrawbridgeUp {
+        if self.level.terrain_at(x, y) != Terrain::DrawbridgeUp {
             return;
         }
         let span = Coord { x, y };
-        let portcullis = self.portcullis_of(span);
+        let portcullis = self.level.portcullis_of(span);
         let Coord { x: x2, y: y2 } = portcullis;
         if self.display.vision.can_see_location(x, y)
             || self.display.vision.can_see_location(x2, y2)
@@ -672,14 +620,14 @@ impl Game {
     /// C: dbridge.c:destroy_drawbridge()
     pub(crate) fn destroy_drawbridge(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if !self.is_drawbridge_span(x, y) {
+        if !self.level.is_drawbridge_span(x, y) {
             return;
         }
         let span = Coord { x, y };
-        let portcullis = self.portcullis_of(span);
+        let portcullis = self.level.portcullis_of(span);
         let Coord { x: x2, y: y2 } = portcullis;
-        let under = self.door_flags_at(x, y) & DB_UNDER;
-        let raised = self.terrain_at(x, y) == Terrain::DrawbridgeUp;
+        let under = self.level.door_flags_at(x, y) & DB_UNDER;
+        let raised = self.level.terrain_at(x, y) == Terrain::DrawbridgeUp;
         if under == DB_MOAT || under == DB_LAVA {
             let lava = under == DB_LAVA;
             let (near, what) = if raised {
@@ -814,7 +762,7 @@ impl Game {
         );
         // A dead occupant's place stays known to C, but then there is nobody
         // to be affected.
-        if occupants[0].is_some_and(|o| self.terrain_at(o.at.x, o.at.y) == Terrain::Moat) {
+        if occupants[0].is_some_and(|o| self.level.terrain_at(o.at.x, o.at.y) == Terrain::Moat) {
             self.bridge_affects_occupant(&mut occupants, 0);
         }
     }
@@ -833,6 +781,60 @@ impl Game {
             if Some(object) != self.hero_extras.worn.chain {
                 self.destroy_object(object);
             }
+        }
+    }
+}
+
+impl Level {
+    /// Whether (`x`, `y`) is a raised drawbridge's portcullis.
+    /// C: dbridge.c:is_db_wall()
+    pub(crate) fn is_portcullis(&self, x: i16, y: i16) -> bool {
+        self.terrain_at(x, y) == Terrain::DrawbridgeWall
+    }
+
+    /// Whether (`x`, `y`) is the span of a drawbridge.
+    /// C macro: rm.h:IS_DRAWBRIDGE()
+    fn is_drawbridge_span(&self, x: i16, y: i16) -> bool {
+        matches!(
+            self.terrain_at(x, y),
+            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+        )
+    }
+
+    /// The span of the drawbridge that (`x`, `y`) is part of, if any.
+    /// C: dbridge.c:find_drawbridge()
+    pub(crate) fn drawbridge_span(&self, x: i16, y: i16) -> Option<Coord> {
+        if self.is_drawbridge_span(x, y) {
+            return Some(Coord { x, y });
+        }
+        if !self.is_drawbridge_wall(x, y) {
+            return None;
+        }
+        [
+            (1, 0, DB_WEST),
+            (-1, 0, DB_EAST),
+            (0, -1, DB_SOUTH),
+            (0, 1, DB_NORTH),
+        ]
+        .into_iter()
+        .map(|(dx, dy, direction)| (x + dx, y + dy, direction))
+        .find(|&(x, y, direction)| {
+            is_on_map(x, y)
+                && self.is_drawbridge_span(x, y)
+                && self.door_flags_at(x, y) & DB_DIR == direction
+        })
+        .map(|(x, y, _)| Coord { x, y })
+    }
+
+    /// Where the portcullis of the drawbridge with span `span` is.
+    /// C: dbridge.c:get_wall_for_db()
+    fn portcullis_of(&self, span: Coord) -> Coord {
+        let Coord { x, y } = span;
+        match self.door_flags_at(x, y) & DB_DIR {
+            DB_NORTH => Coord { x, y: y - 1 },
+            DB_SOUTH => Coord { x, y: y + 1 },
+            DB_EAST => Coord { x: x + 1, y },
+            _ => Coord { x: x - 1, y },
         }
     }
 

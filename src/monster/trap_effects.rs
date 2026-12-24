@@ -14,6 +14,7 @@
 //! C: trap.c
 //! C: teleport.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
@@ -69,7 +70,7 @@ impl Game {
     pub(crate) fn trigger_monster_trap(&mut self, monster: MonsterId, flags: u32) -> TrapResult {
         let m = self.monsters.get(monster);
         let (x, y, trapped) = (m.position.x, m.position.y, m.trapped);
-        let Some(trap) = self.trap_at(Coord { x, y }) else {
+        let Some(trap) = self.level.trap_at(Coord { x, y }) else {
             // Perhaps teleported?
             self.monsters.get_mut(monster).trapped = false;
             return TrapResult::Finished;
@@ -85,7 +86,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let knows = m.monster_knows_traps(kind)
             || (kind == HOLE && !self.monster_type_of(monster).mindless());
-        if self.is_fixed_teleport_trap(trap) {
+        if self.level.is_fixed_teleport_trap(trap) {
             flags |= FORCETRAP;
             forced = true;
         }
@@ -198,13 +199,15 @@ impl Game {
             TrapResult::Finished
         }
     }
+}
 
+impl Level {
     /// Cuts pit `trap` off from the pits that it is joined to.
     /// C: trap.c:clear_conjoined_pits()
     /// C macro: hack.h:DIR_180()
     pub(crate) fn separate_joined_pits(&mut self, trap: usize) {
-        let at = self.level.traps[trap].position;
-        let joined = std::mem::take(&mut self.level.traps[trap].launch_info[0]);
+        let at = self.traps[trap].position;
+        let joined = std::mem::take(&mut self.traps[trap].launch_info[0]);
         for direction in 0..8 {
             if joined & (1 << direction) == 0 {
                 continue;
@@ -212,9 +215,9 @@ impl Game {
             let x = at.x + i16::from(crate::command::XDIR[direction]);
             let y = at.y + i16::from(crate::command::YDIR[direction]);
             if let Some(other) = self.trap_at(Coord { x, y })
-                && is_pit(i32::from(self.level.traps[other].kind))
+                && is_pit(i32::from(self.traps[other].kind))
             {
-                self.level.traps[other].launch_info[0] &= !(1 << ((direction + 4) % 8));
+                self.traps[other].launch_info[0] &= !(1 << ((direction + 4) % 8));
             }
         }
     }
@@ -318,16 +321,6 @@ impl Game {
     /// Whether the hero sees monster `monster` set a trap off.
     fn sees_monster_in_trap(&self, monster: MonsterId) -> bool {
         self.can_see_monster(monster) || self.hero.steed == Some(monster)
-    }
-
-    /// Whether trap `trap` is the hero's: "your" or "a".
-    /// C: a_your[]
-    fn whose_trap(&self, trap: usize) -> &'static str {
-        if self.level.traps[trap].made_by_hero {
-            "your"
-        } else {
-            "a"
-        }
     }
 
     pub(crate) fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
@@ -550,7 +543,7 @@ impl Game {
             self.monsters.get_mut(monster).trapped = true;
             if in_sight {
                 let name = self.monster_name_upper(monster);
-                let whose = self.whose_trap(trap);
+                let whose = self.level.whose_trap(trap);
                 self.print_monster_message(
                     Some(monster),
                     &format!("{name} is caught in {whose} bear trap!"),
@@ -561,7 +554,7 @@ impl Game {
             }
         } else if forced && in_sight {
             let name = self.monster_name_upper(monster);
-            let whose = self.whose_trap(trap);
+            let whose = self.level.whose_trap(trap);
             self.print_monster_message(Some(monster), &format!("{name} evades {whose} bear trap!"));
             self.see_trap(trap);
         }
@@ -721,7 +714,7 @@ impl Game {
         }
         if in_sight {
             let name = self.monster_name_upper(monster);
-            let whose = self.whose_trap(trap);
+            let whose = self.level.whose_trap(trap);
             self.print_monster_message(Some(monster), &format!("{name} {how} into {whose} pit!"));
             if matches!(Species(t.index as i16), PM_PIT_VIPER | PM_PIT_FIEND) {
                 self.print_message("How pitiful.  Isn't that the pits?");
@@ -832,7 +825,9 @@ impl Game {
         let t = &self.level.traps[trap];
         let (once, fixed) = (t.once, t.launch);
         if once {
-            let vault = self.search_special(Some(crate::dungeon::level::RoomKind::Vault));
+            let vault = self
+                .level
+                .search_special(Some(crate::dungeon::level::RoomKind::Vault));
             let spot = vault.and_then(|room| {
                 self.level
                     .random_room_free_spot_by_index(room, &mut self.rng)
@@ -848,7 +843,7 @@ impl Game {
             }
         } else if crate::dungeon::level::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
-            if self.monster_at_position(fixed.x, fixed.y).is_none()
+            if self.level.monster_at_position(fixed.x, fixed.y).is_none()
                 && !self.hero.hero_at(fixed.x, fixed.y)
             {
                 self.relocate_monster_to_with(monster, fixed, crate::dungeon::teleport::RLOC_MSG);
@@ -1020,7 +1015,7 @@ impl Game {
         if t.webmaker() || self.web_destroyed_by_monster(monster, trap, in_sight) {
             return TrapResult::Finished;
         }
-        let whose = self.whose_trap(trap);
+        let whose = self.level.whose_trap(trap);
         let species = Species(t.index as i16);
         let mut tears = matches!(
             species,
@@ -1093,7 +1088,7 @@ impl Game {
         {
             return false;
         }
-        let whose = self.whose_trap(trap);
+        let whose = self.level.whose_trap(trap);
         let name = self.monster_name_upper(monster);
         if t.flaming() || t.acidic() {
             let (x, y) = (
@@ -1330,7 +1325,7 @@ impl Game {
         let at = self.level.traps[trap].position;
         if self.launch_boulder(trap, launch) {
             // The boulder may have set off other traps.
-            if in_sight && let Some(trap) = self.trap_at(at) {
+            if in_sight && let Some(trap) = self.level.trap_at(at) {
                 self.level.traps[trap].seen = true;
             }
             killed = self.monsters.get(monster).is_dead();
@@ -1408,13 +1403,25 @@ impl Game {
         {
             self.you("smell smoke.");
         }
-        if self.is_ice(at.x, at.y) {
+        if self.level.is_ice(at.x, at.y) {
             self.melt_ice(at, None);
         }
         killed |= self.monsters.get(monster).is_dead();
-        if sees && let Some(trap) = self.trap_at(at) {
+        if sees && let Some(trap) = self.level.trap_at(at) {
             self.see_trap(trap);
         }
         self.trap_result(monster, killed)
+    }
+}
+
+impl Level {
+    /// Whether trap `trap` is the hero's: "your" or "a".
+    /// C: a_your[]
+    fn whose_trap(&self, trap: usize) -> &'static str {
+        if self.traps[trap].made_by_hero {
+            "your"
+        } else {
+            "a"
+        }
     }
 }

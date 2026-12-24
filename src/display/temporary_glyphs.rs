@@ -301,7 +301,7 @@ impl Game {
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
                 if crate::dungeon::level::is_on_map(x, y)
-                    && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
+                    && (self.is_pool(x, y) || self.level.is_lava(x, y) || self.level.is_ice(x, y))
                 {
                     if self.hero.blind() && !self.hero.hero_at(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);

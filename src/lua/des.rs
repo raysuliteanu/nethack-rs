@@ -196,7 +196,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     if humidity & WET != 0 && game.is_pool(x, y) {
         return true;
     }
-    humidity & HOT != 0 && game.is_lava(x, y)
+    humidity & HOT != 0 && game.level.is_lava(x, y)
 }
 
 /// Turns a script coordinate into a map position: relative to `current_room` or

@@ -16,7 +16,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::display::{AM_SANCTUM, AM_SHRINE};
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Terrain, cell_index};
+use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{
@@ -139,13 +139,13 @@ impl Game {
     /// C macro: pray.c:on_altar()
     fn hero_is_at_altar(&self) -> bool {
         let hero = self.hero.position;
-        self.terrain_at(hero.x, hero.y) == Terrain::Altar
+        self.level.terrain_at(hero.x, hero.y) == Terrain::Altar
     }
 
     /// The altar's flags where the hero is.
     fn altar_flags(&self) -> u8 {
         let hero = self.hero.position;
-        self.door_flags_at(hero.x, hero.y)
+        self.level.door_flags_at(hero.x, hero.y)
     }
 
     /// Whether the altar where the hero is belongs to a temple.
@@ -154,20 +154,13 @@ impl Game {
         self.altar_flags() & AM_SHRINE != 0
     }
 
-    /// Whose the altar at `at` is.
-    /// C macro: pray.c:a_align()
-    fn altar_alignment_at(&self, at: Coord) -> i8 {
-        let Coord { x, y } = at;
-        crate::monster::priest::altar_alignment(self.door_flags_at(x, y))
-    }
-
     /// The god of the altar where the hero is.
     /// C: pray.c:a_gname()
     /// C: pray.c:a_gname_at()
     fn altar_god_name(&self) -> &'static str {
         let hero = self.hero.position;
         self.hero_extras
-            .alignment_god_name(self.altar_alignment_at(hero))
+            .alignment_god_name(self.level.altar_alignment_at(hero))
     }
 
     /// The hero's god.
@@ -209,7 +202,7 @@ impl Game {
                 if !is_on_map(x, y) {
                     return true;
                 }
-                let terrain = self.terrain_at(x, y);
+                let terrain = self.level.terrain_at(x, y);
                 (terrain.is_obstructed()
                     && !matches!(terrain, Terrain::SecretDoor | Terrain::SecretCorridor))
                     || (!throws_rocks && self.boulder_blocks(dx, dy))
@@ -243,7 +236,7 @@ impl Game {
         // Can't push boulder diagonally in Sokoban.
         (dx != 0 && dy != 0 && self.sokoban_rules())
             || !is_on_map(x, y)
-            || self.terrain_at(x, y).is_obstructed()
+            || self.level.terrain_at(x, y).is_obstructed()
             || self.object_kind_at(BOULDER, x, y)
     }
 
@@ -833,7 +826,7 @@ impl Game {
             7 | 8 => {
                 self.god_speaks(god, None);
                 let hero = self.hero.position;
-                let scorns = self.hero_is_at_altar() && self.altar_alignment_at(hero) != god;
+                let scorns = self.hero_is_at_altar() && self.level.altar_alignment_at(hero) != god;
                 let how = if scorns { "scorn" } else { "call upon" };
                 self.verbalize(&format!("Thou durst {how} me?"));
                 let who = self.hero_is_mortal_or_creature();
@@ -1651,7 +1644,7 @@ impl Game {
         let at_altar = self.hero_is_at_altar();
         let own = self.hero.alignment.kind;
         let god = if at_altar {
-            self.altar_alignment_at(hero)
+            self.level.altar_alignment_at(hero)
         } else {
             own
         };
@@ -1851,7 +1844,7 @@ impl Game {
     /// it, or writing there.
     /// C: pray.c:altar_wrath()
     pub(crate) fn altar_wrath(&mut self, x: i16, y: i16) {
-        let alignment = self.altar_alignment_at(Coord { x, y });
+        let alignment = self.level.altar_alignment_at(Coord { x, y });
         if self.hero.alignment.kind == alignment && self.hero.alignment.record > -self.rng.below(4)
         {
             self.god_speaks(alignment, Some("How darest thou desecrate my altar!"));
@@ -1895,6 +1888,15 @@ impl Game {
         );
         // Throw everything we have at the player.
         self.god_strikes_hero(alignment);
+    }
+}
+
+impl Level {
+    /// Whose the altar at `at` is.
+    /// C macro: pray.c:a_align()
+    fn altar_alignment_at(&self, at: Coord) -> i8 {
+        let Coord { x, y } = at;
+        crate::monster::priest::altar_alignment(self.door_flags_at(x, y))
     }
 }
 
@@ -2077,7 +2079,7 @@ impl Game {
             return ECMD_OK;
         }
         let hero = self.hero.position;
-        let alignment = self.altar_alignment_at(hero);
+        let alignment = self.level.altar_alignment_at(hero);
         let high = self.altar_flags() & AM_SANCTUM != 0;
         let Some(offering) = self.floor_food("sacrifice") else {
             return ECMD_OK;
@@ -2339,7 +2341,7 @@ impl Game {
             return false;
         }
         let hero = self.hero.position;
-        let alignment = self.altar_alignment_at(hero);
+        let alignment = self.level.altar_alignment_at(hero);
         let Some(gift) = self.make_gift_artifact(alignment, value as u8) else {
             return false;
         };
@@ -2457,7 +2459,7 @@ impl Game {
                 self.god_summons_minion(altar, true);
             }
             // Anger priest; test handles bones files.
-            let room = self.temple_occupied(&self.hero.rooms);
+            let room = self.level.temple_occupied(&self.hero.rooms);
             if self
                 .find_priest(room)
                 .is_some_and(|priest| !self.is_coaligned(priest))

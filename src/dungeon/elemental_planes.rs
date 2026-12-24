@@ -16,7 +16,7 @@
 //! C: mon.c
 //! C: timeout.c
 
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use nethack_data::support::coord::Coord;
@@ -78,7 +78,7 @@ impl Game {
         for _ in 0..count {
             let x = self.rng.range(COLNO as i32 - 4, 3) as i16;
             let y = self.rng.range(ROWNO as i32 - 4, 3) as i16;
-            if self.terrain_at(x, y) == Terrain::LavaPool {
+            if self.level.terrain_at(x, y) == Terrain::LavaPool {
                 let (size, damage) =
                     self.in_call_order(|g| g.rng.range(10, least_size), |g| g.rng.range(10, 5));
                 self.create_gas_cloud(x, y, size, damage);
@@ -95,23 +95,6 @@ impl Game {
         }
     }
 
-    /// The places that bubble `index` covers, column by column.
-    fn bubble_places(&self, index: usize) -> Vec<Coord> {
-        let b = self.level.bubbles[index];
-        let mut places = Vec::new();
-        for i in 0..i16::from(b.bitmap[0]) {
-            for j in 0..i16::from(b.bitmap[1]) {
-                if b.bitmap[j as usize + 2] & (1 << i) != 0 {
-                    places.push(Coord {
-                        x: b.top_left.x + i,
-                        y: b.top_left.y + j,
-                    });
-                }
-            }
-        }
-        places
-    }
-
     /// Takes everything in bubble `index` off the map, and turns its places
     /// into water.
     /// C: mkmaze.c:movebubbles()
@@ -120,7 +103,7 @@ impl Game {
         const MOVES_WITH_BUBBLE: i64 = 0x10;
         let water = self.map_symbol_glyph(nethack_data::tables::ids::S_water);
         let mut cargo = Vec::new();
-        for at in self.bubble_places(index) {
+        for at in self.level.bubble_places(index) {
             let Coord { x, y } = at;
             if !crate::dungeon::level::is_on_map(x, y) {
                 self.impossible(&format!("movebubbles: bad pos ({x},{y})"));
@@ -136,12 +119,12 @@ impl Game {
                 objects.reverse(); // They go back from the bottom up.
                 cargo.push((at, Carried::Objects(objects)));
             }
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 cargo.push((at, Carried::Monster(monster)));
                 if self.monsters.get(monster).worm_number != 0 {
                     self.remove_worm(monster);
                 } else {
-                    self.take_monster_off_map(x, y);
+                    self.level.take_monster_off_map(x, y);
                 }
                 self.update_location(x, y); // Clean up old position.
                 let m = self.monsters.get_mut(monster);
@@ -152,28 +135,14 @@ impl Game {
                 cargo.push((at, Carried::Hero));
                 self.context.loop_state.hero_bubble = Some(index);
             }
-            if let Some(trap) = self.trap_at(at) {
+            if let Some(trap) = self.level.trap_at(at) {
                 cargo.push((at, Carried::Trap(trap)));
             }
-            self.reset_place(at, Terrain::Water, water, false);
+            self.level.reset_place(at, Terrain::Water, water, false);
             self.display.block_point(x, y);
         }
         cargo.reverse(); // C puts each in front of the last.
         cargo
-    }
-
-    /// Makes `at` a place of `terrain` with nothing special about it, which the
-    /// hero remembers as `glyph`.
-    fn reset_place(&mut self, at: Coord, terrain: Terrain, glyph: i32, lit: bool) {
-        self.level.set_seen_angles(at, 0);
-        self.level.set_was_lit(at, false);
-        self.level.memory[crate::dungeon::level::cell_index(at.x, at.y)].glyph = glyph as _;
-        let cell = self.level.cell_mut(at).expect("on the map");
-        *cell = crate::dungeon::level::Cell {
-            terrain,
-            lit,
-            ..Default::default()
-        };
     }
 
     /// The bubbles of the Plane of Water, or the clouds of the Plane of Air,
@@ -237,11 +206,11 @@ impl Game {
     /// C: mkmaze.c:movebubbles()
     fn scatter_clouds(&mut self) {
         let cloud = self.map_symbol_glyph(nethack_data::tables::ids::S_cloud);
-        let (min_x, min_y, max_x, max_y) = self.bubble_bounds();
+        let (min_x, min_y, max_x, max_y) = self.level.bubble_bounds();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let at = Coord { x, y };
-                self.reset_place(at, Terrain::Air, cloud, true);
+                self.level.reset_place(at, Terrain::Air, cloud, true);
                 self.recalculate_block_point(x, y);
                 // All air or all cloud around the perimeter of the Air level
                 // tends to look strange; break up the pattern.
@@ -273,7 +242,7 @@ impl Game {
                     }
                 }
                 Carried::Hero => {
-                    let monster = self.monster_at_position(x, y);
+                    let monster = self.level.monster_at_position(x, y);
                     let old = self.hero.position;
                     // Change hero's position now; it'll be updated later.
                     self.hero_on_new_position(x, y);
@@ -466,7 +435,7 @@ impl Game {
                 tries += 1;
                 if tries >= 100 {
                     break None;
-                } else if self.terrain_at(x, y) == Terrain::Cloud {
+                } else if self.level.terrain_at(x, y) == Terrain::Cloud {
                     break Some(Coord { x, y });
                 }
             };
@@ -490,7 +459,7 @@ impl Game {
             strikes *= 2;
         }
         let here = self.hero.position;
-        if self.terrain_at(here.x, here.y) == Terrain::Cloud {
+        if self.level.terrain_at(here.x, here.y) == Terrain::Cloud {
             // Inside a cloud during a thunderstorm is deafening. Even if
             // already deaf, we sense the thunder's vibrations.
             self.print_message("Kaboom!!!  Boom!!  Boom!!");
@@ -507,5 +476,38 @@ impl Game {
         } else {
             self.you_hear("a rumbling noise.");
         }
+    }
+}
+
+impl Level {
+    /// The places that bubble `index` covers, column by column.
+    fn bubble_places(&self, index: usize) -> Vec<Coord> {
+        let b = self.bubbles[index];
+        let mut places = Vec::new();
+        for i in 0..i16::from(b.bitmap[0]) {
+            for j in 0..i16::from(b.bitmap[1]) {
+                if b.bitmap[j as usize + 2] & (1 << i) != 0 {
+                    places.push(Coord {
+                        x: b.top_left.x + i,
+                        y: b.top_left.y + j,
+                    });
+                }
+            }
+        }
+        places
+    }
+
+    /// Makes `at` a place of `terrain` with nothing special about it, which the
+    /// hero remembers as `glyph`.
+    fn reset_place(&mut self, at: Coord, terrain: Terrain, glyph: i32, lit: bool) {
+        self.set_seen_angles(at, 0);
+        self.set_was_lit(at, false);
+        self.memory[crate::dungeon::level::cell_index(at.x, at.y)].glyph = glyph as _;
+        let cell = self.cell_mut(at).expect("on the map");
+        *cell = crate::dungeon::level::Cell {
+            terrain,
+            lit,
+            ..Default::default()
+        };
     }
 }

@@ -215,7 +215,8 @@ impl Game {
         applies[BARE_HANDED] =
             self.hero_extras.worn.gloves.is_none() && self.hero_extras.worn.weapon.is_none();
         let place = self.hero.position;
-        applies[ON_ICE] = self.terrain_at(place.x, place.y) == crate::dungeon::level::Terrain::Ice;
+        applies[ON_ICE] =
+            self.level.terrain_at(place.x, place.y) == crate::dungeon::level::Terrain::Ice;
         applies[SLIPPERY] = self.glib();
         // C has no test for an elf touching iron yet.
         applies[IRON] = false;

@@ -15,7 +15,7 @@
 //! C: hack.c
 //! C: trap.c
 
-use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::flags::Flags;
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
@@ -301,7 +301,7 @@ impl Game {
                 }
                 RoomKind::Court => {
                     // Samuel's quest home has a throne room with none.
-                    let throne = if self.furniture_present(Terrain::Throne, room_number) {
+                    let throne = if self.level.furniture_present(Terrain::Throne, room_number) {
                         " throne"
                     } else {
                         ""
@@ -368,7 +368,7 @@ impl Game {
             self.note_room(room_number);
             // A special room is announced only once.
             self.level.room_by_c_index_mut(room_number).kind = RoomKind::Ordinary;
-            if self.search_special(Some(room_kind)).is_none() {
+            if self.level.search_special(Some(room_kind)).is_none() {
                 match room_kind {
                     RoomKind::Court => self.level.has_court = false,
                     RoomKind::Swamp => self.level.has_swamp = false,
@@ -421,28 +421,6 @@ impl Game {
                         .in_rooms(m.position.x, m.position.y, None)
                         .contains(&wanted)
             })
-    }
-
-    /// Whether room `room_number` has terrain `furniture`.
-    /// C: hack.c:furniture_present()
-    fn furniture_present(&self, furniture: Terrain, room_number: usize) -> bool {
-        let Some(room) = self.level.room_by_c_index(room_number) else {
-            return false;
-        };
-        (room.low_y..=room.high_y).any(|y| {
-            (room.low_x..=room.high_x).any(|x| {
-                self.terrain_at(x, y) == furniture
-                    && (!room.irregular
-                        || self
-                            .level
-                            .cell(nethack_data::support::coord::Coord { x, y })
-                            .is_ok_and(|c| {
-                                !c.edge
-                                    && usize::from(c.room_no)
-                                        == room_number + usize::from(ROOM_OFFSET)
-                            }))
-            })
-        })
     }
 
     /// The hero's load level, from `UNENCUMBERED` to `OVERLOADED`, with
@@ -510,6 +488,29 @@ impl Game {
     }
 }
 
+impl Level {
+    /// Whether room `room_number` has terrain `furniture`.
+    /// C: hack.c:furniture_present()
+    fn furniture_present(&self, furniture: Terrain, room_number: usize) -> bool {
+        let Some(room) = self.room_by_c_index(room_number) else {
+            return false;
+        };
+        (room.low_y..=room.high_y).any(|y| {
+            (room.low_x..=room.high_x).any(|x| {
+                self.terrain_at(x, y) == furniture
+                    && (!room.irregular
+                        || self
+                            .cell(nethack_data::support::coord::Coord { x, y })
+                            .is_ok_and(|c| {
+                                !c.edge
+                                    && usize::from(c.room_no)
+                                        == room_number + usize::from(ROOM_OFFSET)
+                            }))
+            })
+        })
+    }
+}
+
 /// The kind of move tried.
 /// C: DOMOVE_WALK, DOMOVE_RUSH
 pub(crate) const DOMOVE_WALK: i64 = 0x01;
@@ -538,8 +539,8 @@ impl Game {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             return self.hero.dx == 0
                 || self.hero.dy == 0
-                || !(self.terrain_at(hero_x, boulder_y).is_obstructed()
-                    && self.terrain_at(boulder_x, hero_y).is_obstructed());
+                || !(self.level.terrain_at(hero_x, boulder_y).is_obstructed()
+                    && self.level.terrain_at(boulder_x, hero_y).is_obstructed());
         }
         if you.is_very_small() {
             return true;
@@ -754,12 +755,12 @@ impl Game {
                 let o = self.objects.get(ball);
                 o.position
             })
-            .filter(|at| self.monster_at_position(at.x, at.y).is_none());
+            .filter(|at| self.level.monster_at_position(at.x, at.y).is_none());
         let mut trap = None;
         if let Some(at) = ball_place {
             let pool = self.is_pool(at.x, at.y);
             if !pool {
-                trap = self.trap_at(at);
+                trap = self.level.trap_at(at);
             }
             let hole = trap.is_some_and(|t| {
                 let kind = i32::from(self.level.traps[t].kind);
@@ -803,13 +804,15 @@ impl Game {
                 told = self.hero_enters_water();
             }
             let hero = self.hero.position;
-            if self.is_lava(hero.x, hero.y) && self.options.instance_flags.in_lava_effects == 0 {
+            if self.level.is_lava(hero.x, hero.y)
+                && self.options.instance_flags.in_lava_effects == 0
+            {
                 self.lava_burns_hero();
                 told = true;
             }
         }
         if trap.is_none() {
-            trap = self.trap_at(self.hero.position);
+            trap = self.level.trap_at(self.hero.position);
             self.hero_lands(trap, told, extrinsic_mask);
         }
         self.encumbrance_message();
@@ -1019,7 +1022,7 @@ impl Game {
                             let o = self.objects.get(ball);
                             o.position
                         });
-                let what = if self.terrain_at(at.x, at.y).is_room() {
+                let what = if self.level.terrain_at(at.x, at.y).is_room() {
                     "floor"
                 } else {
                     "ground"

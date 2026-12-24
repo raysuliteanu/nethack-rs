@@ -16,7 +16,7 @@
 
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::interface::window::TextAttribute;
@@ -209,7 +209,10 @@ impl Game {
         } else {
             ", hiding".to_owned()
         };
-        let cloud = match self.visible_region_at(self.hero.position.x, self.hero.position.y) {
+        let cloud = match self
+            .level
+            .visible_region_at(self.hero.position.x, self.hero.position.y)
+        {
             Some(r) if self.level.regions[r].glyph == crate::dungeon::region::GLYPH_POISONCLOUD => {
                 ", in a cloud of poison gas"
             }
@@ -277,7 +280,7 @@ impl Game {
                     item.position.x == x && item.position.y == y && item.kind == glyph_object_type
                 });
         }
-        let mimic = self.monster_at_position(x, y).filter(|&m| {
+        let mimic = self.level.monster_at_position(x, y).filter(|&m| {
             let m = self.monsters.get(m);
             m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == glyph_object_type.0 as u32
         });
@@ -402,11 +405,11 @@ impl Game {
             buf.push_str(" embedded in stone");
         } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
             buf.push_str(" embedded in a wall");
-        } else if self.closed_door(x, y) {
+        } else if self.level.closed_door(x, y) {
             buf.push_str(" embedded in a door");
         } else if self.is_pool(x, y) {
             buf.push_str(" in water");
-        } else if self.is_lava(x, y) {
+        } else if self.level.is_lava(x, y) {
             buf.push_str(" in molten lava");
         }
         buf
@@ -487,7 +490,7 @@ impl Game {
                 .display
                 .vision
                 .can_see_location(m.position.x, m.position.y)
-            && let Some(trap) = self.trap_at(m.position)
+            && let Some(trap) = self.level.trap_at(m.position)
         {
             let kind = self.level.traps[trap].kind;
             if matches!(i32::from(kind), BEAR_TRAP | WEB | PIT | SPIKED_PIT) {
@@ -495,7 +498,8 @@ impl Game {
                 self.level.traps[trap].seen = true;
             }
         }
-        if m.undetected || m.appearance_kind() != 0 || self.visible_region_at(x, y).is_some() {
+        if m.undetected || m.appearance_kind() != 0 || self.level.visible_region_at(x, y).is_some()
+        {
             let how = crate::action::zap::monster_effects::HiddenDescription {
                 prefix: true,
                 article: true,
@@ -629,7 +633,7 @@ impl Game {
             species = Some(self.monsters.get(engulfer).species);
             format!("interior of {}", self.monster_name(engulfer))
         } else if crate::display::glyph_is_monster(glyph) {
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 species = Some(self.monsters.get(monster).species);
                 let text = self.look_at_monster(monster, Coord { x, y });
                 seen_how = self.how_monster_shows(monster);
@@ -684,7 +688,9 @@ impl Game {
                     };
                     format!("{whose} {}altar", if high { "high " } else { "" })
                 }
-                S_ndoor if self.is_drawbridge_wall(x, y) => "open drawbridge portcullis".to_owned(),
+                S_ndoor if self.level.is_drawbridge_wall(x, y) => {
+                    "open drawbridge portcullis".to_owned()
+                }
                 S_ndoor => {
                     use crate::dungeon::level::{D_BROKEN, D_TRAPPED};
                     if cell.door_flags & !D_TRAPPED == D_BROKEN {
@@ -1054,7 +1060,7 @@ impl Game {
             }
             if !first_match.is_empty() {
                 let mut extra_text = format!(" ({first_match}");
-                self.add_quoted_engraving(at, &mut extra_text, false);
+                self.level.add_quoted_engraving(at, &mut extra_text, false);
                 // A long engraving is cut short, leaving room for ')'.
                 let room = (crate::interface::message::BUFSZ as isize - 2 - out_str.len() as isize)
                     .max(0) as usize;
@@ -1200,7 +1206,7 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return "drink".to_owned();
         }
-        self.water_body_name_as(self.surface_at(x, y))
+        self.water_body_name_as(self.level.surface_at(x, y))
     }
 
     /// [`Game::water_body_name`] for terrain `terrain`.
@@ -1250,7 +1256,7 @@ impl Game {
         };
         let near_distance = (r * r) * 2 - r;
         self.options.instance_flags.ice_rating = -1;
-        if self.surface_at(x, y) != Terrain::Ice {
+        if self.level.surface_at(x, y) != Terrain::Ice {
             return format!(
                 "[ice:{}?]",
                 self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
@@ -1275,41 +1281,6 @@ impl Game {
         self.options.instance_flags.ice_rating = rating;
         let what = self.water_body_name(x, y);
         format!("{how} {what}")
-    }
-
-    /// Adds an engraving's text to `buf` when farlook describes the
-    /// engraving itself (`buf` is " (engraving" or " (grave").
-    /// Adds it to any `buf` if `always`, for the lists of engravings.
-    /// C: pager.c:add_quoted_engraving()
-    pub(super) fn add_quoted_engraving(&self, at: Coord, buf: &mut String, always: bool) -> bool {
-        let Coord { x, y } = at;
-        let Some(engraving) = self.engraving_at(x, y) else {
-            return false;
-        };
-        let is_engraving = buf == " (engraving";
-        let headstone = buf == " (grave";
-        if !is_engraving && !headstone && !always {
-            return false;
-        }
-        let e = &self.level.engravings[engraving];
-        let temporary = if e.read {
-            format!(
-                " with {}: \"{}\"",
-                if headstone {
-                    "headstone reading"
-                } else {
-                    "remembered text"
-                },
-                e.remembered
-            )
-        } else {
-            format!(
-                " {} you haven't read",
-                if headstone { "whose headstone" } else { "that" }
-            )
-        };
-        buf.push_str(&temporary);
-        true
     }
 
     /// Asks what to look at with the `/` command: one of the menu's letters.
@@ -1563,6 +1534,43 @@ impl Game {
         let room = crate::interface::window_helpers::QBUFSZ - 1 - (START.len() + 2);
         let what: String = what.chars().take(room).collect();
         self.ask_yes_or_no(&format!("{START}{what}\"?")) == b'y'
+    }
+}
+
+impl Level {
+    /// Adds an engraving's text to `buf` when farlook describes the
+    /// engraving itself (`buf` is " (engraving" or " (grave").
+    /// Adds it to any `buf` if `always`, for the lists of engravings.
+    /// C: pager.c:add_quoted_engraving()
+    pub(super) fn add_quoted_engraving(&self, at: Coord, buf: &mut String, always: bool) -> bool {
+        let Coord { x, y } = at;
+        let Some(engraving) = self.engraving_at(x, y) else {
+            return false;
+        };
+        let is_engraving = buf == " (engraving";
+        let headstone = buf == " (grave";
+        if !is_engraving && !headstone && !always {
+            return false;
+        }
+        let e = &self.engravings[engraving];
+        let temporary = if e.read {
+            format!(
+                " with {}: \"{}\"",
+                if headstone {
+                    "headstone reading"
+                } else {
+                    "remembered text"
+                },
+                e.remembered
+            )
+        } else {
+            format!(
+                " {} you haven't read",
+                if headstone { "whose headstone" } else { "that" }
+            )
+        };
+        buf.push_str(&temporary);
+        true
     }
 }
 

@@ -327,7 +327,7 @@ impl Game {
     /// C: dothrow.c:hero_breaks()
     pub(crate) fn hit_floor(&mut self, object: ObjectId, verbosely: bool) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if matches!(terrain, Terrain::Air | Terrain::Cloud)
             || self.is_pool(x, y)
             || self.hero.underwater
@@ -346,6 +346,7 @@ impl Game {
             };
             let mut surface_name = self.surface(x, y);
             if let Some(t) = self
+                .level
                 .trap_at(Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
             {
@@ -543,13 +544,13 @@ impl Game {
             return;
         }
         let contents = self.objects.object_chain(o.contents);
-        let room = self.shop_room_at(x, y);
+        let room = self.level.shop_room_at(x, y);
         let shopkeeper = self
             .shopkeeper_of(room)
             .filter(|_| self.is_costly_spot(x, y));
         let hero = self.hero.position;
         let insider = self.hero.shops[0] != 0
-            && self.shop_room_inside(hero) != 0
+            && self.level.shop_room_inside(hero) != 0
             && room == self.hero.shops[0];
         let mut loss = 0;
         let mut changed = false;
@@ -635,6 +636,7 @@ impl Game {
     /// C: do.c:flooreffects()
     fn lands_on_floor(&mut self, object: ObjectId, x: i16, y: i16, verb: &str) -> bool {
         let trap = self
+            .level
             .trap_at(Coord { x, y })
             .map(|t| i32::from(self.level.traps[t].kind));
         let pit_or_hole = trap
@@ -652,7 +654,7 @@ impl Game {
                 return true;
             }
         }
-        if self.is_lava(x, y) {
+        if self.level.is_lava(x, y) {
             return self.lava_damage(object, x, y);
         } else if self.is_pool(x, y) {
             let in_air = self.hero.levitation() || self.flying();
@@ -671,6 +673,7 @@ impl Game {
                 == crate::object::erosion::ErosionOutcome::Destroyed;
         } else if here
             && let Some(trap) = self
+                .level
                 .trap_at(Coord { x, y })
                 .filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
         {
@@ -699,14 +702,14 @@ impl Game {
                 glob = merged;
             }
         } else if self.context.action.monster_moving
-            && self.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
+            && self.level.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
             && self.display.vision.can_see_location(x, y)
         {
             self.altar_object(object);
         } else if class == POTION_CLASS
             && self.level.temperature > 0
             && matches!(
-                self.terrain_at(x, y),
+                self.level.terrain_at(x, y),
                 crate::dungeon::level::Terrain::Room | crate::dungeon::level::Terrain::Corridor
             )
         {
@@ -719,12 +722,13 @@ impl Game {
     /// C: do.c:flooreffects()
     fn boulder_fills_trap(&mut self, boulder: ObjectId, x: i16, y: i16, verb: &str) {
         let trap = self
+            .level
             .trap_at(Coord { x, y })
             .expect("a pit or hole is there");
         let t = &self.level.traps[trap];
         let (kind, seen) = (i32::from(t.kind), t.seen);
         let here = self.hero.hero_at(x, y);
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let trapped = monster.filter(|&m| self.monsters.get(m).trapped);
         let hero_trapped = self.hero.trap_turns != 0 && here;
         let mut squished = false;
@@ -771,7 +775,7 @@ impl Game {
             }
         }
         // The trap might have gone away with a monster's death.
-        if let Some(trap) = self.trap_at(Coord { x, y }) {
+        if let Some(trap) = self.level.trap_at(Coord { x, y }) {
             self.remove_floor_trap(trap);
             if self.hero.trap_turns != 0 && here {
                 self.free_hero_from_trap(false);
@@ -826,16 +830,16 @@ impl Game {
         y: i16,
         pushed: bool,
     ) -> bool {
-        let lava = self.is_lava(x, y);
+        let lava = self.level.is_lava(x, y);
         if !lava && !self.is_pool(x, y) {
             return false;
         }
         let place = self.water_body_name(x, y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let chance = self.rng.below(10);
         let fills = if self.topology.is_named(self.hero.level, "water") {
             false
-        } else if self.is_water_wall(x, y) {
+        } else if self.level.is_water_wall(x, y) {
             chance < 5
         } else if lava {
             chance == 0
@@ -853,13 +857,13 @@ impl Game {
                 cell.door_flags = 0;
                 self.recalculate_block_point(x, y);
             }
-            if let Some(monster) = self.monster_at_position(x, y)
+            if let Some(monster) = self.level.monster_at_position(x, y)
                 && self.monsters.get(monster).hit_points > 0
                 && !self.monster_in_air(self.monsters.get(monster))
             {
                 self.monster_dies(monster);
             }
-            if let Some(trap) = self.trap_at(Coord { x, y }) {
+            if let Some(trap) = self.level.trap_at(Coord { x, y }) {
                 self.remove_floor_trap(trap);
             }
             self.bury_objects(x, y);
@@ -1391,7 +1395,7 @@ impl Game {
         if self.topology.is_named(hero_level, "x-strt") && !self.may_go_on_quest() {
             return None;
         }
-        if let Some(i) = self.stairway_at(x, y) {
+        if let Some(i) = self.level.stairway_at(x, y) {
             let stairway = &self.level.stairs[i];
             if stairway.up {
                 return None;
@@ -1420,7 +1424,7 @@ impl Game {
             });
         }
         // A hole will always be flagged as seen; a trap door might or might not.
-        let trap = &self.level.traps[self.trap_at(Coord { x, y })?];
+        let trap = &self.level.traps[self.level.trap_at(Coord { x, y })?];
         if trap.seen && crate::dungeon::trap::is_hole(i32::from(trap.kind)) {
             // Things fall one level, however deep the shaft is for the hero.
             let topology = &self.topology;
@@ -1478,6 +1482,7 @@ impl Game {
         // things down before plugging the hole.
         if self.objects.get(object).kind == BOULDER
             && self
+                .level
                 .trap_at(Coord { x, y })
                 .is_some_and(|t| crate::dungeon::trap::is_hole(i32::from(self.level.traps[t].kind)))
         {
@@ -1504,7 +1509,7 @@ impl Game {
             } else {
                 let o = self.objects.get(object);
                 let (from_x, from_y) = (o.position.x, o.position.y);
-                let room = self.shop_room_at(from_x, from_y);
+                let room = self.level.shop_room_at(from_x, from_y);
                 let peaceful =
                     self.is_costly_spot(hero.x, hero.y) && self.hero.rooms.contains(&room);
                 self.steal_from_shop(object, from_x, from_y, peaceful, false);
@@ -1627,7 +1632,7 @@ impl Game {
         // What the shopkeeper is owed before the goods are taken.
         let costly = self.is_costly_spot(x, y);
         let shopkeeper = self
-            .shopkeeper_of(self.shop_room_at(x, y))
+            .shopkeeper_of(self.level.shop_room_at(x, y))
             .filter(|_| costly);
         let before = shopkeeper.map(|s| {
             let shop = self.shop_of(s);
@@ -1659,7 +1664,7 @@ impl Game {
             if costly {
                 let hero = self.hero.position;
                 let in_shop = self.is_costly_spot(hero.x, hero.y)
-                    && self.hero.rooms.contains(&self.shop_room_at(x, y));
+                    && self.hero.rooms.contains(&self.level.shop_room_at(x, y));
                 price += self.steal_from_shop(object, x, y, in_shop, true);
                 if self.objects.get(object).contents.is_some() {
                     self.picked_container(object);
@@ -1783,6 +1788,7 @@ impl Game {
             o.migrating_from_level = 0;
             let spot = match how {
                 MIGR_LADDER_UP | MIGR_STAIRS_UP | MIGR_SSTAIRS => self
+                    .level
                     .stairway_find_from(from, how == MIGR_LADDER_UP)
                     .map(|i| self.level.stairs[i].position),
                 MIGR_WITH_HERO => Some(self.hero.position),
@@ -1834,7 +1840,7 @@ impl Game {
             return;
         };
         let costly = self.is_costly_spot(x, y);
-        let room = self.shop_room_at(x, y);
+        let room = self.level.shop_room_at(x, y);
         if broken || !costly || room != shop {
             // Thrown out of a shop or into a different shop.
             if self.is_unpaid(object) {
@@ -1871,7 +1877,7 @@ impl Game {
             return;
         }
         // It is assumed that the obj is a floor-object.
-        let room = self.shop_room_at(x, y);
+        let room = self.level.shop_room_at(x, y);
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             return;
         };
@@ -1888,7 +1894,7 @@ impl Game {
         let peaceful = shop.peaceful_at_break;
         let loss = self.steal_from_shop(object, x, y, peaceful, false);
         let hero = self.hero.position;
-        if loss > 0 && first && (room != self.hero.shops[0] || !self.inside_shop(hero)) {
+        if loss > 0 && first && (room != self.hero.shops[0] || !self.level.inside_shop(hero)) {
             self.anger_shopkeeper(shopkeeper);
         }
         self.shop_of_mut(shopkeeper).break_turn = now;

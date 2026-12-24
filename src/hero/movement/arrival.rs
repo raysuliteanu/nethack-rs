@@ -18,62 +18,11 @@
 //! C: apply.c
 //! C: mon.c
 
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Context, Game};
 use nethack_data::tables::WornSlots;
 
 impl Game {
-    /// Checks entering and leaving regions; false if a region refuses.
-    /// C: region.c:in_out_region()
-    pub(crate) fn in_out_region(&mut self, x: i16, y: i16) -> bool {
-        for region in &self.level.regions {
-            if region.attached_to_hero {
-                continue;
-            }
-            let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
-            assert!(
-                (inside
-                    && !hero_inside
-                    && region.can_enter_callback == crate::dungeon::region::NO_CALLBACK)
-                    || (!inside
-                        && hero_inside
-                        && region.can_leave_callback == crate::dungeon::region::NO_CALLBACK)
-                    || inside == hero_inside,
-                "no region checks who enters or leaves"
-            );
-        }
-        for region in &mut self.level.regions {
-            if region.attached_to_hero {
-                continue;
-            }
-            let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
-            if hero_inside && !inside {
-                region.player_flags &= !crate::dungeon::region::REG_HERO_INSIDE;
-                assert!(
-                    region.leave_callback == crate::dungeon::region::NO_CALLBACK,
-                    "no region acts on who leaves"
-                );
-            }
-        }
-        for region in &mut self.level.regions {
-            if region.attached_to_hero {
-                continue;
-            }
-            let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
-            if !hero_inside && inside {
-                region.player_flags |= crate::dungeon::region::REG_HERO_INSIDE;
-                assert!(
-                    region.enter_callback == crate::dungeon::region::NO_CALLBACK,
-                    "no region acts on who enters"
-                );
-            }
-        }
-        true
-    }
-
     /// Stepping near buried zombie corpses hurries them.
     /// C: hack.c:disturb_buried_zombies()
     pub(crate) fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
@@ -113,6 +62,7 @@ impl Game {
         // Holding or being held does not matter to the hero.
         let undetected = if self.hero.trap_turns != 0
             || self
+                .level
                 .trap_at(at)
                 .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
@@ -125,7 +75,7 @@ impl Game {
         } else if you.hides_under()
             && let Some(top) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && self.can_hide_under_object(top)
-            && !(self.is_pool(x, y) || self.is_lava(x, y))
+            && !(self.is_pool(x, y) || self.level.is_lava(x, y))
         {
             // Can't hide under cockatrice corpses alone.
             self.resists_stoning(crate::monster::traits::Creature::Hero)
@@ -153,9 +103,9 @@ impl Game {
             x: hero_x,
             y: hero_y,
         };
-        let trap = self.trap_at(at);
+        let trap = self.level.trap_at(at);
         let kind_of = |g: &Self, t: usize| g.level.traps[t].kind;
-        let spot_terrain = self.terrain_at(hero_x, hero_y);
+        let spot_terrain = self.level.terrain_at(hero_x, hero_y);
         // Prevent recursion from affecting 'u.ux,u.uy' more than once, except
         // when reason is transformed terrain (ice -> water) or transformed
         // trap (land mine -> pit).
@@ -193,7 +143,7 @@ impl Game {
         use nethack_data::tables::ids::{I_SPECIAL, LEVITATION};
         let (mut pick, mut trap) = (pick, trap);
         let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
-        if spot_terrain != self.terrain_at(x0, y0)
+        if spot_terrain != self.level.terrain_at(x0, y0)
             || self.options.instance_flags.terrain_type == MAX_TYPE
         {
             self.switch_terrain();
@@ -203,7 +153,7 @@ impl Game {
         }
         self.check_special_room(false);
         let hero = self.hero.position;
-        if self.terrain_at(hero.x, hero.y) == Terrain::Sink && self.hero.levitation() {
+        if self.level.terrain_at(hero.x, hero.y) == Terrain::Sink && self.hero.levitation() {
             self.hero_falls_into_sink();
         }
         if !self.context.loop_state.dismounting {
@@ -251,7 +201,7 @@ impl Game {
         }
         // Warning alerts you to ice danger.
         let hero = self.hero.position;
-        if self.warning() && self.is_ice(hero.x, hero.y) {
+        if self.warning() && self.level.is_ice(hero.x, hero.y) {
             match self.spot_time_left(hero, crate::timer::MELT_ICE_AWAY) {
                 0 | 15.. => {}
                 10.. => self.print_message("The ice seems very soft and slushy."),
@@ -349,9 +299,9 @@ impl Game {
     /// C: hack.c:switch_terrain()
     pub(crate) fn switch_terrain(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.terrain_at(hero_x, hero_y);
+        let terrain = self.level.terrain_at(hero_x, hero_y);
         let blocks_levitation = terrain.is_obstructed()
-            || self.closed_door(hero_x, hero_y)
+            || self.level.closed_door(hero_x, hero_y)
             || terrain == Terrain::Water
             || terrain == Terrain::LavaWall;
         let (was_levitating, was_flying) = (self.hero.levitation(), self.flying());
@@ -412,7 +362,7 @@ impl Game {
                 Terrain::Corridor | Terrain::Room if is_at("earth") => GROUND,
                 Terrain::Corridor | Terrain::Room => FLOOR,
                 Terrain::Door => {
-                    let door = self.door_flags_at(x, y);
+                    let door = self.level.door_flags_at(x, y);
                     const SHUT: u8 = crate::dungeon::level::D_CLOSED
                         | crate::dungeon::level::D_LOCKED
                         | crate::dungeon::level::D_TRAPPED;
@@ -424,7 +374,7 @@ impl Game {
                         seen as i32
                     }
                 }
-                Terrain::DrawbridgeUp => match self.surface_at(x, y) {
+                Terrain::DrawbridgeUp => match self.level.surface_at(x, y) {
                     Terrain::Stone | Terrain::Room => GROUND,
                     under => under as i32,
                 },
@@ -440,6 +390,59 @@ impl Game {
                 self.display.state.update_status = true;
             }
         }
+    }
+}
+
+impl Level {
+    /// Checks entering and leaving regions; false if a region refuses.
+    /// C: region.c:in_out_region()
+    pub(crate) fn in_out_region(&mut self, x: i16, y: i16) -> bool {
+        for region in &self.regions {
+            if region.attached_to_hero {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
+            assert!(
+                (inside
+                    && !hero_inside
+                    && region.can_enter_callback == crate::dungeon::region::NO_CALLBACK)
+                    || (!inside
+                        && hero_inside
+                        && region.can_leave_callback == crate::dungeon::region::NO_CALLBACK)
+                    || inside == hero_inside,
+                "no region checks who enters or leaves"
+            );
+        }
+        for region in &mut self.regions {
+            if region.attached_to_hero {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
+            if hero_inside && !inside {
+                region.player_flags &= !crate::dungeon::region::REG_HERO_INSIDE;
+                assert!(
+                    region.leave_callback == crate::dungeon::region::NO_CALLBACK,
+                    "no region acts on who leaves"
+                );
+            }
+        }
+        for region in &mut self.regions {
+            if region.attached_to_hero {
+                continue;
+            }
+            let inside = region.contains(x, y);
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
+            if !hero_inside && inside {
+                region.player_flags |= crate::dungeon::region::REG_HERO_INSIDE;
+                assert!(
+                    region.enter_callback == crate::dungeon::region::NO_CALLBACK,
+                    "no region acts on who enters"
+                );
+            }
+        }
+        true
     }
 }
 

@@ -11,7 +11,7 @@
 //! (`worm_number`) and a chain of segments behind its head.
 //! C: worm.c
 
-use crate::dungeon::level::{COLNO, ROWNO};
+use crate::dungeon::level::{COLNO, Level, ROWNO};
 use crate::game::{Game, MonsterId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::NO_MM_FLAGS;
@@ -48,14 +48,6 @@ impl Default for Worms {
 }
 
 impl Game {
-    /// A free worm number, or 0 if the level has the most it can hold.
-    /// C: worm.c:get_wormno()
-    pub(super) fn free_worm_number(&self) -> u8 {
-        (1..MAX_NUM_WORMS)
-            .find(|&n| self.level.worms.segments[n].is_none())
-            .map_or(0, |n| n as u8)
-    }
-
     /// Gives long worm `worm` a tail of `segment_count` segments, off the map,
     /// behind a head segment at the worm.
     /// C: worm.c:initworm()
@@ -210,7 +202,7 @@ impl Game {
     pub(crate) fn worm_segment_at(&self, worm: MonsterId, at: Coord) -> i32 {
         let Coord { x, y } = at;
         let number = self.monsters.get(worm).worm_number as usize;
-        if number == 0 || self.monster_at_position(x, y) != Some(worm) {
+        if number == 0 || self.level.monster_at_position(x, y) != Some(worm) {
             return 0;
         }
         let segments = self.level.worms.segments[number]
@@ -308,7 +300,7 @@ impl Game {
         // the segment hit becomes the dummy segment under the new head.
         let tail: Vec<Coord> = segments.drain(..=at).collect();
         let new_number = if level >= 3 && self.rng.below(3) == 0 {
-            self.free_worm_number()
+            self.level.free_worm_number()
         } else {
             0
         };
@@ -412,10 +404,10 @@ impl Game {
             return false;
         }
         // Is the same monster at <x1,y2> and at <x2,y1>?
-        let Some(worm) = self.monster_at_position(from_x, to_y) else {
+        let Some(worm) = self.level.monster_at_position(from_x, to_y) else {
             return false;
         };
-        if self.monster_at_position(to_x, from_y) != Some(worm) {
+        if self.level.monster_at_position(to_x, from_y) != Some(worm) {
             return false;
         }
         // It must be a worm; are the two spots of consecutive segments?
@@ -523,5 +515,15 @@ impl Game {
         let mut segs: Vec<Coord> = placed.into_iter().rev().collect();
         segs.push(Coord { x, y });
         self.level.worms.segments[worm_number] = Some(segs);
+    }
+}
+
+impl Level {
+    /// A free worm number, or 0 if the level has the most it can hold.
+    /// C: worm.c:get_wormno()
+    pub(super) fn free_worm_number(&self) -> u8 {
+        (1..MAX_NUM_WORMS)
+            .find(|&n| self.worms.segments[n].is_none())
+            .map_or(0, |n| n as u8)
     }
 }

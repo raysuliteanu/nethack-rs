@@ -83,7 +83,7 @@ impl Game {
     /// C: sounds.c:responsive_mon_at()
     fn responsive_monster_at(&self, at: Coord) -> Option<MonsterId> {
         let Coord { x, y } = at;
-        self.monster_at_position(x, y).filter(|&monster| {
+        self.level.monster_at_position(x, y).filter(|&monster| {
             let m = self.monsters.get(monster);
             let t = self.monster_type_of(monster);
             !m.is_helpless()
@@ -143,7 +143,7 @@ impl Game {
                 y -= dy;
                 break;
             }
-            monster = self.monster_at_position(x, y);
+            monster = self.level.monster_at_position(x, y);
             visible = monster.is_some_and(|m| self.can_see_monster(m));
             let glyph = self.glyph_at(x, y);
             unseen = crate::display::glyph_is_invisible(glyph);
@@ -151,6 +151,7 @@ impl Game {
                 || (!visible
                     && !unseen
                     && self
+                        .level
                         .visible_object_at(x, y)
                         .is_some_and(|o| self.objects.get(o).kind == STATUE));
             if visible
@@ -172,8 +173,8 @@ impl Game {
                 || unseen
                 || (statue && self.hero.hallucination())
                 || answers
-                || !(self.accessible(x, y)
-                    || self.terrain_at(x, y) == crate::dungeon::level::Terrain::IronBars)
+                || !(self.level.accessible(x, y)
+                    || self.level.terrain_at(x, y) == crate::dungeon::level::Terrain::IronBars)
             {
                 break;
             }
@@ -317,7 +318,7 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return ECMD_OK;
         }
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let revealed = monster.filter(|&m| !self.monsters.get(m).undetected);
         if revealed.is_none() && self.chat_with_scenery(x, y) {
             return ECMD_OK;
@@ -373,6 +374,7 @@ impl Game {
     /// C: sounds.c:dochat()
     fn chat_with_scenery(&mut self, x: i16, y: i16) -> bool {
         if self
+            .level
             .visible_object_at(x, y)
             .is_some_and(|o| self.objects.get(o).kind == STATUE)
         {
@@ -387,7 +389,7 @@ impl Game {
             }
             return true;
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if self.hero.deaf() || !(terrain.is_wall() || terrain == Terrain::SecretDoor) {
             return false;
         }
@@ -908,7 +910,7 @@ impl Game {
         } else if !m.can_see {
             says("I can't see!")
         } else if m.trapped {
-            if let Some(trap) = self.trap_at(m.position) {
+            if let Some(trap) = self.level.trap_at(m.position) {
                 self.level.traps[trap].seen = true;
             }
             says("I'm trapped!")

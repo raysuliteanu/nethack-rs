@@ -205,7 +205,7 @@ impl Game {
     /// C: cmd.c:there_cmd_menu_self()
     fn add_actions_here(&mut self, choices: &mut Choices) {
         let Coord { x, y } = self.hero.position;
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let mut add = |action: SpotAction, text: &str| choices.push((action, text.to_owned()));
         let reach = self.can_reach_floor(false);
         if reach && terrain == Terrain::Fountain {
@@ -220,7 +220,7 @@ impl Game {
         if terrain == Terrain::Altar {
             add(SpotAction::Offer, "Sacrifice something on the altar");
         }
-        if let Some(stairs) = self.stairway_at(x, y) {
+        if let Some(stairs) = self.level.stairway_at(x, y) {
             let stairs = &self.level.stairs[stairs];
             let what = if stairs.is_ladder { "ladder" } else { "stairs" };
             if stairs.up {
@@ -269,6 +269,7 @@ impl Game {
             add(SpotAction::CastSpell, "Cast a spell");
         }
         if self
+            .level
             .trap_at(Coord { x, y })
             .map(|t| &self.level.traps[t])
             .is_some_and(|t| t.seen && i32::from(t.kind) != VIBRATING_SQUARE)
@@ -289,7 +290,7 @@ impl Game {
         y: i16,
         choices: &mut Choices,
     ) -> Option<SpotAction> {
-        let (terrain, door) = (self.terrain_at(x, y), self.door_flags_at(x, y));
+        let (terrain, door) = (self.level.terrain_at(x, y), self.level.door_flags_at(x, y));
         let mut add = |action: SpotAction, text: &str| choices.push((action, text.to_owned()));
         if terrain == Terrain::Door {
             if door & (D_CLOSED | D_LOCKED) != 0 {
@@ -308,7 +309,10 @@ impl Game {
         if terrain <= Terrain::SecretCorridor {
             add(SpotAction::Search, "Search for secret doors");
         }
-        let trap = self.trap_at(Coord { x, y }).map(|t| &self.level.traps[t]);
+        let trap = self
+            .level
+            .trap_at(Coord { x, y })
+            .map(|t| &self.level.traps[t]);
         if let Some(trap) = trap.filter(|t| t.seen) {
             add(SpotAction::LookAtTrap, "Examine trap");
             if i32::from(trap.kind) != VIBRATING_SQUARE {
@@ -321,6 +325,7 @@ impl Game {
             add(SpotAction::Move, "Push the boulder");
         }
         let monster = self
+            .level
             .monster_at_position(x, y)
             .filter(|&m| self.can_spot_monster(m));
         if let Some(monster) = monster {
@@ -530,7 +535,7 @@ impl Game {
         let old_filter = self.options.instance_flags.location_filter;
         let old_locations = self.interface.message_state.tells_locations;
         self.interface.message_state.tells_locations = true;
-        let terrain = self.terrain_at(hero.x, hero.y);
+        let terrain = self.level.terrain_at(hero.x, hero.y);
         // Next to a corridor or in a doorway, mention corridors.
         let mention_corridors = matches!(terrain, Terrain::Corridor | Terrain::Door);
         if terrain == Terrain::Door {
@@ -538,7 +543,7 @@ impl Game {
             for direction in (0..crate::command::N_DIRS).step_by(2) {
                 let x = hero.x + i16::from(XDIR[direction]);
                 let y = hero.y + i16::from(YDIR[direction]);
-                if is_on_map(x, y) && self.terrain_at(x, y).is_room() {
+                if is_on_map(x, y) && self.level.terrain_at(x, y).is_room() {
                     self.describe_known_room(Coord { x, y });
                 }
             }
@@ -577,7 +582,7 @@ impl Game {
         let Coord { x, y } = at;
         let mut area = Selection::default();
         area.flood_fill(self, x, y, true, |game, x, y| {
-            let terrain = game.terrain_at(x, y);
+            let terrain = game.level.terrain_at(x, y);
             !(terrain <= Terrain::DrawbridgeWall
                 || matches!(
                     terrain,

@@ -80,7 +80,7 @@ impl Game {
     /// C: teleport.c:teleok()
     fn teleport_ok(&mut self, at: Coord, trap_ok: bool) -> bool {
         let Coord { x, y } = at;
-        if !trap_ok && let Some(trap) = self.trap_at(Coord { x, y }) {
+        if !trap_ok && let Some(trap) = self.level.trap_at(Coord { x, y }) {
             let kind = i32::from(self.level.traps[trap].kind);
             let over_hole = (crate::dungeon::trap::is_pit(kind)
                 || crate::dungeon::trap::is_hole(kind))
@@ -94,7 +94,7 @@ impl Game {
             && self
                 .level_extras
                 .teleport_jump_allowed(hero.x, hero.y, x, y)
-            && self.in_out_region(x, y)
+            && self.level.in_out_region(x, y)
     }
 
     /// Teleports the hero somewhere random on this level; false if there is
@@ -122,7 +122,7 @@ impl Game {
                 self.teleport_hero_to(at, how);
                 return true;
             }
-            if backup.is_none() && self.trap_at(at).is_some() && self.teleport_ok(at, true) {
+            if backup.is_none() && self.level.trap_at(at).is_some() && self.teleport_ok(at, true) {
                 backup = Some(at);
             }
         }
@@ -135,7 +135,7 @@ impl Game {
     /// Teleports the hero into the vault, if there is one.
     /// C: teleport.c:vault_tele()
     fn teleport_hero_into_vault(&mut self) {
-        if let Some(vault) = self.search_special(Some(RoomKind::Vault))
+        if let Some(vault) = self.level.search_special(Some(RoomKind::Vault))
             && let Some(at) = self
                 .level
                 .random_room_free_spot_by_index(vault, &mut self.rng)
@@ -312,7 +312,10 @@ impl Game {
     pub(super) fn teleport_at_will(&mut self, break_the_rules: bool) -> i32 {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let hero = self.hero.position;
-        let mut trap = self.trap_at(hero).filter(|&t| self.level.traps[t].seen);
+        let mut trap = self
+            .level
+            .trap_at(hero)
+            .filter(|&t| self.level.traps[t].seen);
         let mut once = false;
         if let Some(t) = trap {
             match i32::from(self.level.traps[t].kind) {
@@ -938,7 +941,7 @@ impl Game {
             self.teleport_hero_into_vault();
         } else if is_on_map(to.x, to.y) {
             self.record_hero_track();
-            if let Some(monster) = self.monster_at_position(to.x, to.y) {
+            if let Some(monster) = self.level.monster_at_position(to.x, to.y) {
                 let species = self.monsters.get(monster).species;
                 let Some(at) = self.nearby_position(to, species) else {
                     self.you(SHUDDER);
@@ -1011,7 +1014,7 @@ impl Game {
         let Coord { x: new_x, y: new_y } = new_position;
         use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
         let rooms = self.hero.rooms;
-        let vault_guard = if self.vault_occupied(&rooms) != 0 {
+        let vault_guard = if self.level.vault_occupied(&rooms) != 0 {
             self.find_vault_guard()
         } else {
             None
@@ -1110,7 +1113,7 @@ impl Game {
             };
             self.you(&format!("materialize in {what} location!"));
         }
-        if self.terrain_at(new_x, new_y) != self.terrain_at(x0, y0) {
+        if self.level.terrain_at(new_x, new_y) != self.level.terrain_at(x0, y0) {
             self.switch_terrain();
         }
         // The guard's alarm should come before a room's entry message.

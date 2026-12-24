@@ -154,7 +154,7 @@ impl Game {
                 if !crate::dungeon::level::is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
-                if self.accessible(x, y) && self.monster_at_position(x, y).is_none() {
+                if self.level.accessible(x, y) && self.level.monster_at_position(x, y).is_none() {
                     let distance = distance_squared(
                         Coord { x, y },
                         Coord {
@@ -212,8 +212,8 @@ impl Game {
     fn rush_mail_daemon(&mut self, daemon: MonsterId, to: (i16, i16)) -> bool {
         let m = self.monsters.get(daemon);
         let (mut x, mut y) = (m.position.x, m.position.y);
-        if self.monster_at_position(x, y) == Some(daemon) {
-            self.take_monster_off_map(x, y);
+        if self.level.monster_at_position(x, y) == Some(daemon) {
+            self.level.take_monster_off_map(x, y);
             self.update_location(x, y);
         }
         loop {
@@ -247,7 +247,7 @@ impl Game {
             if (x, y) == to {
                 break;
             }
-            let monster = self.monster_at_position(x, y);
+            let monster = self.level.monster_at_position(x, y);
             if !self.hero.deaf() {
                 if monster.is_some() {
                     let exclamation = EXCLAMATIONS[self.rng.below(3) as usize];
@@ -257,17 +257,17 @@ impl Game {
                 }
             }
             if monster.is_some() {
-                self.take_monster_off_map(x, y);
+                self.level.take_monster_off_map(x, y);
             }
             self.flash_mail_daemon(daemon, x, y);
-            self.take_monster_off_map(x, y);
+            self.level.take_monster_off_map(x, y);
             if let Some(monster) = monster {
                 self.put_back(monster, x, y);
             }
             self.update_location(x, y);
         }
-        if let Some(monster) = self.monster_at_position(x, y) {
-            self.take_monster_off_map(x, y);
+        if let Some(monster) = self.level.monster_at_position(x, y) {
+            self.level.take_monster_off_map(x, y);
             self.place_monster(daemon, x, y);
             self.update_location(x, y);
             if !self.hero.deaf() {
@@ -275,7 +275,7 @@ impl Game {
             } else {
                 self.print_message("Never mind.");
             }
-            self.take_monster_off_map(x, y);
+            self.level.take_monster_off_map(x, y);
             self.put_back(monster, x, y);
             self.update_location(x, y);
             return false;

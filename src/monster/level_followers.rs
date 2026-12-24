@@ -220,7 +220,7 @@ impl Game {
         // Baby long worms have no tail.
         let segments = i32::from(self.monsters.get(monster).worm_number);
         let number = if self.monsters.get(monster).species == PM_LONG_WORM {
-            self.free_worm_number()
+            self.level.free_worm_number()
         } else {
             0
         };
@@ -266,7 +266,8 @@ impl Game {
             } else {
                 2
             };
-            if self.monster_at_position(hero.x, hero.y).is_none() && self.rng.below(odds) == 0 {
+            if self.level.monster_at_position(hero.x, hero.y).is_none() && self.rng.below(odds) == 0
+            {
                 self.relocate_monster_to(monster, hero);
             } else {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
@@ -385,7 +386,7 @@ impl Game {
     /// C: mon.c:mnearto()
     pub(crate) fn move_monster_to(&mut self, monster: MonsterId, at: Coord, flags: u32) -> bool {
         let Coord { x, y } = at;
-        let other = self.monster_at_position(x, y);
+        let other = self.level.monster_at_position(x, y);
         if other == Some(monster) {
             return true;
         }
@@ -411,7 +412,7 @@ impl Game {
     pub(super) fn move_monster_near(&mut self, monster: MonsterId, at: Coord, flags: u32) -> bool {
         let Coord { x, y } = at;
         let m = self.monsters.get(monster).clone();
-        if m.position == (Coord { x, y }) && self.monster_at_position(x, y) == Some(monster) {
+        if m.position == (Coord { x, y }) && self.level.monster_at_position(x, y) == Some(monster) {
             return true;
         }
         let mut to = Coord { x, y };
@@ -716,13 +717,13 @@ impl Game {
             self.move_monster_next_to_with(monster, RLOC_NOMSG);
         }
         let at = self.hero.position;
-        if self.options.wizard_mode && self.monster_at_position(at.x, at.y).is_some() {
+        if self.options.wizard_mode && self.level.monster_at_position(at.x, at.y).is_some() {
             self.print_message("(monster in hero's way)");
         }
-        if let Some(monster) = self.monster_at_position(at.x, at.y)
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y)
             && (!self.relocate_monster_with(monster, RLOC_NOMSG)
-                || self.monster_at_position(at.x, at.y).is_some())
-            && let Some(monster) = self.monster_at_position(at.x, at.y)
+                || self.level.monster_at_position(at.x, at.y).is_some())
+            && let Some(monster) = self.level.monster_at_position(at.x, at.y)
         {
             // No room to move it; send it away, to return later.
             self.monster_into_limbo(monster);

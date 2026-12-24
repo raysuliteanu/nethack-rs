@@ -83,7 +83,7 @@ impl Game {
         let (x, y) = self.hero.spot_ahead();
         let Some(monster) = Some((x, y))
             .filter(|&(x, y)| is_on_map(x, y))
-            .and_then(|(x, y)| self.monster_at_position(x, y))
+            .and_then(|(x, y)| self.level.monster_at_position(x, y))
             .filter(|&m| self.can_spot_monster(m))
         else {
             self.print_message("I see nobody there.");
@@ -211,7 +211,7 @@ impl Game {
         }
         let force =
             self.options.wizard_mode && self.ask_yes_or_no("Force the mount to succeed?") == b'y';
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         if self.mount_steed(monster, force) {
             ECMD_TIME
         } else {
@@ -359,7 +359,7 @@ impl Game {
         if was_stealthy && !self.stealth() {
             self.you("aren't stealthy anymore.");
         }
-        self.take_monster_off_map(at.x, at.y);
+        self.level.take_monster_off_map(at.x, at.y);
         self.teleport_hero_to(at, MOVE_ALLOW_DRAG);
         self.display.state.update_status = true;
         true
@@ -382,7 +382,10 @@ impl Game {
             return false;
         }
         if m.trapped {
-            let trap = self.trap_at(at).expect("a trapped monster is in a trap");
+            let trap = self
+                .level
+                .trap_at(at)
+                .expect("a trapped monster is in a trap");
             let kind = self.level.traps[trap].kind;
             let (name, (he, what)) = self.in_call_order(
                 |g| g.monster_name(monster),
@@ -610,8 +613,8 @@ impl Game {
                 let (x, y) = (hero.x + dx, hero.y + dy);
                 if !is_on_map(x, y)
                     || self.hero.hero_at(x, y)
-                    || !self.accessible(x, y)
-                    || self.monster_at_position(x, y).is_some()
+                    || !self.level.accessible(x, y)
+                    || self.level.monster_at_position(x, y).is_some()
                     || !self.test_move(hero.x, hero.y, dx, dy, TEST_MOVE)
                 {
                     continue;
@@ -632,7 +635,7 @@ impl Game {
                     continue;
                 }
                 let known_trap = pass == 0
-                    && self.trap_at(Coord { x, y }).is_some_and(|t| {
+                    && self.level.trap_at(Coord { x, y }).is_some_and(|t| {
                         let trap = &self.level.traps[t];
                         trap.seen && i32::from(trap.kind) != VIBRATING_SQUARE
                     });
@@ -802,7 +805,7 @@ impl Game {
         let hero = self.hero.position;
         let species = self.monsters.get(steed).species;
         let mut at = hero;
-        if self.monster_at_position(hero.x, hero.y).is_some() {
+        if self.level.monster_at_position(hero.x, hero.y).is_some() {
             // Hero's spot has a monster in it; hero must have been plucked
             // from saddle as engulfer moved into his spot -- other dismounts
             // shouldn't run into this situation. Find nearest viable spot.
@@ -868,7 +871,7 @@ impl Game {
                 self.print_message(&format!("{name} falls into the {water}!"));
             }
             t.cant_drown()
-        } else if self.is_lava(hero.x, hero.y) {
+        } else if self.level.is_lava(hero.x, hero.y) {
             let (name, lava) = self.in_call_order(
                 |g| g.monster_name_upper(steed),
                 |g| g.hallucination_liquid("lava"),

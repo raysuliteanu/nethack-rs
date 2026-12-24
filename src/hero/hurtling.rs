@@ -66,24 +66,24 @@ impl Game {
             self.you_feel("the spirits holding you back.");
             return false;
         }
-        if !self.in_out_region(x, y) || *range == 0 {
+        if !self.level.in_out_region(x, y) || *range == 0 {
             return false;
         }
         let stopping_short = jumping && *range < 2;
         let at = Coord { x, y };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let diagonal = hero_x != x && hero_y != y;
         let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, hero_x, y) && self.bad_rock(you, x, hero_y);
         let passes = self.hero.has_property(PASSES_WALLS);
-        let may_pass = !passes || self.may_pass_wall(x, y);
+        let may_pass = !passes || self.level.may_pass_wall(x, y);
         if !passes || !may_pass {
             let door_mask = self.level.cell(at).expect("on the map").door_flags;
             let open_door_diagonal =
                 terrain == Terrain::Door && door_mask & D_ISOPEN != 0 && diagonal;
             let mut why = None;
-            if terrain.is_obstructed() || self.closed_door(x, y) || open_door_diagonal {
+            if terrain.is_obstructed() || self.level.closed_door(x, y) || open_door_diagonal {
                 why = Some(if self.level.is_tree(terrain) {
                     "bumping into a tree"
                 } else if terrain.is_obstructed() {
@@ -128,7 +128,7 @@ impl Game {
                 return false;
             }
         }
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             self.hero_bumps_into(monster, x, y);
             return false;
         }
@@ -147,12 +147,12 @@ impl Game {
         self.update_location(hero_x, hero_y);
         self.recalculate_vision(1);
         self.flush_screen(true);
-        if terrain != self.terrain_at(hero_x, hero_y) {
+        if terrain != self.level.terrain_at(hero_x, hero_y) {
             self.switch_terrain();
         }
         self.check_special_room(false);
         if self.is_pool(x, y) && !self.hero.underwater {
-            if self.is_water_wall(x, y)
+            if self.level.is_water_wall(x, y)
                 || !(jumping || self.hero.levitation() || self.flying() || self.water_walking())
             {
                 // Couldn't move while hurtling; allow movement now so that
@@ -165,10 +165,10 @@ impl Game {
                 let what = an(if self.is_moat(x, y) { "moat" } else { "pool" });
                 self.message_no_repeat(&format!("You move over {what}."));
             }
-        } else if self.is_lava(x, y) && !stopping_short {
+        } else if self.level.is_lava(x, y) && !stopping_short {
             self.message_no_repeat("You move over some lava.");
         }
-        if let Some(t) = self.trap_at(at).filter(|_| !stopping_short) {
+        if let Some(t) = self.level.trap_at(at).filter(|_| !stopping_short) {
             let trap_type = self.level.traps[t].kind;
             let pit_or_hole = crate::dungeon::trap::is_pit(i32::from(trap_type))
                 || crate::dungeon::trap::is_hole(i32::from(trap_type));
@@ -309,7 +309,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if !m.is_dead() {
             let at = m.position;
-            if self.trap_at(at).is_some() {
+            if self.level.trap_at(at).is_some() {
                 self.trigger_monster_trap(monster, crate::monster::trap_effects::FORCEBUNGLE);
             } else {
                 self.monster_in_liquid(monster);
@@ -337,7 +337,7 @@ impl Game {
             } else {
                 let m = self.monsters.get(monster);
                 let (from_x, from_y) = (m.position.x, m.position.y);
-                self.take_monster_off_map(from_x, from_y);
+                self.level.take_monster_off_map(from_x, from_y);
                 self.update_location(from_x, from_y);
                 self.place_monster(monster, x, y);
                 self.update_location(x, y);
@@ -345,7 +345,7 @@ impl Game {
             self.flush_screen(true);
             self.window.delay_output();
             self.set_believed_hero_position(monster);
-            if self.is_water_wall(x, y) {
+            if self.level.is_water_wall(x, y) {
                 return false;
             }
             return self.trigger_monster_trap(monster, crate::monster::trap_effects::HURTLING)
@@ -358,7 +358,11 @@ impl Game {
                 .all(|&mask| g.which_armor(m, mask).is_none())
         };
         let by_hero = !self.context.action.monster_moving;
-        if let Some(other) = self.monster_at_position(x, y).filter(|&m| m != monster) {
+        if let Some(other) = self
+            .level
+            .monster_at_position(x, y)
+            .filter(|&m| m != monster)
+        {
             if self.can_see_monster(monster) || self.can_see_monster(other) {
                 let (name, whom) = self.in_call_order(
                     |g| g.monster_name_upper(monster),

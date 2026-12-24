@@ -28,7 +28,7 @@ impl Game {
         if self.hero.trap_turns == 0 {
             return false;
         }
-        let own = self.trap_at(self.hero.position).is_some_and(|t| {
+        let own = self.level.trap_at(self.hero.position).is_some_and(|t| {
             let trap = &self.level.traps[t];
             trap.seen && trap.made_by_hero
         });
@@ -88,7 +88,7 @@ impl Game {
     }
 
     fn trap_springs_under_hero(&mut self, noticed: &mut bool, kinds: fn(i32) -> bool) -> bool {
-        let Some(trap) = self.trap_at(self.hero.position) else {
+        let Some(trap) = self.level.trap_at(self.hero.position) else {
             return false;
         };
         if !kinds(i32::from(self.level.traps[trap].kind)) || self.hero.trap_turns != 0 {
@@ -105,7 +105,7 @@ impl Game {
     /// C: zap.c:zap_updown()
     pub(crate) fn zap_changes_hole(&mut self, striking: bool) -> bool {
         let hero = self.hero.position;
-        let Some(trap) = self.trap_at(hero) else {
+        let Some(trap) = self.level.trap_at(hero) else {
             return false;
         };
         let kind = i32::from(self.level.traps[trap].kind);
@@ -131,7 +131,7 @@ impl Game {
             // Locking transforms hole into trapdoor.
             self.level.traps[trap].kind = TRAPDOOR as u8;
             if self.hero.blind() || !seen {
-                let what = if self.is_ice(hero.x, hero.y) {
+                let what = if self.level.is_ice(hero.x, hero.y) {
                     "frost"
                 } else {
                     "dust"

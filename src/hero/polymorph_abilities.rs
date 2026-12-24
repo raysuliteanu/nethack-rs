@@ -89,7 +89,7 @@ impl Game {
 
     fn multiply_as_gremlin(&mut self) {
         let Coord { x, y } = self.hero.position;
-        if self.terrain_at(x, y) == Terrain::Fountain {
+        if self.level.terrain_at(x, y) == Terrain::Fountain {
             if self.split_monster(Creature::Hero, None).is_some() {
                 self.dry_up_fountain(x, y, true);
             }
@@ -166,10 +166,10 @@ impl Game {
     fn spin_web(&mut self) -> i32 {
         let here = self.hero.position;
         let Coord { x, y } = here;
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         // Disallow webs on water, lava, air & cloud.
         let unsuitable = self.is_pool(x, y)
-            || self.is_lava(x, y)
+            || self.level.is_lava(x, y)
             || matches!(terrain, Terrain::Air | Terrain::Cloud);
         if self.hero.levitation() || unsuitable {
             let what = if unsuitable { "solid" } else { "the" };
@@ -185,7 +185,7 @@ impl Game {
             return ECMD_OK;
         }
         self.exercise(A_DEX, true);
-        if let Some(trap) = self.trap_at(here) {
+        if let Some(trap) = self.level.trap_at(here) {
             return self.spin_web_over(trap);
         }
         if matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
@@ -202,7 +202,7 @@ impl Game {
             self.you("spin a web.");
             self.level.traps[web].made_by_hero = true;
             self.feel_trap(web);
-            if self.shop_room_at(x, y) != 0 {
+            if self.level.shop_room_at(x, y) != 0 {
                 self.add_damage(x, y, SHOP_WEB_COST);
             }
         }
@@ -493,7 +493,7 @@ impl Game {
         }
         // The hero who fails to hide comes out, but C does not redraw them.
         if you.symbol == S_EEL && !self.is_pool(x, y) {
-            if self.terrain_at(x, y) == Terrain::Fountain {
+            if self.level.terrain_at(x, y) == Terrain::Fountain {
                 self.print_message_the("fountain is not deep enough to hide in.");
             } else {
                 let water = self.hallucination_liquid("water");

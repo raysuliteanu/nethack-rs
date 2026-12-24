@@ -248,7 +248,7 @@ impl Game {
                 gone = self.ship_object(object, x, y, false);
             }
             if !gone {
-                let monster = self.monster_at_position(x, y);
+                let monster = self.level.monster_at_position(x, y);
                 gone = self.floor_effects_with(object, x, y, "fall");
                 if !gone {
                     self.place_object(object, x, y);
@@ -816,17 +816,17 @@ impl Game {
         let at = self.context.projectile_position;
         let (x, y) = (at.x + dx, at.y + dy);
         if !crate::dungeon::level::is_on_map(x, y)
-            || self.terrain_at(x, y).is_obstructed()
-            || self.closed_door(x, y)
+            || self.level.terrain_at(x, y).is_obstructed()
+            || self.level.closed_door(x, y)
         {
             return true;
         }
-        if self.terrain_at(x, y) == Terrain::IronBars
+        if self.level.terrain_at(x, y) == Terrain::IronBars
             && self.missile_hits_bars(object, Coord { x, y }, !start && force)
         {
             return true;
         }
-        !start && self.terrain_at(at.x, at.y) == Terrain::Sink
+        !start && self.level.terrain_at(at.x, at.y) == Terrain::Sink
     }
 
     /// Whether `object` hits the iron bars at `at` instead of going
@@ -1047,7 +1047,7 @@ impl Game {
             if self.display.vision.can_see_location(at.x, at.y) {
                 self.observe_object(missile);
             }
-            let target = self.monster_at_position(at.x, at.y);
+            let target = self.level.monster_at_position(at.x, at.y);
             let thrower = Creature::Monster(monster);
             let passes = target.is_some_and(|t| {
                 self.misses_shade(thrower, Creature::Monster(t), Some(missile), true, true)
@@ -1126,7 +1126,7 @@ impl Game {
     /// C: mthrowu.c:m_throw()
     fn report_missile_end(&mut self, missile: ObjectId, range: i32, at: Coord) {
         let seen = self.display.vision.can_see_location(at.x, at.y);
-        if range != 0 && seen && self.terrain_at(at.x, at.y) == Terrain::Sink {
+        if range != 0 && seen && self.level.terrain_at(at.x, at.y) == Terrain::Sink {
             let verb = if self.hero.hallucination() {
                 "plop"
             } else {
@@ -1686,7 +1686,7 @@ impl Game {
             // <bx,by> is guaranteed to eventually converge with <ax,ay>.
             x += step_x;
             y += step_y;
-            if self.blocks_missiles(x, y) {
+            if self.level.blocks_missiles(x, y) {
                 return None;
             }
             boulder_spots += i32::from(self.object_kind_at(BOULDER, x, y));

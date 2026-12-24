@@ -51,7 +51,7 @@ impl Game {
     /// C: fountain.c:dryup()
     pub(crate) fn dry_up_fountain(&mut self, x: i16, y: i16, by_hero: bool) {
         let at = Coord { x, y };
-        if self.terrain_at(x, y) != Terrain::Fountain {
+        if self.level.terrain_at(x, y) != Terrain::Fountain {
             return;
         }
         let warned = |g: &Self| g.level.cell(at).expect("a fountain").door_flags & WARNED != 0;
@@ -129,7 +129,7 @@ impl Game {
     /// The flags of the furniture where the hero is.
     fn furniture_flags(&self) -> u8 {
         let hero = self.hero.position;
-        self.door_flags_at(hero.x, hero.y)
+        self.level.door_flags_at(hero.x, hero.y)
     }
 
     fn furniture_flags_mut(&mut self) -> &mut u8 {
@@ -160,7 +160,7 @@ impl Game {
     /// Where a new `monster` is, a trap may go off.
     fn newcomer_meets_trap(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        if self.trap_at(m.position).is_some() {
+        if self.level.trap_at(m.position).is_some() {
             self.trigger_monster_trap(monster, NO_TRAP_FLAGS);
         }
     }
@@ -270,14 +270,14 @@ impl Game {
                 .rng
                 .below(1 + nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }))
                 != 0
-            || self.terrain_at(x, y) != Terrain::Room
+            || self.level.terrain_at(x, y) != Terrain::Room
             || self.object_kind_at(BOULDER, x, y)
-            || self.adjacent_to_door(x, y)
+            || self.level.adjacent_to_door(x, y)
         {
             return;
         }
         let at = Coord { x, y };
-        if let Some(trap) = self.trap_at(at)
+        if let Some(trap) = self.level.trap_at(at)
             && !self.remove_floor_trap(trap)
         {
             return;
@@ -290,10 +290,10 @@ impl Game {
         self.set_terrain_if_allowed(x, y, Terrain::Pool as i8);
         self.level.cell_mut(at).expect("on the map").door_flags = 0;
         // No kelp!
-        self.delete_engraving_at(x, y);
+        self.level.delete_engraving_at(x, y);
         let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         self.water_damage_chain(pile, true);
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             self.monster_in_liquid(monster);
         } else {
             self.update_location(x, y);
@@ -943,7 +943,7 @@ impl Game {
         };
         let sound = if self.hero.deaf() { "" } else { "Flupp!  " };
         self.print_message(&format!("{sound}{what}."));
-        if self.door_flags_at(x, y) & SINK_RING_FOUND != 0 {
+        if self.level.door_flags_at(x, y) & SINK_RING_FOUND != 0 {
             return;
         }
         // Once per sink.
@@ -962,7 +962,7 @@ impl Game {
     /// C: do.c:polymorph_sink()
     fn polymorph_sink(&mut self) {
         let Coord { x, y } = self.hero.position;
-        if self.terrain_at(x, y) != Terrain::Sink {
+        if self.level.terrain_at(x, y) != Terrain::Sink {
             return;
         }
         let looted = self.furniture_flags() != 0;
@@ -999,7 +999,7 @@ impl Game {
             _ => {
                 self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
                 self.make_grave_at(Coord { x, y }, None);
-                if self.terrain_at(x, y) == Terrain::Grave {
+                if self.level.terrain_at(x, y) == Terrain::Grave {
                     S_grave
                 } else {
                     S_room
@@ -1008,7 +1008,7 @@ impl Game {
         };
         // Give message even if blind; we know we're not levitating, so can
         // feel the outcome.
-        if self.terrain_at(x, y) == Terrain::Room {
+        if self.level.terrain_at(x, y) == Terrain::Room {
             self.print_message_the("sink vanishes.");
         } else {
             let what = nethack_data::tables::DEFSYMS[symbol as usize]
@@ -1030,9 +1030,9 @@ impl Game {
             let x = 1 + self.rng.roll(COLNO as i32 - 3) as i16;
             let y = 1 + self.rng.below(ROWNO as i32 - 2) as i16;
             let at = Coord { x, y };
-            if self.terrain_at(x, y) != Terrain::Room
-                || self.trap_at(at).is_some()
-                || self.engraving_at(x, y).is_some()
+            if self.level.terrain_at(x, y) != Terrain::Room
+                || self.level.trap_at(at).is_some()
+                || self.level.engraving_at(x, y).is_some()
                 || (self.display.vision.can_see_location(x, y)
                     && self.hero.distance_to_hero(x, y) <= 9)
             {
@@ -1202,7 +1202,7 @@ impl Game {
                 // For ordinary floor, same message as for teleportation is
                 // given.
                 let hero = self.hero.position;
-                return self.terrain_at(hero.x, hero.y) != Terrain::Room;
+                return self.level.terrain_at(hero.x, hero.y) != Terrain::Room;
             }
             _ => return false,
         }

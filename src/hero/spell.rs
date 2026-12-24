@@ -754,7 +754,9 @@ impl Game {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
             } else {
                 use crate::dungeon::level::Terrain;
-                let terrain = self.terrain_at(self.hero.position.x, self.hero.position.y);
+                let terrain = self
+                    .level
+                    .terrain_at(self.hero.position.x, self.hero.position.y);
                 let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
                 let atmosphere = if let Some(engulfer) = engulfer {
                     let t = self.monster_type_of(engulfer);
@@ -923,7 +925,7 @@ impl Game {
         nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }) <= 10
             && crate::dungeon::level::is_on_map(x, y)
             && self.display.vision.can_see_location(x, y)
-            && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
+            && self.level.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
     }
 
     /// Marks where a spell can be centered, or stops marking it.
@@ -987,9 +989,10 @@ impl Game {
         let unseen = center != hero
             && !self.display.vision.can_see_location(x, y)
             && !self
+                .level
                 .monster_at_position(x, y)
                 .is_some_and(|m| self.can_spot_monster(m));
-        if unseen || self.terrain_at(x, y) <= Terrain::DrawbridgeWall {
+        if unseen || self.level.terrain_at(x, y) <= Terrain::DrawbridgeWall {
             self.your("mind fails to lock onto that location!");
             return false;
         }
@@ -997,9 +1000,9 @@ impl Game {
         use crate::dungeon::level::D_ISOPEN;
         let reached = crate::hero::hurtling::walk_path(hero, center, |x, y| {
             crate::dungeon::level::is_on_map(x, y)
-                && (crate::action::zap::zap_position(self.terrain_at(x, y))
-                    || (self.terrain_at(x, y) == Terrain::Door
-                        && self.door_flags_at(x, y) & D_ISOPEN != 0))
+                && (crate::action::zap::zap_position(self.level.terrain_at(x, y))
+                    || (self.level.terrain_at(x, y) == Terrain::Door
+                        && self.level.door_flags_at(x, y) & D_ISOPEN != 0))
         });
         let center = reached.unwrap_or(center);
         (self.hero.dx, self.hero.dy) = (center.x.into(), center.y.into());
@@ -1038,7 +1041,7 @@ impl Game {
             let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
             if !crate::dungeon::level::is_on_map(x, y)
                 || !self.display.vision.can_see_location(x, y)
-                || self.terrain_at(x, y) <= crate::dungeon::level::Terrain::DrawbridgeWall
+                || self.level.terrain_at(x, y) <= crate::dungeon::level::Terrain::DrawbridgeWall
                 || self.hero.swallowed
             {
                 // Spell is reflected back to center.
@@ -1197,9 +1200,9 @@ impl Game {
             if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::dungeon::level::is_on_map(zap.x, zap.y) {
                 return;
             }
-            let terrain = g.terrain_at(zap.x, zap.y);
+            let terrain = g.level.terrain_at(zap.x, zap.y);
             let open = terrain > Terrain::Door
-                || (terrain == Terrain::Door && !g.closed_door(zap.x, zap.y))
+                || (terrain == Terrain::Door && !g.level.closed_door(zap.x, zap.y))
                 || matches!(
                     terrain,
                     Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
@@ -1207,7 +1210,7 @@ impl Game {
             if !open {
                 return;
             }
-            let monster = g.monster_at_position(zap.x, zap.y);
+            let monster = g.level.monster_at_position(zap.x, zap.y);
             if let Some(monster) = monster {
                 // Chain lightning avoids peaceful and tame monsters.
                 if g.monsters.get(monster).peaceful {
@@ -1255,7 +1258,7 @@ impl Game {
             while head < tail {
                 let mut zap = q[head];
                 head += 1;
-                if let Some(monster) = self.monster_at_position(zap.x, zap.y) {
+                if let Some(monster) = self.level.monster_at_position(zap.x, zap.y) {
                     self.lightning_hits_monster(monster, Coord { x: zap.x, y: zap.y });
                 }
                 if zap.strength == 0 {

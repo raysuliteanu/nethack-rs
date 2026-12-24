@@ -221,6 +221,7 @@ impl Game {
                     1 => format!("{name} attacks a spot beside you."),
                     _ => {
                         let what = if self
+                            .level
                             .is_water_wall(m.believed_hero_position.x, m.believed_hero_position.y)
                         {
                             "empty water"
@@ -385,7 +386,7 @@ impl Game {
         // hero.
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        self.take_monster_off_map(x, y);
+        self.level.take_monster_off_map(x, y);
         let form = self.hero.current_species;
         let spot = self.nearby_position(hero, form).filter(|_| {
             // A fish won't voluntarily swap positions when it's in water and
@@ -408,7 +409,7 @@ impl Game {
             self.worm_moves(monster);
             // Tail hasn't grown, so if it is now there then one of its original
             // spots must be free.
-            if self.monster_at_position(spot.x, spot.y).is_some()
+            if self.level.monster_at_position(spot.x, spot.y).is_some()
                 && let Some(other) = self.nearby_position(hero, form)
             {
                 spot = other;

@@ -86,6 +86,7 @@ impl Game {
         if self.can_reach_floor(true) {
             use crate::action::engrave::HEADSTONE;
             if self
+                .level
                 .engraving_at(x1, y1)
                 .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
@@ -94,6 +95,7 @@ impl Game {
             }
             if (x2 != x1 || y2 != y1)
                 && self
+                    .level
                     .engraving_at(x2, y2)
                     .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
@@ -280,7 +282,7 @@ impl Game {
         if self.fails_to_escape_holder(Coord { x, y }) {
             return;
         }
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         if let Some(monster) = monster
             && !self.is_safe_monster(monster)
             && self.context.action.run_mode != 0
@@ -344,7 +346,7 @@ impl Game {
         } else {
             None
         };
-        if !self.in_out_region(x, y) {
+        if !self.level.in_out_region(x, y) {
             return;
         }
         // Tentatively move the hero; CLIPPING comes later.
@@ -358,9 +360,9 @@ impl Game {
         // If safepet at destination then move the pet to the hero's previous
         // location. Ceiling-hiding pets are skipped, to be caught by the normal
         // falling-monster code.
-        if displaces && let Some(monster) = self.monster_at_position(x, y) {
+        if displaces && let Some(monster) = self.level.monster_at_position(x, y) {
             self.monster_swaps_with_hero(monster, glyph);
-        } else if let Some(monster) = self.monster_at_position(x, y)
+        } else if let Some(monster) = self.level.monster_at_position(x, y)
             && self.is_safe_monster(monster)
             && !(self.monster_type_of(monster).is_hider() && self.monsters.get(monster).undetected)
             && !self.swaps_with_pet(monster, x, y)
@@ -534,6 +536,7 @@ impl Game {
                 return false;
             }
             let web = self
+                .level
                 .trap_at(nethack_data::support::coord::Coord { x, y })
                 .filter(|&t| {
                     let trap = &self.level.traps[t];
@@ -784,7 +787,7 @@ impl Game {
             || crate::interface::pick_position::glyph_is_warning(glyph);
         let hero = self.hero.position;
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
-        self.take_monster_off_map(hero.x, hero.y);
+        self.level.take_monster_off_map(hero.x, hero.y);
         self.place_monster(monster, old_x, old_y);
         self.update_location(hero.x, hero.y);
         self.update_location(old_x, old_y);
@@ -856,6 +859,7 @@ impl Game {
         self.hero.position = nethack_data::support::coord::Coord { x, y }; // Resume swapping positions.
         let t = self.monster_type_of(monster);
         let trap = self
+            .level
             .trap_at(nethack_data::support::coord::Coord { x, y })
             .filter(|_| self.monsters.get(monster).trapped);
         if trap.is_none() {
@@ -907,6 +911,7 @@ impl Game {
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), NO_MM_FLAGS)
                 || self
+                    .level
                     .trap_at(nethack_data::support::coord::Coord { x: old_x, y: old_y })
                     .is_some()
                 || fixed
@@ -926,7 +931,7 @@ impl Game {
             return false;
         }
         self.monsters.get_mut(monster).trapped = false;
-        self.take_monster_off_map(x, y);
+        self.level.take_monster_off_map(x, y);
         self.place_monster(monster, old_x, old_y);
         self.update_location(x, y);
         self.update_location(old_x, old_y);
@@ -1006,11 +1011,11 @@ impl Game {
             && !self.hero.confusion()
             && !self.hero.hallucination()
             && reckless
-            && let Some(new_region) = self.visible_region_at(x, y)
+            && let Some(new_region) = self.level.visible_region_at(x, y)
             // From one cloud into another, only a poisonous one matters.
             && self
-                .visible_region_at(self.hero.position.x, self.hero.position.y)
-                .is_none_or(|old_region| self.region_damage(new_region) > 0 && self.region_damage(old_region) == 0)
+                .level.visible_region_at(self.hero.position.x, self.hero.position.y)
+                .is_none_or(|old_region| self.level.region_damage(new_region) > 0 && self.level.region_damage(old_region) == 0)
         {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
@@ -1018,7 +1023,7 @@ impl Game {
                 let prompt = format!(
                     "{} into that {} cloud?",
                     self.hero_locomotion("step"),
-                    self.cloud_kind(new_region)
+                    self.level.cloud_kind(new_region)
                 );
                 let prompt = crate::object::names::grammar::capitalized(prompt);
                 if !self.ask_if(crate::flags::PARANOID_CONFIRM, &prompt) {
@@ -1032,6 +1037,7 @@ impl Game {
             && !self.hero.confusion()
             && reckless
             && let Some(trap) = self
+                .level
                 .trap_at(nethack_data::support::coord::Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
         {
@@ -1047,7 +1053,7 @@ impl Game {
     /// C: hack.c:slippery_ice_fumbling()
     fn slippery_ice_fumbling(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let on_ice = !self.hero.levitation() && self.is_ice(hero_x, hero_y);
+        let on_ice = !self.hero.levitation() && self.level.is_ice(hero_x, hero_y);
         use crate::hero::attributes::TIMEOUT;
         use crate::monster::traits::Creature;
         use nethack_data::tables::ids::{FROMOUTSIDE, FUMBLING};
@@ -1099,7 +1105,10 @@ impl Game {
     /// `msg`.
     /// C: hack.c:avoid_moving_on_trap()
     fn avoid_moving_on_trap(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let Some(t) = self.trap_at(nethack_data::support::coord::Coord { x, y }) else {
+        let Some(t) = self
+            .level
+            .trap_at(nethack_data::support::coord::Coord { x, y })
+        else {
             return false;
         };
         let trap = &self.level.traps[t];
@@ -1122,10 +1131,10 @@ impl Game {
     fn avoid_moving_on_liquid(&mut self, x: i16, y: i16, msg: bool) -> bool {
         let in_air = self.hero.levitation() || self.flying();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.terrain_at(x, y);
-        let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
+        let terrain = self.level.terrain_at(x, y);
+        let (pool, lava) = (self.is_pool(x, y), self.level.is_lava(x, y));
         // Not between kinds of terrain, or not dangerous enough to stop for.
-        if (terrain == self.terrain_at(hero_x, hero_y)
+        if (terrain == self.level.terrain_at(hero_x, hero_y)
             || (self.context.action.run_mode < 2 && (!lava || in_air))
             || self.context.action.travel)
             && (in_air || self.known_lava_walking() || (pool && self.known_water_walking()))
@@ -1161,11 +1170,11 @@ impl Game {
                 .level
                 .seen_angles_at(nethack_data::support::coord::Coord { x, y })
                 != 0
-            && (self.is_pool(x, y) || self.is_lava(x, y) || liquid_wall)
+            && (self.is_pool(x, y) || self.level.is_lava(x, y) || liquid_wall)
             && ((self.is_pool(x, y) && !self.known_water_walking())
-                || (self.is_lava(x, y)
+                || (self.level.is_lava(x, y)
                     && !self.known_lava_walking()
-                    && !self.is_lava(hero_x, hero_y))
+                    && !self.level.is_lava(hero_x, hero_y))
                 || liquid_wall)
         {
             if self.context.action.no_pickup {
@@ -1189,16 +1198,16 @@ impl Game {
     /// or floor, which is also what liquid is to a hero in the air.
     /// C: hack.c:u_simple_floortyp()
     fn hero_simple_floor_type(&self, x: i16, y: i16) -> Terrain {
-        if self.is_water_wall(x, y) {
+        if self.level.is_water_wall(x, y) {
             return Terrain::Water;
         }
-        if self.terrain_at(x, y) == Terrain::LavaWall {
+        if self.level.terrain_at(x, y) == Terrain::LavaWall {
             return Terrain::LavaWall;
         }
         let in_air = self.hero.levitation() || self.flying() || !self.grounded_hero();
         if !in_air && self.is_pool(x, y) {
             Terrain::Pool
-        } else if !in_air && self.is_lava(x, y) {
+        } else if !in_air && self.level.is_lava(x, y) {
             Terrain::LavaPool
         } else {
             Terrain::Room
@@ -1240,7 +1249,7 @@ impl Game {
                 if self.hero.hero_moves_like_grid_bug() && x != hero_x && y != hero_y {
                     continue;
                 }
-                let monster = self.monster_at_position(x, y);
+                let monster = self.level.monster_at_position(x, y);
                 // Can we see a monster there?
                 if let Some(monster) = monster
                     && !matches!(
@@ -1261,7 +1270,7 @@ impl Game {
                     stop = true;
                     break 'outer;
                 }
-                let terrain = self.terrain_at(x, y);
+                let terrain = self.level.terrain_at(x, y);
                 // Stone is never interesting.
                 if terrain == Terrain::Stone {
                     continue;
@@ -1287,7 +1296,7 @@ impl Game {
                         || terrain == Terrain::Ice
                     {
                         continue;
-                    } else if self.closed_door(x, y)
+                    } else if self.level.closed_door(x, y)
                         || monster.is_some_and(|m| self.looks_like_door(m))
                     {
                         // Ignore it if diagonal.
@@ -1306,7 +1315,7 @@ impl Game {
                         at_boulder_corridor = true;
                     } else if terrain == Terrain::Corridor {
                         at_boulder_corridor = true;
-                    } else if self.is_pool(x, y) || self.is_lava(x, y) {
+                    } else if self.is_pool(x, y) || self.level.is_lava(x, y) {
                         if in_front && self.avoid_moving_on_liquid(x, y, true) {
                             stop = true;
                             break 'outer;
@@ -1329,7 +1338,7 @@ impl Game {
                     }
                 }
                 if at_boulder_corridor {
-                    if self.terrain_at(hero_x, hero_y) != Terrain::Room {
+                    if self.level.terrain_at(hero_x, hero_y) != Terrain::Room {
                         if run == 1 || run == 3 || run == 8 {
                             // Distance to the spot being moved to.
                             let i = nethack_data::support::util::distance_squared(
@@ -1428,7 +1437,7 @@ impl Game {
             self.glyph_at(x, y)
         };
         let invisible = crate::display::glyph_is_invisible(glyph);
-        let remembered = !off_edge && invisible && self.monster_at_position(x, y).is_none();
+        let remembered = !off_edge && invisible && self.level.monster_at_position(x, y).is_none();
         if !self.context.action.force_fight && !(remembered && !self.context.action.no_pickup) {
             return false;
         }
@@ -1445,7 +1454,7 @@ impl Game {
             solid = true;
             target = "an unknown obstacle".to_owned();
         } else {
-            solid = !self.accessible(x, y) || self.terrain_at(x, y).is_furniture();
+            solid = !self.level.accessible(x, y) || self.level.terrain_at(x, y).is_furniture();
             let at = |g: &Self, object_type: ObjectTypeId| {
                 let head =
                     g.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
@@ -1481,7 +1490,7 @@ impl Game {
                 self.map_object(b, true);
             }
             self.update_location(x, y);
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             target = if let Some(b) = boulder {
                 self.a_simple_object_name(b)
             } else if underwater && !self.is_pool(x, y) {

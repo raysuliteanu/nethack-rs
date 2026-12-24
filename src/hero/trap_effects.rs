@@ -75,7 +75,7 @@ impl Game {
         let (kind, seen, own) = (i32::from(t.kind), t.seen, t.made_by_hero);
         let mut flags = flags;
         self.set_multi_turn(0);
-        if self.is_fixed_teleport_trap(trap) {
+        if self.level.is_fixed_teleport_trap(trap) {
             flags |= FORCETRAP;
         }
         let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
@@ -86,7 +86,7 @@ impl Game {
         } else {
             "a"
         };
-        let from = self.trap_at(self.hero.previous_position);
+        let from = self.level.trap_at(self.hero.previous_position);
         let joined_pit = self.enters_joined_pit(trap, from);
         let adjacent_pit = self.enters_adjacent_pit(trap, from);
         if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
@@ -553,7 +553,7 @@ impl Game {
             }
             return;
         }
-        let from = self.trap_at(self.hero.previous_position);
+        let from = self.level.trap_at(self.hero.previous_position);
         let joined = self.enters_joined_pit(trap, from);
         let adjacent = self.enters_adjacent_pit(trap, from);
         let mut deliberate = false;
@@ -988,7 +988,7 @@ impl Game {
                 for x in hero.x - 1..=hero.x + 1 {
                     for y in hero.y - 1..=hero.y + 1 {
                         if crate::dungeon::level::is_on_map(x, y)
-                            && let Some(monster) = self.monster_at_position(x, y)
+                            && let Some(monster) = self.level.monster_at_position(x, y)
                         {
                             self.tame_monster(monster, None, true);
                         }
@@ -1211,7 +1211,7 @@ impl Game {
             }
             TT_LAVA => {
                 held(self, "stuck in the lava");
-                if !self.is_lava(x, y) {
+                if !self.level.is_lava(x, y) {
                     self.hero.trap_turns -= 1;
                     if self.hero.trap_turns & 0xff == 0 {
                         self.hero.trap_turns = 0;
@@ -1496,7 +1496,7 @@ impl Game {
     /// A hidden monster is where the hero has moved to.
     /// C: hack.c:spoteffects()
     pub(super) fn monster_surprises_hero(&mut self, at: Coord) {
-        let Some(monster) = self.monster_at_position(at.x, at.y) else {
+        let Some(monster) = self.level.monster_at_position(at.x, at.y) else {
             return;
         };
         if self.hero.swallowed {
@@ -1603,7 +1603,7 @@ impl Game {
         }
         self.update_location(hero.x, hero.y); // Update trap symbol.
         // Fall recursively into the pit...
-        if let Some(pit) = self.trap_at(hero) {
+        if let Some(pit) = self.level.trap_at(hero) {
             self.trigger_trap(pit, crate::monster::trap_effects::RECURSIVETRAP);
         }
         self.fill_pit(hero.x, hero.y);
@@ -1719,7 +1719,7 @@ impl Game {
         if box_.is_none() && self.burn_floor_objects(hero, sees, true) && !sees {
             self.you("smell paper burning.");
         }
-        if self.is_ice(hero.x, hero.y) {
+        if self.level.is_ice(hero.x, hero.y) {
             self.melt_ice(hero, None);
         }
     }

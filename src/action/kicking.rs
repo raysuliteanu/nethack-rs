@@ -16,7 +16,7 @@ use crate::combat::hero_throwing::Flight;
 use crate::combat::monster_attacks_hero::RIGHT_SIDE;
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
+use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level};
 use crate::dungeon::level::{LA_DOWN, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -182,7 +182,7 @@ impl Game {
             // for bracing purposes. Possible extension: allow bracing against
             // stuff on the side?
             if crate::dungeon::level::is_on_map(back_x, back_y) {
-                let terrain = self.terrain_at(back_x, back_y);
+                let terrain = self.level.terrain_at(back_x, back_y);
                 let pile = self.level.objects_at[crate::dungeon::level::cell_index(back_x, back_y)];
                 if !terrain.is_obstructed()
                     && terrain != Terrain::Door
@@ -195,7 +195,7 @@ impl Game {
         }
         let on_map = crate::dungeon::level::is_on_map(x, y);
         let monster = if on_map {
-            self.monster_at_position(x, y)
+            self.level.monster_at_position(x, y)
         } else {
             None
         };
@@ -221,7 +221,7 @@ impl Game {
             return ECMD_TIME;
         }
         self.unmap_invisible(x, y);
-        let (pool, terrain) = (self.is_pool(x, y), self.terrain_at(x, y));
+        let (pool, terrain) = (self.is_pool(x, y), self.level.terrain_at(x, y));
         if (pool || terrain == Terrain::LavaWall) != self.hero.underwater {
             // Objects normally can't be removed from water by kicking.
             let liquid = self.hallucination_liquid(if pool { "water" } else { "lava" });
@@ -639,7 +639,7 @@ impl Game {
         if !self.monster_crosses_regions(monster, x, y) {
             return false;
         }
-        self.take_monster_off_map(m.position.x, m.position.y);
+        self.level.take_monster_off_map(m.position.x, m.position.y);
         self.update_location(m.position.x, m.position.y);
         self.place_monster(monster, x, y);
         self.update_location(x, y);
@@ -783,7 +783,7 @@ impl Game {
         {
             return false;
         }
-        if let Some(trap) = self.trap_at(Coord { x, y }) {
+        if let Some(trap) = self.level.trap_at(Coord { x, y }) {
             let t = &self.level.traps[trap];
             let trap_kind = i32::from(t.kind);
             let pit =
@@ -841,7 +841,7 @@ impl Game {
         };
         self.message_no_repeat(&format!("You kick {name}."));
 
-        if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
+        if self.level.terrain_at(x, y).is_obstructed() || self.level.closed_door(x, y) {
             return self.kick_embedded_object(object, x, y, costly, martial);
         }
         if let Some(done) = self.kick_container(object, x, y, range, martial) {
@@ -939,7 +939,7 @@ impl Game {
             // You're in air, since it's no pool.
             range += self.rng.roll(3);
         } else {
-            if self.is_ice(x, y) {
+            if self.level.is_ice(x, y) {
                 range += self.rng.roll(3);
                 slides = true;
             }
@@ -955,8 +955,8 @@ impl Game {
         // See if the object has a place to move into.
         let (next_x, next_y) = (x + self.hero.dx as i16, y + self.hero.dy as i16);
         if !crate::dungeon::level::is_on_map(next_x, next_y)
-            || self.terrain_at(next_x, next_y).is_obstructed()
-            || self.closed_door(next_x, next_y)
+            || self.level.terrain_at(next_x, next_y).is_obstructed()
+            || self.level.closed_door(next_x, next_y)
         {
             range = 1;
         }
@@ -976,8 +976,8 @@ impl Game {
     ) -> bool {
         let hero = self.hero.position;
         let stays = (!martial && self.rng.below(20) > i32::from(self.current_attribute(A_DEX)))
-            || self.terrain_at(hero.x, hero.y).is_obstructed()
-            || self.closed_door(hero.x, hero.y);
+            || self.level.terrain_at(hero.x, hero.y).is_obstructed()
+            || self.level.closed_door(hero.x, hero.y);
         let name = |g: &mut Self| {
             let name = g.distant_name(object, Game::object_name);
             g.the_upper(&name)
@@ -1003,7 +1003,7 @@ impl Game {
         self.update_location(x, y);
         if costly.is_some()
             && (!self.is_costly_spot(hero.x, hero.y)
-                || !self.hero.rooms.contains(&self.shop_room_at(x, y)))
+                || !self.hero.rooms.contains(&self.level.shop_room_at(x, y)))
         {
             if self.objects.get(object).no_charge {
                 // Don't leave it so when outside shop.
@@ -1097,7 +1097,7 @@ impl Game {
         let mut costly = costly;
         if let Some(shopkeeper) = costly
             && (!self.is_costly_spot(x, y)
-                || self.shop_room_at(from.x, from.y) != self.shop_room_at(x, y))
+                || self.level.shop_room_at(from.x, from.y) != self.level.shop_room_at(x, y))
         {
             // Kicked from inside shop to somewhere outside shop.
             if is_gold {
@@ -1164,10 +1164,10 @@ impl Game {
             if self.hero.blind() {
                 self.feel_location(x, y); // We know we hit it.
             }
-            if self.is_drawbridge_wall(x, y) {
+            if self.level.is_drawbridge_wall(x, y) {
                 self.print_message_the("drawbridge is unaffected.");
                 // Refer to the drawbridge.
-                at = self.drawbridge_span(x, y);
+                at = self.level.drawbridge_span(x, y);
             }
             let Coord { x, y } = at.expect("the drawbridge has a span");
             self.wake_monsters_near(x, y, 5 * 5);
@@ -1183,7 +1183,7 @@ impl Game {
         };
         let damage = self.rng.roll(sides);
         let what = if name.is_empty() {
-            self.kicked_place_name(at)
+            self.level.kicked_place_name(at)
         } else {
             name
         };
@@ -1193,30 +1193,6 @@ impl Game {
         if self.topology.is_air_plane(self.hero.level) || self.hero.levitation() {
             let range = self.rng.range(2, 4); // Assume it's heavy.
             self.hurtle(-self.hero.dx, -self.hero.dy, range, true);
-        }
-    }
-
-    /// What kicking the place `at` is as a cause of death.
-    /// C: dokick.c:kickstr()
-    fn kicked_place_name(&self, at: Option<Coord>) -> &'static str {
-        let Some(Coord { x, y }) = at else {
-            return "nothing";
-        };
-        match self.terrain_at(x, y) {
-            Terrain::Door => "a door",
-            terrain if self.level.is_tree(terrain) => "a tree",
-            terrain if terrain <= Terrain::DrawbridgeWall => "a wall",
-            Terrain::SecretDoor | Terrain::SecretCorridor => "a rock",
-            Terrain::Throne => "a throne",
-            Terrain::Fountain => "a fountain",
-            Terrain::Grave => "a headstone",
-            Terrain::Sink => "a sink",
-            Terrain::Altar => "an altar",
-            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown => "a drawbridge",
-            Terrain::Stairs => "the stairs",
-            Terrain::Ladder => "a ladder",
-            Terrain::IronBars => "an iron bar",
-            _ => "something weird",
         }
     }
 
@@ -1239,12 +1215,12 @@ impl Game {
             return false;
         }
         let Coord { x, y } = self.context.loop_state.kicked_location;
-        if self.door_flags_at(x, y) & DOOR_WARNED != 0 {
+        if self.level.door_flags_at(x, y) & DOOR_WARNED != 0 {
             self.monster_yells(monster, "Halt, vandal!  You're under arrest!");
             self.anger_guards(false);
         } else {
             self.monster_yells(monster, "Hey, stop damaging that door!");
-            self.set_door_flags(x, y, |flags| flags | DOOR_WARNED);
+            self.level.set_door_flags(x, y, |flags| flags | DOOR_WARNED);
         }
         true
     }
@@ -1259,7 +1235,7 @@ impl Game {
     /// The hero kicks the door at (`x`, `y`).
     /// C: dokick.c:kick_door()
     fn kick_door(&mut self, x: i16, y: i16, power: i32) {
-        let flags = self.door_flags_at(x, y);
+        let flags = self.level.door_flags_at(x, y);
         if matches!(flags, D_ISOPEN | D_BROKEN | D_NODOOR) {
             self.kick_empty_space(x, y);
             return; // Uses a turn.
@@ -1303,23 +1279,23 @@ impl Game {
             }
             return;
         }
-        let shop_door = self.shop_room_at(x, y) != 0;
+        let shop_door = self.level.shop_room_at(x, y) != 0;
         // Break the door.
         if flags & D_TRAPPED != 0 {
             if self.flags.verbose {
                 self.you("kick the door.");
             }
             self.exercise(A_STR, false);
-            self.set_door_flags(x, y, |_| D_NODOOR);
+            self.level.set_door_flags(x, y, |_| D_NODOOR);
             self.body_part_trapped("door", true);
         } else if self.current_attribute(A_STR) > 18 && self.rng.below(5) == 0 && !shop_door {
             self.print_message("As you kick the door, it shatters to pieces!");
             self.exercise(A_STR, true);
-            self.set_door_flags(x, y, |_| D_NODOOR);
+            self.level.set_door_flags(x, y, |_| D_NODOOR);
         } else {
             self.print_message("As you kick the door, it crashes open!");
             self.exercise(A_STR, true);
-            self.set_door_flags(x, y, |_| D_BROKEN);
+            self.level.set_door_flags(x, y, |_| D_BROKEN);
         }
         self.feel_or_update_location(x, y); // We know we broke it.
         self.recalculate_block_point(x, y); // Vision.
@@ -1378,7 +1354,7 @@ impl Game {
             Terrain::Grave => self.kick_grave(x, y),
             terrain if self.level.is_tree(terrain) => self.kick_tree(x, y),
             Terrain::Sink => self.kick_sink(x, y),
-            Terrain::Stairs | Terrain::Ladder if self.door_flags_at(x, y) == LA_DOWN => {
+            Terrain::Stairs | Terrain::Ladder if self.level.door_flags_at(x, y) == LA_DOWN => {
                 self.kick_empty_space(x, y);
             }
             Terrain::IronBars | Terrain::Stairs | Terrain::Ladder => self.kick_hurts(x, y, ""),
@@ -1391,7 +1367,7 @@ impl Game {
     /// C: dokick.c:kick_nondoor()
     fn kick_reveals_door(&mut self, x: i16, y: i16) {
         self.secret_door_to_door(Coord { x, y });
-        let flags = self.door_flags_at(x, y);
+        let flags = self.level.door_flags_at(x, y);
         // Don't "kick open" when it's locked unless it also happens to be
         // trapped.
         let what = if flags & (D_LOCKED | D_TRAPPED) == D_LOCKED {
@@ -1402,13 +1378,13 @@ impl Game {
         self.print_message(&format!("Crash!  {what} a secret door!"));
         self.exercise(A_DEX, true);
         if flags & D_TRAPPED != 0 {
-            self.set_door_flags(x, y, |_| D_NODOOR);
+            self.level.set_door_flags(x, y, |_| D_NODOOR);
             self.body_part_trapped("door", true);
         } else if flags != D_NODOOR && flags & D_LOCKED == 0 {
-            self.set_door_flags(x, y, |_| D_ISOPEN);
+            self.level.set_door_flags(x, y, |_| D_ISOPEN);
         }
         self.feel_or_update_location(x, y); // We know it's gone.
-        if matches!(self.door_flags_at(x, y), D_ISOPEN | D_NODOOR) {
+        if matches!(self.level.door_flags_at(x, y), D_ISOPEN | D_NODOOR) {
             self.display.unblock_point(x, y); // Vision.
         }
     }
@@ -1416,9 +1392,9 @@ impl Game {
     /// C: dokick.c:kick_nondoor()
     fn kick_throne(&mut self, x: i16, y: i16) {
         let luck = self.luck();
-        let looted = self.door_flags_at(x, y) != 0;
+        let looted = self.level.door_flags_at(x, y) != 0;
         if (luck < 0 || looted) && self.rng.below(3) == 0 {
-            self.set_door_flags(x, y, |_| 0); // Don't leave loose ends.
+            self.level.set_door_flags(x, y, |_| 0); // Don't leave loose ends.
             self.level.set_terrain_at(x, y, Terrain::Room);
             let gold = self.rng.roll(200);
             self.make_gold(gold.into(), x, y);
@@ -1444,7 +1420,7 @@ impl Game {
                 self.update_location(x, y);
             }
             // Prevent endless milking.
-            self.set_door_flags(x, y, |_| THRONE_LOOTED);
+            self.level.set_door_flags(x, y, |_| THRONE_LOOTED);
         } else if self.rng.below(4) == 0
             && self.hero.level.level
                 < self.topology.dungeons[self.hero.level.dungeon as usize].level_count
@@ -1500,7 +1476,7 @@ impl Game {
             cell.door_flags = 0;
             cell.horizontal = false;
             self.make_object_at(ROCK, x, y, true, false);
-            self.delete_engraving_at(x, y);
+            self.level.delete_engraving_at(x, y);
             if self.hero.blind() {
                 // [Feel this happen if deaf?]
                 self.print_message("Crack!  Something broke!");
@@ -1522,14 +1498,14 @@ impl Game {
         if self.rng.below(3) != 0 {
             if self.rng.below(6) == 0
                 && !gone(self, PM_KILLER_BEE)
-                && self.door_flags_at(x, y) & TREE_SWARMED == 0
+                && self.level.door_flags_at(x, y) & TREE_SWARMED == 0
             {
                 self.you_hear("a low buzzing."); // A warning.
             }
             self.kick_hurts(x, y, "");
             return;
         }
-        if self.rng.below(15) != 0 && self.door_flags_at(x, y) & TREE_LOOTED == 0 {
+        if self.rng.below(15) != 0 && self.level.door_flags_at(x, y) & TREE_LOOTED == 0 {
             let fruit = self.make_tree_fruit(x, y);
             let luck = self.luck();
             let count = i64::from(8 - self.rng.luck_adjusted(7, luck));
@@ -1560,8 +1536,8 @@ impl Game {
             self.exercise(A_DEX, true);
             self.exercise(A_WIS, true); // Discovered a new food source!
             self.update_location(x, y);
-            self.set_door_flags(x, y, |flags| flags | TREE_LOOTED);
-        } else if self.door_flags_at(x, y) & TREE_SWARMED == 0 {
+            self.level.set_door_flags(x, y, |flags| flags | TREE_LOOTED);
+        } else if self.level.door_flags_at(x, y) & TREE_SWARMED == 0 {
             let luck = self.luck();
             let bees = self.rng.luck_adjusted(4, luck) + 2;
             let mut made = false;
@@ -1578,7 +1554,8 @@ impl Game {
             } else {
                 self.you("smell stale honey.");
             }
-            self.set_door_flags(x, y, |flags| flags | TREE_SWARMED);
+            self.level
+                .set_door_flags(x, y, |flags| flags | TREE_SWARMED);
         } else {
             self.kick_hurts(x, y, "");
         }
@@ -1599,7 +1576,7 @@ impl Game {
                 "Klunk!  The pipes vibrate noisily."
             });
             self.exercise(A_DEX, true);
-        } else if self.door_flags_at(x, y) & SINK_PUDDING_CAME == 0
+        } else if self.level.door_flags_at(x, y) & SINK_PUDDING_CAME == 0
             && self.rng.below(3) == 0
             && !gone(self, PM_BLACK_PUDDING)
         {
@@ -1612,8 +1589,9 @@ impl Game {
             self.make_monster(Some(PM_BLACK_PUDDING), Coord { x, y }, MM_NOMSG);
             self.exercise(A_DEX, true);
             self.update_location(x, y);
-            self.set_door_flags(x, y, |flags| flags | SINK_PUDDING_CAME);
-        } else if self.door_flags_at(x, y) & SINK_WASHER_CAME == 0
+            self.level
+                .set_door_flags(x, y, |flags| flags | SINK_PUDDING_CAME);
+        } else if self.level.door_flags_at(x, y) & SINK_WASHER_CAME == 0
             && self.rng.below(3) == 0
             && !gone(self, PM_AMOROUS_DEMON)
         {
@@ -1632,12 +1610,39 @@ impl Game {
             {
                 self.update_location(x, y);
             }
-            self.set_door_flags(x, y, |flags| flags | SINK_WASHER_CAME);
+            self.level
+                .set_door_flags(x, y, |flags| flags | SINK_WASHER_CAME);
             self.exercise(A_DEX, true);
         } else if self.rng.below(3) == 0 {
             self.sink_backs_up(Coord { x, y });
         } else {
             self.kick_hurts(x, y, "");
+        }
+    }
+}
+
+impl Level {
+    /// What kicking the place `at` is as a cause of death.
+    /// C: dokick.c:kickstr()
+    fn kicked_place_name(&self, at: Option<Coord>) -> &'static str {
+        let Some(Coord { x, y }) = at else {
+            return "nothing";
+        };
+        match self.terrain_at(x, y) {
+            Terrain::Door => "a door",
+            terrain if self.is_tree(terrain) => "a tree",
+            terrain if terrain <= Terrain::DrawbridgeWall => "a wall",
+            Terrain::SecretDoor | Terrain::SecretCorridor => "a rock",
+            Terrain::Throne => "a throne",
+            Terrain::Fountain => "a fountain",
+            Terrain::Grave => "a headstone",
+            Terrain::Sink => "a sink",
+            Terrain::Altar => "an altar",
+            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown => "a drawbridge",
+            Terrain::Stairs => "the stairs",
+            Terrain::Ladder => "a ladder",
+            Terrain::IronBars => "an iron bar",
+            _ => "something weird",
         }
     }
 }

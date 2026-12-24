@@ -16,7 +16,7 @@ use super::{
     table_coords_or_region, table_int, table_map_char, table_map_char_or, table_option,
     table_position, table_region,
 };
-use crate::dungeon::level::{COLNO, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, RoomKind, Terrain};
 use crate::game::Game;
 use crate::level_generation::rooms::RoomSpec;
 use crate::lua::LUA_TFUNCTION;
@@ -773,7 +773,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                         continue;
                     }
                     let matched = if let Some(map_fragment) = &map_fragment {
-                        map_fragment_match(game, map_fragment, x, y)
+                        game.level.map_fragment_match(map_fragment, x, y)
                     } else {
                         let terrain = game
                             .level
@@ -791,36 +791,6 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
         }
         0
     })
-}
-
-/// C: sp_lev.c:mapfrag_match()
-pub(in crate::lua) fn map_fragment_match(
-    game: &Game,
-    map_fragment: &MapFragment,
-    x: i16,
-    y: i16,
-) -> bool {
-    for relative_x in -(map_fragment.width / 2)..=map_fragment.width / 2 {
-        for relative_y in -(map_fragment.height / 2)..=map_fragment.height / 2 {
-            let map_char = map_fragment.get(
-                relative_x + map_fragment.width / 2,
-                relative_y + map_fragment.height / 2,
-            );
-            let level_char = game
-                .level
-                .cell(nethack_data::support::coord::Coord {
-                    x: x + relative_x,
-                    y: y + relative_y,
-                })
-                .ok()
-                .filter(|_| crate::dungeon::level::is_on_map(x + relative_x, y + relative_y))
-                .map_or(Terrain::Stone, |cell| cell.terrain);
-            if !match_map_types(map_char, level_char) {
-                return false;
-            }
-        }
-    }
-    true
 }
 
 /// C: sp_lev.c:match_maptyps()
@@ -887,7 +857,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                 && !game.level_generation.making_themed_rooms;
             if room_not_needed || game.level.rooms.len() >= crate::dungeon::level::MAX_ROOMS {
                 // C reports a full room list with impossible().
-                light_region(game, lit, dx1, dy1, dx2, dy2);
+                game.level.light_region(lit, dx1, dy1, dx2, dy2);
                 return 0;
             }
 
@@ -943,23 +913,53 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
     })
 }
 
-/// C: sp_lev.c:light_region()
-fn light_region(game: &mut Game, lit: bool, x1: i16, y1: i16, x2: i16, y2: i16) {
-    let (mut low_x, mut low_y, mut high_x, mut high_y) = (x1, y1, x2, y2);
-    if lit {
-        // Adjust the region for walls, but only if lit.
-        low_x = (low_x - 1).max(1);
-        high_x = (high_x + 1).min(COLNO as i16 - 1);
-        low_y = (low_y - 1).max(0);
-        high_y = (high_y + 1).min(ROWNO as i16 - 1);
-    }
-    for x in low_x..=high_x {
-        for y in low_y..=high_y {
-            let cell = game
-                .level
-                .cell_mut(nethack_data::support::coord::Coord { x, y })
-                .expect("region in bounds");
-            cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
+impl Level {
+    /// C: sp_lev.c:light_region()
+    fn light_region(&mut self, lit: bool, x1: i16, y1: i16, x2: i16, y2: i16) {
+        let (mut low_x, mut low_y, mut high_x, mut high_y) = (x1, y1, x2, y2);
+        if lit {
+            // Adjust the region for walls, but only if lit.
+            low_x = (low_x - 1).max(1);
+            high_x = (high_x + 1).min(COLNO as i16 - 1);
+            low_y = (low_y - 1).max(0);
+            high_y = (high_y + 1).min(ROWNO as i16 - 1);
         }
+        for x in low_x..=high_x {
+            for y in low_y..=high_y {
+                let cell = self
+                    .cell_mut(nethack_data::support::coord::Coord { x, y })
+                    .expect("region in bounds");
+                cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
+            }
+        }
+    }
+
+    /// C: sp_lev.c:mapfrag_match()
+    pub(in crate::lua) fn map_fragment_match(
+        &self,
+        map_fragment: &MapFragment,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        for relative_x in -(map_fragment.width / 2)..=map_fragment.width / 2 {
+            for relative_y in -(map_fragment.height / 2)..=map_fragment.height / 2 {
+                let map_char = map_fragment.get(
+                    relative_x + map_fragment.width / 2,
+                    relative_y + map_fragment.height / 2,
+                );
+                let level_char = self
+                    .cell(nethack_data::support::coord::Coord {
+                        x: x + relative_x,
+                        y: y + relative_y,
+                    })
+                    .ok()
+                    .filter(|_| crate::dungeon::level::is_on_map(x + relative_x, y + relative_y))
+                    .map_or(Terrain::Stone, |cell| cell.terrain);
+                if !match_map_types(map_char, level_char) {
+                    return false;
+                }
+            }
+        }
+        true
     }
 }

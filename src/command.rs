@@ -1371,8 +1371,8 @@ impl Game {
             return ECMD_OK;
         }
         let Some(direction) = direction_from_delta(x, y) else {
-            let terrain = self.terrain_at(hero.x, hero.y);
-            let stairs = self.stairway_at(hero.x, hero.y);
+            let terrain = self.level.terrain_at(hero.x, hero.y);
+            let stairs = self.level.stairway_at(hero.x, hero.y);
             let stairs = stairs.map(|at| self.level.stairs[at].up);
             let name = if matches!(terrain, Terrain::Fountain | Terrain::Sink) {
                 "quaff"
@@ -1382,7 +1382,7 @@ impl Game {
                 "up"
             } else if stairs == Some(false) {
                 "down"
-            } else if let Some(object) = self.visible_object_at(hero.x, hero.y) {
+            } else if let Some(object) = self.level.visible_object_at(hero.x, hero.y) {
                 if Self::is_container(self.objects.get(object).kind) {
                     "loot"
                 } else {
@@ -1404,9 +1404,9 @@ impl Game {
                 crate::hero::movement::TEST_MOVE,
             )
         {
-            let terrain = self.terrain_at(click.x, click.y);
+            let terrain = self.level.terrain_at(click.x, click.y);
             let door = if terrain == Terrain::Door || terrain == Terrain::SecretDoor {
-                self.door_flags_at(click.x, click.y)
+                self.level.door_flags_at(click.x, click.y)
             } else {
                 0
             };

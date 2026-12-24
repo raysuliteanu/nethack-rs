@@ -555,7 +555,7 @@ impl Game {
         }
         // Non-tame monsters normally don't go shopping.
         if m.tameness == 0
-            && self.first_room_at(x, y, RoomKind::Shop) != 0
+            && self.level.first_room_at(x, y, RoomKind::Shop) != 0
             && self.rng.below(25) != 0
         {
             return false;

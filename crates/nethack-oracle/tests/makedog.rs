@@ -123,7 +123,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         });
         rng_trace::start(&mut game.rng);
         let (hero_x, hero_y) = (game.hero.position.x, game.hero.position.y);
-        if let Some(here) = game.monster_at_position(hero_x, hero_y) {
+        if let Some(here) = game.level.monster_at_position(hero_x, hero_y) {
             game.move_monster_next_to(here);
         }
         let pet = game.make_starting_pet();

@@ -51,7 +51,7 @@ impl Game {
     /// C: potion.c:dodip()
     pub(crate) fn dip_command(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let here = self.terrain_at(x, y);
+        let here = self.level.terrain_at(x, y);
         let at_pool = self.is_pool(x, y);
         let into = match here {
             Terrain::Fountain => "fountain",
@@ -131,7 +131,7 @@ impl Game {
             }
         };
         let hero = self.hero.position;
-        match self.terrain_at(hero.x, hero.y) {
+        match self.level.terrain_at(hero.x, hero.y) {
             Terrain::Fountain => {
                 forgets_pickup(self);
                 self.dip_into_fountain(dipped);

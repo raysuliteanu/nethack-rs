@@ -418,7 +418,7 @@ impl Game {
         }
         if o.unpaid {
             let hero = self.hero.position;
-            let room = self.shop_room_at(hero.x, hero.y);
+            let room = self.level.shop_room_at(hero.x, hero.y);
             if self
                 .shopkeeper_of(room)
                 .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))

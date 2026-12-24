@@ -253,7 +253,8 @@ impl Player {
         let hero = game.hero.position;
         let target = STEPS.iter().position(|&(dx, dy)| {
             (1..8).any(|far| {
-                game.monster_at_position(hero.x + far * dx, hero.y + far * dy)
+                game.level
+                    .monster_at_position(hero.x + far * dx, hero.y + far * dy)
                     .is_some()
             })
         });
@@ -277,7 +278,7 @@ impl Player {
                 };
                 on_map(at)
                     && (game.level.objects_at[index(at)].is_some()
-                        || game.monster_at_position(at.x, at.y).is_some()
+                        || game.level.monster_at_position(at.x, at.y).is_some()
                         || is_furniture(game, at)
                         || game.level.cell(at).is_ok_and(|c| {
                             matches!(
@@ -312,7 +313,10 @@ impl Player {
                     y: hero.y + dy,
                 };
                 on_map(at)
-                    && (game.trap_at(at).is_some_and(|t| game.level.traps[t].seen)
+                    && (game
+                        .level
+                        .trap_at(at)
+                        .is_some_and(|t| game.level.traps[t].seen)
                         || game
                             .level
                             .cell(at)
@@ -727,9 +731,12 @@ impl Player {
         for (i, (dx, dy)) in STEPS.into_iter().enumerate() {
             let (x, y) = (hero.x + dx, hero.y + dy);
             let hostile = game
+                .level
                 .monster_at_position(x, y)
                 .is_some_and(|m| !game.monsters.get(m).peaceful);
-            if hostile && game.can_spot_monster(game.monster_at_position(x, y).expect("there")) {
+            if hostile
+                && game.can_spot_monster(game.level.monster_at_position(x, y).expect("there"))
+            {
                 if self.below(12) != 0 {
                     return vec![b'F', DIRECTIONS[i]];
                 }
@@ -810,7 +817,8 @@ impl Player {
         }
         let hero = game.hero.position;
         let direction = STEPS.iter().position(|&(dx, dy)| {
-            game.monster_at_position(hero.x + dx, hero.y + dy)
+            game.level
+                .monster_at_position(hero.x + dx, hero.y + dy)
                 .is_some_and(|m| {
                     game.monsters.get(m).tameness != 0 && game.which_armor(m, W_SADDLE).is_some()
                 })
@@ -824,9 +832,9 @@ impl Player {
         let shown: Vec<Coord> = (1..COLNO as i16)
             .flat_map(|x| (0..ROWNO as i16).map(move |y| Coord { x, y }))
             .filter(|&c| {
-                game.monster_at_position(c.x, c.y).is_some()
+                game.level.monster_at_position(c.x, c.y).is_some()
                     || game.level.objects_at[index(c)].is_some()
-                    || game.trap_at(c).is_some()
+                    || game.level.trap_at(c).is_some()
                     || is_furniture(game, c)
             })
             .collect();
@@ -973,7 +981,7 @@ impl Player {
                 .filter(|&c| !self.has_visited(game, c))
                 .filter(|&c| {
                     let pile = game.level.objects_at[index(c)];
-                    let in_shop = game.shop_room_at(c.x, c.y) != 0;
+                    let in_shop = game.level.shop_room_at(c.x, c.y) != 0;
                     shop == in_shop
                         && pile.is_some_and(|o| {
                             shop || game.objects.get(o).class != COIN_CLASS || self.goal.is_none()
@@ -1040,10 +1048,13 @@ fn index(at: Coord) -> usize {
 /// Whether the hero can be expected to step from `from` to `to`, next to it.
 fn can_step(game: &Game, from: Coord, to: Coord) -> bool {
     let terrain = |c: Coord| game.level.cell(c).map_or(Terrain::Stone, |c| c.terrain);
-    let passable = |c: Coord| terrain(c) == Terrain::Door || game.accessible(c.x, c.y);
+    let passable = |c: Coord| terrain(c) == Terrain::Door || game.level.accessible(c.x, c.y);
     let diagonal = from.x != to.x && from.y != to.y;
     let door = terrain(from) == Terrain::Door || terrain(to) == Terrain::Door;
-    passable(to) && !(diagonal && door) && !game.is_pool(to.x, to.y) && !game.is_lava(to.x, to.y)
+    passable(to)
+        && !(diagonal && door)
+        && !game.is_pool(to.x, to.y)
+        && !game.level.is_lava(to.x, to.y)
 }
 
 /// How many steps each place is from the hero.

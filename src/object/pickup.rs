@@ -228,7 +228,7 @@ impl Game {
                 return false;
             }
         }
-        if self.is_lava(hero_x, hero_y) {
+        if self.level.is_lava(hero_x, hero_y) {
             if above {
                 self.you_cant("reach the bottom to pick things up.");
                 return false;
@@ -267,7 +267,7 @@ impl Game {
             }
             return false;
         }
-        let trap = self.trap_at(Coord {
+        let trap = self.level.trap_at(Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -318,7 +318,7 @@ impl Game {
             self.defer_decor(true);
             return false;
         }
-        let terrain = self.surface_at(x, y);
+        let terrain = self.level.surface_at(x, y);
         let previous = Terrain::from_c(self.options.instance_flags.previous_decor as u8);
         let previous = previous.unwrap_or(Terrain::Stone);
         let feature = self.feature_at(x, y).filter(|feature| {
@@ -380,7 +380,7 @@ impl Game {
         self.context.loop_state.decor_fumble_override = false;
         self.context.loop_state.decor_levitate_override = false;
         let Coord { x, y } = self.hero.position;
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         self.level.memory[crate::dungeon::level::cell_index(x, y)].last_seen_terrain = terrain;
     }
 
@@ -409,7 +409,7 @@ impl Game {
             && (self.context.action.no_pickup
                 || !object_here
                 || (self.is_pool(hero_x, hero_y) && !self.underwater())
-                || self.is_lava(hero_x, hero_y))
+                || self.level.is_lava(hero_x, hero_y))
         {
             if self.flags.mention_decor {
                 self.describe_decor();
@@ -417,7 +417,7 @@ impl Game {
             self.read_engraving_at(hero_x, hero_y);
             return 0;
         }
-        let t = self.trap_at(Coord {
+        let t = self.level.trap_at(Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -1318,7 +1318,7 @@ impl Game {
         if robs_shop {
             // Billing cares about your location rather than the object's;
             // usually they'll be the same.
-            let room = self.shop_room_at(object_x, object_y);
+            let room = self.level.shop_room_at(object_x, object_y);
             let shops = self.hero.shops;
             self.hero.shops = Default::default();
             self.hero.shops[0] = room;

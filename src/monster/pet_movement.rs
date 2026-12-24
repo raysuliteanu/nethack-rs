@@ -639,7 +639,7 @@ impl Game {
                 0
             };
             if hero_distance > 1
-                && (!self.terrain_at(hero_x, hero_y).is_room()
+                && (!self.level.terrain_at(hero_x, hero_y).is_room()
                     || self.rng.below(4) == 0
                     || whistled
                     || (has_belongings && {
@@ -665,7 +665,7 @@ impl Game {
                         .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
                         .is_some_and(|t| g.hero.distance_to_hero(t.position.x, t.position.y) <= 2)
                 };
-                if self.stairway_at(hero_x, hero_y).is_some()
+                if self.level.stairway_at(hero_x, hero_y).is_some()
                     || carries_treat(self)
                     || portal_near(self)
                 {
@@ -754,7 +754,7 @@ impl Game {
             if (x, y) == (m.believed_hero_position.x, m.believed_hero_position.y) {
                 return Some(Creature::Hero);
             }
-            if let Some(target) = self.monster_at_position(x, y) {
+            if let Some(target) = self.level.monster_at_position(x, y) {
                 let t = self.monsters.get(target);
                 // If the pet can't see it, it assumes it aint there.
                 if (!t.invisible || perceives) && !t.undetected && t.position == (Coord { x, y }) {
@@ -790,7 +790,7 @@ impl Game {
             if m.believed_hero_position == (Coord { x, y }) {
                 return true;
             }
-            if let Some(pal) = self.monster_at_position(x, y) {
+            if let Some(pal) = self.level.monster_at_position(x, y) {
                 let p = self.monsters.get(pal);
                 if p.tameness != 0 {
                     // Pet won't notice invisible pets.
@@ -1122,7 +1122,7 @@ impl Game {
         let uncursed = positions
             .iter()
             .filter(|p| {
-                !(self.monster_at_position(p.at.x, p.at.y).is_some()
+                !(self.level.monster_at_position(p.at.x, p.at.y).is_some()
                     && !p.info.intersects(ALLOW_M | ALLOW_MDISP))
                     && !self.cursed_object_at(p.at.x, p.at.y)
             })
@@ -1164,7 +1164,7 @@ impl Game {
                     continue;
                 }
             }
-            let here = self.monster_at_position(x, y);
+            let here = self.level.monster_at_position(x, y);
             if let Some(other) = here.filter(|_| p.info.contains(ALLOW_M)) {
                 if self.pet_shuns_enemy(monster, other) {
                     continue;
@@ -1194,7 +1194,7 @@ impl Game {
             // order to follow player. (Non-harmful traps do not have
             // ALLOW_TRAPS in info[].)
             if p.info.contains(ALLOW_TRAPS)
-                && let Some(trap) = self.trap_at(Coord { x, y })
+                && let Some(trap) = self.level.trap_at(Coord { x, y })
             {
                 if leashed {
                     if !self.hero.deaf() {
@@ -1364,7 +1364,7 @@ impl Game {
         }
         // Insert a worm_move() if worms ever begin to eat things.
         let was_seen = self.can_see_monster(monster);
-        self.take_monster_off_map(old_x, old_y);
+        self.level.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, p.at.x, p.at.y);
         if cursed && (was_seen || self.can_see_monster(monster)) {
             // Describe top item of pile, not necessarily cursed item itself;
@@ -1439,7 +1439,7 @@ impl Game {
         if !self.monster_crosses_regions(monster, m.position.x, m.position.y) {
             return MonsterMove::Moved;
         }
-        self.take_monster_off_map(m.position.x, m.position.y);
+        self.level.take_monster_off_map(m.position.x, m.position.y);
         self.place_monster(monster, spot.x, spot.y);
         self.update_location(spot.x, spot.y);
         self.set_believed_hero_position(monster);
@@ -1451,7 +1451,7 @@ impl Game {
     pub(super) fn could_reach_item(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let t = self.monster_type_of(monster);
         (!self.is_pool(x, y) || t.is_swimmer())
-            && (!self.is_lava(x, y) || t.likes_lava())
+            && (!self.level.is_lava(x, y) || t.likes_lava())
             && (!self.object_kind_at(BOULDER, x, y) || t.throws_rocks())
     }
 
@@ -1496,13 +1496,13 @@ impl Game {
                 {
                     continue;
                 }
-                if self.terrain_at(i, j).is_obstructed()
+                if self.level.terrain_at(i, j).is_obstructed()
                     && !t.passes_walls()
-                    && (!self.may_dig(i, j) || !t.tunnels() || rogue_level)
+                    && (!self.level.may_dig(i, j) || !t.tunnels() || rogue_level)
                 {
                     continue;
                 }
-                if self.closed_door(i, j) || !self.could_reach_item(monster, i, j) {
+                if self.level.closed_door(i, j) || !self.could_reach_item(monster, i, j) {
                     continue;
                 }
                 if self.can_reach_location(monster, i, j, goal_x, goal_y) {

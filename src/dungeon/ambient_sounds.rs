@@ -149,7 +149,7 @@ impl Game {
         );
         let rooms = self.hero.rooms;
         // Hero must be outside this temple.
-        if i64::from(self.temple_occupied(&rooms)) == i64::from(room) {
+        if i64::from(self.level.temple_occupied(&rooms)) == i64::from(room) {
             return false;
         }
         // What it takes: a priest who can speak, or not seeing the altar.
@@ -271,7 +271,7 @@ impl Game {
             return;
         }
         if self.level.has_vault && self.rng.below(200) == 0 {
-            let Some(vault) = self.search_special(Some(RoomKind::Vault)) else {
+            let Some(vault) = self.level.search_special(Some(RoomKind::Vault)) else {
                 // Strange...
                 self.level.has_vault = false;
                 return;
@@ -294,7 +294,7 @@ impl Game {
                             }
                         }
                         let hero_rooms = self.hero.rooms;
-                        if i32::from(self.vault_occupied(&hero_rooms))
+                        if i32::from(self.level.vault_occupied(&hero_rooms))
                             != vault as i32 + i32::from(ROOM_OFFSET)
                         {
                             if gold_in_vault {
@@ -335,7 +335,7 @@ impl Game {
             return;
         }
         if self.level.has_shop && self.rng.below(200) == 0 {
-            if self.search_special(None).is_none() {
+            if self.level.search_special(None).is_none() {
                 // Strange...
                 self.level.has_shop = false;
                 return;
@@ -369,7 +369,7 @@ impl Game {
             "the chime of a cash register.",
             "Neiman and Marcus arguing!",
         ];
-        let Some(room) = self.search_special(None) else {
+        let Some(room) = self.level.search_special(None) else {
             return;
         };
         let room = room as u8 + crate::dungeon::level::ROOM_OFFSET;

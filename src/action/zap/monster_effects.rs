@@ -710,7 +710,7 @@ impl Game {
         add(m.eating_timeout != 0, "eating");
         if m.undetected
             || m.appearance_kind() != APPEARANCE_NOTHING
-            || self.visible_region_at(at.x, at.y).is_some()
+            || self.level.visible_region_at(at.x, at.y).is_some()
         {
             let how = HiddenDescription {
                 prefix: true,
@@ -860,7 +860,7 @@ impl Game {
             }
             _ => {}
         }
-        if let Some(region) = self.visible_region_at(x, y) {
+        if let Some(region) = self.level.visible_region_at(x, y) {
             // At present, the hero must be next to the monster.
             let r = self.hero.xray_range.max(1);
             if how.region || self.hero.distance_to_hero(x, y) <= r * (r + 1) {
@@ -927,7 +927,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let Some(trap) = self.trap_at(Coord { x, y }) else {
+        let Some(trap) = self.level.trap_at(Coord { x, y }) else {
             return false;
         };
         let t = &self.level.traps[trap];
@@ -1034,7 +1034,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let at = m.position;
         let trapped = m.trapped;
-        let Some(trap) = self.trap_at(at) else {
+        let Some(trap) = self.level.trap_at(at) else {
             return false;
         };
         if !kinds.contains(&i32::from(self.level.traps[trap].kind)) || trapped {

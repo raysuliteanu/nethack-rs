@@ -19,7 +19,7 @@
 
 use std::path::Path;
 
-use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain, cell_index};
 use crate::game::{Catalog, Game};
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
@@ -158,7 +158,7 @@ impl Game {
             engine.load_nethack_library(data_dir)?;
             engine.load_file(&data_dir.join(name))?;
         }
-        self.link_doors_rooms();
+        self.level.link_doors_rooms();
         self.remove_boundary_symbols();
         if self.des_coder().check_inaccessibles {
             self.ensure_way_out();
@@ -169,7 +169,7 @@ impl Game {
         }
         let flips = self.des_coder().allow_flips;
         self.flip_level_randomly(flips, false);
-        self.count_level_features();
+        self.level.count_level_features();
         if self.des_coder().solidify {
             self.solidify_map();
         }
@@ -184,13 +184,13 @@ impl Game {
     /// Completes the level that a script has replaced while the hero is on it.
     /// C: sp_lev.c:lspo_finalize_level()
     pub(crate) fn finish_scripted_level(&mut self) -> Result<(), LevelGenerationError> {
-        self.link_doors_rooms();
+        self.level.link_doors_rooms();
         self.remove_boundary_symbols();
         self.map_cleanup();
         if !self.level.corridor_maze {
             self.level.wallify(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
         }
-        self.count_level_features();
+        self.level.count_level_features();
         self.fixup_special()?;
         self.level_finalize_topology();
         for room in 0..self.level.rooms.len() {
@@ -213,25 +213,6 @@ impl Game {
                 cell.horizontal = false;
                 cell.room_no = 0;
                 cell.edge = false;
-            }
-        }
-    }
-
-    /// The grid a maze is carved from: `filling` walls between stone
-    /// cells.
-    /// C: sp_lev.c:lvlfill_maze_grid()
-    pub(crate) fn fill_maze_grid(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, filling: Terrain) {
-        for x in x1..=x2 {
-            for y in y1..=y2 {
-                let terrain = if self.level.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
-                    Terrain::Stone
-                } else {
-                    filling
-                };
-                self.level
-                    .cell_mut(Coord { x, y })
-                    .expect("on the map")
-                    .terrain = terrain;
             }
         }
     }
@@ -325,7 +306,7 @@ impl Game {
         }
         for _ in 0..self.rng.roll(12 * map_fraction / 100) {
             let spot = self.random_maze_spot(DRY);
-            if let Some(t) = self.trap_at(spot) {
+            if let Some(t) = self.level.trap_at(spot) {
                 let trap_type = i32::from(self.level.traps[t].kind);
                 if crate::dungeon::trap::is_pit(trap_type)
                     || crate::dungeon::trap::is_hole(trap_type)
@@ -358,32 +339,6 @@ impl Game {
                 }
             }
             self.make_trap(spot, tried_trap);
-        }
-    }
-
-    /// Sets the orientation of every door and adds it to the rooms it is
-    /// in the walls of.
-    /// C: sp_lev.c:link_doors_rooms()
-    fn link_doors_rooms(&mut self) {
-        for y in 0..ROWNO as i16 {
-            for x in 0..COLNO as i16 {
-                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-                if t != Terrain::Door && t != Terrain::SecretDoor {
-                    continue;
-                }
-                crate::lua::des::features::set_door_orientation(self, x, y);
-                for i in 0..self.level.rooms.len() {
-                    self.level
-                        .maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomHandle::Room(i));
-                    for m in 0..self.level.rooms[i].subrooms.len() {
-                        let needle = self.level.rooms[i].subrooms[m];
-                        self.level.maybe_add_door(
-                            Coord { x, y },
-                            crate::dungeon::level::RoomHandle::Subroom(needle),
-                        );
-                    }
-                }
-            }
         }
     }
 
@@ -438,15 +393,15 @@ impl Game {
                     self.extract_object(object);
                     self.free_object_tree(object);
                 }
-                if let Some(t) = self.trap_at(Coord { x, y }) {
+                if let Some(t) = self.level.trap_at(Coord { x, y }) {
                     // C undestroyable_trap()
                     let trap_type = i32::from(self.level.traps[t].kind);
                     if trap_type != MAGIC_PORTAL && trap_type != VIBRATING_SQUARE {
                         self.level.traps.remove(t);
                     }
                 }
-                if self.engraving_at(x, y).is_some() {
-                    self.delete_engraving_at(x, y);
+                if self.level.engraving_at(x, y).is_some() {
+                    self.level.delete_engraving_at(x, y);
                 }
             }
         }
@@ -914,39 +869,12 @@ impl Game {
             }
             self.level.set_seen_angles(at, seen as u8);
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if (terrain.is_wall() || terrain == Terrain::SecretDoor)
             && crate::display::glyph_is_map_symbol(self.level.memory[cell_index(x, y)].glyph)
         {
             self.level.memory[cell_index(x, y)].glyph = self.back_to_glyph(x, y);
         }
-    }
-
-    /// Whether a level region of type `kind` may not go at (`x`, `y`).
-    /// C: mkmaze.c:is_exclusion_zone()
-    pub(crate) fn is_exclusion_zone(&self, region_type: LevelRegionKind, x: i16, y: i16) -> bool {
-        self.level.exclusion_zones.iter().any(|zone| {
-            ((region_type == LR_DOWNTELE
-                && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
-                || (region_type == LR_UPTELE
-                    && (zone.zone_type == LR_UPTELE || zone.zone_type == LR_TELE))
-                || region_type == zone.zone_type)
-                && x >= zone.low_x
-                && x <= zone.high_x
-                && y >= zone.low_y
-                && y <= zone.high_y
-        })
-    }
-
-    /// C: mkmaze.c:bad_location()
-    fn bad_location(&self, at: Coord, excluded: [i16; 4]) -> bool {
-        let Coord { x, y } = at;
-        let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        self.level.occupied(Coord { x, y })
-            || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
-            || !((t == Terrain::Corridor && self.level.is_maze)
-                || t == Terrain::Room
-                || t == Terrain::Air)
     }
 
     /// Puts what a level region of type `kind` holds somewhere in `area`
@@ -1006,13 +934,14 @@ impl Game {
         one_shot: bool,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<bool, LevelGenerationError> {
-        if self.bad_location(Coord { x, y }, excluded) || self.is_exclusion_zone(region_type, x, y)
+        if self.level.bad_location(Coord { x, y }, excluded)
+            || self.level.is_exclusion_zone(region_type, x, y)
         {
             if !one_shot {
                 return Ok(false);
             }
             // Make do with the only spot; a misplaced trap goes.
-            if let Some(t) = self.trap_at(Coord { x, y }) {
+            if let Some(t) = self.level.trap_at(Coord { x, y }) {
                 let trap_type = i32::from(self.level.traps[t].kind);
                 if trap_type != nethack_data::tables::ids::MAGIC_PORTAL
                     && trap_type != nethack_data::tables::ids::VIBRATING_SQUARE
@@ -1023,15 +952,15 @@ impl Game {
                     self.level.traps.remove(t);
                 }
             }
-            if self.bad_location(Coord { x, y }, excluded)
-                || self.is_exclusion_zone(region_type, x, y)
+            if self.level.bad_location(Coord { x, y }, excluded)
+                || self.level.is_exclusion_zone(region_type, x, y)
             {
                 return Ok(false);
             }
         }
         match region_type {
             LR_TELE | LR_UPTELE | LR_DOWNTELE => {
-                if let Some(monster) = self.monster_at_position(x, y) {
+                if let Some(monster) = self.level.monster_at_position(x, y) {
                     // Move the monster if no choice, or just try again.
                     if !one_shot {
                         return Ok(false);
@@ -1407,7 +1336,7 @@ impl Game {
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
-            if let Some(m) = self.monster_at_position(x, y) {
+            if let Some(m) = self.level.monster_at_position(x, y) {
                 self.relocate_monster(m);
             }
         }
@@ -1429,7 +1358,7 @@ impl Game {
                 .expect("isok")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
-            if let Some(m) = self.monster_at_position(x, y) {
+            if let Some(m) = self.level.monster_at_position(x, y) {
                 self.relocate_monster(m);
             }
         }
@@ -1527,6 +1456,76 @@ impl Game {
             self.level.has_town = true;
         }
         Ok(())
+    }
+}
+
+impl Level {
+    /// The grid a maze is carved from: `filling` walls between stone
+    /// cells.
+    /// C: sp_lev.c:lvlfill_maze_grid()
+    pub(crate) fn fill_maze_grid(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, filling: Terrain) {
+        for x in x1..=x2 {
+            for y in y1..=y2 {
+                let terrain = if self.corridor_maze || y < 2 || (x % 2 != 0 && y % 2 != 0) {
+                    Terrain::Stone
+                } else {
+                    filling
+                };
+                self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
+            }
+        }
+    }
+
+    /// Sets the orientation of every door and adds it to the rooms it is
+    /// in the walls of.
+    /// C: sp_lev.c:link_doors_rooms()
+    fn link_doors_rooms(&mut self) {
+        for y in 0..ROWNO as i16 {
+            for x in 0..COLNO as i16 {
+                let t = self.cell(Coord { x, y }).expect("on the map").terrain;
+                if t != Terrain::Door && t != Terrain::SecretDoor {
+                    continue;
+                }
+                self.set_door_orientation(x, y);
+                for i in 0..self.rooms.len() {
+                    self.maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomHandle::Room(i));
+                    for m in 0..self.rooms[i].subrooms.len() {
+                        let needle = self.rooms[i].subrooms[m];
+                        self.maybe_add_door(
+                            Coord { x, y },
+                            crate::dungeon::level::RoomHandle::Subroom(needle),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether a level region of type `kind` may not go at (`x`, `y`).
+    /// C: mkmaze.c:is_exclusion_zone()
+    pub(crate) fn is_exclusion_zone(&self, region_type: LevelRegionKind, x: i16, y: i16) -> bool {
+        self.exclusion_zones.iter().any(|zone| {
+            ((region_type == LR_DOWNTELE
+                && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
+                || (region_type == LR_UPTELE
+                    && (zone.zone_type == LR_UPTELE || zone.zone_type == LR_TELE))
+                || region_type == zone.zone_type)
+                && x >= zone.low_x
+                && x <= zone.high_x
+                && y >= zone.low_y
+                && y <= zone.high_y
+        })
+    }
+
+    /// C: mkmaze.c:bad_location()
+    fn bad_location(&self, at: Coord, excluded: [i16; 4]) -> bool {
+        let Coord { x, y } = at;
+        let t = self.cell(Coord { x, y }).expect("on the map").terrain;
+        self.occupied(Coord { x, y })
+            || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
+            || !((t == Terrain::Corridor && self.is_maze)
+                || t == Terrain::Room
+                || t == Terrain::Air)
     }
 }
 

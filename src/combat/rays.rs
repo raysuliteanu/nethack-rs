@@ -27,7 +27,7 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -237,15 +237,6 @@ impl Game {
         });
     }
 
-    /// The terrain at (`x`, `y`), off the map stone.
-    fn terrain_or_stone(&self, x: i16, y: i16) -> Terrain {
-        if crate::dungeon::level::is_on_map(x, y) {
-            self.terrain_at(x, y)
-        } else {
-            Terrain::Stone
-        }
-    }
-
     /// `ray` flies and bounces about.
     /// C: zap.c:dobuzz()
     /// C: zap.c:buzz()
@@ -287,9 +278,9 @@ impl Game {
                 crate::dungeon::level::is_on_map(last_x, last_y)
                     && g.display.vision.can_see_location(last_x, last_y)
             };
-            let mut bounces = self.terrain_or_stone(x, y) == Terrain::Stone;
+            let mut bounces = self.level.terrain_or_stone(x, y) == Terrain::Stone;
             if !bounces {
-                let mut monster = self.monster_at_position(x, y);
+                let mut monster = self.level.monster_at_position(x, y);
                 if self.display.vision.can_see_location(x, y) {
                     // Reveal/unreveal invisible monsters before tmp_at().
                     match monster {
@@ -299,7 +290,7 @@ impl Game {
                             self.unmap_invisible(x, y);
                         }
                     }
-                    if zap_position(self.terrain_at(x, y)) || came_in_sight(self) {
+                    if zap_position(self.level.terrain_at(x, y)) || came_in_sight(self) {
                         self.temporary_glyph_at(x, y);
                     }
                     self.window.delay_output(); // Wait a little.
@@ -312,7 +303,7 @@ impl Game {
                     range += self.zap_over_floor(x, y, ray.kind, &mut shop_damage, true, None);
                     // Zap with fire -> melt ice -> drown monster, so monster
                     // found and cached above might not be here any more.
-                    monster = self.monster_at_position(x, y);
+                    monster = self.level.monster_at_position(x, y);
                 }
                 if let Some(monster) = monster {
                     if fireball {
@@ -395,11 +386,11 @@ impl Game {
                 if gas_hit {
                     self.zap_over_floor(x, y, ray.kind, &mut shop_damage, true, None);
                 }
-                bounces =
-                    !zap_position(self.terrain_at(x, y)) || (self.closed_door(x, y) && range >= 0);
+                bounces = !zap_position(self.level.terrain_at(x, y))
+                    || (self.level.closed_door(x, y) && range >= 0);
             }
             if bounces {
-                let here = self.terrain_or_stone(x, y);
+                let here = self.level.terrain_or_stone(x, y);
                 let chance = if here == Terrain::Stone {
                     10
                 } else if self.topology.in_mines(self.hero.level) && here.is_wall() {
@@ -1423,7 +1414,7 @@ impl Game {
             if self.hero.hero_at(x, y) {
                 self.monster_beam_hits(monster, None, wand);
                 range -= 3;
-            } else if let Some(target) = self.monster_at_position(x, y) {
+            } else if let Some(target) = self.level.monster_at_position(x, y) {
                 if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(target) {
                     self.map_invisible(x, y);
                 }
@@ -1445,11 +1436,11 @@ impl Game {
             if hit != 0 {
                 range -= 1;
             }
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             if kind == WAN_STRIKING {
-                if terrain == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
+                if terrain == Terrain::DrawbridgeDown || self.level.is_drawbridge_wall(x, y) {
                     // This might kill the monster that zaps.
-                    if let Some(span) = self.drawbridge_span(x, y) {
+                    if let Some(span) = self.level.drawbridge_span(x, y) {
                         self.destroy_drawbridge(span);
                     }
                 }
@@ -1463,7 +1454,7 @@ impl Game {
                     // (no cost to player).
                     let door = self.level.cell(Coord { x, y }).expect("on the map");
                     if door.door_flags == crate::dungeon::level::D_BROKEN
-                        && self.shop_room_at(x, y) != 0
+                        && self.level.shop_room_at(x, y) != 0
                     {
                         self.add_damage(x, y, 0);
                     }
@@ -1471,7 +1462,7 @@ impl Game {
             }
             let Coord { x, y } = self.context.projectile_position;
             if !zap_position(terrain)
-                || (matches!(terrain, Terrain::Door) && self.closed_door(x, y))
+                || (matches!(terrain, Terrain::Door) && self.level.closed_door(x, y))
             {
                 self.context.projectile_position.x -= dx;
                 self.context.projectile_position.y -= dy;
@@ -1669,7 +1660,7 @@ impl Game {
                 } else {
                     !cursed
                 };
-                if hit && !self.hero.hero_at(x, y) && self.boulder_can_fall(x, y) {
+                if hit && !self.hero.hero_at(x, y) && self.level.boulder_can_fall(x, y) {
                     self.drop_boulder_on_monster(x, y, confused, false);
                 }
             }
@@ -1777,9 +1768,12 @@ impl Game {
         // Whether the ray could go on from (`x`, `y`), past it to
         // (`x2`, `y2`).
         let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
-            let passes =
-                |x, y| crate::dungeon::level::is_on_map(x, y) && zap_position(g.terrain_at(x, y));
-            passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
+            let passes = |x, y| {
+                crate::dungeon::level::is_on_map(x, y) && zap_position(g.level.terrain_at(x, y))
+            };
+            passes(x, y)
+                && !g.level.closed_door(x, y)
+                && (g.level.terrain_at(x, y).is_room() || passes(x2, y2))
         };
         let mut bounce = 0;
         if open(self, start_x, last_y, start_x + dx as i16, last_y) {
@@ -1822,6 +1816,17 @@ impl Game {
             self.make_known(kind);
         }
         true
+    }
+}
+
+impl Level {
+    /// The terrain at (`x`, `y`), off the map stone.
+    fn terrain_or_stone(&self, x: i16, y: i16) -> Terrain {
+        if crate::dungeon::level::is_on_map(x, y) {
+            self.terrain_at(x, y)
+        } else {
+            Terrain::Stone
+        }
     }
 }
 

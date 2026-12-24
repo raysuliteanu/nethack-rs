@@ -81,7 +81,7 @@ impl Game {
             self.you("miss.");
             return ECMD_OK;
         }
-        let target = self.monster_at_position(target_x, target_y);
+        let target = self.level.monster_at_position(target_x, target_y);
         let dexterity = i32::from(self.current_attribute(A_DEX));
         let mut proficient = i32::from(self.hero_extras.role.species == PM_ARCHEOLOGIST);
         if dexterity < 6 {
@@ -94,10 +94,10 @@ impl Game {
         }
         let proficient = proficient.clamp(0, 3);
         let liquid = matches!(
-            self.terrain_at(target_x, target_y),
+            self.level.terrain_at(target_x, target_y),
             Terrain::Water | Terrain::LavaWall
         );
-        let here_wet = self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y);
+        let here_wet = self.is_pool(hero_x, hero_y) || self.level.is_lava(hero_x, hero_y);
         if self.underwater() {
             self.print_message("There is too much resistance to flick your bullwhip.");
         } else if dz < 0 {
@@ -117,9 +117,9 @@ impl Game {
             self.kick_steed();
         } else if (dz == 0 && liquid) || ((dz > 0 || (dx == 0 && dy == 0)) && here_wet) {
             self.you("cause a small splash.");
-            if self.terrain_at(target_x, target_y) == Terrain::LavaWall && dz == 0 {
+            if self.level.terrain_at(target_x, target_y) == Terrain::LavaWall && dz == 0 {
                 self.fire_damage(object, false, target_x, target_y);
-            } else if self.is_lava(hero_x, hero_y) {
+            } else if self.level.is_lava(hero_x, hero_y) {
                 self.fire_damage(object, false, hero_x, hero_y);
             }
         } else if dz > 0 || (dx == 0 && dy == 0) {
@@ -200,7 +200,7 @@ impl Game {
     fn whip_out_of_pit(&mut self, target: Option<MonsterId>, at: Coord, proficient: i32) -> i32 {
         let mut anchor = if self.object_kind_at(BOULDER, at.x, at.y) {
             Some("a boulder".to_owned())
-        } else if self.terrain_at(at.x, at.y).is_furniture() {
+        } else if self.level.terrain_at(at.x, at.y).is_furniture() {
             Some("something".to_owned())
         } else {
             None
@@ -489,7 +489,7 @@ impl Game {
             }
             2 | 3 => {
                 if to_hit == 2 {
-                    let Some(monster) = self.monster_at_position(spot.x, spot.y) else {
+                    let Some(monster) = self.level.monster_at_position(spot.x, spot.y) else {
                         self.print_message("Nothing happens.");
                         return ECMD_TIME;
                     };
@@ -498,7 +498,7 @@ impl Game {
                     }
                 }
                 let air = matches!(
-                    self.terrain_at(spot.x, spot.y),
+                    self.level.terrain_at(spot.x, spot.y),
                     Terrain::Air | Terrain::Cloud
                 );
                 if air || self.is_pool(spot.x, spot.y) {
@@ -601,7 +601,7 @@ impl Game {
                 let glyph = self.glyph_at(x, y);
                 if !impaired
                     && crate::display::glyph_is_monster(glyph)
-                    && self.monster_at_position(x, y).is_some_and(|m| {
+                    && self.level.monster_at_position(x, y).is_some_and(|m| {
                         let m = self.monsters.get(m);
                         m.tameness != 0 || (m.peaceful && self.flags.confirm)
                     })
@@ -675,7 +675,7 @@ impl Game {
         self.context.action.polearm.hit_monster = None;
         self.context.projectile_position = spot;
         let mut free_hit = false;
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             if self.attack_is_stopped(monster, self.hero_extras.worn.weapon) {
                 return if self.context.action.hero_moved {
                     ECMD_TIME
@@ -705,6 +705,7 @@ impl Game {
             self.missile_meets_monster(monster, object);
         } else if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
             let trap = self
+                .level
                 .trap_at(spot)
                 .filter(|&t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
             if trap.is_none_or(|t| self.statue_trap_goes_off(t, spot, false).is_none()) {
@@ -713,11 +714,11 @@ impl Game {
             }
         } else {
             self.unmap_invisible(x, y);
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             if glyph_object(glyph) == BOULDER && self.object_kind_at(BOULDER, x, y) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the boulder.");
                 self.wake_monsters_near(x, y, 25);
-            } else if !self.accessible(x, y) || terrain.is_furniture() {
+            } else if !self.level.accessible(x, y) || terrain.is_furniture() {
                 let what = if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     "stone".to_owned()
                 } else if glyph_is_map_symbol(glyph) {

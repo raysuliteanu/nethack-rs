@@ -72,7 +72,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let (x, y, is_priest, is_shopkeeper) =
                 (m.position.x, m.position.y, m.is_priest, m.is_shopkeeper);
-            if is_priest && self.first_room_at(x, y, RoomKind::Temple) != 0 {
+            if is_priest && self.level.first_room_at(x, y, RoomKind::Temple) != 0 {
                 self.god_strikes_for_priest(monster);
             }
             if is_shopkeeper && self.hero.shops[0] == 0 {
@@ -175,7 +175,7 @@ impl Game {
             if !self.hero.blind() {
                 self.print_message("The engraving beneath you fades.");
             }
-            self.delete_engraving_at(hero_x, hero_y);
+            self.level.delete_engraving_at(hero_x, hero_y);
         }
         // Make sure it is no longer waiting.
         let m = self.monsters.get_mut(monster);

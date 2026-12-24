@@ -1848,7 +1848,7 @@ impl Game {
                 _ => map_symbol = Some(S_vcdoor),
             }
             // Override door description for open drawbridge.
-            if self.is_drawbridge_wall(x, y) {
+            if self.level.is_drawbridge_wall(x, y) {
                 dungeon_feature = Some("open drawbridge portcullis".to_owned());
                 map_symbol = None;
             }
@@ -1856,9 +1856,9 @@ impl Game {
             map_symbol = Some(S_fountain);
         } else if terrain == Terrain::Throne {
             map_symbol = Some(S_throne);
-        } else if self.is_lava(x, y) {
+        } else if self.level.is_lava(x, y) {
             map_symbol = Some(S_lava);
-        } else if self.is_ice(x, y) {
+        } else if self.level.is_ice(x, y) {
             dungeon_feature = Some(self.ice_description(Coord { x, y }));
         } else if self.is_pool(x, y) {
             dungeon_feature = Some("pool of water".to_owned());
@@ -1970,8 +1970,9 @@ impl Game {
             return self.look_inside_engulfer(engulfer);
         }
         if !skip_objects {
-            let region = self.visible_region_at(hero_x, hero_y);
+            let region = self.level.visible_region_at(hero_x, hero_y);
             let trap = self
+                .level
                 .trap_at(Coord {
                     x: hero_x,
                     y: hero_y,
@@ -1979,7 +1980,7 @@ impl Game {
                 .filter(|&t| self.level.traps[t].seen);
             let mut here = Vec::new();
             if let Some(r) = region {
-                here.push(format!("a {} cloud", self.cloud_kind(r)));
+                here.push(format!("a {} cloud", self.level.cloud_kind(r)));
             }
             if let Some(t) = trap {
                 let trap_type = self.level.traps[t].kind;
@@ -2007,7 +2008,7 @@ impl Game {
                 .is_some_and(|d| d.starts_with("altar "))
             {
                 self.you("try to feel what is here.");
-            } else if self.is_ice(hero_x, hero_y) {
+            } else if self.level.is_ice(hero_x, hero_y) {
                 // Using describe_decor() to handle ice is simpler than
                 // replicating it in the conditional message construction.
                 let is_told = self.flags.mention_decor
@@ -2032,6 +2033,7 @@ impl Game {
                 }
             }
             let pit = self
+                .level
                 .trap_at(Coord {
                     x: hero_x,
                     y: hero_y,
@@ -2072,7 +2074,7 @@ impl Game {
         }
 
         if object.is_none()
-            || self.is_lava(hero_x, hero_y)
+            || self.level.is_lava(hero_x, hero_y)
             || (self.is_pool(hero_x, hero_y) && !self.underwater())
         {
             if dungeon_feature.is_some() && !skip_feature {

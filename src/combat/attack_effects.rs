@@ -1274,8 +1274,8 @@ impl Game {
             if self.is_pool(x, y) && !breathes {
                 let name = self.monster_name_upper(aggressor);
                 self.urgent_message(&format!("{name} drowns you..."));
-                let moat = self.terrain_at(x, y) != Terrain::Pool
-                    && !self.is_water_wall(x, y)
+                let moat = self.level.terrain_at(x, y) != Terrain::Pool
+                    && !self.level.is_water_wall(x, y)
                     && !self.topology.is_named(self.hero.level, "medusa")
                     && !self.topology.is_named(self.hero.level, "water");
                 let place = if moat { "moat" } else { "pool of water" };
@@ -2829,7 +2829,8 @@ impl Game {
                 if !is_on_map(x + dx, y + dy) {
                     return false;
                 }
-                let doorway = self.terrain_at(x, y) == Terrain::Door && !self.doorless_door(x, y);
+                let doorway =
+                    self.level.terrain_at(x, y) == Terrain::Door && !self.doorless_door(x, y);
                 // For a hero's blow, C compares with gy.youmonst.mx and .my,
                 // which stay 0 (UB-045, bug-compatible with C).
                 let diagonal = aggressor.is_hero() || (x != aggressor_x && y != aggressor_y);

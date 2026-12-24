@@ -236,6 +236,7 @@ impl Game {
             appear = STATUE.0 as u32;
         } else if room_number < 0
             && self
+                .level
                 .trap_at(nethack_data::support::coord::Coord {
                     x: monster_x,
                     y: monster_y,
@@ -410,6 +411,7 @@ impl Game {
         let mut verb = None;
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self
+            .level
             .trap_at(nethack_data::support::coord::Coord { x, y })
             .is_some_and(|t| {
                 !matches!(
@@ -434,7 +436,7 @@ impl Game {
             if let Some(top) = self.level.objects_at[index]
                 && self.can_hide_under_object(top)
                 && (m.tameness == 0 || !self.cursed_object_at(x, y))
-                && !(self.is_pool(x, y) || self.is_lava(x, y))
+                && !(self.is_pool(x, y) || self.level.is_lava(x, y))
             {
                 if seen {
                     place = Some(self.a_simple_object_name(top));
@@ -479,6 +481,7 @@ impl Game {
         // Can't hide in, on or under traps (except pits) even when there is an
         // object here.
         if self
+            .level
             .trap_at(o.position)
             .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
@@ -659,7 +662,7 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return None;
         }
-        if self.monster_at_position(x, y).is_some() {
+        if self.level.monster_at_position(x, y).is_some() {
             if !creation_flags.contains(MM_ADJACENTOK) {
                 return None;
             }
@@ -933,7 +936,7 @@ impl Game {
             m.deserves_retaliation = false;
         }
         if species_index == PM_LONG_WORM {
-            let worm_number = self.free_worm_number();
+            let worm_number = self.level.free_worm_number();
             self.monster_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
                 let segs = if !creation_flags.contains(MM_NOTAIL) {

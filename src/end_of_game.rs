@@ -859,7 +859,7 @@ impl Game {
         }
         let hero = self.hero.position;
         let (mut x, mut y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
-        if !crate::dungeon::level::is_on_map(x, y) || !self.accessible(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) || !self.level.accessible(x, y) {
             (x, y) = (hero.x, hero.y);
         }
         let missiles = [

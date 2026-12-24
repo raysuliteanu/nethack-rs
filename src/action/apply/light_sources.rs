@@ -158,7 +158,7 @@ impl Game {
         }
         let here = self.hero.position;
         if self.level.invocation_position != Some(here)
-            || self.stairway_at(here.x, here.y).is_some()
+            || self.level.stairway_at(here.x, here.y).is_some()
         {
             let are = verb_tense(Some(s), "are");
             self.print_message_the(&format!("{s} {are} being rapidly consumed!"));

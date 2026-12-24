@@ -122,7 +122,7 @@ impl Game {
                 || self.rng.below(7) == 0
                 || (t.index == i32::from(PM_LONG_WORM.0)
                     && self.monsters.get(monster).worm_number != 0)
-                || (self.terrain_at(hero.x, hero.y).is_obstructed() && !t.passes_walls());
+                || (self.level.terrain_at(hero.x, hero.y).is_obstructed() && !t.passes_walls());
             // Only check for in-shop if don't already have reason to stop.
             let refuses = refuses
                 || self
@@ -859,7 +859,7 @@ impl Game {
                 || self.context.multi_turn < 0
                 || self.hero.deaths > deaths // Killed and life-saved.
                 || !alive
-                || self.monster_at_position(at.x, at.y) != Some(monster))
+                || self.level.monster_at_position(at.x, at.y) != Some(monster))
         {
             self.context.fight_state.hand = 2; // Second of 2 hits.
             let other = self.hero_extras.worn.swap_weapon;
@@ -906,7 +906,7 @@ impl Game {
             if !crate::dungeon::level::is_on_map(x, y) {
                 continue;
             }
-            let Some(monster) = self.monster_at_position(x, y) else {
+            let Some(monster) = self.level.monster_at_position(x, y) else {
                 self.unmap_invisible(x, y);
                 continue;
             };

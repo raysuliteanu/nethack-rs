@@ -530,7 +530,9 @@ impl Game {
             self.catalog.found_artifact(a);
             let o = self.objects.get(object);
             let place = match o.location {
-                crate::object::OBJ_FLOOR if self.shop_room_inside(o.position) != 0 => " in a shop",
+                crate::object::OBJ_FLOOR if self.level.shop_room_inside(o.position) != 0 => {
+                    " in a shop"
+                }
                 crate::object::OBJ_FLOOR => " on the floor",
                 // Could be inside one if it comes from a bones level.
                 crate::object::OBJ_CONTAINED => " in a container",

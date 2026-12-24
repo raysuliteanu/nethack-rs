@@ -494,7 +494,7 @@ impl Game {
             } else if self.hero.unblind_telepathy()
                 || self.warning()
                 || self.hero.warn_of_monster()
-                || self.any_visible_region()
+                || self.level.any_visible_region()
             {
                 self.see_monsters();
             }

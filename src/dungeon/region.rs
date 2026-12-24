@@ -8,6 +8,7 @@
 //! Regions (`region.c`): areas of a level with effects, such as gas clouds.
 //! C: region.c
 
+use crate::dungeon::level::Level;
 use crate::game::Game;
 use crate::level_generation::rooms::Rect;
 use nethack_data::tables::ids::{POISON_RES, TOWEL};
@@ -274,15 +275,6 @@ impl Game {
         *self.level.regions.last_mut().expect("just added") = region;
     }
 
-    /// Whether the hero is in a gas cloud.
-    /// C: region.c:is_hero_inside_gas_cloud()
-    fn is_hero_inside_gas_cloud(&self) -> bool {
-        self.level
-            .regions
-            .iter()
-            .any(|r| r.player_flags & REG_HERO_INSIDE != 0 && r.inside_callback == INSIDE_GAS_CLOUD)
-    }
-
     /// The hero's god saves them from poison gas.
     /// C: region.c:region_safety()
     pub(crate) fn escape_region(&mut self) {
@@ -329,7 +321,7 @@ impl Game {
     pub(crate) fn region_danger(&self) -> bool {
         use nethack_data::tables::ids::MAGICAL_BREATHING;
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
-        self.is_hero_inside_gas_cloud()
+        self.level.is_hero_inside_gas_cloud()
             && !you.nonliving()
             && !self.hero_breathless()
             && !self.hero.has_property(MAGICAL_BREATHING)
@@ -355,7 +347,10 @@ impl Game {
             GLYPH_CLOUD
         };
         self.add_region(cloud);
-        if !self.level_generation.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
+        if !self.level_generation.making_level
+            && !inside_cloud
+            && self.level.is_hero_inside_gas_cloud()
+        {
             let what = if damage != 0 { "noxious gas" } else { "steam" };
             self.you(&format!("are enveloped in a cloud of {what}!"));
             self.options.instance_flags.last_msg = PLNMSG_ENVELOPED_IN_GAS;
@@ -367,7 +362,7 @@ impl Game {
     /// C: region.c:create_gas_cloud()
     pub(crate) fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
-        let mut inside_cloud = self.is_hero_inside_gas_cloud();
+        let mut inside_cloud = self.level.is_hero_inside_gas_cloud();
         if !self.context.action.monster_moving && self.hero.hero_at(x, y) && cloud_size == 1 {
             let unharmed = self.poison_gas_effect(crate::monster::traits::Creature::Hero)
                 == crate::monster::positions::PoisonGasEffect::None;
@@ -425,7 +420,7 @@ impl Game {
         cloud_selection: &crate::lua::selection::Selection,
         damage: i32,
     ) -> usize {
-        let inside_cloud = self.is_hero_inside_gas_cloud();
+        let inside_cloud = self.level.is_hero_inside_gas_cloud();
         let r = cloud_selection.clone().bounds_of();
         let mut cloud = Region::new();
         for x in r.low_x..=r.high_x {
@@ -442,6 +437,16 @@ impl Game {
         }
         self.make_gas_cloud(cloud, damage, inside_cloud);
         self.level.regions.len() - 1
+    }
+}
+
+impl Level {
+    /// Whether the hero is in a gas cloud.
+    /// C: region.c:is_hero_inside_gas_cloud()
+    fn is_hero_inside_gas_cloud(&self) -> bool {
+        self.regions
+            .iter()
+            .any(|r| r.player_flags & REG_HERO_INSIDE != 0 && r.inside_callback == INSIDE_GAS_CLOUD)
     }
 }
 
@@ -669,11 +674,13 @@ impl Game {
         self.lose_hit_points(damage, "gas cloud");
         self.monsters_forget_resistance(nethack_data::tables::ids::M_SEEN_POISON);
     }
+}
 
+impl Level {
     /// The damage region `cloud_region` does each turn.
     /// C: region.c:reg_damg()
     pub(crate) fn region_damage(&self, cloud_region: usize) -> i32 {
-        let region = &self.level.regions[cloud_region];
+        let region = &self.regions[cloud_region];
         if !region.visible || region.time_to_live == -2 {
             0
         } else {
@@ -693,8 +700,7 @@ impl Game {
     /// Whether the level has any visible region.
     /// C: region.c:any_visible_region()
     pub(crate) fn any_visible_region(&self) -> bool {
-        self.level
-            .regions
+        self.regions
             .iter()
             .any(|r| r.visible && r.time_to_live != -2)
     }
@@ -702,8 +708,7 @@ impl Game {
     /// The visible gas cloud at (`x`, `y`), if any.
     /// C: region.c:visible_region_at()
     pub(crate) fn visible_region_at(&self, x: i16, y: i16) -> Option<usize> {
-        self.level
-            .regions
+        self.regions
             .iter()
             .position(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
     }

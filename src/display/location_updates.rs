@@ -73,7 +73,7 @@ impl Game {
     /// C: display.c:map_background()
     pub(crate) fn map_background(&mut self, x: i16, y: i16, show: bool) {
         let glyph = self.back_to_glyph(x, y);
-        self.remember_glyph(x, y, glyph);
+        self.level.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
         }
@@ -85,7 +85,7 @@ impl Game {
         let t = &self.level.traps[trap];
         let (x, y) = (t.position.x, t.position.y);
         let glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(t.kind) - 1);
-        self.remember_glyph(x, y, glyph);
+        self.level.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
         }
@@ -95,7 +95,9 @@ impl Game {
     /// C macro: engrave.h:engraving_to_defsym()
     pub(crate) fn engraving_glyph(&self, engraving: usize) -> i32 {
         let shown_engraving = &self.level.engravings[engraving];
-        let terrain = self.terrain_at(shown_engraving.position.x, shown_engraving.position.y);
+        let terrain = self
+            .level
+            .terrain_at(shown_engraving.position.x, shown_engraving.position.y);
         self.map_symbol_glyph(if terrain == Terrain::Corridor {
             S_engrcorr
         } else {
@@ -109,7 +111,7 @@ impl Game {
         let glyph = self.engraving_glyph(engraving);
         let shown_engraving = &self.level.engravings[engraving];
         let (x, y) = (shown_engraving.position.x, shown_engraving.position.y);
-        self.remember_glyph(x, y, glyph);
+        self.level.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
         }
@@ -157,7 +159,7 @@ impl Game {
     /// C: display.c:map_invisible()
     pub(crate) fn map_invisible(&mut self, x: i16, y: i16) {
         if !self.hero.hero_at(x, y) {
-            self.remember_glyph(x, y, GLYPH_INVISIBLE);
+            self.level.remember_glyph(x, y, GLYPH_INVISIBLE);
             self.show_glyph(x, y, GLYPH_INVISIBLE);
         }
     }
@@ -184,14 +186,14 @@ impl Game {
         }
         let position = Coord { x, y };
         let index = crate::dungeon::level::cell_index(x, y);
-        if let Some(t) = self.trap_at(position)
+        if let Some(t) = self.level.trap_at(position)
             && self.level.traps[t].seen
             && !self.covers_objects(x, y)
         {
             self.map_trap(t, false);
         } else if self.level.seen_angles_at(position) != 0 {
-            if self.spot_shows_engravings(Coord { x, y })
-                && let Some(e) = self.engraving_at(x, y)
+            if self.level.spot_shows_engravings(Coord { x, y })
+                && let Some(e) = self.level.engraving_at(x, y)
                 && !self.covers_objects(x, y)
             {
                 if self.display.vision.can_see_location(x, y) {
@@ -219,17 +221,17 @@ impl Game {
     /// C: region.c:show_region()
     pub(crate) fn map_location(&mut self, x: i16, y: i16, show: bool) {
         let position = Coord { x, y };
-        if let Some(object) = self.visible_object_at(x, y)
+        if let Some(object) = self.level.visible_object_at(x, y)
             && !self.covers_objects(x, y)
         {
             self.map_object(object, show);
-        } else if let Some(t) = self.trap_at(position)
+        } else if let Some(t) = self.level.trap_at(position)
             && self.level.traps[t].seen
             && !self.covers_objects(x, y)
         {
             self.map_trap(t, show);
-        } else if self.spot_shows_engravings(Coord { x, y })
-            && let Some(e) = self.engraving_at(x, y)
+        } else if self.level.spot_shows_engravings(Coord { x, y })
+            && let Some(e) = self.level.engraving_at(x, y)
             && self.level.engravings[e].revealed
             && !self.covers_objects(x, y)
         {
@@ -240,7 +242,7 @@ impl Game {
         self.update_last_seen_terrain(Coord { x, y });
         if show
             && !self.hero.blind()
-            && let Some(r) = self.visible_region_at(x, y)
+            && let Some(r) = self.level.visible_region_at(x, y)
         {
             let glyph = self.level.regions[r].glyph;
             self.show_glyph(x, y, glyph);
@@ -269,7 +271,7 @@ impl Game {
         if glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph) {
             self.unmap_object(x, y);
             if self.display.vision.can_see_location(x, y)
-                && let Some(o) = self.visible_object_at(x, y)
+                && let Some(o) = self.level.visible_object_at(x, y)
             {
                 self.map_object(o, false);
             }
@@ -455,14 +457,14 @@ impl Game {
         let position = Coord { x, y };
         let index = crate::dungeon::level::cell_index(x, y);
         if glyph_is_invisible(self.level.memory[index].glyph)
-            && self.monster_at_position(x, y).is_some()
+            && self.level.monster_at_position(x, y).is_some()
         {
             return;
         }
         if self.underwater()
             && !self.topology.is_named(self.hero.level, "water")
-            && !(self.is_pool(x, y) || self.is_lava(x, y))
-            && !self.is_ice(x, y)
+            && !(self.is_pool(x, y) || self.level.is_lava(x, y))
+            && !self.level.is_ice(x, y)
         {
             return;
         }
@@ -535,7 +537,7 @@ impl Game {
                 }
             }
         } else {
-            if let Some(e) = self.engraving_at(x, y) {
+            if let Some(e) = self.level.engraving_at(x, y) {
                 use crate::action::engrave::{BURN, ENGRAVE, HEADSTONE};
                 let kind = self.level.engravings[e].kind;
                 if kind == ENGRAVE || kind == HEADSTONE || kind == BURN {
@@ -586,7 +588,7 @@ impl Game {
             }
         }
         if !self.hero.hero_at(x, y)
-            && let Some(m) = self.monster_at_position(x, y)
+            && let Some(m) = self.level.monster_at_position(x, y)
             && self.senses_monster(m)
         {
             let sight = if self.telepathy_senses_monster(m) || self.match_warn_of_monster(m) {
@@ -614,7 +616,7 @@ impl Game {
         x: i16,
         y: i16,
     ) -> Option<ObjectId> {
-        let mut o = self.visible_object_at(x, y);
+        let mut o = self.level.visible_object_at(x, y);
         while let Some(id) = o {
             let object = self.objects.get(id);
             if object.kind == object_type {
@@ -648,7 +650,7 @@ impl Game {
         }
         if self.underwater()
             && !self.topology.is_named(self.hero.level, "water")
-            && (!(self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
+            && (!(self.is_pool(x, y) || self.level.is_lava(x, y) || self.level.is_ice(x, y))
                 || self.hero.distance_to_hero(x, y) > 2)
         {
             return;
@@ -656,19 +658,19 @@ impl Game {
         let position = Coord { x, y };
         let index = crate::dungeon::level::cell_index(x, y);
         if self.display.vision.can_see_location(x, y) {
-            let region = self.visible_region_at(x, y);
+            let region = self.level.visible_region_at(x, y);
             let lit = self.level.cell(position).expect("on the map").lit;
             self.level.set_was_lit(position, lit);
-            let monster = self.monster_at_position(x, y);
+            let monster = self.level.monster_at_position(x, y);
             let worm_tail = monster.is_some_and(|m| self.is_worm_tail(m, x, y));
-            if let Some(e) = self.engraving_at(x, y) {
+            if let Some(e) = self.level.engraving_at(x, y) {
                 self.level.engravings[e].revealed = true;
             }
             if let Some(r) = region {
                 let terrain = self.level.cell(position).expect("on the map").terrain;
                 let visible = self.level.regions[r].visible;
                 if (terrain >= Terrain::Door
-                    || (visible && (self.is_pool(x, y) || self.is_lava(x, y))))
+                    || (visible && (self.is_pool(x, y) || self.level.is_lava(x, y))))
                     && !self.monster_overrides_region(monster, x, y)
                 {
                     let glyph = self.level.regions[r].glyph;
@@ -692,7 +694,7 @@ impl Game {
                     && (see_it || (!worm_tail && self.hero.detect_monsters()))
                 {
                     if self.monsters.get(m).trapped
-                        && let Some(t) = self.trap_at(position)
+                        && let Some(t) = self.level.trap_at(position)
                     {
                         let trap_type = self.level.traps[t].kind;
                         if trap_type == BEAR_TRAP as u8
@@ -723,7 +725,7 @@ impl Game {
             if self.hero.can_spot_self() {
                 self.display_self();
             }
-        } else if let Some(m) = self.monster_at_position(x, y)
+        } else if let Some(m) = self.level.monster_at_position(x, y)
             && {
                 let see_it = self.telepathy_senses_monster(m)
                     || self.match_warn_of_monster(m)
@@ -736,7 +738,7 @@ impl Game {
                 || (self.see_with_infrared(m) && self.monster_visible(m));
             let tail = self.is_worm_tail(m, x, y);
             self.display_monster(x, y, m, if see_it { 0 } else { DETECTED }, tail);
-        } else if let Some(m) = self.monster_at_position(x, y)
+        } else if let Some(m) = self.level.monster_at_position(x, y)
             && self.monster_warning(m)
             && !self.is_worm_tail(m, x, y)
         {

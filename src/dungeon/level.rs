@@ -1636,22 +1636,6 @@ const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
 
 impl crate::game::Game {
-    /// C: mklev.c:count_level_features()
-    pub(crate) fn count_level_features(&mut self) {
-        let (mut fountains, mut sinks) = (0u8, 0u8);
-        for y in 0..ROWNO as i16 {
-            for x in 1..COLNO as i16 {
-                match self.level.cell(Coord { x, y }).expect("in bounds").terrain {
-                    Terrain::Fountain => fountains = fountains.wrapping_add(1),
-                    Terrain::Sink => sinks = sinks.wrapping_add(1),
-                    _ => {}
-                }
-            }
-        }
-        self.level.fountain_count = fountains;
-        self.level.sink_count = sinks;
-    }
-
     /// Sets the terrain at `(x, y)` unless it is stairs or a ladder. `terrain`
     /// is a C location type; values outside `STONE..MAX_TYPE` are refused.
     /// C: mkmaze.c:set_levltyp()
@@ -1671,7 +1655,7 @@ impl crate::game::Game {
         if matches!(old, Terrain::Ladder | Terrain::Stairs) {
             return false;
         }
-        let was_ice = self.is_ice(x, y);
+        let was_ice = self.level.is_ice(x, y);
         let cell = self.level.cell_mut(Coord { x, y }).expect("checked above");
         cell.terrain = new;
         if matches!(new, Terrain::LavaPool | Terrain::LavaWall) {
@@ -1686,7 +1670,7 @@ impl crate::game::Game {
         if (old == Terrain::Fountain) != (new == Terrain::Fountain)
             || (old == Terrain::Sink) != (new == Terrain::Sink)
         {
-            self.count_level_features();
+            self.level.count_level_features();
         }
         true
     }
@@ -1744,7 +1728,7 @@ impl crate::game::Game {
             }
             Terrain::Cloud => {
                 // Clouds cannot have engravings.
-                self.delete_engraving_at(x, y);
+                self.level.delete_engraving_at(x, y);
             }
             _ => {}
         }
@@ -1754,7 +1738,7 @@ impl crate::game::Game {
     /// C: dungeon.c:ceiling()
     pub(crate) fn ceiling(&self, at: Coord) -> &'static str {
         let Coord { x, y } = at;
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let hero_level = self.hero.level;
         if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {
             "vault's ceiling"
@@ -1783,58 +1767,20 @@ impl crate::game::Game {
         }
     }
 
-    /// The door flags (or wall information) of (`x`, `y`).
-    pub(crate) fn door_flags_at(&self, x: i16, y: i16) -> u8 {
-        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
-    }
-
-    /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
-    /// C: dbridge.c:is_ice()
-    pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self
-            .level
-            .cell(nethack_data::support::coord::Coord { x, y })
-        else {
-            return false;
-        };
-        cell.terrain == crate::dungeon::level::Terrain::Ice
-            || (cell.terrain == crate::dungeon::level::Terrain::DrawbridgeUp
-                && cell.door_flags & DB_UNDER == DB_ICE)
-    }
-
-    /// C: dbridge.c:is_lava()
-    pub fn is_lava(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return false;
-        }
-        let terrain = self.terrain_at(x, y);
-        matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
-            || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
-    }
-
     /// C: dbridge.c:is_pool()
     pub fn is_pool(&self, x: i16, y: i16) -> bool {
         if !is_on_map(x, y) {
             return false;
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         matches!(terrain, Terrain::Pool | Terrain::Moat | Terrain::Water) || self.is_moat(x, y)
-    }
-
-    /// The monster at (`x`, `y`).
-    /// C macro: rm.h:m_at()
-    pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
-        if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
-            return None;
-        }
-        self.level.monster_at[x as usize * ROWNO + y as usize]
     }
 
     /// What the hero would call the ground at (`x`, `y`).
     /// C: dungeon.c:surface()
     pub(crate) fn surface(&mut self, x: i16, y: i16) -> &'static str {
         use crate::dungeon::level::Terrain;
-        let terrain = self.surface_at(x, y);
+        let terrain = self.level.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
             && self.hero.swallowed
             && self.hero.hero_at(x, y)
@@ -1859,11 +1805,11 @@ impl crate::game::Game {
             } else {
                 self.hallucination_liquid("water")
             }
-        } else if self.is_ice(x, y) {
+        } else if self.level.is_ice(x, y) {
             "ice"
-        } else if self.is_lava(x, y) {
+        } else if self.level.is_lava(x, y) {
             self.hallucination_liquid("lava")
-        } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+        } else if self.level.terrain_at(x, y) == Terrain::DrawbridgeDown {
             "bridge"
         } else if terrain == Terrain::Altar {
             "altar"
@@ -1891,10 +1837,79 @@ impl crate::game::Game {
         }
     }
 
+    /// C: dbridge.c:is_moat()
+    pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return false;
+        }
+        let terrain = self.level.terrain_at(x, y);
+        !self.topology.is_named(self.hero.level, "juiblex")
+            && (terrain == Terrain::Moat
+                || (terrain == Terrain::DrawbridgeUp
+                    && self.level.door_flags_at(x, y) & DB_UNDER == DB_MOAT))
+    }
+
+    /// C: dbridge.c:is_pool_or_lava()
+    pub(crate) fn is_pool_or_lava(&self, x: i16, y: i16) -> bool {
+        self.is_pool(x, y) || self.level.is_lava(x, y)
+    }
+}
+
+impl Level {
+    /// C: mklev.c:count_level_features()
+    pub(crate) fn count_level_features(&mut self) {
+        let (mut fountains, mut sinks) = (0u8, 0u8);
+        for y in 0..ROWNO as i16 {
+            for x in 1..COLNO as i16 {
+                match self.cell(Coord { x, y }).expect("in bounds").terrain {
+                    Terrain::Fountain => fountains = fountains.wrapping_add(1),
+                    Terrain::Sink => sinks = sinks.wrapping_add(1),
+                    _ => {}
+                }
+            }
+        }
+        self.fountain_count = fountains;
+        self.sink_count = sinks;
+    }
+
+    /// The door flags (or wall information) of (`x`, `y`).
+    pub(crate) fn door_flags_at(&self, x: i16, y: i16) -> u8 {
+        self.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
+    }
+
+    /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
+    /// C: dbridge.c:is_ice()
+    pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
+        let Ok(cell) = self.cell(nethack_data::support::coord::Coord { x, y }) else {
+            return false;
+        };
+        cell.terrain == crate::dungeon::level::Terrain::Ice
+            || (cell.terrain == crate::dungeon::level::Terrain::DrawbridgeUp
+                && cell.door_flags & DB_UNDER == DB_ICE)
+    }
+
+    /// C: dbridge.c:is_lava()
+    pub fn is_lava(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return false;
+        }
+        let terrain = self.terrain_at(x, y);
+        matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
+            || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
+    }
+
+    /// The monster at (`x`, `y`).
+    /// C macro: rm.h:m_at()
+    pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
+        if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
+            return None;
+        }
+        self.monster_at[x as usize * ROWNO + y as usize]
+    }
+
     /// The terrain at (`x`, `y`).
     pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
-        self.level
-            .cell(nethack_data::support::coord::Coord { x, y })
+        self.cell(nethack_data::support::coord::Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
@@ -1908,23 +1923,6 @@ impl crate::game::Game {
     pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
         self.terrain_at(x, y) == Terrain::Door
             && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
-    }
-
-    /// C: dbridge.c:is_moat()
-    pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return false;
-        }
-        let terrain = self.terrain_at(x, y);
-        !self.topology.is_named(self.hero.level, "juiblex")
-            && (terrain == Terrain::Moat
-                || (terrain == Terrain::DrawbridgeUp
-                    && self.door_flags_at(x, y) & DB_UNDER == DB_MOAT))
-    }
-
-    /// C: dbridge.c:is_pool_or_lava()
-    pub(crate) fn is_pool_or_lava(&self, x: i16, y: i16) -> bool {
-        self.is_pool(x, y) || self.is_lava(x, y)
     }
 
     /// C: dbridge.c:is_waterwall()
@@ -1947,16 +1945,11 @@ impl crate::game::Game {
             Some(kind) => k == kind,
             None => k >= RoomKind::Shop,
         };
-        let rooms = self.level.rooms.len();
+        let rooms = self.rooms.len();
         (0..rooms)
-            .find(|&i| {
-                self.level
-                    .room_by_c_index(i)
-                    .is_some_and(|r| matches(r.kind))
-            })
+            .find(|&i| self.room_by_c_index(i).is_some_and(|r| matches(r.kind)))
             .or_else(|| {
-                self.level
-                    .subrooms
+                self.subrooms
                     .iter()
                     .position(|r| matches(r.kind))
                     .map(|i| crate::dungeon::level::SUBROOM_BASE + i)
@@ -1968,8 +1961,7 @@ impl crate::game::Game {
     /// C: stairs.c:On_stairs()
     /// C: stairs.c:On_ladder()
     pub(crate) fn stairway_at(&self, x: i16, y: i16) -> Option<usize> {
-        self.level
-            .stairs
+        self.stairs
             .iter()
             .position(|s| s.position == nethack_data::support::coord::Coord { x, y })
     }

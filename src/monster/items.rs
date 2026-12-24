@@ -18,8 +18,8 @@
 //! C: muse.c
 //! C: steal.c
 
-use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
+use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -444,7 +444,7 @@ impl Game {
             (m.position.y - 3..=m.position.y + 3).any(|y| {
                 is_on_map(x, y)
                     && (x, y) != (m.position.x, m.position.y)
-                    && self.monster_at_position(x, y).is_some_and(|other| {
+                    && self.level.monster_at_position(x, y).is_some_and(|other| {
                         let t = self.monster_type_of(other);
                         t.is_mercenary()
                             && t.index != i32::from(PM_GUARD.0)
@@ -470,7 +470,7 @@ impl Game {
         }
         let mut has_mobile = false;
         for position in positions {
-            let blocker = self.monster_at_position(position.at.x, position.at.y);
+            let blocker = self.level.monster_at_position(position.at.x, position.at.y);
             match blocker {
                 // An empty spot or the worm's own tail means monsters are not
                 // the only obstacle.
@@ -630,11 +630,11 @@ impl Game {
         }
 
         // Kludge to cut down on trap destruction (particularly portals).
-        let trap = self.trap_at(m.position).is_some_and(|t| {
+        let trap = self.level.trap_at(m.position).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             !(is_pit(kind) || kind == WEB || kind == BEAR_TRAP)
         });
-        let terrain = self.terrain_at(m.position.x, m.position.y);
+        let terrain = self.level.terrain_at(m.position.x, m.position.y);
         let may_dig_hole = !stuck
             && !trap
             && !m.is_shopkeeper
@@ -644,10 +644,10 @@ impl Game {
             // Monsters digging in Sokoban can ruin things.
             && !self.sokoban_rules()
             // Digging wouldn't be effective; assume they know that.
-            && self.door_flags_at(m.position.x, m.position.y) & crate::dungeon::level::W_NONDIGGABLE == 0
+            && self.level.door_flags_at(m.position.x, m.position.y) & crate::dungeon::level::W_NONDIGGABLE == 0
             && !(self.topology.is_bottom_level(self.hero.level)
                 || self.topology.in_endgame(self.hero.level))
-            && !(terrain == Terrain::Ice || self.is_pool(m.position.x, m.position.y) || self.is_lava(m.position.x, m.position.y))
+            && !(terrain == Terrain::Ice || self.is_pool(m.position.x, m.position.y) || self.level.is_lava(m.position.x, m.position.y))
             && !((m.species == PM_VLAD_THE_IMPALER
                 || m.shapeshifter_species == PM_VLAD_THE_IMPALER)
                 && self.topology.in_v_tower(self.hero.level));
@@ -759,9 +759,9 @@ impl Game {
             return None; // Fleeing by stairs or traps is not possible.
         }
         let floats = t.is_floater();
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
-            let stairs = self.level.stairs[self.stairway_at(x, y)?].clone();
+            let stairs = self.level.stairs[self.level.stairway_at(x, y)?].clone();
             let same_dungeon = stairs.destination.dungeon == self.hero.level.dungeon;
             if !stairs.up && floats {
                 return None;
@@ -793,12 +793,12 @@ impl Game {
             // can't move diagonally or some other monster is there.
             if self.hero.hero_at(xx, yy)
                 || (xx != x && yy != y && !diagonals)
-                || ((xx, yy) != (x, y) && self.monster_at_position(xx, yy).is_some())
+                || ((xx, yy) != (x, y) && self.level.monster_at_position(xx, yy).is_some())
             {
                 continue;
             }
             // Skip if there's no trap or can't/won't move onto trap.
-            let Some(trap) = self.trap_at(Coord { x: xx, y: yy }) else {
+            let Some(trap) = self.level.trap_at(Coord { x: xx, y: yy }) else {
                 continue;
             };
             if (!ignore_boulders && self.object_kind_at(BOULDER, xx, yy))
@@ -1143,7 +1143,7 @@ impl Game {
         seen_place: bool,
         hole: bool,
     ) {
-        let trap = self.trap_at(spot).expect("the trap it found");
+        let trap = self.level.trap_at(spot).expect("the trap it found");
         let t = self.monster_type_of(monster);
         if seen_place {
             let verb = crate::object::names::grammar::verb_tense(None, t.locomotion("jump"));
@@ -1167,7 +1167,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
-        self.take_monster_off_map(x, y);
+        self.level.take_monster_off_map(x, y);
         self.update_location(x, y);
         self.place_monster(monster, spot.x, spot.y);
         if worm {
@@ -1185,6 +1185,7 @@ impl Game {
     fn monster_leaves_by(&mut self, monster: MonsterId, way: Defense, seen: bool) -> bool {
         let m = self.monsters.get(monster).clone();
         let Some(stairs) = self
+            .level
             .stairway_at(m.position.x, m.position.y)
             .map(|s| self.level.stairs[s].clone())
         else {
@@ -1256,11 +1257,11 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let seen_place = self.display.vision.can_see_location(x, y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if terrain.is_furniture()
             || matches!(terrain, Terrain::DrawbridgeUp | Terrain::DrawbridgeDown)
-            || self.is_drawbridge_wall(x, y)
-            || self.stairway_at(x, y).is_some()
+            || self.level.is_drawbridge_wall(x, y)
+            || self.level.stairway_at(x, y).is_some()
         {
             // Can_dig_down check below.
             self.print_message_the("digging ray is ineffective.");
@@ -1271,7 +1272,7 @@ impl Game {
         if !self.can_dig_down(self.hero.level) && !can_dig {
             // Can't dig further if there's already a pit (or other trap)
             // here, or if pit creation fails for some reason.
-            let pit = if self.trap_at(Coord { x, y }).is_some() {
+            let pit = if self.level.trap_at(Coord { x, y }).is_some() {
                 None
             } else {
                 self.make_trap(Coord { x, y }, PIT)
@@ -1405,7 +1406,7 @@ impl Game {
         );
         // To the left and right, a quarter turn from the direction.
         [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
-            !is_on_map(x + step_x, y + step_y) || !self.accessible(x + step_x, y + step_y)
+            !is_on_map(x + step_x, y + step_y) || !self.level.accessible(x + step_x, y + step_y)
         })
     }
 
@@ -1419,7 +1420,7 @@ impl Game {
         (m.position.x - 1..=m.position.x + 1).any(|x| {
             (m.position.y - 1..=m.position.y + 1).any(|y| {
                 is_on_map(x, y)
-                    && self.monster_at_position(x, y).is_some_and(|other| {
+                    && self.level.monster_at_position(x, y).is_some_and(|other| {
                         let o = self.monsters.get(other);
                         other != monster && o.tameness == 0 && !o.peaceful
                     })
@@ -1564,7 +1565,7 @@ impl Game {
                         || (self.hero_behind_chokepoint(monster)
                             && self.has_hostile_neighbor(monster))
                         || self.likes_objects_at(monster, hero)
-                        || self.stairway_at(hero.x, hero.y).is_some())
+                        || self.level.stairway_at(hero.x, hero.y).is_some())
             );
             consider!(POT_PARALYSIS, Offense::Potion, self.context.multi_turn >= 0);
             consider!(POT_BLINDNESS, Offense::Potion, !t.has_attack_type(AT_GAZE));
@@ -1629,7 +1630,7 @@ impl Game {
         loop {
             x += step_x;
             y += step_y;
-            if self.blocks_missiles(x, y) {
+            if self.level.blocks_missiles(x, y) {
                 return false;
             }
             if self.object_kind_at(CORPSE, x, y) {
@@ -1639,19 +1640,6 @@ impl Game {
                 return false;
             }
         }
-    }
-
-    /// Whether (`x`, `y`) stops what is thrown or shot.
-    /// C: mthrowu.c:blocking_terrain()
-    pub(crate) fn blocks_missiles(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return true;
-        }
-        let terrain = self.terrain_at(x, y);
-        terrain.is_obstructed()
-            || self.closed_door(x, y)
-            || self.is_water_wall(x, y)
-            || terrain == Terrain::LavaWall
     }
 
     /// Whether monster `monster` is lined up with where it thinks the hero is.
@@ -1883,8 +1871,8 @@ impl Game {
                 if is_on_map(xx, yy)
                     && !self.hero.hero_at(xx, yy)
                     && (diagonals || xx == x || yy == y)
-                    && ((xx, yy) == (x, y) || self.monster_at_position(xx, yy).is_none())
-                    && let Some(trap) = self.trap_at(spot)
+                    && ((xx, yy) == (x, y) || self.level.monster_at_position(xx, yy).is_none())
+                    && let Some(trap) = self.level.trap_at(spot)
                     && (ignore_boulders || !self.object_kind_at(BOULDER, xx, yy))
                     && !self.is_scary_square(xx, yy, monster)
                     && i32::from(self.level.traps[trap].kind) == POLY_TRAP
@@ -1912,7 +1900,7 @@ impl Game {
     fn monster_enters_polymorph_trap(&mut self, monster: MonsterId, at: Coord) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let trap = self.trap_at(at).expect("the trap it found");
+        let trap = self.level.trap_at(at).expect("the trap it found");
         let trap_visible = self.display.vision.can_see_location(at.x, at.y);
         let seen = self.can_see_monster(monster);
         if self.display.vision.can_see_location(x, y) || trap_visible {
@@ -1937,7 +1925,7 @@ impl Game {
                 &format!("{name} deliberately {jumps} onto a {what}!"),
             );
         }
-        self.take_monster_off_map(x, y);
+        self.level.take_monster_off_map(x, y);
         self.update_location(x, y);
         self.place_monster(monster, at.x, at.y);
         self.maybe_unhide_at(at.x, at.y);
@@ -2952,6 +2940,21 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl Level {
+    /// Whether (`x`, `y`) stops what is thrown or shot.
+    /// C: mthrowu.c:blocking_terrain()
+    pub(crate) fn blocks_missiles(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return true;
+        }
+        let terrain = self.terrain_at(x, y);
+        terrain.is_obstructed()
+            || self.closed_door(x, y)
+            || self.is_water_wall(x, y)
+            || terrain == Terrain::LavaWall
     }
 }
 

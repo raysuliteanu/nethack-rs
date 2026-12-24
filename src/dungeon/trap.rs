@@ -15,7 +15,7 @@
 //! C: trap.c
 
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::{D_BROKEN, Terrain};
+use crate::dungeon::level::{D_BROKEN, Level, Terrain};
 use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
@@ -235,15 +235,6 @@ pub(crate) fn is_hole(trap_type: i32) -> bool {
 }
 
 impl Game {
-    /// The trap at `position`, as an index into `Level::traps`.
-    /// C: trap.c:t_at()
-    pub fn trap_at(&self, position: Coord) -> Option<usize> {
-        self.level
-            .traps
-            .iter()
-            .position(|trap| trap.position == position)
-    }
-
     /// Whether trap `trap` does nothing to monster `monster`.
     /// C: trap.c:m_harmless_trap()
     pub(crate) fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
@@ -271,15 +262,6 @@ impl Game {
         }
     }
 
-    /// C macro: trap.h:fixed_tele_trap()
-    pub(crate) fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
-        use nethack_data::tables::ids::TELEP_TRAP;
-        let t = &self.level.traps[trap];
-        i32::from(t.kind) == TELEP_TRAP
-            // C `teledest` shares `launch`.
-            && crate::dungeon::level::is_on_map(t.launch.x, t.launch.y)
-    }
-
     /// Makes a trap of type `count` (or a random type for 0) at `boulder_spot`, or at a
     /// random spot in `current_room` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
@@ -298,7 +280,7 @@ impl Game {
         // No traps in pools.
         if let Some(boulder_spot) = boulder_spot
             && (self.is_pool(boulder_spot.x, boulder_spot.y)
-                || self.is_lava(boulder_spot.x, boulder_spot.y))
+                || self.level.is_lava(boulder_spot.x, boulder_spot.y))
         {
             return;
         }
@@ -384,7 +366,7 @@ impl Game {
             && !is_pit(kind)
             && (kind < HOLE || kind == MAGIC_TRAP)
         {
-            let index = self.trap_at(m).expect("trap made above");
+            let index = self.level.trap_at(m).expect("trap made above");
             if kind == LANDMINE {
                 // A victim killed by a land mine leaves an unconcealed pit.
                 self.level.traps[index].kind = PIT as u8;
@@ -404,7 +386,7 @@ impl Game {
             return None;
         }
         let level = *self.level.cell(position).expect("trap on the map");
-        let existing = self.trap_at(position);
+        let existing = self.level.trap_at(position);
         if let Some(index) = existing {
             let trap_type = i32::from(self.level.traps[index].kind);
             if trap_type == MAGIC_PORTAL || trap_type == VIBRATING_SQUARE {
@@ -414,7 +396,7 @@ impl Game {
                 TT_BEARTRAP => terrain != BEAR_TRAP,
                 TT_WEB => terrain != WEB,
                 TT_PIT => !is_pit(terrain),
-                TT_LAVA => !self.is_lava(x, y),
+                TT_LAVA => !self.level.is_lava(x, y),
                 _ => false,
             };
             if self.hero.trap_turns != 0 && self.hero.hero_at(x, y) && held {
@@ -422,7 +404,7 @@ impl Game {
             }
         } else if matches!(level.terrain, Terrain::Stairs | Terrain::Ladder)
             || self.is_pool(x, y)
-            || self.is_lava(x, y)
+            || self.level.is_lava(x, y)
             || ((Terrain::Stairs..=Terrain::Altar).contains(&level.terrain)
                 && terrain != PIT
                 && terrain != HOLE)
@@ -481,7 +463,8 @@ impl Game {
                     // span spot; terrain becomes room floor even if it was
                     // moat, lava, or ice.
                     use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
-                    self.set_door_flags(x, y, |flags| flags & !DB_UNDER | DB_FLOOR);
+                    self.level
+                        .set_door_flags(x, y, |flags| flags & !DB_UNDER | DB_FLOOR);
                     if level.door_flags & DB_UNDER == DB_ICE {
                         // Frozen corpses resume rotting, no more ice to melt
                         // away.
@@ -504,7 +487,7 @@ impl Game {
                     self.set_terrain_if_allowed(x, y, terrain as i8);
                 }
                 if level.terrain != Terrain::DrawbridgeUp {
-                    self.set_door_flags(x, y, |_| 0);
+                    self.level.set_door_flags(x, y, |_| 0);
                 }
                 self.unearth_objects(x, y);
                 self.recalculate_block_point(x, y);
@@ -590,7 +573,7 @@ impl Game {
         }
         self.extract_object(object);
         let o = self.objects.get(object);
-        let under_ice = self.is_ice(o.position.x, o.position.y);
+        let under_ice = self.level.is_ice(o.position.x, o.position.y);
         if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
             // Merges into the burying material.
             self.free_object_tree(object);
@@ -673,7 +656,7 @@ impl Game {
                 self.stack_object(object);
             }
         }
-        self.delete_engraving_at(x, y);
+        self.level.delete_engraving_at(x, y);
         self.update_location(x, y);
     }
 
@@ -878,8 +861,8 @@ impl Game {
                         | crate::dungeon::level::Terrain::LavaWall
                 )
             });
-            let forward = !target_is_water && self.is_clear_path(position, distance, dx, dy);
-            let backward = self.is_clear_path(position, distance, -dx, -dy);
+            let forward = !target_is_water && self.level.is_clear_path(position, distance, dx, dy);
+            let backward = self.level.is_clear_path(position, distance, -dx, -dy);
             if forward && backward {
                 launch = self.path_end(position, distance, dx, dy);
                 success = true;
@@ -907,33 +890,6 @@ impl Game {
             y: 2 * position.y - launch.y,
         };
         (launch, launch2)
-    }
-
-    /// C: trap.c:isclearpath()
-    fn is_clear_path(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> bool {
-        let mut position = start;
-        for _ in 0..distance {
-            position.x += dx;
-            position.y += dy;
-            let Ok(cell) = self.level.cell(position) else {
-                return false;
-            };
-            if cell.terrain < crate::dungeon::level::Terrain::Pool
-                || (cell.terrain == crate::dungeon::level::Terrain::Door
-                    && cell.door_flags & 0x0c != 0)
-            {
-                return false;
-            }
-            if self
-                .level
-                .traps
-                .iter()
-                .any(|trap| trap.position == position && (11..=17).contains(&trap.kind))
-            {
-                return false;
-            }
-        }
-        true
     }
 
     fn path_end(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> Coord {
@@ -1091,6 +1047,49 @@ impl Game {
     }
 }
 
+impl Level {
+    /// The trap at `position`, as an index into `Level::traps`.
+    /// C: trap.c:t_at()
+    pub fn trap_at(&self, position: Coord) -> Option<usize> {
+        self.traps.iter().position(|trap| trap.position == position)
+    }
+
+    /// C macro: trap.h:fixed_tele_trap()
+    pub(crate) fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
+        use nethack_data::tables::ids::TELEP_TRAP;
+        let t = &self.traps[trap];
+        i32::from(t.kind) == TELEP_TRAP
+            // C `teledest` shares `launch`.
+            && crate::dungeon::level::is_on_map(t.launch.x, t.launch.y)
+    }
+
+    /// C: trap.c:isclearpath()
+    fn is_clear_path(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> bool {
+        let mut position = start;
+        for _ in 0..distance {
+            position.x += dx;
+            position.y += dy;
+            let Ok(cell) = self.cell(position) else {
+                return false;
+            };
+            if cell.terrain < crate::dungeon::level::Terrain::Pool
+                || (cell.terrain == crate::dungeon::level::Terrain::Door
+                    && cell.door_flags & 0x0c != 0)
+            {
+                return false;
+            }
+            if self
+                .traps
+                .iter()
+                .any(|trap| trap.position == position && (11..=17).contains(&trap.kind))
+            {
+                return false;
+            }
+        }
+        true
+    }
+}
+
 /// The cost of a hole or trap door in a shop.
 /// C: SHOP_HOLE_COST
 const SHOP_HOLE_COST: i64 = 200;
@@ -1138,7 +1137,7 @@ impl Game {
     pub(crate) fn delete_trap(&mut self, trap: usize) {
         let kind = i32::from(self.level.traps[trap].kind);
         if is_pit(kind) {
-            self.separate_joined_pits(trap);
+            self.level.separate_joined_pits(trap);
         }
         self.level.traps.remove(trap);
         if matches!(kind, PIT | HOLE) {
@@ -1149,7 +1148,7 @@ impl Game {
     /// A boulder in monster `monster`'s pit, or over a hole, falls in.
     /// C: trap.c:fill_pit()
     pub(crate) fn fill_pit(&mut self, x: i16, y: i16) {
-        let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
+        let pit = self.level.trap_at(Coord { x, y }).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
         });
@@ -1195,21 +1194,21 @@ impl Game {
     pub(crate) fn blow_up_mine(&mut self, trap: usize) {
         let at = self.level.traps[trap].position;
         let Coord { x, y } = at;
-        let old = self.terrain_at(x, y);
+        let old = self.level.terrain_at(x, y);
         self.scatter_objects(x, y, 4);
-        self.delete_engraving_at(x, y);
+        self.level.delete_engraving_at(x, y);
         self.wake_monsters_near(x, y, 400);
         if old == Terrain::Door {
             self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
         }
-        if old == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
+        if old == Terrain::DrawbridgeDown || self.level.is_drawbridge_wall(x, y) {
             // If under the portcullis, the bridge is adjacent.
-            if let Some(span) = self.drawbridge_span(x, y) {
+            if let Some(span) = self.level.drawbridge_span(x, y) {
                 self.destroy_drawbridge(span);
             }
         }
         // The trap could be gone if scattering blew up oil which melted ice.
-        if let Some(trap) = self.trap_at(at) {
+        if let Some(trap) = self.level.trap_at(at) {
             let here = self.hero.level;
             if self.topology.is_named(here, "water") || self.topology.is_named(here, "air") {
                 self.delete_trap(trap); // No pits here.
@@ -1330,7 +1329,7 @@ impl Game {
             at = next;
             self.context.projectile_position = at;
             let seen = self.display.vision.can_see_location(at.x, at.y);
-            if let Some(monster) = self.monster_at_position(at.x, at.y) {
+            if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
                 if self.monster_type_of(monster).throws_rocks() && self.rng.below(3) != 0 {
                     if seen {
                         let name = self.monster_name_upper(monster);
@@ -1370,7 +1369,7 @@ impl Game {
                     break;
                 }
             }
-            if self.closed_door(at.x, at.y) {
+            if self.level.closed_door(at.x, at.y) {
                 if self.display.vision.can_see_location(at.x, at.y) {
                     self.interface.set_message_location(at.x, at.y);
                     self.print_message_the("boulder crashes through a door.");
@@ -1386,7 +1385,7 @@ impl Game {
                 y: at.y + dy,
             };
             if distance > 0 && crate::dungeon::level::is_on_map(ahead.x, ahead.y) {
-                let terrain = self.terrain_at(ahead.x, ahead.y);
+                let terrain = self.level.terrain_at(ahead.x, ahead.y);
                 if terrain == Terrain::IronBars {
                     to = at; // Object stops here.
                     let always = self.rng.below(20) == 0;
@@ -1430,7 +1429,7 @@ impl Game {
             return Rolled::Gone;
         }
         let seen = self.display.vision.can_see_location(x, y);
-        if let Some(trap) = self.trap_at(at) {
+        if let Some(trap) = self.level.trap_at(at) {
             let kind = i32::from(self.level.traps[trap].kind);
             match kind {
                 LANDMINE => {
@@ -1445,7 +1444,7 @@ impl Game {
                         };
                         self.print_message(&format!("KAABLAMM!!!{what}"));
                         self.delete_trap(trap);
-                        self.delete_engraving_at(x, y);
+                        self.level.delete_engraving_at(x, y);
                         self.place_object(boulder, x, y);
                         self.objects.get_mut(boulder).trapped = false;
                         self.fracture_rock(boulder);
@@ -1512,7 +1511,7 @@ impl Game {
         };
         let blocked = !crate::dungeon::level::is_on_map(ahead.x, ahead.y)
             || distance == 0
-            || self.terrain_at(ahead.x, ahead.y).is_obstructed();
+            || self.level.terrain_at(ahead.x, ahead.y).is_obstructed();
         let how = match (self.display.vision.can_see_location(x, y), blocked) {
             (false, _) => "",
             (true, true) => " as one boulder hits another",

@@ -95,7 +95,7 @@ impl Game {
             // Target might have been knocked back so no longer in range, or
             // moved by reverting to a vampire.
             if i > 0
-                && (self.monster_at_position(at.x, at.y) != Some(monster)
+                && (self.level.monster_at_position(at.x, at.y) != Some(monster)
                     || self.monsters.get(monster).is_dead())
             {
                 continue;
@@ -279,7 +279,7 @@ impl Game {
         // Might be a worm that gets cut in half; if so, early return.
         let hero = self.hero.position;
         let target = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
-        if self.monster_at_position(target.0, target.1) != Some(monster) {
+        if self.level.monster_at_position(target.0, target.1) != Some(monster) {
             return Strike::CutWorm;
         }
         // Do not print "You hit" message; that is done already.

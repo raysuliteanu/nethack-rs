@@ -12,7 +12,7 @@
 //!
 //! C: mkmaze.c
 
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
 use crate::level_generation::LevelGeneration;
@@ -664,12 +664,6 @@ const BUBBLE_MASKS: [&[u8]; 7] = [
 ];
 
 impl Game {
-    /// C `gbxmin`, `gbymin`, `gbxmax`, `gbymax`: where bubbles may be.
-    pub(crate) fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
-        let [min_x, min_y, max_x, max_y] = self.level.bubble_area;
-        (min_x + 1, min_y + 1, max_x - 1, max_y - 1)
-    }
-
     /// Fills the Plane of Water or Air: the stone left by the level
     /// script becomes water or air, with bubbles or clouds spread over
     /// it.
@@ -704,7 +698,7 @@ impl Game {
         } else {
             (6 + self.rng.below(4), 3 + self.rng.below(3))
         };
-        let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
+        let (bxmin, bymin, bxmax, bymax) = self.level.bubble_bounds();
         let mut x = bxmin;
         while x <= bxmax {
             let mut y = bymin;
@@ -720,7 +714,7 @@ impl Game {
     /// Adds bubble shape `n` at (`x`, `y`), kept inside the bubbles' area.
     /// C: mkmaze.c:mk_bubble()
     fn make_bubble(&mut self, mut x: i16, mut y: i16, n: usize) {
-        let (_, _, bxmax, bymax) = self.bubble_bounds();
+        let (_, _, bxmax, bymax) = self.level.bubble_bounds();
         if x >= bxmax || y >= bymax {
             return;
         }
@@ -760,7 +754,7 @@ impl Game {
         let water = self.topology.is_named(self.hero.level, "water");
         // While a game is saved or restored, the level may be neither.
         let air = self.topology.is_named(self.hero.level, "air");
-        let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
+        let (bxmin, bymin, bxmax, bymax) = self.level.bubble_bounds();
         let mut collisions = 0;
         // Clouds move slowly.
         if !air || self.rng.below(6) == 0 {
@@ -863,5 +857,13 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl Level {
+    /// C `gbxmin`, `gbymin`, `gbxmax`, `gbymax`: where bubbles may be.
+    pub(crate) fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
+        let [min_x, min_y, max_x, max_y] = self.bubble_area;
+        (min_x + 1, min_y + 1, max_x - 1, max_y - 1)
     }
 }

@@ -240,7 +240,7 @@ impl Game {
             self.print_message("Leash yourself?  Very funny...");
             return ECMD_OK;
         }
-        let Some(monster) = self.monster_at_position(x, y) else {
+        let Some(monster) = self.level.monster_at_position(x, y) else {
             self.print_message("There is no creature there.");
             self.unmap_invisible(x, y);
             return ECMD_TIME;
@@ -541,14 +541,14 @@ impl Game {
                 return None;
             }
             self.context.projectile_position = Coord { x, y };
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 let m = self.monsters.get(monster);
                 self.context.not_on_head = m.position != (Coord { x, y });
                 if !m.invisible || self.monster_type_of(monster).perceives() {
                     return Some(monster);
                 }
             }
-            if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
+            if self.level.terrain_at(x, y).is_obstructed() || self.level.closed_door(x, y) {
                 return None;
             }
         }
@@ -700,6 +700,7 @@ impl Game {
             }
             // A mimic posing as an object seems not to be there.
             let monster = self
+                .level
                 .monster_at_position(x, y)
                 .filter(|&m| self.monsters.get(m).appearance_kind() != APPEARANCE_OBJECT);
             if let Some(monster) = monster {
@@ -712,7 +713,7 @@ impl Game {
                 // The flash passes through an invisible monster.
                 self.flash_hits_monster(monster, camera);
             }
-            if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
+            if self.level.terrain_at(x, y).is_obstructed() || self.level.closed_door(x, y) {
                 break;
             }
             let shown = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;

@@ -318,7 +318,9 @@ impl Game {
                 "Something".to_owned()
             };
             let m = self.monsters.get(monster);
-            let what = if self.is_water_wall(m.believed_hero_position.x, m.believed_hero_position.y)
+            let what = if self
+                .level
+                .is_water_wall(m.believed_hero_position.x, m.believed_hero_position.y)
             {
                 "empty water"
             } else {
@@ -447,7 +449,7 @@ impl Game {
     fn monster_spell_hits_spot(&mut self, damage_type: DamageType) {
         let Coord { x, y } = self.hero.position;
         if (damage_type == AD_MAGM || damage_type == AD_ACID)
-            && let Some(index) = self.engraving_at(x, y)
+            && let Some(index) = self.level.engraving_at(x, y)
         {
             // Thoroughly clobber an engraving (unless its type makes it be
             // scuff-protected).

@@ -1077,7 +1077,7 @@ impl Game {
     fn thrown_object_lands(&mut self, object: ObjectId, class: i8, monster: Option<MonsterId>) {
         let Coord { x, y } = self.context.projectile_position;
         let soft = |g: &Self| {
-            matches!(g.terrain_at(x, y), Terrain::Air | Terrain::Cloud) || g.is_pool(x, y)
+            matches!(g.level.terrain_at(x, y), Terrain::Air | Terrain::Cloud) || g.is_pool(x, y)
         };
         if (!soft(self) && self.break_test(object)) || class == VENOM_CLASS {
             let glyph = self.object_to_glyph(object);
@@ -1095,7 +1095,7 @@ impl Game {
         // Some sound effects when item lands in water or lava.
         if !self.hero.deaf()
             && !self.underwater()
-            && (self.is_pool(x, y) || (self.is_lava(x, y) && !self.is_flammable(object)))
+            && (self.is_pool(x, y) || (self.level.is_lava(x, y) && !self.is_flammable(object)))
         {
             let heavy = self.weight(object) > crate::action::drop::SPLASH_WEIGHT;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
@@ -1172,7 +1172,7 @@ impl Game {
         self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let gone = self.missile_meets_monster(monster, object);
         // Perhaps the hero, throwing from outside, has hit a shopkeeper.
-        if let Some(monster) = self.monster_at_position(at.x, at.y)
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y)
             && self.monsters.get(monster).is_shopkeeper
         {
             let m = self.monsters.get(monster);
@@ -1183,7 +1183,7 @@ impl Game {
                 m.position.y,
                 Some(crate::dungeon::level::RoomKind::Shop),
             );
-            if !self.inside_shop(hero) || !rooms.contains(&shop) {
+            if !self.level.inside_shop(hero) || !rooms.contains(&shop) {
                 self.shopkeeper_pursues(monster);
             }
         }
@@ -1242,8 +1242,8 @@ impl Game {
             // See if the gold has a place to move into.
             let (x, y) = (hero.x + dx as i16, hero.y + dy as i16);
             if !crate::dungeon::level::is_on_map(x, y)
-                || self.terrain_at(x, y).is_obstructed()
-                || self.closed_door(x, y)
+                || self.level.terrain_at(x, y).is_obstructed()
+                || self.level.closed_door(x, y)
             {
                 self.context.projectile_position = hero;
             } else {
@@ -1362,13 +1362,13 @@ impl Game {
             }
             self.context.projectile_position = at;
             if self.is_pick(object)
-                && self.inside_shop(Coord { x, y })
+                && self.level.inside_shop(Coord { x, y })
                 && let Some(shopkeeper) = self.shopkeeper_catches(object, Coord { x, y })
             {
                 self.temporary_glyph_at(DISP_END, 0);
                 return (Some(shopkeeper), false);
             }
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             // Water aka "wall of water" stops items.
             if matches!(terrain, Terrain::Water | Terrain::LavaWall) {
                 break;
@@ -1387,11 +1387,12 @@ impl Game {
                 }
                 self.context.projectile_position = at;
             }
-            let mut monster = self.monster_at_position(x, y);
+            let mut monster = self.level.monster_at_position(x, y);
             // If there is a web here, it might catch the object, but not if
             // there is also a monster here (which might be a spider).
             if monster.is_none()
                 && let Some(web) = self
+                    .level
                     .trap_at(at)
                     .filter(|&t| i32::from(self.level.traps[t].kind) == WEB)
                 && self.rng.below(3) == 0
@@ -1486,7 +1487,7 @@ impl Game {
                     return (None, false);
                 }
             }
-            if terrain.is_obstructed() || self.closed_door(x, y) {
+            if terrain.is_obstructed() || self.level.closed_door(x, y) {
                 at = previous;
                 break;
             }
@@ -1502,7 +1503,7 @@ impl Game {
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
             // Kicked objects fall in pools.
-            if kicked && (self.is_pool(x, y) || self.is_lava(x, y)) {
+            if kicked && (self.is_pool(x, y) || self.level.is_lava(x, y)) {
                 break;
             }
             if terrain == Terrain::Sink {
@@ -1563,7 +1564,7 @@ impl Game {
         }
         // Hero falls into the trap, so ball stops.
         self.sokoban_rules()
-            && self.trap_at(at).is_some_and(|t| {
+            && self.level.trap_at(at).is_some_and(|t| {
                 let kind = i32::from(self.level.traps[t].kind);
                 crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
             })
@@ -1652,7 +1653,7 @@ impl Game {
                 self.context.projectile_position = previous;
                 break;
             }
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 self.monster_responds(monster);
                 let spent = hits < 0;
                 hits -= 1;
@@ -1665,7 +1666,7 @@ impl Game {
                     break;
                 }
             }
-            if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
+            if self.level.terrain_at(x, y).is_obstructed() || self.level.closed_door(x, y) {
                 self.context.projectile_position = previous;
                 break;
             }
@@ -1688,7 +1689,7 @@ impl Game {
             }
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
-            if self.terrain_at(x, y) == Terrain::Sink {
+            if self.level.terrain_at(x, y) == Terrain::Sink {
                 if !self.hero.deaf() {
                     self.print_message("Klonk!");
                 }

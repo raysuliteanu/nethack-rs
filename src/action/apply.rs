@@ -550,7 +550,7 @@ impl Game {
                 continue;
             }
             let at_hero = self.hero.hero_at(x, y);
-            if !at_hero && let Some(monster) = self.monster_at_position(x, y) {
+            if !at_hero && let Some(monster) = self.level.monster_at_position(x, y) {
                 self.zap_hits_monster(monster, wand);
             }
             if affects_objects

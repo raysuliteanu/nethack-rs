@@ -19,7 +19,7 @@
 //! C: mkobj.c
 //! C: read.c
 
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
@@ -73,18 +73,6 @@ impl Game {
             outer = self.objects.get(outer).container.expect("contained");
         }
         (outer, nesting)
-    }
-
-    /// Whether a zombie buried at (`x`, `y`) can dig itself out.
-    /// C: zap.c:zombie_can_dig()
-    fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
-        if !crate::dungeon::level::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
-            return false;
-        }
-        matches!(
-            self.terrain_at(x, y),
-            Terrain::Room | Terrain::Corridor | Terrain::Grave
-        )
     }
 
     /// The hero stops eating `corpse`, which is about to revive.
@@ -272,11 +260,11 @@ impl Game {
             }
         }
         // If buried zombie cannot dig itself out, do not revive.
-        if zombie && location == OBJ_BURIED && !self.zombie_can_dig(x, y) {
+        if zombie && location == OBJ_BURIED && !self.level.zombie_can_dig(x, y) {
             return None;
         }
         // Prepare for the monster.
-        if self.monster_at_position(x, y).is_some()
+        if self.level.monster_at_position(x, y).is_some()
             && let Some(near) = self.nearby_position(Coord { x, y }, species)
         {
             (x, y) = (near.x, near.y);
@@ -284,7 +272,7 @@ impl Game {
         let never = self.objects.get(corpse).corrosion != 0; // Marked so.
         if never
             || (t.symbol == S_EEL
-                && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.terrain_at(x, y)))
+                && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.level.terrain_at(x, y)))
         {
             if self.display.vision.can_see_location(x, y) {
                 let name = capitalized(self.corpse_name(corpse, None, CXN_PFX_THE));
@@ -415,7 +403,7 @@ impl Game {
             !o.no_charge
         };
         let shopkeeper = if self.is_costly_spot(x, y) && for_sale {
-            let room = self.shop_room_at(x, y);
+            let room = self.level.shop_room_at(x, y);
             self.shopkeeper_of(room)
         } else {
             None
@@ -638,7 +626,7 @@ impl Game {
             OBJ_BURIED if zombie => {
                 self.make_trap(Coord { x, y }, PIT);
                 if self.display.vision.can_see_location(x, y) {
-                    if let Some(trap) = self.trap_at(Coord { x, y }) {
+                    if let Some(trap) = self.level.trap_at(Coord { x, y }) {
                         self.level.traps[trap].seen = true;
                     }
                     let who = if self.can_spot_monster(monster) {
@@ -697,7 +685,7 @@ impl Game {
         if t.is_displacer()
             && o.location == OBJ_FLOOR
             && let (x, y) = (o.position.x, o.position.y)
-            && let Some(other) = self.monster_at_position(x, y)
+            && let Some(other) = self.level.monster_at_position(x, y)
             && self.level.stasis_until < self.clock.moves
         {
             let noticed = self.can_see_monster(other); // Before rloc().
@@ -858,7 +846,7 @@ impl Game {
         } else {
             self.extract_object(egg);
             self.delete_object(egg, None);
-            if let Some(hider) = self.monster_at_position(x, y)
+            if let Some(hider) = self.level.monster_at_position(x, y)
                 && !self.hide_under(hider)
                 && self.display.vision.can_see_location(x, y)
             {
@@ -1090,5 +1078,19 @@ impl Game {
     /// C: timeout.c:kill_egg()
     pub(crate) fn kill_egg(&mut self, egg: ObjectId) {
         self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
+    }
+}
+
+impl Level {
+    /// Whether a zombie buried at (`x`, `y`) can dig itself out.
+    /// C: zap.c:zombie_can_dig()
+    fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
+        if !crate::dungeon::level::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
+            return false;
+        }
+        matches!(
+            self.terrain_at(x, y),
+            Terrain::Room | Terrain::Corridor | Terrain::Grave
+        )
     }
 }

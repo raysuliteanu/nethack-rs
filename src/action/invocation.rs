@@ -17,7 +17,7 @@
 //! C: mklev.c
 
 use crate::display::vision::{COULD_SEE, IN_SIGHT};
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, SPINE};
 use nethack_data::support::coord::Coord;
@@ -37,7 +37,7 @@ impl Game {
     /// Whether the hero is where the invocation is still to be performed.
     fn hero_can_invoke(&self) -> bool {
         let Coord { x, y } = self.hero.position;
-        self.is_invocation_spot(Coord { x, y }) && self.stairway_at(x, y).is_none()
+        self.is_invocation_spot(Coord { x, y }) && self.level.stairway_at(x, y).is_none()
     }
 
     /// A clue when the hero is on the vibrating square.
@@ -296,16 +296,6 @@ impl Game {
         }
     }
 
-    /// Whether `at` is a wall that the invocation would bring down.
-    /// C: mklev.c:mkinvk_check_wall()
-    fn invocation_breaks_wall(&self, at: Coord) -> bool {
-        let Coord { x, y } = at;
-        crate::dungeon::level::is_on_map(x, y) && {
-            let terrain = self.terrain_at(x, y);
-            terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
-        }
-    }
-
     /// The places `distance` steps out from `center`, in the order in which
     /// the invocation changes them. The area is wider than it is high.
     /// C: mklev.c:mkinvokearea()
@@ -341,8 +331,9 @@ impl Game {
             .level
             .invocation_position
             .expect("the hero is on the invocation position");
-        let breaks =
-            |g: &Game, places: &[Coord]| places.iter().any(|at| g.invocation_breaks_wall(*at));
+        let breaks = |g: &Game, places: &[Coord]| {
+            places.iter().any(|at| g.level.invocation_breaks_wall(*at))
+        };
         let near_walls = breaks(self, &[center])
             || (1..7).any(|distance| {
                 let (rows, columns) = Self::invocation_ring(center, distance);
@@ -393,7 +384,7 @@ impl Game {
             }
             return;
         }
-        if let Some(trap) = self.trap_at(at) {
+        if let Some(trap) = self.level.trap_at(at) {
             self.delete_trap(trap);
         }
         // Clear boulders; leave some rocks for non-{moat|trap} locations.
@@ -442,12 +433,12 @@ impl Game {
             _ => self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room,
         }
 
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             // Wake up mimics, don't want to deal with them blocking vision.
             if self.monsters.get(monster).appearance_type != 0 {
                 self.reveal_mimic(monster);
             }
-            if self.trap_at(at).is_some() {
+            if self.level.trap_at(at).is_some() {
                 self.trigger_monster_trap(monster, 0);
             } else {
                 self.monster_in_liquid(monster);
@@ -458,5 +449,17 @@ impl Game {
         }
         // Display new value of position; could have a monster/object on it.
         self.update_location(x, y);
+    }
+}
+
+impl Level {
+    /// Whether `at` is a wall that the invocation would bring down.
+    /// C: mklev.c:mkinvk_check_wall()
+    fn invocation_breaks_wall(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
+        crate::dungeon::level::is_on_map(x, y) && {
+            let terrain = self.terrain_at(x, y);
+            terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
+        }
     }
 }

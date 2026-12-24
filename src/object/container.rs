@@ -15,7 +15,7 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
@@ -166,6 +166,7 @@ impl Game {
         let verb = if looting { "loot" } else { "tip" };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let pit = self
+            .level
             .trap_at(self.hero.position)
             .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
@@ -176,7 +177,7 @@ impl Game {
             }
             return false;
         }
-        let lava = self.is_lava(x, y);
+        let lava = self.level.is_lava(x, y);
         if (self.is_pool(x, y) && (looting || !self.underwater())) || lava {
             // At present, can't loot in water even when Underwater; can tip
             // underwater, but not when over--or stuck in--lava.
@@ -235,7 +236,7 @@ impl Game {
         }
         self.remove_worn_item(gold);
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if self.terrain_at(x, y) == Terrain::Throne {
+        if self.level.terrain_at(x, y) == Terrain::Throne {
             self.hero_pays_taxes(gold);
             return true;
         }
@@ -324,7 +325,7 @@ impl Game {
             self.you(&format!("don't find anything to loot on the {ceiling}."));
             return ECMD_TIME;
         }
-        let monster = self.monster_at_position(at.x, at.y);
+        let monster = self.level.monster_at_position(at.x, at.y);
         let (mut time, mut asked, mut looted) = (0, false, false);
         if let Some(monster) = monster {
             time = self.loot_monster(monster, &mut asked, &mut looted);
@@ -417,15 +418,6 @@ impl Game {
         time
     }
 
-    /// C: pickup.c:mon_beside()
-    fn is_monster_beside(&self, x: i16, y: i16) -> bool {
-        (x - 1..=x + 1).any(|x| {
-            (y - 1..=y + 1).any(|y| {
-                crate::dungeon::level::is_on_map(x, y) && self.monster_at_position(x, y).is_some()
-            })
-        })
-    }
-
     /// C: pickup.c:doloot_core()
     fn loot_core(&mut self) -> i32 {
         self.context.loop_state.abort_looting = false;
@@ -462,7 +454,7 @@ impl Game {
             if cell.terrain == Terrain::Grave {
                 self.you("need to dig up the grave to effectively loot it...");
             }
-            if self.is_monster_beside(x, y) {
+            if self.level.is_monster_beside(x, y) {
                 return self.loot_in_direction();
             }
             self.you("don't find anything here to loot.");
@@ -485,7 +477,7 @@ impl Game {
             match picks {
                 // C says so only when nothing was picked, not cancelled.
                 Some(p) if p.is_empty() => {
-                    if self.is_monster_beside(x, y) {
+                    if self.level.is_monster_beside(x, y) {
                         return self.loot_in_direction();
                     }
                     self.you("don't find anything here to loot.");
@@ -1784,7 +1776,7 @@ impl Game {
             let tense = |verb| verb_tense(Some(spillage), verb);
             let more = if self.is_pool(x, y) {
                 format!(" and gradually {}", tense("dissipate"))
-            } else if self.is_lava(x, y) {
+            } else if self.level.is_lava(x, y) {
                 format!(" and immediately {} away", tense("burn"))
             } else {
                 String::new()
@@ -2167,7 +2159,7 @@ impl Game {
                 o.special = 0;
                 o.contents_known = true;
             }
-            if on_bill && let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) {
+            if on_bill && let Some(shopkeeper) = self.shopkeeper_of(self.level.shop_room_at(x, y)) {
                 self.take_off_bill(box_, shopkeeper);
             }
             TipCheck::No
@@ -2227,5 +2219,16 @@ impl Game {
         }
         self.end_burn(object, true);
         true
+    }
+}
+
+impl Level {
+    /// C: pickup.c:mon_beside()
+    fn is_monster_beside(&self, x: i16, y: i16) -> bool {
+        (x - 1..=x + 1).any(|x| {
+            (y - 1..=y + 1).any(|y| {
+                crate::dungeon::level::is_on_map(x, y) && self.monster_at_position(x, y).is_some()
+            })
+        })
     }
 }

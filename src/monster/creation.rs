@@ -324,7 +324,7 @@ impl Game {
         let Coord { x, y } = at;
         use nethack_data::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
         let coaligned = self.hero.alignment.kind == alignment;
-        if let Some(m) = self.monster_at_position(x, y) {
+        if let Some(m) = self.level.monster_at_position(x, y) {
             // Insurance.
             self.relocate_monster(m);
         }

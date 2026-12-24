@@ -53,7 +53,7 @@ impl Game {
                 return true;
             }
         }
-        let old = self.terrain_at(x, y);
+        let old = self.level.terrain_at(x, y);
         let Some(changed) = self.change_terrain_by_wish(text, wish, old) else {
             return false;
         };
@@ -151,7 +151,7 @@ impl Game {
             self.print_message(&format!("{what} altar."));
         } else if is("grave") || is("headstone") {
             self.make_grave_at(hero, None);
-            if self.terrain_at(hero.x, hero.y) != Terrain::Grave {
+            if self.level.terrain_at(hero.x, hero.y) != Terrain::Grave {
                 self.print_message("Can't place a grave here.");
                 return Some(false);
             }
@@ -171,12 +171,13 @@ impl Game {
         } else if is("cloud") {
             self.put_wished_terrain(Terrain::Cloud, 0);
             self.print_message("A cloud.");
-            self.delete_engraving_at(hero.x, hero.y);
+            self.level.delete_engraving_at(hero.x, hero.y);
         } else if is("door") || (wish.doorless && is("doorway")) {
             return Some(self.wish_for_door(is("secret door"), wish));
         } else if is("wall") && (text.len() == 4 || text[text.len() - 5] == b' ') {
             let above_or_below = [hero.y - 1, hero.y + 1].into_iter().any(|y| {
-                crate::dungeon::level::is_on_map(hero.x, y) && self.terrain_at(hero.x, y).is_wall()
+                crate::dungeon::level::is_on_map(hero.x, y)
+                    && self.level.terrain_at(hero.x, y).is_wall()
             });
             let wall = if above_or_below {
                 Terrain::VerticalWall
@@ -251,7 +252,7 @@ impl Game {
         if !bridge {
             self.put_wished_terrain(kind, 0);
         }
-        self.delete_engraving_at(hero.x, hero.y);
+        self.level.delete_engraving_at(hero.x, hero.y);
         if bridge {
             self.tell_of_drawbridge("Moat");
         } else {
@@ -272,7 +273,7 @@ impl Game {
         if !bridge {
             self.put_wished_terrain(kind, 0);
         }
-        self.delete_engraving_at(hero.x, hero.y);
+        self.level.delete_engraving_at(hero.x, hero.y);
         if bridge {
             self.tell_of_drawbridge("Lava");
         } else {
@@ -283,7 +284,7 @@ impl Game {
             };
             self.print_message(&format!("A {what} of molten lava."));
             if !(self.hero.levitation() || self.flying())
-                || self.terrain_at(hero.x, hero.y) == Terrain::LavaWall
+                || self.level.terrain_at(hero.x, hero.y) == Terrain::LavaWall
             {
                 self.pool_effects(false);
             }
@@ -307,7 +308,7 @@ impl Game {
             };
             self.put_wished_terrain(Terrain::Ice, melts_into);
         }
-        self.delete_engraving_at(hero.x, hero.y);
+        self.level.delete_engraving_at(hero.x, hero.y);
         if melting {
             self.start_melting_ice(hero, 0);
         }
@@ -409,14 +410,14 @@ impl Game {
             || removable
             || old == Terrain::Ice
             || self.is_pool(hero.x, hero.y)
-            || self.is_lava(hero.x, hero.y)
+            || self.level.is_lava(hero.x, hero.y)
         {
             self.wished_cell().terrain = Terrain::Room;
             self.print_message("Room floor.");
             if furniture {
-                self.count_level_features();
+                self.level.count_level_features();
             }
-            if let Some(trap) = self.trap_at(hero)
+            if let Some(trap) = self.level.trap_at(hero)
                 && i32::from(self.level.traps[trap].kind) != MAGIC_PORTAL
             {
                 self.delete_trap(trap);
@@ -460,7 +461,7 @@ impl Game {
         } else {
             if self.hero.trap_turns != 0
                 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
-                && !self.is_lava(hero.x, hero.y)
+                && !self.level.is_lava(hero.x, hero.y)
             {
                 self.free_hero_from_trap(false);
             }
@@ -468,9 +469,9 @@ impl Game {
         }
         // Fixups for replaced terrain.
         if matches!(old, Terrain::Fountain | Terrain::Sink) {
-            self.count_level_features();
+            self.level.count_level_features();
         }
-        if !self.is_ice(x, y) {
+        if !self.level.is_ice(x, y) {
             self.level_extras
                 .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         }

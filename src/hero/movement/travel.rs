@@ -24,7 +24,7 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
-        if self.monster_at_position(x, y).is_some() {
+        if self.level.monster_at_position(x, y).is_some() {
             return false;
         }
         let you = self.catalog.monster_types[self.hero.current_species.index()];
@@ -33,14 +33,14 @@ impl Game {
             return self.swimming()
                 || self.hero_amphibious()
                 || (!self.topology.is_named(hero_level, "water")
-                    && !self.is_water_wall(x, y)
+                    && !self.level.is_water_wall(x, y)
                     && (self.hero.levitation() || self.flying() || self.water_walking()));
         } else if you.symbol == nethack_data::tables::ids::S_EEL
             && self.rng.below(13) != 0
             && !over_liquid
         {
             return false;
-        } else if self.is_lava(x, y) && !over_liquid {
+        } else if self.level.is_lava(x, y) && !over_liquid {
             let fire = self.hero.properties[nethack_data::tables::ids::FIRE_RES];
             return self.hero.levitation()
                 || self.flying()
@@ -53,14 +53,14 @@ impl Game {
                         .is_some_and(|o| self.objects.get(o).erosion_proof))
                 || (self.hero.hero_polymorphed() && you.likes_lava());
         }
-        if you.passes_walls() && self.may_pass_wall(x, y) {
+        if you.passes_walls() && self.level.may_pass_wall(x, y) {
             return true;
         }
-        if you.amorphous() && self.closed_door(x, y) {
+        if you.amorphous() && self.level.closed_door(x, y) {
             return true;
         }
-        let liquid = self.is_pool(x, y) || self.is_lava(x, y);
-        if !self.accessible(x, y) && !(over_liquid && liquid) {
+        let liquid = self.is_pool(x, y) || self.level.is_lava(x, y);
+        if !self.level.accessible(x, y) && !(over_liquid && liquid) {
             return false;
         }
         // Boulders block most creatures.
@@ -86,7 +86,7 @@ impl Game {
         if self.hero_passes_walls() {
             return true;
         }
-        if self.terrain_at(x, y) == Terrain::Door
+        if self.level.terrain_at(x, y) == Terrain::Door
             && (!self.doorless_door(x, y) || self.block_door(x, y))
         {
             return false;
@@ -194,7 +194,7 @@ impl Game {
                         {
                             continue;
                         }
-                        if (!self.hero_passes_walls() && self.closed_door(x, y))
+                        if (!self.hero_passes_walls() && self.level.closed_door(x, y))
                             || (self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
                                 && !self.could_move_onto_boulder(x, y))
                             || self.test_move(x, y, next_x - x, next_y - y, TEST_TRAP)

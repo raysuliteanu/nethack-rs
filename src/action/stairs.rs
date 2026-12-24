@@ -26,7 +26,7 @@
 use crate::command::ECMD_OK;
 use crate::command::ECMD_TIME;
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::Game;
 use nethack_data::tables::ids::I_SPECIAL;
 use nethack_data::tables::ids::LEVITATION;
@@ -54,19 +54,6 @@ pub(crate) const ACH_SOKO: i8 = 21;
 const ACH_BGRM: i8 = 22;
 
 impl Game {
-    /// The stairway (or ladder, with `is_ladder`) leading to `from_level`.
-    /// C: stairs.c:stairway_find_from()
-    pub(super) fn stairway_find_from(
-        &self,
-        from_level: LevelAddress,
-        is_ladder: bool,
-    ) -> Option<usize> {
-        self.level
-            .stairs
-            .iter()
-            .position(|s| s.destination == from_level && s.is_ladder == is_ladder)
-    }
-
     /// Puts the hero on the down stairs, or the special equivalent.
     /// C: stairs.c:u_on_dnstairs()
     fn hero_on_down_stairs(&mut self) {
@@ -114,7 +101,7 @@ impl Game {
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
-        if let Some(s) = self.stairway_at(hero_x, hero_y)
+        if let Some(s) = self.level.stairway_at(hero_x, hero_y)
             && !self.level.stairs[s].up
         {
             stairs_down = !self.level.stairs[s].is_ladder;
@@ -174,11 +161,11 @@ impl Game {
             } else {
                 let surface = self.surface(hero_x, hero_y); // Piercer.
                 self.you(&format!("drop to the {surface}."));
-                if self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y) {
+                if self.is_pool(hero_x, hero_y) || self.level.is_lava(hero_x, hero_y) {
                     self.pool_effects(false);
                 } else {
                     self.pickup(1);
-                    if let Some(trap) = self.trap_at(nethack_data::support::coord::Coord {
+                    if let Some(trap) = self.level.trap_at(nethack_data::support::coord::Coord {
                         x: hero_x,
                         y: hero_y,
                     }) {
@@ -192,7 +179,7 @@ impl Game {
             return ECMD_TIME;
         }
         if !stairs_down && !ladder_down {
-            let trap = self.trap_at(nethack_data::support::coord::Coord {
+            let trap = self.level.trap_at(nethack_data::support::coord::Coord {
                 x: hero_x,
                 y: hero_y,
             });
@@ -231,7 +218,8 @@ impl Game {
             self.you("are held back by your pet!");
             return ECMD_OK;
         }
-        self.context.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
+        self.context.loop_state.at_ladder =
+            self.level.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_next_level(true);
         self.context.loop_state.at_ladder = false;
         ECMD_TIME
@@ -241,7 +229,7 @@ impl Game {
     /// C: do.c:doup()
     pub(crate) fn up_command(&mut self) -> i32 {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let stairway = self.stairway_at(hero_x, hero_y);
+        let stairway = self.level.stairway_at(hero_x, hero_y);
         self.set_move_command(crate::command::DIR_UP, 0);
         if self.hero_is_rooted() {
             return ECMD_TIME;
@@ -262,7 +250,7 @@ impl Game {
             return ECMD_TIME;
         }
         if self.near_capacity() > crate::hero::movement::SLT_ENCUMBER {
-            let what = if self.terrain_at(hero_x, hero_y) == Terrain::Stairs {
+            let what = if self.level.terrain_at(hero_x, hero_y) == Terrain::Stairs {
                 "stairs"
             } else {
                 "ladder"
@@ -289,7 +277,8 @@ impl Game {
             self.you("are held back by your pet!");
             return ECMD_OK;
         }
-        self.context.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
+        self.context.loop_state.at_ladder =
+            self.level.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_previous_level(true);
         self.context.loop_state.at_ladder = false;
         ECMD_TIME
@@ -299,7 +288,7 @@ impl Game {
     /// C: dungeon.c:next_level()
     fn go_to_next_level(&mut self, at_stairs: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let stairway = self.stairway_at(hero_x, hero_y);
+        let stairway = self.level.stairway_at(hero_x, hero_y);
         if at_stairs && let Some(s) = stairway {
             self.level.stairs[s].traversed = true;
             let new_level = self.level.stairs[s].destination;
@@ -318,7 +307,7 @@ impl Game {
     /// C: dungeon.c:prev_level()
     fn go_to_previous_level(&mut self, at_stairs: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let stairway = self.stairway_at(hero_x, hero_y);
+        let stairway = self.level.stairway_at(hero_x, hero_y);
         if at_stairs && let Some(s) = stairway {
             self.level.stairs[s].traversed = true;
         }
@@ -379,7 +368,7 @@ impl Game {
                 change_flags & UTOTYPE_PORTAL != 0,
             );
             if change_flags & UTOTYPE_RMPORTAL != 0
-                && let Some(portal) = self.trap_at(self.hero.position)
+                && let Some(portal) = self.level.trap_at(self.hero.position)
             {
                 self.delete_trap(portal);
                 let at = self.hero.position;
@@ -622,7 +611,7 @@ impl Game {
             }
         } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
             let previous_level = self.hero.previous_level;
-            if let Some(s) = self.stairway_find_from(previous_level, at_ladder) {
+            if let Some(s) = self.level.stairway_find_from(previous_level, at_ladder) {
                 let p = self.level.stairs[s].position;
                 self.hero_on_new_position(p.x, p.y);
                 self.level.stairs[s].traversed = true;
@@ -725,7 +714,7 @@ impl Game {
         // Timers that went off while the hero was away.
         self.run_timers();
         let at = self.hero.position;
-        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
             self.hero_collides_with_monster(monster);
         }
         let hero_level = self.hero.level;
@@ -846,7 +835,7 @@ impl Game {
         self.check_special_room(false);
         self.deliver_objects(true);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        self.in_out_region(hero_x, hero_y);
+        self.level.in_out_region(hero_x, hero_y);
         if !new {
             self.catch_up_shop_repairs();
         }
@@ -1042,5 +1031,19 @@ impl Game {
         {
             self.print_message(&message);
         }
+    }
+}
+
+impl Level {
+    /// The stairway (or ladder, with `is_ladder`) leading to `from_level`.
+    /// C: stairs.c:stairway_find_from()
+    pub(super) fn stairway_find_from(
+        &self,
+        from_level: LevelAddress,
+        is_ladder: bool,
+    ) -> Option<usize> {
+        self.stairs
+            .iter()
+            .position(|s| s.destination == from_level && s.is_ladder == is_ladder)
     }
 }

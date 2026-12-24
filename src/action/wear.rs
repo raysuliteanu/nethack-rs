@@ -538,7 +538,7 @@ impl Game {
                             .creature_type(crate::monster::traits::Creature::Hero)
                             .is_clinger()
                             && self.topology.has_ceiling(self.hero.level);
-                        if (self.is_pool(x, y) || self.is_lava(x, y))
+                        if (self.is_pool(x, y) || self.level.is_lava(x, y))
                             && !self.hero.levitation()
                             && !self.flying()
                             && !clings
@@ -837,7 +837,7 @@ impl Game {
                     let at = self.hero.position;
                     let level = self.hero.level;
                     let over_liquid = self.is_pool(at.x, at.y)
-                        || self.is_lava(at.x, at.y)
+                        || self.level.is_lava(at.x, at.y)
                         || self.topology.is_named(level, "water")
                         || self.topology.is_named(level, "air");
                     self.you(if over_liquid { "stop flying." } else { "land." });

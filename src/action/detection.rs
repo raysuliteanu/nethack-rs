@@ -16,7 +16,7 @@
 //! C: detect.c
 
 use crate::dungeon::level::D_TRAPPED;
-use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain, cell_index};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
@@ -203,7 +203,7 @@ impl Game {
         if !glyph_is_object(glyph) {
             return false;
         }
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let pile = self.level.objects_at[cell_index(x, y)];
         if class == ALL_CLASSES {
             return pile.is_none()
@@ -815,7 +815,7 @@ impl Game {
             self.level.traps[trap].seen = true;
         } else {
             let glyph = self.map_symbol_glyph(S_arrow_trap + kind as u32 - 1);
-            self.remember_glyph(at.x, at.y, glyph);
+            self.level.remember_glyph(at.x, at.y, glyph);
             self.show_glyph(at.x, at.y, glyph);
         }
     }
@@ -882,7 +882,7 @@ impl Game {
             let (kind, at) = (i32::from(t.kind), t.position);
             self.sense_trap(Some(trap), kind, at, as_gold);
         }
-        for at in self.trapped_doors() {
+        for at in self.level.trapped_doors() {
             self.sense_trap(None, TRAPPED_DOOR, at, as_gold);
         }
         // Redisplay hero unless sense_trap() revealed something at <ux,uy>.
@@ -900,20 +900,6 @@ impl Game {
         });
         self.browse_map(shown, if as_gold { "gold" } else { "trap of interest" });
         self.redisplay_map();
-    }
-
-    /// The doors with a trap, other than secret ones.
-    fn trapped_doors(&self) -> Vec<Coord> {
-        self.level
-            .doors
-            .iter()
-            .copied()
-            .filter(|&at| {
-                self.level.cell(at).is_ok_and(|cell| {
-                    cell.terrain != Terrain::SecretDoor && cell.door_flags & D_TRAPPED != 0
-                })
-            })
-            .collect()
     }
 
     /// Detects traps with `source`, a scroll of gold detection gone wrong, or
@@ -951,7 +937,7 @@ impl Game {
         let carried = self.find_object_traps(self.hero_extras.inventory, false, false);
         here |= carried.here || carried.there;
         // Door traps.
-        for at in self.trapped_doors() {
+        for at in self.level.trapped_doors() {
             if at != hero {
                 self.display_trap_map(as_gold);
                 return false;
@@ -977,12 +963,12 @@ impl Game {
         for y in 0..ROWNO as i16 {
             for x in 1..COLNO as i16 {
                 let glyph = self.glyph_at(x, y);
-                if self.terrain_at(x, y).is_furniture() {
+                if self.level.terrain_at(x, y).is_furniture() {
                     found = true;
                     self.magic_map_background(x, y, true);
                 } else if shows_furniture(glyph) {
                     found = true;
-                    let monster = self.monster_at_position(x, y);
+                    let monster = self.level.monster_at_position(x, y);
                     if let Some(monster) = monster
                         && self.monsters.get(monster).appearance_kind() == APPEARANCE_FURNITURE
                     {
@@ -1316,7 +1302,7 @@ impl Game {
                 }
                 // If there is a monster here, see or detect it, possibly as
                 // "remembered, unseen monster"; skip worm tails.
-                let monster = self.monster_at_position(x, y).filter(|&monster| {
+                let monster = self.level.monster_at_position(x, y).filter(|&monster| {
                     let m = self.monsters.get(monster);
                     m.position == (Coord { x, y })
                 });
@@ -1369,6 +1355,7 @@ impl Game {
                 if crate::display::glyph_is_monster(glyph)
                     && crate::display::glyph_species(glyph) != Some(PM_LONG_WORM_TAIL)
                     && self
+                        .level
                         .monster_at_position(x, y)
                         .is_none_or(|monster| !self.can_spot_monster(monster))
                 {
@@ -1428,7 +1415,7 @@ impl Game {
             if cell.terrain == Terrain::SecretDoor {
                 self.secret_door_to_door(at);
             }
-            let trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
+            let trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
             if trapped {
                 if self.hero.distance_to_hero(x, y) < 3 {
                     self.body_part_trapped("door", false);
@@ -1454,7 +1441,7 @@ impl Game {
             self.display.unblock_point(x, y);
             self.update_location(x, y);
             *count += 1;
-        } else if let Some(trap) = self.trap_at(at) {
+        } else if let Some(trap) = self.level.trap_at(at) {
             let t = &mut self.level.traps[trap];
             if !t.seen && i32::from(t.kind) != STATUE_TRAP {
                 t.seen = true;
@@ -1466,7 +1453,7 @@ impl Game {
                 self.holding_trap_frees_hero()
                     || self.falling_trap_opens_under_hero(true, &mut noticed)
             } else {
-                self.monster_at_position(x, y).is_some_and(|monster| {
+                self.level.monster_at_position(x, y).is_some_and(|monster| {
                     self.holding_trap_opens(monster, &mut noticed)
                         || self.falling_trap_opens(monster, &mut noticed)
                 })
@@ -1474,7 +1461,7 @@ impl Game {
             if opened {
                 *count += 1;
             }
-        } else if let Some(span) = self.drawbridge_span(x, y) {
+        } else if let Some(span) = self.level.drawbridge_span(x, y) {
             // Make sure it isn't an open drawbridge.
             self.open_drawbridge(span);
             *count += 1;
@@ -1504,7 +1491,7 @@ impl Game {
         let carries = |monster: MonsterId| has_trapped(self.monsters.get(monster).inventory);
         (self.hero.hero_at(x, y)
             && (has_trapped(self.hero_extras.inventory) || self.hero.steed.is_some_and(carries)))
-            || self.monster_at_position(x, y).is_some_and(carries)
+            || self.level.monster_at_position(x, y).is_some_and(carries)
     }
 
     /// Whether the map shows a trapped door of `kind` at `at`.
@@ -1515,11 +1502,11 @@ impl Game {
         if !crate::display::glyph_is_trap(self.glyph_at(x, y))
             || kind != TRAPPED_DOOR
             || (self.hero.hallucination() && self.rng.below(20) != 0)
-            || self.terrain_at(x, y) != Terrain::Door
+            || self.level.terrain_at(x, y) != Terrain::Door
         {
             return false;
         }
-        let flags = self.door_flags_at(x, y);
+        let flags = self.level.door_flags_at(x, y);
         // C takes doorless for a bit that a doormask could have, which it
         // never is.
         !(flags & (D_NODOOR | D_BROKEN | D_ISOPEN) != 0 && self.trapped_chest_at(kind, x, y))
@@ -1641,6 +1628,7 @@ impl Game {
             self.level.memory[index].seen_angles = saved;
         } else {
             let region = self
+                .level
                 .visible_region_at(x, y)
                 .map(|region| self.level.regions[region].glyph);
             let is_gas_cloud = |glyph: i32| {
@@ -1679,7 +1667,8 @@ impl Game {
                 was_monster = true;
             }
             let trap_glyph = |g: &Self| {
-                g.trap_at(Coord { x, y })
+                g.level
+                    .trap_at(Coord { x, y })
                     .map(|t| &g.level.traps[t])
                     .filter(|t| t.seen)
                     .map(|t| g.map_symbol_glyph(S_arrow_trap + u32::from(t.kind) - 1))
@@ -1698,7 +1687,7 @@ impl Game {
             {
                 let cell = *self.level.cell(Coord { x, y }).expect("on the map");
                 let last_seen = self.level.memory[index].last_seen_terrain;
-                let mimic = self.monster_at_position(x, y).filter(|&monster| {
+                let mimic = self.level.monster_at_position(x, y).filter(|&monster| {
                     self.monsters.get(monster).appearance_kind() == APPEARANCE_FURNITURE
                 });
                 glyph = if seen_angles == 0 {
@@ -1775,7 +1764,7 @@ impl Game {
                 let rogue = self.topology.is_named(self.hero.level, "rogue");
                 for x in 1..COLNO as i16 {
                     for y in 0..ROWNO as i16 {
-                        if self.terrain_at(x, y) == Terrain::SecretDoor {
+                        if self.level.terrain_at(x, y) == Terrain::SecretDoor {
                             self.secret_door_to_door(Coord { x, y });
                             if rogue {
                                 self.display.unblock_point(x, y);
@@ -1799,5 +1788,20 @@ impl Game {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
         }
+    }
+}
+
+impl Level {
+    /// The doors with a trap, other than secret ones.
+    fn trapped_doors(&self) -> Vec<Coord> {
+        self.doors
+            .iter()
+            .copied()
+            .filter(|&at| {
+                self.cell(at).is_ok_and(|cell| {
+                    cell.terrain != Terrain::SecretDoor && cell.door_flags & D_TRAPPED != 0
+                })
+            })
+            .collect()
     }
 }

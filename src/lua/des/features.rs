@@ -20,7 +20,7 @@ use super::{
     table_map_char, table_map_char_or, table_option, table_position, table_region,
 };
 use crate::dungeon::level::{
-    D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, RoomKind, Terrain,
+    D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, RoomKind, Terrain,
 };
 use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
@@ -112,7 +112,7 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 if !crate::dungeon::level::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
-                selection_set_door(game, x, y, door_flags);
+                game.level.selection_set_door(x, y, door_flags);
             }
         }
         0
@@ -245,65 +245,6 @@ fn create_door(
         .cell_mut(nethack_data::support::coord::Coord { x, y })
         .expect("set above")
         .door_flags = (mask & 0x1f) as u8;
-}
-
-/// C: sp_lev.c:sel_set_door()
-fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
-    let position = nethack_data::support::coord::Coord { x, y };
-    let cell = game.level.cell_mut(position).expect("isok");
-    if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
-        cell.terrain = if door_flags & D_SECRET != 0 {
-            Terrain::SecretDoor
-        } else {
-            Terrain::Door
-        };
-    }
-    if door_flags & D_SECRET != 0 {
-        door_flags &= !D_SECRET;
-        if door_flags < i32::from(D_CLOSED) {
-            door_flags = i32::from(D_CLOSED);
-        }
-    }
-    set_door_orientation(game, x, y);
-    game.level.cell_mut(position).expect("isok").door_flags = door_flags as u8;
-}
-
-/// Makes a door horizontal if a wall or door is beside it.
-/// C: sp_lev.c:set_door_orientation()
-pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
-    let terrain = |x: i16, y: i16| {
-        crate::dungeon::level::is_on_map(x, y).then(|| {
-            game.level
-                .cell(nethack_data::support::coord::Coord { x, y })
-                .expect("isok")
-                .terrain
-        })
-    };
-    let is_wall_like = |x, y| {
-        terrain(x, y)
-            .is_some_and(|t| t.is_wall() || matches!(t, Terrain::Door | Terrain::SecretDoor))
-    };
-    let (mut wall_left, mut wall_right, mut wall_up, mut wall_down) = (
-        is_wall_like(x - 1, y),
-        is_wall_like(x + 1, y),
-        is_wall_like(x, y - 1),
-        is_wall_like(x, y + 1),
-    );
-    if !wall_left && !wall_right && !wall_up && !wall_down {
-        // Out of bounds is an implicit wall.
-        let door_join =
-            |x, y| terrain(x, y).is_none_or(|t| t.is_obstructed() || t == Terrain::IronBars);
-        (wall_left, wall_right, wall_up, wall_down) = (
-            door_join(x - 1, y),
-            door_join(x + 1, y),
-            door_join(x, y - 1),
-            door_join(x, y + 1),
-        );
-    }
-    game.level
-        .cell_mut(nethack_data::support::coord::Coord { x, y })
-        .expect("isok")
-        .horizontal = (wall_left || wall_right) && !(wall_up && wall_down);
 }
 
 /// C: sp_lev.c:lspo_altar()
@@ -644,22 +585,6 @@ pub(super) unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) 
     })
 }
 
-/// Sets wall property `prop` at (`x`, `y`) if it is a wall, a tree or
-/// iron bars.
-/// C: sp_lev.c:sel_set_wall_property()
-fn selection_set_wall_property(game: &mut Game, x: i16, y: i16, prop: u8) {
-    let cell = game
-        .level
-        .cell_mut(nethack_data::support::coord::Coord { x, y })
-        .expect("isok");
-    if cell.terrain <= Terrain::DrawbridgeWall
-        || cell.terrain == Terrain::Tree
-        || cell.terrain == Terrain::IronBars
-    {
-        cell.door_flags |= prop;
-    }
-}
-
 /// C: sp_lev.c:set_wallprop_in_selection()
 unsafe fn set_wall_property_in_selection(state: *mut ffi::lua_State, prop: u8) -> c_int {
     unsafe {
@@ -680,7 +605,7 @@ unsafe fn set_wall_property_in_selection(state: *mut ffi::lua_State, prop: u8) -
         };
         let game = game(state);
         for (x, y) in chosen {
-            selection_set_wall_property(game, x, y, prop);
+            game.level.selection_set_wall_property(x, y, prop);
         }
     }
     0
@@ -729,20 +654,10 @@ pub(super) unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) ->
         }
         get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
         get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
-        set_wall_property(game, dx1, dy1, dx2, dy2, wall_property);
+        game.level
+            .set_wall_property(dx1, dy1, dx2, dy2, wall_property);
         0
     })
-}
-
-/// C: sp_lev.c:set_wall_property()
-fn set_wall_property(game: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16, prop: u8) {
-    let (x1, x2) = (x1.max(1), x2.min(crate::dungeon::level::COLNO as i16 - 1));
-    let (y1, y2) = (y1.max(0), y2.min(crate::dungeon::level::ROWNO as i16 - 1));
-    for y in y1..=y2 {
-        for x in x1..=x2 {
-            selection_set_wall_property(game, x, y, prop);
-        }
-    }
 }
 
 /// Joins two rooms' doors by a corridor, or with no source room makes the
@@ -797,14 +712,18 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
     if [W_ANY, W_RANDOM].contains(&source.2) || [W_ANY, W_RANDOM].contains(&destination.2) {
         return;
     }
-    let Some(mut org) = search_door(game, source.0 as usize, source.2, source.1) else {
+    let Some(mut org) = game
+        .level
+        .search_door(source.0 as usize, source.2, source.1)
+    else {
         return;
     };
     if destination.0 == -1 {
         return;
     }
     let Some(mut corridor_end) =
-        search_door(game, destination.0 as usize, destination.2, destination.1)
+        game.level
+            .search_door(destination.0 as usize, destination.2, destination.1)
     else {
         return;
     };
@@ -833,40 +752,6 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
     game.rng = rng;
 }
 
-/// The `count`th door (from 0) in wall `wall` of room `room`.
-/// C: sp_lev.c:search_door()
-fn search_door(
-    game: &Game,
-    room: usize,
-    wall: i32,
-    mut count: i32,
-) -> Option<nethack_data::support::coord::Coord> {
-    let r = &game.level.rooms[room];
-    let (dx, dy, mut xx, mut yy) = match wall {
-        W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
-        W_NORTH => (1, 0, r.low_x, r.low_y - 1),
-        W_EAST => (0, 1, r.high_x + 1, r.low_y),
-        W_WEST => (0, 1, r.low_x - 1, r.low_y),
-        _ => panic!("search_door: Bad wall!"),
-    };
-    while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
-        let t = game
-            .level
-            .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
-            .expect("by the room")
-            .terrain;
-        if t == Terrain::Door || t == Terrain::SecretDoor {
-            if count <= 0 {
-                return Some(nethack_data::support::coord::Coord { x: xx, y: yy });
-            }
-            count -= 1;
-        }
-        xx += dx;
-        yy += dy;
-    }
-    None
-}
-
 /// Makes a grave, with an epitaph if given or a random one.
 /// C: sp_lev.c:lspo_grave()
 pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
@@ -893,6 +778,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         if crate::dungeon::level::is_on_map(x, y)
             && game
+                .level
                 .trap_at(nethack_data::support::coord::Coord { x, y })
                 .is_none()
         {
@@ -1110,7 +996,7 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                         game.level_generation.maze_max_x,
                         game.level_generation.maze_max_y,
                     );
-                    game.fill_maze_grid(
+                    game.level.fill_maze_grid(
                         2,
                         0,
                         x2,
@@ -1289,7 +1175,10 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
         let room = game.level_generation.script_current_room();
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
-        if let Some(t) = game.trap_at(nethack_data::support::coord::Coord { x, y }) {
+        if let Some(t) = game
+            .level
+            .trap_at(nethack_data::support::coord::Coord { x, y })
+        {
             game.level.traps.remove(t);
         }
         game.des_coder().script_set_locations[crate::dungeon::level::cell_index(x, y)] = true;
@@ -1419,7 +1308,7 @@ pub(super) unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_i
             let room = game.level_generation.script_current_room();
             let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
             game.make_engraving_at(x, y, &text, None, 0, engraving_type);
-            if let Some(engraving) = game.engraving_at(x, y) {
+            if let Some(engraving) = game.level.engraving_at(x, y) {
                 let engraving = &mut game.level.engravings[engraving];
                 engraving.guards_objects = guards_objects;
                 engraving.no_wipeout = !wipeout;
@@ -1886,4 +1775,122 @@ pub(super) unsafe extern "C" fn des_gas_cloud(state: *mut ffi::lua_State) -> c_i
         }
         0
     })
+}
+
+impl Level {
+    /// C: sp_lev.c:sel_set_door()
+    fn selection_set_door(&mut self, x: i16, y: i16, mut door_flags: i32) {
+        let position = nethack_data::support::coord::Coord { x, y };
+        let cell = self.cell_mut(position).expect("isok");
+        if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
+            cell.terrain = if door_flags & D_SECRET != 0 {
+                Terrain::SecretDoor
+            } else {
+                Terrain::Door
+            };
+        }
+        if door_flags & D_SECRET != 0 {
+            door_flags &= !D_SECRET;
+            if door_flags < i32::from(D_CLOSED) {
+                door_flags = i32::from(D_CLOSED);
+            }
+        }
+        self.set_door_orientation(x, y);
+        self.cell_mut(position).expect("isok").door_flags = door_flags as u8;
+    }
+
+    /// Makes a door horizontal if a wall or door is beside it.
+    /// C: sp_lev.c:set_door_orientation()
+    pub(crate) fn set_door_orientation(&mut self, x: i16, y: i16) {
+        let terrain = |x: i16, y: i16| {
+            crate::dungeon::level::is_on_map(x, y).then(|| {
+                self.cell(nethack_data::support::coord::Coord { x, y })
+                    .expect("isok")
+                    .terrain
+            })
+        };
+        let is_wall_like = |x, y| {
+            terrain(x, y)
+                .is_some_and(|t| t.is_wall() || matches!(t, Terrain::Door | Terrain::SecretDoor))
+        };
+        let (mut wall_left, mut wall_right, mut wall_up, mut wall_down) = (
+            is_wall_like(x - 1, y),
+            is_wall_like(x + 1, y),
+            is_wall_like(x, y - 1),
+            is_wall_like(x, y + 1),
+        );
+        if !wall_left && !wall_right && !wall_up && !wall_down {
+            // Out of bounds is an implicit wall.
+            let door_join =
+                |x, y| terrain(x, y).is_none_or(|t| t.is_obstructed() || t == Terrain::IronBars);
+            (wall_left, wall_right, wall_up, wall_down) = (
+                door_join(x - 1, y),
+                door_join(x + 1, y),
+                door_join(x, y - 1),
+                door_join(x, y + 1),
+            );
+        }
+        self.cell_mut(nethack_data::support::coord::Coord { x, y })
+            .expect("isok")
+            .horizontal = (wall_left || wall_right) && !(wall_up && wall_down);
+    }
+
+    /// Sets wall property `prop` at (`x`, `y`) if it is a wall, a tree or
+    /// iron bars.
+    /// C: sp_lev.c:sel_set_wall_property()
+    fn selection_set_wall_property(&mut self, x: i16, y: i16, prop: u8) {
+        let cell = self
+            .cell_mut(nethack_data::support::coord::Coord { x, y })
+            .expect("isok");
+        if cell.terrain <= Terrain::DrawbridgeWall
+            || cell.terrain == Terrain::Tree
+            || cell.terrain == Terrain::IronBars
+        {
+            cell.door_flags |= prop;
+        }
+    }
+
+    /// C: sp_lev.c:set_wall_property()
+    fn set_wall_property(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, prop: u8) {
+        let (x1, x2) = (x1.max(1), x2.min(crate::dungeon::level::COLNO as i16 - 1));
+        let (y1, y2) = (y1.max(0), y2.min(crate::dungeon::level::ROWNO as i16 - 1));
+        for y in y1..=y2 {
+            for x in x1..=x2 {
+                self.selection_set_wall_property(x, y, prop);
+            }
+        }
+    }
+
+    /// The `count`th door (from 0) in wall `wall` of room `room`.
+    /// C: sp_lev.c:search_door()
+    fn search_door(
+        &self,
+        room: usize,
+        wall: i32,
+        mut count: i32,
+    ) -> Option<nethack_data::support::coord::Coord> {
+        let r = &self.rooms[room];
+        let (dx, dy, mut xx, mut yy) = match wall {
+            W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
+            W_NORTH => (1, 0, r.low_x, r.low_y - 1),
+            W_EAST => (0, 1, r.high_x + 1, r.low_y),
+            W_WEST => (0, 1, r.low_x - 1, r.low_y),
+            _ => panic!("search_door: Bad wall!"),
+        };
+        while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
+            let t = self
+                .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
+                .expect("by the room")
+                .terrain;
+            if t == Terrain::Door || t == Terrain::SecretDoor {
+                if count <= 0 {
+                    return Some(nethack_data::support::coord::Coord { x: xx, y: yy });
+                }
+                count -= 1;
+            }
+            xx += dx;
+            yy += dy;
+        }
+        None
+    }
 }

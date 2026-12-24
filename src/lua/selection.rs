@@ -838,8 +838,7 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
             let mut s = Selection::default();
             for y in 0..=ROWNO as i16 {
                 for x in 1..COLNO as i16 {
-                    let m =
-                        super::des::rooms_and_maps::map_fragment_match(game, &map_fragment, x, y);
+                    let m = game.level.map_fragment_match(&map_fragment, x, y);
                     s.set(x, y, m);
                 }
             }

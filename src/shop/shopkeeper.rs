@@ -16,7 +16,7 @@
 //! C: shk.c
 //! C: shknam.c
 
-use crate::dungeon::level::{D_BROKEN, D_CLOSED};
+use crate::dungeon::level::{D_BROKEN, D_CLOSED, Level};
 use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
@@ -71,27 +71,6 @@ impl Game {
     pub(crate) fn shop_kind_name(&self, shopkeeper: MonsterId) -> &'static str {
         let kind = self.shop_of(shopkeeper).shop_type - RoomKind::Shop as i32;
         SHTYPES[kind as usize].name
-    }
-
-    /// The room of the first shop at (`x`, `y`), its walls and door included,
-    /// or 0.
-    /// C: *in_rooms(x, y, SHOPBASE)
-    pub fn shop_room_at(&self, x: i16, y: i16) -> u8 {
-        self.level
-            .in_rooms(x, y, Some(RoomKind::Shop))
-            .first()
-            .copied()
-            .unwrap_or(0)
-    }
-
-    /// The room of the shop that `at` is inside of, or 0.
-    /// C: shk.c:inside_shop()
-    pub(crate) fn shop_room_inside(&self, at: Coord) -> u8 {
-        if self.inside_shop(at) {
-            self.level.cell(at).map_or(0, |c| c.room_no)
-        } else {
-            0
-        }
     }
 
     /// Who keeps the shop in room `room`, wherever they are on the level. C
@@ -282,8 +261,8 @@ impl Game {
             return;
         }
         let room = shop.shop_room as u8;
-        self.discard_damage_of(room);
-        if self.search_special(None).is_none() {
+        self.level.discard_damage_of(room);
+        if self.level.search_special(None).is_none() {
             self.level.has_shop = false;
         }
         let bounds = *self
@@ -437,7 +416,7 @@ impl Game {
     /// C: shk.c:shkcatch()
     pub(crate) fn shopkeeper_catches(&mut self, object: ObjectId, at: Coord) -> Option<MonsterId> {
         let Coord { x, y } = at;
-        let room = self.shop_room_inside(Coord { x, y });
+        let room = self.level.shop_room_inside(Coord { x, y });
         let shopkeeper = self
             .shopkeeper_of(room)
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
@@ -445,14 +424,14 @@ impl Game {
         let hero = self.hero.position;
         if m.is_helpless()
             || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
-                && self.inside_shop(hero))
+                && self.level.inside_shop(hero))
             || nethack_data::support::util::distance_squared(m.position, Coord { x, y }) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
             || m.position == (Coord { x, y })
         {
             return None;
         }
-        let in_the_way = self.monster_at_position(x, y).is_some();
+        let in_the_way = self.level.monster_at_position(x, y).is_some();
         if self.move_monster_to(
             shopkeeper,
             Coord { x, y },
@@ -959,7 +938,7 @@ impl Game {
     /// The hero takes things at (`x`, `y`) from afar.
     /// C: shk.c:remote_burglary()
     pub(crate) fn remote_burglary(&mut self, x: i16, y: i16) {
-        let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
+        let Some(shopkeeper) = self.shopkeeper_of(self.level.shop_room_at(x, y)) else {
             return;
         };
         if !self.in_own_shop(shopkeeper) {
@@ -1027,7 +1006,7 @@ impl Game {
                 if self.hero.hero_at(x, y) {
                     continue;
                 }
-                let Some(monster) = self.monster_at_position(x, y) else {
+                let Some(monster) = self.level.monster_at_position(x, y) else {
                     continue;
                 };
                 present += 1;
@@ -1126,7 +1105,7 @@ impl Game {
         self.shopkeeper_greets(shopkeeper, room);
         // Can't do anything about blocking if teleported in.
         let hero = self.hero.position;
-        if self.inside_shop(hero) {
+        if self.level.inside_shop(hero) {
             return;
         }
         if self.shopkeeper_objects_to_tools(shopkeeper) {
@@ -1314,25 +1293,14 @@ impl Game {
         }
     }
 
-    /// Whether the room that C's checks for a blocked door take for the shop
-    /// `room` is one: seldom, as it is another room.
-    fn blocked_door_room_is_shop(&self, room: u8) -> bool {
-        // Upstream bug UB-105 (docs/upstream-bugs.md): bug-compatible with C,
-        // which does not subtract `ROOM_OFFSET` here, so it looks at the room
-        // three further on, and shopkeepers rarely block a broken door.
-        self.level
-            .room_by_c_index(usize::from(room))
-            .is_some_and(|other| other.kind >= RoomKind::Shop)
-    }
-
     /// Whether the shopkeeper blocks the way out of the shop through the door
     /// at (`x`, `y`).
     /// C: shk.c:block_door()
     pub(crate) fn shopkeeper_blocks_door(&mut self, x: i16, y: i16) -> bool {
-        let room = self.shop_room_at(x, y);
+        let room = self.level.shop_room_at(x, y);
         if room == 0
-            || !self.blocked_door_room_is_shop(room)
-            || self.terrain_at(x, y) != Terrain::Door
+            || !self.level.blocked_door_room_is_shop(room)
+            || self.level.terrain_at(x, y) != Terrain::Door
             || room != self.hero.shops[0]
         {
             return false;
@@ -1362,8 +1330,8 @@ impl Game {
     /// C: shk.c:block_entry()
     pub(crate) fn shopkeeper_blocks_entry(&mut self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
-        let room = self.shop_room_at(x, y);
-        if room == 0 || !self.blocked_door_room_is_shop(room) {
+        let room = self.level.shop_room_at(x, y);
+        if room == 0 || !self.level.blocked_door_room_is_shop(room) {
             return false;
         }
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
@@ -1415,7 +1383,7 @@ impl Game {
         {
             return false;
         }
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let here = self.hero.hero_at(x, y);
         if damage.terrain < Terrain::Room as i8 {
             // The spot mustn't be occupied.
@@ -1427,7 +1395,7 @@ impl Game {
                 return false;
             }
         }
-        if self.trap_at(damage.place).is_some()
+        if self.level.trap_at(damage.place).is_some()
             && (here || monster.is_some_and(|m| self.monsters.get(m).trapped))
         {
             return false;
@@ -1436,19 +1404,6 @@ impl Game {
         self.level
             .in_rooms(x, y, Some(RoomKind::Shop))
             .contains(&room)
-    }
-
-    /// Damage in shop `room` won't be repaired.
-    /// C: shk.c:discard_damage_owned_by()
-    fn discard_damage_of(&mut self, room: u8) {
-        let mut damage = std::mem::take(&mut self.level.damage);
-        damage.retain(|d| {
-            !self
-                .level
-                .in_rooms(d.place.x, d.place.y, Some(RoomKind::Shop))
-                .contains(&room)
-        });
-        self.level.damage = damage;
     }
 
     /// Shopkeeper `shopkeeper` repairs some damage to their shop.
@@ -1504,7 +1459,7 @@ impl Game {
         }
         let Coord { x, y } = damage.place;
         let sees = self.display.vision.can_see_location(x, y);
-        if let Some(trap) = self.trap_at(damage.place) {
+        if let Some(trap) = self.level.trap_at(damage.place) {
             self.shopkeeper_removes_trap(shopkeeper, trap, catch_up);
             if sees {
                 self.update_location(x, y);
@@ -1521,14 +1476,15 @@ impl Game {
             // No terrain fix necessary (trap removal or manually repaired).
             return true;
         }
-        let picked = self.closed_door(x, y) && self.context.is_picking_lock_at(Coord { x, y });
+        let picked =
+            self.level.closed_door(x, y) && self.context.is_picking_lock_at(Coord { x, y });
         // Door or wall repair; trap, if any, is now gone; restore original
         // terrain type and move any items away.
         let cell = self.level.cell_mut(damage.place).expect("on the map");
         cell.terrain = Terrain::from_c(damage.terrain as u8).expect("terrain a shop had");
         cell.door_flags = if was_door { D_CLOSED } else { damage.flags };
         let updated = self.clear_litter(shopkeeper, x, y);
-        self.delete_engraving_at(x, y); // In case trap wasn't present.
+        self.level.delete_engraving_at(x, y); // In case trap wasn't present.
         if sees {
             self.update_location(x, y);
         }
@@ -1548,7 +1504,7 @@ impl Game {
             self.update_location(x, y);
         } else if is_wall {
             let hero = self.hero.position;
-            if self.shop_room_inside(hero) == self.shop_of(shopkeeper).shop_room as u8 {
+            if self.level.shop_room_inside(hero) == self.shop_of(shopkeeper).shop_room as u8 {
                 self.you_feel("more claustrophobic than before.");
             } else if !self.hero.deaf() && self.rng.below(10) == 0 {
                 self.message_no_repeat("The dungeon acoustics noticeably change.");
@@ -1601,7 +1557,7 @@ impl Game {
             _ => {}
         }
         self.delete_trap(trap);
-        self.delete_engraving_at(at.x, at.y);
+        self.level.delete_engraving_at(at.x, at.y);
     }
 
     /// Moves what lies at (`x`, `y`), where a wall or door is put back, into
@@ -1612,7 +1568,7 @@ impl Game {
     fn clear_litter(&mut self, shopkeeper: MonsterId, x: i16, y: i16) -> Vec<(i16, i16)> {
         let room = self.shop_of(shopkeeper).shop_room as u8;
         let pile = |g: &Game| g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
-        if pile(self).is_none() || self.terrain_at(x, y).is_room() {
+        if pile(self).is_none() || self.level.terrain_at(x, y).is_room() {
             return Vec::new();
         }
         // Places around, whether they are open, and in the shop.
@@ -1621,9 +1577,9 @@ impl Game {
                 let (near_x, near_y) = (x + i % 3 - 1, y + i / 3 - 1);
                 let open = i != 4
                     && crate::dungeon::level::is_on_map(near_x, near_y)
-                    && self.terrain_at(near_x, near_y) >= Terrain::Pool;
+                    && self.level.terrain_at(near_x, near_y) >= Terrain::Pool;
                 let inside = open
-                    && self.shop_room_inside(Coord {
+                    && self.level.shop_room_inside(Coord {
                         x: near_x,
                         y: near_y,
                     }) == room;
@@ -1813,7 +1769,7 @@ impl Game {
         }
         let m = self.monsters.get(shopkeeper);
         let (keeper_x, keeper_y) = (m.position.x, m.position.y);
-        if self.shop_room_at(keeper_x, keeper_y) == 0 {
+        if self.level.shop_room_at(keeper_x, keeper_y) == 0 {
             // The shopkeeper is not in a shop: they chase if in sight.
             if self.display.vision.can_see_location(keeper_x, keeper_y) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
@@ -1845,7 +1801,7 @@ impl Game {
             }
         } else {
             // Make shopkeeper show up at the door.
-            if self.monster_at_position(at.x, at.y).is_some() {
+            if self.level.monster_at_position(at.x, at.y).is_some() {
                 if animal {
                     self.monster_growls(shopkeeper);
                 } else {
@@ -1948,10 +1904,10 @@ impl Game {
         // before any price is asked for anyway.
         self.level.has_shop
             && self
-                .shop_resident(self.shop_room_at(x, y))
+                .shop_resident(self.level.shop_room_at(x, y))
                 .is_some_and(|shopkeeper| {
                     self.in_own_shop(shopkeeper)
-                        && self.inside_shop(Coord { x, y })
+                        && self.level.inside_shop(Coord { x, y })
                         && self.shop_of(shopkeeper).usual_position != Coord { x, y }
                 })
     }
@@ -1987,15 +1943,58 @@ impl Game {
                 )
                 .contains(&(shopkeeper_info.shop_room as u8))
     }
+}
+
+impl Level {
+    /// The room of the first shop at (`x`, `y`), its walls and door included,
+    /// or 0.
+    /// C: *in_rooms(x, y, SHOPBASE)
+    pub fn shop_room_at(&self, x: i16, y: i16) -> u8 {
+        self.in_rooms(x, y, Some(RoomKind::Shop))
+            .first()
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The room of the shop that `at` is inside of, or 0.
+    /// C: shk.c:inside_shop()
+    pub(crate) fn shop_room_inside(&self, at: Coord) -> u8 {
+        if self.inside_shop(at) {
+            self.cell(at).map_or(0, |c| c.room_no)
+        } else {
+            0
+        }
+    }
+
+    /// Whether the room that C's checks for a blocked door take for the shop
+    /// `room` is one: seldom, as it is another room.
+    fn blocked_door_room_is_shop(&self, room: u8) -> bool {
+        // Upstream bug UB-105 (docs/upstream-bugs.md): bug-compatible with C,
+        // which does not subtract `ROOM_OFFSET` here, so it looks at the room
+        // three further on, and shopkeepers rarely block a broken door.
+        self.room_by_c_index(usize::from(room))
+            .is_some_and(|other| other.kind >= RoomKind::Shop)
+    }
+
+    /// Damage in shop `room` won't be repaired.
+    /// C: shk.c:discard_damage_owned_by()
+    fn discard_damage_of(&mut self, room: u8) {
+        let mut damage = std::mem::take(&mut self.damage);
+        damage.retain(|d| {
+            !self
+                .in_rooms(d.place.x, d.place.y, Some(RoomKind::Shop))
+                .contains(&room)
+        });
+        self.damage = damage;
+    }
 
     /// Whether `at` is in a shop, not on its wall.
     /// C: shk.c:inside_shop()
     pub(crate) fn inside_shop(&self, at: Coord) -> bool {
-        let cell = self.level.cell(at).expect("on the map");
+        let cell = self.cell(at).expect("on the map");
         cell.room_no >= ROOM_OFFSET
             && !cell.edge
             && self
-                .level
                 .room_by_c_index(usize::from(cell.room_no - ROOM_OFFSET))
                 .is_some_and(|room| room.kind >= RoomKind::Shop)
     }

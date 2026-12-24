@@ -153,7 +153,7 @@ impl Game {
     /// C: do_name.c:do_mgivenname()
     fn nameable_monster_at(&mut self, at: Coord) -> Option<crate::game::MonsterId> {
         let Coord { x, y } = at;
-        let Some(monster) = self.monster_at_position(x, y) else {
+        let Some(monster) = self.level.monster_at_position(x, y) else {
             return self.hero.stuck_to.filter(|_| {
                 self.hero.swallowed && crate::display::glyph_is_swallow(self.glyph_at(x, y))
             });
@@ -544,7 +544,7 @@ impl Game {
         let glyph = self.glyph_at(spot.x, spot.y);
         let mut made_up = None;
         let object = if here {
-            self.visible_object_at(spot.x, spot.y)
+            self.level.visible_object_at(spot.x, spot.y)
         } else if crate::interface::pick_position::glyph_is_object(glyph) {
             let (object, fake) = self.object_from_map(spot, glyph);
             made_up = fake.then_some(object);

@@ -173,7 +173,7 @@ impl Game {
             return; // No pit if portal at that location.
         };
         self.level.traps[chasm].seen = true;
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let seen = self.display.vision.can_see_location(x, y);
         if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
             if seen {
@@ -199,7 +199,7 @@ impl Game {
             self.set_terrain_if_allowed(x, y, filling as i8);
             self.liquid_flows(at, filling, Some(chasm), None);
             // That deletes the trap, and might kill the monster.
-            if self.trap_at(at).is_none() {
+            if self.level.trap_at(at).is_none() {
                 return;
             }
         }
@@ -317,6 +317,7 @@ impl Game {
     fn earthquake(&mut self, force: i32) {
         let hero = self.hero.position;
         let in_pit = self
+            .level
             .trap_at(hero)
             .is_some_and(|t| is_pit(i32::from(self.level.traps[t].kind)));
         let force = force.min(13); // Sanity precaution; the most is 10.
@@ -333,7 +334,7 @@ impl Game {
     /// C: music.c:do_earthquake(), at one place
     fn earthquake_shakes(&mut self, x: i16, y: i16, force: i32, hero_in_pit: bool) {
         let seen = |g: &Self| g.display.vision.can_see_location(x, y);
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             self.wake_up(monster, true); // Peaceful monster will become hostile.
             if self.monsters.get(monster).undetected {
                 self.monsters.get_mut(monster).undetected = false;
@@ -358,7 +359,7 @@ impl Game {
         if self.rng.below(14 - force) != 0 {
             return;
         }
-        let mut terrain = self.terrain_at(x, y);
+        let mut terrain = self.level.terrain_at(x, y);
         let furniture = match terrain {
             Terrain::Fountain => Some("fountain falls".to_owned()),
             Terrain::Sink => Some("kitchen sink falls".to_owned()),
@@ -411,18 +412,18 @@ impl Game {
         match terrain {
             Terrain::Corridor | Terrain::Room => self.open_chasm(x, y, hero_in_pit),
             // If already doorless, treat like room or corridor.
-            Terrain::Door if self.door_flags_at(x, y) == D_NODOOR => {
+            Terrain::Door if self.level.door_flags_at(x, y) == D_NODOOR => {
                 self.open_chasm(x, y, hero_in_pit);
             }
             Terrain::Door => {
                 // Make the door collapse: wasn't doorless, now it will be.
-                self.set_door_flags(x, y, |_| D_NODOOR);
+                self.level.set_door_flags(x, y, |_| D_NODOOR);
                 self.recalculate_block_point(x, y);
                 self.update_location(x, y); // Before the message.
                 if seen(self) {
                     self.print_message_the("door collapses.");
                 }
-                if self.shop_room_at(x, y) != 0 {
+                if self.level.shop_room_at(x, y) != 0 {
                     self.add_damage(x, y, 0);
                 }
             }
@@ -785,7 +786,7 @@ impl Game {
             for y in hero.y - 1..=hero.y + 1 {
                 for x in hero.x - 1..=hero.x + 1 {
                     if crate::dungeon::level::is_on_map(x, y)
-                        && let Some(span) = g.drawbridge_span(x, y)
+                        && let Some(span) = g.level.drawbridge_span(x, y)
                     {
                         return Some(span);
                     }
@@ -800,7 +801,7 @@ impl Game {
                 // Tune now fully known.
                 self.hero.events.heard_tune = 2;
                 self.record_achievement(ACH_TUNE);
-                if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+                if self.level.terrain_at(x, y) == Terrain::DrawbridgeDown {
                     self.close_drawbridge(Coord { x, y });
                 } else {
                     self.open_drawbridge(Coord { x, y });

@@ -395,7 +395,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if !tipping {
             let hero_level = self.hero.level;
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             let away = self.topology.is_named(hero_level, "air")
                 || self.topology.is_named(hero_level, "water")
                 || terrain < Terrain::IronBars
@@ -421,7 +421,7 @@ impl Game {
         } else if !self.can_reach_floor(true) {
             self.hit_floor(object, true);
         } else {
-            if self.terrain_at(x, y) == Terrain::Altar {
+            if self.level.terrain_at(x, y) == Terrain::Altar {
                 self.altar_object(object);
             } else {
                 let name = self.full_object_name_capitalized(object);
@@ -836,7 +836,7 @@ impl Game {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
-        if let Some(monster) = self.monster_at_position(target_x, target_y) {
+        if let Some(monster) = self.level.monster_at_position(target_x, target_y) {
             self.listen_to_monster(monster, target_x, target_y);
             return result;
         }
@@ -847,7 +847,7 @@ impl Game {
             x: target_x,
             y: target_y,
         };
-        match self.terrain_at(target_x, target_y) {
+        match self.level.terrain_at(target_x, target_y) {
             Terrain::SecretDoor => {
                 self.you_hear("a hollow sound.  This must be a secret door!");
                 self.secret_door_to_door(at);
@@ -960,6 +960,7 @@ impl Game {
                 }
             };
             let trapped = self
+                .level
                 .trap_at(Coord {
                     x: target_x,
                     y: target_y,
@@ -1125,7 +1126,7 @@ impl Game {
         let ordinary = !is_relic || o.special == 0;
         let at = self.hero.position;
         let invoking =
-            is_relic && self.is_invocation_spot(at) && self.stairway_at(at.x, at.y).is_none();
+            is_relic && self.is_invocation_spot(at) && self.level.stairway_at(at.x, at.y).is_none();
         let name = self.object_name(object);
         let name = self.the(&name);
         self.you(&format!("ring {name}."));
@@ -1406,8 +1407,10 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
-        let terrain = self.terrain_at(x, y);
-        if terrain.is_obstructed() && !(monster_type.passes_walls() && self.may_pass_wall(x, y)) {
+        let terrain = self.level.terrain_at(x, y);
+        if terrain.is_obstructed()
+            && !(monster_type.passes_walls() && self.level.may_pass_wall(x, y))
+        {
             return Some(if self.level.is_tree(terrain) {
                 "cannot place a figurine in a tree!"
             } else {
@@ -1428,7 +1431,7 @@ impl Game {
     /// C: shk.c:use_unpaid_trapobj()
     pub(super) fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.terrain_at(hero_x, hero_y);
+        let terrain = self.level.terrain_at(hero_x, hero_y);
         let hero_level = self.hero.level;
         let planes = self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water");
@@ -1450,9 +1453,9 @@ impl Game {
             Some("while levitating")
         } else if self.is_pool(hero_x, hero_y) {
             Some("in water")
-        } else if self.is_lava(hero_x, hero_y) {
+        } else if self.level.is_lava(hero_x, hero_y) {
             Some("in lava")
-        } else if let Some(s) = self.stairway_at(hero_x, hero_y) {
+        } else if let Some(s) = self.level.stairway_at(hero_x, hero_y) {
             Some(if self.level.stairs[s].is_ladder {
                 "on the ladder"
             } else {
@@ -1460,8 +1463,8 @@ impl Game {
             })
         } else if terrain.is_furniture()
             || terrain.is_obstructed()
-            || self.closed_door(hero_x, hero_y)
-            || self.trap_at(self.hero.position).is_some()
+            || self.level.closed_door(hero_x, hero_y)
+            || self.level.trap_at(self.hero.position).is_some()
         {
             Some("here")
         } else if planes {
@@ -1588,7 +1591,7 @@ impl Game {
             trap.seen = true;
             self.map_trap(t, true);
             self.update_location(at.x, at.y);
-            if self.shop_room_at(at.x, at.y) != 0 {
+            if self.level.shop_room_at(at.x, at.y) != 0 {
                 self.add_damage(at.x, at.y, 0); // Schedule removal.
             }
             let name = self.trap_name(trap_type as u8, false);

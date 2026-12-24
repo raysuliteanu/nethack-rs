@@ -16,7 +16,9 @@
 //! C: trap.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Terrain};
+use crate::dungeon::level::{
+    D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, Terrain,
+};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
@@ -202,7 +204,7 @@ impl Game {
                 self.body_part_trapped("door", true);
                 self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
                 self.display.unblock_point(door.x, door.y);
-                if self.shop_room_at(door.x, door.y) != 0 {
+                if self.level.shop_room_at(door.x, door.y) != 0 {
                     self.add_damage(door.x, door.y, crate::action::digging::SHOP_DOOR_COST);
                 }
                 self.update_location(door.x, door.y);
@@ -553,7 +555,7 @@ impl Game {
             };
             self.there(&format!("isn't any sort of lock up {there}."));
             return Err(true);
-        } else if self.is_lava(x, y) {
+        } else if self.level.is_lava(x, y) {
             let name = tool.map_or_else(String::new, |tool| self.your_object_name(tool));
             self.print_message(&format!("Doing that would probably melt {name}."));
             return Err(true);
@@ -694,7 +696,7 @@ impl Game {
             self.you_cant("reach over the edge of the pit.");
             return Err(false);
         }
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             let disguise = self.monsters.get(monster).appearance_kind();
             if self.can_see_monster(monster)
                 && !matches!(disguise, APPEARANCE_FURNITURE | APPEARANCE_OBJECT)
@@ -716,10 +718,10 @@ impl Game {
                 return Err(true);
             }
         }
-        if self.terrain_at(x, y) != Terrain::Door {
+        if self.level.terrain_at(x, y) != Terrain::Door {
             let learned = self.learns_by_feeling(x, y);
             let see = if self.hero.blind() { "feel" } else { "see" };
-            if self.is_drawbridge_wall(x, y) {
+            if self.level.is_drawbridge_wall(x, y) {
                 self.you(&format!("{see} no lock on the drawbridge."));
             } else {
                 self.you(&format!("{see} no door there."));
@@ -787,17 +789,6 @@ impl Game {
             LOCK_PICK => 3 * dexterity + 30 * rogue,
             _ => 70 + dexterity,
         })
-    }
-
-    /// What the hero is told of the drawbridge at (`x`, `y`), if there is one:
-    /// whether it is raised.
-    /// C: lock.c:doopen_indir(), doclose()
-    fn drawbridge_state(&self, x: i16, y: i16) -> Option<bool> {
-        match self.terrain_at(x, y) {
-            Terrain::DrawbridgeWall | Terrain::DrawbridgeUp => Some(true),
-            Terrain::DrawbridgeDown => Some(false),
-            _ => self.is_drawbridge_wall(x, y).then_some(false),
-        }
     }
 
     /// Asks about `object`, between `prefix` and `suffix`, shortened to fit;
@@ -961,7 +952,7 @@ impl Game {
     /// Whether the hero bumps into a mimic that poses as a door.
     /// C: lock.c:stumble_on_door_mimic()
     pub(super) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
-        if let Some(monster) = self.monster_at_position(x, y)
+        if let Some(monster) = self.level.monster_at_position(x, y)
             && self.is_posing_as_door(monster)
             && !self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
         {
@@ -1018,7 +1009,7 @@ impl Game {
         let Coord { x, y } = spot;
         // Open at yourself/up/down: switch to loot unless there is a closed
         // door here (possible with Passes_walls) and direction isn't 'down'.
-        if self.hero.hero_at(x, y) && (self.hero.dz > 0 || !self.closed_door(x, y)) {
+        if self.hero.hero_at(x, y) && (self.hero.dz > 0 || !self.level.closed_door(x, y)) {
             return self.loot_command();
         }
         // This used to be done prior to get_adjacent_loc() but doing so was
@@ -1047,7 +1038,7 @@ impl Game {
             }
         }
         let door = *self.level.cell(spot).expect("on the map");
-        if let Some(raised) = self.drawbridge_state(x, y) {
+        if let Some(raised) = self.level.drawbridge_state(x, y) {
             if raised {
                 self.there("is no obvious way to open the drawbridge.");
             } else {
@@ -1115,7 +1106,7 @@ impl Game {
             if door.door_flags & D_TRAPPED != 0 {
                 self.body_part_trapped("door", true);
                 self.level.cell_mut(spot).expect("on the map").door_flags = D_NODOOR;
-                if self.shop_room_at(x, y) != 0 {
+                if self.level.shop_room_at(x, y) != 0 {
                     self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                 }
             } else {
@@ -1144,7 +1135,7 @@ impl Game {
     /// said unless `quietly`.
     /// C: lock.c:obstructed()
     pub(super) fn doorway_is_obstructed(&mut self, x: i16, y: i16, quietly: bool) -> bool {
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         let disguise = monster.map(|m| self.monsters.get(m).appearance_kind());
         if let Some(monster) = monster
             && !matches!(disguise, Some(APPEARANCE_FURNITURE | APPEARANCE_OBJECT))
@@ -1213,7 +1204,7 @@ impl Game {
         }
         let at = Coord { x, y };
         let door = *self.level.cell(at).expect("on the map");
-        if let Some(raised) = self.drawbridge_state(x, y) {
+        if let Some(raised) = self.level.drawbridge_state(x, y) {
             if raised {
                 self.print_message_the("drawbridge is already closed.");
             } else {
@@ -1498,7 +1489,7 @@ impl Game {
     fn chest_explodes(&mut self, container: ObjectId, x: i16, y: i16) -> bool {
         // The object's location need not be that of player.
         let shopkeeper = if self.is_costly_spot(x, y) {
-            let room = self.shop_room_at(x, y);
+            let room = self.level.shop_room_at(x, y);
             self.shopkeeper_of(room)
         } else {
             None
@@ -1506,7 +1497,8 @@ impl Game {
         let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
         let hero = self.hero.position;
         let shop = self.hero.shops[0];
-        let insider = shop != 0 && self.inside_shop(hero) && self.shop_room_at(x, y) == shop;
+        let insider =
+            shop != 0 && self.level.inside_shop(hero) && self.level.shop_room_at(x, y) == shop;
         let text = self.the_object_with_verb(container, Some("explode"));
         self.print_message(&format!("{text}!"));
         // Suppress user-supplied names in case the explosion is fatal, and
@@ -1573,6 +1565,19 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl Level {
+    /// What the hero is told of the drawbridge at (`x`, `y`), if there is one:
+    /// whether it is raised.
+    /// C: lock.c:doopen_indir(), doclose()
+    fn drawbridge_state(&self, x: i16, y: i16) -> Option<bool> {
+        match self.terrain_at(x, y) {
+            Terrain::DrawbridgeWall | Terrain::DrawbridgeUp => Some(true),
+            Terrain::DrawbridgeDown => Some(false),
+            _ => self.is_drawbridge_wall(x, y).then_some(false),
+        }
     }
 }
 

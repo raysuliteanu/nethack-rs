@@ -15,7 +15,7 @@
 
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
-use crate::dungeon::level::{Terrain, cell_index};
+use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
@@ -71,15 +71,6 @@ impl Game {
     fn object_position(&self, object: ObjectId) -> Coord {
         let o = self.objects.get(object);
         o.position
-    }
-
-    /// The glyph remembered at `at`.
-    fn remembered_glyph(&self, at: Coord) -> i32 {
-        self.level.memory[cell_index(at.x, at.y)].glyph
-    }
-
-    fn set_remembered_glyph(&mut self, at: Coord, glyph: i32) {
-        self.level.memory[cell_index(at.x, at.y)].glyph = glyph;
     }
 
     /// Whether the hero's chain is off the map.
@@ -180,7 +171,7 @@ impl Game {
             self.hero.ball_order = BallOrder::ChainOnTop;
         }
         self.place_object(chain, hero.x, hero.y);
-        let glyph = self.remembered_glyph(hero);
+        let glyph = self.level.remembered_glyph(hero);
         self.hero.glyph_under_ball = glyph;
         self.hero.glyph_under_chain = glyph;
         self.update_location(hero.x, hero.y);
@@ -214,7 +205,8 @@ impl Game {
             let at = self.object_position(ball);
             self.extract_object(ball);
             if blind && felt & BC_BALL != 0 {
-                self.set_remembered_glyph(at, self.hero.glyph_under_ball);
+                self.level
+                    .set_remembered_glyph(at, self.hero.glyph_under_ball);
             }
             self.maybe_unhide_at(at.x, at.y);
             self.update_location(at.x, at.y);
@@ -222,7 +214,8 @@ impl Game {
         let at = self.object_position(chain);
         self.extract_object(chain);
         if blind && felt & BC_CHAIN != 0 {
-            self.set_remembered_glyph(at, self.hero.glyph_under_chain);
+            self.level
+                .set_remembered_glyph(at, self.hero.glyph_under_chain);
         }
         self.maybe_unhide_at(at.x, at.y);
         self.update_location(at.x, at.y);
@@ -300,7 +293,7 @@ impl Game {
             BC_CHAIN
         };
         if already_blind || self.hero.swallowed {
-            let glyph = self.remembered_glyph(self.hero.position);
+            let glyph = self.level.remembered_glyph(self.hero.position);
             self.hero.glyph_under_chain = glyph;
             self.hero.glyph_under_ball = glyph;
             return;
@@ -313,13 +306,13 @@ impl Game {
             self.remove_object(ball);
         }
         self.update_location(chain_at.x, chain_at.y);
-        self.hero.glyph_under_chain = self.remembered_glyph(chain_at);
+        self.hero.glyph_under_chain = self.level.remembered_glyph(chain_at);
         if self.hero.ball_order == BallOrder::Apart {
             self.place_object(chain, chain_at.x, chain_at.y);
             self.update_location(chain_at.x, chain_at.y);
             if on_floor {
                 self.update_location(ball_at.x, ball_at.y); // See under ball.
-                self.hero.glyph_under_ball = self.remembered_glyph(ball_at);
+                self.hero.glyph_under_ball = self.level.remembered_glyph(ball_at);
                 self.place_object(ball, ball_at.x, ball_at.y);
                 self.update_location(ball_at.x, ball_at.y); // Restore ball.
             }
@@ -416,32 +409,36 @@ impl Game {
         if moved == BC_BALL | BC_CHAIN {
             // Both ball and chain moved. If felt, drop glyph.
             if felt & BC_BALL != 0 {
-                self.set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
+                self.level
+                    .set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
             }
             if felt & BC_CHAIN != 0 {
-                self.set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
+                self.level
+                    .set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
             }
             self.hero.ball_and_chain_felt = 0;
             // Pick up glyph at new location.
-            self.hero.glyph_under_ball = self.remembered_glyph(ball_to);
-            self.hero.glyph_under_chain = self.remembered_glyph(chain_to);
+            self.hero.glyph_under_ball = self.level.remembered_glyph(ball_to);
+            self.hero.glyph_under_chain = self.level.remembered_glyph(chain_to);
             self.move_object(ball, ball_to);
             self.move_object(chain, chain_to);
         } else if moved & BC_BALL != 0 {
             if felt & BC_BALL != 0 {
                 if order == BallOrder::Apart {
-                    self.set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
+                    self.level
+                        .set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
                 } else if order == BallOrder::BallOnTop {
                     if felt & BC_CHAIN != 0 {
                         self.map_object(chain, false); // Know chain is there.
                     } else {
-                        self.set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
+                        self.level
+                            .set_remembered_glyph(ball_at, self.hero.glyph_under_ball);
                     }
                 }
                 self.hero.ball_and_chain_felt &= !BC_BALL;
             }
             self.hero.glyph_under_ball = if ball_to != chain_to {
-                self.remembered_glyph(ball_to)
+                self.level.remembered_glyph(ball_to)
             } else {
                 self.hero.glyph_under_chain
             };
@@ -449,30 +446,26 @@ impl Game {
         } else if moved & BC_CHAIN != 0 {
             if felt & BC_CHAIN != 0 {
                 if order == BallOrder::Apart {
-                    self.set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
+                    self.level
+                        .set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
                 } else if order == BallOrder::ChainOnTop {
                     if felt & BC_BALL != 0 {
                         self.map_object(ball, false);
                     } else {
-                        self.set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
+                        self.level
+                            .set_remembered_glyph(chain_at, self.hero.glyph_under_chain);
                     }
                 }
                 self.hero.ball_and_chain_felt &= !BC_CHAIN;
             }
             self.hero.glyph_under_chain = if ball_to != chain_to {
-                self.remembered_glyph(chain_to)
+                self.level.remembered_glyph(chain_to)
             } else {
                 self.hero.glyph_under_ball
             };
             self.move_object(chain, chain_to);
         }
         self.hero.ball_order = self.find_ball_order();
-    }
-
-    /// Whether the chain cannot lie at `at`.
-    /// C macro: ball.c:IS_CHAIN_ROCK()
-    fn chain_is_blocked(&self, at: Coord) -> bool {
-        self.terrain_at(at.x, at.y).is_obstructed() || self.closed_door(at.x, at.y)
     }
 
     /// The hero is about to move to `at`: what that does to the ball and
@@ -527,15 +520,15 @@ impl Game {
         let ball = self.object_position(self.hero_extras.ball_object());
         let chain = self.object_position(self.hero_extras.chain_object());
         let in_middle = |at: Coord| near(to, at) <= 1 && near(at, ball) <= 1;
-        let already_in_rock = self.chain_is_blocked(hero)
-            || self.chain_is_blocked(chain)
-            || self.chain_is_blocked(ball);
+        let already_in_rock = self.level.chain_is_blocked(hero)
+            || self.level.chain_is_blocked(chain)
+            || self.level.chain_is_blocked(ball);
         let midpoint = Coord {
             x: (ball.x + to.x) / 2,
             y: (ball.y + to.y) / 2,
         };
         let unless_rock =
-            |g: &Self, at: Coord| (already_in_rock || !g.chain_is_blocked(at)).then_some(at);
+            |g: &Self, at: Coord| (already_in_rock || !g.level.chain_is_blocked(at)).then_some(at);
         let distance = squared(to, ball);
         match distance {
             // Two spaces diagonal from ball, move chain in-between.
@@ -550,8 +543,10 @@ impl Game {
                     let x = midpoint.x;
                     (Coord { x, y: to.y }, Coord { x, y: ball.y })
                 };
-                let (first_rock, second_rock) =
-                    (self.chain_is_blocked(first), self.chain_is_blocked(second));
+                let (first_rock, second_rock) = (
+                    self.level.chain_is_blocked(first),
+                    self.level.chain_is_blocked(second),
+                );
                 // Avoid pathological cases *if* not teleporting.
                 let pathological = |rock: Coord| {
                     allow_drag
@@ -634,13 +629,13 @@ impl Game {
         }
         // Water not mere continuation of previous water.
         let into_water = self.is_pool(chain_at.x, chain_at.y)
-            && (self.terrain_at(chain_at.x, chain_at.y) == Terrain::Pool
+            && (self.level.terrain_at(chain_at.x, chain_at.y) == Terrain::Pool
                 || !self.is_pool(ball_at.x, ball_at.y)
-                || self.terrain_at(ball_at.x, ball_at.y) == Terrain::Pool);
+                || self.level.terrain_at(ball_at.x, ball_at.y) == Terrain::Pool);
         let trap = if into_water {
             None
         } else {
-            self.trap_at(chain_at).filter(|&t| {
+            self.level.trap_at(chain_at).filter(|&t| {
                 let kind = i32::from(self.level.traps[t].kind);
                 is_pit(kind) || is_hole(kind)
             })
@@ -674,12 +669,12 @@ impl Game {
             // simple approach if the hero's previous location or the potential
             // between location is inaccessible.
             drag.chain = hero;
-            if squared(to, chain_at) == 4 && !self.chain_is_blocked(hero) {
+            if squared(to, chain_at) == 4 && !self.level.chain_is_blocked(hero) {
                 let between = Coord {
                     x: (to.x + chain_at.x) / 2,
                     y: (to.y + chain_at.y) / 2,
                 };
-                if !self.chain_is_blocked(between) {
+                if !self.level.chain_is_blocked(between) {
                     drag.chain = between;
                 }
             }
@@ -698,7 +693,7 @@ impl Game {
         );
         let chain_at = self.object_position(chain);
         self.you("are jerked back by the iron ball!");
-        if let Some(victim) = self.monster_at_position(chain_at.x, chain_at.y) {
+        if let Some(victim) = self.level.monster_at_position(chain_at.x, chain_at.y) {
             let die_roll = self.rng.roll(20);
             let mut to_hit = -2 + self.luck() + self.monster_armor_class(victim);
             to_hit += self.missile_adjustment(victim, ball, true);
@@ -710,8 +705,11 @@ impl Game {
             }
         }
         // Now check again in case it died.
-        if self.monster_at_position(chain_at.x, chain_at.y).is_none()
-            && self.in_out_region(chain_at.x, chain_at.y)
+        if self
+            .level
+            .monster_at_position(chain_at.x, chain_at.y)
+            .is_none()
+            && self.level.in_out_region(chain_at.x, chain_at.y)
         {
             self.hero.position = self.object_position(chain);
             self.update_location(self.hero.previous_position.x, self.hero.previous_position.y);
@@ -734,7 +732,7 @@ impl Game {
             self.hero.glyph_under_ball = if self.hero.ball_order != BallOrder::Apart {
                 self.hero.glyph_under_chain
             } else {
-                self.remembered_glyph(Coord { x, y })
+                self.level.remembered_glyph(Coord { x, y })
             };
         }
         if self.hero.hero_at(x, y) {
@@ -746,21 +744,21 @@ impl Game {
         self.hero.previous_position.x = self.hero.position.x;
         self.hero.previous_position.y = self.hero.position.y;
         let falls_in = !self.hero.levitation()
-            && self.monster_at_position(x, y).is_none()
+            && self.level.monster_at_position(x, y).is_none()
             && self.hero.trap_turns == 0
             && (self.is_pool(x, y)
-                || self.trap_at(Coord { x, y }).is_some_and(|t| {
+                || self.level.trap_at(Coord { x, y }).is_some_and(|t| {
                     let kind = i32::from(self.level.traps[t].kind);
                     is_pit(kind) || is_hole(kind)
                 }))
-            && self.in_out_region(x, y);
+            && self.level.in_out_region(x, y);
         let short = Coord {
             x: x - self.hero.dx as i16,
             y: y - self.hero.dy as i16,
         };
         if falls_in {
             self.hero.position = Coord { x, y };
-        } else if self.in_out_region(short.x, short.y) {
+        } else if self.level.in_out_region(short.x, short.y) {
             self.hero.position = short;
         }
         self.display.vision.full_recalc = true; // Hero has moved, recalc vision later.
@@ -770,14 +768,15 @@ impl Game {
             // Drop glyph under the chain.
             if self.hero.ball_and_chain_felt & BC_CHAIN != 0 {
                 let at = self.object_position(chain);
-                self.set_remembered_glyph(at, self.hero.glyph_under_chain);
+                self.level
+                    .set_remembered_glyph(at, self.hero.glyph_under_chain);
             }
             self.hero.ball_and_chain_felt = 0; // Feel nothing.
             // Pick up new glyph.
             self.hero.glyph_under_chain = if self.hero.ball_order != BallOrder::Apart {
                 self.hero.glyph_under_ball
             } else {
-                self.remembered_glyph(hero)
+                self.level.remembered_glyph(hero)
             };
         }
         self.move_object(chain, hero);
@@ -801,7 +800,7 @@ impl Game {
             TT_WEB => {
                 pull(self, "web");
                 self.print_message_the("web is destroyed!");
-                if let Some(web) = self.trap_at(self.hero.position) {
+                if let Some(web) = self.level.trap_at(self.hero.position) {
                     self.delete_trap(web);
                 }
             }
@@ -991,7 +990,7 @@ impl Game {
             self.place_object(ball, at.x, at.y);
             self.stack_object(ball);
             self.free_hero_from_trap(true);
-            self.delete_engraving_at(at.x, at.y);
+            self.level.delete_engraving_at(at.x, at.y);
             self.update_location(at.x, at.y);
         }
     }
@@ -1005,7 +1004,7 @@ impl Game {
             self.extract_object(ball);
             self.punish(Some(ball)); // The ball marks an unearthed buried ball.
             self.free_hero_from_trap(false);
-            self.delete_engraving_at(at.x, at.y);
+            self.level.delete_engraving_at(at.x, at.y);
             self.update_location(at.x, at.y);
         }
     }
@@ -1016,6 +1015,23 @@ impl Game {
             .worn
             .ball
             .is_some_and(|ball| self.objects.get(ball).location == OBJ_FLOOR)
+    }
+}
+
+impl Level {
+    /// The glyph remembered at `at`.
+    fn remembered_glyph(&self, at: Coord) -> i32 {
+        self.memory[cell_index(at.x, at.y)].glyph
+    }
+
+    fn set_remembered_glyph(&mut self, at: Coord, glyph: i32) {
+        self.memory[cell_index(at.x, at.y)].glyph = glyph;
+    }
+
+    /// Whether the chain cannot lie at `at`.
+    /// C macro: ball.c:IS_CHAIN_ROCK()
+    fn chain_is_blocked(&self, at: Coord) -> bool {
+        self.terrain_at(at.x, at.y).is_obstructed() || self.closed_door(at.x, at.y)
     }
 }
 

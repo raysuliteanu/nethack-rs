@@ -85,11 +85,12 @@ impl Game {
         let damage_type = beam_type % 10;
         let hero_s = kind >= 0;
         let see_it = self.display.vision.can_see_location(x, y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let mut range_change = 0;
         match damage_type {
             ZT_FIRE => {
                 if let Some(web) = self
+                    .level
                     .trap_at(at)
                     .filter(|&t| i32::from(self.level.traps[t].kind) == WEB)
                 {
@@ -102,7 +103,7 @@ impl Game {
                         self.update_location(x, y);
                     }
                 }
-                if self.is_ice(x, y) {
+                if self.level.is_ice(x, y) {
                     self.melt_ice(Coord { x, y }, None);
                 } else if self.is_pool(x, y) {
                     range_change -= self.fire_boils_water(at, hero_s);
@@ -117,9 +118,9 @@ impl Game {
                 }
             }
             ZT_COLD => {
-                if self.is_pool(x, y) || self.is_lava(x, y) || terrain == Terrain::LavaWall {
+                if self.is_pool(x, y) || self.level.is_lava(x, y) || terrain == Terrain::LavaWall {
                     range_change -= self.cold_freezes_liquid(at);
-                } else if self.is_ice(x, y) {
+                } else if self.level.is_ice(x, y) {
                     // Already ice here, so just firm it up; only ice that is
                     // already timed is affected.
                     let left = self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY);
@@ -159,7 +160,7 @@ impl Game {
                         self.message_no_repeat(&format!("The iron bars {how}."));
                     }
                     self.dissolve_iron_bars(x, y);
-                    if self.shop_room_at(x, y) != 0 {
+                    if self.level.shop_room_at(x, y) != 0 {
                         self.add_damage(x, y, if hero_s { SHOP_BARS_COST } else { 0 });
                         *shop_damage |= hero_s;
                     }
@@ -192,7 +193,7 @@ impl Game {
             }
         }
         // Regular door absorbs remaining zap range, possibly gets destroyed.
-        if self.closed_door(x, y) {
+        if self.level.closed_door(x, y) {
             range_change = -1000;
             // The new state, what the hero sees, and else senses or hears.
             let broken = match damage_type {
@@ -223,7 +224,7 @@ impl Game {
             };
             match broken {
                 Some((mask, seen, sensed, heard)) => {
-                    if self.shop_room_at(x, y) != 0 {
+                    if self.level.shop_room_at(x, y) != 0 {
                         if hero_s {
                             self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                             *shop_damage = true;
@@ -268,7 +269,7 @@ impl Game {
             };
             self.you(&format!("{how} of smoke."));
         }
-        if !ignore_monster && let Some(monster) = self.monster_at_position(x, y) {
+        if !ignore_monster && let Some(monster) = self.level.monster_at_position(x, y) {
             self.wake_up(monster, hero_s);
         }
         range_change
@@ -297,7 +298,7 @@ impl Game {
             enveloped = self.options.instance_flags.last_msg
                 == crate::dungeon::region::PLNMSG_ENVELOPED_IN_GAS;
         }
-        let pool = self.terrain_at(x, y) == Terrain::Pool;
+        let pool = self.level.terrain_at(x, y) == Terrain::Pool;
         let mut trap = None;
         if pool {
             let cell = self.level.cell_mut(at).expect("on the map");
@@ -318,7 +319,7 @@ impl Game {
         if !pool {
             return 0;
         }
-        let monster = self.monster_at_position(x, y);
+        let monster = self.level.monster_at_position(x, y);
         // Eels are forced out of hiding.
         if let Some(monster) = monster
             && self.monster_type_of(monster).is_swimmer()
@@ -346,9 +347,9 @@ impl Game {
         use crate::level_generation::caves::{ICED_MOAT, ICED_POOL};
         let Coord { x, y } = at;
         let see_it = self.display.vision.can_see_location(x, y);
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let lava_wall = terrain == Terrain::LavaWall;
-        let lava = self.is_lava(x, y) || lava_wall;
+        let lava = self.level.is_lava(x, y) || lava_wall;
         let moat = self.is_moat(x, y);
         let chance = (5 + i32::from(self.level.temperature) * 10).max(2);
         if terrain == Terrain::Water || (lava_wall && self.rng.below(chance) != 0) {
@@ -363,7 +364,7 @@ impl Game {
         }
         let body = self.water_body_name(x, y);
         let wall = |g: &Self, y: i16| {
-            crate::dungeon::level::is_on_map(x, y) && g.terrain_at(x, y).is_wall()
+            crate::dungeon::level::is_on_map(x, y) && g.level.terrain_at(x, y).is_wall()
         };
         let vertical = wall(self, y - 1) || wall(self, y + 1);
         let cell = self.level.cell_mut(at).expect("on the map");
@@ -427,7 +428,7 @@ impl Game {
                     self.you("are firmly stuck in the cooling rock.");
                 }
             }
-        } else if let Some(monster) = self.monster_at_position(x, y)
+        } else if let Some(monster) = self.level.monster_at_position(x, y)
             && self.monster_type_of(monster).is_swimmer()
             && self.monsters.get(monster).undetected
         {

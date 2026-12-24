@@ -932,7 +932,7 @@ impl Game {
         let Some(object) = food else {
             let hero = self.hero.position;
             if self.still_chewing(hero.x, hero.y)
-                && self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars
+                && self.level.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars
             {
                 self.you("pause to swallow.");
             }
@@ -1219,7 +1219,7 @@ impl Game {
     fn offer_floor_metal(&mut self) -> Option<Option<ObjectId>> {
         use crate::dungeon::trap::TT_BEARTRAP;
         let hero = self.hero.position;
-        let bear_trap = self.trap_at(hero).filter(|&trap| {
+        let bear_trap = self.level.trap_at(hero).filter(|&trap| {
             let t = &self.level.traps[trap];
             t.seen && i32::from(t.kind) == BEAR_TRAP
         });
@@ -1247,9 +1247,10 @@ impl Game {
                 _ => self.context.loop_state.allow_other_choice = true,
             }
         }
-        if self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars {
-            let tough =
-                self.door_flags_at(hero.x, hero.y) & crate::dungeon::level::W_NONDIGGABLE != 0;
+        if self.level.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars {
+            let tough = self.level.door_flags_at(hero.x, hero.y)
+                & crate::dungeon::level::W_NONDIGGABLE
+                != 0;
             if tough || self.hero.nutrition > 1500 {
                 let why = if tough { "cannot" } else { "are too full to" };
                 self.print_message(&format!("There are iron bars here but you {why} eat them."));
@@ -1418,11 +1419,11 @@ impl Game {
         }
         let hero = self.hero.position;
         // Vomiting on an altar is, all things considered, rather impolite.
-        if self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::Altar {
+        if self.level.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::Altar {
             self.altar_wrath(hero.x, hero.y);
         }
         // Stomach acid is stronger than normal.
-        if you.acidic() && self.is_ice(hero.x, hero.y) {
+        if you.acidic() && self.level.is_ice(hero.x, hero.y) {
             let melts = "Your stomach acid melts straight through the ice!";
             self.melt_ice(hero, Some(melts));
         }

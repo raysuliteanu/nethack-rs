@@ -27,7 +27,7 @@ use nethack_data::tables::ids::*;
 /// C: apply.c:get_valid_jump_position()
 fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
-        && (game.terrain_at(x, y) >= Terrain::Door || game.hero.has_property(PASSES_WALLS))
+        && (game.level.terrain_at(x, y) >= Terrain::Door || game.hero.has_property(PASSES_WALLS))
         && game
             .jump_obstacle(Coord { x, y }, game.context.loop_state.jumping_is_magic)
             .is_none()
@@ -157,7 +157,7 @@ impl Game {
                 return ECMD_TIME;
             }
             // Jumping in place on a trap will trigger it.
-            if let Some(trap) = self.trap_at(spot) {
+            if let Some(trap) = self.level.trap_at(spot) {
                 let how = if self.flying() { "fly" } else { "come" };
                 self.you(&format!("jump up and {how} back down."));
                 self.trigger_trap(
@@ -219,7 +219,7 @@ impl Game {
             TT_PIT => self.you("leap from the pit!"),
             TT_WEB => {
                 self.you("tear the web apart as you pull yourself free!");
-                if let Some(trap) = self.trap_at(self.hero.position) {
+                if let Some(trap) = self.level.trap_at(self.hero.position) {
                     self.delete_trap(trap);
                 }
             }
@@ -329,10 +329,10 @@ impl Game {
             if self.hero.has_property(PASSES_WALLS) {
                 return true;
             }
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             terrain > Terrain::DrawbridgeWall
                 && !(terrain == Terrain::Door
-                    && (self.closed_door(x, y)
+                    && (self.level.closed_door(x, y)
                         || (trajectory != ANY && door_blocks(Coord { x, y }))))
                 && !(self.object_kind_at(BOULDER, x, y)
                     && !self.catalog.monster_types[self.hero.current_species.index()]

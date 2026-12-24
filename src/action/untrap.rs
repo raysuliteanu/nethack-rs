@@ -142,7 +142,9 @@ impl Game {
         // Non-spiders are less adept at dealing with webs.
         if kind == WEB {
             let blade = self.web_cutting_blade();
-            if let Some(blade) = blade.filter(|_| self.monster_at_position(at.x, at.y).is_none()) {
+            if let Some(blade) =
+                blade.filter(|_| self.level.monster_at_position(at.x, at.y).is_none())
+            {
                 if self.wields_artifact(ART_STING) || self.attacks_with_fire(blade) {
                     chance = 1;
                 }
@@ -224,7 +226,7 @@ impl Game {
         self.options.instance_flags.failing_untrap += 1;
         self.spot_effects(true);
         self.options.instance_flags.failing_untrap -= 1;
-        if let Some(trap) = self.trap_at(self.hero.position) {
+        if let Some(trap) = self.level.trap_at(self.hero.position) {
             self.level.traps[trap].seen = true;
         }
         self.exercise(A_WIS, false);
@@ -235,7 +237,7 @@ impl Game {
     fn try_to_disarm(&mut self, trap: usize, fails: bool) -> Attempt {
         let t = &self.level.traps[trap];
         let (kind, at, own) = (i32::from(t.kind), t.position, t.made_by_hero);
-        let monster = self.monster_at_position(at.x, at.y);
+        let monster = self.level.monster_at_position(at.x, at.y);
         let under_hero = self.hero.dx == 0 && self.hero.dy == 0;
         let holds = matches!(kind, BEAR_TRAP | WEB);
         // Test for monster first, monsters are displayed instead of trap.
@@ -324,7 +326,7 @@ impl Game {
     /// C: trap.c:try_disarm()
     fn web_spreads_to_hero(&mut self) {
         let hero = self.hero.position;
-        let here = self.trap_at(hero);
+        let here = self.level.trap_at(hero);
         // Don't always try to spread the web.
         if self.creature_type(Creature::Hero).webmaker() || self.rng.below(3) != 0 {
             return;
@@ -354,7 +356,7 @@ impl Game {
         // Ok, disarm it.
         let t = &self.level.traps[trap];
         let (bear_trap, at) = (i32::from(t.kind) == BEAR_TRAP, t.position);
-        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
             self.monsters.get_mut(monster).trapped = false;
             let name = self.monster_name(monster);
             let what = if bear_trap { "bear trap" } else { "web" };
@@ -674,7 +676,7 @@ impl Game {
             self.print_message_the("perils lurking there are beyond your grasp.");
             return false;
         }
-        let trap = self.trap_at(at).filter(|&t| self.level.traps[t].seen);
+        let trap = self.level.trap_at(at).filter(|&t| self.level.traps[t].seen);
         let here = self.hero.hero_at(x, y);
         // Are there one or more containers here?
         let index = crate::dungeon::level::cell_index(x, y);
@@ -749,7 +751,7 @@ impl Game {
                 return true;
             }
         }
-        if self.terrain_at(x, y) != Terrain::Door {
+        if self.level.terrain_at(x, y) != Terrain::Door {
             if !trap_skipped {
                 self.you("know of no traps there.");
             }
@@ -840,7 +842,7 @@ impl Game {
             ));
             return Some(true);
         }
-        let monster = self.monster_at_position(at.x, at.y);
+        let monster = self.level.monster_at_position(at.x, at.y);
         if let Some(monster) = monster
             && matches!(
                 self.monsters.get(monster).appearance_kind(),
@@ -879,7 +881,7 @@ impl Game {
     /// C: trap.c:untrap()
     pub(super) fn untrap_door(&mut self, at: Coord, sure: bool, confused: bool) -> bool {
         let Coord { x, y } = at;
-        let flags = self.door_flags_at(x, y);
+        let flags = self.level.door_flags_at(x, y);
         match flags {
             D_NODOOR => {
                 let how = if self.hero.blind() { "feel" } else { "see" };
@@ -920,16 +922,16 @@ impl Game {
         if self.bungles_disarming(sure, confused, skill) {
             self.you("set it off!");
             self.body_part_trapped("door", true);
-            self.set_door_flags(x, y, |_| D_NODOOR);
+            self.level.set_door_flags(x, y, |_| D_NODOOR);
             self.display.unblock_point(x, y);
             self.update_location(x, y);
             // (Probably ought to charge for this damage...)
-            if self.shop_room_at(x, y) != 0 {
+            if self.level.shop_room_at(x, y) != 0 {
                 self.add_damage(x, y, 0);
             }
         } else {
             self.you("disarm it!");
-            self.set_door_flags(x, y, |flags| flags & !D_TRAPPED);
+            self.level.set_door_flags(x, y, |flags| flags & !D_TRAPPED);
             self.more_experienced(8, 0);
             self.check_new_experience_level();
         }

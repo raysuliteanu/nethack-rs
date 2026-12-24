@@ -312,8 +312,8 @@ impl Game {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let (from_x, from_y, to_x, to_y) = (a.position.x, a.position.y, d.position.x, d.position.y);
         let a_type = self.monster_type_of(aggressor);
-        if self.monster_at_position(from_x, from_y) != Some(aggressor)
-            || self.monster_at_position(to_x, to_y) != Some(defender)
+        if self.level.monster_at_position(from_x, from_y) != Some(aggressor)
+            || self.level.monster_at_position(to_x, to_y) != Some(defender)
         {
             return ATTACK_MISSED;
         }
@@ -373,11 +373,11 @@ impl Game {
             }
             return self.aggressor_petrified(aggressor, visible);
         }
-        self.take_monster_off_map(from_x, from_y); // Pick up from orig position.
+        self.level.take_monster_off_map(from_x, from_y); // Pick up from orig position.
         if self.monsters.get(defender).worm_number != 0 {
             self.remove_worm(defender);
         } else {
-            self.take_monster_off_map(to_x, to_y);
+            self.level.take_monster_off_map(to_x, to_y);
         }
         self.place_monster(aggressor, to_x, to_y); // Put down at target spot.
         self.place_monster(defender, from_x, from_y);
@@ -572,6 +572,7 @@ impl Game {
         let (x, y) = self.creature_position(creature);
         trapped
             && self
+                .level
                 .trap_at(Coord { x, y })
                 .is_some_and(|t| is_pit(i32::from(self.level.traps[t].kind)))
     }
@@ -640,7 +641,7 @@ impl Game {
             // Target might no longer be there.
             let at = self.context.projectile_position;
             if index > 0
-                && (self.monster_at_position(at.x, at.y) != Some(defender)
+                && (self.level.monster_at_position(at.x, at.y) != Some(defender)
                     || self.monsters.get(aggressor).is_dead()
                     || self.monsters.get(defender).is_dead())
             {
@@ -1247,10 +1248,10 @@ impl Game {
                 Creature::Monster(_) => self.creature_type(creature).passes_walls(),
             };
             let (x, y) = self.creature_position(creature);
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             !passes
                 && (terrain.is_obstructed()
-                    || self.closed_door(x, y)
+                    || self.level.closed_door(x, y)
                     || terrain == Terrain::Tree
                     // Not if the swallower is whirly; C tests it for the
                     // defender's spot and the defender for the other.
@@ -1325,8 +1326,8 @@ impl Game {
         let (a_x, a_y, mut x, mut y) = (a.position.x, a.position.y, d.position.x, d.position.y);
         // Leave defender in its monster chain at current location but take it
         // off the map.
-        self.take_monster_off_map(x, y);
-        self.take_monster_off_map(a_x, a_y); // Pick up from orig position.
+        self.level.take_monster_off_map(x, y);
+        self.level.take_monster_off_map(a_x, a_y); // Pick up from orig position.
         self.place_monster(aggressor, x, y); // Put down at target spot.
         self.update_location(a_x, a_y); // Erase old position.
         self.update_location(x, y); // Update new position.
@@ -1343,19 +1344,19 @@ impl Game {
             // place: the defender might have been in water.
             let engulfer = self.monsters.get(aggressor).clone();
             if !self.good_position(x, y, Some(&engulfer), MM_IGNOREWATER) {
-                if self.monster_at_position(x, y) == Some(aggressor) {
-                    self.take_monster_off_map(x, y);
+                if self.level.monster_at_position(x, y) == Some(aggressor) {
+                    self.level.take_monster_off_map(x, y);
                     self.update_location(x, y);
                 }
                 (x, y) = (a_x, a_y); // Put back at old position.
             }
-            if self.monster_at_position(x, y) != Some(aggressor) {
+            if self.level.monster_at_position(x, y) != Some(aggressor) {
                 self.place_monster(aggressor, x, y);
                 self.update_location(x, y);
             }
             // Aggressor moves to <dx,dy> and might encounter trouble there.
             if self.monster_in_liquid(aggressor)
-                || (self.trap_at(Coord { x, y }).is_some()
+                || (self.level.trap_at(Coord { x, y }).is_some()
                     && self.trigger_monster_trap(aggressor, NO_TRAP_FLAGS) == TrapResult::Killed)
             {
                 status |= ATTACK_AGGRESSOR_DIED;
@@ -1377,7 +1378,7 @@ impl Game {
                 };
                 self.print_message(&format!("{name} is {how}!"));
             }
-            self.take_monster_off_map(x, y);
+            self.level.take_monster_off_map(x, y);
             self.place_monster(aggressor, a_x, a_y);
             self.place_monster(defender, x, y);
             self.update_location(a_x, a_y);
@@ -1525,9 +1526,9 @@ impl Game {
             };
         }
         let (d_x, d_y) = (d.position.x, d.position.y);
-        if self.monster_at_position(d_x, d_y) == Some(aggressor) {
+        if self.level.monster_at_position(d_x, d_y) == Some(aggressor) {
             // See gulpmm().
-            self.take_monster_off_map(d_x, d_y);
+            self.level.take_monster_off_map(d_x, d_y);
             self.monsters.get_mut(defender).hit_points = 1; // Otherwise place_monster will complain.
             self.place_monster(defender, d_x, d_y);
             self.monsters.get_mut(defender).hit_points = 0;

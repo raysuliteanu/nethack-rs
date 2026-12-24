@@ -40,8 +40,8 @@ impl Game {
         }
         let o = self.objects.get(outer);
         match o.location {
-            OBJ_FLOOR if self.is_ice(o.position.x, o.position.y) => OnIce::OnTop,
-            OBJ_BURIED if self.is_ice(o.position.x, o.position.y) => OnIce::Under,
+            OBJ_FLOOR if self.level.is_ice(o.position.x, o.position.y) => OnIce::OnTop,
+            OBJ_BURIED if self.level.is_ice(o.position.x, o.position.y) => OnIce::Under,
             _ => OnIce::No,
         }
     }
@@ -79,7 +79,7 @@ impl Game {
         // No more ice to melt away.
         self.level_extras
             .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
-        if self.trap_at(at).is_some() {
+        if self.level.trap_at(at).is_some() {
             self.trap_loses_ice(at);
         }
         self.object_ice_effects(x, y, false);
@@ -116,7 +116,7 @@ impl Game {
         if self.hero.hero_at(x, y) {
             self.spot_effects(true); // Possibly drown, notice objects.
         } else if self.is_pool(x, y)
-            && let Some(monster) = self.monster_at_position(x, y)
+            && let Some(monster) = self.level.monster_at_position(x, y)
         {
             self.monster_in_liquid(monster);
         }
@@ -125,8 +125,10 @@ impl Game {
     /// The trap at `at` loses the ice that it was on.
     /// C: trap.c:trap_ice_effects()
     fn trap_loses_ice(&mut self, at: Coord) {
-        let Some(trap) = self.trap_at(at) else { return };
-        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+        let Some(trap) = self.level.trap_at(at) else {
+            return;
+        };
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
             self.monsters.get_mut(monster).trapped = false;
         }
         match i32::from(self.level.traps[trap].kind) {
@@ -173,7 +175,7 @@ impl Game {
         if self.hero.trap_turns != 0 && self.hero.hero_at(x, y) {
             self.free_hero_from_trap(true);
         }
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             self.monsters.get_mut(monster).trapped = false;
         }
         self.delete_trap(trap);

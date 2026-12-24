@@ -40,7 +40,7 @@ impl Game {
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
         }
-        if self.terrain_at(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
+        if self.level.terrain_at(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
             return true;
         }
         if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
@@ -58,7 +58,7 @@ impl Game {
 
     /// C: engrave.c:sengr_at(), strictly.
     pub(crate) fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
-        self.engraving_at(x, y).is_some_and(|i| {
+        self.level.engraving_at(x, y).is_some_and(|i| {
             let engraving = &self.level.engravings[i];
             engraving.kind != crate::action::engrave::HEADSTONE
                 && engraving.time <= self.clock.moves
@@ -94,12 +94,12 @@ impl Game {
         if !allow_u && self.hero.hero_at(x, y) && !is_engulfer && !is_steed {
             return false;
         }
-        if self.monster_at_position(x, y).is_some() && avoid_monsters {
+        if self.level.monster_at_position(x, y).is_some() && avoid_monsters {
             return false;
         }
         let mut monster_kind = None;
         if let Some(monster) = monster {
-            if let Some(other) = self.monster_at_position(x, y)
+            if let Some(other) = self.level.monster_at_position(x, y)
                 && (other.0 != monster.id || monster.worm_number != 0)
             {
                 return false;
@@ -109,20 +109,20 @@ impl Game {
             if self.is_pool(x, y) && !ignore_water {
                 return monster_type.is_swimmer()
                     || (!self.topology.is_named(self.hero.level, "water")
-                        && !self.is_water_wall(x, y)
+                        && !self.level.is_water_wall(x, y)
                         && self.monster_in_air(monster));
             } else if monster_type.symbol == S_EEL && self.rng.below(13) != 0 && !ignore_water {
                 return false;
-            } else if self.is_lava(x, y) && !ignore_lava {
+            } else if self.level.is_lava(x, y) && !ignore_lava {
                 if monster_type.index == i32::from(PM_FLOATING_EYE.0) {
                     return false;
                 }
                 return self.monster_in_air(monster) || monster_type.likes_lava();
             }
-            if monster_type.passes_walls() && self.may_pass_wall(x, y) {
+            if monster_type.passes_walls() && self.level.may_pass_wall(x, y) {
                 return true;
             }
-            if monster_type.amorphous() && self.closed_door(x, y) {
+            if monster_type.amorphous() && self.level.closed_door(x, y) {
                 return true;
             }
             if check_scary
@@ -135,9 +135,9 @@ impl Game {
                 return false;
             }
         }
-        if !self.accessible(x, y)
+        if !self.level.accessible(x, y)
             && !(self.is_pool(x, y) && ignore_water)
-            && !(self.is_lava(x, y) && ignore_lava)
+            && !(self.level.is_lava(x, y) && ignore_lava)
         {
             return false;
         }
@@ -146,7 +146,9 @@ impl Game {
         }
         // Avoiding monsters means one is being created.
         if avoid_monsters
-            && self.is_exclusion_zone(crate::level_generation::special_level::LR_MONGEN, x, y)
+            && self
+                .level
+                .is_exclusion_zone(crate::level_generation::special_level::LR_MONGEN, x, y)
         {
             return false;
         }
@@ -216,8 +218,8 @@ impl Game {
                         continue;
                     }
                     let (x16, y16) = (x as i16, y as i16);
-                    if (skip_monsters && self.monster_at_position(x16, y16).is_some())
-                        || (skip_inaccessible && self.terrain_at(x16, y16) < Terrain::Pool)
+                    if (skip_monsters && self.level.monster_at_position(x16, y16).is_some())
+                        || (skip_inaccessible && self.level.terrain_at(x16, y16) < Terrain::Pool)
                     {
                         continue;
                     }
@@ -543,7 +545,7 @@ impl Game {
         use nethack_data::tables::ids::STRAT_APPEARMSG;
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.position.x, m.position.y);
-        if (x, y) == (old_x, old_y) && self.monster_at_position(x, y) == Some(monster) {
+        if (x, y) == (old_x, old_y) && self.level.monster_at_position(x, y) == Some(monster) {
             return; // That was easy.
         }
         let in_shop = m.is_shopkeeper && self.in_own_shop(monster);

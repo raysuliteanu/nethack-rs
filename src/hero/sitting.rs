@@ -467,7 +467,7 @@ impl Game {
             }
             return ECMD_OK;
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         let gremlin = self.hero.hero_polymorphed() && species == PM_GREMLIN;
         if (self.is_pool(x, y) && !self.underwater())
             || (gremlin && (terrain == Terrain::Fountain || self.is_pool(x, y)))
@@ -476,7 +476,7 @@ impl Game {
             self.sit_in_water();
             return ECMD_TIME;
         }
-        let trap = self.trap_at(self.hero.position);
+        let trap = self.level.trap_at(self.hero.position);
         // Ensure we're not standing on the precipice.
         let on_edge = trap.is_some_and(|trap| {
             let t = &self.level.traps[trap];
@@ -610,7 +610,7 @@ impl Game {
         if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREMLIN {
             // Splitting--or failing to do so--protects gear from the water.
             if self.split_monster(Creature::Hero, None).is_some()
-                && self.terrain_at(x, y) == Terrain::Fountain
+                && self.level.terrain_at(x, y) == Terrain::Fountain
             {
                 self.dry_up_fountain(x, y, true);
             }
@@ -652,7 +652,7 @@ impl Game {
             Terrain::Grave => sit_on(self, "grave"),
             Terrain::Stairs => sit_on(self, "stairs"),
             Terrain::Ladder => sit_on(self, "ladder"),
-            _ if self.is_lava(x, y) => {
+            _ if self.level.is_lava(x, y) => {
                 // Must be WWalking.
                 let lava = self.hallucination_liquid("lava");
                 sit_on(self, lava);
@@ -671,7 +671,7 @@ impl Game {
                 let damage = self.rng.dice(dice, 10); // Lava damage.
                 self.lose_hit_points(damage, Killer::By("sitting on lava"));
             }
-            _ if self.is_ice(x, y) => {
+            _ if self.level.is_ice(x, y) => {
                 sit_on(self, "ice");
                 if !self.hero.has_property(COLD_RES) {
                     self.print_message_the("ice feels cold.");

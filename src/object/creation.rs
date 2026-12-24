@@ -1676,7 +1676,7 @@ impl Game {
         let mut action = ROT_CORPSE;
         let mut turns_left = 0;
         let mut restart_timer = false;
-        let on_ice_here = (on_floor || buried) && self.is_ice(x, y);
+        let on_ice_here = (on_floor || buried) && self.level.is_ice(x, y);
         if o.kind == CORPSE && on_ice_here {
             turns_left = self.stop_timer(action, arg);
             if turns_left == 0 {

@@ -468,9 +468,9 @@ impl Game {
         }
         let hero = self.hero.position;
         if !self.hero.swallowed
-            && let Some(region) = self.visible_region_at(hero.x, hero.y)
+            && let Some(region) = self.level.visible_region_at(hero.x, hero.y)
         {
-            let what = if self.region_damage(region) != 0 {
+            let what = if self.level.region_damage(region) != 0 {
                 "poison gas"
             } else {
                 "vapor"
@@ -1296,7 +1296,7 @@ impl Game {
             && !self.hero.levitation()
             && !self.flying()
             && self.water_walking()
-            && (self.is_pool(hero.x, hero.y) || self.is_lava(hero.x, hero.y))
+            && (self.is_pool(hero.x, hero.y) || self.level.is_lava(hero.x, hero.y))
     }
 
     /// How the hero hides, or what they mimic.
@@ -1330,6 +1330,7 @@ impl Game {
             return format!("hiding on the {}", self.ceiling(hero));
         } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             let spiked = self
+                .level
                 .trap_at(hero)
                 .is_some_and(|t| i32::from(self.level.traps[t].kind) == SPIKED_PIT);
             let spiked = if spiked { "spiked " } else { "" };
@@ -1362,7 +1363,7 @@ impl Game {
             }
             _ => {}
         }
-        match self.trap_at(self.hero.position) {
+        match self.level.trap_at(self.hero.position) {
             Some(trap) => {
                 let kind = self.level.traps[trap].kind;
                 format!("trapped in {}", an(&self.trap_name(kind, false)))

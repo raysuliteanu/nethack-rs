@@ -87,10 +87,10 @@ impl Game {
             return false;
         }
         // Drown or burn? The hero might be a swimmer.
-        if self.is_lava(hero.x, hero.y) {
+        if self.level.is_lava(hero.x, hero.y) {
             self.lava_burns_hero()
         } else {
-            (!self.water_walking() || self.is_water_wall(hero.x, hero.y))
+            (!self.water_walking() || self.level.is_water_wall(hero.x, hero.y))
                 && (new_spot || !self.hero.underwater || !self.survives_in_water())
                 && self.hero_enters_water()
         }
@@ -104,7 +104,7 @@ impl Game {
             if water_plane {
                 self.you("pop into an air bubble.");
                 self.options.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
-            } else if self.is_lava(hero.x, hero.y) {
+            } else if self.level.is_lava(hero.x, hero.y) {
                 let water = self.hallucination_liquid("water");
                 self.you(&format!("leave the {water}...")); // Oops!
             } else {
@@ -142,7 +142,7 @@ impl Game {
             "on"
         };
         let surface = self.surface(hero.x, hero.y);
-        let on_ice = self.is_ice(hero.x, hero.y);
+        let on_ice = self.level.is_ice(hero.x, hero.y);
         let what = match surface {
             _ if on_ice => self.ice_description(hero),
             "floor" | "ground" => "solid ground".to_owned(),
@@ -172,7 +172,7 @@ impl Game {
     /// C: trap.c:rescued_from_terrain()
     pub(super) fn rescued_from_terrain(&mut self, how: Death) {
         let hero = self.hero.position;
-        let terrain = self.terrain_at(hero.x, hero.y);
+        let terrain = self.level.terrain_at(hero.x, hero.y);
         let water_plane = self.topology.is_water_plane(self.hero.level);
         let told = match how {
             Death::Drowned if self.is_pool(hero.x, hero.y) => {
@@ -202,7 +202,7 @@ impl Game {
                 self.you(&format!("find yourself {place} {water}."));
                 true
             }
-            Death::Burned | Death::Dissolved if self.is_lava(hero.x, hero.y) => {
+            Death::Burned | Death::Dissolved if self.level.is_lava(hero.x, hero.y) => {
                 let lava = self.hallucination_liquid("molten lava");
                 self.you(&format!("find yourself on top of {lava}."));
                 true
@@ -243,7 +243,7 @@ impl Game {
     /// C: trap.c:drown()
     pub(crate) fn hero_enters_water(&mut self) -> bool {
         let hero = self.hero.position;
-        let solid = self.is_water_wall(hero.x, hero.y);
+        let solid = self.level.is_water_wall(hero.x, hero.y);
         let mut wading = false;
         self.feel_or_update_location(hero.x, hero.y); // In case Blind, map the water here.
         // Happily wading in the same contiguous pool.
@@ -724,7 +724,7 @@ impl Game {
             return; // This shouldn't happen.
         }
         let hero = self.hero.position;
-        if !self.is_lava(hero.x, hero.y) {
+        if !self.level.is_lava(hero.x, hero.y) {
             self.free_hero_from_trap(false); // This shouldn't happen either.
             return;
         }

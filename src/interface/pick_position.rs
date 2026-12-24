@@ -20,7 +20,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, command_function, direction_from_delta, visible_control,
 };
 use crate::display::{glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol};
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::{Game, Hero, Options};
 use crate::interface::key_bindings::SpecialKey;
 use crate::interface::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
@@ -697,19 +697,6 @@ impl Game {
         Some(map)
     }
 
-    /// Whether (`x`, `y`) is the known vibrating square.
-    /// C: getpos.c:known_vibrating_square_at()
-    /// C: hack.c:invocation_pos()
-    fn known_vibrating_square_at(&self, x: i16, y: i16) -> bool {
-        let position = Coord { x, y };
-        // As C's `invocation_pos()`; the vibrating square is the only
-        // trap of its kind on its level.
-        self.trap_at(position).is_some_and(|t| {
-            let trap = &self.level.traps[t];
-            trap.kind == VIBRATING_SQUARE as u8 && trap.seen
-        })
-    }
-
     /// Whether (`x`, `y`) is a spot of kind `location_kind` for the jump keys,
     /// within the filter in effect (`area` for the area filter).
     /// C: getpos.c:gather_locs_interesting()
@@ -796,7 +783,7 @@ impl Game {
                             || is_map_symbol_corridor(symbol)))
                         || glyph == GLYPH_NOTHING_OFF
                         || glyph == crate::display::GLYPH_UNEXPLORED)
-                    || self.known_vibrating_square_at(x, y)
+                    || self.level.known_vibrating_square_at(x, y)
             }
             _ => {
                 glyph_is_monster(glyph)
@@ -1019,7 +1006,7 @@ impl Game {
                         || (self.level.hero_memory
                             && self.options.instance_flags.terrain_mode == 0
                             && matches(self.level.memory[index].glyph))
-                        || (c == b'~' && self.known_vibrating_square_at(map_x, map_y))
+                        || (c == b'~' && self.level.known_vibrating_square_at(map_x, map_y))
                         || (self.level.seen_angles_at(Coord { x: map_x, y: map_y }) != 0
                             && matches(self.back_to_glyph(map_x, map_y)));
                     if found {
@@ -1392,6 +1379,21 @@ impl Game {
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;
         result
+    }
+}
+
+impl Level {
+    /// Whether (`x`, `y`) is the known vibrating square.
+    /// C: getpos.c:known_vibrating_square_at()
+    /// C: hack.c:invocation_pos()
+    fn known_vibrating_square_at(&self, x: i16, y: i16) -> bool {
+        let position = Coord { x, y };
+        // As C's `invocation_pos()`; the vibrating square is the only
+        // trap of its kind on its level.
+        self.trap_at(position).is_some_and(|t| {
+            let trap = &self.traps[t];
+            trap.kind == VIBRATING_SQUARE as u8 && trap.seen
+        })
     }
 }
 

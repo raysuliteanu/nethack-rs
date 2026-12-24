@@ -201,7 +201,7 @@ impl Game {
     /// C: shk.c:shop_debt()
     pub(crate) fn report_shop_finances(&mut self) {
         let hero = self.hero.position;
-        let room = self.shop_room_inside(hero);
+        let room = self.level.shop_room_inside(hero);
         let mut here = self.shopkeeper_of(room);
         let debt = |g: &Game, s: MonsterId| g.bill_total(s) + g.shop_of(s).debit;
         if let Some(shopkeeper) = here
@@ -492,7 +492,7 @@ impl Game {
             self.you("are generous to yourself.");
             return ECMD_OK;
         }
-        let monster = self.monster_at_position(at.x, at.y);
+        let monster = self.level.monster_at_position(at.x, at.y);
         if !self.display.vision.can_see_location(at.x, at.y)
             && monster.is_none_or(|m| !self.can_spot_monster(m))
         {
@@ -1481,7 +1481,7 @@ impl Game {
             return; // Do cheapest exclusion test first.
         }
         let Some(shopkeeper) = self
-            .shopkeeper_of(self.shop_room_at(x, y))
+            .shopkeeper_of(self.level.shop_room_at(x, y))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;
@@ -2005,7 +2005,7 @@ impl Game {
     pub(crate) fn priced_object_at(&mut self, at: Coord) -> Option<ObjectId> {
         let Coord { x, y } = at;
         let shopkeeper = self
-            .shopkeeper_of(self.shop_room_at(x, y))
+            .shopkeeper_of(self.level.shop_room_at(x, y))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let object = self
@@ -2022,7 +2022,7 @@ impl Game {
     pub(crate) fn quote_prices(&mut self, first: ObjectId) {
         let hero = self.hero.position;
         let Some(shopkeeper) = self
-            .shopkeeper_of(self.shop_room_inside(hero))
+            .shopkeeper_of(self.level.shop_room_inside(hero))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;

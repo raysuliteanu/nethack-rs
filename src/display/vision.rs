@@ -20,7 +20,7 @@
 //! C: display.c
 
 use crate::display::Display;
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::Game;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -908,7 +908,7 @@ impl Game {
             }
             object = self.objects.get(o).next_here;
         }
-        if let Some(monster) = self.monster_at_position(x, y) {
+        if let Some(monster) = self.level.monster_at_position(x, y) {
             let m = self.monsters.get(monster);
             use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
             let blocker = (m.appearance_kind() == APPEARANCE_OBJECT
@@ -1120,7 +1120,8 @@ impl Game {
                                 y: row as i16,
                             };
                             let old_seen_angles = self.level.seen_angles_at(position);
-                            self.set_level_seen_angles(column as i16, row as i16, SVALL);
+                            self.level
+                                .set_level_seen_angles(column as i16, row as i16, SVALL);
                             if old_row_value & IN_SIGHT == 0 || old_seen_angles != SVALL {
                                 self.update_location(column as i16, row as i16);
                             }
@@ -1132,7 +1133,7 @@ impl Game {
                 } else {
                     self.display.vision.tables[next].rows[hero_y as usize][hero_x as usize] |=
                         IN_SIGHT;
-                    self.set_level_seen_angles(hero_x, hero_y, SVALL);
+                    self.level.set_level_seen_angles(hero_x, hero_y, SVALL);
                     let t = &mut self.display.vision.tables[next];
                     t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
                     t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
@@ -1144,7 +1145,7 @@ impl Game {
                 let t = &mut self.display.vision.tables[next];
                 if night_vision == 0 {
                     t.rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
-                    self.set_level_seen_angles(hero_x, hero_y, SVALL);
+                    self.level.set_level_seen_angles(hero_x, hero_y, SVALL);
                     let t = &mut self.display.vision.tables[next];
                     t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
                     t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
@@ -1205,7 +1206,7 @@ impl Game {
                 };
                 if next_v & IN_SIGHT != 0 {
                     let old_seen_angles = self.level.seen_angles_at(position);
-                    self.or_seen_angles(column, row as i16, angles);
+                    self.level.or_seen_angles(column, row as i16, angles);
                     if old_v & IN_SIGHT == 0
                         || old_seen_angles != self.level.seen_angles_at(position)
                     {
@@ -1239,7 +1240,7 @@ impl Game {
                     if seen {
                         self.display.vision.tables[next].rows[row][c] |= IN_SIGHT;
                         let old_seen_angles = self.level.seen_angles_at(position);
-                        self.or_seen_angles(column, row as i16, angles);
+                        self.level.or_seen_angles(column, row as i16, angles);
                         if old_v & IN_SIGHT == 0
                             || old_seen_angles != self.level.seen_angles_at(position)
                         {
@@ -1296,7 +1297,7 @@ impl Game {
                     if room.lit {
                         self.display.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
                             COULD_SEE | IN_SIGHT;
-                        self.set_level_seen_angles(cell_x, cell_y, SVALL);
+                        self.level.set_level_seen_angles(cell_x, cell_y, SVALL);
                     } else {
                         self.display.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
                             COULD_SEE;
@@ -1421,17 +1422,6 @@ impl Game {
         how_seen
     }
 
-    fn set_level_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
-        self.level
-            .set_seen_angles(nethack_data::support::coord::Coord { x, y }, angles);
-    }
-
-    fn or_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
-        let position = nethack_data::support::coord::Coord { x, y };
-        let old = self.level.seen_angles_at(position);
-        self.level.set_seen_angles(position, old | angles);
-    }
-
     /// Lights the positions each light source reaches, in table `table`.
     /// C: light.c:do_light_sources()
     /// C: zap.c:get_mon_location()
@@ -1525,6 +1515,18 @@ impl Game {
             }
             _ => None,
         }
+    }
+}
+
+impl Level {
+    fn set_level_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
+        self.set_seen_angles(nethack_data::support::coord::Coord { x, y }, angles);
+    }
+
+    fn or_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
+        let position = nethack_data::support::coord::Coord { x, y };
+        let old = self.seen_angles_at(position);
+        self.set_seen_angles(position, old | angles);
     }
 }
 

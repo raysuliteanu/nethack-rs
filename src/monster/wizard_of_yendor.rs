@@ -431,6 +431,7 @@ impl Game {
     /// C: wizard.c:tactics()
     fn covetous_takes(&mut self, monster: MonsterId, prize: Prize, at: Coord) {
         if self
+            .level
             .monster_at_position(at.x, at.y)
             .is_some_and(|m| m != monster)
         {

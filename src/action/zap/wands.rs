@@ -204,7 +204,7 @@ impl Game {
                 g.found_one(x, y, glyph);
                 found[1] += 1;
             }
-            let trap = g.trap_at(at).filter(|&t| {
+            let trap = g.level.trap_at(at).filter(|&t| {
                 let t = &g.level.traps[t];
                 !t.seen && i32::from(t.kind) != STATUE_TRAP
             });
@@ -218,11 +218,11 @@ impl Game {
                 found[2] += 1;
             }
             let cell = g.level.cell(at).expect("on the map");
-            if g.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0 {
+            if g.level.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0 {
                 g.find_trapped(at, TRAPPED_DOOR, FOUND_FLASH_COUNT);
                 found[2] += 1;
             }
-            let monster = g.monster_at_position(x, y);
+            let monster = g.level.monster_at_position(x, y);
             let mut lists = vec![g.level.buried_objects, g.level.floor_objects];
             lists.extend(monster.map(|m| g.monsters.get(m).inventory));
             if g.hero.hero_at(x, y) {
@@ -581,7 +581,7 @@ impl Game {
             if self.doorway_is_obstructed(x, y, quietly) {
                 return false;
             }
-            if self.trap_at(at).is_some() {
+            if self.level.trap_at(at).is_some() {
                 self.print_message(
                     "A cloud of dust springs up in the doorway, but quickly dissipates.",
                 );
@@ -611,7 +611,7 @@ impl Game {
         } else if mask & (D_LOCKED | D_CLOSED) != 0 {
             let trapped = mask & D_TRAPPED != 0;
             // It breaks, or blows up under a monster.
-            let monster = self.monster_at_position(x, y).filter(|_| trapped);
+            let monster = self.level.monster_at_position(x, y).filter(|_| trapped);
             let sees = |g: &Game| match monster {
                 Some(monster) => g.can_see_monster(monster),
                 None => g.display.vision.can_see_location(x, y),
@@ -666,7 +666,7 @@ impl Game {
         if loudness > 0 {
             // Door was destroyed.
             self.wake_monsters_near(x, y, loudness);
-            if self.shop_room_at(x, y) != 0 {
+            if self.level.shop_room_at(x, y) != 0 {
                 self.add_damage(x, y, 0);
             }
         }
@@ -1016,7 +1016,7 @@ impl Game {
                     crate::combat::explosions::BlastLook::Magical,
                     false,
                 );
-                if let Some(trap) = self.trap_at(Coord { x, y }) {
+                if let Some(trap) = self.level.trap_at(Coord { x, y }) {
                     self.delete_trap(trap);
                 }
                 self.update_location(x, y);
@@ -1185,7 +1185,7 @@ impl Game {
                     self.note_level_features();
                     let remembered = self.level.memory[index].last_seen_terrain;
                     found = self.beam_hit_pile(object, x, y, dz) != 0;
-                    let surface = self.surface_at(x, y);
+                    let surface = self.level.surface_at(x, y);
                     self.zap_map(x, y, object);
                     let surface_name = if surface == Terrain::Ice || surface.is_furniture() {
                         found |= self.level.memory[index].last_seen_terrain != remembered;
@@ -1212,8 +1212,8 @@ impl Game {
                     })
                     && self.topology.is_named(hero_level, "x-strt")
                     && !self.may_go_on_quest();
-                if self.is_portcullis(x, y)
-                    && let Some(span) = self.drawbridge_span(x, y)
+                if self.level.is_portcullis(x, y)
+                    && let Some(span) = self.level.drawbridge_span(x, y)
                 {
                     self.open_drawbridge(span);
                     disclose = true;
@@ -1232,12 +1232,12 @@ impl Game {
             WAN_STRIKING | SPE_FORCE_BOLT | WAN_LOCKING | SPE_WIZARD_LOCK => {
                 let striking = matches!(object_type, WAN_STRIKING | SPE_FORCE_BOLT);
                 // Down at open bridge or up or down at open portcullis.
-                let at_bridge = if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+                let at_bridge = if self.level.terrain_at(x, y) == Terrain::DrawbridgeDown {
                     dz > 0
                 } else {
-                    self.is_drawbridge_wall(x, y) && !self.is_portcullis(x, y)
+                    self.level.is_drawbridge_wall(x, y) && !self.level.is_portcullis(x, y)
                 };
-                if let Some(span) = self.drawbridge_span(x, y).filter(|_| at_bridge) {
+                if let Some(span) = self.level.drawbridge_span(x, y).filter(|_| at_bridge) {
                     if striking {
                         self.destroy_drawbridge(span);
                     } else {
@@ -1258,7 +1258,7 @@ impl Game {
                     ));
                     self.rock_falls();
                 } else if dz > 0
-                    && self.trap_at(Coord { x, y }).is_some()
+                    && self.level.trap_at(Coord { x, y }).is_some()
                     && (striking || !self.holding_trap_closes_on_hero(&mut disclose))
                 {
                     disclose |= self.zap_changes_hole(striking);
@@ -1274,14 +1274,18 @@ impl Game {
                     let face = self.body_part(FACE);
                     self.print_message(&format!("Blood drips on your {face}."));
                 } else if self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none() {
-                    let engraved = self.engraving_at(x, y).is_some_and(|e| {
+                    let engraved = self.level.engraving_at(x, y).is_some_and(|e| {
                         self.level.engravings[e].kind == crate::action::engrave::ENGRAVE
                     });
                     if !engraved {
-                        if self.is_pool(x, y) || self.is_ice(x, y) {
+                        if self.is_pool(x, y) || self.level.is_ice(x, y) {
                             self.print_message("Nothing happens.");
                         } else {
-                            let how = if self.is_lava(x, y) { "boils" } else { "pools" };
+                            let how = if self.level.is_lava(x, y) {
+                                "boils"
+                            } else {
+                                "pools"
+                            };
                             let place = if self.hero.levitation() {
                                 "beneath"
                             } else {
@@ -1415,9 +1419,9 @@ impl Game {
             }
             self.context.projectile_position = Coord { x, y };
             self.zap_map(x, y, object);
-            let terrain = self.terrain_at(x, y);
+            let terrain = self.level.terrain_at(x, y);
             let remembered_glyph = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 if self.zap_hits_monster(monster, object) {
                     return;
                 }
@@ -1455,12 +1459,12 @@ impl Game {
                     self.learn_wand(object);
                 }
                 let door = self.level.cell(Coord { x, y }).expect("on the map");
-                if door.door_flags == D_BROKEN && self.shop_room_at(x, y) != 0 {
+                if door.door_flags == D_BROKEN && self.level.shop_room_at(x, y) != 0 {
                     broke_shop_door = true;
                     self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                 }
             }
-            if !zap_position(terrain) || self.closed_door(x, y) {
+            if !zap_position(terrain) || self.level.closed_door(x, y) {
                 self.context.projectile_position.x -= dx as i16;
                 self.context.projectile_position.y -= dy as i16;
                 break;
@@ -1476,7 +1480,7 @@ impl Game {
     fn zap_map(&mut self, x: i16, y: i16, object: ObjectId) {
         let at = Coord { x, y };
         let object_type = self.objects.get(object).kind;
-        let trap = self.trap_at(at);
+        let trap = self.level.trap_at(at);
         let mut learn_it = false;
         if let Some(trap) =
             trap.filter(|_| matches!(object_type, WAN_CANCELLATION | SPE_CANCELLATION))
@@ -1485,18 +1489,19 @@ impl Game {
         }
         if self.hero.dz > 0 {
             let engraving = self
+                .level
                 .engraving_at(x, y)
                 .filter(|&e| self.level.engravings[e].kind != crate::action::engrave::HEADSTONE);
             if let Some(e) = engraving {
                 match object_type {
                     WAN_POLYMORPH | SPE_POLYMORPH => {
-                        self.delete_engraving_at(x, y);
+                        self.level.delete_engraving_at(x, y);
                         let (text, pristine) = self.random_engraving();
                         let moves = self.clock.moves;
                         self.make_engraving_at(x, y, &text, Some(&pristine), moves, 0);
                     }
                     WAN_CANCELLATION | SPE_CANCELLATION | WAN_MAKE_INVISIBLE => {
-                        self.delete_engraving_at(x, y);
+                        self.level.delete_engraving_at(x, y);
                     }
                     WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.relocate_engraving(e),
                     SPE_STONE_TO_FLESH => {
@@ -1518,22 +1523,22 @@ impl Game {
                 }
             }
         } else if self.hero.dz == 0 {
-            let terrain = self.terrain_at(x, y);
-            if let Some(span) = self.drawbridge_span(x, y) {
+            let terrain = self.level.terrain_at(x, y);
+            if let Some(span) = self.level.drawbridge_span(x, y) {
                 let seen = self.display.vision.can_see_location(span.x, span.y)
                     || self.display.vision.can_see_location(x, y);
                 match object_type {
                     WAN_OPENING | SPE_KNOCK => {
                         // The 'closed door' of raised drawbridge.
-                        if self.is_portcullis(x, y) {
+                        if self.level.is_portcullis(x, y) {
                             learn_it |= seen;
                             self.open_drawbridge(span);
                         }
                     }
                     WAN_LOCKING | SPE_WIZARD_LOCK => {
                         // Span of lowered drawbridge.
-                        learn_it |=
-                            seen && self.terrain_at(span.x, span.y) == Terrain::DrawbridgeDown;
+                        learn_it |= seen
+                            && self.level.terrain_at(span.x, span.y) == Terrain::DrawbridgeDown;
                         self.close_drawbridge(span);
                     }
                     // Not the spot in front of raised bridge, so either span of
@@ -1556,7 +1561,7 @@ impl Game {
             {
                 learn_it = true;
             }
-            let surface = self.surface_at(x, y);
+            let surface = self.level.surface_at(x, y);
             if surface == Terrain::SecretDoor {
                 self.secret_door_to_door(at);
                 self.recalculate_block_point(x, y);
@@ -1608,7 +1613,7 @@ impl Game {
         let at = Coord { x, y };
         let index = crate::dungeon::level::cell_index(x, y);
         self.level.memory[index].seen_angles = 0xff;
-        if self.terrain_at(x, y) == Terrain::SecretCorridor {
+        if self.level.terrain_at(x, y) == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
             self.display.unblock_point(x, y);
         }
@@ -1619,17 +1624,18 @@ impl Game {
         } else {
             self.magic_map_background(x, y, true);
         }
-        if crate::display::glyph_is_invisible(old_glyph) && self.monster_at_position(x, y).is_none()
+        if crate::display::glyph_is_invisible(old_glyph)
+            && self.level.monster_at_position(x, y).is_none()
         {
             // A remembered, unseen monster that is not there goes; if the hero
             // remembered an object here, that memory is gone too.
             self.unmap_invisible(x, y);
         }
-        if !self.terrain_at(x, y).is_furniture() {
-            let trap = self.trap_at(at).filter(|&t| self.level.traps[t].seen);
+        if !self.level.terrain_at(x, y).is_furniture() {
+            let trap = self.level.trap_at(at).filter(|&t| self.level.traps[t].seen);
             if let Some(t) = trap {
                 self.map_trap(t, true);
-            } else if let Some(e) = self.engraving_at(x, y).filter(|_| !confused) {
+            } else if let Some(e) = self.level.engraving_at(x, y).filter(|_| !confused) {
                 self.map_engraving(e, true);
             } else if crate::display::glyph_is_trap(old_glyph)
                 || crate::interface::pick_position::glyph_is_object(old_glyph)

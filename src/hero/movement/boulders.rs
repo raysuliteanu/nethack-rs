@@ -130,18 +130,18 @@ impl Game {
             }
             let (dx, dy) = (self.hero.dx, self.hero.dy);
             if crate::dungeon::level::is_on_map(beyond_x, beyond_y)
-                && !self.terrain_at(beyond_x, beyond_y).is_obstructed()
-                && self.terrain_at(beyond_x, beyond_y) != Terrain::IronBars
-                && (self.terrain_at(beyond_x, beyond_y) != Terrain::Door
+                && !self.level.terrain_at(beyond_x, beyond_y).is_obstructed()
+                && self.level.terrain_at(beyond_x, beyond_y) != Terrain::IronBars
+                && (self.level.terrain_at(beyond_x, beyond_y) != Terrain::Door
                     || !(dx != 0 && dy != 0)
                     || self.doorless_door(beyond_x, beyond_y))
                 && !self.object_kind_at(BOULDER, beyond_x, beyond_y)
             {
-                let beyond_trap = self.trap_at(nethack_data::support::coord::Coord {
+                let beyond_trap = self.level.trap_at(nethack_data::support::coord::Coord {
                     x: beyond_x,
                     y: beyond_y,
                 });
-                let monster = self.monster_at_position(beyond_x, beyond_y);
+                let monster = self.level.monster_at_position(beyond_x, beyond_y);
                 let costly = self.is_costly_spot(boulder_x, boulder_y);
                 // Sokoban boulders don't roll diagonally.
                 if self.topology.in_sokoban(self.hero.level) && dx != 0 && dy != 0 {
@@ -166,7 +166,7 @@ impl Game {
                     );
                     return self.cannot_push(object, boulder_x, boulder_y);
                 }
-                if self.closed_door(beyond_x, beyond_y) {
+                if self.level.closed_door(beyond_x, beyond_y) {
                     self.cannot_push_message(object, boulder_x, boulder_y);
                     return self.cannot_push(object, boulder_x, boulder_y);
                 }
@@ -306,7 +306,7 @@ impl Game {
                 if !self.floor_effects_with(boulder, x, y, "fall") {
                     self.place_object(boulder, x, y);
                 }
-                if self.monster_at_position(x, y).is_some() && !self.hero.blind() {
+                if self.level.monster_at_position(x, y).is_some() && !self.hero.blind() {
                     self.update_location(x, y);
                 }
             }
@@ -486,7 +486,8 @@ impl Game {
             // Nobody's business.
         } else if !costly
             && now_costly
-            && let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(beyond_x, beyond_y))
+            && let Some(shopkeeper) =
+                self.shopkeeper_of(self.level.shop_room_at(beyond_x, beyond_y))
             && self.bill_index(object, shopkeeper).is_some()
         {
             self.take_off_bill(object, shopkeeper);
@@ -605,7 +606,7 @@ impl Game {
                 continue;
             }
             // Move any living monster already at that location.
-            if let Some(monster) = self.monster_at_position(x, y) {
+            if let Some(monster) = self.level.monster_at_position(x, y) {
                 self.move_monster_aside(monster, Coord { x, y });
             }
             if let Some(message) = message {
@@ -615,7 +616,7 @@ impl Game {
         }
         // This location might not be safe; if not, move revived monster.
         if revived
-            && let Some(monster) = self.monster_at_position(x, y)
+            && let Some(monster) = self.level.monster_at_position(x, y)
             && {
                 let m = self.monsters.get(monster).clone();
                 !self.good_position(x, y, Some(&m), NO_MM_FLAGS)

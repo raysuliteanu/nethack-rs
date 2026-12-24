@@ -306,6 +306,7 @@ impl Game {
             return false;
         }
         let in_pit = self
+            .level
             .trap_at(hero)
             .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit && self.object_kind_at(BOULDER, hero.x, hero.y) {
@@ -319,7 +320,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (from_x, from_y) = (m.position.x, m.position.y);
-        self.take_monster_off_map(from_x, from_y);
+        self.level.take_monster_off_map(from_x, from_y);
         self.monsters.get_mut(monster).trapped = false; // No longer on old trap.
         self.place_monster(monster, hero.x, hero.y);
         self.set_hero_stuck_to(Some(monster));
@@ -369,7 +370,7 @@ impl Game {
         if self.creature_type(Creature::Hero).touch_petrifies() && !self.resists_stoning(creature) {
             // Put the attacker back where it started; the resulting statue
             // will end up there.
-            self.take_monster_off_map(hero.x, hero.y); // u.ux,u.uy
+            self.level.take_monster_off_map(hero.x, hero.y); // u.ux,u.uy
             self.place_monster(monster, from_x, from_y);
             self.petrify_monster(monster, true);
             // Normally unstuck() would do this, but we're not fully swallowed
@@ -536,7 +537,7 @@ impl Game {
             } else {
                 "It".to_owned()
             };
-            let what = if self.is_water_wall(x, y) {
+            let what = if self.level.is_water_wall(x, y) {
                 "empty water"
             } else {
                 "thin air"

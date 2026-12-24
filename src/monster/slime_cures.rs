@@ -62,7 +62,8 @@ impl Game {
             return self.monster_burns_slime(monster, Cure::Object(cure), by_hero);
         }
         let fire_trap = |g: &Self, at: Coord| {
-            g.trap_at(at)
+            g.level
+                .trap_at(at)
                 .filter(|&t| i32::from(g.level.traps[t].kind) == FIRE_TRAP)
         };
         let mut trap = fire_trap(self, Coord { x, y });
@@ -71,8 +72,8 @@ impl Game {
             for x in x - 1..=x + 1 {
                 for y in y - 1..=y + 1 {
                     if crate::dungeon::level::is_on_map(x, y)
-                        && self.accessible(x, y)
-                        && self.monster_at_position(x, y).is_none()
+                        && self.level.accessible(x, y)
+                        && self.level.monster_at_position(x, y).is_none()
                         && !self.hero.hero_at(x, y)
                     {
                         spots.push(Coord { x, y });
@@ -242,7 +243,7 @@ impl Game {
                 self.print_message(&format!("{name} triggers {article} fire trap!"));
             }
         } else {
-            self.take_monster_off_map(x, y);
+            self.level.take_monster_off_map(x, y);
             self.update_location(x, y);
             self.place_monster(monster, to_x, to_y);
             if worm {

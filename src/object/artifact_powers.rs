@@ -188,7 +188,7 @@ impl Game {
                     y: hero_y,
                 })
             && !matches!(
-                self.terrain_at(hero_x, hero_y),
+                self.level.terrain_at(hero_x, hero_y),
                 Terrain::Stairs | Terrain::Ladder
             )
         {
@@ -255,7 +255,7 @@ impl Game {
                 self.hit_floor(object, true);
             } else {
                 // Dropping gives a message if the item lands on an altar.
-                if self.terrain_at(hero_x, hero_y) != Terrain::Altar {
+                if self.level.terrain_at(hero_x, hero_y) != Terrain::Altar {
                     let falls = self.the_object_with_verb(object, Some("fall"));
                     let surface = self.surface(hero_x, hero_y);
                     self.print_message(&format!("{falls} to the {surface}."));

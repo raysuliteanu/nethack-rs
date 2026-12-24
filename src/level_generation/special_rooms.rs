@@ -24,7 +24,7 @@
 
 use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
-    D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
+    D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROOM_OFFSET, RoomKind, Terrain,
 };
 use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
@@ -140,7 +140,7 @@ impl Game {
                 continue;
             }
             if room.door_count == 1 || (wish.is_some() && room.door_count != 0) {
-                if self.invalid_shop_shape(index) {
+                if self.level.invalid_shop_shape(index) {
                     continue;
                 }
                 chosen = Some(index);
@@ -193,48 +193,6 @@ impl Game {
         self.level.rooms[index].fill = FILL_NORMAL;
     }
 
-    /// Whether a shopkeeper standing just inside room `index`'s first door
-    /// could move to only one other square.
-    /// C: mkroom.c:invalid_shop_shape()
-    fn invalid_shop_shape(&self, index: usize) -> bool {
-        let room = &self.level.rooms[index];
-        let door = self.level.doors[room.first_door];
-        let is_room = |x, y| {
-            self.level
-                .cell(Coord { x, y })
-                .is_ok_and(|cell| cell.terrain == Terrain::Room)
-        };
-        // Squares inside the room and next to the door.
-        let (mut inside_x, mut inside_y, mut inside_count) = (0, 0, 0);
-        for x in (door.x - 1).max(room.low_x)..=(door.x + 1).min(room.high_x) {
-            for y in (door.y - 1).max(room.low_y)..=(door.y + 1).min(room.high_y) {
-                if is_room(x, y) {
-                    (inside_x, inside_y) = (x, y);
-                    inside_count += 1;
-                }
-            }
-        }
-        if inside_count < 1 {
-            // C reports this with impossible().
-            return true;
-        }
-        if inside_count == 1 {
-            inside_count = 0;
-            for x in (inside_x - 1).max(room.low_x)..=(inside_x + 1).min(room.high_x) {
-                for y in (inside_y - 1).max(room.low_y)..=(inside_y + 1).min(room.high_y) {
-                    if (x, y) != (inside_x, inside_y) && is_room(x, y) {
-                        inside_count += 1;
-                    }
-                }
-            }
-            // The shopkeeper could only move to one other square.
-            if inside_count == 1 {
-                return true;
-            }
-        }
-        false
-    }
-
     /// An unused ordinary room, preferably with only one door.
     /// C: mkroom.c:pick_room()
     fn pick_room(&mut self, strict: bool) -> Option<usize> {
@@ -273,21 +231,6 @@ impl Game {
         }
     }
 
-    /// Whether a door or secret door is at or next to (`spot_x`, `spot_y`).
-    /// C: mkroom.c:nexttodoor()
-    pub(crate) fn adjacent_to_door(&self, spot_x: i16, spot_y: i16) -> bool {
-        (-1..=1).any(|dx| {
-            (-1..=1).any(|dy| {
-                let (x, y) = (spot_x + dx, spot_y + dy);
-                crate::dungeon::level::is_on_map(x, y)
-                    && matches!(
-                        self.level.cell(Coord { x, y }).expect("isok").terrain,
-                        Terrain::Door | Terrain::SecretDoor
-                    )
-            })
-        })
-    }
-
     /// Turns up to five rooms into swamps with eels and fungi.
     /// C: mkroom.c:mkswamp()
     fn make_swamp(&mut self) {
@@ -316,13 +259,13 @@ impl Game {
                     let index = spot_x as usize * crate::dungeon::level::ROWNO + spot_y as usize;
                     if self.level.objects_at[index].is_some()
                         || self.level.monster_at[index].is_some()
-                        || self.trap_at(position).is_some()
-                        || self.adjacent_to_door(spot_x, spot_y)
+                        || self.level.trap_at(position).is_some()
+                        || self.level.adjacent_to_door(spot_x, spot_y)
                     {
                         continue;
                     }
                     if (spot_x + spot_y) % 2 != 0 {
-                        self.delete_engraving_at(spot_x, spot_y);
+                        self.level.delete_engraving_at(spot_x, spot_y);
                         self.level.cell_mut(position).expect("in bounds").terrain = Terrain::Pool;
                         if eel_count == 0 || self.rng.below(4) == 0 {
                             // Not mkclass(), which might make a kraken.
@@ -435,7 +378,7 @@ impl Game {
             spot = shrine;
         }
         let (spot_x, spot_y) = (spot.x, spot.y);
-        if let Some(m) = self.monster_at_position(spot_x, spot_y) {
+        if let Some(m) = self.level.monster_at_position(spot_x, spot_y) {
             // Insurance.
             self.relocate_monster(m);
         }
@@ -915,23 +858,23 @@ impl Game {
         if cell.door_flags == D_LOCKED {
             let (spot_x, spot_y) = (first_door.x, first_door.y);
             let (mut m, mut n) = (spot_x, spot_y);
-            if self.inside_shop(Coord {
+            if self.level.inside_shop(Coord {
                 x: spot_x + 1,
                 y: spot_y,
             }) {
                 m -= 1;
-            } else if self.inside_shop(Coord {
+            } else if self.level.inside_shop(Coord {
                 x: spot_x - 1,
                 y: spot_y,
             }) {
                 m += 1;
             }
-            if self.inside_shop(Coord {
+            if self.level.inside_shop(Coord {
                 x: spot_x,
                 y: spot_y + 1,
             }) {
                 n -= 1;
-            } else if self.inside_shop(Coord {
+            } else if self.level.inside_shop(Coord {
                 x: spot_x,
                 y: spot_y - 1,
             }) {
@@ -970,7 +913,7 @@ impl Game {
             // Of the spots that will get stock, single out one at random.
             for spot_x in shop_room.low_x..=shop_room.high_x {
                 for spot_y in shop_room.low_y..=shop_room.high_y {
-                    if self.stock_room_good_position(
+                    if self.level.stock_room_good_position(
                         &shop_room,
                         room_number,
                         door_index,
@@ -986,7 +929,7 @@ impl Game {
         }
         for spot_x in shop_room.low_x..=shop_room.high_x {
             for spot_y in shop_room.low_y..=shop_room.high_y {
-                if self.stock_room_good_position(
+                if self.level.stock_room_good_position(
                     &shop_room,
                     room_number,
                     door_index,
@@ -1025,47 +968,6 @@ impl Game {
         self.level.has_shop = true;
     }
 
-    /// C: shknam.c:stock_room_goodpos()
-    fn stock_room_good_position(
-        &self,
-        shop_room: &crate::dungeon::level::Room,
-        room_number: u8,
-        door_index: usize,
-        spot_x: i16,
-        spot_y: i16,
-    ) -> bool {
-        let cell = self
-            .level
-            .cell(Coord {
-                x: spot_x,
-                y: spot_y,
-            })
-            .expect("in room");
-        let d = self.level.doors[door_index];
-        if shop_room.irregular {
-            if cell.edge
-                || cell.room_no != room_number
-                || nethack_data::support::util::chebyshev_distance(
-                    Coord {
-                        x: spot_x,
-                        y: spot_y,
-                    },
-                    d,
-                ) <= 1
-            {
-                return false;
-            }
-        } else if (spot_x == shop_room.low_x && d.x == spot_x - 1)
-            || (spot_x == shop_room.high_x && d.x == spot_x + 1)
-            || (spot_y == shop_room.low_y && d.y == spot_y - 1)
-            || (spot_y == shop_room.high_y && d.y == spot_y + 1)
-        {
-            return false;
-        }
-        // Only solid floor gets items.
-        cell.terrain >= Terrain::Room
-    }
-
     /// Turns the secret door at `position` into a closed (or locked) door.
     /// C: detect.c:cvt_sdoor_to_door()
     pub(crate) fn secret_door_to_door(&mut self, position: Coord) {
@@ -1085,52 +987,6 @@ impl Game {
         cell.can_dig = false;
     }
 
-    /// The door of shop room `reference` a shopkeeper can stand inside: its
-    /// index in `Level::doors` and the shopkeeper's spot.
-    /// C: shknam.c:good_shopdoor()
-    fn good_shop_door(
-        &self,
-        reference: crate::dungeon::level::RoomHandle,
-    ) -> Option<(usize, Coord)> {
-        let shop_room = self.level.room(reference);
-        let room_number = self.level.room_no(reference);
-        for door_index in shop_room.first_door..shop_room.first_door + shop_room.door_count {
-            let Coord { mut x, mut y } = self.level.doors[door_index];
-            if shop_room.irregular {
-                let in_room = |x: i16, y: i16| {
-                    crate::dungeon::level::is_on_map(x, y)
-                        && self
-                            .level
-                            .cell(Coord { x, y })
-                            .is_ok_and(|cell| !cell.edge && cell.room_no == room_number)
-                };
-                if in_room(x - 1, y) {
-                    x -= 1;
-                } else if in_room(x + 1, y) {
-                    x += 1;
-                } else if in_room(x, y - 1) {
-                    y -= 1;
-                } else if in_room(x, y + 1) {
-                    y += 1;
-                } else {
-                    continue;
-                }
-            } else if x == shop_room.low_x - 1 {
-                x += 1;
-            } else if x == shop_room.high_x + 1 {
-                x -= 1;
-            } else if y == shop_room.low_y - 1 {
-                y += 1;
-            } else if y == shop_room.high_y + 1 {
-                y -= 1;
-            } else {
-                continue;
-            }
-            return Some((door_index, Coord { x, y }));
-        }
-        None
-    }
-
     /// Makes the shopkeeper of shop room `reference`; the shop door's index.
     /// C: shknam.c:shkinit()
     fn init_shopkeeper(
@@ -1138,8 +994,8 @@ impl Game {
         shop_index: usize,
         reference: crate::dungeon::level::RoomHandle,
     ) -> Option<usize> {
-        let (door_index, spot) = self.good_shop_door(reference)?;
-        if let Some(m) = self.monster_at_position(spot.x, spot.y) {
+        let (door_index, spot) = self.level.good_shop_door(reference)?;
+        if let Some(m) = self.level.monster_at_position(spot.x, spot.y) {
             // Insurance.
             self.relocate_monster(m);
         }
@@ -1294,7 +1150,7 @@ impl Game {
             return;
         }
         if self.rng.below(100) < self.topology.depth(self.hero.level)
-            && self.monster_at_position(spot_x, spot_y).is_none()
+            && self.level.monster_at_position(spot_x, spot_y).is_none()
             && let Some(monster_type) =
                 self.random_species_of_class(S_MIMIC, GenerationFlags::empty())
             && self
@@ -1395,6 +1251,149 @@ impl Game {
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
         }
+    }
+}
+
+impl Level {
+    /// Whether a shopkeeper standing just inside room `index`'s first door
+    /// could move to only one other square.
+    /// C: mkroom.c:invalid_shop_shape()
+    fn invalid_shop_shape(&self, index: usize) -> bool {
+        let room = &self.rooms[index];
+        let door = self.doors[room.first_door];
+        let is_room = |x, y| {
+            self.cell(Coord { x, y })
+                .is_ok_and(|cell| cell.terrain == Terrain::Room)
+        };
+        // Squares inside the room and next to the door.
+        let (mut inside_x, mut inside_y, mut inside_count) = (0, 0, 0);
+        for x in (door.x - 1).max(room.low_x)..=(door.x + 1).min(room.high_x) {
+            for y in (door.y - 1).max(room.low_y)..=(door.y + 1).min(room.high_y) {
+                if is_room(x, y) {
+                    (inside_x, inside_y) = (x, y);
+                    inside_count += 1;
+                }
+            }
+        }
+        if inside_count < 1 {
+            // C reports this with impossible().
+            return true;
+        }
+        if inside_count == 1 {
+            inside_count = 0;
+            for x in (inside_x - 1).max(room.low_x)..=(inside_x + 1).min(room.high_x) {
+                for y in (inside_y - 1).max(room.low_y)..=(inside_y + 1).min(room.high_y) {
+                    if (x, y) != (inside_x, inside_y) && is_room(x, y) {
+                        inside_count += 1;
+                    }
+                }
+            }
+            // The shopkeeper could only move to one other square.
+            if inside_count == 1 {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether a door or secret door is at or next to (`spot_x`, `spot_y`).
+    /// C: mkroom.c:nexttodoor()
+    pub(crate) fn adjacent_to_door(&self, spot_x: i16, spot_y: i16) -> bool {
+        (-1..=1).any(|dx| {
+            (-1..=1).any(|dy| {
+                let (x, y) = (spot_x + dx, spot_y + dy);
+                crate::dungeon::level::is_on_map(x, y)
+                    && matches!(
+                        self.cell(Coord { x, y }).expect("isok").terrain,
+                        Terrain::Door | Terrain::SecretDoor
+                    )
+            })
+        })
+    }
+
+    /// C: shknam.c:stock_room_goodpos()
+    fn stock_room_good_position(
+        &self,
+        shop_room: &crate::dungeon::level::Room,
+        room_number: u8,
+        door_index: usize,
+        spot_x: i16,
+        spot_y: i16,
+    ) -> bool {
+        let cell = self
+            .cell(Coord {
+                x: spot_x,
+                y: spot_y,
+            })
+            .expect("in room");
+        let d = self.doors[door_index];
+        if shop_room.irregular {
+            if cell.edge
+                || cell.room_no != room_number
+                || nethack_data::support::util::chebyshev_distance(
+                    Coord {
+                        x: spot_x,
+                        y: spot_y,
+                    },
+                    d,
+                ) <= 1
+            {
+                return false;
+            }
+        } else if (spot_x == shop_room.low_x && d.x == spot_x - 1)
+            || (spot_x == shop_room.high_x && d.x == spot_x + 1)
+            || (spot_y == shop_room.low_y && d.y == spot_y - 1)
+            || (spot_y == shop_room.high_y && d.y == spot_y + 1)
+        {
+            return false;
+        }
+        // Only solid floor gets items.
+        cell.terrain >= Terrain::Room
+    }
+
+    /// The door of shop room `reference` a shopkeeper can stand inside: its
+    /// index in `Level::doors` and the shopkeeper's spot.
+    /// C: shknam.c:good_shopdoor()
+    fn good_shop_door(
+        &self,
+        reference: crate::dungeon::level::RoomHandle,
+    ) -> Option<(usize, Coord)> {
+        let shop_room = self.room(reference);
+        let room_number = self.room_no(reference);
+        for door_index in shop_room.first_door..shop_room.first_door + shop_room.door_count {
+            let Coord { mut x, mut y } = self.doors[door_index];
+            if shop_room.irregular {
+                let in_room = |x: i16, y: i16| {
+                    crate::dungeon::level::is_on_map(x, y)
+                        && self
+                            .cell(Coord { x, y })
+                            .is_ok_and(|cell| !cell.edge && cell.room_no == room_number)
+                };
+                if in_room(x - 1, y) {
+                    x -= 1;
+                } else if in_room(x + 1, y) {
+                    x += 1;
+                } else if in_room(x, y - 1) {
+                    y -= 1;
+                } else if in_room(x, y + 1) {
+                    y += 1;
+                } else {
+                    continue;
+                }
+            } else if x == shop_room.low_x - 1 {
+                x += 1;
+            } else if x == shop_room.high_x + 1 {
+                x -= 1;
+            } else if y == shop_room.low_y - 1 {
+                y += 1;
+            } else if y == shop_room.high_y + 1 {
+                y -= 1;
+            } else {
+                continue;
+            }
+            return Some((door_index, Coord { x, y }));
+        }
+        None
     }
 }
 

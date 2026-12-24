@@ -195,7 +195,7 @@ impl Game {
                 } else {
                     !o.no_charge
                 };
-                let room = self.shop_room_at(x, y);
+                let room = self.level.shop_room_at(x, y);
                 if owned
                     && let Some(shopkeeper) = self.shopkeeper_of(room)
                     && shopkeeper != monster
@@ -259,7 +259,7 @@ impl Game {
         };
         if self.hero.hero_at(x, y) || cause == AnimationCause::Spell {
             let m = self.monsters.get(monster);
-            let room = self.shop_room_at(m.position.x, m.position.y);
+            let room = self.level.shop_room_at(m.position.x, m.position.y);
             let shopkeeper = self.shopkeeper_of(room);
             let your = self.shopkeeper_your(statue);
             // Avoid "of a shopkeeper" if it's the shopkeeper themself.

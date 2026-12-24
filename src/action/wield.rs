@@ -185,7 +185,7 @@ impl Game {
         self.artifact_starts_shining(new_weapon);
         if self.objects.get(new_weapon).unpaid {
             let hero = self.hero.position;
-            let room = self.shop_room_at(hero.x, hero.y);
+            let room = self.level.shop_room_at(hero.x, hero.y);
             if let Some(shopkeeper) = self.shopkeeper_of(room) {
                 let name = self.shopkeeper_name(shopkeeper);
                 let what = self.object_name(new_weapon);

@@ -69,7 +69,8 @@ impl Game {
                 if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
-                if !automatic && (self.hero.blind() || self.visible_region_at(x, y).is_some()) {
+                if !automatic && (self.hero.blind() || self.level.visible_region_at(x, y).is_some())
+                {
                     self.feel_location(x, y);
                 }
                 let at = Coord { x, y };
@@ -102,7 +103,7 @@ impl Game {
                 } else {
                     // Be careful not to find anything in a secret door or
                     // corridor.
-                    let monster = self.monster_at_position(x, y);
+                    let monster = self.level.monster_at_position(x, y);
                     if let Some(monster) = monster.filter(|_| !automatic) {
                         match self.find_hidden_monster(monster, false) {
                             HiddenMonster::StillUnseen => continue,
@@ -115,7 +116,7 @@ impl Game {
                     if !automatic && monster.is_none() && !self.hero.blind() {
                         self.unmap_invisible(x, y);
                     }
-                    if let Some(trap) = self.trap_at(at)
+                    if let Some(trap) = self.level.trap_at(at)
                         && !self.level.traps[trap].seen
                     {
                         let luck = self.luck();
@@ -229,7 +230,7 @@ impl Game {
                 if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
-                if let Some(monster) = self.monster_at_position(x, y)
+                if let Some(monster) = self.level.monster_at_position(x, y)
                     && self.monsters.get(monster).undetected
                 {
                     self.find_hidden_monster(monster, true);

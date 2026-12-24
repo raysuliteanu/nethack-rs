@@ -13,7 +13,7 @@
 //! C: engrave.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -183,7 +183,7 @@ impl Game {
         if self.flying() || you.size >= MZ_HUGE {
             return true;
         }
-        if check_pit && let Some(t) = self.trap_at(self.hero.position) {
+        if check_pit && let Some(t) = self.level.trap_at(self.hero.position) {
             let trap = &self.level.traps[t];
             let is_pit = trap.kind == nethack_data::tables::ids::PIT as u8
                 || trap.kind == nethack_data::tables::ids::SPIKED_PIT as u8;
@@ -200,27 +200,6 @@ impl Game {
         true
     }
 
-    /// The index in `Level::engravings` of the engraving at (`x`, `y`).
-    /// C: engrave.c:engr_at()
-    pub(crate) fn engraving_at(&self, x: i16, y: i16) -> Option<usize> {
-        self.level
-            .engravings
-            .iter()
-            .position(|engraving| engraving.position.x == x && engraving.position.y == y)
-    }
-
-    /// C: engrave.c:del_engr()
-    fn delete_engraving(&mut self, index: usize) {
-        self.level.engravings.remove(index);
-    }
-
-    /// C: engrave.c:del_engr_at()
-    pub(crate) fn delete_engraving_at(&mut self, x: i16, y: i16) {
-        if let Some(index) = self.engraving_at(x, y) {
-            self.delete_engraving(index);
-        }
-    }
-
     /// Engraves `s` at (`x`, `y`), replacing any engraving there. A type of
     /// 0 or less picks a random one.
     /// C: engrave.c:make_engr_at()
@@ -233,8 +212,8 @@ impl Game {
         e_time: i64,
         e_type: i8,
     ) {
-        if let Some(index) = self.engraving_at(x, y) {
-            self.delete_engraving(index);
+        if let Some(index) = self.level.engraving_at(x, y) {
+            self.level.delete_engraving(index);
         }
         let mut engraving = Engraving {
             position: Coord { x, y },
@@ -264,7 +243,7 @@ impl Game {
     /// Wears away `count` characters of the engraving at (`x`, `y`).
     /// C: engrave.c:wipe_engr_at()
     pub(crate) fn wipe_engraving_at(&mut self, x: i16, y: i16, mut count: i16, magical: bool) {
-        let Some(index) = self.engraving_at(x, y) else {
+        let Some(index) = self.level.engraving_at(x, y) else {
             return;
         };
         let engraving = &self.level.engravings[index];
@@ -272,7 +251,8 @@ impl Game {
         if engraving.kind == HEADSTONE || engraving.no_wipeout {
             return;
         }
-        if engraving.kind != BURN || self.is_ice(x, y) || (magical && self.rng.below(2) == 0) {
+        if engraving.kind != BURN || self.level.is_ice(x, y) || (magical && self.rng.below(2) == 0)
+        {
             let kind = self.level.engravings[index].kind;
             if kind != DUST && kind != ENGR_BLOOD {
                 count = if self.rng.below(1 + 50 / (i32::from(count) + 1)) != 0 {
@@ -287,7 +267,7 @@ impl Game {
             let start = text.iter().position(|&c| c != b' ').unwrap_or(text.len());
             let text = String::from_utf8_lossy(&text[start..]).into_owned();
             if text.is_empty() {
-                self.delete_engraving(index);
+                self.level.delete_engraving(index);
             } else {
                 let engraving = &mut self.level.engravings[index];
                 engraving.actual = text;
@@ -348,6 +328,28 @@ impl Game {
     }
 }
 
+impl Level {
+    /// The index in `Level::engravings` of the engraving at (`x`, `y`).
+    /// C: engrave.c:engr_at()
+    pub(crate) fn engraving_at(&self, x: i16, y: i16) -> Option<usize> {
+        self.engravings
+            .iter()
+            .position(|engraving| engraving.position.x == x && engraving.position.y == y)
+    }
+
+    /// C: engrave.c:del_engr()
+    fn delete_engraving(&mut self, index: usize) {
+        self.engravings.remove(index);
+    }
+
+    /// C: engrave.c:del_engr_at()
+    pub(crate) fn delete_engraving_at(&mut self, x: i16, y: i16) {
+        if let Some(index) = self.engraving_at(x, y) {
+            self.delete_engraving(index);
+        }
+    }
+}
+
 impl Game {
     /// Rubs out some of an engraving under the hero.
     /// C: engrave.c:u_wipe_engr()
@@ -366,7 +368,7 @@ impl Game {
         // Named even with nothing to read: a hallucinating hero draws for
         // what the water looks like.
         let surface_name = self.surface(x, y);
-        let Some(engraving) = self.engraving_at(x, y) else {
+        let Some(engraving) = self.level.engraving_at(x, y) else {
             return;
         };
         if self.level.engravings[engraving].actual.is_empty() {
@@ -378,7 +380,11 @@ impl Game {
             DUST => {
                 if !blind {
                     sensed = true;
-                    let what = if self.is_ice(x, y) { "frost" } else { "dust" };
+                    let what = if self.level.is_ice(x, y) {
+                        "frost"
+                    } else {
+                        "dust"
+                    };
                     self.print_message(&format!("Something is written here in the {what}."));
                 }
             }
@@ -393,7 +399,7 @@ impl Game {
             BURN => {
                 if !blind || self.can_reach_floor(true) {
                     sensed = true;
-                    let how = if self.is_ice(x, y) {
+                    let how = if self.level.is_ice(x, y) {
                         "melted"
                     } else {
                         "burned"
@@ -540,7 +546,7 @@ impl Game {
     /// C: engrave.c:u_can_engrave()
     fn hero_can_engrave(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let terrain = self.surface_at(x, y);
+        let terrain = self.level.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let t = self.monster_type_of(engulfer);
             if t.is_animal() {
@@ -552,7 +558,7 @@ impl Game {
             }
             // For amorphous engulfers, writing attempt is allowed here but
             // yields the 'jello' result later.
-        } else if self.is_lava(x, y) || self.is_pool(x, y) || terrain == Terrain::Fountain {
+        } else if self.level.is_lava(x, y) || self.is_pool(x, y) || terrain == Terrain::Fountain {
             let what = self.surface(x, y);
             self.you_cant(&format!("write on the {what}!"));
             return false;
@@ -602,7 +608,7 @@ impl Game {
         let blind = self.hero.blind();
         let surface = self.surface(x, y);
         let object_type = self.objects.get(object).kind;
-        let engraving_index = self.engraving_at(x, y);
+        let engraving_index = self.level.engraving_at(x, y);
         let kind = engraving_index.map(|i| self.level.engravings[i].kind);
         match object_type {
             WAN_LIGHT
@@ -699,7 +705,7 @@ impl Game {
                 attempt.post_engrave_text = match object_type {
                     WAN_DIGGING if blind && !deaf => "You hear drilling!",
                     WAN_DIGGING if blind => "You feel tremors.",
-                    WAN_DIGGING => match self.terrain_at(x, y) {
+                    WAN_DIGGING => match self.level.terrain_at(x, y) {
                         Terrain::Grave => "Chips fly out from the headstone.",
                         _ if attempt.frosted => "Ice chips fly up from the ice surface!",
                         Terrain::DrawbridgeDown => "Splinters fly up from the bridge.",
@@ -732,6 +738,7 @@ impl Game {
         let (object_type, class, special, cursed) = (o.kind, o.class, o.special, o.cursed);
         let object_class = self.catalog.object_types.types[object_type.index()];
         let kind = self
+            .level
             .engraving_at(x, y)
             .map(|i| self.level.engravings[i].kind);
         match class {
@@ -905,7 +912,7 @@ impl Game {
         let mut attempt = EngravingAttempt {
             can_write: true,
             kind: if writes_in_blood { ENGR_BLOOD } else { DUST },
-            frosted: self.is_ice(x, y),
+            frosted: self.level.is_ice(x, y),
             result: ECMD_OK,
             ..EngravingAttempt::default()
         };
@@ -979,7 +986,7 @@ impl Game {
             ));
             initial_msg_given = true;
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.level.terrain_at(x, y);
         if terrain == Terrain::Altar {
             if !initial_msg_given {
                 self.you(&format!("make a motion towards the altar with {writer}."));
@@ -1027,7 +1034,7 @@ impl Game {
             }
         }
         if attempt.teleporting {
-            let i = self.engraving_at(x, y).expect("an engraving");
+            let i = self.level.engraving_at(x, y).expect("an engraving");
             self.relocate_engraving(i);
             // The old engraving's mark probably still shows (if the hero is
             // invisible, say): remove it now that the hero was told.
@@ -1037,7 +1044,7 @@ impl Game {
             attempt.refresh_display = true;
         }
         if attempt.destroying {
-            self.delete_engraving_at(x, y);
+            self.level.delete_engraving_at(x, y);
             if attempt.told_it_vanished {
                 self.update_location(x, y);
             }
@@ -1055,7 +1062,7 @@ impl Game {
             );
             if !self.hero.blind() {
                 self.print_message_the(&format!("engraving now reads: \"{buf}\"."));
-                let i = self.engraving_at(x, y).expect("just made");
+                let i = self.level.engraving_at(x, y).expect("just made");
                 let engraving_index = &mut self.level.engravings[i];
                 engraving_index.read = true;
                 engraving_index.revealed = true;
@@ -1096,7 +1103,7 @@ impl Game {
             return;
         }
         // Something is written here already.
-        let old = self.engraving_at(x, y).map(|i| {
+        let old = self.level.engraving_at(x, y).map(|i| {
             let engraving_index = &self.level.engravings[i];
             (engraving_index.kind, engraving_index.actual.len())
         });
@@ -1127,7 +1134,7 @@ impl Game {
                             _ => "written",
                         };
                         self.you(&format!("wipe out the message that was {how} here."));
-                        self.delete_engraving_at(x, y);
+                        self.level.delete_engraving_at(x, y);
                         attempt.refresh_display = true;
                     }
                 } else if matches!(attempt.kind, DUST | MARK | ENGR_BLOOD) {
@@ -1155,7 +1162,7 @@ impl Game {
             }
         }
         let mut surface_name = self.surface(x, y);
-        let adding = self.engraving_at(x, y).is_some() && !attempt.overwriting;
+        let adding = self.level.engraving_at(x, y).is_some() && !attempt.overwriting;
         let engrave_verb = match (attempt.kind, adding) {
             (DUST, true) => "add to the writing in",
             (DUST, false) => "write in",
@@ -1230,7 +1237,7 @@ impl Game {
             }
         }
         if attempt.overwriting {
-            self.delete_engraving_at(x, y);
+            self.level.delete_engraving_at(x, y);
             attempt.refresh_display = true;
         }
         let engraving = &mut self.context.action.engraving;
@@ -1272,7 +1279,7 @@ impl Game {
             }
             let spot_x = self.rng.below(crate::dungeon::level::COLNO as i32 - 3) as i16 + 2;
             let spot_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
-            if self.engraving_at(spot_x, spot_y).is_none()
+            if self.level.engraving_at(spot_x, spot_y).is_none()
                 && self.good_position(spot_x, spot_y, None, NO_MM_FLAGS)
             {
                 break (spot_x, spot_y);
@@ -1400,7 +1407,7 @@ impl Game {
                 truncate = true;
             }
         }
-        let ice = self.is_ice(x, y);
+        let ice = self.level.is_ice(x, y);
         let finish_verb = match kind {
             DUST if ice => "writing in the frost",
             DUST => "writing in the dust",
@@ -1411,7 +1418,7 @@ impl Game {
             ENGR_BLOOD => "scrawling",
             _ => "your weird engraving",
         };
-        let mut buf = match self.engraving_at(x, y) {
+        let mut buf = match self.level.engraving_at(x, y) {
             Some(i) => self.level.engravings[i].actual.clone(),
             None => String::new(),
         };
@@ -1432,7 +1439,7 @@ impl Game {
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
         let time = self.clock.moves - i64::from(self.context.multi_turn);
         self.make_engraving_at(x, y, &buf, None, time, kind);
-        let i = self.engraving_at(x, y).expect("just made");
+        let i = self.level.engraving_at(x, y).expect("just made");
         let engraving = &mut self.level.engravings[i];
         engraving.read = true;
         engraving.revealed = true;
@@ -1461,7 +1468,7 @@ impl Game {
         let Coord { x, y } = at;
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         if !matches!(terrain, Terrain::Room | Terrain::Grave)
-            || self.trap_at(Coord { x, y }).is_some()
+            || self.level.trap_at(Coord { x, y }).is_some()
         {
             return;
         }
@@ -1469,7 +1476,7 @@ impl Game {
             return;
         }
         // Engrave the headstone.
-        self.delete_engraving_at(x, y);
+        self.level.delete_engraving_at(x, y);
         let text = match text {
             Some(text) => text.to_owned(),
             None => self.random_text_line("epitaph", crate::rumors::MD_PAD_RUMORS, false),

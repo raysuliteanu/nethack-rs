@@ -1,8 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from save.c, timeout.c, dog.c, restore.c,
-// light.c, track.c, dungeon.c, mkroom.c, worm.c, engrave.c, region.c,
-// mkmaze.c, do.c, files.c, end.c, artifact.c, rumors.c, nhlua.c, allmain.c,
-// worn.c and o_init.c. The Git history records each change and its date.
+// light.c, track.c, dungeon.c, region.c, mkmaze.c, do.c, files.c, end.c,
+// artifact.c, rumors.c, nhlua.c, allmain.c, worn.c, mkroom.c, worm.c,
+// engrave.c and o_init.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2009.
@@ -11,12 +11,12 @@
 // Copyright (c) Dean Luick, 1994
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2009.
 // Copyright (c) 1996 by Jean-Christophe Collet
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) Robert Patrick Rankin, 2009.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Writing levels and games: level files, the save file and the checkpoint
@@ -24,7 +24,7 @@
 //! C: save.c
 
 use crate::display::light::{LightId, LightSource};
-use crate::dungeon::level::{COLNO, ROWNO, Room, cell_index};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Room, cell_index};
 use crate::game::{Catalog, Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
@@ -485,12 +485,12 @@ impl Game {
             let door = level.doors.get(index).or(level.spare_doors.get(index));
             writer.coord(door.copied().unwrap_or(Coord { x: 0, y: 0 }));
         }
-        self.save_rooms(writer);
+        self.level.save_rooms(writer);
         // Timers and lights must be saved before monsters and objects.
         self.save_timers(writer, true, free);
         self.save_lights(writer, true, free);
         self.save_monsters(writer, self.level.monsters, free);
-        self.save_worms(writer);
+        self.level.save_worms(writer);
         for trap in &self.level.traps {
             let mut trap = trap.clone();
             if relative && trap.destination.dungeon == here.dungeon {
@@ -502,7 +502,7 @@ impl Game {
         self.save_objects(writer, self.level.floor_objects, free);
         self.save_objects(writer, self.level.buried_objects, free);
         self.save_objects(writer, self.off_level_lists.bill_objects, free);
-        self.save_engravings(writer);
+        self.level.save_engravings(writer);
         writer.i32(self.level.damage.len() as i32);
         for damage in &mut self.level.damage {
             writer.structure(damage);
@@ -567,63 +567,6 @@ impl Game {
         self.hero_extras.init_hero_track();
         // See `save_level()`.
         self.level = crate::dungeon::level::Level::default();
-    }
-
-    /// Writes the rooms, each followed by its subrooms.
-    /// C: mkroom.c:save_rooms()
-    /// C: mkroom.c:save_room()
-    fn save_rooms(&self, writer: &mut SaveWriter) {
-        fn save_room(game: &Game, writer: &mut SaveWriter, room: &Room) {
-            writer.structure(&mut room.clone());
-            for &subroom in &room.subrooms {
-                save_room(game, writer, &game.level.subrooms[subroom]);
-            }
-        }
-        writer.i32(self.level.rooms.len() as i32);
-        for room in &self.level.rooms {
-            save_room(self, writer, room);
-        }
-    }
-
-    /// C: worm.c:save_worm()
-    fn save_worms(&self, writer: &mut SaveWriter) {
-        let worms = &self.level.worms;
-        for segments in &worms.segments[1..] {
-            let segments = segments.as_deref().unwrap_or_default();
-            writer.i32(segments.len() as i32);
-            for &segment in segments {
-                writer.coord(segment);
-            }
-        }
-        for &turn in &worms.grow_time {
-            writer.i64(turn);
-        }
-    }
-
-    /// C: engrave.c:save_engravings()
-    fn save_engravings(&mut self, writer: &mut SaveWriter) {
-        for engraving in &mut self.level.engravings {
-            if engraving.actual.is_empty() {
-                continue; // It has worn away.
-            }
-            engraving.unskip_spaces();
-            let texts = [
-                &engraving.actual,
-                &engraving.remembered,
-                &engraving.pristine,
-            ];
-            let size = texts.map(String::len).into_iter().max().unwrap_or(0) + 1;
-            let mut saved = SavedEngraving {
-                engraving: engraving.clone(),
-                text_size: size as u32,
-            };
-            writer.u32(3 * size as u32);
-            writer.structure(&mut saved);
-            for text in texts {
-                writer.text(size, text);
-            }
-        }
-        writer.u32(0);
     }
 
     /// C: region.c:save_regions()
@@ -1069,6 +1012,65 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             self.monsters.get_mut(monster).last_move = self.clock.moves;
         }
+    }
+}
+
+impl Level {
+    /// Writes the rooms, each followed by its subrooms.
+    /// C: mkroom.c:save_rooms()
+    /// C: mkroom.c:save_room()
+    fn save_rooms(&self, writer: &mut SaveWriter) {
+        fn save_room(level: &Level, writer: &mut SaveWriter, room: &Room) {
+            writer.structure(&mut room.clone());
+            for &subroom in &room.subrooms {
+                save_room(level, writer, &level.subrooms[subroom]);
+            }
+        }
+        writer.i32(self.rooms.len() as i32);
+        for room in &self.rooms {
+            save_room(self, writer, room);
+        }
+    }
+
+    /// C: worm.c:save_worm()
+    fn save_worms(&self, writer: &mut SaveWriter) {
+        let worms = &self.worms;
+        for segments in &worms.segments[1..] {
+            let segments = segments.as_deref().unwrap_or_default();
+            writer.i32(segments.len() as i32);
+            for &segment in segments {
+                writer.coord(segment);
+            }
+        }
+        for &turn in &worms.grow_time {
+            writer.i64(turn);
+        }
+    }
+
+    /// C: engrave.c:save_engravings()
+    fn save_engravings(&mut self, writer: &mut SaveWriter) {
+        for engraving in &mut self.engravings {
+            if engraving.actual.is_empty() {
+                continue; // It has worn away.
+            }
+            engraving.unskip_spaces();
+            let texts = [
+                &engraving.actual,
+                &engraving.remembered,
+                &engraving.pristine,
+            ];
+            let size = texts.map(String::len).into_iter().max().unwrap_or(0) + 1;
+            let mut saved = SavedEngraving {
+                engraving: engraving.clone(),
+                text_size: size as u32,
+            };
+            writer.u32(3 * size as u32);
+            writer.structure(&mut saved);
+            for text in texts {
+                writer.text(size, text);
+            }
+        }
+        writer.u32(0);
     }
 }
 

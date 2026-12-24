@@ -171,7 +171,8 @@ impl Game {
     /// The monster at `at`, or the hero's steed if the hero is there. It can be
     /// both the hero and a monster if the hero is swallowed or riding.
     fn monster_in_blast(&self, at: Coord) -> Option<MonsterId> {
-        self.monster_at_position(at.x, at.y)
+        self.level
+            .monster_at_position(at.x, at.y)
             .or(self.hero.steed.filter(|_| self.hero.hero_at(at.x, at.y)))
     }
 
@@ -217,7 +218,7 @@ impl Game {
             BlastSource::Trap => kind = 0, // Hardcoded to generic magic explosion.
             BlastSource::Magic | BlastSource::Hero | BlastSource::Monster(_) => {}
         }
-        let aimed_at = self.monster_at_position(x, y).filter(|_| hero_aimed);
+        let aimed_at = self.level.monster_at_position(x, y).filter(|_| hero_aimed);
         // If hero is engulfed and caused the explosion, only hero and engulfer
         // will be affected.
         let inside_engulfer = self.hero.swallowed && kind >= 0;
@@ -815,7 +816,7 @@ impl Game {
         ];
         let index = crate::dungeon::level::cell_index(from_x, from_y);
         let shopkeeper = self
-            .shopkeeper_of(self.shop_room_at(from_x, from_y))
+            .shopkeeper_of(self.level.shop_room_at(from_x, from_y))
             .filter(|_| self.is_costly_spot(from_x, from_y));
         let before = shopkeeper.map(|s| self.credit_snapshot(s));
         let mut fragments: Vec<Fragment> = Vec::new();
@@ -886,7 +887,7 @@ impl Game {
                     && !self.is_costly_spot(x, y);
                 if !self.floor_effects_with(object, x, y, "land") {
                     let hero = self.hero.position;
-                    let room = self.shop_room_at(hero.x, hero.y);
+                    let room = self.level.shop_room_at(hero.x, hero.y);
                     if left_shop
                         && room != 0
                         && self.hero.rooms.contains(&room)
@@ -906,7 +907,7 @@ impl Game {
         if self.hero.hero_at(from_x, from_y) && self.hero.undetected {
             self.hero_hide_under();
         }
-        if let Some(monster) = self.monster_at_position(from_x, from_y) {
+        if let Some(monster) = self.level.monster_at_position(from_x, from_y) {
             self.monsters.get_mut(monster).trapped = false;
         }
         self.maybe_unhide_at(from_x, from_y);
@@ -941,7 +942,7 @@ impl Game {
                     self.place_object(other, x, y);
                 }
             } else {
-                if let Some(trap) = self.trap_at(Coord { x, y })
+                if let Some(trap) = self.level.trap_at(Coord { x, y })
                     && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
                 {
                     self.delete_trap(trap);
@@ -983,12 +984,12 @@ impl Game {
         };
         self.context.projectile_position = to;
         let blocked = !is_on_map(to.x, to.y)
-            || !crate::action::zap::zap_position(self.terrain_at(to.x, to.y))
-            || self.closed_door(to.x, to.y);
+            || !crate::action::zap::zap_position(self.level.terrain_at(to.x, to.y))
+            || self.level.closed_door(to.x, to.y);
         if blocked {
             self.context.projectile_position = fragment.at;
             fragment.stopped = true;
-        } else if let Some(monster) = self.monster_at_position(to.x, to.y) {
+        } else if let Some(monster) = self.level.monster_at_position(to.x, to.y) {
             fragment.range -= 1;
             if self.missile_reaches_monster(monster, object, 1, false) {
                 fragment.object = None;
@@ -1015,7 +1016,7 @@ impl Game {
             }
         }
         fragment.at = self.context.projectile_position;
-        if self.terrain_at(fragment.at.x, fragment.at.y) == Terrain::Sink {
+        if self.level.terrain_at(fragment.at.x, fragment.at.y) == Terrain::Sink {
             fragment.stopped = true;
         }
         self.context.loop_state.thrown_object = None;

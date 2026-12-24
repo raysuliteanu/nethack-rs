@@ -71,7 +71,7 @@ impl Game {
         if !self.catalog.monster_types[monster_type.index()].is_player_monster() {
             return None;
         }
-        if let Some(m) = self.monster_at_position(x, y) {
+        if let Some(m) = self.level.monster_at_position(x, y) {
             // Insurance.
             self.relocate_monster(m);
         }

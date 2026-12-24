@@ -150,11 +150,11 @@ impl Game {
             .map(|y| {
                 let mut row: String = (1..COLNO as i16)
                     .map(|x| match terrain(self, x, y) {
-                        Terrain::Stone if !self.may_dig(x, y) => '*',
+                        Terrain::Stone if !self.level.may_dig(x, y) => '*',
                         kind => terrain_code(kind as u8),
                     })
                     .collect();
-                if terrain(self, 0, y) != Terrain::Stone || self.may_dig(0, y) {
+                if terrain(self, 0, y) != Terrain::Stone || self.level.may_dig(0, y) {
                     row.push('!');
                 }
                 row
@@ -479,7 +479,7 @@ impl Game {
             if self.get_position(&mut at, true, Some("a monster")) < 0 || at.x < 1 {
                 return ECMD_CANCEL;
             }
-            let monster = self.monster_at_position(at.x, at.y);
+            let monster = self.level.monster_at_position(at.x, at.y);
             let seen = monster.is_some_and(|m| self.can_spot_monster(m));
             if seen || self.hero.hero_at(at.x, at.y) {
                 if !self.get_direction(Some("which direction?")) {
@@ -524,7 +524,7 @@ impl Game {
             let monster = if here {
                 self.hero.steed
             } else {
-                self.monster_at_position(at.x, at.y)
+                self.level.monster_at_position(at.x, at.y)
             };
             let is_hero = here && monster.is_none();
             let species = if is_hero {
@@ -587,7 +587,7 @@ impl Game {
                     .stuck_to
                     .filter(|_| (at.x - hero.x).abs() <= 1 && (at.y - hero.y).abs() <= 1)
             } else {
-                self.monster_at_position(at.x, at.y)
+                self.level.monster_at_position(at.x, at.y)
             };
             self.unmap_invisible(at.x, at.y);
             let Some(monster) = monster else {
@@ -1310,7 +1310,7 @@ impl Game {
         self.place_arriving_monsters();
         self.kill_genocided_monsters();
         let at = self.hero.position;
-        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
             self.hero_collides_with_monster(monster);
         }
         self.hero_extras.init_hero_track();

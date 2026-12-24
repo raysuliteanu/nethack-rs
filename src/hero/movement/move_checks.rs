@@ -15,7 +15,7 @@
 
 use super::{DO_MOVE, TEST_TRAP, TEST_TRAV};
 use crate::dungeon::level::Terrain;
-use crate::dungeon::level::{D_BROKEN, D_NODOOR};
+use crate::dungeon::level::{D_BROKEN, D_NODOOR, Level};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
 use nethack_data::support::coord::Coord;
@@ -189,20 +189,11 @@ impl Game {
         let monster_type = &self.catalog.monster_types[monster_kind.index()];
         (self.topology.in_sokoban(self.hero.level)
             && self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y))
-            || (self.terrain_at(x, y).is_obstructed()
-                && (!monster_type.tunnels() || monster_type.needs_pick() || !self.may_dig(x, y))
-                && !(monster_type.passes_walls() && self.may_pass_wall(x, y)))
-    }
-
-    /// C: hack.c:may_dig()
-    pub(crate) fn may_dig(&self, x: i16, y: i16) -> bool {
-        use crate::dungeon::level::W_NONDIGGABLE;
-        let t = self.terrain_at(x, y);
-        let flags = self
-            .level
-            .cell(nethack_data::support::coord::Coord { x, y })
-            .map_or(0, |c| c.door_flags);
-        !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
+            || (self.level.terrain_at(x, y).is_obstructed()
+                && (!monster_type.tunnels()
+                    || monster_type.needs_pick()
+                    || !self.level.may_dig(x, y))
+                && !(monster_type.passes_walls() && self.level.may_pass_wall(x, y)))
     }
 
     /// Whether the hero may move from (`hero_x`, `hero_y`) by (`dx`, `dy`); with
@@ -233,7 +224,7 @@ impl Game {
                 self.feel_location(x, y);
             }
             let you = self.hero.current_species.index();
-            if self.hero_passes_walls() && self.may_pass_wall(x, y) {
+            if self.hero_passes_walls() && self.level.may_pass_wall(x, y) {
                 // Do nothing.
             } else if self.underwater() {
                 if mode == DO_MOVE {
@@ -282,7 +273,7 @@ impl Game {
                     if location.terrain == Terrain::DrawbridgeWall {
                         self.print_message("That drawbridge is up!");
                     } else if self.hero_passes_walls()
-                        && !self.may_pass_wall(x, y)
+                        && !self.level.may_pass_wall(x, y)
                         && self.topology.in_sokoban(self.hero.level)
                     {
                         self.print_message_the("Sokoban walls resist your ability.");
@@ -315,7 +306,7 @@ impl Game {
                 return false;
             }
         } else if location.terrain == Terrain::Door {
-            if self.closed_door(x, y) {
+            if self.level.closed_door(x, y) {
                 if self.hero.blind() && mode == DO_MOVE {
                     self.feel_location(x, y);
                 }
@@ -356,7 +347,8 @@ impl Game {
                             // as opened.
                             let will_kick = result == crate::command::ECMD_OK
                                 && self.context.is_command_queued("kick");
-                            self.context.action.door_opened = will_kick || !self.closed_door(x, y);
+                            self.context.action.door_opened =
+                                will_kick || !self.level.closed_door(x, y);
                             self.context.action.hero_moved =
                                 hero_x != self.hero.position.x || hero_y != self.hero.position.y;
                         } else if x == hero_x || y == hero_y {
@@ -436,7 +428,7 @@ impl Game {
             }
         } else if dx != 0 && dy != 0 && self.worm_crosses(hero_x, hero_y, x, y) {
             if mode == DO_MOVE {
-                let worm = self.monster_at_position(hero_x, y).expect("the worm");
+                let worm = self.level.monster_at_position(hero_x, y).expect("the worm");
                 let name = self.monster_name_your_upper(worm);
                 self.print_message(&format!("{name} is in your way."));
             }
@@ -445,7 +437,7 @@ impl Game {
         // A travel path that crosses no known trap and no water or lava.
         if self.context.action.run_mode == 8 && mode != DO_MOVE && !self.hero.hero_at(x, y) {
             let at = nethack_data::support::coord::Coord { x, y };
-            if let Some(t) = self.trap_at(at) {
+            if let Some(t) = self.level.trap_at(at) {
                 let trap = &self.level.traps[t];
                 if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE
                 {
@@ -453,16 +445,18 @@ impl Game {
                 }
             }
             if self.level.seen_angles_at(at) != 0
-                && (self.is_pool(x, y) || self.is_lava(x, y))
-                && (self.is_water_wall(x, y)
-                    || self.terrain_at(x, y) == Terrain::LavaWall
+                && (self.is_pool(x, y) || self.level.is_lava(x, y))
+                && (self.level.is_water_wall(x, y)
+                    || self.level.terrain_at(x, y) == Terrain::LavaWall
                     || !(self.hero.levitation()
                         || self.flying()
                         || (if self.is_pool(x, y) {
                             self.known_water_walking()
                         } else {
                             self.known_lava_walking()
-                                && self.is_lava(self.hero.position.x, self.hero.position.y)
+                                && self
+                                    .level
+                                    .is_lava(self.hero.position.x, self.hero.position.y)
                         })))
             {
                 return mode == TEST_TRAP;
@@ -476,7 +470,7 @@ impl Game {
         if dx != 0
             && dy != 0
             && !self.hero_passes_walls()
-            && self.terrain_at(hero_x, hero_y) == Terrain::Door
+            && self.level.terrain_at(hero_x, hero_y) == Terrain::Door
             && (!self.doorless_door(hero_x, hero_y) || self.block_entry(x, y))
         {
             // Can't move at a diagonal out of a doorway with a door.
@@ -545,5 +539,17 @@ impl Game {
             // Assume the hero can push it on arrival.
         }
         true
+    }
+}
+
+impl Level {
+    /// C: hack.c:may_dig()
+    pub(crate) fn may_dig(&self, x: i16, y: i16) -> bool {
+        use crate::dungeon::level::W_NONDIGGABLE;
+        let t = self.terrain_at(x, y);
+        let flags = self
+            .cell(nethack_data::support::coord::Coord { x, y })
+            .map_or(0, |c| c.door_flags);
+        !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
     }
 }

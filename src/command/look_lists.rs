@@ -81,7 +81,8 @@ impl Game {
                 if self.hero.hero_at(x, y) && self.hero.can_spot_self() {
                     Some(self.look_at_self())
                 } else {
-                    self.monster_at_position(x, y)
+                    self.level
+                        .monster_at_position(x, y)
                         .map(|monster| self.look_at_monster(monster, Coord { x, y }))
                 }
             } else if glyph_is_invisible(glyph) {
@@ -149,6 +150,7 @@ impl Game {
             let Coord { x, y } = at;
             let mut glyph = self.glyph_at(x, y);
             let known = self
+                .level
                 .trap_at(at)
                 .map(|trap| &self.level.traps[trap])
                 .filter(|trap| trap.seen)
@@ -193,6 +195,7 @@ impl Game {
             // This won't find remembered engravings which aren't there any
             // more (or remembered traps, for look_traps()).
             let Some(engraving) = self
+                .level
                 .engraving_at(x, y)
                 .filter(|_| remembered.seen_angles != 0)
             else {
@@ -201,7 +204,8 @@ impl Game {
             let headstone = remembered.last_seen_terrain == Terrain::Grave;
             let start = if headstone { " (grave" } else { " (engraving" };
             let mut text = start.to_owned();
-            self.add_quoted_engraving(Coord { x, y }, &mut text, true);
+            self.level
+                .add_quoted_engraving(Coord { x, y }, &mut text, true);
             for (from, to) in if headstone {
                 [("(grave with ", ""), ("(grave whose ", "")]
             } else {
@@ -262,6 +266,7 @@ impl Game {
             }
         }
         let trap = self
+            .level
             .trap_at(at)
             .map(|trap| (i32::from(self.level.traps[trap].kind), trap))
             .filter(|&(kind, trap)| {

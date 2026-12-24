@@ -199,7 +199,7 @@ impl Game {
         if stage == PM_VAMPIRE_LEADER {
             if self.rng.below(wolf_chance) == 0
                 && !uppercase_only
-                && !(self.is_pool(monster_x, monster_y) || self.is_lava(monster_x, monster_y))
+                && !(self.is_pool(monster_x, monster_y) || self.level.is_lava(monster_x, monster_y))
             {
                 species = PM_WOLF;
                 stage = NON_PM;
@@ -611,7 +611,7 @@ impl Game {
             message = false; // Message has been given.
         }
         if new_species == PM_LONG_WORM {
-            let worm_number = self.free_worm_number();
+            let worm_number = self.level.free_worm_number();
             self.monsters.get_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
                 let segments = self.rng.below(5);
@@ -931,7 +931,7 @@ impl Game {
                 }
                 if change
                     && self.monster_type_of(monster).amorphous()
-                    && self.closed_door(m.position.x, m.position.y)
+                    && self.level.closed_door(m.position.x, m.position.y)
                     && let Some(at) =
                         self.nearby_position(m.position, form.expect("a form was chosen"))
                 {
