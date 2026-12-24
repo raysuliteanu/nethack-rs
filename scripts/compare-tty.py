@@ -61,7 +61,7 @@ FILES = PLAYGROUND
 ARGUMENTS: list[str] | None = None
 OUTPUT = ROOT / "reference/tty-compare"
 SEEDING = OUTPUT / ("fixed-seed.dylib" if sys.platform == "darwin" else "fixed-seed.so")
-OPTIONS = "OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n"
+OPTIONS = "OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.1\n"
 ROWS, COLUMNS = 24, 80
 # How long the screen must stay the same before the next key, and at most.
 QUIET, PATIENCE = 0.25, 10

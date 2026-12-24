@@ -59,7 +59,7 @@ printed() {
     fi
 }
 
-printf 'OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n' \
+printf 'OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.1\n' \
     >"$home/.nethackrc"
 cat >"$playground/record" <<'EOF'
 5.0.1 1520 0 3 5 0 31 0 20261210 20261210 501 Val Hum Fem Neu alice,killed by a jackal
@@ -90,7 +90,7 @@ play() {
         failed=1
     fi
 }
-printf 'OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n' \
+printf 'OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.1\n' \
     >"$home/rc-file"
 printf 'OPTIONS=number_pad:1,color:false\n' >>"$home/rc-file"
 for arguments in "" "-u{name} -X" "-u{name} -D" "-u{name}-Bar-Hum-Mal-Neu" "-u {name}-Wiz" \

@@ -38,7 +38,7 @@ ROOT = sessions.ROOT
 TTY_GAME = ROOT / f"reference/build/{sessions.LANE}-NetHack-5.0.1/src/nethack"
 # The C game reads its sysconf only from here (scripts/build-reference.sh).
 SYSCONF = ROOT / "reference/tty-playground/sysconf"
-OPTIONS = "align:neutral,gender:female,!legacy,!tutorial,!splash_screen,!autopickup,suppress_alert:5.0.0"
+OPTIONS = "align:neutral,gender:female,!legacy,!tutorial,!splash_screen,!autopickup,suppress_alert:5.0.1"
 TROUBLE = re.compile(
     r"trickery|mismatch|incompatib|disorder|unusable|outdated|Error |panic|Cannot|Unable"
 )
