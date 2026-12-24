@@ -195,3 +195,113 @@ Three to five working days with subagents, a task per group in phase 4.
   9 added, `parse_id()` changed by 260 lines.
 - **What no comparison exercises.** A fix that the sweeps never reach is
   ported from the diff alone. Phase 6 lists those, so they can get a test.
+
+## Phase 1 as done
+
+Done on 2026-12-24 (NH-161), on the bookmark `nethack-5.0.1`.
+
+### What moved
+
+- **The pin.** `scripts/prepare-reference.sh` fetches `NetHack-5.0.1_Release`
+  (`08eef34d8`) into `reference/NetHack-5.0.1`; the builds are
+  `reference/build/<lane>-NetHack-5.0.1` and `<lane>-libnh-5.0.1`. Every
+  script, recipe and path constant that named the reference moved with it
+  (`src/lib.rs`'s `REFERENCE_DAT_DIR`, `crates/nethack-verification`,
+  `benches/game.rs`, `naming-check.py`, `port-coverage.sh`, the compare
+  scripts). The hints are `macOS.501` and `linux.501`. The 5.0.0 tree and
+  its builds stay on disk, unused. `reference/tty-playground` and
+  `reference/oracle` are shared by both versions' builds.
+- **Not moved, on purpose.** `scripts/source-notices.py` still reads the
+  5.0.0 tree, and the notices still say 5.0.0, until the port matches
+  5.0.1. `compare-fedora.sh` compares with Fedora's 5.0.0 package. The
+  options and score lines that carry a version (`suppress_alert:5.0.0` in
+  `compare-tty.py`, `exchange-tty.py` and `compare-arguments.sh`) are test
+  input that follows the port's version. CI needs no change: no workflow
+  builds the reference.
+- **Lua.** The C builds use the Lua 5.5.1 in NetHack's tree
+  (`nhlua/lua/src/libnhlua.a`); no submodule is fetched. The port keeps
+  Lua 5.4.8. The oracle tests link libnh and the port into one program, and
+  both Luas have the same names, so the new patch 0006 renames every
+  external name of C's Lua to `nhrs_` plus the name (a header included from
+  `luaconf.h`, made from `nm` of `libnhlua.a`). The oracle build fails if
+  `libnh.a` defines a Lua name without the prefix. `nethack-oracle-sys`
+  links `libnhlua.a` instead of the port's Lua, and the four tests that call
+  C's Lua directly (`des_extra`, `lua_limits`, `lua_obj`, `nhcore`) use the
+  `nhrs_` names. They pass.
+- **Upstream build bugs**, worked around in `build-shim-oracle.sh`:
+  UB-106 (`macOS.501` makes `recover` need the removed `lua_support`; the
+  oracle no longer builds `recover`) and UB-107 (`linux.501` makes `libnh.a`
+  from `lib/lua/liblua.a`, which 5.0.1 never builds; the script copies
+  `libnhlua.a` there). Both hints now put `date.o` in `libnh.a`, so the
+  script stopped adding it.
+- **Bindings.** bindgen needed nothing. 5.0.1 turns `u_conduct.reserved4`
+  into `failed_wishes`; the oracle maps the port's `reserved4` onto it. The
+  shim's supply code asks `Is_pseudoobj()` instead of comparing with
+  `hands_obj`, which became `pseudoobj[pseudo_hands]`.
+
+### The patches
+
+| Patch | What it needed |
+| --- | --- |
+| 0001 libnh compat | 5.0.1 disables libnhmain.c's copy of `after_opt_showpaths()` itself (`#if 0`): that hunk went. The seed override and `NOSTATICFN` stay. |
+| 0002 RNG trace | `RND()` now takes the remainder in `rng_mod()`, and `newgame()` opens with the reroll variables: both hunks re-made around them. |
+| 0003 dump level, 0004 artifact table, 0005 fixed clock | applied as they were. |
+| 0006 direction out of range | dropped: 5.0.1 takes the signs of a queued direction in `getdir()` (UB-067 fixed), so C no longer reads `dirchars[-1]`. |
+| 0006 Lua names (new) | the `nhrs_` prefix for C's Lua, above. |
+
+### The inventory
+
+Run once on macOS against the 5.0.1 oracle. On Linux arm64,
+`reference-build`, `oracle-lib` and `oracle-smoke` pass and the oracle
+crates build; `just linux oracle-test` stops at the same first failure as
+macOS. The x86-64 lane was not run.
+
+| Command | Result |
+| --- | --- |
+| `just oracle-smoke` | passes (194 events; 196 with 5.0.0) |
+| `just check` | fails at its first step, `naming-check`. Its other steps, run by hand, pass: fmt, clippy, `cargo test --all-targets`, the crates' tests, `source-notices.py`, shellcheck. |
+| `just naming-check` | 38 problems. 9 name nothing in 5.0.1: `hands_obj` (4 places), `glyphid_cache`, `default_menu_cmds`, `MENU_FIRST_PAGE`, the macro `Maybe_Half_Phys`, and the macro `M` (no longer in `amiconf.h`). 29 are words that 5.0.1 now uses as C identifiers: `clip` 8, `probe` 6, `ref` 5, `usable` 4, `cheapest`, `clamp`, `justify`, `seq`, `xt`, `yt`. No exception was added. |
+| `just check-data` | `nhdat`, `data/symbols` and `data/sysconf` (as a file and as generated) differ, then it stops: `fatal: path 'submodules/lua' does not exist in 'HEAD'` (the Lua pin check reads C's submodule; phase 2 replaces it). |
+| `just gen-tables` | runs. `commands.rs` 126 lines (`#saveoptions` gone, `#wizthrowranges` added, the indexes after them move), `ids.rs` +3 (`BURNING_OIL`, `MON_EXPLODE`, `TRAP_EXPLODE`), `objects.rs` the three wand probabilities, `option_defaults.rs` `nap` false to true (the `timed_delay` option: `macOS.501` defines `TIMED_DELAY`). Restored for phase 2. |
+| `just oracle-test` | clippy passes; nextest stops at the first failure. With `--no-fail-fast`: 114 tests, 74 pass, 40 fail: `makedog` 13, `vision` 6, `mkobj` 5, `makelevel` 4, `u_init` 3, `objnam` 2, `tables` 2, `cmd`, `objects`, `role`, `state`, and `nethack-oracle-sys` `layout` 1 each. |
+| `just level-sweep 5` | fails for seeds 1 to 5. Seed 3: window 8, draw 9, C `rn2(8)` in `rndmonst_adj`, Rust `rn2(3)` at `species_choice.rs:304`. |
+| `just dungeon-sweep 5` | passes: identical RNG traces and topology for 5 seeds of each role. |
+| `just replay-compare` | fails: identical RNG traces (2,828 draws), window traces differ from event 15, the first map glyphs. |
+| `just play-sweep 300 1 1` | fails the same way: seed 1, identical RNG traces (2,745 draws), window traces differ from event 15. |
+| `just save-sweep 250 1 1` | fails in its first step, the same replay as `play-sweep`. |
+| `just port-coverage` | fails: 10 markers name functions 5.0.1 removed: `earlyarg.c:dump_glyphids`, `glyphs.c:` `add_glyph_to_cache`, `dump_all_glyphids`, `fill_glyphid_cache`, `find_glyph_in_cache`, `find_glyphid_in_cache_by_glyphnum`, `init_glyph_cache`, `wizcustom_glyphids`, `muse.c:m_next2m`, `options.c:map_menu_cmd`. Counted without that check: 4,815 of 5,453 C functions (88.3%), 564 excepted, 74 missing, which are exactly the 74 functions 5.0.1 adds. 3 exceptions name removed functions: `cfgfiles.c:clear_ignore_errors_on_unmatched` (now `..._unmatch`), `glyphs.c:free_glyphid_cache`, `glyphs.c:glyphid_cache_status`. With 5.0.0 it was 4,825 of 5,392, 567 excepted, none missing. |
+
+The first failures of the oracle tests, by file:
+
+- `makedog`, `vision` (Arc, Pri, Wiz), and `makelevel` (special and all
+  levels): C draws `rn2(2)` in `noncoalignment` where Rust draws `rn2(3)` or
+  `rn2(100)` in `src/dungeon/init.rs`.
+- `u_init` (Mon, Pri, Wiz): C draws `rn2(1000)` in the new
+  `mkobj_otyp_from_oclass`.
+- `mkobj`: `start_corpse_timeout` draws more; `mkobj(WAND_CLASS)` picks
+  other wands (the probabilities).
+- `vision` (Val, Sam, and `redraws_match_c`): glyph numbers differ.
+- `objnam`: tin names ("tin of soup made from rothe meat") and
+  `readobjnam("/")`.
+- `tables`, `objects`, `role`: `objects[415]` (stasis); `ids.rs` is stale.
+- `state`: `flags.nap`, on now that `macOS.501` defines `TIMED_DELAY`.
+- `cmd`: `#saveoptions` has no key in C 5.0.1.
+- `layout`: `critical_sizes[]` has the new `savefile_revision_level`.
+
+### For the phases after this one
+
+- Phase 2: when `vendor/lua` moves to 5.5.1, the two Luas could become one
+  build again, which would make patch 0006 and the `nhrs_` names in the
+  tests unneeded; keeping them costs nothing. `check-data`'s Lua check must
+  compare versions, since C no longer pins a commit.
+- Phase 4: the port's `Conduct::reserved4` is C's `failed_wishes`; the
+  `#therecmdmenu` throw now throws (UB-067); `macOS.501` turns
+  `TIMED_DELAY` on, which `macos.500` left off, so the macOS game gets the
+  `timed_delay` option, on by default, as Linux already had.
+- Phase 4 also clears the naming problems above, the 10 stale markers and
+  the 3 stale exceptions, and gives the 74 added functions markers or
+  exceptions.
+- Phase 7: `README.md`, `install.md` (`just reference`, the hints' names),
+  `CONTRIBUTING.md`, `ARCHITECTURE.md` and the issue template still say
+  5.0.0 where they mean the reference; `compare-make-install.sh` installs
+  where `linux.500` did, and `dirs-perms.501` may put it elsewhere.

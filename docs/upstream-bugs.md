@@ -351,7 +351,9 @@ fix-up working.
   "Fix #therecmdmenu directional inputs and when used with mouse"): `getdir()`
   takes the signs first. No report needed.
 - **Port:** not reproduced, since it is undefined: `Game::get_direction()` gives
-  no direction, and oracle patch 0006 makes C do so in replays.
+  no direction. Oracle patch 0006 made C do so in replays; it went with the
+  move of the oracle to 5.0.1, which has the fix, so the port is to throw
+  as 5.0.1 does (phase 4 of [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
 
 ### UB-068: the help on menu keys says "Exter a target string"
 
@@ -630,6 +632,39 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
+
+### UB-106: with `WANT_LIBNH`, `recover` needs a target that 5.0.1 removed
+
+- **Where:** `sys/unix/hints/macOS.501` (5.0.1, `08eef34d8`), lines 375 to
+  380: `recover: lua_support`.
+- **Bug:** 5.0.1 carries Lua in `nhlua/` and checks `include/nhlua.h` in, so
+  `Makefile.top` no longer has a `lua_support` target, but the `WANT_LIBNH`
+  block of the macOS hints still makes `recover` depend on it.
+- **Reproduction:** `sh setup.sh hints/macOS.501` with `WANT_LIBNH=1`, then
+  `make WANT_LIBNH=1 recover` at the top.
+- **Symptom:** `make: *** No rule to make target 'lua_support', needed by
+  'recover'.`
+- **Fix:** drop the line, or make `recover` depend on `$(LUALIB)`.
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` does not
+  build `recover`, which the oracle does not use.
+
+### UB-107: `linux.501` makes `libnh.a` from a Lua archive that 5.0.1 never builds
+
+- **Where:** `sys/unix/hints/linux.501` (5.0.1, `08eef34d8`), lines 596 and
+  597: the `libnh.a` target.
+- **Bug:** the rule needs and archives `../lib/lua/liblua.a`, where 5.0.0 put
+  Lua. 5.0.1 builds Lua as `nhlua/lua/src/libnhlua.a` (`$(LUALIB)`), and
+  nothing makes `lib/lua/liblua.a`. It still archives an archive as a member
+  (UB-100).
+- **Reproduction:** `sh setup.sh hints/linux.501` with `WANT_LIBNH=1`, then
+  `make -C src WANT_LIBNH=1 libnh.a`.
+- **Symptom:** `make: *** No rule to make target '../lib/lua/liblua.a',
+  needed by 'libnh.a'.`
+- **Fix:** depend on `$(LUALIB)` and add its objects, as `macOS.501` does
+  with `libtool -static`.
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` copies
+  `libnhlua.a` to `lib/lua/liblua.a` first, then deletes the member as for
+  UB-100.
 
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 

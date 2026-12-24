@@ -8,7 +8,8 @@ port works this way.
 
 ## The two oracles
 
-The pinned C NetHack 5.0.0 is the reference. It runs in two ways:
+The pinned C NetHack 5.0.1 is the reference (the port matches 5.0.0 until
+[upstream-5.0.1-plan.md](upstream-5.0.1-plan.md) is done). It runs in two ways:
 
 - **In process** (`crates/nethack-oracle*`): C's engine is linked into a Rust
   test, which calls a C function and its Rust port on the same state and

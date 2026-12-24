@@ -1,22 +1,25 @@
 # Compatibility baseline
 
-The initial port targets the released NetHack 5.0.0 source, not the moving
-5.0.1 development branch.
+The port matches the released NetHack 5.0.0 source. It is moving to 5.0.1
+([upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)): the C reference and the
+oracle below are already 5.0.1, and the port catches up phase by phase.
 
 ## Source pins
 
 | Component | Version | Commit |
 | --- | --- | --- |
-| NetHack | `NetHack-5.0.0_Release` | `16ff59115315917b93185d026aeefea06db9b0f4` |
-| Lua | 5.4.8 | `6e22fedb74cf0c9b6656e9fce8b7331db847c605` |
+| NetHack | `NetHack-5.0.1_Release` | `08eef34d844507c0da7366bb3d06edfd60bedc28` |
+| C's Lua | 5.5.1, in NetHack's tree (`nhlua/lua`) | the NetHack commit |
+| The port's Lua | 5.4.8 (`vendor/lua`) | `6e22fedb74cf0c9b6656e9fce8b7331db847c605` |
 
 Run `just reference` to create or verify a shallow checkout under
-`reference/NetHack-5.0.0/`. The task is idempotent and fails rather than
+`reference/NetHack-5.0.1/`. The 5.0.0 checkout, `reference/NetHack-5.0.0/`,
+and its builds are kept beside it, but no script uses them any more. The task is idempotent and fails rather than
 changing an existing checkout that has local edits or an unexpected commit.
 `reference/` is ignored by Git and lives outside `target/`, so `cargo clean`
 leaves the checkout, the builds and the oracle playground in place. The build
 directories are Git worktrees of the checkout; if they are ever moved, run
-`git worktree repair` in the checkout and in its `submodules/lua`.
+`git worktree repair` in the checkout.
 
 NetHack's `USE_ISAAC64` configuration selects its cross-platform ISAAC64 RNG.
 On the supported 64-bit Unix targets, `init_isaac64()` converts an
@@ -24,7 +27,7 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 compares `GameRng` with the C streams draw by draw (see below).
 
 Run `just lua` to build the exact Lua 5.4.8 of the port's `vendor/lua`
-submodule, at the commit C's own submodule pins, under `target/lua-5.4.8/`
+submodule, at the commit C 5.0.0's own submodule pinned, under `target/lua-5.4.8/`
 ([ADR 0015](adr/0015-game-data-files.md)). Rust links this library directly;
 it does not substitute a system Lua or another Lua version. `just check`
 performs this step before running Rust checks. `LuaEngine` runs C's own
@@ -91,13 +94,13 @@ ported (Phase 2). A new reset needs a row here:
 
 The reference builds use:
 
-- `sys/unix/hints/macos.500` on macOS;
-- `sys/unix/hints/linux.500` on Linux;
+- `sys/unix/hints/macOS.501` on macOS;
+- `sys/unix/hints/linux.501` on Linux;
 - the tty window port and the configuration supplied by those hints;
-- the pinned Lua 5.4.8 submodule through `GITSUBMODULES=1`.
+- the Lua 5.5.1 in NetHack's tree, built as `nhlua/lua/src/libnhlua.a`.
 
 Run `just reference-build`. It creates a separate worktree under
-`reference/build/<lane>-NetHack-5.0.0/`, leaving the pinned source checkout
+`reference/build/<lane>-NetHack-5.0.1/`, leaving the pinned source checkout
 pristine, and builds the game, recovery tool, and runtime data. `USE_MANDOC=1`
 uses the host's existing `mandoc`; the optional Guidebook target is not built.
 The game's `HACKDIR` is `reference/tty-playground/`, so that it reads its
@@ -106,13 +109,13 @@ The game's `HACKDIR` is `reference/tty-playground/`, so that it reads its
 What the hints turn on or off decides what the drop-in game must do, lane by
 lane:
 
-- **Mail** (`MAIL`, `mail.c`): `macOS.500` sets `NOMAIL`, and `linux.500`
+- **Mail** (`MAIL`, `mail.c`): `macOS.501` sets `NOMAIL`, and `linux.501`
   leaves mail on. The port does the same: on Linux the mail daemon brings a
   scroll of mail when the player's mailbox (`$MAIL`, or
   `/var/spool/mail/<user>`) gets new mail, and reading it runs `$MAILREADER`
   or `/bin/mail`. On macOS no daemon comes, so a scroll of mail comes only
   from bones or a wish. `SIMPLE_MAIL` and `SERVER_ADMIN_MSG` are off in both.
-- **Dumplog** (`DUMPLOG`): on in `linux.500` only, so only the Linux game
+- **Dumplog** (`DUMPLOG`): on in `linux.501` only, so only the Linux game
   writes the `DUMPLOGFILE` that `sysconf` names.
 - **Game UUID** (`NHUUID`): on in both. Each new game gets a random UUID,
   which macOS writes in capitals and Linux does not.
@@ -124,8 +127,8 @@ lane:
   there is one, Linux the system's; the port links the same
   ([ADR 0010](adr/0010-terminal-library.md)).
 
-The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
-It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
+The verified macOS binary is `reference/build/macos-NetHack-5.0.1/src/nethack`.
+It reports NetHack 5.0.1 at the pinned commit and the `I32LP64` data model,
 color, data-file compression, and the data librarian (DLB).
 
 ### Linux lanes
@@ -192,7 +195,7 @@ Justfile), which CI runs as a job each. A phase is marked done only after
 ## Shim oracle smoke scenario
 
 Run `just oracle-smoke`. It builds the stable `WANT_LIBNH=1` variant
-and a small C driver in `reference/build/<lane>-libnh-5.0.0/`, then executes the
+and a small C driver in `reference/build/<lane>-libnh-5.0.1/`, then executes the
 same new-game scenario twice and requires byte-identical JSON-lines traces.
 
 The scenario uses:
@@ -204,14 +207,13 @@ The scenario uses:
 - the keystrokes in `oracle/scripts/smoke.keys` (`.`, `h`, `j`, `.`),
   followed by `script_end` when the driver asks for another character.
 
-Each trace currently contains 196 events, including window lifecycle, text,
+Each trace currently contains 194 events, including window lifecycle, text,
 glyphs, status updates, and scripted input. Validation requires the lifecycle,
 text, glyph, and completion event types and compares the complete traces
 without normalization. Artifacts are written under `reference/oracle/`.
 
 `oracle/patches/0001-oracle-libnh-compat.patch` is applied only to the shim
-worktree. It adds the test-only seed override, removes a duplicate
-`after_opt_showpaths` definition, and defines `NOSTATICFN` in libnh builds
+worktree. It adds the test-only seed override and defines `NOSTATICFN` in libnh builds
 so that `staticfn` functions are external and in-process tests can call
 them. The Linux hints already define it (`CRASHREPORT` turns it on), so this
 changes only macOS, and only symbol visibility. The driver changes into the playground itself
@@ -227,6 +229,13 @@ tests set `nhrs_rng_trace_hook` to receive the same draws as calls instead of
 file lines. Each oracle
 build restores the files the patches touch to the pinned commit, then applies
 every patch in `oracle/patches/` in order.
+
+`oracle/patches/0006-oracle-lua-names.patch` gives every external name of
+C's Lua 5.5.1 the prefix `nhrs_` (`nhlua/lua/src/nhrs_lua_names.h`, included
+from `luaconf.h`), so that the oracle crates can link it into one program
+with the port's Lua 5.4.8, which has the same names. The oracle build fails
+if `libnh.a` defines a Lua name without the prefix, and the tests that call
+C's Lua directly name its functions with it.
 
 ## Replay comparison
 
@@ -340,10 +349,10 @@ and the shipped binary never build or link the C engine. Run
 
 The build script completes the archive so that it links without the shim:
 it adds `oracle/libnh_services.c` (the Unix services that the stable
-`libnhmain.c` omits) and, on macOS, `date.o`. The crate links the same
-Lua 5.4.8 archive as `nethack-rs`; its objects are identical to libnh's own
-Lua build. `NETHACK_LIBNH_DIR` and `NETHACK_LUA_DIR` override the archive
-locations. The C engine keeps its state in globals that cannot be reset, so
+`libnhmain.c` omits). The crate links libnh's own Lua 5.5.1,
+`nhlua/lua/src/libnhlua.a`, with its names prefixed (patch 0006);
+`nethack-rs` links the port's Lua 5.4.8. `NETHACK_LIBNH_DIR` overrides the
+archive location. The C engine keeps its state in globals that cannot be reset, so
 each test that drives C needs a process to itself. `just oracle-test` runs
 the tests with `cargo nextest`, which starts one process per test, and every
 oracle test calls `claim_process()` first, which panics if a second test
@@ -411,10 +420,9 @@ before anything that changes them for a game (`init_objects()`,
 `artilist[]` is `static`, so `oracle/patches/0004-oracle-artifact-table.patch`
 adds an accessor for it, and `0005-oracle-fixed-clock.patch` lets a test
 set the time `getnow()` returns, so the calendar helpers can be compared
-for any date. `0006-oracle-direction-out-of-range.patch` is the one that
-changes what the game does: `getdir()` reads before the start of an array
-(UB-067), which gives a different key in each binary, so the oracle takes
-that for no key at all. The named symbol sets in `dat/symbols` are data
+for any date. No patch changes what the game does: the one that did
+(UB-067, `getdir()` reading before an array) went with the move to 5.0.1,
+which fixes the bug. The named symbol sets in `dat/symbols` are data
 files, loaded at run time, and are not part of these tables.
 
 ## Option and context defaults
