@@ -32,6 +32,31 @@ against it. An entry that 5.0.1 fixes ends with a line "Fixed in NetHack
 5.0.1", saying how, and its bug-compatible code is gone from the port; the
 places an entry names are those of 5.0.1 where they moved.
 
+## Keeping up with upstream
+
+The port matches a release of NetHack, not the branch a release is made
+from. A bug that upstream has fixed is still a bug in the release the port
+matches, and the port still reproduces it, until the port moves to a
+release that has the fix.
+
+- **This document** says what each bug is and how the port handles it. It
+  is the only list: bugs are not copied into Tracker.
+- **The GitHub issue** an entry links (its **Reported** line) says where
+  upstream is with it. Whether an issue is open or closed is not recorded
+  here; `just upstream-status` (NH-186) asks GitHub. When upstream fixes
+  an entry, it gets an **Upstream** line naming the commit, so that the
+  next move knows what is coming.
+- **Tracker** holds the work: one task for each upstream release the port
+  moves to, as NH-143 was for 5.0.1.
+
+When upstream tags a release, the port moves to it as it moved to 5.0.1
+([upstream-5.0.1-plan.md](upstream-5.0.1-plan.md),
+[ADR 0020](adr/0020-move-to-nethack-5.0.1.md)): every entry is checked
+against the release, the fixes are ported, the bug-compatible code that
+`rg UB-NNN` finds is removed, and the entry ends with "Fixed in NetHack
+X". A fix is never adopted before its release: the port would then match
+no released NetHack, and the comparisons with C would fail.
+
 ## Open
 
 ### UB-001: groff check treats "no nroff" as groff

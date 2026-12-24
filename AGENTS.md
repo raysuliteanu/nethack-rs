@@ -137,6 +137,12 @@ gameplay bugs faithfully; do not fix them in the Rust code. Where Rust code
 reproduces one, add a comment there naming its `UB-NNN` ID and saying that
 the behaviour is bug-compatible with C.
 
+That document is the only list of upstream bugs: do not make Tracker tasks
+for them. Report a bug upstream when it is found and put the issue's link
+in its entry. A bug that upstream has fixed stays reproduced until the port
+moves to a NetHack release with the fix ("Keeping up with upstream" in the
+document); never adopt a fix before its release.
+
 Use `just` and a Justfile for convenient target execution particularly for
 non-trivial commands. For example, no need to add a `just run` for `cargo run`
 but if there were multiple commands to run in addition to `cargo run` then a
