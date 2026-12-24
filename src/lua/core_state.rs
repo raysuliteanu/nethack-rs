@@ -1,7 +1,8 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from nhlua.c and cmd.c. The Git history
-// records each change and its date.
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
+// from 2026. This file is derived from questpgr.c, nhlua.c and cmd.c. The Git
+// history records each change and its date.
 //
+// Copyright 1991, M. Stephenson
 // Copyright (c) 2018 by Pasi Kallinen
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.

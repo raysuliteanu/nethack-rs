@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from allmain.c, windows.c, files.c, mkobj.c,
 // cmd.c, track.c, detect.c, do_wear.c, eat.c, spell.c, engrave.c, do.c,
 // apply.c, dig.c, lock.c, pray.c, steal.c, shk.c, mkmaze.c, mon.c, trap.c and

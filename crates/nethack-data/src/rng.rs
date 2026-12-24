@@ -1,14 +1,14 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from isaac64.c, unixmain.c and rnd.c. The
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
+// from 2026. This file is derived from isaac64.c, rnd.c and unixmain.c. The
 // Git history records each change and its date.
 //
 // Written by Timothy B. Terriberry (tterribe@xiph.org) 1999-2009 CC0 (Public
 //     domain) - see http://creativecommons.org/publicdomain/zero/1.0/ for
 //     details. Based on the public domain ISAAC implementation by Robert J.
 //     Jenkins Jr.
+// Copyright (c) 2004 by Robert Patrick Rankin
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) 2004 by Robert Patrick Rankin
 // NetHack may be freely redistributed.  See license for details.
 
 //! NetHack's ISAAC64 random number generator and core dice helpers.

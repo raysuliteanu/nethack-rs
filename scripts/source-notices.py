@@ -23,7 +23,7 @@ import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-C_ROOT = ROOT / "reference/NetHack-5.0.0"
+C_ROOT = ROOT / "reference/NetHack-5.0.1"
 SEARCH = ["src", "include", "sys/unix", "sys/share", "win/tty", "util"]
 RUST = ["src", "crates/nethack-data/src", "crates/nethack-fuzzing/src", "crates/nethack-oracle/src",
         "crates/nethack-oracle/tests", "crates/nethack-verification/src"]
@@ -55,7 +55,10 @@ SOURCES = {
 MARKER = re.compile(r"C: ([A-Za-z0-9_./-]+\.[ch])\b")
 # Any `C:` doc marker, naming a file, a function, a struct or a field.
 ANY_MARKER = re.compile(r"^\s*//[/!] C: ", re.M)
-FIRST = "Part of nethack-rs, a modified version of NetHack 5.0.0"
+FIRST = "Part of nethack-rs, a modified version of NetHack 5.0.1"
+# The start of a notice written for any version, so that --fix replaces the
+# notices of the version before.
+ANY_FIRST = r"Part of nethack-rs, a modified version of NetHack \d+\.\d+\.\d+"
 
 
 def c_file(name: str) -> Path:
@@ -142,7 +145,7 @@ def with_notice(path: Path, text: str, block: str) -> str:
     # The notice ends at the first line that is not a plain comment: a `//!`
     # doc comment, or the blank line after it.
     old = re.match(
-        r"(/\*\n \* " + re.escape(FIRST) + r".*?\*/\n|// " + re.escape(FIRST) + r".*\n(//(?!!)(?: .*)?\n)*)\n?",
+        r"(/\*\n \* " + ANY_FIRST + r".*?\*/\n|// " + ANY_FIRST + r".*\n(//(?!!)(?: .*)?\n)*)\n?",
         text,
         re.S if path.suffix == ".c" else 0,
     )

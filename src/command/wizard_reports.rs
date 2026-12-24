@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from wizcmds.c, dungeon.c, timeout.c,
 // light.c, region.c, rumors.c, insight.c, glyphs.c, worm.c and engrave.c. The
 // Git history records each change and its date.
@@ -9,6 +9,7 @@
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Dean Luick, 1994
 // Copyright (c) 1996 by Jean-Christophe Collet
+// Copyright (c) Michael Allison, 2024.
 // Copyright (c) Michael Allison, 2021.
 // Copyright (c) Robert Patrick Rankin, 2009.
 // NetHack may be freely redistributed.  See license for details.

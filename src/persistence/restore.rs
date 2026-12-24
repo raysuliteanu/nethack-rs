@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from restore.c, shk.c, priest.c, timeout.c,
 // light.c, mkroom.c, worm.c, engrave.c, region.c, mkmaze.c, dungeon.c,
 // track.c, save.c, end.c, artifact.c, rumors.c, nhlua.c, o_init.c, files.c and

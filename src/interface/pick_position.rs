@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from getpos.c, hack.c, selvar.c and cmd.c.
 // The Git history records each change and its date.
 //

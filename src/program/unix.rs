@@ -1,13 +1,14 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from unixmain.c, unixunix.c, ioctl.c,
-// unixtty.c, end.c and cmd.c. The Git history records each change and its
-// date.
+// unixtty.c, end.c, hackperm.c and cmd.c. The Git history records each change
+// and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Alex Smith, 2026.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 

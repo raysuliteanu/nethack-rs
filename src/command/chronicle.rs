@@ -1,8 +1,9 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from insight.c, uhitm.c, polyself.c and
 // mon.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2024.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (C) 1987, 1988, 1989 by Ken Arromdee
 // Copyright (c) Derek S. Ray, 2015.

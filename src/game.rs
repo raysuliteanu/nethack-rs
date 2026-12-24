@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from decl.c, you.h, context.h, calendar.c,
 // monst.c, objects.c, mkobj.c, allmain.c and dungeon.c. The Git history
 // records each change and its date.

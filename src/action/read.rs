@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from read.c, do_wear.c, weapon.c, makemon.c,
 // wield.c, potion.c, light.c, trap.c, dungeon.c and invent.c. The Git history
 // records each change and its date.

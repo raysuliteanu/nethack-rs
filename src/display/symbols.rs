@@ -1,7 +1,8 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from symbols.c, glyphs.c, files.c and
 // options.c. The Git history records each change and its date.
 //
+// Copyright (c) Michael Allison 2024.
 // Copyright (c) NetHack Development Team 2020.
 // Copyright (c) Michael Allison, 2021.
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.

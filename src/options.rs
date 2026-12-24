@@ -1,9 +1,10 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from options.c and windows.c. The Git
-// history records each change and its date.
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
+// from 2026. This file is derived from options.c, cfgfiles.c and windows.c.
+// The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2008.
+// Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) D. Cohrs, 1993.
 // NetHack may be freely redistributed.  See license for details.
 

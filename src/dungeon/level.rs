@@ -1,4 +1,4 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from mklev.c, mkroom.c, mkmaze.c, stairs.c,
 // dbridge.c, dungeon.c, hack.c, monmove.c, cmd.c, sp_lev.c, mkmap.c and
 // display.c. The Git history records each change and its date.

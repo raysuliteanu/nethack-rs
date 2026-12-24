@@ -1,8 +1,9 @@
-// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from optlist.h. The Git history records each
 // change and its date.
 //
-// NetHack 5.0     optlist.h
+// Copyright (c) Michael Allison 2024.
+// NetHack may be freely redistributed.  See license for details.
 
 //! Every option that can be set, in the order of C's `allopt[]`, as it is for
 //! the tty game: a few are first, the rest are in alphabetical order.
