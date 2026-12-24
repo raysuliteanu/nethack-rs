@@ -55,6 +55,7 @@ use std::collections::HashMap;
 
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
+use crate::tables::MonsterStrategy;
 use crate::tables::MonsterType;
 use crate::tables::Species;
 
@@ -75,31 +76,6 @@ pub(crate) const MON_MIGRATING: i64 = 0x04;
 pub(crate) const MON_LIMBO: i64 = 0x08;
 const MON_ENDGAME_FREE: i64 = 0x20;
 pub(crate) const MON_ENDGAME_MIGRATING: i64 = 0x40;
-
-bitflags::bitflags! {
-    /// What a monster is up to: the `STRAT_*` constants in
-    /// [`crate::tables::ids`]. `STRAT_WAITMASK` is both waiting bits and
-    /// `STRAT_STRATMASK` the four strategies; the low byte (`STRAT_GOAL`)
-    /// holds the `M3_WANTS*` bit of what a covetous monster is after. Saved;
-    /// a save can hold other bits, which are kept.
-    /// C: mstrategy, STRAT_*
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-    pub struct MonsterStrategy: u64 {
-        const _ = !0;
-    }
-}
-
-bitflags::bitflags! {
-    /// How to make a monster and where it may stand: the flags of
-    /// [`Game::make_monster`](crate::game::Game::make_monster) (`MM_*`,
-    /// `NO_MINVENT`) and of `good_position()` (`GP_*`), which share one word.
-    /// The flags are the constants in [`crate::tables::ids`].
-    /// C: mmflags_nht
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-    pub struct MonsterCreationFlags: u32 {
-        const _ = !0;
-    }
-}
 
 /// A minion's extension.
 /// C: struct emin

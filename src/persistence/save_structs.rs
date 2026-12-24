@@ -33,7 +33,6 @@ use crate::hero::new_hero::{KnownSpell, RoleplayOptions, Skill};
 use crate::hero::role::QuestStatus;
 use crate::level_generation::rooms::Rect;
 use crate::level_generation::special_level::DestinationArea;
-use crate::monster::MonsterStrategy;
 use crate::monster::pet::Conduct;
 use crate::monster::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};
 use crate::monster::{
@@ -46,6 +45,7 @@ use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::tables::MonsterFlags2;
+use crate::tables::MonsterStrategy;
 use crate::tables::WornSlots;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 

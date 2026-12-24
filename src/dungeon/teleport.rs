@@ -19,7 +19,7 @@
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::monster::Monster;
-use crate::monster::MonsterCreationFlags;
+use crate::tables::MonsterCreationFlags;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

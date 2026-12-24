@@ -27,9 +27,9 @@ use crate::tables::AttackKind;
 use crate::tables::DamageType;
 use crate::tables::GenerationFlags;
 use crate::tables::ArtifactEffects;
-use crate::monster::MonsterCreationFlags;
+use crate::tables::MonsterCreationFlags;
 use crate::tables::WornSlots;
-use crate::monster::MonsterStrategy;
+use crate::tables::MonsterStrategy;
 use crate::game::SpeciesStatus;
 
 // monnums_*

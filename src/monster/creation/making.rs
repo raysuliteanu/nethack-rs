@@ -28,8 +28,8 @@ use super::{
 use crate::dungeon::level::Coord;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
-use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
+use crate::tables::MonsterCreationFlags;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
