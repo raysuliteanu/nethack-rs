@@ -12,6 +12,7 @@
 //!
 //! C: extralev.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{D_NODOOR, Terrain};
 use crate::game::Game;
 use nethack_data::rng::GameRng;
@@ -53,48 +54,6 @@ struct RogueSection {
 type Sections = [[RogueSection; 3]; 3];
 
 impl Game {
-    /// Makes a corridor square, now and then a hidden one.
-    /// C: extralev.c:corr()
-    fn make_corridor_square(&mut self, x: i16, y: i16) {
-        let terrain = if self.rng.below(50) != 0 {
-            Terrain::Corridor
-        } else {
-            Terrain::SecretCorridor
-        };
-        self.level
-            .cell_mut(Coord { x, y })
-            .expect("on the map")
-            .terrain = terrain;
-    }
-
-    /// Joins two points by a corridor with one bend in its middle.
-    /// C: extralev.c:roguejoin()
-    fn rogue_join(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horizontal: bool) {
-        if horizontal {
-            let middle = x1 + self.rng.below(i32::from(x2 - x1 + 1)) as i16;
-            for x in x1.min(middle)..=x1.max(middle) {
-                self.make_corridor_square(x, y1);
-            }
-            for y in y1.min(y2)..=y1.max(y2) {
-                self.make_corridor_square(middle, y);
-            }
-            for x in middle.min(x2)..=middle.max(x2) {
-                self.make_corridor_square(x, y2);
-            }
-        } else {
-            let middle = y1 + self.rng.below(i32::from(y2 - y1 + 1)) as i16;
-            for y in y1.min(middle)..=y1.max(middle) {
-                self.make_corridor_square(x1, y);
-            }
-            for x in x1.min(x2)..=x1.max(x2) {
-                self.make_corridor_square(x, middle);
-            }
-            for y in middle.min(y2)..=middle.max(y2) {
-                self.make_corridor_square(x2, y);
-            }
-        }
-    }
-
     /// A doorway in room `room_index`'s wall at `(x, y)`.
     fn rogue_door(&mut self, at: Coord, room_count: usize) {
         // C reports a missing wall with impossible().
@@ -166,7 +125,8 @@ impl Game {
             if s.real {
                 end_y -= 1;
             }
-            self.rogue_join(fromx, fromy, end_x, end_y, false);
+            self.level
+                .rogue_join(&mut self.rng, fromx, fromy, end_x, end_y, false);
         } else if direction == XL_RIGHT {
             r[x][y].corridor_directions &= !XL_RIGHT;
             let (mut fromx, fromy);
@@ -204,7 +164,8 @@ impl Game {
             if s.real {
                 end_x -= 1;
             }
-            self.rogue_join(fromx, fromy, end_x, end_y, true);
+            self.level
+                .rogue_join(&mut self.rng, fromx, fromy, end_x, end_y, true);
         }
         // C reports any other direction with impossible().
     }
@@ -385,6 +346,55 @@ impl Game {
     fn maybe_curse(&mut self, o: crate::game::ObjectId) {
         if self.rng.below(4) != 0 {
             self.curse(o);
+        }
+    }
+}
+
+impl Level {
+    /// Makes a corridor square, now and then a hidden one.
+    /// C: extralev.c:corr()
+    fn make_corridor_square(&mut self, rng: &mut GameRng, x: i16, y: i16) {
+        let terrain = if rng.below(50) != 0 {
+            Terrain::Corridor
+        } else {
+            Terrain::SecretCorridor
+        };
+        self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
+    }
+
+    /// Joins two points by a corridor with one bend in its middle.
+    /// C: extralev.c:roguejoin()
+    fn rogue_join(
+        &mut self,
+        rng: &mut GameRng,
+        x1: i16,
+        y1: i16,
+        x2: i16,
+        y2: i16,
+        horizontal: bool,
+    ) {
+        if horizontal {
+            let middle = x1 + rng.below(i32::from(x2 - x1 + 1)) as i16;
+            for x in x1.min(middle)..=x1.max(middle) {
+                self.make_corridor_square(rng, x, y1);
+            }
+            for y in y1.min(y2)..=y1.max(y2) {
+                self.make_corridor_square(rng, middle, y);
+            }
+            for x in middle.min(x2)..=middle.max(x2) {
+                self.make_corridor_square(rng, x, y2);
+            }
+        } else {
+            let middle = y1 + rng.below(i32::from(y2 - y1 + 1)) as i16;
+            for y in y1.min(middle)..=y1.max(middle) {
+                self.make_corridor_square(rng, x1, y);
+            }
+            for x in x1.min(x2)..=x1.max(x2) {
+                self.make_corridor_square(rng, x, middle);
+            }
+            for y in middle.min(y2)..=middle.max(y2) {
+                self.make_corridor_square(rng, x2, y);
+            }
         }
     }
 }

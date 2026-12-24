@@ -26,6 +26,7 @@ use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use std::ffi::{CStr, c_int};
 
@@ -1699,7 +1700,7 @@ fn free_room_location(
         // C starts each retry from the caller's x and y, which are -1.
         let mut tries = 0;
         loop {
-            (try_x, try_y) = room_location(game, -1, -1, room);
+            (try_x, try_y) = game.level.room_location(&mut game.rng, -1, -1, room);
             if is_room(game, try_x, try_y) {
                 break;
             }
@@ -1708,29 +1709,6 @@ fn free_room_location(
         }
     }
     (try_x, try_y)
-}
-
-/// C: sp_lev.c:get_room_loc()
-fn room_location(
-    game: &mut Game,
-    mut x: i16,
-    mut y: i16,
-    current_room: crate::dungeon::level::RoomHandle,
-) -> (i16, i16) {
-    if x < 0 && y < 0 {
-        let (found, c) = game.level.random_room_spot(current_room, &mut game.rng);
-        assert!(found, "get_room_loc : can't find a place!");
-        (c.x, c.y)
-    } else {
-        let room = game.level.room(current_room).clone();
-        if x < 0 {
-            x = game.rng.below(i32::from(room.high_x - room.low_x + 1)) as i16;
-        }
-        if y < 0 {
-            y = game.rng.below(i32::from(room.high_y - room.low_y + 1)) as i16;
-        }
-        (x + room.low_x, y + room.low_y)
-    }
 }
 
 /// Makes a gas cloud, at a place or where a selection says.
@@ -1892,5 +1870,29 @@ impl Level {
             yy += dy;
         }
         None
+    }
+
+    /// C: sp_lev.c:get_room_loc()
+    fn room_location(
+        &self,
+        rng: &mut GameRng,
+        mut x: i16,
+        mut y: i16,
+        current_room: crate::dungeon::level::RoomHandle,
+    ) -> (i16, i16) {
+        if x < 0 && y < 0 {
+            let (found, c) = self.random_room_spot(current_room, rng);
+            assert!(found, "get_room_loc : can't find a place!");
+            (c.x, c.y)
+        } else {
+            let room = self.room(current_room).clone();
+            if x < 0 {
+                x = rng.below(i32::from(room.high_x - room.low_x + 1)) as i16;
+            }
+            if y < 0 {
+                y = rng.below(i32::from(room.high_y - room.low_y + 1)) as i16;
+            }
+            (x + room.low_x, y + room.low_y)
+        }
     }
 }

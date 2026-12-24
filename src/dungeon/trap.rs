@@ -430,7 +430,7 @@ impl Game {
         }
         match terrain {
             SQKY_BOARD => {
-                let trap_note = self.choose_trap_note(existing) as i16;
+                let trap_note = self.level.choose_trap_note(&mut self.rng, existing) as i16;
                 trap.launch_info[..2].copy_from_slice(&trap_note.to_le_bytes());
             }
             STATUE_TRAP => self.make_trap_statue(position),
@@ -785,24 +785,6 @@ impl Game {
         destination
     }
 
-    /// An unused squeaky-board note, or a random one if all are in use.
-    /// C: trap.c:choose_trapnote()
-    fn choose_trap_note(&mut self, this: Option<usize>) -> i32 {
-        let mut trap_available = [false; 12];
-        for (index, trap) in self.level.traps.iter().enumerate() {
-            if i32::from(trap.kind) == SQKY_BOARD && Some(index) != this {
-                let trap_note = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
-                trap_available[trap_note as usize] = true;
-            }
-        }
-        let available_traps: Vec<i32> = (0..12).filter(|&k| !trap_available[k as usize]).collect();
-        if available_traps.is_empty() {
-            self.rng.below(12)
-        } else {
-            available_traps[self.rng.below(available_traps.len() as i32) as usize]
-        }
-    }
-
     /// C: trap.c:find_random_launch_coord()
     /// C: trap.c:mkroll_launch()
     fn make_rolling_boulder_launch(&mut self, position: Coord) -> (Coord, Coord) {
@@ -1088,6 +1070,24 @@ impl Level {
             }
         }
         true
+    }
+
+    /// An unused squeaky-board note, or a random one if all are in use.
+    /// C: trap.c:choose_trapnote()
+    fn choose_trap_note(&self, rng: &mut GameRng, this: Option<usize>) -> i32 {
+        let mut trap_available = [false; 12];
+        for (index, trap) in self.traps.iter().enumerate() {
+            if i32::from(trap.kind) == SQKY_BOARD && Some(index) != this {
+                let trap_note = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
+                trap_available[trap_note as usize] = true;
+            }
+        }
+        let available_traps: Vec<i32> = (0..12).filter(|&k| !trap_available[k as usize]).collect();
+        if available_traps.is_empty() {
+            rng.below(12)
+        } else {
+            available_traps[rng.below(available_traps.len() as i32) as usize]
+        }
     }
 }
 

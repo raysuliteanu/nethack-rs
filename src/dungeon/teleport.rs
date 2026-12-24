@@ -155,12 +155,78 @@ impl Game {
         true
     }
 
+    /// The good position for a monster of type `monster_kind` closest to
+    /// (`xx`, `yy`), choosing at random among equally close ones.
+    /// C: teleport.c:enexto_core()
+    pub(crate) fn nearby_position_core(
+        &mut self,
+        xx: i16,
+        yy: i16,
+        monster_kind: Species,
+        flags: MonsterCreationFlags,
+    ) -> Option<Coord> {
+        let allow_center = flags.contains(GP_ALLOW_XY);
+        let mut candidate_monster = Monster {
+            species: Species(-1),
+            ..Monster::default()
+        };
+        // No type: the hero's original one.
+        let monster_kind = if monster_kind < Species(0) {
+            self.hero.original_species
+        } else {
+            monster_kind
+        };
+        candidate_monster.set_monster_species(&self.catalog.monster_types, monster_kind);
+        let near = self
+            .level
+            .collect_coordinates(&mut self.rng, xx, yy, 3, CC_NO_FLAGS);
+        for spot in &near {
+            if self.good_position(spot.x, spot.y, Some(&candidate_monster), flags) {
+                return Some(*spot);
+            }
+        }
+        let all = self
+            .level
+            .collect_coordinates(&mut self.rng, xx, yy, 0, CC_NO_FLAGS);
+        for spot in &all[near.len()..] {
+            if self.good_position(spot.x, spot.y, Some(&candidate_monster), flags) {
+                return Some(*spot);
+            }
+        }
+        if allow_center && self.good_position(xx, yy, Some(&candidate_monster), flags) {
+            return Some(Coord { x: xx, y: yy });
+        }
+        None
+    }
+
+    /// C: teleport.c:enexto()
+    pub(crate) fn nearby_position(&mut self, at: Coord, monster_kind: Species) -> Option<Coord> {
+        let Coord { x: xx, y: yy } = at;
+        self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY)
+            .or_else(|| self.nearby_position_core(xx, yy, monster_kind, NO_MM_FLAGS))
+    }
+
+    /// C: teleport.c:enexto_gpflags()
+    pub(crate) fn nearby_position_with_flags(
+        &mut self,
+        xx: i16,
+        yy: i16,
+        monster_kind: Species,
+        flags: MonsterCreationFlags,
+    ) -> Option<Coord> {
+        self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY | flags)
+            .or_else(|| self.nearby_position_core(xx, yy, monster_kind, flags))
+    }
+}
+
+impl Level {
     /// The map positions in rings of growing distance from (`center_x`, `center_y`),
     /// out to `max_radius` (0 for the whole map), each ring in random
     /// order unless `CC_UNSHUFFLED`.
     /// C: teleport.c:collect_coords()
     pub(crate) fn collect_coordinates(
-        &mut self,
+        &self,
+        rng: &mut GameRng,
         center_x: i16,
         center_y: i16,
         max_radius: i32,
@@ -218,8 +284,8 @@ impl Game {
                         continue;
                     }
                     let (x16, y16) = (x as i16, y as i16);
-                    if (skip_monsters && self.level.monster_at_position(x16, y16).is_some())
-                        || (skip_inaccessible && self.level.terrain_at(x16, y16) < Terrain::Pool)
+                    if (skip_monsters && self.monster_at_position(x16, y16).is_some())
+                        || (skip_inaccessible && self.terrain_at(x16, y16) < Terrain::Pool)
                     {
                         continue;
                     }
@@ -230,7 +296,7 @@ impl Game {
                 let mut start = pass_start;
                 let mut n = out.len() - pass_start;
                 while n > 1 {
-                    let k = self.rng.below(n as i32) as usize;
+                    let k = rng.below(n as i32) as usize;
                     if k != 0 {
                         out.swap(start, start + k);
                     }
@@ -241,69 +307,12 @@ impl Game {
         }
         out
     }
-
-    /// The good position for a monster of type `monster_kind` closest to
-    /// (`xx`, `yy`), choosing at random among equally close ones.
-    /// C: teleport.c:enexto_core()
-    pub(crate) fn nearby_position_core(
-        &mut self,
-        xx: i16,
-        yy: i16,
-        monster_kind: Species,
-        flags: MonsterCreationFlags,
-    ) -> Option<Coord> {
-        let allow_center = flags.contains(GP_ALLOW_XY);
-        let mut candidate_monster = Monster {
-            species: Species(-1),
-            ..Monster::default()
-        };
-        // No type: the hero's original one.
-        let monster_kind = if monster_kind < Species(0) {
-            self.hero.original_species
-        } else {
-            monster_kind
-        };
-        candidate_monster.set_monster_species(&self.catalog.monster_types, monster_kind);
-        let near = self.collect_coordinates(xx, yy, 3, CC_NO_FLAGS);
-        for spot in &near {
-            if self.good_position(spot.x, spot.y, Some(&candidate_monster), flags) {
-                return Some(*spot);
-            }
-        }
-        let all = self.collect_coordinates(xx, yy, 0, CC_NO_FLAGS);
-        for spot in &all[near.len()..] {
-            if self.good_position(spot.x, spot.y, Some(&candidate_monster), flags) {
-                return Some(*spot);
-            }
-        }
-        if allow_center && self.good_position(xx, yy, Some(&candidate_monster), flags) {
-            return Some(Coord { x: xx, y: yy });
-        }
-        None
-    }
-
-    /// C: teleport.c:enexto()
-    pub(crate) fn nearby_position(&mut self, at: Coord, monster_kind: Species) -> Option<Coord> {
-        let Coord { x: xx, y: yy } = at;
-        self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY)
-            .or_else(|| self.nearby_position_core(xx, yy, monster_kind, NO_MM_FLAGS))
-    }
-
-    /// C: teleport.c:enexto_gpflags()
-    pub(crate) fn nearby_position_with_flags(
-        &mut self,
-        xx: i16,
-        yy: i16,
-        monster_kind: Species,
-        flags: MonsterCreationFlags,
-    ) -> Option<Coord> {
-        self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY | flags)
-            .or_else(|| self.nearby_position_core(xx, yy, monster_kind, flags))
-    }
 }
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::is_on_map;
 use crate::game::MonsterId;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::MonsterType;
 
 impl Game {
@@ -500,8 +509,13 @@ impl Game {
         if !self.monster_type_of(monster).passes_walls() {
             collect_flags |= CC_SKIP_INACCS;
         }
-        let mut candy =
-            self.collect_coordinates(COLNO as i16 / 2, ROWNO as i16 / 2, 0, collect_flags);
+        let mut candy = self.level.collect_coordinates(
+            &mut self.rng,
+            COLNO as i16 / 2,
+            ROWNO as i16 / 2,
+            0,
+            collect_flags,
+        );
         let mut backup = None;
         let n = candy.len();
         for i in 0..n {

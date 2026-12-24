@@ -306,35 +306,6 @@ impl Game {
         }
     }
 
-    /// Where room `index`'s shrine goes: its center, or next to it, or a
-    /// random free spot if the room is irregular or that spot is not floor.
-    /// C: mkroom.c:shrine_pos()
-    fn shrine_position(&mut self, index: usize) -> Coord {
-        let room = &self.level.rooms[index];
-        let (low_x, high_x, low_y, high_y) = (room.low_x, room.high_x, room.low_y, room.high_y);
-        let delta = high_x - low_x;
-        let mut x = low_x + delta / 2;
-        if delta % 2 != 0 && self.rng.below(2) != 0 {
-            x += 1;
-        }
-        let delta = high_y - low_y;
-        let mut y = low_y + delta / 2;
-        if delta % 2 != 0 && self.rng.below(2) != 0 {
-            y += 1;
-        }
-        let center = Coord { x, y };
-        let cell = self.level.cell(center).expect("in the room");
-        if cell.room_no != index as u8 + crate::dungeon::level::ROOM_OFFSET
-            || !matches!(cell.terrain, Terrain::Room | Terrain::Ice | Terrain::Cloud)
-        {
-            // C ignores whether a free spot was found and takes the last
-            // one tried.
-            let reference = crate::dungeon::level::RoomHandle::Room(index);
-            return self.level.random_room_free_spot(reference, &mut self.rng).1;
-        }
-        center
-    }
-
     /// Makes a temple with a shrine and its priest.
     /// C: mkroom.c:mktemple()
     fn make_temple(&mut self) {
@@ -343,7 +314,7 @@ impl Game {
         };
         self.level.rooms[index].kind = RoomKind::Temple;
         // In temples, shrines are blessed altars in the center of the room.
-        let spot = self.shrine_position(index);
+        let spot = self.level.shrine_position(&mut self.rng, index);
         self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
         let altar_mask = self.induced_align(80);
         self.level.cell_mut(spot).expect("in the room").door_flags = altar_mask as u8;
@@ -1369,6 +1340,35 @@ impl Level {
             return Some((door_index, Coord { x, y }));
         }
         None
+    }
+
+    /// Where room `index`'s shrine goes: its center, or next to it, or a
+    /// random free spot if the room is irregular or that spot is not floor.
+    /// C: mkroom.c:shrine_pos()
+    fn shrine_position(&self, rng: &mut GameRng, index: usize) -> Coord {
+        let room = &self.rooms[index];
+        let (low_x, high_x, low_y, high_y) = (room.low_x, room.high_x, room.low_y, room.high_y);
+        let delta = high_x - low_x;
+        let mut x = low_x + delta / 2;
+        if delta % 2 != 0 && rng.below(2) != 0 {
+            x += 1;
+        }
+        let delta = high_y - low_y;
+        let mut y = low_y + delta / 2;
+        if delta % 2 != 0 && rng.below(2) != 0 {
+            y += 1;
+        }
+        let center = Coord { x, y };
+        let cell = self.cell(center).expect("in the room");
+        if cell.room_no != index as u8 + crate::dungeon::level::ROOM_OFFSET
+            || !matches!(cell.terrain, Terrain::Room | Terrain::Ice | Terrain::Cloud)
+        {
+            // C ignores whether a free spot was found and takes the last
+            // one tried.
+            let reference = crate::dungeon::level::RoomHandle::Room(index);
+            return self.random_room_free_spot(reference, rng).1;
+        }
+        center
     }
 }
 

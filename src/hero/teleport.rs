@@ -117,7 +117,10 @@ impl Game {
         }
         let hero = self.hero.position;
         let mut backup = None;
-        for at in self.collect_coordinates(hero.x, hero.y, 0, flags) {
+        for at in self
+            .level
+            .collect_coordinates(&mut self.rng, hero.x, hero.y, 0, flags)
+        {
             if self.teleport_ok(at, false) {
                 self.teleport_hero_to(at, how);
                 return true;

@@ -13,6 +13,7 @@
 //! C: trap.c
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
+use crate::dungeon::level::Level;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
@@ -28,6 +29,7 @@ use crate::monster::trap_effects::{
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object::names::grammar::an;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -187,13 +189,6 @@ impl Game {
         }
     }
 
-    /// An old trap is used up; true if so.
-    /// C: trap.c:trapeffect_arrow_trap()
-    fn trap_is_empty(&mut self, trap: usize) -> bool {
-        let t = &self.level.traps[trap];
-        t.once && t.seen && self.rng.below(15) == 0
-    }
-
     fn remove_trap_under_hero(&mut self, trap: usize) {
         self.delete_trap(trap);
         let hero = self.hero.position;
@@ -215,7 +210,7 @@ impl Game {
     /// C: trap.c:trapeffect_dart_trap()
     fn missile_trap_hits_hero(&mut self, trap: usize, kind: i32) {
         let dart = kind == DART_TRAP;
-        if self.trap_is_empty(trap) {
+        if self.level.trap_is_empty(&mut self.rng, trap) {
             self.you_hear(if dart {
                 "a soft click."
             } else {
@@ -266,7 +261,7 @@ impl Game {
         let hero = self.hero.position;
         let ceiling = self.ceiling(hero);
         let ceiling = self.the(ceiling);
-        if self.trap_is_empty(trap) {
+        if self.level.trap_is_empty(&mut self.rng, trap) {
             self.print_message(&format!(
                 "A trap door in {ceiling} opens, but nothing falls out!"
             ));
@@ -1724,5 +1719,14 @@ impl Game {
         if self.level.is_ice(hero.x, hero.y) {
             self.melt_ice(hero, None);
         }
+    }
+}
+
+impl Level {
+    /// An old trap is used up; true if so.
+    /// C: trap.c:trapeffect_arrow_trap()
+    fn trap_is_empty(&self, rng: &mut GameRng, trap: usize) -> bool {
+        let t = &self.traps[trap];
+        t.once && t.seen && rng.below(15) == 0
     }
 }

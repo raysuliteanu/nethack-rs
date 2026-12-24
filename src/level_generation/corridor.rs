@@ -905,7 +905,8 @@ impl crate::game::Game {
                                 crate::action::engrave::DUST,
                             );
                             // Age it a little.
-                            self.wipe_engraving_at(xx, yy - dy, 5, false);
+                            self.level
+                                .wipe_engraving_at(&mut self.rng, xx, yy - dy, 5, false);
                         }
                     }
                 }

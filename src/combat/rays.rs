@@ -417,7 +417,9 @@ impl Game {
                     let what = self.hero.flash_text(&mut self.rng, flash);
                     self.print_message_the(&format!("{what} bounces!"));
                 }
-                (dx, dy) = self.bounce_direction(x, y, dx, dy, chance);
+                (dx, dy) = self
+                    .level
+                    .bounce_direction(&mut self.rng, x, y, dx, dy, chance);
                 self.temporary_glyph_at(DISP_CHANGE, zap_direction_glyph(dx, dy, look) as i16);
             }
         }
@@ -1718,46 +1720,6 @@ impl Game {
         3 - chance < armor_class + bonus
     }
 
-    /// The direction a ray going (`dx`, `dy`) bounces off (`start_x`, `start_y`).
-    /// C: zap.c:bounce_dir()
-    pub(crate) fn bounce_direction(
-        &mut self,
-        start_x: i16,
-        start_y: i16,
-        dx: i32,
-        dy: i32,
-        bounces_back: i32,
-    ) -> (i32, i32) {
-        if dx == 0 || dy == 0 || self.rng.below(bounces_back) == 0 {
-            return (-dx, -dy);
-        }
-        let (last_x, last_y) = (start_x - dx as i16, start_y - dy as i16);
-        // Whether the ray could go on from (`x`, `y`), past it to
-        // (`x2`, `y2`).
-        let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
-            let passes = |x, y| {
-                crate::dungeon::level::is_on_map(x, y) && zap_position(g.level.terrain_at(x, y))
-            };
-            passes(x, y)
-                && !g.level.closed_door(x, y)
-                && (g.level.terrain_at(x, y).is_room() || passes(x2, y2))
-        };
-        let mut bounce = 0;
-        if open(self, start_x, last_y, start_x + dx as i16, last_y) {
-            bounce = 1;
-        }
-        if open(self, last_x, start_y, last_x, start_y + dy as i16)
-            && (bounce == 0 || self.rng.below(2) != 0)
-        {
-            bounce = 2;
-        }
-        match bounce {
-            0 => (-dx, -dy),
-            1 => (dx, -dy),
-            _ => (-dx, dy),
-        }
-    }
-
     /// Whether something of the hero's reflects an attack; says so between
     /// `before` and `after`.
     /// C: muse.c:ureflects()
@@ -1838,6 +1800,47 @@ impl Level {
             self.terrain_at(x, y)
         } else {
             Terrain::Stone
+        }
+    }
+
+    /// The direction a ray going (`dx`, `dy`) bounces off (`start_x`, `start_y`).
+    /// C: zap.c:bounce_dir()
+    pub(crate) fn bounce_direction(
+        &self,
+        rng: &mut GameRng,
+        start_x: i16,
+        start_y: i16,
+        dx: i32,
+        dy: i32,
+        bounces_back: i32,
+    ) -> (i32, i32) {
+        if dx == 0 || dy == 0 || rng.below(bounces_back) == 0 {
+            return (-dx, -dy);
+        }
+        let (last_x, last_y) = (start_x - dx as i16, start_y - dy as i16);
+        // Whether the ray could go on from (`x`, `y`), past it to
+        // (`x2`, `y2`).
+        let open = |level: &Level, x: i16, y: i16, x2: i16, y2: i16| {
+            let passes = |x, y| {
+                crate::dungeon::level::is_on_map(x, y) && zap_position(level.terrain_at(x, y))
+            };
+            passes(x, y)
+                && !level.closed_door(x, y)
+                && (level.terrain_at(x, y).is_room() || passes(x2, y2))
+        };
+        let mut bounce = 0;
+        if open(self, start_x, last_y, start_x + dx as i16, last_y) {
+            bounce = 1;
+        }
+        if open(self, last_x, start_y, last_x, start_y + dy as i16)
+            && (bounce == 0 || rng.below(2) != 0)
+        {
+            bounce = 2;
+        }
+        match bounce {
+            0 => (-dx, -dy),
+            1 => (dx, -dy),
+            _ => (-dx, dy),
         }
     }
 }

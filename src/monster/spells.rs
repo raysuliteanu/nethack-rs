@@ -455,7 +455,8 @@ impl Game {
             // scuff-protected).
             let length = self.level.engravings[index].actual.len() as i32;
             let count = length + self.rng.dice(6, 6);
-            self.wipe_engraving_at(x, y, count as i16, true);
+            self.level
+                .wipe_engraving_at(&mut self.rng, x, y, count as i16, true);
         }
         let mut shop_damage = false;
         self.zap_over_floor(

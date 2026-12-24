@@ -1512,12 +1512,14 @@ impl Game {
                                 "edges on the floor get smoother."
                             });
                             let n = self.rng.dice(2, 4);
-                            self.wipe_engraving_at(x, y, n as i16, true);
+                            self.level
+                                .wipe_engraving_at(&mut self.rng, x, y, n as i16, true);
                         }
                     }
                     WAN_STRIKING | SPE_FORCE_BOLT => {
                         let n = self.rng.dice(2, 4);
-                        self.wipe_engraving_at(x, y, n as i16, true);
+                        self.level
+                            .wipe_engraving_at(&mut self.rng, x, y, n as i16, true);
                     }
                     _ => {}
                 }

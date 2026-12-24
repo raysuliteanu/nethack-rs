@@ -777,7 +777,7 @@ impl Game {
         // Not frozen or sleeping: wipe out texts written in the dust.
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        self.wipe_engraving_at(x, y, 1, false);
+        self.level.wipe_engraving_at(&mut self.rng, x, y, 1, false);
         // Confused monsters get unconfused with small probability.
         if self.monsters.get(monster).confused && self.rng.below(50) == 0 {
             self.monsters.get_mut(monster).confused = false;

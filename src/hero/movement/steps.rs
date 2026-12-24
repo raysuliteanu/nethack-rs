@@ -93,7 +93,8 @@ impl Game {
                 .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
                 let count = self.rng.roll(5) as i16;
-                self.wipe_engraving_at(x1, y1, count, false);
+                self.level
+                    .wipe_engraving_at(&mut self.rng, x1, y1, count, false);
             }
             if (x2 != x1 || y2 != y1)
                 && self
@@ -102,7 +103,8 @@ impl Game {
                     .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
             {
                 let count = self.rng.roll(5) as i16;
-                self.wipe_engraving_at(x2, y2, count, false);
+                self.level
+                    .wipe_engraving_at(&mut self.rng, x2, y2, count, false);
             }
         }
     }

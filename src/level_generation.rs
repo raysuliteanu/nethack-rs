@@ -28,6 +28,7 @@ use std::path::Path;
 use crate::dungeon::level::{Level, LevelError};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::lua::LuaEngine;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
 use nethack_data::tables::ObjectTypeId;
@@ -854,25 +855,9 @@ impl Game {
 }
 
 impl Game {
-    /// A free spot in `room` away from doors and features, if one turns up
-    /// in 200 tries.
-    /// C: mklev.c:find_okay_roompos()
-    fn find_ok_room_position(&mut self, room: crate::dungeon::level::RoomHandle) -> Option<Coord> {
-        for _ in 0..200 {
-            let (found, coordinate) = self.level.random_room_free_spot(room, &mut self.rng);
-            if !found {
-                return None;
-            }
-            if !self.level.occupied(coordinate) && !self.level.next_to_door(coordinate) {
-                return Some(coordinate);
-            }
-        }
-        None
-    }
-
     /// C: mklev.c:mkfount()
     fn make_fountain(&mut self, room: crate::dungeon::level::RoomHandle) {
-        let Some(m) = self.find_ok_room_position(room) else {
+        let Some(m) = self.level.find_ok_room_position(&mut self.rng, room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::dungeon::level::Terrain::Fountain as i8) {
@@ -888,7 +873,7 @@ impl Game {
 
     /// C: mklev.c:mksink()
     fn make_sink(&mut self, room: crate::dungeon::level::RoomHandle) {
-        let Some(m) = self.find_ok_room_position(room) else {
+        let Some(m) = self.level.find_ok_room_position(&mut self.rng, room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::dungeon::level::Terrain::Sink as i8) {
@@ -902,7 +887,7 @@ impl Game {
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_ok_room_position(room) else {
+        let Some(m) = self.level.find_ok_room_position(&mut self.rng, room) else {
             return;
         };
         if !self.set_terrain_if_allowed(m.x, m.y, crate::dungeon::level::Terrain::Altar as i8) {
@@ -926,7 +911,7 @@ impl Game {
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
             return;
         }
-        let Some(m) = self.find_ok_room_position(room) else {
+        let Some(m) = self.level.find_ok_room_position(&mut self.rng, room) else {
             return;
         };
         self.make_grave_at(m, make_bell.then_some("Saved by the bell!"));
@@ -1259,6 +1244,28 @@ impl Game {
         self.objects.get_mut(supply_chest).weight = self.weight(supply_chest) as u32;
         // No second chest in this room.
         true
+    }
+}
+
+impl Level {
+    /// A free spot in `room` away from doors and features, if one turns up
+    /// in 200 tries.
+    /// C: mklev.c:find_okay_roompos()
+    fn find_ok_room_position(
+        &self,
+        rng: &mut GameRng,
+        room: crate::dungeon::level::RoomHandle,
+    ) -> Option<Coord> {
+        for _ in 0..200 {
+            let (found, coordinate) = self.random_room_free_spot(room, rng);
+            if !found {
+                return None;
+            }
+            if !self.occupied(coordinate) && !self.next_to_door(coordinate) {
+                return Some(coordinate);
+            }
+        }
+        None
     }
 }
 

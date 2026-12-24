@@ -240,42 +240,6 @@ impl Game {
         };
         self.level.engravings.insert(0, engraving);
     }
-
-    /// Wears away `count` characters of the engraving at (`x`, `y`).
-    /// C: engrave.c:wipe_engr_at()
-    pub(crate) fn wipe_engraving_at(&mut self, x: i16, y: i16, mut count: i16, magical: bool) {
-        let Some(index) = self.level.engraving_at(x, y) else {
-            return;
-        };
-        let engraving = &self.level.engravings[index];
-        // Headstones and some specially marked engravings are indelible.
-        if engraving.kind == HEADSTONE || engraving.no_wipeout {
-            return;
-        }
-        if engraving.kind != BURN || self.level.is_ice(x, y) || (magical && self.rng.below(2) == 0)
-        {
-            let kind = self.level.engravings[index].kind;
-            if kind != DUST && kind != ENGR_BLOOD {
-                count = if self.rng.below(1 + 50 / (i32::from(count) + 1)) != 0 {
-                    0
-                } else {
-                    1
-                };
-            }
-            let mut text = std::mem::take(&mut self.level.engravings[index].actual).into_bytes();
-            wipeout_text(&mut self.rng, &mut text, i32::from(count), 0);
-            // C advances its pointer past leading spaces.
-            let start = text.iter().position(|&c| c != b' ').unwrap_or(text.len());
-            let text = String::from_utf8_lossy(&text[start..]).into_owned();
-            if text.is_empty() {
-                self.level.delete_engraving(index);
-            } else {
-                let engraving = &mut self.level.engravings[index];
-                engraving.actual = text;
-                engraving.actual_skip += start;
-            }
-        }
-    }
 }
 
 impl Level {
@@ -296,6 +260,48 @@ impl Level {
     pub(crate) fn delete_engraving_at(&mut self, x: i16, y: i16) {
         if let Some(index) = self.engraving_at(x, y) {
             self.delete_engraving(index);
+        }
+    }
+
+    /// Wears away `count` characters of the engraving at (`x`, `y`).
+    /// C: engrave.c:wipe_engr_at()
+    pub(crate) fn wipe_engraving_at(
+        &mut self,
+        rng: &mut GameRng,
+        x: i16,
+        y: i16,
+        mut count: i16,
+        magical: bool,
+    ) {
+        let Some(index) = self.engraving_at(x, y) else {
+            return;
+        };
+        let engraving = &self.engravings[index];
+        // Headstones and some specially marked engravings are indelible.
+        if engraving.kind == HEADSTONE || engraving.no_wipeout {
+            return;
+        }
+        if engraving.kind != BURN || self.is_ice(x, y) || (magical && rng.below(2) == 0) {
+            let kind = self.engravings[index].kind;
+            if kind != DUST && kind != ENGR_BLOOD {
+                count = if rng.below(1 + 50 / (i32::from(count) + 1)) != 0 {
+                    0
+                } else {
+                    1
+                };
+            }
+            let mut text = std::mem::take(&mut self.engravings[index].actual).into_bytes();
+            wipeout_text(rng, &mut text, i32::from(count), 0);
+            // C advances its pointer past leading spaces.
+            let start = text.iter().position(|&c| c != b' ').unwrap_or(text.len());
+            let text = String::from_utf8_lossy(&text[start..]).into_owned();
+            if text.is_empty() {
+                self.delete_engraving(index);
+            } else {
+                let engraving = &mut self.engravings[index];
+                engraving.actual = text;
+                engraving.actual_skip += start;
+            }
         }
     }
 }
@@ -357,7 +363,8 @@ impl Game {
     pub(crate) fn hero_wipe_engraving(&mut self, count: i32) {
         if self.can_reach_floor(true) {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            self.wipe_engraving_at(x, y, count as i16, false);
+            self.level
+                .wipe_engraving_at(&mut self.rng, x, y, count as i16, false);
         }
     }
 }

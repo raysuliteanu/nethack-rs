@@ -16,6 +16,7 @@
 //! C: mon.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO};
 use crate::dungeon::teleport::RLOC_NOMSG;
@@ -24,6 +25,7 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::{MON_LIMBO, MON_MIGRATING};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -332,7 +334,7 @@ impl Game {
             self.deliver_object_to_monster(monster, true);
         }
         if at.x != 0 && wander != 0 {
-            at = self.wander_from(at, wander);
+            at = self.level.wander_from(&mut self.rng, at, wander);
         }
         let m = self.monsters.get_mut(monster);
         m.position = Coord { x: 0, y: how.y };
@@ -348,28 +350,6 @@ impl Game {
             self.restore_shapeshifter(monster);
         }
         self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
-    }
-
-    /// Where a monster that has moved about for `turns` since it came to `at`
-    /// may be; (0, 0) for anywhere.
-    /// C: dog.c:mon_arrive()
-    fn wander_from(&mut self, at: Coord, turns: i16) -> Coord {
-        if let Some(&room) = self.level.in_rooms(at.x, at.y, None).first() {
-            // Somexy() handles irregular rooms.
-            let room = usize::from(room) - crate::level_generation::caves::ROOMOFFSET;
-            return self
-                .level
-                .random_room_spot_by_index(room, &mut self.rng)
-                .unwrap_or(Coord { x: 0, y: 0 });
-        }
-        // Not in a room.
-        let low = (at.x - turns).max(1);
-        let high = (at.x + turns).min(COLNO as i16 - 1);
-        let x = self.rng.range(i32::from(high - low), i32::from(low)) as i16;
-        let low = (at.y - turns).max(0);
-        let high = (at.y + turns).min(ROWNO as i16 - 1);
-        let y = self.rng.range(i32::from(high - low), i32::from(low)) as i16;
-        Coord { x, y }
     }
 
     /// A `monster` taken from the migrating ones arrives near the hero: false
@@ -782,5 +762,28 @@ impl Game {
                 .and_then(|x| x.guard.as_ref())
                 .is_some_and(|g| g.level != here);
         m.is_wizard || shopkeeper_away || priest_away || guard_away
+    }
+}
+
+impl Level {
+    /// Where a monster that has moved about for `turns` since it came to `at`
+    /// may be; (0, 0) for anywhere.
+    /// C: dog.c:mon_arrive()
+    fn wander_from(&mut self, rng: &mut GameRng, at: Coord, turns: i16) -> Coord {
+        if let Some(&room) = self.in_rooms(at.x, at.y, None).first() {
+            // Somexy() handles irregular rooms.
+            let room = usize::from(room) - crate::level_generation::caves::ROOMOFFSET;
+            return self
+                .random_room_spot_by_index(room, rng)
+                .unwrap_or(Coord { x: 0, y: 0 });
+        }
+        // Not in a room.
+        let low = (at.x - turns).max(1);
+        let high = (at.x + turns).min(COLNO as i16 - 1);
+        let x = rng.range(i32::from(high - low), i32::from(low)) as i16;
+        let low = (at.y - turns).max(0);
+        let high = (at.y + turns).min(ROWNO as i16 - 1);
+        let y = rng.range(i32::from(high - low), i32::from(low)) as i16;
+        Coord { x, y }
     }
 }

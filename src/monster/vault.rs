@@ -23,6 +23,7 @@ use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
 use crate::object::names::grammar::{an, capitalized};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -734,19 +735,10 @@ impl Game {
         let (x, y) = (o.position.x, o.position.y);
         self.remove_object(gold);
         self.update_location(x, y);
-        let to = self.random_vault_spot(room);
+        let to = self.level.random_vault_spot(&mut self.rng, room);
         self.place_object(gold, to.x, to.y);
         self.stack_object(gold);
         self.update_location(to.x, to.y);
-    }
-
-    /// A spot in vault `room`, which is two squares wide and high.
-    fn random_vault_spot(&mut self, room: usize) -> Coord {
-        let room = self.level.room_by_c_index(room).expect("the vault exists");
-        let (low_x, low_y) = (room.low_x, room.low_y);
-        let x = low_x + self.rng.below(2) as i16;
-        let y = low_y + self.rng.below(2) as i16;
-        Coord { x, y }
     }
 
     /// `guard` restores the vault's walls.
@@ -1348,7 +1340,7 @@ impl Game {
                 self.print_message(&format!("{name} remits your gold to the vault."));
             }
             let vault = self.monsters.guard_info(guard).vault_room;
-            let to = self.random_vault_spot(vault);
+            let to = self.level.random_vault_spot(&mut self.rng, vault);
             let t = self.catalog.monster_types[self.hero.original_species.index()];
             let text = format!(
                 "To Croesus: here's the gold recovered from {} the {}.",
@@ -1521,6 +1513,15 @@ impl Level {
             }
             return (to, terrain);
         }
+    }
+
+    /// A spot in vault `room`, which is two squares wide and high.
+    fn random_vault_spot(&self, rng: &mut GameRng, room: usize) -> Coord {
+        let room = self.room_by_c_index(room).expect("the vault exists");
+        let (low_x, low_y) = (room.low_x, room.low_y);
+        let x = low_x + rng.below(2) as i16;
+        let y = low_y + rng.below(2) as i16;
+        Coord { x, y }
     }
 }
 
