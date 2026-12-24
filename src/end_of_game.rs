@@ -21,7 +21,7 @@
 //! C: rip.c
 
 use crate::dungeon::DungeonTopology;
-use crate::flags::PARANOID_QUIT;
+use crate::flags::{Flags, PARANOID_QUIT};
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
@@ -940,7 +940,7 @@ impl Game {
         } else {
             LookedAt::Alive
         };
-        let (ask, default) = self.disclosure('i');
+        let (ask, default) = self.flags.disclosure('i');
         if self.hero_extras.inventory.is_some() {
             let query = if taken && how == Death::Quit {
                 "Do you want to see what you had when you quit?"
@@ -960,17 +960,17 @@ impl Game {
                 _ => {}
             }
         }
-        let (ask, default) = self.disclosure('a');
+        let (ask, default) = self.flags.disclosure('a');
         match self.ask_to_disclose(ask, "Do you want to see your attributes?", default) {
             b'y' => self.show_enlightenment(true, true, when),
             b'q' => return true,
             _ => {}
         }
-        let (ask, default) = self.disclosure('v');
+        let (ask, default) = self.flags.disclosure('v');
         if self.list_vanquished(default, ask) {
             return true;
         }
-        let (ask, default) = self.disclosure('g');
+        let (ask, default) = self.flags.disclosure('g');
         if self.list_wiped_out(default, ask) {
             return true;
         }
@@ -980,13 +980,13 @@ impl Game {
         } else {
             "Do you want to see your conduct?"
         };
-        let (ask, default) = self.disclosure('c');
+        let (ask, default) = self.flags.disclosure('c');
         match self.ask_to_disclose(ask, query, default) {
             b'y' => self.show_conduct(when),
             b'q' => return true,
             _ => {}
         }
-        let (ask, default) = self.disclosure('o');
+        let (ask, default) = self.flags.disclosure('o');
         match self.ask_to_disclose(ask, "Do you want to see the dungeon overview?", default) {
             b'y' => {
                 let story = self.context.story_of_death(how, killer, true, BUFSZ - 1);
@@ -1003,24 +1003,6 @@ impl Game {
             self.ask_yes_no(query, "ynq", default, true)
         } else {
             default
-        }
-    }
-
-    /// Whether to ask before showing what `category` stands for, and the
-    /// answer, or what it is by default; option `disclose` says.
-    /// C: end.c:should_query_disclose_option()
-    fn disclosure(&self, category: char) -> (bool, u8) {
-        let at = crate::options::DISCLOSURES
-            .iter()
-            .position(|&known| char::from(known) == category)
-            .expect("a known category");
-        match self.flags.end_disclose[at] as u8 {
-            b'+' => (false, b'y'),
-            b'#' => (false, b'a'),
-            b'-' => (false, b'n'),
-            b'y' => (true, b'y'),
-            b'?' => (true, b'a'),
-            _ => (true, b'n'),
         }
     }
 
@@ -1399,6 +1381,26 @@ impl DungeonTopology {
             || (self.is_branch_level(level).is_some() && level.level > 1)
             // No bones in the invocation level.
             || (self.in_hell(level) && level.level == dungeon.level_count - 1)
+    }
+}
+
+impl Flags {
+    /// Whether to ask before showing what `category` stands for, and the
+    /// answer, or what it is by default; option `disclose` says.
+    /// C: end.c:should_query_disclose_option()
+    fn disclosure(&self, category: char) -> (bool, u8) {
+        let at = crate::options::DISCLOSURES
+            .iter()
+            .position(|&known| char::from(known) == category)
+            .expect("a known category");
+        match self.end_disclose[at] as u8 {
+            b'+' => (false, b'y'),
+            b'#' => (false, b'a'),
+            b'-' => (false, b'n'),
+            b'y' => (true, b'y'),
+            b'?' => (true, b'a'),
+            _ => (true, b'n'),
+        }
     }
 }
 

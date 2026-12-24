@@ -142,7 +142,7 @@ impl Game {
                     result = 0;
                 } else {
                     if self.first_breach(|c| &mut c.polymorphed_objects) {
-                        let text = format!("polymorphed {} first object", self.hero_his());
+                        let text = format!("polymorphed {} first object", self.flags.hero_his());
                         self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
                     }
                     if self.object_shudders(object) {

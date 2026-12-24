@@ -15,6 +15,7 @@ use super::{
     key_from_text, matches_name, name_up_to_comma, strip_negation, value_of,
 };
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
+use crate::flags::Flags;
 use crate::flags::*;
 use crate::game::{Game, HeroExtras, Options};
 use crate::interface::colors::{attribute_name, collapsed, style_name};
@@ -724,29 +725,9 @@ impl Game {
             }
             _ => {}
         }
-        let chosen = self.role_option_name(id);
+        let chosen = self.flags.role_option_name(id);
         self.options.save_role_value(id, chosen);
         OptionResult::Ok
-    }
-
-    /// What role, race, gender or alignment is chosen.
-    fn role_option_name(&self, id: OptionId) -> &'static str {
-        use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES};
-        let flags = &self.flags;
-        match id {
-            OptionId::Role => role_choice_name(flags.initial_role, |i| {
-                ROLES[i].name.male.unwrap_or_default()
-            }),
-            OptionId::Race => {
-                role_choice_name(flags.initial_race, |i| RACES[i].noun.unwrap_or_default())
-            }
-            OptionId::Gender => role_choice_name(flags.initial_gender, |i| {
-                GENDERS[i].adjective.unwrap_or_default()
-            }),
-            _ => role_choice_name(flags.initial_alignment, |i| {
-                ALIGNS[i].adjective.unwrap_or_default()
-            }),
-        }
     }
 
     /// C: options.c:optfn_align_message()
@@ -2016,7 +1997,7 @@ impl Game {
                 if for_file {
                     self.options.role_value_for_file(id).unwrap_or("none")
                 } else {
-                    self.role_option_name(id)
+                    self.flags.role_option_name(id)
                 }
             }
             O::AlignMessage => side_name(session.wc_align_message),
@@ -2217,7 +2198,7 @@ impl Game {
             O::ScrollAmount => return or_default(session.wc_scroll_amount, DEFAULT),
             O::ScrollMargin => return or_default(session.wc_scroll_margin, DEFAULT),
             O::Soundlib => crate::dungeon::ambient_sounds::SOUND_LIBRARY,
-            O::Sortdiscoveries => return self.discoveries_order_text(for_file),
+            O::Sortdiscoveries => return self.flags.discoveries_order_text(for_file),
             O::Sortloot => LOOT_SORTS
                 .into_iter()
                 .find(|name| name.as_bytes()[0] as i8 == flags.sortloot)
@@ -2406,4 +2387,25 @@ fn side_name(side: i32) -> &'static str {
         .iter()
         .find(|&&(known, _)| known == side)
         .map_or(DEFAULT, |&(_, name)| name)
+}
+
+impl Flags {
+    /// What role, race, gender or alignment is chosen.
+    fn role_option_name(&self, id: OptionId) -> &'static str {
+        use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES};
+        match id {
+            OptionId::Role => role_choice_name(self.initial_role, |i| {
+                ROLES[i].name.male.unwrap_or_default()
+            }),
+            OptionId::Race => {
+                role_choice_name(self.initial_race, |i| RACES[i].noun.unwrap_or_default())
+            }
+            OptionId::Gender => role_choice_name(self.initial_gender, |i| {
+                GENDERS[i].adjective.unwrap_or_default()
+            }),
+            _ => role_choice_name(self.initial_alignment, |i| {
+                ALIGNS[i].adjective.unwrap_or_default()
+            }),
+        }
+    }
 }

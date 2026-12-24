@@ -792,7 +792,7 @@ impl Game {
         let passes = if in_use {
             Vec::new()
         } else {
-            self.class_passes(self.flags.sortpack, true)
+            self.flags.class_passes(self.flags.sortpack, true)
         };
         for class in passes {
             let mut class_count = 0;
@@ -1787,7 +1787,7 @@ impl Game {
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
         let invent = self.objects.object_chain(self.hero_extras.inventory);
-        for class in self.class_passes(self.flags.sortpack, false) {
+        for class in self.flags.class_passes(self.flags.sortpack, false) {
             let mut first = true;
             for &object in &invent {
                 let o = self.objects.get(object);

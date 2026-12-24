@@ -1909,7 +1909,7 @@ impl Game {
         let inventory = self.objects.object_chain(self.hero_extras.inventory);
         let mut total = 0;
         let mut listed = 0;
-        for class in self.class_passes(true, false).into_iter().flatten() {
+        for class in self.flags.class_passes(true, false).into_iter().flatten() {
             let mut heading = false;
             for &object in &inventory {
                 let o = self.objects.get(object);

@@ -1482,7 +1482,7 @@ impl Game {
             return ECMD_OK;
         }
         let object = if armor != 1
-            || self.is_careful(crate::flags::PARANOID_REMOVE)
+            || self.flags.is_careful(crate::flags::PARANOID_REMOVE)
             || self.context.loop_state.item_action_in_progress
         {
             match self.get_object("take off", take_off_ok, false, false) {
@@ -1513,7 +1513,7 @@ impl Game {
             return ECMD_OK;
         }
         let object = if accessories != 1
-            || self.is_careful(crate::flags::PARANOID_REMOVE)
+            || self.flags.is_careful(crate::flags::PARANOID_REMOVE)
             || !self.context.loop_state.canned_queue.is_empty()
         {
             match self.get_object("remove", remove_ok, false, false) {

@@ -1148,7 +1148,7 @@ impl Game {
                 object = Some(blade);
                 if ArtifactNumber(i16::from(self.objects.get(blade).artifact)) == sword {
                     self.hero.gifts += 1;
-                    let his = self.hero_his();
+                    let his = self.flags.hero_his();
                     let text = format!("had {his} wielded {before} transformed into {sword_name}");
                     self.live_log(ARTIFACT_GIFT, &text);
                 }
@@ -1734,7 +1734,7 @@ impl Game {
     /// C: pray.c:dopray()
     pub(crate) fn pray_command(&mut self) -> i32 {
         use crate::flags::{PARANOID_CONFIRM, PARANOID_PRAY};
-        let confirms = self.is_careful(PARANOID_PRAY);
+        let confirms = self.flags.is_careful(PARANOID_PRAY);
         if confirms && !self.ask_if(PARANOID_CONFIRM, "Are you sure you want to pray?") {
             return ECMD_OK;
         }

@@ -774,7 +774,7 @@ impl Game {
         bit: crate::flags::ParanoidConfirmations,
         question: &str,
     ) -> bool {
-        self.ask_carefully(self.is_careful(bit), question)
+        self.ask_carefully(self.flags.is_careful(bit), question)
     }
 }
 

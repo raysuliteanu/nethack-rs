@@ -293,7 +293,7 @@ impl Game {
         // The starting pet is made before the move loop, and is not logged.
         if self.first_breach(|c| &mut c.pets) && self.program.state.in_move_loop {
             let (his, what) = (
-                self.hero_his(),
+                self.flags.hero_his(),
                 crate::object::names::grammar::an(self.monster_species_name(monster)),
             );
             let text = format!("obtained {his} first pet ({what})");

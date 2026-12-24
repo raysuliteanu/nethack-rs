@@ -16,6 +16,7 @@
 //! C: trap.c
 
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
+use crate::flags::Flags;
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
@@ -629,11 +630,6 @@ const TRAVP_VALID: i32 = 2;
 const DIRS_ORD: [usize; 8] = [0, 2, 4, 6, 1, 3, 5, 7];
 
 impl Game {
-    /// Whether option `paranoid_confirmation` has `bit`, one of `PARANOID_*`.
-    pub(crate) fn is_careful(&self, bit: crate::flags::ParanoidConfirmations) -> bool {
-        self.flags.paranoia_bits.contains(bit)
-    }
-
     /// Asks a question, which the player has to answer in full if `careful`:
     /// `y`, `n` or, with `can_quit`, `q`.
     /// C: cmd.c:paranoid_ynq()
@@ -649,7 +645,7 @@ impl Game {
             };
         }
         // Then "no" has to be in full as well.
-        let insists = self.is_careful(crate::flags::PARANOID_CONFIRM);
+        let insists = self.flags.is_careful(crate::flags::PARANOID_CONFIRM);
         let answers = match (insists, can_quit) {
             (true, true) => "[yes|no|quit]",
             (true, false) => "[yes|no]",
@@ -1096,5 +1092,12 @@ impl Game {
             let what = self.surface(hero.x, hero.y);
             self.you(&format!("float gently to the {what}."));
         }
+    }
+}
+
+impl Flags {
+    /// Whether option `paranoid_confirmation` has `bit`, one of `PARANOID_*`.
+    pub(crate) fn is_careful(&self, bit: crate::flags::ParanoidConfirmations) -> bool {
+        self.paranoia_bits.contains(bit)
     }
 }

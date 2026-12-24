@@ -14,6 +14,7 @@
 //! C: insight.c
 
 use crate::command::ECMD_OK;
+use crate::flags::Flags;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::names::{Article, EXACT_NAME};
@@ -226,12 +227,6 @@ impl Game {
         }
     }
 
-    /// "his" or "her", for the hero.
-    /// C macro: you.h:uhis()
-    pub(crate) fn hero_his(&self) -> &'static str {
-        if self.flags.female { "her" } else { "his" }
-    }
-
     /// Logs the hero's first hit with a wielded `weapon`.
     /// C: uhitm.c:first_weapon_hit()
     pub(crate) fn log_first_weapon_hit(&mut self, weapon: ObjectId) {
@@ -369,5 +364,13 @@ impl Game {
         };
         achievements.copy_within(at + 1.., at);
         true
+    }
+}
+
+impl Flags {
+    /// "his" or "her", for the hero.
+    /// C macro: you.h:uhis()
+    pub(crate) fn hero_his(&self) -> &'static str {
+        if self.female { "her" } else { "his" }
     }
 }

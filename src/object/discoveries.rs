@@ -12,7 +12,7 @@
 //! C: o_init.c
 
 use crate::command::ECMD_OK;
-use crate::flags::{MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
+use crate::flags::{Flags, MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Catalog, Game, HeroExtras};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
@@ -56,28 +56,6 @@ enum Choice {
 }
 
 impl Game {
-    /// The letter of the order that discoveries are listed in.
-    fn discoveries_order(&mut self) -> u8 {
-        let order = self.flags.discoveries_sort as u8;
-        if ORDERS.iter().any(|&(letter, _)| letter == order) {
-            order
-        } else {
-            self.flags.discoveries_sort = b'o' as i8;
-            b'o'
-        }
-    }
-
-    /// What option `sortdiscoveries` says.
-    /// C: o_init.c:get_sortdisco()
-    pub(crate) fn discoveries_order_text(&mut self, for_file: bool) -> String {
-        let order = self.discoveries_order();
-        if for_file {
-            return char::from(order).to_string();
-        }
-        let known = ORDERS.iter().find(|&&(letter, _)| letter == order);
-        known.map_or_else(String::new, |(_, text)| (*text).to_owned())
-    }
-
     /// Asks how to list discoveries, all or of one class: false if the player
     /// gives up.
     /// C: o_init.c:choose_disco_sort()
@@ -276,11 +254,11 @@ impl Game {
     /// The `\` command: lists all that the hero has discovered.
     /// C: o_init.c:dodiscovered()
     pub(crate) fn discoveries_command(&mut self) -> i32 {
-        self.discoveries_order();
+        self.flags.discoveries_order();
         if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(false) {
             return ECMD_OK;
         }
-        let order = self.discoveries_order();
+        let order = self.flags.discoveries_order();
         let by_loot = order == b's';
         let across_classes = order == b'a';
         let window = self.window.create_window(WindowKind::Text);
@@ -423,11 +401,11 @@ impl Game {
     /// The `` ` `` command: lists the discoveries of one class.
     /// C: o_init.c:doclassdisco()
     pub(crate) fn class_discoveries_command(&mut self) -> i32 {
-        self.discoveries_order();
+        self.flags.discoveries_order();
         if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
             return ECMD_OK;
         }
-        let order = self.discoveries_order();
+        let order = self.flags.discoveries_order();
         let Some(choice) = self.choose_discoveries() else {
             return ECMD_OK; // Player declined to make a selection.
         };
@@ -622,5 +600,29 @@ impl HeroExtras {
     /// Whether the hero, a Samurai, has another name for object type `kind`.
     fn has_samurai_name(&self, kind: ObjectTypeId) -> bool {
         self.role.species == PM_SAMURAI && crate::object::types::JAPANESE_ITEMS.contains(&kind)
+    }
+}
+
+impl Flags {
+    /// The letter of the order that discoveries are listed in.
+    fn discoveries_order(&mut self) -> u8 {
+        let order = self.discoveries_sort as u8;
+        if ORDERS.iter().any(|&(letter, _)| letter == order) {
+            order
+        } else {
+            self.discoveries_sort = b'o' as i8;
+            b'o'
+        }
+    }
+
+    /// What option `sortdiscoveries` says.
+    /// C: o_init.c:get_sortdisco()
+    pub(crate) fn discoveries_order_text(&mut self, for_file: bool) -> String {
+        let order = self.discoveries_order();
+        if for_file {
+            return char::from(order).to_string();
+        }
+        let known = ORDERS.iter().find(|&&(letter, _)| letter == order);
+        known.map_or_else(String::new, |(_, text)| (*text).to_owned())
     }
 }

@@ -668,7 +668,7 @@ impl Game {
         on_floor: bool,
         was_unpaid: bool,
     ) {
-        let text = format!("just blew up {} bag of holding", self.hero_his());
+        let text = format!("just blew up {} bag of holding", self.flags.hero_his());
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
         // Explicitly mention what item is triggering the explosion.
         let name = self.full_object_name(object);
@@ -1937,7 +1937,7 @@ impl Game {
                 if Self::is_magic_bag(self.objects.get(t).kind)
                     && self.magic_bag_explodes(object, 0)
                 {
-                    let his = self.hero_his();
+                    let his = self.flags.hero_his();
                     let text = format!("just blew up {his} bag of holding via tipping");
                     self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
                     // Explicitly mention what item is triggering explosion.

@@ -246,7 +246,7 @@ impl Game {
     /// Logs that the hero wipes out `whom`, or `first` if nothing was before.
     fn log_genocide(&mut self, whom: &str, first: &str) {
         if self.catalog.count_wiped_out(G_GENOD) == 0 {
-            let text = format!("performed {} first genocide {first}", self.hero_his());
+            let text = format!("performed {} first genocide {first}", self.flags.hero_his());
             self.live_log(LOG_CONDUCT | LOG_GENOCIDE, &text);
         } else {
             self.live_log(LOG_GENOCIDE, &format!("genocided {whom}"));

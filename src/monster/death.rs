@@ -1266,7 +1266,7 @@ impl Game {
                 let text = format!(
                     "murdered {}{} faithful {}",
                     given.unwrap_or_default(),
-                    self.hero_his(),
+                    self.flags.hero_his(),
                     crate::monster::names::species_name(&t, dead.female)
                 );
                 self.live_log(crate::command::chronicle::LOG_KILLED_PET, &text);

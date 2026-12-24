@@ -15,6 +15,7 @@
 //! C: wintty.c
 //! C: restore.c
 
+use crate::flags::Flags;
 use crate::game::{Game, HeroExtras};
 use crate::hero::role::*;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -117,26 +118,6 @@ fn only_choice(aspect: usize, allow: i16) -> Option<i32> {
 }
 
 impl Game {
-    fn hero_choices(&self) -> [i32; 4] {
-        let flags = &self.flags;
-        [
-            flags.initial_role,
-            flags.initial_race,
-            flags.initial_gender,
-            flags.initial_alignment,
-        ]
-    }
-
-    fn set_hero_choice(&mut self, aspect: usize, value: i32) {
-        let flags = &mut self.flags;
-        *match aspect {
-            ASPECT_ROLE => &mut flags.initial_role,
-            ASPECT_RACE => &mut flags.initial_race,
-            ASPECT_GENDER => &mut flags.initial_gender,
-            _ => &mut flags.initial_alignment,
-        } = value;
-    }
-
     /// The lines of a menu for every acceptable choice of `aspect`; or, if it is
     /// to say which are `unacceptable`, for all of them.
     /// C: role.c:setup_rolemenu()
@@ -147,7 +128,7 @@ impl Game {
         let choices = if unacceptable {
             [ROLE_NONE; 4]
         } else {
-            self.hero_choices()
+            self.flags.hero_choices()
         };
         let mut last_key = 0;
         let mut lines = Vec::new();
@@ -184,7 +165,7 @@ impl Game {
     fn other_aspect_line(&self, aspect: usize) -> Line {
         const KEYS: [u8; 4] = *b"?/\"[";
         const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
-        let choices = self.hero_choices();
+        let choices = self.flags.hero_choices();
         let chosen = choices[aspect];
         let filter = self.hero_extras.role_filter;
         let role = usize::try_from(choices[ASPECT_ROLE]).ok();
@@ -272,7 +253,7 @@ impl Game {
     fn hero_summary_lines(&mut self, aspect: Option<usize>) -> Vec<Line> {
         // What was just chosen may force the rest.
         self.rigid_role_checks();
-        let choices = self.hero_choices();
+        let choices = self.flags.hero_choices();
         let [role, race, gender, alignment] = choices;
         let role_text = match role {
             ..0 => "<role>".to_owned(),
@@ -386,7 +367,7 @@ impl Game {
             }
         }
         for aspect in ASPECTS {
-            self.set_hero_choice(aspect, ROLE_NONE);
+            self.flags.set_hero_choice(aspect, ROLE_NONE);
         }
         !picks.is_empty()
     }
@@ -395,7 +376,7 @@ impl Game {
     /// C: role.c:genl_player_setup()
     fn random_hero_aspect(&mut self, aspect: usize, complains: bool) -> i32 {
         const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
-        let [role, race, gender, alignment] = self.hero_choices();
+        let [role, race, gender, alignment] = self.flags.hero_choices();
         let (filter, how) = (self.hero_extras.role_filter, Pick::Random);
         let rng = &mut self.rng;
         let pick = match aspect {
@@ -421,7 +402,7 @@ impl Game {
 
     /// Whether `aspect` is settled and goes with what was chosen before it.
     fn is_aspect_valid(&self, aspect: usize) -> bool {
-        let choices = self.hero_choices();
+        let choices = self.flags.hero_choices();
         let [role, race, gender, alignment] = choices;
         choices[aspect] >= 0
             && match aspect {
@@ -435,7 +416,7 @@ impl Game {
     /// The choices that there are for `aspect`: those that go with the rest, or
     /// if there are none, those that go with what is chosen before it.
     fn hero_aspect_choices(&self, aspect: usize) -> Vec<i32> {
-        let [role, race, gender, alignment] = self.hero_choices();
+        let [role, race, gender, alignment] = self.flags.hero_choices();
         let filter = &self.hero_extras.role_filter;
         let all = || 0..count_of(aspect);
         let ok: Vec<i32> = all()
@@ -462,7 +443,7 @@ impl Game {
     /// C: role.c:genl_player_setup()
     fn settle_hero_aspect(&mut self, aspect: usize, picks_for_player: bool) -> Option<usize> {
         let unsettled = |game: &Self| {
-            let choices = game.hero_choices();
+            let choices = game.flags.hero_choices();
             (0..aspect).find(|&earlier| choices[earlier] < 0)
         };
         let usual = if aspect == ASPECT_ALIGNMENT {
@@ -474,7 +455,7 @@ impl Game {
         if self.is_aspect_valid(aspect) {
             return Some(next);
         }
-        let chosen = self.hero_choices()[aspect];
+        let chosen = self.flags.hero_choices()[aspect];
         let value = if picks_for_player || chosen == ROLE_RANDOM {
             self.random_hero_aspect(aspect, true)
         } else {
@@ -491,7 +472,7 @@ impl Game {
                     Choice::Value(at) => at,
                     Choice::Random => self.random_hero_aspect(aspect, false),
                     Choice::Aspect(other) => {
-                        self.set_hero_choice(other, ROLE_NONE);
+                        self.flags.set_hero_choice(other, ROLE_NONE);
                         next = other;
                         // The choice of this one stays open.
                         ROLE_NONE
@@ -504,7 +485,7 @@ impl Game {
                 }
             }
         };
-        self.set_hero_choice(aspect, value);
+        self.flags.set_hero_choice(aspect, value);
         Some(next)
     }
 
@@ -522,12 +503,12 @@ impl Game {
 
     /// C: role.c:genl_player_setup()
     fn choose_hero_aspects(&mut self) -> bool {
-        let is_open = |game: &Self| game.hero_choices().contains(&ROLE_NONE);
+        let is_open = |game: &Self| game.flags.hero_choices().contains(&ROLE_NONE);
         let mut asks = is_open(self);
         if self.flags.random_all != 0 && asks {
             for aspect in ASPECTS {
-                if self.hero_choices()[aspect] == ROLE_NONE {
-                    self.set_hero_choice(aspect, ROLE_RANDOM);
+                if self.flags.hero_choices()[aspect] == ROLE_NONE {
+                    self.flags.set_hero_choice(aspect, ROLE_RANDOM);
                 }
             }
         }
@@ -555,7 +536,7 @@ impl Game {
                 let Some(next) = self.settle_hero_aspect(aspect, answer != b'n') else {
                     return false;
                 };
-                if next <= aspect && self.hero_choices().iter().all(|&at| at >= 0) {
+                if next <= aspect && self.flags.hero_choices().iter().all(|&at| at >= 0) {
                     break;
                 }
                 aspect = next;
@@ -570,7 +551,7 @@ impl Game {
                     // Start afresh, with menus.
                     answer = b'n';
                     for aspect in ASPECTS {
-                        self.set_hero_choice(aspect, ROLE_NONE);
+                        self.flags.set_hero_choice(aspect, ROLE_NONE);
                     }
                 }
             }
@@ -605,11 +586,11 @@ impl Game {
                 Choice::Value(_) => {
                     self.options.instance_flags.rename_in_progress = true;
                     // Only the name counts, not what comes after it.
-                    let choices = self.hero_choices();
+                    let choices = self.flags.hero_choices();
                     self.hero_extras.player_name.clear();
                     self.player_name_suffix();
                     for (aspect, value) in ASPECTS.into_iter().zip(choices) {
-                        self.set_hero_choice(aspect, value);
+                        self.flags.set_hero_choice(aspect, value);
                     }
                 }
                 _ => return None,
@@ -625,7 +606,7 @@ impl Game {
     /// C: role.c:race_alignmentcount()
     /// C: role.c:role_gendercount()
     fn hero_prompt(&self) -> String {
-        let [role, race, gender, alignment] = self.hero_choices();
+        let [role, race, gender, alignment] = self.flags.hero_choices();
         let filter = &self.hero_extras.role_filter;
         let is_role = valid_role(role);
         let is_race = race >= 0;
@@ -692,7 +673,7 @@ impl Game {
         if !open.contains(&true) {
             // What excludes each other has to be asked after all.
             for (aspect, open) in open.iter_mut().enumerate() {
-                *open = self.hero_choices()[aspect] == ROLE_NONE;
+                *open = self.flags.hero_choices()[aspect] == ROLE_NONE;
             }
         }
         let names: Vec<&str> = [
@@ -857,6 +838,26 @@ impl HeroExtras {
     }
 }
 
+impl Flags {
+    fn hero_choices(&self) -> [i32; 4] {
+        [
+            self.initial_role,
+            self.initial_race,
+            self.initial_gender,
+            self.initial_alignment,
+        ]
+    }
+
+    fn set_hero_choice(&mut self, aspect: usize, value: i32) {
+        *match aspect {
+            ASPECT_ROLE => &mut self.initial_role,
+            ASPECT_RACE => &mut self.initial_race,
+            ASPECT_GENDER => &mut self.initial_gender,
+            _ => &mut self.initial_alignment,
+        } = value;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -864,7 +865,7 @@ mod tests {
     fn prompt(choices: [i32; 4]) -> String {
         let mut game = Game::new(1, 1);
         for (aspect, value) in ASPECTS.into_iter().zip(choices) {
-            game.set_hero_choice(aspect, value);
+            game.flags.set_hero_choice(aspect, value);
         }
         game.hero_prompt()
     }

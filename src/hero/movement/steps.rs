@@ -561,7 +561,8 @@ impl Game {
         if self.hero_is_rooted() {
             return false;
         }
-        if self.is_careful(crate::flags::PARANOID_TRAP) && self.avoid_trap_or_region(Coord { x, y })
+        if self.flags.is_careful(crate::flags::PARANOID_TRAP)
+            && self.avoid_trap_or_region(Coord { x, y })
         {
             return false;
         }
@@ -1177,7 +1178,7 @@ impl Game {
                 // Moving with the m prefix.
                 self.context.action.tips |= 1 << crate::interface::pick_position::TIP_SWIM;
                 return false;
-            } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
+            } else if self.flags.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
                 let step = nethack_data::support::util::ing_suffix(step.as_bytes());
                 let step = String::from_utf8_lossy(&step).into_owned();

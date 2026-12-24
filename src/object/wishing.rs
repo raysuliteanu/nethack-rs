@@ -255,7 +255,7 @@ impl Game {
             }
             None => format!("\"{text}\""),
         };
-        let his = self.hero_his();
+        let his = self.flags.hero_his();
         if self.first_breach(|c| &mut c.wishes) {
             let event = format!("made {his} first wish - {wish}");
             self.live_log(LOG_CONDUCT | LOG_WISH | artifact, &event);

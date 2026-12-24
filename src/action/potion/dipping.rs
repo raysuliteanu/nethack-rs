@@ -410,7 +410,7 @@ impl Game {
             return ECMD_TIME;
         }
         if self.first_breach(|c| &mut c.polymorphed_objects) {
-            let text = format!("polymorphed {} first item", self.hero_his());
+            let text = format!("polymorphed {} first item", self.flags.hero_his());
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         match self.polymorph_object(object, STRANGE_OBJECT) {

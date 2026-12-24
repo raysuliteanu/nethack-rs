@@ -14,6 +14,7 @@
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
+use crate::flags::Flags;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
@@ -809,7 +810,9 @@ impl Game {
             lines.push(None);
         }
         let mut first = true;
-        let passes = self.class_passes(flags.in_inventory_order, flags.include_venom);
+        let passes = self
+            .flags
+            .class_passes(flags.in_inventory_order, flags.include_venom);
         for class in passes {
             let mut printed_type_name = false;
             for &object in &sorted {
@@ -921,22 +924,6 @@ impl Game {
         Some(chosen)
     }
 
-    /// The classes a menu goes through, in order: one pass for everything
-    /// (`None`) unless it groups by class.
-    pub(crate) fn class_passes(&self, sorted: bool, venom: bool) -> Vec<Option<i8>> {
-        if !sorted {
-            return vec![None];
-        }
-        self.flags
-            .inventory_order
-            .iter()
-            .take_while(|&&c| c != 0)
-            .copied()
-            .chain(venom.then_some(VENOM_CLASS))
-            .map(Some)
-            .collect()
-    }
-
     /// Asks with a menu which kinds of the inventory's objects to act on:
     /// classes, `ALL_TYPES_SELECTED`, 'A' for everything at once, and the
     /// like, with the counts typed.
@@ -986,6 +973,7 @@ impl Game {
         };
         // C does not count venom, which is not in inv_order.
         let cursed_count = self
+            .flags
             .class_passes(true, false)
             .into_iter()
             .flatten()
@@ -1012,8 +1000,9 @@ impl Game {
             );
             lines.push(Some(id));
         };
-        let confirms_all =
-            flags.choose_all && how == PICK_ANY && self.is_careful(crate::flags::PARANOID_AUTO_ALL);
+        let confirms_all = flags.choose_all
+            && how == PICK_ANY
+            && self.flags.is_careful(crate::flags::PARANOID_AUTO_ALL);
         if flags.choose_all {
             item(
                 self,
@@ -1069,6 +1058,7 @@ impl Game {
             letter += 1;
         }
         for class in self
+            .flags
             .class_passes(true, flags.include_venom)
             .into_iter()
             .flatten()
@@ -1158,7 +1148,7 @@ impl Game {
             .collect();
         let all = picks.iter().position(|&(id, _)| id == i32::from(b'A'));
         if let Some(at) = all.filter(|_| confirms_all) {
-            let careful = self.is_careful(crate::flags::PARANOID_CONFIRM);
+            let careful = self.flags.is_careful(crate::flags::PARANOID_CONFIRM);
             match self.ask_or_quit(careful, "Really autoselect All?", true) {
                 b'y' => {}
                 b'n' if picks.len() > 1 => {
@@ -1212,7 +1202,7 @@ impl Game {
         // Class numbers are below any letter.
         let class = classes.0.iter().any(|&c| c < i32::from(b' '));
         let has_none = !class && !buc_unknown && !picked && !unpaid;
-        if has_none && !self.is_careful(crate::flags::PARANOID_AUTO_ALL) {
+        if has_none && !self.flags.is_careful(crate::flags::PARANOID_AUTO_ALL) {
             return false;
         }
         let object_class = self.objects.get(object).class;
@@ -1645,3 +1635,20 @@ impl Game {
 /// How many inventory letters there are.
 /// C: invlet_basic
 const INVLET_BASIC: usize = 52;
+
+impl Flags {
+    /// The classes a menu goes through, in order: one pass for everything
+    /// (`None`) unless it groups by class.
+    pub(crate) fn class_passes(&self, sorted: bool, venom: bool) -> Vec<Option<i8>> {
+        if !sorted {
+            return vec![None];
+        }
+        self.inventory_order
+            .iter()
+            .take_while(|&&c| c != 0)
+            .copied()
+            .chain(venom.then_some(VENOM_CLASS))
+            .map(Some)
+            .collect()
+    }
+}
