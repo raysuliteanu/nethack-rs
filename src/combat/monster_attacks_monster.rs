@@ -551,7 +551,7 @@ impl Game {
             changed = false;
         }
         // Elementals on their home plane do double damage.
-        if !changed && self.is_home_elemental(&t) {
+        if !changed && self.hero.is_home_elemental(&self.topology, &t) {
             a.dice_count = a.dice_count.wrapping_mul(2);
             changed = true;
         }

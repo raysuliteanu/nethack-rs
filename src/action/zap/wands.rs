@@ -187,7 +187,7 @@ impl Game {
             let cell = *g.level.cell(at).expect("on the map");
             if cell.terrain == Terrain::SecretDoor {
                 let symbol = if cell.horizontal { S_hcdoor } else { S_vcdoor };
-                let glyph = g.map_symbol_glyph(symbol);
+                let glyph = g.topology.map_symbol_glyph(&g.hero, symbol);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.secret_door_to_door(at);
                 g.recalculate_block_point(x, y);
@@ -196,7 +196,7 @@ impl Game {
                 g.found_one(x, y, glyph);
                 found[0] += 1;
             } else if cell.terrain == Terrain::SecretCorridor {
-                let glyph = g.map_symbol_glyph(S_corr);
+                let glyph = g.topology.map_symbol_glyph(&g.hero, S_corr);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
                 g.display.unblock_point(x, y);
@@ -210,7 +210,9 @@ impl Game {
             });
             if let Some(t) = trap {
                 let trap_type = i32::from(g.level.traps[t].kind);
-                let glyph = g.map_symbol_glyph(S_arrow_trap + trap_type as u32 - 1);
+                let glyph = g
+                    .topology
+                    .map_symbol_glyph(&g.hero, S_arrow_trap + trap_type as u32 - 1);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.traps[t].seen = true;
                 g.sense_trap(Some(t), trap_type, at, false);
@@ -309,7 +311,9 @@ impl Game {
     /// Shows a trapped door or chest, as `kind` says, at `at`.
     /// C: detect.c:sense_trap()
     fn find_trapped(&mut self, at: Coord, kind: i32, flashes: i32) {
-        let glyph = self.map_symbol_glyph(S_arrow_trap + kind as u32 - 1);
+        let glyph = self
+            .topology
+            .map_symbol_glyph(&self.hero, S_arrow_trap + kind as u32 - 1);
         self.flash_glyph_at(at.x, at.y, glyph, flashes);
         self.sense_trap(None, kind, at, false);
         self.found_one(at.x, at.y, glyph);

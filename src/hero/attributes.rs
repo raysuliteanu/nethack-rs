@@ -25,6 +25,7 @@
 //! C: potion.c
 //! C: trap.c
 
+use crate::dungeon::DungeonTopology;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
 use nethack_data::rng::GameRng;
@@ -868,11 +869,6 @@ pub(crate) fn experience_for_level(level: i32) -> i64 {
 
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
-    /// C macro: youprop.h:Wwalking
-    pub(crate) fn water_walking(&self) -> bool {
-        self.hero.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
-    }
-
     /// C macro: youprop.h:Swimming
     pub(crate) fn swimming(&self) -> bool {
         self.hero.has_property(SWIMMING)
@@ -895,6 +891,11 @@ impl Game {
 }
 
 impl Hero {
+    /// C macro: youprop.h:Wwalking
+    pub(crate) fn water_walking(&self, topology: &DungeonTopology) -> bool {
+        self.has_property(WWALKING) && !topology.is_named(self.level, "water")
+    }
+
     /// Speed from anything but an intrinsic.
     /// C macro: youprop.h:Very_fast
     pub(crate) fn very_fast(&self) -> bool {

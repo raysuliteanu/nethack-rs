@@ -14,8 +14,8 @@
 use super::rooms_and_maps::check_param_table;
 use super::{
     AM_SPLEV_RANDOM, BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game,
-    location_coord, optional_table_string, script_alignment_mask, table_align, table_boolean,
-    table_boolean_or, table_coord_at, table_int, table_position,
+    location_coord, optional_table_string, table_align, table_boolean, table_boolean_or,
+    table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
 use crate::game::{Catalog, Game};
@@ -335,7 +335,9 @@ fn create_monster(
         "create_monster: unknown monster class '{}'",
         m.class as u8 as char
     );
-    let altar_mask = script_alignment_mask(game, m.alignment_mask)?;
+    let altar_mask =
+        game.hero
+            .script_alignment_mask(&game.topology, &mut game.rng, m.alignment_mask)?;
     let mut species = if class == 0 {
         None
     } else if m.id != nethack_data::tables::ids::NON_PM {

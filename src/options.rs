@@ -22,6 +22,8 @@ use std::rc::Rc;
 
 use crate::display::Display;
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
+use crate::dungeon::DungeonTopology;
+use crate::game::Hero;
 use crate::game::{Game, Options};
 use crate::interface::colors::{MenuColorRule, collapsed};
 use crate::interface::message::BUFSZ;
@@ -942,7 +944,7 @@ impl Game {
         // only one that someone named.
         self.catalog.object_types.types[nethack_data::tables::ids::SLIME_MOLD.index()].name =
             Some("fruit");
-        let set = if self.hero_on_rogue_level() {
+        let set = if self.hero.hero_on_rogue_level(&self.topology) {
             GraphicsSet::Rogue
         } else {
             GraphicsSet::Primary
@@ -978,11 +980,6 @@ impl Game {
         let current = self.display.symbols.current_graphics;
         self.apply_customizations(current, true, true);
         self.options.state.initial = false;
-    }
-
-    /// The hero is on the Rogue level, if there is a dungeon yet.
-    pub(crate) fn hero_on_rogue_level(&self) -> bool {
-        self.topology.is_named(self.hero.level, "rogue")
     }
 
     /// Changes the order of the inventory to that of the class symbols in
@@ -1551,6 +1548,13 @@ impl Game {
                 Some(picks) => return picks[0] == 0,
             }
         }
+    }
+}
+
+impl Hero {
+    /// The hero is on the Rogue level, if there is a dungeon yet.
+    pub(crate) fn hero_on_rogue_level(&self, topology: &DungeonTopology) -> bool {
+        topology.is_named(self.level, "rogue")
     }
 }
 

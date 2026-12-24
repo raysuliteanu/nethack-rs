@@ -14,10 +14,12 @@
 //! The traps of a level, and making them.
 //! C: trap.c
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{D_BROKEN, Level, Terrain};
 use crate::game::Catalog;
 use crate::game::Game;
+use crate::game::Hero;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
@@ -275,7 +277,7 @@ impl Game {
         current_room: Option<crate::dungeon::level::RoomHandle>,
         boulder_spot: Option<Coord>,
     ) {
-        let difficulty = self.level_difficulty();
+        let difficulty = self.hero.level_difficulty(&self.topology);
         if boulder_spot.is_none() && current_room.is_none() && flags & MKTRAP_MAZEFLAG == 0 {
             // C logs the invalid arguments with paniclog() once.
             return;
@@ -445,7 +447,7 @@ impl Game {
             }
             PIT | SPIKED_PIT | HOLE | TRAPDOOR => {
                 if is_hole(terrain) {
-                    trap.destination = self.hole_destination();
+                    trap.destination = self.hero.hole_destination(&self.topology, &mut self.rng);
                 }
                 let door_or_wall = level.terrain == Terrain::Door || level.terrain.is_wall();
                 if !self
@@ -650,7 +652,7 @@ impl Game {
     /// C: dungeon.c:single_level_branch()
     fn random_trap_kind(&mut self, flags: u32) -> i32 {
         use nethack_data::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
-        let difficulty = self.level_difficulty();
+        let difficulty = self.hero.level_difficulty(&self.topology);
         let kind = self.rng.roll(TRAPNUM - 1);
         let ok = match kind {
             // Controlled by the feature or object they guard.
@@ -714,58 +716,6 @@ impl Game {
                 self.live_log(flags, &format!("completed {number}{th} Sokoban level"));
             }
         }
-    }
-
-    /// `destination`, or the furthest level one should be able to fall to.
-    /// C: trap.c:clamp_hole_destination()
-    pub(crate) fn limit_fall_destination(
-        &self,
-        mut destination: crate::dungeon::LevelAddress,
-    ) -> crate::dungeon::LevelAddress {
-        destination.level = destination.level.min(self.fall_limit(destination));
-        destination
-    }
-
-    /// The deepest level one may fall to in the dungeon of `hero_level`.
-    /// C: trap.c:dng_bottom()
-    pub(crate) fn fall_limit(&self, hero_level: crate::dungeon::LevelAddress) -> i16 {
-        let dungeon = &self.topology.dungeons[hero_level.dungeon as usize];
-        let mut bottom = dungeon.level_count;
-        if self.topology.in_quest(hero_level) {
-            // In the upper half of the quest, don't fall past the quest
-            // locate level before the hero has been there.
-            let quest_locate = self
-                .topology
-                .named_levels
-                .get("x-loca")
-                .expect("init_dungeons() places the quest locate level")
-                .level;
-            if dungeon.deepest_reached < quest_locate {
-                bottom = quest_locate;
-            }
-        } else if self.topology.in_hell(hero_level) {
-            // Until the invocation, the vibrating square level is the
-            // bottom of Gehennom.
-            if !self.hero.events.invoked {
-                bottom -= 1;
-            }
-        }
-        bottom
-    }
-
-    /// The level a hole or trap door on the hero's level leads to.
-    /// C: trap.c:hole_destination()
-    fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
-        let hero_level = self.hero.level;
-        let bottom = self.fall_limit(hero_level);
-        let mut destination = hero_level;
-        while destination.level < bottom {
-            destination.level += 1;
-            if self.rng.below(4) != 0 {
-                break;
-            }
-        }
-        destination
     }
 
     /// C: trap.c:find_random_launch_coord()
@@ -891,7 +841,7 @@ impl Game {
                 break;
             }
         }
-        let difficulty = self.level_difficulty();
+        let difficulty = self.hero.level_difficulty(&self.topology);
         let mut victim = match self.rng.below(15) {
             0 => {
                 let mut victim = PM_ELF;
@@ -971,6 +921,66 @@ impl Game {
         let weight = self.objects.weight(&self.catalog, statue) as u32;
         self.objects.get_mut(statue).weight = weight;
         self.remove_monster(temporary);
+    }
+}
+
+impl DungeonTopology {
+    /// `destination`, or the furthest level one should be able to fall to.
+    /// C: trap.c:clamp_hole_destination()
+    pub(crate) fn limit_fall_destination(
+        &self,
+        hero: &Hero,
+        mut destination: crate::dungeon::LevelAddress,
+    ) -> crate::dungeon::LevelAddress {
+        destination.level = destination.level.min(self.fall_limit(hero, destination));
+        destination
+    }
+
+    /// The deepest level one may fall to in the dungeon of `hero_level`.
+    /// C: trap.c:dng_bottom()
+    pub(crate) fn fall_limit(&self, hero: &Hero, hero_level: crate::dungeon::LevelAddress) -> i16 {
+        let dungeon = &self.dungeons[hero_level.dungeon as usize];
+        let mut bottom = dungeon.level_count;
+        if self.in_quest(hero_level) {
+            // In the upper half of the quest, don't fall past the quest
+            // locate level before the hero has been there.
+            let quest_locate = self
+                .named_levels
+                .get("x-loca")
+                .expect("init_dungeons() places the quest locate level")
+                .level;
+            if dungeon.deepest_reached < quest_locate {
+                bottom = quest_locate;
+            }
+        } else if self.in_hell(hero_level) {
+            // Until the invocation, the vibrating square level is the
+            // bottom of Gehennom.
+            if !hero.events.invoked {
+                bottom -= 1;
+            }
+        }
+        bottom
+    }
+}
+
+impl Hero {
+    /// The level a hole or trap door on the hero's level leads to.
+    /// C: trap.c:hole_destination()
+    fn hole_destination(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+    ) -> crate::dungeon::LevelAddress {
+        let hero_level = self.level;
+        let bottom = topology.fall_limit(self, hero_level);
+        let mut destination = hero_level;
+        while destination.level < bottom {
+            destination.level += 1;
+            if rng.below(4) != 0 {
+                break;
+            }
+        }
+        destination
     }
 }
 
@@ -1488,7 +1498,10 @@ impl Game {
                     // 20% chance of picking current level; 100% chance for
                     // that if in single-level branch (Knox) or in endgame.
                     let here = self.hero.level;
-                    let level = (kind == LEVEL_TELEP).then(|| self.random_teleport_level());
+                    let level = (kind == LEVEL_TELEP).then(|| {
+                        self.hero
+                            .random_teleport_level(&self.topology, &mut self.rng)
+                    });
                     // If trap doesn't work, skip "disappears" message.
                     if level != Some(self.topology.depth(here)) {
                         if seen {

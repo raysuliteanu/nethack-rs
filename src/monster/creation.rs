@@ -111,7 +111,7 @@ impl Game {
         } else {
             base_hit_points = level;
             hit_points = self.rng.dice(base_hit_points, 8);
-            if self.is_home_elemental(&monster_type) {
+            if self.hero.is_home_elemental(&self.topology, &monster_type) {
                 hit_points *= 3;
             }
         }

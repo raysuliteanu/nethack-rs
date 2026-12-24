@@ -34,7 +34,9 @@ impl Game {
                 || self.hero_amphibious()
                 || (!self.topology.is_named(hero_level, "water")
                     && !self.level.is_water_wall(x, y)
-                    && (self.hero.levitation() || self.flying() || self.water_walking()));
+                    && (self.hero.levitation()
+                        || self.flying()
+                        || self.hero.water_walking(&self.topology)));
         } else if you.symbol == nethack_data::tables::ids::S_EEL
             && self.rng.below(13) != 0
             && !over_liquid
@@ -45,7 +47,7 @@ impl Game {
             return self.hero.levitation()
                 || self.flying()
                 || ((fire.intrinsic != 0 || !fire.extrinsic.is_empty())
-                    && self.water_walking()
+                    && self.hero.water_walking(&self.topology)
                     && self
                         .hero_extras
                         .worn

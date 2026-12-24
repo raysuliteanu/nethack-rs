@@ -797,7 +797,7 @@ impl Game {
             // routines as a hack.
             let hero = self.hero.position;
             if self.is_pool(hero.x, hero.y)
-                && !self.water_walking()
+                && !self.hero.water_walking(&self.topology)
                 && !self.swimming()
                 && !self.hero.underwater
             {

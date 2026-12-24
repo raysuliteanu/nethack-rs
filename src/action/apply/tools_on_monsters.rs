@@ -668,7 +668,7 @@ impl Game {
     /// C: zap.c:bhit(), for FLASHED_LIGHT
     pub(crate) fn camera_flashes(&mut self, camera: ObjectId) {
         use crate::display::{DISP_BEAM, DISP_END};
-        let glyph = self.map_symbol_glyph(S_flashbeam);
+        let glyph = self.topology.map_symbol_glyph(&self.hero, S_flashbeam);
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let hero = self.hero.position;

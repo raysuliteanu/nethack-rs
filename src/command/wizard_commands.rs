@@ -219,7 +219,7 @@ impl Game {
             (level.arboreal, " tree"),
             (level.sokoban_rules, " sokoban-rules"),
             (self.topology.is_invocation_level(here), " invoke"),
-            (self.is_wizards_tower_level(), " tower"),
+            (self.hero.is_wizards_tower_level(&self.topology), " tower"),
         ] {
             text += if has { what } else { "" };
         }

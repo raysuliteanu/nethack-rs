@@ -108,7 +108,9 @@ impl Game {
                         }
                         (info.id, if on { "X" } else { " " }.to_owned())
                     } else {
-                        let id = if info.id == OptionId::Symset && self.hero_on_rogue_level() {
+                        let id = if info.id == OptionId::Symset
+                            && self.hero.hero_on_rogue_level(&self.topology)
+                        {
                             OptionId::Roguesymset
                         } else {
                             info.id

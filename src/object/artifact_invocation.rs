@@ -448,7 +448,7 @@ impl Game {
             m.peaceful = false;
             if chance > 1 && self.rng.below(chance) != 0 {
                 stayed += 1;
-            } else if self.hero_in_gehennom() {
+            } else if self.hero.hero_in_gehennom(&self.topology) {
                 self.hero_teleports_monster(monster, false);
             } else {
                 vanished += 1;

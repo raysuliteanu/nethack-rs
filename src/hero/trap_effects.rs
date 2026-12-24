@@ -735,7 +735,9 @@ impl Game {
         // with different dungeon size.
         // C does not fall beyond the bottom, in case this came from a bones
         // file with different dungeon size.
-        let to = self.limit_fall_destination(self.level.traps[trap].destination);
+        let to = self
+            .topology
+            .limit_fall_destination(&self.hero, self.level.traps[trap].destination);
         self.hero_drops_to(to, flies, None);
     }
 
@@ -960,7 +962,9 @@ impl Game {
             15 => {
                 let home = if self.hero.hallucination() {
                     "Cleveland"
-                } else if self.topology.in_quest(self.hero.level) || self.at_quest_entrance() {
+                } else if self.topology.in_quest(self.hero.level)
+                    || self.hero.at_quest_entrance(&self.topology)
+                {
                     "your nearby homeland"
                 } else {
                     "your distant homeland"

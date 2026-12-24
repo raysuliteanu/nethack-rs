@@ -15,9 +15,11 @@
 //!
 //! C: detect.c
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::D_TRAPPED;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain, cell_index};
 use crate::game::Catalog;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
@@ -27,6 +29,7 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::{Object, ObjectStore};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::WornSlots;
@@ -791,7 +794,9 @@ impl Game {
             self.map_trap(trap, true);
             self.level.traps[trap].seen = true;
         } else {
-            let glyph = self.map_symbol_glyph(S_arrow_trap + kind as u32 - 1);
+            let glyph = self
+                .topology
+                .map_symbol_glyph(&self.hero, S_arrow_trap + kind as u32 - 1);
             self.level.remember_glyph(at.x, at.y, glyph);
             self.show_glyph(at.x, at.y, glyph);
         }
@@ -972,32 +977,6 @@ impl Game {
             self.show_map_until_key();
         }
         self.redisplay_map();
-    }
-
-    /// How far off level `there` is.
-    /// C: detect.c:level_distance()
-    fn level_distance(&mut self, there: crate::dungeon::LevelAddress) -> &'static str {
-        let here = self.hero.level;
-        let higher = self.topology.depth(here) - self.topology.depth(there);
-        let same_dungeon = here.dungeon == there.dungeon;
-        let far = match higher {
-            ..0 => higher < -8 - self.rng.below(3),
-            0 => false,
-            _ => higher > 8 + self.rng.below(3),
-        };
-        match (higher, same_dungeon) {
-            (0, true) => "near you",
-            (_, false) if far => "far away",
-            (-1..=1, false) => "in the distance",
-            (..-1, false) => "away below you",
-            (_, false) => "away above you",
-            (..0, true) if far => "far below",
-            (-1, true) => "just below",
-            (..0, true) => "below you",
-            (_, true) if far => "far above",
-            (1, true) => "just above",
-            (_, true) => "above you",
-        }
     }
 
     /// The hero gazes into crystal ball `ball`.
@@ -1190,7 +1169,9 @@ impl Game {
                 .get(name)
                 .copied()
                 .unwrap_or_default();
-            let distance = self.level_distance(level);
+            let distance = self
+                .hero
+                .level_distance(&self.topology, &mut self.rng, level);
             self.you_see(&format!("{what}, {distance}."));
             false
         };
@@ -1508,7 +1489,10 @@ impl Game {
         if self.unconstrain_map() {
             self.redraw_screen();
         }
-        let empty = self.map_symbol_glyph(if self.level.arboreal { S_tree } else { S_stone });
+        let empty = self.topology.map_symbol_glyph(
+            &self.hero,
+            if self.level.arboreal { S_tree } else { S_stone },
+        );
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let glyph = self.revealed_glyph(x, y, swallowed, empty, shown);
@@ -1554,7 +1538,10 @@ impl Game {
     /// C: detect.c:dump_map()
     pub(crate) fn dump_map(&mut self) {
         let shown = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
-        let empty = self.map_symbol_glyph(if self.level.arboreal { S_tree } else { S_stone });
+        let empty = self.topology.map_symbol_glyph(
+            &self.hero,
+            if self.level.arboreal { S_tree } else { S_stone },
+        );
         let swallowed = self.hero.swallowed;
         let mut at_top = true;
         let mut skipped = 0;
@@ -1650,7 +1637,10 @@ impl Game {
                     .trap_at(Coord { x, y })
                     .map(|t| &g.level.traps[t])
                     .filter(|t| t.seen)
-                    .map(|t| g.map_symbol_glyph(S_arrow_trap + u32::from(t.kind) - 1))
+                    .map(|t| {
+                        g.topology
+                            .map_symbol_glyph(&g.hero, S_arrow_trap + u32::from(t.kind) - 1)
+                    })
             };
             if ((!objects && glyph_is_object(glyph)) || glyph_is_invisible(glyph))
                 && traps
@@ -1682,7 +1672,8 @@ impl Game {
                 } else if last_seen == cell.terrain {
                     self.back_to_glyph(x, y)
                 } else if let Some(mimic) = mimic {
-                    self.map_symbol_glyph(self.monsters.get(mimic).appearance)
+                    self.topology
+                        .map_symbol_glyph(&self.hero, self.monsters.get(mimic).appearance)
                 } else {
                     // We have a topology type but we want a screen symbol in
                     // order to derive a glyph. Some screen symbols need the
@@ -1704,10 +1695,10 @@ impl Game {
             }
         }
         // FIXME in C: dirty hack.
-        if glyph == self.map_symbol_glyph(S_darkroom) {
-            self.map_symbol_glyph(S_room)
-        } else if glyph == self.map_symbol_glyph(S_litcorr) {
-            self.map_symbol_glyph(S_corr)
+        if glyph == self.topology.map_symbol_glyph(&self.hero, S_darkroom) {
+            self.topology.map_symbol_glyph(&self.hero, S_room)
+        } else if glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr) {
+            self.topology.map_symbol_glyph(&self.hero, S_corr)
         } else {
             glyph
         }
@@ -1766,6 +1757,39 @@ impl Game {
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
+        }
+    }
+}
+
+impl Hero {
+    /// How far off level `there` is.
+    /// C: detect.c:level_distance()
+    fn level_distance(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+        there: crate::dungeon::LevelAddress,
+    ) -> &'static str {
+        let here = self.level;
+        let higher = topology.depth(here) - topology.depth(there);
+        let same_dungeon = here.dungeon == there.dungeon;
+        let far = match higher {
+            ..0 => higher < -8 - rng.below(3),
+            0 => false,
+            _ => higher > 8 + rng.below(3),
+        };
+        match (higher, same_dungeon) {
+            (0, true) => "near you",
+            (_, false) if far => "far away",
+            (-1..=1, false) => "in the distance",
+            (..-1, false) => "away below you",
+            (_, false) => "away above you",
+            (..0, true) if far => "far below",
+            (-1, true) => "just below",
+            (..0, true) => "below you",
+            (_, true) if far => "far above",
+            (1, true) => "just above",
+            (_, true) => "above you",
         }
     }
 }

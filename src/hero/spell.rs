@@ -941,7 +941,7 @@ impl Game {
             self.temporary_glyph_at(crate::display::DISP_END, 0);
             return;
         }
-        let glyph = self.map_symbol_glyph(S_goodpos);
+        let glyph = self.topology.map_symbol_glyph(&self.hero, S_goodpos);
         self.temporary_glyph_at(crate::display::DISP_BEAM, glyph as i16);
         let hero = self.hero.position;
         for x in hero.x - 10..=hero.x + 10 {

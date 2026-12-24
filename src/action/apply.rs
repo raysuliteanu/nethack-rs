@@ -133,7 +133,7 @@ fn display_positions(
         game.temporary_glyph_at(DISP_END, 0);
         return;
     }
-    let glyph = game.map_symbol_glyph(S_goodpos);
+    let glyph = game.topology.map_symbol_glyph(&game.hero, S_goodpos);
     game.temporary_glyph_at(DISP_BEAM, glyph as i16);
     let at = game.hero.position;
     for x in at.x - reach..=at.x + reach {

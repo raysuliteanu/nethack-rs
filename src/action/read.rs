@@ -2752,7 +2752,7 @@ impl Game {
             self.temporary_glyph_at(DISP_END, 0);
             return;
         }
-        let glyph = self.map_symbol_glyph(S_goodpos);
+        let glyph = self.topology.map_symbol_glyph(&self.hero, S_goodpos);
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 6..=hero_x + 6 {

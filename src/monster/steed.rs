@@ -844,7 +844,7 @@ impl Game {
                     .level
                     .object_kind_at(&self.objects, BOULDER, spot.x, spot.y)
                 {
-                    self.sokoban_guilt();
+                    self.hero.sokoban_guilt(&self.topology);
                 }
                 self.context.loop_state.dismounting = false;
                 // Put your steed in your trap.

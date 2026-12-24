@@ -50,14 +50,19 @@ impl Game {
         let position = Coord { x, y };
         let terrain = self.level.cell(position).expect("on the map").terrain;
         if !self.display.vision.can_see_location(x, y) && !self.level.was_lit_at(position) {
-            if terrain == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
+            if terrain == Terrain::Room
+                && glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
+            {
                 glyph = if self.flags.dark_room && self.options.instance_flags.wc_color {
-                    self.map_symbol_glyph(self.dark_room_symbol())
+                    self.topology
+                        .map_symbol_glyph(&self.hero, self.topology.dark_room_symbol(&self.hero))
                 } else {
                     GLYPH_NOTHING_OFF
                 };
-            } else if terrain == Terrain::Corridor && glyph == self.map_symbol_glyph(S_litcorr) {
-                glyph = self.map_symbol_glyph(S_corr);
+            } else if terrain == Terrain::Corridor
+                && glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)
+            {
+                glyph = self.topology.map_symbol_glyph(&self.hero, S_corr);
             }
         }
         let index = crate::dungeon::level::cell_index(x, y);
@@ -88,7 +93,9 @@ impl Game {
     pub(crate) fn map_trap(&mut self, trap: usize, show: bool) {
         let t = &self.level.traps[trap];
         let (x, y) = (t.position.x, t.position.y);
-        let glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(t.kind) - 1);
+        let glyph = self
+            .topology
+            .map_symbol_glyph(&self.hero, S_arrow_trap + u32::from(t.kind) - 1);
         self.level.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
@@ -102,11 +109,14 @@ impl Game {
         let terrain = self
             .level
             .terrain_at(shown_engraving.position.x, shown_engraving.position.y);
-        self.map_symbol_glyph(if terrain == Terrain::Corridor {
-            S_engrcorr
-        } else {
-            S_engroom
-        })
+        self.topology.map_symbol_glyph(
+            &self.hero,
+            if terrain == Terrain::Corridor {
+                S_engrcorr
+            } else {
+                S_engroom
+            },
+        )
     }
 
     /// Remembers and maybe shows engraving `engraving`.
@@ -209,13 +219,15 @@ impl Game {
             }
             let terrain = self.level.cell(position).expect("on the map").terrain;
             if !self.level.was_lit_at(position)
-                && self.level.memory[index].glyph == self.map_symbol_glyph(S_room)
+                && self.level.memory[index].glyph
+                    == self.topology.map_symbol_glyph(&self.hero, S_room)
                 && terrain == Terrain::Room
             {
-                self.level.memory[index].glyph = self.map_symbol_glyph(S_stone);
+                self.level.memory[index].glyph =
+                    self.topology.map_symbol_glyph(&self.hero, S_stone);
             }
         } else {
-            self.level.memory[index].glyph = self.map_symbol_glyph(S_stone);
+            self.level.memory[index].glyph = self.topology.map_symbol_glyph(&self.hero, S_stone);
         }
     }
 
@@ -304,7 +316,7 @@ impl Game {
             match m.appearance_kind() {
                 APPEARANCE_FURNITURE => {
                     let symbol = m.appearance;
-                    let glyph = self.map_symbol_glyph(symbol);
+                    let glyph = self.topology.map_symbol_glyph(&self.hero, symbol);
                     let index = crate::dungeon::level::cell_index(x, y);
                     self.level.memory[index].glyph = glyph;
                     if !sensed {
@@ -503,8 +515,8 @@ impl Game {
                     } else {
                         do_room_glyph = true;
                     }
-                } else if glyph >= self.map_symbol_glyph(S_stone)
-                    && glyph < self.map_symbol_glyph(S_darkroom)
+                } else if glyph >= self.topology.map_symbol_glyph(&self.hero, S_stone)
+                    && glyph < self.topology.map_symbol_glyph(&self.hero, S_darkroom)
                 {
                     do_room_glyph = true;
                 }
@@ -513,11 +525,11 @@ impl Game {
                         && self.options.instance_flags.wc_color
                         && !self.topology.is_named(self.hero.level, "rogue")
                     {
-                        self.map_symbol_glyph(S_darkroom)
+                        self.topology.map_symbol_glyph(&self.hero, S_darkroom)
                     } else if self.level.was_lit_at(position) {
-                        self.map_symbol_glyph(S_room)
+                        self.topology.map_symbol_glyph(&self.hero, S_room)
                     } else {
-                        self.map_symbol_glyph(S_stone)
+                        self.topology.map_symbol_glyph(&self.hero, S_stone)
                     };
                     self.level.memory[index].glyph = g;
                     self.show_glyph(x, y, g);
@@ -527,18 +539,18 @@ impl Game {
                 self.map_background(x, y, true);
                 let glyph = self.level.memory[index].glyph;
                 if cell.terrain == Terrain::Corridor
-                    && glyph == self.map_symbol_glyph(S_litcorr)
+                    && glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)
                     && !self.level.was_lit_at(position)
                 {
-                    let g = self.map_symbol_glyph(S_corr);
+                    let g = self.topology.map_symbol_glyph(&self.hero, S_corr);
                     self.level.memory[index].glyph = g;
                     self.show_glyph(x, y, g);
                 } else if cell.terrain == Terrain::Room
                     && self.flags.dark_room
                     && self.options.instance_flags.wc_color
-                    && glyph == self.map_symbol_glyph(S_room)
+                    && glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
                 {
-                    let g = self.map_symbol_glyph(S_darkroom);
+                    let g = self.topology.map_symbol_glyph(&self.hero, S_darkroom);
                     self.level.memory[index].glyph = g;
                     self.show_glyph(x, y, g);
                 }
@@ -574,7 +586,7 @@ impl Game {
             let glyph = self.level.memory[index].glyph;
             let was_lit = self.level.was_lit_at(position);
             if cell.terrain == Terrain::Room
-                && glyph == self.map_symbol_glyph(S_room)
+                && glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
                 && (!was_lit || (self.flags.dark_room && self.options.instance_flags.wc_color))
             {
                 let symbol = if self.flags.dark_room {
@@ -582,14 +594,14 @@ impl Game {
                 } else {
                     S_stone
                 };
-                let g = self.map_symbol_glyph(symbol);
+                let g = self.topology.map_symbol_glyph(&self.hero, symbol);
                 self.level.memory[index].glyph = g;
                 self.show_glyph(x, y, g);
             } else if cell.terrain == Terrain::Corridor
-                && glyph == self.map_symbol_glyph(S_litcorr)
+                && glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)
                 && !was_lit
             {
-                let g = self.map_symbol_glyph(S_corr);
+                let g = self.topology.map_symbol_glyph(&self.hero, S_corr);
                 self.level.memory[index].glyph = g;
                 self.show_glyph(x, y, g);
             }
@@ -731,9 +743,11 @@ impl Game {
             let terrain = self.level.cell(position).expect("on the map").terrain;
             let was_lit = self.level.was_lit_at(position);
             let darken = if self.topology.is_named(self.hero.level, "rogue") {
-                if glyph == self.map_symbol_glyph(S_litcorr) && terrain == Terrain::Corridor {
+                if glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)
+                    && terrain == Terrain::Corridor
+                {
                     Some(S_corr)
-                } else if glyph == self.map_symbol_glyph(S_room)
+                } else if glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
                     && terrain == Terrain::Room
                     && !was_lit
                 {
@@ -742,10 +756,14 @@ impl Game {
                     None
                 }
             } else if !was_lit || (self.flags.dark_room && self.options.instance_flags.wc_color) {
-                if glyph == self.map_symbol_glyph(S_litcorr) && terrain == Terrain::Corridor {
+                if glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)
+                    && terrain == Terrain::Corridor
+                {
                     Some(S_corr)
-                } else if glyph == self.map_symbol_glyph(S_room) && terrain == Terrain::Room {
-                    Some(self.dark_room_symbol())
+                } else if glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
+                    && terrain == Terrain::Room
+                {
+                    Some(self.topology.dark_room_symbol(&self.hero))
                 } else {
                     None
                 }
@@ -754,7 +772,7 @@ impl Game {
             };
             match darken {
                 Some(symbol) => {
-                    let g = self.map_symbol_glyph(symbol);
+                    let g = self.topology.map_symbol_glyph(&self.hero, symbol);
                     self.level.memory[index].glyph = g;
                     self.show_glyph(x, y, g);
                 }

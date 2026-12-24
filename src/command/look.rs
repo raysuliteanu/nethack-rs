@@ -769,7 +769,7 @@ impl Game {
         if looked
             && (((self.hero.swallowed || submerged) && chebyshev_distance(at, hero) > 1)
                 || (mode & (TER_DETECT | TER_MAP) == TER_DETECT
-                    && glyph == self.map_symbol_glyph(S_stone)))
+                    && glyph == self.topology.map_symbol_glyph(&self.hero, S_stone)))
         {
             let unreconnoitered = "unreconnoitered";
             return (
@@ -1193,7 +1193,10 @@ impl Game {
             && !(found >= 3 && (S_vodbridge..=S_hcdbridge).contains(&index))
             && (index != S_vibrating_square
                 || self.topology.in_hell(self.hero.level)
-                || glyph == self.map_symbol_glyph(S_vibrating_square))
+                || glyph
+                    == self
+                        .topology
+                        .map_symbol_glyph(&self.hero, S_vibrating_square))
         {
             let s = with_article(self, &x_str);
             found += i32::from(append_text(out_str, &s));

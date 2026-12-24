@@ -206,7 +206,8 @@ impl Game {
     /// Whether the gas of a poison cloud shows at (`x`, `y`).
     fn poison_cloud_at(&self, x: i16, y: i16) -> bool {
         self.level.visible_region_at(x, y).is_some_and(|region| {
-            self.level.regions[region].glyph == self.map_symbol_glyph(S_poisoncloud)
+            self.level.regions[region].glyph
+                == self.topology.map_symbol_glyph(&self.hero, S_poisoncloud)
         })
     }
 
@@ -540,7 +541,7 @@ impl Game {
     fn zombie_aggression(&self, attacker: MonsterId, defender: MonsterId) -> StepPermissions {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         // Don't fight across the Wizard's Tower's walls.
-        if self.is_wizards_tower_level() {
+        if self.hero.is_wizards_tower_level(&self.topology) {
             let hero = self.in_wizards_tower(self.hero.position);
             if self.in_wizards_tower(a.position) != hero
                 || self.in_wizards_tower(d.position) != hero

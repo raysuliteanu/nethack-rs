@@ -192,7 +192,7 @@ impl Game {
         seen.rogue_level = named(self, "rogue");
         seen.oracle = false; // Recalculated during room traversal below.
         let events = self.hero.events;
-        seen.quest_summons = self.at_quest_entrance()
+        seen.quest_summons = self.hero.at_quest_entrance(&self.topology)
             && events.quest_called
             && !(events.quest_completed
                 || events.quest_expelled

@@ -11,6 +11,7 @@
 //! C: quest.c
 
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::dungeon::DungeonTopology;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use nethack_data::tables::ids::*;
 
@@ -22,10 +23,6 @@ const LEAST_ALIGNMENT: i32 = 20;
 const LEAST_LEVEL: i32 = 14;
 
 impl Game {
-    fn is_quest_start(&self) -> bool {
-        self.topology.is_named(self.hero.level, "x-strt")
-    }
-
     /// The quest's leader, nemesis or prisoner speaks; others say nothing.
     /// C: quest.c:quest_talk()
     pub(crate) fn quest_monster_talks(&mut self, monster: MonsterId) {
@@ -88,7 +85,7 @@ impl Game {
         }
         // The quest leader might have passed through the portal into the
         // regular dungeon; if so, mustn't perform "backwards expulsion".
-        if self.is_quest_start() && !self.hero_extras.quest_status.leader_angry {
+        if self.hero.is_quest_start(&self.topology) && !self.hero_extras.quest_status.leader_angry {
             self.chat_with_leader(leader);
         }
     }
@@ -139,7 +136,7 @@ impl Game {
             self.hero_extras.quest_status.not_ready = 0;
         }
         // None of the remaining make sense in the regular dungeon.
-        if !self.is_quest_start() {
+        if !self.hero.is_quest_start(&self.topology) {
             return;
         }
         if self.hero.experience_level < LEAST_LEVEL {
@@ -365,7 +362,7 @@ impl Game {
             return;
         }
         let from_above = before.level < here.level;
-        if self.is_quest_start() {
+        if self.hero.is_quest_start(&self.topology) {
             if !self.hero_extras.quest_status.first_start {
                 self.show_role_text("firsttime");
                 self.hero_extras.quest_status.first_start = true;
@@ -427,6 +424,10 @@ impl Game {
 }
 
 impl Hero {
+    fn is_quest_start(&self, topology: &DungeonTopology) -> bool {
+        topology.is_named(self.level, "x-strt")
+    }
+
     /// C: quest.c:is_pure()
     fn quest_purity(&self) -> i32 {
         const CURRENT: usize = 0;

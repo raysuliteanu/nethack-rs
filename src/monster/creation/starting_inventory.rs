@@ -825,7 +825,7 @@ impl Game {
                 }
             }
             S_LEPRECHAUN => {
-                let difficulty = self.level_difficulty();
+                let difficulty = self.hero.level_difficulty(&self.topology);
                 let amount = i64::from(self.rng.dice(difficulty, 30));
                 self.give_monster_gold(monster, amount);
             }
@@ -882,7 +882,7 @@ impl Game {
             .into_iter()
             .any(|o| self.objects.get(o).kind == GOLD_PIECE);
         if monster_type.likes_gold() && !has_gold && self.rng.below(5) == 0 {
-            let difficulty = self.level_difficulty();
+            let difficulty = self.hero.level_difficulty(&self.topology);
             let amount = i64::from(
                 self.rng
                     .dice(difficulty, if inventory.is_some() { 5 } else { 10 }),

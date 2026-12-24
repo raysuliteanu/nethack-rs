@@ -370,7 +370,7 @@ impl Game {
             self.flags.made_fruit = true;
         } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
             let alignment = self.rng.below(3) - 1;
-            let mask = if self.hero_in_gehennom() && self.rng.below(3) != 0 {
+            let mask = if self.hero.hero_in_gehennom(&self.topology) && self.rng.below(3) != 0 {
                 0
             } else {
                 match alignment {
@@ -792,7 +792,7 @@ impl Game {
                     self.monster_mut(monster).peaceful = true;
                 }
             }
-            S_BAT if self.hero_in_gehennom() && chosen_species.is_bat() => {
+            S_BAT if self.hero.hero_in_gehennom(&self.topology) && chosen_species.is_bat() => {
                 self.monster_adjust_speed(monster, 2);
             }
             _ => {}

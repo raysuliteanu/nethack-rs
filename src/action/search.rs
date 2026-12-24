@@ -252,7 +252,9 @@ impl Game {
         let Coord { x, y } = self.level.traps[trap].position;
         self.feel_or_update_location(x, y);
         let trap_type = self.level.traps[trap].kind;
-        let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(trap_type) - 1);
+        let trap_glyph = self
+            .topology
+            .map_symbol_glyph(&self.hero, S_arrow_trap + u32::from(trap_type) - 1);
         let mut cleared = false;
         if self.hero.hallucination()
             || self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph != trap_glyph

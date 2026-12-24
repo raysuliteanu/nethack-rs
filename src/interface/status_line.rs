@@ -341,16 +341,6 @@ impl Game {
         }
     }
 
-    /// The hero's level as the status line names it, with a trailing
-    /// space (`dflgs` 1).
-    /// C: botl.c:describe_level()
-    fn describe_level(&self) -> String {
-        format!(
-            "{} ",
-            self.topology.level_description(self.hero.level, false)
-        )
-    }
-
     /// Sets up the status line and tells the window port.
     /// C: botl.c:status_initialize()
     /// C: botl.c:init_blstats()
@@ -463,7 +453,7 @@ impl Game {
         let polymorphed = self.hero.hero_polymorphed();
         let place = format!(
             "{}$:{:<2}",
-            self.describe_level(),
+            self.hero.describe_level(&self.topology),
             self.hero_extras
                 .money_count(&self.objects)
                 .clamp(0, 999_999)
@@ -589,7 +579,7 @@ impl Game {
         stats[BL_HP].value = i64::from(hit_points.min(9999));
         stats[BL_HPMAX].raw_value = i64::from(most);
         stats[BL_HPMAX].value = i64::from(most.min(9999));
-        stats[BL_LEVELDESC].text = self.describe_level();
+        stats[BL_LEVELDESC].text = self.hero.describe_level(&self.topology);
         let money = self.hero_extras.money_count(&self.objects).max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
@@ -936,6 +926,15 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Hero {
+    /// The hero's level as the status line names it, with a trailing
+    /// space (`dflgs` 1).
+    /// C: botl.c:describe_level()
+    fn describe_level(&self, topology: &DungeonTopology) -> String {
+        format!("{} ", topology.level_description(self.level, false))
     }
 }
 

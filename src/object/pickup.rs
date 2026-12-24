@@ -208,7 +208,7 @@ impl Game {
     fn pickup_checks(&mut self) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let t = self.creature_type(crate::monster::traits::Creature::Hero);
-        let above = self.water_walking()
+        let above = self.hero.water_walking(&self.topology)
             || t.is_floater()
             || t.is_clinger()
             || (self.flying() && !self.hero_breathless());

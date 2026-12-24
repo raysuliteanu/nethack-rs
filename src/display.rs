@@ -35,6 +35,7 @@ mod temporary_glyphs;
 pub(crate) mod vision;
 mod wall_angles;
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, Level, ROWNO, Terrain};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -432,40 +433,6 @@ fn pet_glyph(species: Species, female: bool) -> i32 {
 }
 
 impl Game {
-    /// The glyph of map symbol `index` (`S_*`) on the hero's level: the walls
-    /// differ by dungeon.
-    /// C macro: display.h:cmap_to_glyph()
-    /// C: display.c:fn_cmap_to_glyph()
-    pub(crate) fn map_symbol_glyph(&self, index: u32) -> i32 {
-        let hero_level = self.hero.level;
-        if index == S_stone {
-            GLYPH_CMAP_STONE_OFF
-        } else if index <= S_trwall {
-            let base = if self.topology.in_mines(hero_level) {
-                GLYPH_CMAP_MINES_OFF
-            } else if self.topology.in_hell(hero_level) {
-                GLYPH_CMAP_GEH_OFF
-            } else if self.topology.is_named(hero_level, "knox") {
-                GLYPH_CMAP_KNOX_OFF
-            } else if self.topology.in_sokoban(hero_level) {
-                GLYPH_CMAP_SOKO_OFF
-            } else {
-                GLYPH_CMAP_MAIN_OFF
-            };
-            (index - S_vwall) as i32 + base
-        } else if index < S_altar {
-            (index - S_ndoor) as i32 + GLYPH_CMAP_A_OFF
-        } else if index == S_altar {
-            altar_to_glyph(AM_NEUTRAL)
-        } else if index < S_arrow_trap + MAXTCHARS {
-            (index - S_grave) as i32 + GLYPH_CMAP_B_OFF
-        } else if index <= S_goodpos {
-            (index - S_digbeam) as i32 + GLYPH_CMAP_C_OFF
-        } else {
-            NO_GLYPH
-        }
-    }
-
     /// The glyph of the terrain at (`x`, `y`), as the hero sees it.
     /// C: display.c:back_to_glyph()
     pub(crate) fn back_to_glyph(&mut self, x: i16, y: i16) -> i32 {
@@ -579,7 +546,7 @@ impl Game {
                 }
             }
         };
-        self.map_symbol_glyph(index)
+        self.topology.map_symbol_glyph(&self.hero, index)
     }
 
     /// C macro: display.h:hero_glyph
@@ -715,7 +682,7 @@ impl Game {
         let appearance = self.hero.appearance;
         let glyph = match self.hero.appearance_type {
             APPEARANCE_NOTHING => self.hero_glyph(),
-            APPEARANCE_FURNITURE => self.map_symbol_glyph(appearance),
+            APPEARANCE_FURNITURE => self.topology.map_symbol_glyph(&self.hero, appearance),
             APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
             _ => monster_glyph(Species(appearance as i16), self.hero_own_form_is_female()),
         };
@@ -844,6 +811,42 @@ impl Game {
             && !m.peaceful
             && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
+    }
+}
+
+impl DungeonTopology {
+    /// The glyph of map symbol `index` (`S_*`) on the hero's level: the walls
+    /// differ by dungeon.
+    /// C macro: display.h:cmap_to_glyph()
+    /// C: display.c:fn_cmap_to_glyph()
+    pub(crate) fn map_symbol_glyph(&self, hero: &Hero, index: u32) -> i32 {
+        let hero_level = hero.level;
+        if index == S_stone {
+            GLYPH_CMAP_STONE_OFF
+        } else if index <= S_trwall {
+            let base = if self.in_mines(hero_level) {
+                GLYPH_CMAP_MINES_OFF
+            } else if self.in_hell(hero_level) {
+                GLYPH_CMAP_GEH_OFF
+            } else if self.is_named(hero_level, "knox") {
+                GLYPH_CMAP_KNOX_OFF
+            } else if self.in_sokoban(hero_level) {
+                GLYPH_CMAP_SOKO_OFF
+            } else {
+                GLYPH_CMAP_MAIN_OFF
+            };
+            (index - S_vwall) as i32 + base
+        } else if index < S_altar {
+            (index - S_ndoor) as i32 + GLYPH_CMAP_A_OFF
+        } else if index == S_altar {
+            altar_to_glyph(AM_NEUTRAL)
+        } else if index < S_arrow_trap + MAXTCHARS {
+            (index - S_grave) as i32 + GLYPH_CMAP_B_OFF
+        } else if index <= S_goodpos {
+            (index - S_digbeam) as i32 + GLYPH_CMAP_C_OFF
+        } else {
+            NO_GLYPH
+        }
     }
 }
 
@@ -1212,11 +1215,13 @@ impl Game {
             || terrain == Terrain::LavaPool
             || terrain == Terrain::LavaWall
     }
+}
 
+impl DungeonTopology {
     /// Dark floor on the Rogue level is blank.
     /// C macro: sym.h:DARKROOMSYM
-    fn dark_room_symbol(&self) -> u32 {
-        if self.topology.is_named(self.hero.level, "rogue") {
+    fn dark_room_symbol(&self, hero: &Hero) -> u32 {
+        if self.is_named(hero.level, "rogue") {
             S_stone
         } else {
             S_darkroom

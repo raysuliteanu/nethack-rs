@@ -387,7 +387,7 @@ impl Game {
     /// Something the hero opened, `item`, explodes.
     /// C: trap.c:b_trapped()
     pub(in crate::action) fn body_part_trapped(&mut self, item: &str, body_part: bool) {
-        let level = self.level_difficulty();
+        let level = self.hero.level_difficulty(&self.topology);
         let damage = self
             .rng
             .roll(5 + if level < 5 { level } else { 2 + level / 2 });

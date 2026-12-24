@@ -25,9 +25,11 @@
 
 use crate::command::ECMD_OK;
 use crate::command::ECMD_TIME;
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Level, Terrain};
 use crate::game::Game;
+use crate::game::Hero;
 use nethack_data::tables::ids::I_SPECIAL;
 use nethack_data::tables::ids::LEVITATION;
 use nethack_data::tables::ids::PM_ROGUE;
@@ -798,7 +800,7 @@ impl Game {
             // The quest leader's call from the quest's entrance level.
             let events = &self.hero.events;
             if !self.topology.in_quest(self.hero.previous_level)
-                && self.at_quest_entrance()
+                && self.hero.at_quest_entrance(&self.topology)
                 && !(events.quest_completed
                     || events.quest_expelled
                     || self.hero_extras.quest_status.leader_is_dead)
@@ -827,7 +829,7 @@ impl Game {
             let what = self.topology.level_description(hero_level, true);
             self.live_log(flags, &format!("entered {what}"));
             if self.hero_extras.role.species == nethack_data::tables::ids::PM_TOURIST {
-                let difference = self.level_difficulty();
+                let difference = self.hero.level_difficulty(&self.topology);
                 self.more_experienced(difference, 0);
                 self.check_new_experience_level();
             }
@@ -860,18 +862,19 @@ impl Game {
     /// if `up`; a hero from the Wizard's Tower stays `in_tower`.
     /// C: dungeon.c:u_on_rndspot()
     pub(crate) fn hero_on_random_spot(&mut self, up: bool, in_tower: bool) {
-        let (mut area, kind) = if up && !(in_tower && self.is_wizards_tower_level()) {
-            (
-                self.level_extras.up_destination,
-                crate::level_generation::special_level::LR_UPTELE,
-            )
-        } else {
-            (
-                self.level_extras.down_destination,
-                crate::level_generation::special_level::LR_DOWNTELE,
-            )
-        };
-        if in_tower && self.is_wizards_tower_level() {
+        let (mut area, kind) =
+            if up && !(in_tower && self.hero.is_wizards_tower_level(&self.topology)) {
+                (
+                    self.level_extras.up_destination,
+                    crate::level_generation::special_level::LR_UPTELE,
+                )
+            } else {
+                (
+                    self.level_extras.down_destination,
+                    crate::level_generation::special_level::LR_DOWNTELE,
+                )
+            };
+        if in_tower && self.hero.is_wizards_tower_level(&self.topology) {
             // Stay inside the Wizard's tower when feasible.
             area = crate::level_generation::special_level::DestinationArea {
                 low_x: area.excluded_low_x,
@@ -980,17 +983,6 @@ impl Game {
         self.discard_migrations();
     }
 
-    /// Whether this level has the quest's entrance.
-    /// C: dungeon.c:at_dgn_entrance("The Quest")
-    /// C: dungeon.c:at_dgn_entrance()
-    pub(crate) fn at_quest_entrance(&self) -> bool {
-        let quest = self.topology.special_dungeons.quest;
-        self.topology
-            .connections
-            .iter()
-            .any(|b| b.end1 == self.hero.level && b.end2.dungeon == quest)
-    }
-
     /// How hot or cold it is here.
     /// C: do.c:hellish_smoke_mesg()
     pub(crate) fn hellish_smoke_message(&mut self) {
@@ -1036,6 +1028,19 @@ impl Game {
         {
             self.print_message(&message);
         }
+    }
+}
+
+impl Hero {
+    /// Whether this level has the quest's entrance.
+    /// C: dungeon.c:at_dgn_entrance("The Quest")
+    /// C: dungeon.c:at_dgn_entrance()
+    pub(crate) fn at_quest_entrance(&self, topology: &DungeonTopology) -> bool {
+        let quest = topology.special_dungeons.quest;
+        topology
+            .connections
+            .iter()
+            .any(|b| b.end1 == self.level && b.end2.dungeon == quest)
     }
 }
 

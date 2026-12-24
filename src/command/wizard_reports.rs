@@ -750,7 +750,7 @@ impl Game {
         } else {
             // Only say so when actually expecting a portal.
             let expected = ["earth", "water", "fire", "air", "x-strt", "knox"];
-            (expected.into_iter().any(named) || self.at_quest_entrance())
+            (expected.into_iter().any(named) || self.hero.at_quest_entrance(&self.topology))
                 .then(|| "No portal found.".to_owned())
         };
         if let Some(place) = place {

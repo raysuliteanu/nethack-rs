@@ -689,11 +689,14 @@ impl Game {
         let max_y = 20.min(ROWNO as i16 - 1);
         self.level.bubble_area = [3, 1, max_x, max_y];
         let terrain = if water { Terrain::Water } else { Terrain::Air };
-        let glyph = self.map_symbol_glyph(if water {
-            nethack_data::tables::ids::S_water
-        } else {
-            nethack_data::tables::ids::S_air
-        });
+        let glyph = self.topology.map_symbol_glyph(
+            &self.hero,
+            if water {
+                nethack_data::tables::ids::S_water
+            } else {
+                nethack_data::tables::ids::S_air
+            },
+        );
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 // The hero remembers the whole level as water or air.

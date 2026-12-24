@@ -1030,7 +1030,9 @@ impl Game {
         self.report_reading(monster, scroll);
         if cursed || self.monsters.get(monster).confused {
             let here = self.hero.level;
-            let depth = self.random_teleport_level();
+            let depth = self
+                .hero
+                .random_teleport_level(&self.topology, &mut self.rng);
             let stays = if self.monsters.monster_has_amulet(&self.objects, monster)
                 || self.topology.in_endgame(here)
             {
@@ -1087,7 +1089,7 @@ impl Game {
                     .monster_learns_traps(TELEP_TRAP);
             }
         } else if (self.monsters.monster_has_amulet(&self.objects, monster)
-            || self.is_wizards_tower_level())
+            || self.hero.is_wizards_tower_level(&self.topology))
             && self.rng.below(3) == 0
         {
             if seen {

@@ -15,9 +15,9 @@
 use super::rooms_and_maps::{INVALID_TYPE, check_map_char, check_param_table};
 use super::{
     ANY_LOC, D_SECRET, DRY, HOT, NO_LOC_WARN, ScriptCoord, W_ANY, W_EAST, W_NORTH, W_RANDOM,
-    W_SOUTH, W_WEST, WET, game, get_location, location_coord, optional_table_string,
-    script_alignment_mask, table_align, table_boolean, table_boolean_or, table_coord_at, table_int,
-    table_map_char, table_map_char_or, table_option, table_position, table_region,
+    W_SOUTH, W_WEST, WET, game, get_location, location_coord, optional_table_string, table_align,
+    table_boolean, table_boolean_or, table_coord_at, table_int, table_map_char, table_map_char_or,
+    table_option, table_position, table_region,
 };
 use crate::dungeon::level::{
     D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, RoomKind, Terrain,
@@ -319,7 +319,9 @@ fn create_altar(
     if !game.set_terrain_if_allowed(x, y, Terrain::Altar as i8) {
         return Ok(());
     }
-    let altar_mask = script_alignment_mask(game, script_mask)?;
+    let altar_mask = game
+        .hero
+        .script_alignment_mask(&game.topology, &mut game.rng, script_mask)?;
     let position = nethack_data::support::coord::Coord { x, y };
     game.level.cell_mut(position).expect("set above").door_flags = altar_mask as u8;
     if !room_is_temple || shrine == 0 {

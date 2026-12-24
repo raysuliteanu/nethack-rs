@@ -336,7 +336,7 @@ impl Game {
             let hero_level = self.hero.level;
             let probs: &[ClassProbability] = if self.topology.is_named(hero_level, "rogue") {
                 &ROGUE_PROBS
-            } else if self.hero_in_gehennom() {
+            } else if self.hero.hero_in_gehennom(&self.topology) {
                 &HELL_PROBS
             } else {
                 &MKOBJ_PROBS
@@ -443,7 +443,7 @@ impl Game {
                 let class = pick_class(&mut self.rng, &BOX_PROBS);
                 object = self.make_random_object(class, false);
                 if self.object(object).class == COIN_CLASS {
-                    let difficulty = self.level_difficulty();
+                    let difficulty = self.hero.level_difficulty(&self.topology);
                     let quantity = i64::from(self.rng.roll(difficulty + 2) * self.rng.roll(75));
                     self.object_mut(object).quantity = quantity;
                     self.object_mut(object).weight =
@@ -506,7 +506,7 @@ impl Game {
         }
         let excluded_flags = G_UNIQ
             | G_NOGEN
-            | if self.hero_in_gehennom() {
+            | if self.hero.hero_in_gehennom(&self.topology) {
                 G_NOHELL
             } else {
                 G_HELL
@@ -781,7 +781,7 @@ impl Game {
                 if object_type == STATUE {
                     let species = self.random_monster_species();
                     self.object_mut(object).corpse_species = species;
-                    let difficulty = self.level_difficulty();
+                    let difficulty = self.hero.level_difficulty(&self.topology);
                     if !self.catalog.monster_types[species as usize].is_very_small()
                         && self.rng.below(difficulty / 2 + 10) > 10
                     {
@@ -2285,7 +2285,7 @@ impl Game {
         if amount <= 0 {
             let depth = self.topology.depth(self.hero.level);
             let multiplier = i64::from(self.rng.roll(30 / (12 - depth).max(2)));
-            let difficulty = self.level_difficulty();
+            let difficulty = self.hero.level_difficulty(&self.topology);
             amount = 1 + i64::from(self.rng.roll(difficulty + 2)) * multiplier;
         }
         let gold = match gold {

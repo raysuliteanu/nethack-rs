@@ -271,21 +271,22 @@ impl Game {
                 let terrain = self.level.cell(position).expect("on the map").terrain;
                 let mut glyph = self.level.memory[index].glyph;
                 if !self.flags.dark_room {
-                    if glyph == self.map_symbol_glyph(S_corr) && was_lit {
-                        glyph = self.map_symbol_glyph(S_litcorr);
+                    if glyph == self.topology.map_symbol_glyph(&self.hero, S_corr) && was_lit {
+                        glyph = self.topology.map_symbol_glyph(&self.hero, S_litcorr);
                     }
-                } else if glyph == self.map_symbol_glyph(S_litcorr) && !can_see {
-                    glyph = self.map_symbol_glyph(S_corr);
+                } else if glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr) && !can_see
+                {
+                    glyph = self.topology.map_symbol_glyph(&self.hero, S_corr);
                 }
                 if !self.flags.dark_room || !self.options.instance_flags.wc_color || rogue {
-                    if glyph == self.map_symbol_glyph(S_darkroom) {
+                    if glyph == self.topology.map_symbol_glyph(&self.hero, S_darkroom) {
                         glyph = if was_lit {
-                            self.map_symbol_glyph(S_room)
+                            self.topology.map_symbol_glyph(&self.hero, S_room)
                         } else {
                             GLYPH_NOTHING_OFF
                         };
                     }
-                } else if (glyph == self.map_symbol_glyph(S_room)
+                } else if (glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
                     && seen_angles != 0
                     && was_lit
                     && !can_see)
@@ -294,7 +295,7 @@ impl Game {
                         && seen_angles != 0
                         && !can_see)
                 {
-                    glyph = self.map_symbol_glyph(S_darkroom);
+                    glyph = self.topology.map_symbol_glyph(&self.hero, S_darkroom);
                 }
                 self.level.memory[index].glyph = glyph;
             }
@@ -436,7 +437,7 @@ impl Game {
     /// C: display.c:glyph_at()
     pub(crate) fn glyph_at(&self, x: i16, y: i16) -> i32 {
         if x < 0 || y < 0 || x >= COLNO as i16 || y >= ROWNO as i16 {
-            return self.map_symbol_glyph(S_room);
+            return self.topology.map_symbol_glyph(&self.hero, S_room);
         }
         self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
     }
@@ -484,14 +485,14 @@ impl Game {
                     index = S_corr;
                 } else if index == S_room {
                     index = if self.flags.dark_room && self.options.instance_flags.wc_color {
-                        self.dark_room_symbol()
+                        self.topology.dark_room_symbol(&self.hero)
                     } else {
                         S_stone
                     };
                 }
             }
             if index != S_room {
-                temporary_background = self.map_symbol_glyph(index);
+                temporary_background = self.topology.map_symbol_glyph(&self.hero, index);
             }
         }
         let frame_color = self

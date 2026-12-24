@@ -755,7 +755,9 @@ impl Game {
         if o.lit && o.kind == BRASS_LANTERN && self.objects.carried(object) {
             let hero = self.hero.position;
             let dunked = self.is_pool(hero.x, hero.y)
-                && (!(self.hero.levitation() || self.flying() || self.water_walking())
+                && (!(self.hero.levitation()
+                    || self.flying()
+                    || self.hero.water_walking(&self.topology))
                     || self.topology.is_water_plane(self.hero.level));
             let (see, hear) = (!self.hero.blind(), !self.hero.deaf());
             if see || hear {

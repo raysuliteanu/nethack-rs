@@ -153,7 +153,10 @@ impl Game {
         self.check_special_room(false);
         if self.is_pool(x, y) && !self.hero.underwater {
             if self.level.is_water_wall(x, y)
-                || !(jumping || self.hero.levitation() || self.flying() || self.water_walking())
+                || !(jumping
+                    || self.hero.levitation()
+                    || self.flying()
+                    || self.hero.water_walking(&self.topology))
             {
                 // Couldn't move while hurtling; allow movement now so that
                 // drowning will let the hero crawl out of the water.

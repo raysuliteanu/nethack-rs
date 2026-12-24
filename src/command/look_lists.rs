@@ -162,7 +162,9 @@ impl Game {
                 known.filter(|_| !shifting || self.display.vision.could_see(x, y))
             {
                 let cover = self.context.encode_glyph(glyph);
-                glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(kind) - 1);
+                glyph = self
+                    .topology
+                    .map_symbol_glyph(&self.hero, S_arrow_trap + u32::from(kind) - 1);
                 format!("{}, obscured by {cover}", self.trap_name(kind, false))
             } else {
                 continue;
@@ -222,7 +224,7 @@ impl Game {
                 let cover = self.context.encode_glyph(glyph);
                 text.push_str(&format!(", obscured by {cover}"));
                 glyph = if headstone {
-                    self.map_symbol_glyph(S_grave)
+                    self.topology.map_symbol_glyph(&self.hero, S_grave)
                 } else {
                     self.engraving_glyph(engraving)
                 };

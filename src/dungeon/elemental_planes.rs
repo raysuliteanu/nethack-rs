@@ -16,8 +16,10 @@
 //! C: mon.c
 //! C: timeout.c
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -42,19 +44,11 @@ pub(crate) enum Carried {
 pub(crate) type Cargo = (Coord, Carried);
 
 impl Game {
-    fn on_water_plane(&self) -> bool {
-        self.topology.is_named(self.hero.level, "water")
-    }
-
-    fn on_air_plane(&self) -> bool {
-        self.topology.is_named(self.hero.level, "air")
-    }
-
     /// What drifts about on the level does: bubbles, clouds or gas from lava.
     /// C: allmain.c:moveloop_core()
     /// C: do.c:goto_level()
     pub(crate) fn drifting_things_move(&mut self) {
-        if self.on_water_plane() || self.on_air_plane() {
+        if self.hero.on_water_plane(&self.topology) || self.hero.on_air_plane(&self.topology) {
             self.move_bubbles();
         } else if self.level.fumaroles {
             self.lava_gives_off_gas();
@@ -101,7 +95,9 @@ impl Game {
     fn load_bubble(&mut self, index: usize) -> Vec<Cargo> {
         /// C: MON_BUBBLEMOVE
         const MOVES_WITH_BUBBLE: i64 = 0x10;
-        let water = self.map_symbol_glyph(nethack_data::tables::ids::S_water);
+        let water = self
+            .topology
+            .map_symbol_glyph(&self.hero, nethack_data::tables::ids::S_water);
         let mut cargo = Vec::new();
         for at in self.level.bubble_places(index) {
             let Coord { x, y } = at;
@@ -162,7 +158,7 @@ impl Game {
         };
         let mut cargo: Vec<Vec<Cargo>> = vec![Vec::new(); count];
         let mut ball_holder = 0;
-        let water = self.on_water_plane();
+        let water = self.hero.on_water_plane(&self.topology);
         let punished = self.hero_extras.worn.ball.is_some();
         if water {
             // Keep attached ball and chain separate from bubble objects.
@@ -205,7 +201,9 @@ impl Game {
     /// Air everywhere, with clouds along the edges.
     /// C: mkmaze.c:movebubbles()
     fn scatter_clouds(&mut self) {
-        let cloud = self.map_symbol_glyph(nethack_data::tables::ids::S_cloud);
+        let cloud = self
+            .topology
+            .map_symbol_glyph(&self.hero, nethack_data::tables::ids::S_cloud);
         let (min_x, min_y, max_x, max_y) = self.level.bubble_bounds();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -260,7 +258,7 @@ impl Game {
     /// C: mkmaze.c:maybe_adjust_hero_bubble()
     pub(crate) fn hero_pushes_bubble(&mut self) {
         let (dx, dy) = (self.hero.dx, self.hero.dy);
-        if self.on_water_plane()
+        if self.hero.on_water_plane(&self.topology)
             && (dx, dy) != (0, 0)
             && let Some(index) = self.context.loop_state.hero_bubble
             && self.rng.below(2) == 0
@@ -307,7 +305,10 @@ impl Game {
     /// On the Plane of Air, the hero may not get anywhere: whether so.
     /// C: hack.c:air_turbulence()
     pub(crate) fn air_turbulence(&mut self) -> bool {
-        if !self.on_air_plane() || self.rng.below(4) == 0 || self.hero.levitation() || self.flying()
+        if !self.hero.on_air_plane(&self.topology)
+            || self.rng.below(4) == 0
+            || self.hero.levitation()
+            || self.flying()
         {
             return false;
         }
@@ -370,7 +371,7 @@ impl Game {
             }
             let t = self.monster_type_of(other);
             if t.symbol == S_ELEMENTAL {
-                let rank = usize::from(self.is_home_elemental(&t));
+                let rank = usize::from(self.hero.is_home_elemental(&self.topology, &t));
                 best[rank].get_or_insert(other);
             } else if m.tameness != 0 {
                 best[4] = Some(other);
@@ -476,6 +477,16 @@ impl Game {
         } else {
             self.you_hear("a rumbling noise.");
         }
+    }
+}
+
+impl Hero {
+    fn on_water_plane(&self, topology: &DungeonTopology) -> bool {
+        topology.is_named(self.level, "water")
+    }
+
+    fn on_air_plane(&self, topology: &DungeonTopology) -> bool {
+        topology.is_named(self.level, "air")
     }
 }
 

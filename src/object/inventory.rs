@@ -20,6 +20,7 @@
 //! C: hack.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::Terrain;
@@ -1690,7 +1691,7 @@ impl Game {
                 crate::hero::role::alignment_text(align)
             ));
         } else if let Some(stairway) = stairway {
-            dungeon_feature = Some(self.stairs_description(stairway, true));
+            dungeon_feature = Some(self.topology.stairs_description(&self.hero, stairway, true));
         } else if terrain == Terrain::DrawbridgeDown {
             map_symbol = Some(S_vodbridge);
         } else if terrain == Terrain::DrawbridgeWall {
@@ -1706,60 +1707,6 @@ impl Game {
             dungeon_feature = DEFSYMS[map_symbol as usize].explanation.map(str::to_owned);
         }
         dungeon_feature
-    }
-
-    /// What the hero calls stairway `stairway`: "staircase" (with `staircase`)
-    /// or "stairs", or "ladder", up or down, and where to.
-    /// C: stairs.c:stairs_description()
-    /// C: stairs.c:known_branch_stairs()
-    fn stairs_description(
-        &self,
-        stairway: &crate::dungeon::level::Stairway,
-        staircase: bool,
-    ) -> String {
-        let destination = stairway.destination;
-        let stairs = if stairway.is_ladder {
-            "ladder"
-        } else if staircase {
-            "staircase"
-        } else {
-            "stairs"
-        };
-        let up_or_down = if stairway.up { "up" } else { "down" };
-        let known_branch = destination.dungeon != self.hero.level.dungeon && stairway.traversed;
-        if !known_branch {
-            let mut out = format!("{stairs} {up_or_down}");
-            if stairway.traversed {
-                let special = destination.dungeon == self.topology.special_dungeons.quest;
-                let to_level = if special {
-                    i32::from(destination.level)
-                } else {
-                    self.topology.depth(destination)
-                };
-                out.push_str(&format!(" to level {to_level}"));
-            }
-            out
-        } else if self.hero.level.dungeon == 0 && self.hero.level.level == 1 && stairway.up {
-            if self.hero.special_items.amulet {
-                // Minimize our expectations about what comes next.
-                let plane = ["earth", "air", "fire", "water"]
-                    .iter()
-                    .any(|name| self.topology.is_named(destination, name));
-                let to = if plane {
-                    "to the Elemental Planes"
-                } else {
-                    "to the end game"
-                };
-                format!("branch {stairs} {up_or_down} {to}")
-            } else {
-                format!("{stairs} {up_or_down} out of the dungeon")
-            }
-        } else {
-            let dungeon_name = &self.topology.dungeons[destination.dungeon as usize]
-                .definition
-                .name;
-            format!("branch {stairs} {up_or_down} to {dungeon_name}").replace("The ", "the ")
-        }
     }
 
     /// Looks at what is at the hero's spot. `object_count` above 0 means
@@ -2107,6 +2054,61 @@ impl Game {
         let result = self.look_here(0, 0);
         self.options.suspend_message_rules(false, HIDING);
         result
+    }
+}
+
+impl DungeonTopology {
+    /// What the hero calls stairway `stairway`: "staircase" (with `staircase`)
+    /// or "stairs", or "ladder", up or down, and where to.
+    /// C: stairs.c:stairs_description()
+    /// C: stairs.c:known_branch_stairs()
+    fn stairs_description(
+        &self,
+        hero: &Hero,
+        stairway: &crate::dungeon::level::Stairway,
+        staircase: bool,
+    ) -> String {
+        let destination = stairway.destination;
+        let stairs = if stairway.is_ladder {
+            "ladder"
+        } else if staircase {
+            "staircase"
+        } else {
+            "stairs"
+        };
+        let up_or_down = if stairway.up { "up" } else { "down" };
+        let known_branch = destination.dungeon != hero.level.dungeon && stairway.traversed;
+        if !known_branch {
+            let mut out = format!("{stairs} {up_or_down}");
+            if stairway.traversed {
+                let special = destination.dungeon == self.special_dungeons.quest;
+                let to_level = if special {
+                    i32::from(destination.level)
+                } else {
+                    self.depth(destination)
+                };
+                out.push_str(&format!(" to level {to_level}"));
+            }
+            out
+        } else if hero.level.dungeon == 0 && hero.level.level == 1 && stairway.up {
+            if hero.special_items.amulet {
+                // Minimize our expectations about what comes next.
+                let plane = ["earth", "air", "fire", "water"]
+                    .iter()
+                    .any(|name| self.is_named(destination, name));
+                let to = if plane {
+                    "to the Elemental Planes"
+                } else {
+                    "to the end game"
+                };
+                format!("branch {stairs} {up_or_down} {to}")
+            } else {
+                format!("{stairs} {up_or_down} out of the dungeon")
+            }
+        } else {
+            let dungeon_name = &self.dungeons[destination.dungeon as usize].definition.name;
+            format!("branch {stairs} {up_or_down} to {dungeon_name}").replace("The ", "the ")
+        }
     }
 }
 

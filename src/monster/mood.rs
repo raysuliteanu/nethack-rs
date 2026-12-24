@@ -12,7 +12,9 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::RoomKind;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::object::names::grammar::plural;
@@ -457,7 +459,7 @@ impl Game {
                 let species = if self.rng.below(13) != 0 {
                     None
                 } else {
-                    let limit = self.hero_difficulty_limit();
+                    let limit = self.hero.hero_difficulty_limit(&self.topology);
                     let worm = &self.catalog.monster_types[PM_PURPLE_WORM.index()];
                     Some(if worm.too_strong(limit) {
                         PM_BABY_PURPLE_WORM
@@ -484,11 +486,13 @@ impl Game {
             self.aggravate();
         }
     }
+}
 
+impl Hero {
     /// How difficult random monsters may be for the hero here.
     /// C macro: monst.h:monmax_difficulty_lev()
-    fn hero_difficulty_limit(&mut self) -> i32 {
-        let difficulty = self.level_difficulty();
-        (difficulty + self.hero.experience_level) / 2
+    fn hero_difficulty_limit(&self, topology: &DungeonTopology) -> i32 {
+        let difficulty = self.level_difficulty(topology);
+        (difficulty + self.experience_level) / 2
     }
 }

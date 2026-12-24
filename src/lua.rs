@@ -1553,7 +1553,7 @@ unsafe extern "C" fn level_difficulty_callback(state: *mut ffi::lua_State) -> i3
                 return raise_error(state, "level_difficulty should not have any args");
             }
             let game = game_from_upvalue(state);
-            let difficulty = (*game).level_difficulty();
+            let difficulty = (*game).hero.level_difficulty(&(*game).topology);
             ffi::lua_pushinteger(state, i64::from(difficulty));
         }
         1

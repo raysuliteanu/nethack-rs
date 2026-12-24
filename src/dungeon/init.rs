@@ -13,6 +13,7 @@ use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
 };
+use crate::game::Hero;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 
@@ -790,19 +791,37 @@ impl DungeonTopology {
 }
 
 impl crate::game::Game {
+    /// Whether `at` is inside the Wizard's Tower.
+    /// C: dungeon.c:In_W_tower()
+    pub(crate) fn in_wizards_tower(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
+        let d = &self.level_extras.down_destination;
+        self.hero.is_wizards_tower_level(&self.topology)
+            && d.excluded_low_x != 0
+            && (d.excluded_low_x..=d.excluded_high_x).contains(&x)
+            && (d.excluded_low_y..=d.excluded_high_y).contains(&y)
+    }
+}
+
+impl Hero {
     /// C: dungeon.c:induced_align()
-    pub(crate) fn induced_align(&mut self, percent: i32) -> i32 {
-        if let Some(level) = self.topology.is_special(self.hero.level)
+    pub(crate) fn induced_align(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+        percent: i32,
+    ) -> i32 {
+        if let Some(level) = topology.is_special(self.level)
             && level.flags.alignment.is_some()
-            && self.rng.below(100) < percent
+            && rng.below(100) < percent
         {
             return alignment_mask(level.flags.alignment);
         }
-        let dungeon_align = self.topology.dungeon_flags_align(self.hero.level);
-        if dungeon_align != 0 && self.rng.below(100) < percent {
+        let dungeon_align = topology.dungeon_flags_align(self.level);
+        if dungeon_align != 0 && rng.below(100) < percent {
             return dungeon_align;
         }
-        alignment_mask(match self.rng.below(3) - 1 {
+        alignment_mask(match rng.below(3) - 1 {
             -1 => Some(Alignment::Chaotic),
             0 => Some(Alignment::Neutral),
             _ => Some(Alignment::Lawful),
@@ -812,17 +831,16 @@ impl crate::game::Game {
     /// How hard the hero's current level is, for monster and object
     /// generation.
     /// C: dungeon.c:level_difficulty()
-    pub(crate) fn level_difficulty(&self) -> i32 {
-        let topology = &self.topology;
-        let hero_level = self.hero.level;
+    pub(crate) fn level_difficulty(&self, topology: &DungeonTopology) -> i32 {
+        let hero_level = self.level;
         let result = if topology.in_endgame(hero_level) {
             let sanctum = topology
                 .named_levels
                 .get("sanctum")
                 .copied()
                 .unwrap_or_default();
-            topology.depth(sanctum) + self.hero.experience_level / 2
-        } else if self.hero.special_items.amulet {
+            topology.depth(sanctum) + self.experience_level / 2
+        } else if self.special_items.amulet {
             topology.deepest_level_reached(false)
         } else {
             let mut result = topology.depth(hero_level);
@@ -836,7 +854,7 @@ impl crate::game::Game {
         };
         // Ring of aggravate monster.
         let aggravates = nethack_data::tables::ids::AGGRAVATE_MONSTER;
-        let result = if self.hero.properties[aggravates].extrinsic.is_empty() {
+        let result = if self.properties[aggravates].extrinsic.is_empty() {
             result
         } else if result > 25 {
             50
@@ -847,22 +865,11 @@ impl crate::game::Game {
         i32::from(result as i16)
     }
 
-    /// Whether `at` is inside the Wizard's Tower.
-    /// C: dungeon.c:In_W_tower()
-    pub(crate) fn in_wizards_tower(&self, at: Coord) -> bool {
-        let Coord { x, y } = at;
-        let d = &self.level_extras.down_destination;
-        self.is_wizards_tower_level()
-            && d.excluded_low_x != 0
-            && (d.excluded_low_x..=d.excluded_high_x).contains(&x)
-            && (d.excluded_low_y..=d.excluded_high_y).contains(&y)
-    }
-
     /// Whether the hero's level is one that the Wizard's Tower is on.
     /// C: dungeon.c:On_W_tower_level()
-    pub(crate) fn is_wizards_tower_level(&self) -> bool {
+    pub(crate) fn is_wizards_tower_level(&self, topology: &DungeonTopology) -> bool {
         ["wizard1", "wizard2", "wizard3"]
             .iter()
-            .any(|name| self.topology.is_named(self.hero.level, name))
+            .any(|name| topology.is_named(self.level, name))
     }
 }

@@ -11,10 +11,12 @@
 //! C: music.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
@@ -422,25 +424,6 @@ impl Game {
         }
     }
 
-    /// What kind of place the level is.
-    /// C: music.c:generic_lvl_desc()
-    fn kind_of_level(&self) -> &'static str {
-        let here = self.hero.level;
-        if self.topology.is_named(here, "astral") {
-            "astral plane"
-        } else if self.topology.in_endgame(here) {
-            "plane"
-        } else if self.topology.is_named(here, "sanctum") {
-            "sanctum"
-        } else if self.topology.in_sokoban(here) {
-            "puzzle"
-        } else if self.topology.in_v_tower(here) {
-            "tower"
-        } else {
-            "dungeon"
-        }
-    }
-
     /// The hero makes up a tune, or cannot think of another: whether it is the
     /// same as last time.
     /// C: music.c:improvised_notes()
@@ -611,7 +594,7 @@ impl Game {
                 // that can't be dug.
                 self.consume_object_charge(instrument);
                 self.you("produce a heavy, thunderous rolling!");
-                let place = self.kind_of_level();
+                let place = self.hero.kind_of_level(&self.topology);
                 self.print_message_the(&format!("entire {place} is shaking around you!"));
                 self.earthquake((level - 1) / 3 + 1);
                 // Shake up monsters in a much larger radius...
@@ -825,6 +808,27 @@ impl Game {
                 self.hero.events.heard_tune = 2;
                 self.record_achievement(ACH_TUNE);
             }
+        }
+    }
+}
+
+impl Hero {
+    /// What kind of place the level is.
+    /// C: music.c:generic_lvl_desc()
+    fn kind_of_level(&self, topology: &DungeonTopology) -> &'static str {
+        let here = self.level;
+        if topology.is_named(here, "astral") {
+            "astral plane"
+        } else if topology.in_endgame(here) {
+            "plane"
+        } else if topology.is_named(here, "sanctum") {
+            "sanctum"
+        } else if topology.in_sokoban(here) {
+            "puzzle"
+        } else if topology.in_v_tower(here) {
+            "tower"
+        } else {
+            "dungeon"
         }
     }
 }

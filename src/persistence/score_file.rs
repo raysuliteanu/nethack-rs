@@ -13,8 +13,10 @@
 //! C: topten.c
 
 use crate::command::chronicle::ChronicleEvents;
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::COLNO;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId, Options};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::program::playground::{Playground, user_id};
@@ -460,7 +462,7 @@ impl Game {
     /// C: topten.c:outentry()
     /// C: topten.c:topten_print_bold()
     fn show_score(&mut self, rank: i32, score: &Score, bold: bool) {
-        for line in self.score_lines(rank, score) {
+        for line in self.hero.score_lines(&self.topology, rank, score) {
             if bold {
                 let line = pad(&line, COLNO - 1);
                 self.window.raw_print_bold(&line);
@@ -468,150 +470,6 @@ impl Game {
                 self.window.raw_print(&line);
             }
         }
-    }
-
-    /// The lines that tell of `score`, with the hit points at the end of the
-    /// last.
-    /// C: topten.c:outentry()
-    fn score_lines(&self, rank: i32, score: &Score) -> Vec<String> {
-        let points = if score.points != 0 {
-            score.points
-        } else {
-            self.hero.score_experience
-        };
-        let rank = if rank != 0 {
-            format!("{rank:3}")
-        } else {
-            "   ".to_owned()
-        };
-        let mut text = format!("{rank} {points:10}  {}-{}", score.name, score.role);
-        for (code, always) in [
-            (&score.race, false),
-            (&score.gender, true),
-            (&score.alignment, false),
-        ] {
-            if always || !code.starts_with('?') {
-                text.push_str(&format!("-{code}"));
-            }
-        }
-        text.push(' ');
-        let astral = self.topology.named_levels.get("astral");
-        let in_endgame = astral.is_some_and(|l| i32::from(l.dungeon) == score.death_dungeon);
-        let female = score.gender.starts_with('F');
-        let death = score.death.as_str();
-        let mut tells_more = true;
-        if let Some(rest) = death.strip_prefix("escaped") {
-            let with = rest.strip_prefix(" (").unwrap_or_default();
-            text.push_str(&format!(
-                "escaped the dungeon {with}[max level {}]",
-                score.deepest
-            ));
-            // Fix up the closing parenthesis.
-            if let Some(at) = text.find(')') {
-                if in_endgame {
-                    text.truncate(at);
-                } else {
-                    text.replace_range(at..=at, " ");
-                }
-            }
-            tells_more = false;
-        } else if death.starts_with("ascended") {
-            let dess = if female { "dess" } else { "" };
-            text.push_str(&format!("ascended to demigod{dess}-hood"));
-            tells_more = false;
-        } else {
-            if death.starts_with("quit") {
-                text.push_str("quit");
-                tells_more = false;
-            } else if death.starts_with("died of st") {
-                text.push_str("starved to death");
-                tells_more = false;
-            } else if death.starts_with("choked") {
-                let whose = if female { "her" } else { "his" };
-                text.push_str(&format!("choked on {whose} food"));
-            } else if death.starts_with("poisoned") {
-                text.push_str("was poisoned");
-            } else if death.starts_with("crushed") {
-                text.push_str("was crushed to death");
-            } else if death.starts_with("petrified by ") {
-                text.push_str("turned to stone");
-            } else {
-                text.push_str("died");
-            }
-            if in_endgame {
-                text.push_str(match score.death_depth {
-                    -5 => " on the Astral Plane",
-                    -4 => " on the Plane of Water",
-                    -3 => " on the Plane of Fire",
-                    -2 => " on the Plane of Air",
-                    -1 => " on the Plane of Earth",
-                    _ => " on the Plane of Void",
-                });
-            } else {
-                let dungeon = usize::try_from(score.death_dungeon).ok();
-                let dungeon = dungeon.and_then(|d| self.topology.dungeons.get(d));
-                let name = dungeon.map_or("", |d| d.definition.name.as_str());
-                text.push_str(&format!(" in {name}"));
-                let fort = self.topology.named_levels.get("knox");
-                if fort.is_none_or(|l| i32::from(l.dungeon) != score.death_dungeon) {
-                    text.push_str(&format!(" on level {}", score.death_depth));
-                }
-                if score.death_depth != score.deepest {
-                    text.push_str(&format!(" [max {}]", score.deepest));
-                }
-            }
-            // "quit while already on Charon's boat"
-            if death.starts_with("quit ") {
-                text.push_str(&death[4..]);
-            }
-        }
-        text.push('.');
-        if tells_more {
-            let mut letters = death.chars();
-            let first = letters.next().map(|c| c.to_ascii_uppercase());
-            let first = first.map(String::from).unwrap_or_default();
-            let more = format!("  {first}{}.", letters.as_str());
-            // "Killed by Mr. Asidonhopo; the shopkeeper" had a comma, which
-            // `record` can't have.
-            text.push_str(&more.replacen("; the ", ", the ", 1));
-        }
-
-        let hit_points = if score.hit_points <= 0 {
-            "-".to_owned()
-        } else {
-            score.hit_points.to_string()
-        };
-        // Where the column of hit points begins.
-        let column = COLNO - "  Hp [max]".len();
-        let mut lines = Vec::new();
-        let mut line: Vec<char> = text.chars().collect();
-        while line.len() >= column {
-            let mut end = (0..column)
-                .rev()
-                .find(|&i| line[i] == ' ')
-                .filter(|&i| i > 15)
-                .unwrap_or(column - 1);
-            // Rather than in the middle of " [max 5]", break before it.
-            if end > 5 && line[end - 5..].starts_with(&[' ', '[', 'm', 'a', 'x']) {
-                end -= 5;
-            }
-            let skip = usize::from(line[end] == ' ');
-            let rest: String = line[end + skip..].iter().collect();
-            lines.push(line[..end].iter().collect());
-            line = format!("{:15} {rest}", "").chars().collect();
-        }
-        let mut last: String = line.iter().collect();
-        let column = COLNO - 7 - hit_points.len();
-        if line.len() <= column {
-            let space = match score.max_hit_points {
-                ..10 => "  ",
-                10..100 => " ",
-                _ => "",
-            };
-            last = pad(&last, column) + &format!("{hit_points} {space}[{}]", score.max_hit_points);
-        }
-        lines.push(last);
-        lines
     }
 
     /// The line for `xlogfile`, which tells the most.
@@ -948,6 +806,152 @@ impl Game {
         {
             self.print_message("Cannot open live log file!");
         }
+    }
+}
+
+impl Hero {
+    /// The lines that tell of `score`, with the hit points at the end of the
+    /// last.
+    /// C: topten.c:outentry()
+    fn score_lines(&self, topology: &DungeonTopology, rank: i32, score: &Score) -> Vec<String> {
+        let points = if score.points != 0 {
+            score.points
+        } else {
+            self.score_experience
+        };
+        let rank = if rank != 0 {
+            format!("{rank:3}")
+        } else {
+            "   ".to_owned()
+        };
+        let mut text = format!("{rank} {points:10}  {}-{}", score.name, score.role);
+        for (code, always) in [
+            (&score.race, false),
+            (&score.gender, true),
+            (&score.alignment, false),
+        ] {
+            if always || !code.starts_with('?') {
+                text.push_str(&format!("-{code}"));
+            }
+        }
+        text.push(' ');
+        let astral = topology.named_levels.get("astral");
+        let in_endgame = astral.is_some_and(|l| i32::from(l.dungeon) == score.death_dungeon);
+        let female = score.gender.starts_with('F');
+        let death = score.death.as_str();
+        let mut tells_more = true;
+        if let Some(rest) = death.strip_prefix("escaped") {
+            let with = rest.strip_prefix(" (").unwrap_or_default();
+            text.push_str(&format!(
+                "escaped the dungeon {with}[max level {}]",
+                score.deepest
+            ));
+            // Fix up the closing parenthesis.
+            if let Some(at) = text.find(')') {
+                if in_endgame {
+                    text.truncate(at);
+                } else {
+                    text.replace_range(at..=at, " ");
+                }
+            }
+            tells_more = false;
+        } else if death.starts_with("ascended") {
+            let dess = if female { "dess" } else { "" };
+            text.push_str(&format!("ascended to demigod{dess}-hood"));
+            tells_more = false;
+        } else {
+            if death.starts_with("quit") {
+                text.push_str("quit");
+                tells_more = false;
+            } else if death.starts_with("died of st") {
+                text.push_str("starved to death");
+                tells_more = false;
+            } else if death.starts_with("choked") {
+                let whose = if female { "her" } else { "his" };
+                text.push_str(&format!("choked on {whose} food"));
+            } else if death.starts_with("poisoned") {
+                text.push_str("was poisoned");
+            } else if death.starts_with("crushed") {
+                text.push_str("was crushed to death");
+            } else if death.starts_with("petrified by ") {
+                text.push_str("turned to stone");
+            } else {
+                text.push_str("died");
+            }
+            if in_endgame {
+                text.push_str(match score.death_depth {
+                    -5 => " on the Astral Plane",
+                    -4 => " on the Plane of Water",
+                    -3 => " on the Plane of Fire",
+                    -2 => " on the Plane of Air",
+                    -1 => " on the Plane of Earth",
+                    _ => " on the Plane of Void",
+                });
+            } else {
+                let dungeon = usize::try_from(score.death_dungeon).ok();
+                let dungeon = dungeon.and_then(|d| topology.dungeons.get(d));
+                let name = dungeon.map_or("", |d| d.definition.name.as_str());
+                text.push_str(&format!(" in {name}"));
+                let fort = topology.named_levels.get("knox");
+                if fort.is_none_or(|l| i32::from(l.dungeon) != score.death_dungeon) {
+                    text.push_str(&format!(" on level {}", score.death_depth));
+                }
+                if score.death_depth != score.deepest {
+                    text.push_str(&format!(" [max {}]", score.deepest));
+                }
+            }
+            // "quit while already on Charon's boat"
+            if death.starts_with("quit ") {
+                text.push_str(&death[4..]);
+            }
+        }
+        text.push('.');
+        if tells_more {
+            let mut letters = death.chars();
+            let first = letters.next().map(|c| c.to_ascii_uppercase());
+            let first = first.map(String::from).unwrap_or_default();
+            let more = format!("  {first}{}.", letters.as_str());
+            // "Killed by Mr. Asidonhopo; the shopkeeper" had a comma, which
+            // `record` can't have.
+            text.push_str(&more.replacen("; the ", ", the ", 1));
+        }
+
+        let hit_points = if score.hit_points <= 0 {
+            "-".to_owned()
+        } else {
+            score.hit_points.to_string()
+        };
+        // Where the column of hit points begins.
+        let column = COLNO - "  Hp [max]".len();
+        let mut lines = Vec::new();
+        let mut line: Vec<char> = text.chars().collect();
+        while line.len() >= column {
+            let mut end = (0..column)
+                .rev()
+                .find(|&i| line[i] == ' ')
+                .filter(|&i| i > 15)
+                .unwrap_or(column - 1);
+            // Rather than in the middle of " [max 5]", break before it.
+            if end > 5 && line[end - 5..].starts_with(&[' ', '[', 'm', 'a', 'x']) {
+                end -= 5;
+            }
+            let skip = usize::from(line[end] == ' ');
+            let rest: String = line[end + skip..].iter().collect();
+            lines.push(line[..end].iter().collect());
+            line = format!("{:15} {rest}", "").chars().collect();
+        }
+        let mut last: String = line.iter().collect();
+        let column = COLNO - 7 - hit_points.len();
+        if line.len() <= column {
+            let space = match score.max_hit_points {
+                ..10 => "  ",
+                10..100 => " ",
+                _ => "",
+            };
+            last = pad(&last, column) + &format!("{hit_points} {space}[{}]", score.max_hit_points);
+        }
+        lines.push(last);
+        lines
     }
 }
 

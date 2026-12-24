@@ -165,7 +165,7 @@ impl Game {
         if !self.hero.eyes_blinded() {
             self.make_blinded(0, false);
         }
-        if (self.hero.special_items.amulet || self.is_wizards_tower_level())
+        if (self.hero.special_items.amulet || self.hero.is_wizards_tower_level(&self.topology))
             && self.rng.below(3) == 0
         {
             self.you_feel("disoriented for a moment.");
@@ -676,7 +676,9 @@ impl Game {
             Some(depth) => depth,
             None => {
                 // Involuntary level tele.
-                let depth = self.random_teleport_level();
+                let depth = self
+                    .hero
+                    .random_teleport_level(&self.topology, &mut self.rng);
                 if depth == self.topology.depth(here) {
                     self.you(SHUDDER);
                     return;

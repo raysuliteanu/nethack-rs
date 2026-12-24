@@ -745,7 +745,7 @@ impl Game {
     /// The god of `alignment` punishes the hero.
     /// C: pray.c:angrygods()
     fn god_punishes(&mut self, alignment: i8) {
-        let god = if self.hero_in_gehennom() {
+        let god = if self.hero.hero_in_gehennom(&self.topology) {
             A_NONE
         } else {
             alignment
@@ -1666,7 +1666,7 @@ impl Game {
             Some(_) => 100,                             // Minor difficulties.
             None => 0,                                  // Not in trouble.
         };
-        let hell = self.hero_in_gehennom();
+        let hell = self.hero.hero_in_gehennom(&self.topology);
         let mut kind = if god == A_NONE {
             PrayerKind::ToMoloch
         } else if self.hero.prayer_timeout > patience {
@@ -1725,7 +1725,9 @@ impl Game {
         self.context.loop_state.multi_reason = Some("praying".to_owned());
         self.context.loop_state.can_move_message = Some("You finish your prayer.".to_owned());
         self.context.loop_state.after_move = Some(crate::game_loop::AfterMove::FinishPrayer);
-        if self.context.loop_state.prayer.kind == PrayerKind::Good && !self.hero_in_gehennom() {
+        if self.context.loop_state.prayer.kind == PrayerKind::Good
+            && !self.hero.hero_in_gehennom(&self.topology)
+        {
             // If you've been true to your god you can't die while you pray.
             if !self.hero.blind() {
                 self.you("are surrounded by a shimmering light.");
@@ -1741,7 +1743,7 @@ impl Game {
         let Prayer {
             alignment, kind, ..
         } = self.context.loop_state.prayer;
-        let hell = self.hero_in_gehennom();
+        let hell = self.hero.hero_in_gehennom(&self.topology);
         self.hero.invulnerable = false;
         if kind == PrayerKind::ToMoloch {
             // Praying at an unaligned altar, not necessarily in Gehennom.
@@ -2051,7 +2053,7 @@ impl Game {
     /// altar of `alignment`.
     /// C: pray.c:offer_too_soon()
     fn offer_too_soon(&mut self, alignment: i8) {
-        if alignment == A_NONE && self.hero_in_gehennom() {
+        if alignment == A_NONE && self.hero.hero_in_gehennom(&self.topology) {
             // Hero has left Moloch's Sanctum so is in the process of getting
             // away with the Amulet (outside of Gehennom, fall through to the
             // "ashamed" feedback).
@@ -2499,7 +2501,7 @@ impl Game {
     fn offer_at_foreign_altar(&mut self, offering: ObjectId, altar: i8) {
         const ALIGNLIM_BASE: i64 = 10;
         let own = self.hero.alignment.kind;
-        let hell = self.hero_in_gehennom();
+        let hell = self.hero.hero_in_gehennom(&self.topology);
         let god = self.hero_god_name();
         let altar_god = self.altar_god_name();
         // Is this a conversion? An unaligned altar in Gehennom will always
@@ -2653,7 +2655,7 @@ impl Game {
             self.adjust_alignment(-5);
             self.hero.god_anger += 3;
             self.adjust_attribute(A_WIS, -1, 1);
-            if !self.hero_in_gehennom() {
+            if !self.hero.hero_in_gehennom(&self.topology) {
                 self.god_punishes(own);
             }
             self.hero.change_luck(-5);
@@ -2709,7 +2711,7 @@ impl Game {
             self.exercise(A_WIS, false);
             return ECMD_TIME;
         }
-        if self.hero_in_gehennom() {
+        if self.hero.hero_in_gehennom(&self.topology) {
             let how = if god == "Moloch" { "won't" } else { "can't" };
             self.print_message(&format!("Since you are in Gehennom, {god} {how} help you."));
             self.aggravate();

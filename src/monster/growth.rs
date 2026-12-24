@@ -105,7 +105,7 @@ impl Game {
                 4
             } else if t.is_golem() {
                 (m.max_hit_points / 10 + 1) * 10 - 1
-            } else if self.is_home_elemental(&t) {
+            } else if self.hero.is_home_elemental(&self.topology, &t) {
                 i32::from(m.level) * 8 * 3
             } else {
                 i32::from(m.level) * 8 // Normal limit.

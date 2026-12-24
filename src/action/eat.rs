@@ -1259,7 +1259,7 @@ impl Game {
         // If we can't touch floor objects then use invent food only; same when
         // over water or lava, since what is there is out of sight.
         let over_liquid = self.is_pool_or_lava(x, y)
-            && (self.water_walking()
+            && (self.hero.water_walking(&self.topology)
                 || t.is_clinger()
                 || (self.flying() && !self.hero_breathless()));
         if !self.options.instance_flags.menu_requested

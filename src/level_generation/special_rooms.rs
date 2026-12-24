@@ -317,7 +317,7 @@ impl Game {
         // In temples, shrines are blessed altars in the center of the room.
         let spot = self.level.shrine_position(&mut self.rng, index);
         self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
-        let altar_mask = self.induced_align(80);
+        let altar_mask = self.hero.induced_align(&self.topology, &mut self.rng, 80);
         self.level.cell_mut(spot).expect("in the room").door_flags = altar_mask as u8;
         self.init_priest(index, spot, false);
         self.level.cell_mut(spot).expect("in the room").door_flags |= AM_SHRINE;
@@ -415,7 +415,10 @@ impl Game {
     /// The monster for a throne room square.
     /// C: mkroom.c:courtmon()
     pub(crate) fn court_monster(&mut self) -> Option<Species> {
-        let i = self.rng.below(60) + self.rng.below(3 * self.level_difficulty());
+        let i = self.rng.below(60)
+            + self
+                .rng
+                .below(3 * self.hero.level_difficulty(&self.topology));
         if i > 100 {
             self.random_species_of_class(S_DRAGON, GenerationFlags::empty())
         } else if i > 95 {
@@ -446,7 +449,9 @@ impl Game {
             (PM_LIEUTENANT, 4),
             (PM_CAPTAIN, 1),
         ];
-        let selected_probability = self.rng.roll(80 + self.level_difficulty());
+        let selected_probability = self
+            .rng
+            .roll(80 + self.hero.level_difficulty(&self.topology));
         let mut cumulative_probability = 0;
         let mut species = None;
         for (kind_species, prob) in SQUADPROB {
@@ -467,7 +472,7 @@ impl Game {
     /// C: mkroom.c:morguemon()
     pub(crate) fn morgue_monster(&mut self) -> Option<Species> {
         let i = self.rng.below(100);
-        let rank_roll = self.rng.below(self.level_difficulty());
+        let rank_roll = self.rng.below(self.hero.level_difficulty(&self.topology));
         if rank_roll > 10 && i < 10 {
             let hero_level = self.hero.level;
             if self.topology.in_hell(hero_level) || self.topology.in_endgame(hero_level) {
@@ -495,7 +500,7 @@ impl Game {
     /// C: mkroom.c:antholemon()
     pub(super) fn anthole_monster(&self) -> Option<Species> {
         let mut index = (self.clock.birthday % 3) as i32;
-        index += self.level_difficulty();
+        index += self.hero.level_difficulty(&self.topology);
         let gone = |kind_species: Species| {
             self.catalog.monster_vitals[kind_species.index()]
                 .flags
@@ -520,7 +525,7 @@ impl Game {
     /// The ruler of a throne room, asleep and hostile, with a mace.
     /// C: mkroom.c:mk_zoo_thronemon()
     fn make_throne_monster(&mut self, x: i16, y: i16) {
-        let i = self.rng.roll(self.level_difficulty());
+        let i = self.rng.roll(self.hero.level_difficulty(&self.topology));
         let species = if i > 9 {
             PM_OGRE_TYRANT
         } else if i > 5 {
@@ -626,7 +631,7 @@ impl Game {
                     }
                 }
             }
-            K::Zoo | K::Leprehall => gold_limit = 500 * self.level_difficulty(),
+            K::Zoo | K::Leprehall => gold_limit = 500 * self.hero.level_difficulty(&self.topology),
             _ => {}
         }
 
@@ -710,7 +715,7 @@ impl Game {
                             gold_limit
                         };
                         if i >= gold_limit {
-                            i = 5 * self.level_difficulty();
+                            i = 5 * self.hero.level_difficulty(&self.topology);
                         }
                         gold_limit -= i;
                         let amount = self.rng.range(i, 10);
@@ -782,7 +787,9 @@ impl Game {
                     .terrain = Terrain::Throne;
                 let (_, spot) = self.level.random_room_free_spot(reference, &mut self.rng);
                 let gold = self.make_object(GOLD_PIECE, true, false);
-                let quantity = self.rng.range(50 * self.level_difficulty(), 10);
+                let quantity = self
+                    .rng
+                    .range(50 * self.hero.level_difficulty(&self.topology), 10);
                 self.objects.get_mut(gold).quantity = i64::from(quantity);
                 self.objects.get_mut(gold).weight = self.objects.weight(&self.catalog, gold) as u32;
                 // The royal coffers.

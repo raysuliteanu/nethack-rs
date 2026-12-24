@@ -12,8 +12,10 @@
 //! C: trap.c
 
 use super::BoulderInTrap;
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{RoomKind, Terrain};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId};
 use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
@@ -80,13 +82,13 @@ impl Game {
                 if self.catalog.monster_types[self.hero.current_species.index()].throws_rocks() {
                     let how = self.hero_locomotion("step");
                     self.you(&format!("{how} over a boulder here."));
-                    self.sokoban_guilt();
+                    self.hero.sokoban_guilt(&self.topology);
                     return 0;
                 }
                 if self.could_move_onto_boulder(boulder_x, boulder_y) {
                     let how = if self.flying() { "over" } else { "against" };
                     self.you(&format!("squeeze yourself {how} the boulder."));
-                    self.sokoban_guilt();
+                    self.hero.sokoban_guilt(&self.topology);
                     return 0;
                 }
                 self.print_message("There is a boulder in your way.");
@@ -341,7 +343,9 @@ impl Game {
                 let mut depth = None;
                 if kind == LEVEL_TELEP {
                     // If the trap doesn't work, skip the "disappears" message.
-                    let to = self.random_teleport_level();
+                    let to = self
+                        .hero
+                        .random_teleport_level(&self.topology, &mut self.rng);
                     if to == self.topology.depth(here) {
                         self.push_command(from.0, from.1, x, y, boulder, costly);
                         return BoulderInTrap::Pushed;
@@ -566,24 +570,15 @@ impl Game {
                 ""
             };
             self.print_message(&format!("However, you {how}{could}."));
-            self.sokoban_guilt();
+            self.hero.sokoban_guilt(&self.topology);
             return 0;
         }
         if self.could_move_onto_boulder(boulder_x, boulder_y) {
             self.print_message("However, you can squeeze yourself into a small opening.");
-            self.sokoban_guilt();
+            self.hero.sokoban_guilt(&self.topology);
             0
         } else {
             -1
-        }
-    }
-
-    /// Breaking Sokoban's rules costs luck.
-    /// C: trap.c:sokoban_guilt()
-    pub(crate) fn sokoban_guilt(&mut self) {
-        if self.topology.in_sokoban(self.hero.level) {
-            self.hero.conduct.sokoban_cheats += 1;
-            self.hero.change_luck(-1);
         }
     }
 
@@ -646,6 +641,17 @@ impl Game {
         self.update_location(x, y);
         self.place_object(object, old_x, old_y);
         self.update_location(old_x, old_y);
+    }
+}
+
+impl Hero {
+    /// Breaking Sokoban's rules costs luck.
+    /// C: trap.c:sokoban_guilt()
+    pub(crate) fn sokoban_guilt(&mut self, topology: &DungeonTopology) {
+        if topology.in_sokoban(self.level) {
+            self.conduct.sokoban_cheats += 1;
+            self.change_luck(-1);
+        }
     }
 }
 

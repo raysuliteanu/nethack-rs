@@ -32,7 +32,7 @@ impl Game {
         if self.display.vision.can_see_location(x, y) {
             // C's array holds the sequence three times.
             for &s in SHIELD_STATIC.repeat(3).iter() {
-                let g = self.map_symbol_glyph(s);
+                let g = self.topology.map_symbol_glyph(&self.hero, s);
                 self.show_glyph(x, y, g);
                 self.flush_screen(true);
                 self.window.delay_output();

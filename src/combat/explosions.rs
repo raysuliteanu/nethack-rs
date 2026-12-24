@@ -479,7 +479,7 @@ impl Game {
                 .collect();
             // C's array holds the sequence three times.
             for &symbol in SHIELD_STATIC.repeat(3).iter() {
-                let glyph = self.map_symbol_glyph(symbol);
+                let glyph = self.topology.map_symbol_glyph(&self.hero, symbol);
                 for square in &shielded {
                     // Bypass tmp_at() and send shield glyphs directly to the
                     // buffered screen.

@@ -367,7 +367,7 @@ impl Game {
             (low_x..=high_x).contains(&x) && (low_y..=high_y).contains(&y)
         };
         let down = &self.level_extras.down_destination;
-        if down.excluded_low_x != 0 && self.is_wizards_tower_level() {
+        if down.excluded_low_x != 0 && self.hero.is_wizards_tower_level(&self.topology) {
             // Inside xor not within.
             return in_tower
                 == within(
@@ -774,7 +774,7 @@ impl Game {
     /// C: teleport.c:noteleport_level()
     pub(crate) fn no_teleport_level_for(&self, monster_type: &MonsterType) -> bool {
         // The demon court in Gehennom keeps others from teleporting.
-        if self.hero_in_gehennom()
+        if self.hero.hero_in_gehennom(&self.topology)
             && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())
         {
             let blocked = self

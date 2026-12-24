@@ -701,7 +701,7 @@ impl Game {
         };
         let mut mask = G_NOGEN | G_UNIQ;
         if self.rng.below(9) != 0 || class == S_LICH {
-            mask |= if self.hero_in_gehennom() {
+            mask |= if self.hero.hero_in_gehennom(&self.topology) {
                 G_NOHELL
             } else {
                 G_HELL
@@ -969,7 +969,7 @@ impl Game {
             } else {
                 self.rng.dice(level, 8)
             };
-            if self.is_home_elemental(&t) {
+            if self.hero.is_home_elemental(&self.topology, &t) {
                 most * 3
             } else {
                 most

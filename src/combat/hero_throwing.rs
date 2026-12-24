@@ -1690,11 +1690,11 @@ impl Game {
             crate::command::direction_from_delta(dx, dy).expect("thrown in some direction");
         let mut at = self.hero.position;
         self.context.projectile_position = at;
-        let glyph = self.map_symbol_glyph(symbols[shown]);
+        let glyph = self.topology.map_symbol_glyph(&self.hero, symbols[shown]);
         self.temporary_glyph_at(DISP_FLASH, glyph as i16);
         for count in 0..10 {
             shown = 1 - shown;
-            let glyph = self.map_symbol_glyph(symbols[shown]);
+            let glyph = self.topology.map_symbol_glyph(&self.hero, symbols[shown]);
             self.temporary_glyph_at(DISP_CHANGE, glyph as i16);
             let previous = at;
             at = Coord {

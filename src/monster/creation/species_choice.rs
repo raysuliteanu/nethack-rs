@@ -13,7 +13,9 @@
 //! C: questpgr.c
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Level;
+use crate::game::Hero;
 use crate::game::{A_NEUTRAL, A_NONE, Catalog, Game};
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::GenerationFlags;
@@ -127,55 +129,6 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
 }
 
 impl Game {
-    /// Whether the hero is in Gehennom.
-    /// C macro: dungeon.h:Inhell
-    pub(crate) fn hero_in_gehennom(&self) -> bool {
-        self.topology.in_hell(self.hero.level)
-    }
-
-    /// Whether monster type `monster_type` is the elemental native to the hero's
-    /// elemental plane.
-    /// C: makemon.c:is_home_elemental()
-    pub(crate) fn is_home_elemental(&self, monster_type: &MonsterType) -> bool {
-        if monster_type.symbol != S_ELEMENTAL {
-            return false;
-        }
-        let hero_level = self.hero.level;
-        let plane = match monster_type.species_index_of() {
-            PM_AIR_ELEMENTAL => "air",
-            PM_FIRE_ELEMENTAL => "fire",
-            PM_EARTH_ELEMENTAL => "earth",
-            PM_WATER_ELEMENTAL => "water",
-            _ => return false,
-        };
-        self.topology.is_named(hero_level, plane)
-    }
-
-    /// Whether monster type `monster_type` cannot live on the hero's elemental
-    /// plane.
-    /// C: makemon.c:wrong_elem_type()
-    fn wrong_element_type(&self, monster_type: &MonsterType) -> bool {
-        let hero_level = self.hero.level;
-        let topology = &self.topology;
-        if monster_type.symbol == S_ELEMENTAL {
-            !self.is_home_elemental(monster_type)
-        } else if topology.is_named(hero_level, "earth") {
-            false
-        } else if topology.is_named(hero_level, "water") {
-            !monster_type.is_swimmer()
-        } else if topology.is_named(hero_level, "fire") {
-            !monster_type.species_resistance(MR_FIRE)
-        } else if topology.is_named(hero_level, "air") {
-            !(monster_type.is_flyer() && monster_type.symbol != S_TRAPPER)
-                && !monster_type.is_floater()
-                && !monster_type.amorphous()
-                && !monster_type.noncorporeal()
-                && !monster_type.is_whirly()
-        } else {
-            false
-        }
-    }
-
     /// Whether monster type `species` is too rare for random generation here.
     /// C: makemon.c:uncommon()
     fn uncommon(&self, species: usize) -> bool {
@@ -189,7 +142,7 @@ impl Game {
         {
             return true;
         }
-        if self.hero_in_gehennom() {
+        if self.hero.hero_in_gehennom(&self.topology) {
             m.alignment > A_NEUTRAL
         } else {
             m.generation_flags.intersects(G_HELL)
@@ -252,14 +205,14 @@ impl Game {
         {
             return Some(monster_type);
         }
-        let level_difficulty = self.level_difficulty();
+        let level_difficulty = self.hero.level_difficulty(&self.topology);
         let min_level = min_monster_difficulty(level_difficulty) + min_adjustment;
         let max_level =
             max_monster_difficulty(level_difficulty, self.hero.experience_level) + max_adjustment;
         let upper = self.topology.is_named(hero_level, "rogue");
         let elemental_level =
             self.topology.in_endgame(hero_level) && !self.topology.is_named(hero_level, "astral");
-        let in_hell = self.hero_in_gehennom();
+        let in_hell = self.hero.hero_in_gehennom(&self.topology);
 
         let mut total_weight = 0;
         let mut selected = None;
@@ -273,7 +226,7 @@ impl Game {
             if upper && !monster_symbol.is_ascii_uppercase() {
                 continue;
             }
-            if elemental_level && self.wrong_element_type(&monster_type) {
+            if elemental_level && self.hero.wrong_element_type(&self.topology, &monster_type) {
                 continue;
             }
             if self.uncommon(species) {
@@ -325,8 +278,8 @@ impl Game {
         class_flags: GenerationFlags,
         attack_type: i8,
     ) -> Option<Species> {
-        let max_level = self.level_difficulty() >> 1;
-        let gehennom = self.hero_in_gehennom();
+        let max_level = self.hero.level_difficulty(&self.topology) >> 1;
+        let gehennom = self.hero.hero_in_gehennom(&self.topology);
         if class < 1 || class as usize >= MAXMCLASSES {
             return None;
         }
@@ -426,7 +379,7 @@ impl Game {
             return 50;
         }
         let mut tmp = monster_level;
-        let second_adjustment = self.level_difficulty() - monster_level;
+        let second_adjustment = self.hero.level_difficulty(&self.topology) - monster_level;
         if second_adjustment < 0 {
             tmp -= 1;
         } else {
@@ -463,6 +416,60 @@ impl Game {
             return Some(count);
         }
         self.random_species_of_class(symbol, GenerationFlags::empty())
+    }
+}
+
+impl Hero {
+    /// Whether the hero is in Gehennom.
+    /// C macro: dungeon.h:Inhell
+    pub(crate) fn hero_in_gehennom(&self, topology: &DungeonTopology) -> bool {
+        topology.in_hell(self.level)
+    }
+
+    /// Whether monster type `monster_type` is the elemental native to the hero's
+    /// elemental plane.
+    /// C: makemon.c:is_home_elemental()
+    pub(crate) fn is_home_elemental(
+        &self,
+        topology: &DungeonTopology,
+        monster_type: &MonsterType,
+    ) -> bool {
+        if monster_type.symbol != S_ELEMENTAL {
+            return false;
+        }
+        let hero_level = self.level;
+        let plane = match monster_type.species_index_of() {
+            PM_AIR_ELEMENTAL => "air",
+            PM_FIRE_ELEMENTAL => "fire",
+            PM_EARTH_ELEMENTAL => "earth",
+            PM_WATER_ELEMENTAL => "water",
+            _ => return false,
+        };
+        topology.is_named(hero_level, plane)
+    }
+
+    /// Whether monster type `monster_type` cannot live on the hero's elemental
+    /// plane.
+    /// C: makemon.c:wrong_elem_type()
+    fn wrong_element_type(&self, topology: &DungeonTopology, monster_type: &MonsterType) -> bool {
+        let hero_level = self.level;
+        if monster_type.symbol == S_ELEMENTAL {
+            !self.is_home_elemental(topology, monster_type)
+        } else if topology.is_named(hero_level, "earth") {
+            false
+        } else if topology.is_named(hero_level, "water") {
+            !monster_type.is_swimmer()
+        } else if topology.is_named(hero_level, "fire") {
+            !monster_type.species_resistance(MR_FIRE)
+        } else if topology.is_named(hero_level, "air") {
+            !(monster_type.is_flyer() && monster_type.symbol != S_TRAPPER)
+                && !monster_type.is_floater()
+                && !monster_type.amorphous()
+                && !monster_type.noncorporeal()
+                && !monster_type.is_whirly()
+        } else {
+            false
+        }
     }
 }
 

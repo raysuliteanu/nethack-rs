@@ -90,7 +90,7 @@ impl Game {
         if self.level.is_lava(hero.x, hero.y) {
             self.lava_burns_hero()
         } else {
-            (!self.water_walking() || self.level.is_water_wall(hero.x, hero.y))
+            (!self.hero.water_walking(&self.topology) || self.level.is_water_wall(hero.x, hero.y))
                 && (new_spot || !self.hero.underwater || !self.survives_in_water())
                 && self.hero_enters_water()
         }
@@ -118,7 +118,7 @@ impl Game {
         } else if self.flying() {
             let water = self.hallucination_liquid("water");
             self.you(&format!("fly out of the {water}."));
-        } else if self.water_walking() {
+        } else if self.hero.water_walking(&self.topology) {
             self.you("slowly rise above the surface.");
         } else {
             return;
@@ -506,7 +506,8 @@ impl Game {
             return false;
         }
         let resists = |g: &Self| g.hero.has_property(FIRE_RES);
-        let survives = resists(self) || (self.water_walking() && damage < self.hero.hit_points);
+        let survives = resists(self)
+            || (self.hero.water_walking(&self.topology) && damage < self.hero.hit_points);
         // A check for items which will be destroyed, set before taking any
         // off: that may drop the hero into lava again.
         let protected = if survives {
@@ -531,7 +532,7 @@ impl Game {
             burnt += 1;
         }
         if !resists(self) {
-            if self.water_walking() {
+            if self.hero.water_walking(&self.topology) {
                 let lava = self.hallucination_liquid("lava");
                 self.print_message_the(&format!("{lava} here burns you!"));
                 if survives {
@@ -545,7 +546,9 @@ impl Game {
             }
             return self.hero_burns_up(damage, &protected, burnt, told);
         }
-        if !self.water_walking() && (self.hero.trap_turns == 0 || self.hero.trap_type != TT_LAVA) {
+        if !self.hero.water_walking(&self.topology)
+            && (self.hero.trap_turns == 0 || self.hero.trap_type != TT_LAVA)
+        {
             // The hero is fire resistant here, unless taking off the boots
             // changed that, so C's other message is never seen.
             let turns = self.rng.range(4, 4);
@@ -707,7 +710,7 @@ impl Game {
             if !self.hero.has_property(FIRE_RES) {
                 self.hero.set_intrinsic_timeout(FIRE_RES, 5);
             }
-            if !self.water_walking() {
+            if !self.hero.water_walking(&self.topology) {
                 self.hero.set_intrinsic_timeout(WWALKING, 5);
             }
             self.lava_burns_things(damage);

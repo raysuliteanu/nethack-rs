@@ -1299,7 +1299,7 @@ impl Game {
         !self.hero.underwater
             && !self.hero.levitation()
             && !self.flying()
-            && self.water_walking()
+            && self.hero.water_walking(&self.topology)
             && (self.is_pool(hero.x, hero.y) || self.level.is_lava(hero.x, hero.y))
     }
 
@@ -1937,7 +1937,7 @@ impl Game {
                 self.you_could(report, "cling to the ceiling");
             }
         }
-        if self.water_walking() && !self.walks_on_water() {
+        if self.hero.water_walking(&self.topology) && !self.walks_on_water() {
             self.you_could_by(report, "walk on water", WWALKING);
         }
         // Actively swimming (in water but not under it) handled earlier.

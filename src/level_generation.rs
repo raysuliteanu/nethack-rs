@@ -25,7 +25,9 @@ pub(crate) mod special_rooms;
 
 use std::path::Path;
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{Level, LevelError};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::lua::LuaEngine;
 use nethack_data::rng::GameRng;
@@ -744,27 +746,10 @@ impl Game {
         {
             return;
         }
-        let index = self.source_branch_here(index, source_is_end2);
+        let index = self
+            .topology
+            .source_branch_here(&self.hero, index, source_is_end2);
         self.place_branch(Some(index), x, y);
-    }
-
-    /// Makes the hero's level the source of branch `index`, which may move it:
-    /// its new index.
-    /// C: mklev.c:mk_knox_portal()
-    fn source_branch_here(&mut self, index: usize, source_is_end2: bool) -> usize {
-        let mut br = self.topology.connections.remove(index);
-        if source_is_end2 {
-            br.end2 = self.hero.level;
-        } else {
-            br.end1 = self.hero.level;
-        }
-        let id = br.id;
-        self.topology.insert_connection(br);
-        self.topology
-            .connections
-            .iter()
-            .position(|branch| branch.id == id)
-            .expect("just inserted")
     }
 
     /// Joins `fort_ludios` to the hero's level, as a vault's portal would, with
@@ -781,7 +766,8 @@ impl Game {
         if (source.dungeon as usize) < self.topology.dungeons.len() {
             return;
         }
-        self.source_branch_here(index, source_is_end2);
+        self.topology
+            .source_branch_here(&self.hero, index, source_is_end2);
         self.make_portal(portal, fort_ludios);
     }
 
@@ -854,6 +840,26 @@ impl Game {
     }
 }
 
+impl DungeonTopology {
+    /// Makes the hero's level the source of branch `index`, which may move it:
+    /// its new index.
+    /// C: mklev.c:mk_knox_portal()
+    fn source_branch_here(&mut self, hero: &Hero, index: usize, source_is_end2: bool) -> usize {
+        let mut br = self.connections.remove(index);
+        if source_is_end2 {
+            br.end2 = hero.level;
+        } else {
+            br.end1 = hero.level;
+        }
+        let id = br.id;
+        self.insert_connection(br);
+        self.connections
+            .iter()
+            .position(|branch| branch.id == id)
+            .expect("just inserted")
+    }
+}
+
 impl Game {
     /// C: mklev.c:mkfount()
     fn make_fountain(&mut self, room: crate::dungeon::level::RoomHandle) {
@@ -919,7 +925,8 @@ impl Game {
         if self.rng.below(3) == 0 {
             // A loose stack, easily buried, not mkgold()'s amount.
             let gold = self.make_object(GOLD_PIECE, true, false);
-            let quantity = self.rng.roll(20) + self.level_difficulty() * self.rng.roll(5);
+            let quantity =
+                self.rng.roll(20) + self.hero.level_difficulty(&self.topology) * self.rng.roll(5);
             self.objects.get_mut(gold).quantity = i64::from(quantity);
             let weight = self.objects.weight(&self.catalog, gold) as u32;
             let o = self.objects.get_mut(gold);
@@ -980,7 +987,7 @@ impl Game {
             }
         }
         // Traps and mimics.
-        let x = (8 - self.level_difficulty() / 6).max(2);
+        let x = (8 - self.hero.level_difficulty(&self.topology) / 6).max(2);
         let mut tries = 0;
         while self.rng.below(x) == 0 {
             tries += 1;
@@ -1581,7 +1588,7 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
         };
         crate::level_generation::corridor::DoorContext {
             depth: self.topology.depth(self.hero.level),
-            difficulty: self.level_difficulty(),
+            difficulty: self.hero.level_difficulty(&self.topology),
             rogue_level: self.topology.is_named(self.hero.level, "rogue"),
             mimics_gone: gone(PM_SMALL_MIMIC) && gone(PM_LARGE_MIMIC) && gone(PM_GIANT_MIMIC),
         }

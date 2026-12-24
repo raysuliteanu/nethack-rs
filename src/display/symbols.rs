@@ -683,7 +683,7 @@ impl Game {
             }
             self.display.switch_symbols(true);
         }
-        if self.hero_on_rogue_level() == is_rogue {
+        if self.hero.hero_on_rogue_level(&self.topology) == is_rogue {
             self.assign_graphics(set);
         }
         self.apply_customizations(set, true, true);

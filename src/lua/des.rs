@@ -16,10 +16,12 @@ use std::ffi::{CStr, c_int};
 
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Terrain;
-use crate::game::Game;
+use crate::game::{Game, Hero};
 use crate::level_generation::LevelGeneration;
 use crate::monster::creation::non_coaligned;
+use nethack_data::rng::GameRng;
 
 const LUA_TBOOLEAN: c_int = 1;
 const LUA_TNUMBER: c_int = 3;
@@ -521,15 +523,22 @@ pub fn alignment_to_mask(x: i8) -> i32 {
     }
 }
 
-/// C: sp_lev.c:sp_amask_to_amask()
-fn script_alignment_mask(game: &mut Game, script_mask: i32) -> Result<i32, &'static str> {
-    // C draws the non-co-alignment whatever the mask asks for.
-    let non_coaligned = non_coaligned(&mut game.rng, game.hero.base_alignments[1]);
-    match script_mask {
-        AM_SPLEV_CO => Ok(alignment_to_mask(game.hero.base_alignments[1])),
-        AM_SPLEV_NONCO => Ok(alignment_to_mask(non_coaligned)),
-        AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
-        _ => Ok(script_mask & i32::from(crate::display::AM_MASK)),
+impl Hero {
+    /// C: sp_lev.c:sp_amask_to_amask()
+    fn script_alignment_mask(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+        script_mask: i32,
+    ) -> Result<i32, &'static str> {
+        // C draws the non-co-alignment whatever the mask asks for.
+        let non_coaligned = non_coaligned(rng, self.base_alignments[1]);
+        match script_mask {
+            AM_SPLEV_CO => Ok(alignment_to_mask(self.base_alignments[1])),
+            AM_SPLEV_NONCO => Ok(alignment_to_mask(non_coaligned)),
+            AM_SPLEV_RANDOM => Ok(self.induced_align(topology, rng, 80)),
+            _ => Ok(script_mask & i32::from(crate::display::AM_MASK)),
+        }
     }
 }
 

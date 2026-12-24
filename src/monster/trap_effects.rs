@@ -14,10 +14,12 @@
 //! C: trap.c
 //! C: teleport.c
 
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Level;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, FOOT, HEAD};
@@ -25,6 +27,7 @@ use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -894,13 +897,16 @@ impl Game {
                     }
                     return TrapResult::Finished;
                 } else {
-                    self.limit_fall_destination(self.level.traps[trap].destination)
+                    self.topology
+                        .limit_fall_destination(&self.hero, self.level.traps[trap].destination)
                 }
             }
             MAGIC_PORTAL => {
                 if self.topology.in_endgame(here)
                     && (self.monsters.monster_has_amulet(&self.objects, monster)
-                        || self.is_home_elemental(&self.monster_type_of(monster))
+                        || self
+                            .hero
+                            .is_home_elemental(&self.topology, &self.monster_type_of(monster))
                         || self.rng.below(7) != 0)
                 {
                     if in_sight && self.monster_type_of(monster).symbol != S_ELEMENTAL {
@@ -934,7 +940,9 @@ impl Game {
                     }
                     return TrapResult::Finished;
                 }
-                let depth = self.random_teleport_level();
+                let depth = self
+                    .hero
+                    .random_teleport_level(&self.topology, &mut self.rng);
                 if depth == self.topology.depth(here) {
                     if in_sight {
                         let name = self.monster_name_upper(monster);
@@ -965,49 +973,6 @@ impl Game {
         }
         self.migrate_to_level(monster, destination, arrival as _);
         TrapResult::Moved // No longer on this level.
-    }
-
-    /// The depth that a level teleporter leads to.
-    /// C: teleport.c:random_teleport_level()
-    pub(crate) fn random_teleport_level(&mut self) -> i32 {
-        let here = self.hero.level;
-        let current = self.topology.depth(here);
-        if self.rng.below(5) == 0
-            || self.topology.is_named(here, "knox")
-            || self.topology.in_endgame(here)
-        {
-            return current;
-        }
-        // What I really want to do is as follows: in the quest, stay in it, and
-        // above its locate level until that has been reached; elsewhere, can't
-        // reach the Sanctum if the invocation hasn't been performed.
-        let start = self
-            .topology
-            .dungeon(here)
-            .depth_start
-            .expect("the hero's dungeon has a depth");
-        let in_quest = self.topology.in_quest(here);
-        let minimum = if in_quest { start } else { 1 };
-        let maximum = i32::from(self.fall_limit(here)) + (start - 1);
-        // Range is 1 to current+3, current not counting.
-        let mut depth = self.rng.below(current + 3 - minimum) + minimum;
-        if depth >= current {
-            depth += 1;
-        }
-        if depth > maximum {
-            depth = maximum;
-            // Teleport up if already on bottom.
-            if self.topology.is_bottom_level(here) {
-                depth -= self.rng.roll(3);
-            }
-        }
-        if depth < minimum {
-            depth = minimum;
-            if depth == current {
-                depth = (depth + self.rng.roll(3)).min(maximum);
-            }
-        }
-        depth
     }
 
     /// C: trap.c:trapeffect_web()
@@ -1413,6 +1378,51 @@ impl Game {
             self.see_trap(trap);
         }
         self.monsters.trap_result(monster, killed)
+    }
+}
+
+impl Hero {
+    /// The depth that a level teleporter leads to.
+    /// C: teleport.c:random_teleport_level()
+    pub(crate) fn random_teleport_level(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+    ) -> i32 {
+        let here = self.level;
+        let current = topology.depth(here);
+        if rng.below(5) == 0 || topology.is_named(here, "knox") || topology.in_endgame(here) {
+            return current;
+        }
+        // What I really want to do is as follows: in the quest, stay in it, and
+        // above its locate level until that has been reached; elsewhere, can't
+        // reach the Sanctum if the invocation hasn't been performed.
+        let start = topology
+            .dungeon(here)
+            .depth_start
+            .expect("the hero's dungeon has a depth");
+        let in_quest = topology.in_quest(here);
+        let minimum = if in_quest { start } else { 1 };
+        let maximum = i32::from(topology.fall_limit(self, here)) + (start - 1);
+        // Range is 1 to current+3, current not counting.
+        let mut depth = rng.below(current + 3 - minimum) + minimum;
+        if depth >= current {
+            depth += 1;
+        }
+        if depth > maximum {
+            depth = maximum;
+            // Teleport up if already on bottom.
+            if topology.is_bottom_level(here) {
+                depth -= rng.roll(3);
+            }
+        }
+        if depth < minimum {
+            depth = minimum;
+            if depth == current {
+                depth = (depth + rng.roll(3)).min(maximum);
+            }
+        }
+        depth
     }
 }
 

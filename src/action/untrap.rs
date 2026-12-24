@@ -11,9 +11,11 @@
 //! C: trap.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
 use crate::game::Catalog;
+use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
@@ -26,6 +28,7 @@ use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -575,16 +578,6 @@ impl Game {
         true
     }
 
-    /// Whether the hero, who may be `confused`, bungles disarming the trap on a
-    /// box or door with a skill of `skill`.
-    /// C: trap.c:disarm_box()
-    fn bungles_disarming(&mut self, sure: bool, confused: bool, skill: i32) -> bool {
-        !sure
-            && (confused
-                || self.hero.fumbling()
-                || self.rng.roll(75 + self.level_difficulty() / 2) > skill)
-    }
-
     /// The hero disarms the trap in `container`, surely if `sure`.
     /// C: trap.c:disarm_box()
     fn disarm_box(&mut self, container: ObjectId, sure: bool, confused: bool) {
@@ -598,7 +591,10 @@ impl Game {
         if self.hero_extras.role.species == PM_ROGUE {
             skill *= 2;
         }
-        if self.bungles_disarming(sure, confused, skill) {
+        if self
+            .hero
+            .bungles_disarming(&self.topology, &mut self.rng, sure, confused, skill)
+        {
             self.chest_trap(container, FINGER, true); // It might be gone now.
         } else {
             self.you("disarm it!");
@@ -904,7 +900,10 @@ impl Game {
         let rogue = self.hero_extras.role.species == PM_ROGUE;
         let skill = 15 + if rogue { level * 3 } else { level };
         self.exercise(A_DEX, true);
-        if self.bungles_disarming(sure, confused, skill) {
+        if self
+            .hero
+            .bungles_disarming(&self.topology, &mut self.rng, sure, confused, skill)
+        {
             self.you("set it off!");
             self.body_part_trapped("door", true);
             self.level.set_door_flags(x, y, |_| D_NODOOR);
@@ -921,6 +920,25 @@ impl Game {
             self.check_new_experience_level();
         }
         true
+    }
+}
+
+impl Hero {
+    /// Whether the hero, who may be `confused`, bungles disarming the trap on a
+    /// box or door with a skill of `skill`.
+    /// C: trap.c:disarm_box()
+    fn bungles_disarming(
+        &self,
+        topology: &DungeonTopology,
+        rng: &mut GameRng,
+        sure: bool,
+        confused: bool,
+        skill: i32,
+    ) -> bool {
+        !sure
+            && (confused
+                || self.fumbling()
+                || rng.roll(75 + self.level_difficulty(topology) / 2) > skill)
     }
 }
 

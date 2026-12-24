@@ -2214,7 +2214,7 @@ impl Game {
         let (mut x, mut y) = (hero_x + dx, hero_y + dy);
         let mut shop_damage = None;
         let mut dig_depth = self.rng.range(18, 8);
-        let glyph = self.map_symbol_glyph(S_digbeam);
+        let glyph = self.topology.map_symbol_glyph(&self.hero, S_digbeam);
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         loop {
             dig_depth -= 1;

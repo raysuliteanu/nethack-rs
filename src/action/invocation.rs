@@ -138,7 +138,7 @@ impl Game {
     /// C: mkroom.c:mkundead()
     fn make_undead(&mut self, from_corpses: bool) {
         let Coord { x, y } = self.hero.position;
-        let difficulty = (self.level_difficulty() + 1) / 10;
+        let difficulty = (self.hero.level_difficulty(&self.topology) + 1) / 10;
         for _ in 0..difficulty + self.rng.roll(5) {
             let Some(species) = self.morgue_monster() else {
                 continue;

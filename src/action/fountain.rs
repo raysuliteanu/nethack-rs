@@ -198,7 +198,7 @@ impl Game {
             self.you(&format!("unleash {name}!"));
         }
         // Give those on low levels a (slightly) better chance of survival.
-        if self.rng.roll(100) > 80 + self.level_difficulty() {
+        if self.rng.roll(100) > 80 + self.hero.level_difficulty(&self.topology) {
             let (his, he) = self.in_call_order(|g| g.monster_his(demon), |g| g.monster_he(demon));
             self.print_message(&format!(
                 "Grateful for {his} release, {he} grants you a wish!"
