@@ -718,6 +718,8 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `fqname()` under `VAR_PLAYGROUND`. No report needed.
 - **Port:** fixed, as Homebrew's build is: `Game::saved_games()` finds each file
   by its kind's directory, like every other file.
+- Fixed in NetHack 5.0.1 (`plname_from_file()` uses `fqname()` under
+  `VAR_PLAYGROUND`), as the port already was.
 
 ### UB-104: option patterns go to `regcomp()` unchecked
 

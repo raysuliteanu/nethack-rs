@@ -1500,31 +1500,31 @@ impl Game {
             let name = format!("save/{file}");
             let name = crate::program::playground::without_compression(&name);
             self.uncompress_file(&name);
-            let id = self
-                .program
-                .playground
-                .read(&name)
-                .ok()
-                .and_then(|contents| {
-                    let mut reader = SaveReader::new(contents);
-                    let checked = self.check_header(&mut reader, Some(&name));
-                    checked.ok()?.ok()?;
-                    if reader.count().ok()? != PLAYER_ID_SIZE {
-                        return None;
-                    }
-                    let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
-                    let mode = char::from(id[PLAYER_ID_SIZE - 1]);
-                    // The role and the rest come after the name.
-                    let shown = &id[..PLAYER_ID_SIZE - 2];
-                    let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
-                    let mut text = shown.to_vec();
-                    if end < text.len() {
-                        text[end] = b'-';
-                    }
-                    let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
-                    Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
-                });
-            self.compress_file(&name);
+            let contents = self.program.playground.read(&name).ok();
+            // Only a file that could be opened is compressed again.
+            let opened = contents.is_some();
+            let id = contents.and_then(|contents| {
+                let mut reader = SaveReader::new(contents);
+                let checked = self.check_header(&mut reader, Some(&name));
+                checked.ok()?.ok()?;
+                if reader.count().ok()? != PLAYER_ID_SIZE {
+                    return None;
+                }
+                let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
+                let mode = char::from(id[PLAYER_ID_SIZE - 1]);
+                // The role and the rest come after the name.
+                let shown = &id[..PLAYER_ID_SIZE - 2];
+                let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
+                let mut text = shown.to_vec();
+                if end < text.len() {
+                    text[end] = b'-';
+                }
+                let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+                Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
+            });
+            if opened {
+                self.compress_file(&name);
+            }
             games.extend(id);
         }
         games.sort();
