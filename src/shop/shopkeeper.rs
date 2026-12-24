@@ -122,6 +122,8 @@ impl Game {
     /// prices go up now.
     /// C: shk.c:shop_keeper()
     pub(crate) fn shopkeeper_of(&mut self, room: u8) -> Option<MonsterId> {
+        // C 5.0.1 warns of a missing shopkeeper while `shkready` is unset
+        // only in development builds; a released game does nothing.
         let shopkeeper = self.shop_resident(room)?;
         if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
             self.rile_shopkeeper(shopkeeper);
