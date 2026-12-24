@@ -1001,10 +1001,10 @@ impl Game {
         self.recalculate_vision(2);
         // Undo date-dependent luck adjustments made at startup time.
         if self.flags.moon_phase == crate::game_loop::FULL_MOON as u32 {
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
         if self.flags.friday_13th {
-            self.change_luck(1);
+            self.hero.change_luck(1);
         }
         if self.options.instance_flags.window_initialized {
             self.clear_window(messages);

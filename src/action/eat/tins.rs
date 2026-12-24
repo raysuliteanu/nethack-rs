@@ -106,10 +106,10 @@ impl Game {
             return;
         }
         self.print_message(message);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if r == SPINACH_TIN {
             if cursed {
-                let color = if self.blind() {
+                let color = if self.hero.blind() {
                     String::new()
                 } else {
                     format!(" {}", self.hallucination_color(Some("green")))
@@ -128,7 +128,7 @@ impl Game {
                 self.use_up_tin(tin);
                 return;
             }
-            if self.first_breach(|c| &mut c.food) {
+            if self.hero.first_breach(|c| &mut c.food) {
                 self.live_log(LOG_CONDUCT, "ate for the first time (spinach)");
             }
             if !cursed {
@@ -179,7 +179,7 @@ impl Game {
         let species = Species(species as i16);
         let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
         let chicken = species == PM_COCKATRICE || species == PM_CHICKATRICE;
-        let what = if chicken && (hallucinating || self.has_property(STONE_RES)) {
+        let what = if chicken && (hallucinating || self.hero.has_property(STONE_RES)) {
             "chicken".to_owned()
         } else if hallucinating {
             let name = self.random_monster_name();
@@ -242,7 +242,7 @@ impl Game {
             self.less_hungry(nut);
         }
         if greasy {
-            let already = self.intrinsic_timeout_of(GLIB);
+            let already = self.hero.intrinsic_timeout_of(GLIB);
             let n = self.rng.range(11, 5);
             self.make_glib(already + i64::from(n));
             let what = self.fingers_or_gloves(true);

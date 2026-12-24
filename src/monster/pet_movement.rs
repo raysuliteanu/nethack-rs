@@ -397,7 +397,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} starves."));
         } else {
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "bummed"
             } else {
                 "sad"
@@ -663,7 +663,7 @@ impl Game {
                         .traps
                         .iter()
                         .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
-                        .is_some_and(|t| g.distance_to_hero(t.position.x, t.position.y) <= 2)
+                        .is_some_and(|t| g.hero.distance_to_hero(t.position.x, t.position.y) <= 2)
                 };
                 if self.stairway_at(hero_x, hero_y).is_some()
                     || carries_treat(self)
@@ -698,7 +698,7 @@ impl Game {
                 let mut far = i32::from(FAR_AWAY) * i32::from(FAR_AWAY);
                 let mut best = (FAR_AWAY, FAR_AWAY);
                 self.do_clear_area(old_x, old_y, 9, false, |g, x, y| {
-                    let distance = g.distance_to_hero(x, y);
+                    let distance = g.hero.distance_to_hero(x, y);
                     if far > distance {
                         best = (x, y);
                         far = distance;
@@ -1073,7 +1073,7 @@ impl Game {
         if has_memory && self.pet_gets_hungry(monster) {
             return MonsterMove::Died; // Starved.
         }
-        let mut hero_distance = self.distance_to_hero(old_x, old_y);
+        let mut hero_distance = self.hero.distance_to_hero(old_x, old_y);
         // Let steeds eat and maybe throw rider during Conflict.
         if self.hero.steed == Some(monster) {
             if self.conflict() && !self.resists_conflict(monster) {
@@ -1154,12 +1154,12 @@ impl Game {
             let (x, y) = (p.at.x, p.at.y);
             let leashed = self.monsters.get(monster).leashed;
             // If leashed, we drag him along.
-            if leashed && self.distance_to_hero(x, y) > 4 {
+            if leashed && self.hero.distance_to_hero(x, y) > 4 {
                 continue;
             }
             // If a guardian, try to stay close by choice.
             if !has_memory {
-                let distance = self.distance_to_hero(x, y);
+                let distance = self.hero.distance_to_hero(x, y);
                 if distance > 16 && distance >= hero_distance {
                     continue;
                 }
@@ -1197,7 +1197,7 @@ impl Game {
                 && let Some(trap) = self.trap_at(Coord { x, y })
             {
                 if leashed {
-                    if !self.deaf() {
+                    if !self.hero.deaf() {
                         self.pet_whimpers(monster);
                     }
                 } else if self.level.traps[trap].seen && self.rng.below(40) != 0 {
@@ -1335,7 +1335,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (old_x, old_y, leashed) = (m.position.x, m.position.y, m.leashed);
         let Some((p, cursed)) = chosen else {
-            if leashed && self.distance_to_hero(old_x, old_y) > 4 {
+            if leashed && self.hero.distance_to_hero(old_x, old_y) > 4 {
                 // An incredible kluge, but the only way to keep pooch near
                 // after he spends time eating or in a trap, etc.
                 return self.drag_leashed_pet(monster);
@@ -1372,7 +1372,7 @@ impl Game {
             // to know whether an object is remembered at this map location.
             let remembered =
                 self.level.memory[crate::dungeon::level::cell_index(p.at.x, p.at.y)].glyph;
-            let object = if !self.hallucination()
+            let object = if !self.hero.hallucination()
                 && self.level.hero_memory
                 && crate::interface::pick_position::glyph_is_object(remembered)
             {

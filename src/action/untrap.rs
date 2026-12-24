@@ -150,13 +150,13 @@ impl Game {
                 chance = 7;
             }
         }
-        if self.has_property(CONFUSION) || self.hallucination() {
+        if self.hero.has_property(CONFUSION) || self.hero.hallucination() {
             chance += 1;
         }
-        if self.blind() {
+        if self.hero.blind() {
             chance += 1;
         }
-        if self.stunned() {
+        if self.hero.stunned() {
             chance += 2;
         }
         if self.fumbling() {
@@ -270,7 +270,7 @@ impl Game {
         }
         // Untrappable traps are located on the ground.
         if !self.can_reach_floor(under_hero) {
-            if self.hero.steed.is_some() && self.skill_level(P_RIDING) < P_BASIC {
+            if self.hero.steed.is_some() && self.hero.skill_level(P_RIDING) < P_BASIC {
                 self.rider_cant_reach();
                 return Attempt::Impossible;
             }
@@ -663,7 +663,7 @@ impl Game {
     /// C: trap.c:untrap()
     pub(crate) fn untrap(&mut self, sure: bool) -> bool {
         let sure = sure || self.hero_has_magic_key();
-        let confused = self.has_property(CONFUSION) || self.hallucination();
+        let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
         if !self.get_direction(None) {
             return false;
         }
@@ -675,7 +675,7 @@ impl Game {
             return false;
         }
         let trap = self.trap_at(at).filter(|&t| self.level.traps[t].seen);
-        let here = self.hero_at(x, y);
+        let here = self.hero.hero_at(x, y);
         // Are there one or more containers here?
         let index = crate::dungeon::level::cell_index(x, y);
         let boxes = if here {
@@ -882,7 +882,7 @@ impl Game {
         let flags = self.door_flags_at(x, y);
         match flags {
             D_NODOOR => {
-                let how = if self.blind() { "feel" } else { "see" };
+                let how = if self.hero.blind() { "feel" } else { "see" };
                 self.you(&format!("{how} no door there."));
                 return false;
             }

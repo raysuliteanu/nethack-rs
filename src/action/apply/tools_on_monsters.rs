@@ -98,12 +98,12 @@ impl Game {
                 continue;
             }
             let (x, y) = (m.position.x, m.position.y);
-            if self.distance_to_hero(x, y) > 2 {
+            if self.hero.distance_to_hero(x, y) > 2 {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
             }
             let m = self.monsters.get(monster);
             let (x, y, id) = (m.position.x, m.position.y, m.id);
-            if self.distance_to_hero(x, y) > 2 {
+            if self.hero.distance_to_hero(x, y) > 2 {
                 let leash = self
                     .leashes_in_use()
                     .into_iter()
@@ -148,12 +148,12 @@ impl Game {
             let m = self.monsters.get(pet);
             let at = m.position;
             let before = nethack_data::support::util::distance_squared(Coord { x, y }, at);
-            if self.distance_to_hero(at.x, at.y) <= before
-                || !self.hero_is_farther_than(at.x, at.y, 3)
+            if self.hero.distance_to_hero(at.x, at.y) <= before
+                || !self.hero.hero_is_farther_than(at.x, at.y, 3)
             {
                 continue; // Still close enough.
             }
-            let too_far = self.hero_is_farther_than(at.x, at.y, 5);
+            let too_far = self.hero.hero_is_farther_than(at.x, at.y, 5);
             let t = self.monster_type_of(pet);
             if self.objects.get(leash).cursed && !t.breathless() {
                 let dies = too_far || {
@@ -232,7 +232,7 @@ impl Game {
         if !is_on_map(x, y) {
             return ECMD_OK;
         }
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             if let Some(steed) = self.hero.steed.filter(|_| self.hero.dz > 0) {
                 self.use_leash_on(leash, steed, x, y);
                 return ECMD_TIME;
@@ -364,7 +364,7 @@ impl Game {
             }
             self.options.instance_flags.last_msg = NO_MESSAGE;
             if self.trigger_monster_trap(monster, 0) == TrapResult::Killed {
-                self.change_luck(-1);
+                self.hero.change_luck(-1);
             }
             if self.options.instance_flags.last_msg != NO_MESSAGE {
                 trapped += 1;
@@ -559,7 +559,7 @@ impl Game {
     /// chosen.
     /// C: apply.c:use_mirror()
     pub(super) fn mirror_faces_monster(&mut self, mirror: ObjectId, name: &str) {
-        let invisible_mirror = self.invisible();
+        let invisible_mirror = self.hero.invisible();
         let Some(monster) = self.first_monster_in_line() else {
             return;
         };
@@ -659,7 +659,7 @@ impl Game {
                 let turns = self.rng.dice(2, 4);
                 self.monster_flees(monster, turns, false, false);
             }
-        } else if !self.blind() && (!m.invisible || self.see_invisible()) {
+        } else if !self.hero.blind() && (!m.invisible || self.hero.see_invisible()) {
             let who = self.monster_name_upper(monster);
             let his = self.monster_his(monster);
             self.print_message(&if perceives {
@@ -695,7 +695,7 @@ impl Game {
                 break;
             }
             self.context.projectile_position = Coord { x, y };
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.show_transient_light(Coord { x, y });
             }
             // A mimic posing as an object seems not to be there.

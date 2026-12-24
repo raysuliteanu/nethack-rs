@@ -30,7 +30,7 @@ impl Game {
         let old = self.hero.properties[CONFUSION].intrinsic;
         let talk = talk && !self.unaware();
         if turns == 0 && old != 0 && talk {
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "trippy"
             } else {
                 "confused"
@@ -40,7 +40,7 @@ impl Game {
         if (turns != 0) != (old != 0) {
             self.display.state.update_status = true;
         }
-        self.set_intrinsic_timeout(CONFUSION, turns);
+        self.hero.set_intrinsic_timeout(CONFUSION, turns);
     }
 
     /// Stuns the hero for `turns` turns, or 0 to stop it.
@@ -49,7 +49,7 @@ impl Game {
         let old = self.hero.properties[STUNNED].intrinsic;
         let talk = talk && !self.unaware();
         if turns == 0 && old != 0 && talk {
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "less wobbly"
             } else {
                 "a bit steadier"
@@ -68,20 +68,21 @@ impl Game {
         if (turns != 0) != (old != 0) {
             self.display.state.update_status = true;
         }
-        self.set_intrinsic_timeout(STUNNED, turns);
+        self.hero.set_intrinsic_timeout(STUNNED, turns);
     }
 
     /// Blinds the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_blinded()
     pub(crate) fn make_blinded(&mut self, turns: i64, talk: bool) {
-        let old = self.intrinsic_timeout_of(BLINDED);
+        let old = self.hero.intrinsic_timeout_of(BLINDED);
         // What it would do, for a hero whose eyewear decides.
-        let u_could_see = !self.blind();
-        self.set_intrinsic_timeout(BLINDED, i64::from(turns != 0));
-        let can_see_now = !self.blind();
-        self.set_intrinsic_timeout(BLINDED, old);
+        let u_could_see = !self.hero.blind();
+        self.hero
+            .set_intrinsic_timeout(BLINDED, i64::from(turns != 0));
+        let can_see_now = !self.hero.blind();
+        self.hero.set_intrinsic_timeout(BLINDED, old);
         let talk = talk && !self.unaware();
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         // How a change that changes nothing feels.
         let itch = |g: &mut Game, eyes: &str, vision: (&str, &str)| {
             let permanent =
@@ -135,7 +136,7 @@ impl Game {
         } else if old == 0 && turns != 0 && talk {
             itch(self, "twitch", ("dim", "happier"));
         }
-        self.set_intrinsic_timeout(BLINDED, turns);
+        self.hero.set_intrinsic_timeout(BLINDED, turns);
         if u_could_see != can_see_now {
             self.toggle_blindness();
         }
@@ -153,14 +154,14 @@ impl Game {
         };
         let warning_blade = self.hero_extras.worn.weapon.is_some()
             && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP);
-        if self.blind_telepathy() || has(self, INFRAVISION) || warning_blade {
+        if self.hero.blind_telepathy() || has(self, INFRAVISION) || warning_blade {
             self.see_monsters();
         }
         // So that the message when it stops matches the last one.
         if warning_blade {
             self.warning_blade_glows(-1);
         }
-        if !self.blind() {
+        if !self.hero.blind() {
             self.learn_unseen_inventory();
         }
     }
@@ -173,7 +174,7 @@ impl Game {
         let old = self.hero.properties[HALLUC].intrinsic;
         let mut changed = false;
         let talk = talk && !self.unaware();
-        let verb = if self.blind() { "feels" } else { "looks" };
+        let verb = if self.hero.blind() { "feels" } else { "looks" };
         if !mask.is_empty() {
             changed = old != 0;
             let result = &mut self.hero.properties[HALLUC_RES].extrinsic;
@@ -186,11 +187,11 @@ impl Game {
             if self.hero.properties[HALLUC_RES].extrinsic.is_empty() && (old != 0) != (turns != 0) {
                 changed = true;
             }
-            self.set_intrinsic_timeout(HALLUC, turns);
+            self.hero.set_intrinsic_timeout(HALLUC, turns);
             if !changed && self.hero.properties[HALLUC].intrinsic == 0 && old != 0 && talk {
                 if !self.creature_type(Creature::Hero).has_eyes() {
                     self.strange_feeling(None, None);
-                } else if self.blind() {
+                } else if self.hero.blind() {
                     let (eyes, itch) = self.eyes_that("itch");
                     self.your(&format!("{eyes} momentarily {itch}."));
                 } else {
@@ -225,11 +226,11 @@ impl Game {
     pub(crate) fn make_deaf(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[DEAF].intrinsic;
         let talk = talk && !self.unaware();
-        self.set_intrinsic_timeout(DEAF, turns);
+        self.hero.set_intrinsic_timeout(DEAF, turns);
         if (turns != 0) != (old != 0) {
             self.display.state.update_status = true;
             if talk {
-                self.you(if old != 0 && !self.deaf() {
+                self.you(if old != 0 && !self.hero.deaf() {
                     "can hear again."
                 } else {
                     "are unable to hear anything."
@@ -247,7 +248,7 @@ impl Game {
         if self.glib() == (turns != 0) {
             self.display.state.update_status = true;
         }
-        self.set_intrinsic_timeout(GLIB, turns);
+        self.hero.set_intrinsic_timeout(GLIB, turns);
         if self.hero_extras.worn.gloves.is_some() {
             self.update_inventory();
         }
@@ -257,7 +258,7 @@ impl Game {
     /// C: potion.c:make_slimed()
     pub(crate) fn make_slimed(&mut self, turns: i64, message: Option<&str>) {
         let was = self.hero.properties[SLIMED].intrinsic != 0;
-        self.set_intrinsic_timeout(SLIMED, turns);
+        self.hero.set_intrinsic_timeout(SLIMED, turns);
         if (turns != 0) != was {
             self.display.state.update_status = true;
             if let Some(message) = message {
@@ -292,7 +293,7 @@ impl Game {
                 let how = if turns <= old / 2 { "much" } else { "even" };
                 self.you_feel(&format!("{how} worse."));
             }
-            self.set_intrinsic_timeout(SICK, turns);
+            self.hero.set_intrinsic_timeout(SICK, turns);
             self.hero.sickness_type |= kind;
             self.display.state.update_status = true;
         } else if old != 0 && kind & self.hero.sickness_type != 0 {
@@ -301,7 +302,7 @@ impl Game {
                 if talk {
                     self.you_feel("somewhat better.");
                 }
-                self.set_intrinsic_timeout(SICK, old * 2);
+                self.hero.set_intrinsic_timeout(SICK, old * 2);
             } else {
                 if talk {
                     self.you_feel("cured.  What a relief!");
@@ -332,7 +333,7 @@ impl Game {
     pub(crate) fn make_vomiting(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[VOMITING].intrinsic;
         let talk = talk && !self.unaware();
-        self.set_intrinsic_timeout(VOMITING, turns);
+        self.hero.set_intrinsic_timeout(VOMITING, turns);
         self.display.state.update_status = true;
         if turns == 0 && old != 0 && talk {
             self.you_feel("much less nauseated now.");
@@ -344,7 +345,7 @@ impl Game {
     /// C: potion.c:make_stoned()
     pub(crate) fn make_stoned(&mut self, turns: i64, msg: Option<&str>, killer: Option<Killer>) {
         let old = self.hero.properties[STONED].intrinsic;
-        self.set_intrinsic_timeout(STONED, turns);
+        self.hero.set_intrinsic_timeout(STONED, turns);
         if (turns != 0) != (old != 0) {
             self.display.state.update_status = true;
             if let Some(msg) = msg {
@@ -362,12 +363,12 @@ impl Game {
 
     /// C: potion.c:self_invis_message()
     pub(crate) fn self_invisibility_message(&mut self) {
-        let wow = if self.hallucination() {
+        let wow = if self.hero.hallucination() {
             "Far out, man!  You"
         } else {
             "Gee!  All of a sudden, you"
         };
-        let how = if self.see_invisible() {
+        let how = if self.hero.see_invisible() {
             "can see right through yourself"
         } else {
             "can't see yourself"

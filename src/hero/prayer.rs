@@ -19,7 +19,9 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, HeroExtras, MonsterId, ObjectId};
+use crate::game::{
+    A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, Hero, HeroExtras, MonsterId, ObjectId,
+};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::role::alignment_text;
@@ -190,36 +192,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero is about to die for lack of hit points; not while
-    /// uninjured with `only_if_injured`.
-    /// C: pray.c:critically_low_hp()
-    pub(crate) fn hit_points_are_critical(&self, only_if_injured: bool) -> bool {
-        let current = self.current_hit_points();
-        let most = if self.hero_polymorphed() {
-            self.hero.polymorph_max_hit_points
-        } else {
-            self.hero.max_hit_points
-        };
-        if only_if_injured && current >= most {
-            return false;
-        }
-        // If maxhp is extremely high, use lower threshold for the division test
-        // (golden glow cuts off at 11+5*lvl, nurse interaction at 25*lvl; this
-        // ought to use monster hit dice--and a smaller multiplier--rather than
-        // ulevel when polymorphed, but polyself doesn't maintain that).
-        let level = self.hero.experience_level;
-        let most = most.min(15 * level);
-        let divisor = match crate::interface::status_line::level_to_rank(level) {
-            0 | 1 => 5, // Experience level 1 to 5.
-            2 | 3 => 6, // 6 to 13.
-            4 | 5 => 7, // 14 to 21.
-            6 | 7 => 8, // 22 to 29.
-            _ => 9,     // 30+.
-        };
-        // 5 is a magic number in the fix for it.
-        current <= 5 || current * divisor <= most
-    }
-
     /// Whether the hero is walled in.
     /// C: pray.c:stuck_in_wall()
     pub(crate) fn hero_is_stuck_in_wall(&self) -> bool {
@@ -350,7 +322,9 @@ impl Game {
         if self.region_danger() {
             return Some(Trouble::Region);
         }
-        if (!self.hero_polymorphed() || self.unchanging()) && self.hit_points_are_critical(false) {
+        if (!self.hero.hero_polymorphed() || self.unchanging())
+            && self.hero.hit_points_are_critical(false)
+        {
             return Some(Trouble::LowHitPoints);
         }
         if self.hero.lycanthropy >= Species(0) {
@@ -374,7 +348,7 @@ impl Game {
             // For bag/box access [cf use_container()]... make sure hero has
             // polymorphed into a handless form, or has a welded weapon.
             if w.weapon.is_some_and(|weapon| self.welded(weapon))
-                || (self.hero_polymorphed()
+                || (self.hero.hero_polymorphed()
                     && t.has_no_hands()
                     && (!self.unchanging() || self.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)))
             {
@@ -426,7 +400,7 @@ impl Game {
         if (0..A_MAX).any(|i| self.hero.attributes.values[i] < self.hero.attribute_max.values[i]) {
             return Some(Trouble::Poisoned);
         }
-        if self.has_property(WOUNDED_LEGS) && self.hero.steed.is_none() {
+        if self.hero.has_property(WOUNDED_LEGS) && self.hero.steed.is_none() {
             return Some(Trouble::WoundedLegs);
         }
         if self.hero.hunger_state >= HUNGRY {
@@ -528,7 +502,7 @@ impl Game {
             );
             self.print_message(&format!("{what} {color}."));
             self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
-            let known = !self.hallucination();
+            let known = !self.hero.hallucination();
             self.objects.get_mut(object).buc_known = known;
         }
         self.uncurse(object);
@@ -588,7 +562,7 @@ impl Game {
                 self.you_feel(&format!("{much}stronger."));
                 self.hero.attributes.values[A_STR] = most;
                 self.display.state.update_status = true;
-                if self.has_property(FIXED_ABIL) {
+                if self.hero.has_property(FIXED_ABIL) {
                     let held = self.what_holds_either_ring(RIN_SUSTAIN_ABILITY);
                     if held.is_some() {
                         self.fix_curse(held, self.hero_extras.ring_glow(held));
@@ -603,7 +577,8 @@ impl Game {
                     // Safe_teleds() couldn't find a safe place; perhaps the
                     // level is completely full.
                     let turns = self.rng.dice(4, 4) + 4; // 8..20.
-                    self.set_intrinsic_timeout(PASSES_WALLS, i64::from(turns));
+                    self.hero
+                        .set_intrinsic_timeout(PASSES_WALLS, i64::from(turns));
                     // How else could you move between packed rocks or among
                     // lattice forming "solid" rock?
                     self.you_feel("much slimmer.");
@@ -643,7 +618,7 @@ impl Game {
             }
             Trouble::Poisoned => {
                 // Override Fixed_abil; ignore items which confer that.
-                if self.hallucination() {
+                if self.hero.hallucination() {
                     self.print_message("There's a tiger in your tank.");
                 } else {
                     self.you_feel("in good health again.");
@@ -671,7 +646,7 @@ impl Game {
                     .steed
                     .and_then(|steed| self.which_armor(steed, W_SADDLE));
                 if let Some(saddle) = saddle {
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         self.object_glows(saddle, "amber", "");
                         self.set_buc_known(saddle, true);
                     }
@@ -695,7 +670,7 @@ impl Game {
         // "fix all troubles" will keep trying if hero has 5 or less hit points,
         // so make sure they're always boosted to be more than that.
         self.you_feel("much better.");
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let most = self.hero.polymorph_max_hit_points + self.rng.roll(5);
             self.set_max_hit_points(most.max(6));
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
@@ -720,7 +695,7 @@ impl Game {
             self.fix_curse(Some(weapon), None);
             return;
         }
-        if self.hero_polymorphed() && self.creature_type(Creature::Hero).has_no_hands() {
+        if self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).has_no_hands() {
             if !self.unchanging() {
                 self.your("shape becomes uncertain.");
                 self.return_to_own_form(); // "You return to {normal} form."
@@ -739,7 +714,7 @@ impl Game {
     fn god_restores_senses(&mut self) {
         let mut message = String::new();
         let deaf = self.hero.properties[DEAF].intrinsic & TIMEOUT != 0;
-        if self.eyes_blinded() {
+        if self.hero.eyes_blinded() {
             let eye = self.body_part(EYE);
             let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
                 eye.to_owned()
@@ -753,7 +728,7 @@ impl Game {
         }
         if deaf {
             self.make_deaf(0, false);
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 message += if message.is_empty() {
                     "You can hear again"
                 } else {
@@ -821,7 +796,7 @@ impl Game {
         match self.rng.below(anger) {
             0 | 1 => {
                 let name = self.hero_extras.alignment_god_name(god);
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "bummed"
                 } else {
                     "displeased"
@@ -847,7 +822,7 @@ impl Game {
             }
             4..=6 => {
                 self.god_is_angered(god);
-                if !self.blind() && !self.has_property(ANTIMAGIC) {
+                if !self.hero.blind() && !self.hero.has_property(ANTIMAGIC) {
                     let color = an_upper(self.hallucination_color(Some("black")));
                     self.print_message(&format!("{color} glow surrounds you."));
                 }
@@ -915,15 +890,15 @@ impl Game {
         } else {
             self.print_message("Suddenly, a bolt of lightning strikes you!");
             let hero = self.hero.position;
-            if self.has_property(REFLECTING) {
+            if self.hero.has_property(REFLECTING) {
                 self.shield_effect(hero.x, hero.y);
-                if self.blind() {
+                if self.hero.blind() {
                     self.print_message("For some reason you're unaffected.");
                 } else {
                     self.hero_reflects("It reflects from your", ".");
                 }
                 self.monsters_notice_resistance(M_SEEN_REFL);
-            } else if self.has_property(SHOCK_RES) {
+            } else if self.hero.has_property(SHOCK_RES) {
                 self.shield_effect(hero.x, hero.y);
                 self.print_message("It seems not to affect you.");
                 self.monsters_notice_resistance(M_SEEN_ELEC);
@@ -975,7 +950,7 @@ impl Game {
         {
             self.disintegrate_arm(self.hero_extras.worn.shirt);
         }
-        if self.has_property(DISINT_RES) {
+        if self.hero.has_property(DISINT_RES) {
             self.you("bask in its black glow for a minute...");
             self.god_speaks(god, Some("I believe it not!"));
             self.monsters_notice_resistance(M_SEEN_DISINT);
@@ -998,7 +973,7 @@ impl Game {
     /// `what` from the hero's god appears.
     /// C: pray.c:at_your_feet()
     fn appears_at_feet(&mut self, what: &str) {
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let what = if blind { "Something" } else { what };
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             // Barrier between you and the floor.
@@ -1008,7 +983,11 @@ impl Game {
             self.print_message(&format!("{what} {drops} into {whose} {stomach}."));
         } else {
             let how = verb_tense(Some(what), if blind { "land" } else { "appear" });
-            let place = if self.levitation() { "beneath" } else { "at" };
+            let place = if self.hero.levitation() {
+                "beneath"
+            } else {
+                "at"
+            };
             let feet = plural(self.body_part(FOOT));
             self.print_message(&format!("{what} {how} {place} your {feet}!"));
         }
@@ -1141,7 +1120,7 @@ impl Game {
             });
             if let Some(blade) = blade {
                 let before = self.simple_object_names(blade);
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.your("sword shines brightly for a moment.");
                 }
                 let blade = self.god_makes_artifact(blade, sword);
@@ -1283,7 +1262,7 @@ impl Game {
     fn god_is_pleased(&mut self, alignment: i8) {
         // Don't use p_trouble, worst trouble may get fixed while praying.
         let mut trouble = self.worst_trouble();
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let record = self.hero.alignment.record;
         let name = self.hero_extras.alignment_god_name(alignment);
         let (sober, tripping) = match record {
@@ -1411,7 +1390,7 @@ impl Game {
             2 | 3 => self.golden_glow(),
             4 => {
                 // Up to 9 troubles fixed.
-                if self.blind() {
+                if self.hero.blind() {
                     let god = self.hero_god_name();
                     self.you_feel(&format!("the power of {god}."));
                 } else {
@@ -1426,7 +1405,7 @@ impl Game {
                     if !o.cursed || keeps {
                         continue;
                     }
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         self.object_glows(object, "amber", "");
                         self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
                         self.objects.get_mut(object).buc_known = true;
@@ -1468,7 +1447,7 @@ impl Game {
         } else {
             String::new()
         };
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if cursed || !blessed {
             if blind {
                 let god = self.hero_god_name();
@@ -1515,13 +1494,13 @@ impl Game {
 
     /// C: pray.c:pleased()
     fn golden_glow(&mut self) {
-        if !self.blind() {
+        if !self.hero.blind() {
             let color = an(self.hallucination_color(Some("golden")));
             self.you(&format!("are surrounded by {color} glow."));
         }
         // If any levels have been lost (and not yet regained), treat this
         // effect like blessed full healing.
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         if self.hero.experience_level < self.hero.max_experience_level {
             self.hero.max_experience_level -= 1;
             self.gain_experience_level(false);
@@ -1576,7 +1555,7 @@ impl Game {
         if let Some((property, what)) = lacking {
             self.hero.properties[property].intrinsic |= FROMOUTSIDE;
             grants(self, what);
-            if property == TELEPAT && self.blind() {
+            if property == TELEPAT && self.hero.blind() {
                 self.see_monsters();
             }
         } else {
@@ -1598,7 +1577,7 @@ impl Game {
     /// C: pray.c:water_prayer()
     fn pray_over_water(&mut self, blesses: bool) -> bool {
         let hero = self.hero.position;
-        let known = !self.blind() && !self.hallucination();
+        let known = !self.hero.blind() && !self.hero.hallucination();
         let (mut changed, mut other) = (0, false);
         let pile = self.level.objects_at[cell_index(hero.x, hero.y)];
         for object in self.objects.next_here_chain(pile) {
@@ -1614,7 +1593,7 @@ impl Game {
                 other = true;
             }
         }
-        if !self.blind() && changed != 0 {
+        if !self.hero.blind() && changed != 0 {
             let which = match (other, changed > 1) {
                 (true, true) => "Some of the",
                 (true, false) => "One of the",
@@ -1767,7 +1746,7 @@ impl Game {
         self.context.loop_state.after_move = Some(crate::game_loop::AfterMove::FinishPrayer);
         if self.context.loop_state.prayer.kind == PrayerKind::Good && !self.hero_in_gehennom() {
             // If you've been true to your god you can't die while you pray.
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.you("are surrounded by a shimmering light.");
             }
             self.hero.invulnerable = true;
@@ -1785,7 +1764,7 @@ impl Game {
         self.hero.invulnerable = false;
         if kind == PrayerKind::ToMoloch {
             // Praying at an unaligned altar, not necessarily in Gehennom.
-            let how = if self.deaf() { "intuit" } else { "hear" };
+            let how = if self.hero.deaf() { "intuit" } else { "hear" };
             self.you(&format!("{how} diabolical laughter all around you..."));
             self.wake_nearby_monsters(false);
             self.adjust_alignment(-2);
@@ -1864,7 +1843,7 @@ impl Game {
     /// C: pray.c:prayer_done()
     fn god_is_bothered(&mut self) {
         self.hero.prayer_timeout += self.random_around(250);
-        self.change_luck(-3);
+        self.hero.change_luck(-3);
         self.upset_god(self.hero.alignment.kind);
     }
 
@@ -1881,7 +1860,7 @@ impl Game {
             return;
         }
         let god = self.hero_extras.alignment_god_name(alignment);
-        self.print_message(&if self.deaf() {
+        self.print_message(&if self.hero.deaf() {
             format!("Despite your deafness, you seem to hear {god} say:")
         } else {
             format!("A voice (could it be {god}?) whispers:")
@@ -1892,7 +1871,7 @@ impl Game {
         let luck = self.luck();
         if luck > -5 && self.rng.below(luck + 6) != 0 {
             let loss = if self.rng.below(20) != 0 { -1 } else { -2 };
-            self.change_luck(loss);
+            self.hero.change_luck(loss);
         }
     }
 
@@ -1949,14 +1928,14 @@ impl Game {
     /// C: pray.c:consume_offering()
     fn consume_offering(&mut self, offering: ObjectId) {
         let alignment = self.hero.alignment.kind;
-        if self.hallucination() {
+        if self.hero.hallucination() {
             let how = match self.rng.below(3) {
                 0 => "sprouts wings and a propeller and roars away!",
                 1 => "puffs up, swelling bigger and bigger, and pops!",
                 _ => "collapses into a cloud of dancing particles and fades away!",
             };
             self.your(&format!("sacrifice {how}"));
-        } else if self.blind() && alignment == A_LAWFUL {
+        } else if self.hero.blind() && alignment == A_LAWFUL {
             self.your("sacrifice disappears!");
         } else {
             let how = match alignment {
@@ -1981,7 +1960,7 @@ impl Game {
             self.upset_god(A_NONE);
             return;
         }
-        let how = if self.hallucination() {
+        let how = if self.hero.hallucination() {
             "homesick"
         } else if alignment == self.hero.alignment.kind {
             // If on track, give a big hint.
@@ -2012,22 +1991,22 @@ impl Game {
         self.you_hear("a nearby thunderclap.");
         if known {
             // Don't you dare try to fool the gods.
-            if self.deaf() {
+            if self.hero.deaf() {
                 self.print_message("Oh, no."); // Didn't hear thunderclap.
             }
-            self.change_luck(-3);
+            self.hero.change_luck(-3);
             self.adjust_alignment(-1);
             self.hero.god_anger += 3;
             self.offering_offends(high, alignment);
         } else {
-            let what = if self.hallucination() {
+            let what = if self.hero.hallucination() {
                 "boo-boo"
             } else {
                 "mistake"
             };
             self.you(&format!("realize you have made a {what}."));
             self.objects.get_mut(amulet).known = true;
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
     }
 
@@ -2085,7 +2064,7 @@ impl Game {
     /// C: pray.c:dosacrifice()
     pub(crate) fn offer_command(&mut self) -> i32 {
         if !self.hero_is_at_altar() || self.hero.swallowed {
-            let place = if self.levitation() || self.flying() {
+            let place = if self.hero.levitation() || self.flying() {
                 "over"
             } else {
                 "on"
@@ -2093,7 +2072,7 @@ impl Game {
             self.you(&format!("are not {place} an altar."));
             return ECMD_OK;
         }
-        if self.confusion() || self.stunned() {
+        if self.hero.confusion() || self.hero.stunned() {
             self.you("are too impaired to perform the rite.");
             return ECMD_OK;
         }
@@ -2189,7 +2168,7 @@ impl Game {
     /// The hero offers corpse `offering` at an altar of `altar`.
     /// C: pray.c:offer_corpse()
     fn offer_corpse(&mut self, offering: ObjectId, high: bool, altar: i8) {
-        if self.first_breach(|c| &mut c.gnostic) {
+        if self.hero.first_breach(|c| &mut c.gnostic) {
             let what = self.corpse_name(offering, None, CXN_ARTICLE);
             let god = self.altar_god_name();
             let text = format!("rejected atheism by offering {what} on an altar of {god}");
@@ -2242,7 +2221,7 @@ impl Game {
         }
         self.consume_offering(offering);
         // OK, you get brownie points.
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let chaotic = own == A_CHAOTIC;
         let god = self.hero_god_name();
         if self.hero.god_anger != 0 {
@@ -2264,7 +2243,7 @@ impl Game {
                 };
                 self.print_message(&format!("{god} seems {how}."));
                 if self.hero.luck < 0 {
-                    self.change_luck(1);
+                    self.hero.change_luck(1);
                 }
             } else {
                 let how = if hallucinating {
@@ -2293,7 +2272,7 @@ impl Game {
                     "have a hopeful feeling."
                 });
                 if self.hero.luck < 0 {
-                    self.change_luck(1);
+                    self.hero.change_luck(1);
                 }
             } else {
                 if hallucinating {
@@ -2324,17 +2303,17 @@ impl Game {
         } else if before + gain > value {
             gain = value - before;
         }
-        self.change_luck(gain as i8);
+        self.hero.change_luck(gain as i8);
         self.hero.luck = self.hero.luck.max(0);
         if i32::from(self.hero.luck) == before {
             return;
         }
         let foot = self.body_part(FOOT);
-        if self.blind() {
+        if self.hero.blind() {
             self.you(&format!("think something brushed your {foot}."));
         } else {
             let feet = plural(foot);
-            self.you(&if self.hallucination() {
+            self.you(&if self.hero.hallucination() {
                 format!("see crabgrass at your {feet}.  A funny thing in a dungeon.")
             } else {
                 format!("glimpse a four-leaf clover at your {feet}.")
@@ -2371,8 +2350,8 @@ impl Game {
             self.uncurse(gift);
         }
         self.objects.get_mut(gift).erosion_proof = true;
-        let blind = self.blind();
-        let mut what = if self.hallucination() {
+        let blind = self.hero.blind();
+        let mut what = if self.hero.hallucination() {
             "a doodad".to_owned()
         } else if blind {
             "an object".to_owned()
@@ -2403,7 +2382,7 @@ impl Game {
         // Make sure we can use this weapon.
         let skill = self.weapon_type(Some(gift));
         self.unrestrict_weapon_skill(skill);
-        if !self.hallucination() && !self.blind() {
+        if !self.hero.hallucination() && !self.hero.blind() {
             self.observe_object(gift);
             let o = self.objects.get(gift);
             let (kind, artifact) = (o.kind, ArtifactNumber(i16::from(o.artifact)));
@@ -2432,14 +2411,14 @@ impl Game {
                 self.print_message(&format!("{altar_god} accepts your allegiance."));
                 self.hero_converts(altar);
                 // Beware, Conversion is costly.
-                self.change_luck(-3);
+                self.hero.change_luck(-3);
                 self.hero.prayer_timeout += 300;
             } else {
                 self.hero.god_anger += 3;
                 self.adjust_alignment(-5);
                 self.print_message(&format!("{altar_god} rejects your sacrifice!"));
                 self.god_speaks(altar, Some("Suffer, infidel!"));
-                self.change_luck(-5);
+                self.hero.change_luck(-5);
                 self.adjust_attribute(A_WIS, -2, 1);
                 if !hell {
                     self.god_punishes(own);
@@ -2460,13 +2439,13 @@ impl Game {
         if self.rng.below(8 + level) > 5 {
             self.you_feel(&format!("the power of {god} increase."));
             self.exercise(A_WIS, true);
-            self.change_luck(1);
+            self.hero.change_luck(1);
             let shrine = self.altar_flags() & AM_SHRINE;
             let hero = self.hero.position;
             self.level.cell_mut(hero).expect("on the map").door_flags =
                 crate::lua::des::alignment_to_mask(own) as u8 | shrine;
             self.update_location(hero.x, hero.y); // In case Invisible to self.
-            if !self.blind() {
+            if !self.hero.blind() {
                 let color = self.hallucination_color(Some(match own {
                     A_LAWFUL => "white",
                     A_NEUTRAL => "gray",
@@ -2487,7 +2466,7 @@ impl Game {
             }
         } else {
             self.print_message(&format!("Unluckily, you feel the power of {god} decrease."));
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
             self.exercise(A_WIS, false);
             if minion_comes(self, 7 * limit / 8) {
                 self.god_summons_minion(altar, true);
@@ -2538,7 +2517,7 @@ impl Game {
             } else {
                 // Either you're chaotic or altar is Moloch's or both.
                 self.print_message_the("blood covers the altar!");
-                self.change_luck(if altar == A_NONE { -2 } else { 2 });
+                self.hero.change_luck(if altar == A_NONE { -2 } else { 2 });
                 "blood coagulates"
             };
             let demon = self
@@ -2573,7 +2552,7 @@ impl Game {
             if !self.hero_in_gehennom() {
                 self.god_punishes(own);
             }
-            self.change_luck(-5);
+            self.hero.change_luck(-5);
         }
         self.use_up_offering(offering);
     }
@@ -2597,7 +2576,7 @@ impl Game {
         }
         self.turns_to_gods("rejected atheism by turning undead");
         let own = self.hero.alignment.kind;
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let god = self.god_name_perhaps_hallucinated(own, hallucinating);
         if !self.can_chant(Creature::Hero) {
             // "evilness": "demons and undead" is too verbose and too precise.
@@ -2656,7 +2635,7 @@ impl Game {
         // operating through walls, not to require that the hero be able to see
         // the target location.
         if !self.display.vision.could_see(m.position.x, m.position.y)
-            || self.distance_to_hero(m.position.x, m.position.y) > range
+            || self.hero.distance_to_hero(m.position.x, m.position.y) > range
         {
             return;
         }
@@ -2669,7 +2648,7 @@ impl Game {
         }
         let m = self.monsters.get_mut(monster);
         m.sleeping = false;
-        if self.confusion() {
+        if self.hero.confusion() {
             if !*faltered {
                 self.print_message("Unfortunately, your voice falters.");
             }
@@ -2771,5 +2750,37 @@ impl HeroExtras {
         }
         .unwrap_or_default();
         name.strip_prefix('_').unwrap_or(name)
+    }
+}
+
+impl Hero {
+    /// Whether the hero is about to die for lack of hit points; not while
+    /// uninjured with `only_if_injured`.
+    /// C: pray.c:critically_low_hp()
+    pub(crate) fn hit_points_are_critical(&self, only_if_injured: bool) -> bool {
+        let current = self.current_hit_points();
+        let most = if self.hero_polymorphed() {
+            self.polymorph_max_hit_points
+        } else {
+            self.max_hit_points
+        };
+        if only_if_injured && current >= most {
+            return false;
+        }
+        // If maxhp is extremely high, use lower threshold for the division test
+        // (golden glow cuts off at 11+5*lvl, nurse interaction at 25*lvl; this
+        // ought to use monster hit dice--and a smaller multiplier--rather than
+        // ulevel when polymorphed, but polyself doesn't maintain that).
+        let level = self.experience_level;
+        let most = most.min(15 * level);
+        let divisor = match crate::interface::status_line::level_to_rank(level) {
+            0 | 1 => 5, // Experience level 1 to 5.
+            2 | 3 => 6, // 6 to 13.
+            4 | 5 => 7, // 14 to 21.
+            6 | 7 => 8, // 22 to 29.
+            _ => 9,     // 30+.
+        };
+        // 5 is a magic number in the fix for it.
+        current <= 5 || current * divisor <= most
     }
 }

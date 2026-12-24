@@ -426,7 +426,7 @@ impl Game {
                 self.alter_price(object, None);
             }
             if origin_flags & ONAME_VIA_NAMING != 0 {
-                let text = if self.first_breach(|c| &mut c.literate) {
+                let text = if self.hero.first_breach(|c| &mut c.literate) {
                     let artifact = self.bare_artifact_name(object);
                     (
                         LOG_CONDUCT | LOG_ARTIFACT,
@@ -738,7 +738,11 @@ impl Game {
             let name = crate::object::names::grammar::possessive(&self.the(&name));
             self.you(&format!("are blasted by {name} power!"));
             touch = ArtifactTouch::Blasted;
-            let dice = if self.has_property(ANTIMAGIC) { 2 } else { 4 };
+            let dice = if self.hero.has_property(ANTIMAGIC) {
+                2
+            } else {
+                4
+            };
             let mut damage = self.rng.dice(dice, if self_willed { 10 } else { 4 });
             // Add half (maybe quarter) of the usual silver damage bonus.
             let kind = self.objects.get(object).kind;
@@ -746,7 +750,7 @@ impl Game {
                 && self.creature_hates_silver(crate::monster::traits::Creature::Hero)
             {
                 let extra = self.rng.roll(10);
-                damage += if self.has_property(HALF_PHDAM) {
+                damage += if self.hero.has_property(HALF_PHDAM) {
                     (extra + 1) / 2
                 } else {
                     extra
@@ -787,7 +791,7 @@ impl Game {
             t.flags1.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
-                || (!self.hero_polymorphed()
+                || (!self.hero.hero_polymorphed()
                     && nethack_data::tables::monster_type::race_mask(
                         self.hero_extras.race.self_mask,
                     ) & artifact.target
@@ -932,7 +936,7 @@ impl Game {
         let name = self.bare_artifact_name(blade);
         let warned = self.context.warned_monster_count;
         let (old, new) = (glow_strength(warned), glow_strength(count));
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let was = glow_verb(if blind { 0 } else { warned });
         if count == -1 && warned > 0 {
             self.print_message(&format!("{name} is {was}ing."));

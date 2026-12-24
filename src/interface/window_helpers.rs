@@ -178,7 +178,7 @@ impl Game {
             num_pad: self.options.key_bindings.num_pad,
             highlights_status: session.highlight_delta != 0,
             shows_hit_point_bar: session.wc2_hitpointbar,
-            is_hero_dying: self.hit_points_are_critical(true),
+            is_hero_dying: self.hero.hit_points_are_critical(true),
             gold_symbol: self.glyph_tty_char(
                 nethack_data::tables::ids::GLYPH_OBJ_OFF
                     + nethack_data::tables::ids::GOLD_PIECE.0 as i32,

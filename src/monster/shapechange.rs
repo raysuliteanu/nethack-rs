@@ -387,7 +387,7 @@ impl Game {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
         };
-        let place = self.coordinate_description(Coord { x, y }, mode);
+        let place = self.hero.coordinate_description(Coord { x, y }, mode);
         let end = format!(" @ {place} into what?");
         let mut query = format!("Change {name}");
         query.truncate(QBUFSZ - 1 - end.len());
@@ -656,7 +656,9 @@ impl Game {
         // Give it a new chance to pinpoint hero's location.
         let m = self.monsters.get(monster);
         if self.context.action.monster_moving
-            && !self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+            && !self
+                .hero
+                .hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             self.set_believed_hero_position(monster);
         }
@@ -894,7 +896,7 @@ impl Game {
         let mut change = false;
         let hidden = |g: &Self| {
             !g.can_see_monster(monster)
-                || g.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
+                || g.hero.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
         };
         if !vampire {
             // Regular shapeshifter.

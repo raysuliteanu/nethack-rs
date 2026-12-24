@@ -149,7 +149,7 @@ impl Game {
     /// C: pager.c:mhidden_description()
     pub(crate) fn look_at_self(&mut self) -> String {
         // Include race with role unless polymorphed.
-        let race = if self.hero_polymorphed() {
+        let race = if self.hero.hero_polymorphed() {
             String::new()
         } else {
             format!(
@@ -158,9 +158,10 @@ impl Game {
             )
         };
         let p = self.hero.properties[INVIS];
-        let sense_self = self.senses_self();
-        let invisible =
-            self.has_property(INVIS) && p.blocked.is_empty() && (sense_self || !self.blind());
+        let sense_self = self.hero.senses_self();
+        let invisible = self.hero.has_property(INVIS)
+            && p.blocked.is_empty()
+            && (sense_self || !self.hero.blind());
         let invisible = if invisible { "invisible " } else { "" };
         let hero_gender = if self.hero_own_form_is_female() {
             FEMALE
@@ -177,7 +178,7 @@ impl Game {
         };
         let hero = self.hero.position;
         let glyph = self.glyph_at(hero.x, hero.y);
-        let pose = if self.hero_polymorphed() {
+        let pose = if self.hero.hero_polymorphed() {
             self.hero.appearance_type
         } else {
             APPEARANCE_NOTHING
@@ -286,8 +287,8 @@ impl Game {
         };
         // An object next to the hero is seen up close.
         if nethack_data::support::util::distance_squared(Coord { x, y }, self.hero.position) <= 2
-            && !self.blind()
-            && !self.hallucination()
+            && !self.hero.blind()
+            && !self.hero.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
             && self.options.instance_flags.terrain_mode == 0
         {
@@ -417,7 +418,7 @@ impl Game {
     /// C: do_name.c:coyotename()
     pub(super) fn look_at_monster(&mut self, monster: MonsterId, at: Coord) -> String {
         let Coord { x, y } = at;
-        let accurate = !self.hallucination();
+        let accurate = !self.hero.hallucination();
         let name = if accurate && self.monsters.get(monster).species == PM_COYOTE {
             let name = self.monster_name_with(
                 monster,
@@ -458,7 +459,7 @@ impl Game {
                 } else {
                     ", engulfing you"
                 }
-            } else if self.hero_polymorphed()
+            } else if self.hero.hero_polymorphed()
                 && self
                     .creature_type(crate::monster::traits::Creature::Hero)
                     .sticks()
@@ -531,7 +532,7 @@ impl Game {
         .map(|(_, way)| way.to_owned())
         .collect();
         if how & MONSEEN_WARNMON != 0 {
-            ways.push(if self.hallucination() {
+            ways.push(if self.hero.hallucination() {
                 "paranoid delusion".to_owned()
             } else {
                 let warned = &self.context.action.warning_type;
@@ -584,35 +585,35 @@ impl Game {
         let mut species = None;
         let mut seen_how = String::new();
         let mode = self.options.instance_flags.terrain_mode;
-        let shows_self = self.hero_at(x, y)
-            && self.can_spot_self()
+        let shows_self = self.hero.hero_at(x, y)
+            && self.hero.can_spot_self()
             && !(self.options.instance_flags.saved_swallowed
                 && self
                     .hero
                     .stuck_to
                     .is_some_and(|engulfer| glyph == self.true_monster_glyph(engulfer)))
             && (mode == 0 || mode & TER_MON != 0);
-        let next_to_hero = self.distance_to_hero(x, y) <= 2;
+        let next_to_hero = self.hero.distance_to_hero(x, y) <= 2;
         let buf = if shows_self {
             if self.hero_extras.role.species == PM_WIZARD
                 && self.hero_extras.race.species == PM_GNOME
-                && !self.hero_polymorphed()
+                && !self.hero.hero_polymorphed()
             {
                 species = Some(PM_WIZARD);
             }
             let mut text = self.look_at_self();
             // When you see yourself normally, no explanation is appended (even
             // if you could also see yourself via other means).
-            let unseen = self.invisible() && !self.see_invisible();
+            let unseen = self.hero.invisible() && !self.hero.see_invisible();
             if (unseen || self.hero.undetected)
-                && !self.blind()
+                && !self.hero.blind()
                 && !self.hero.swallowed
                 && !self.options.instance_flags.saved_swallowed
             {
                 let ways: Vec<&str> = [
-                    (self.has_property(INFRAVISION), "infravision"),
-                    (self.unblind_telepathy(), "telepathy"),
-                    (self.detect_monsters(), "monster detection"),
+                    (self.hero.has_property(INFRAVISION), "infravision"),
+                    (self.hero.unblind_telepathy(), "telepathy"),
+                    (self.hero.detect_monsters(), "monster detection"),
                 ]
                 .into_iter()
                 .filter(|&(has, _)| has)
@@ -633,7 +634,7 @@ impl Game {
                 let text = self.look_at_monster(monster, Coord { x, y });
                 seen_how = self.how_monster_shows(monster);
                 text
-            } else if self.hallucination() {
+            } else if self.hero.hallucination() {
                 // 'monster' must actually be a statue.
                 self.random_monster_name()
             } else {
@@ -718,7 +719,11 @@ impl Game {
         (
             buf,
             seen_how,
-            if self.hallucination() { None } else { species },
+            if self.hero.hallucination() {
+                None
+            } else {
+                species
+            },
         )
     }
 
@@ -747,7 +752,7 @@ impl Game {
         };
         let mode = self.options.instance_flags.terrain_mode;
         let submerged = self.is_submerged();
-        let hallucinating = self.hallucination() && !self.program.state.game_over;
+        let hallucinating = self.hero.hallucination() && !self.program.state.game_over;
         let mut out_str = String::new();
         let mut first_match = String::new();
         let mut found = 0;
@@ -826,7 +831,7 @@ impl Game {
                 })
                 && !(self.hero_extras.race.species == PM_HUMAN
                     || self.hero_extras.race.species == PM_ELF)
-                && !self.hero_polymorphed()
+                && !self.hero.hero_polymorphed()
             {
                 found += i32::from(append_text(&mut out_str, "you"));
             }
@@ -888,7 +893,7 @@ impl Game {
             let clairvoyant = self.hero.properties[DETECT_MONSTERS]
                 .extrinsic
                 .contains(WornSlots::SPECIAL);
-            let unseen = if clairvoyant || self.blind() {
+            let unseen = if clairvoyant || self.hero.blind() {
                 "unseen creature"
             } else {
                 "remembered, unseen, creature"
@@ -1200,7 +1205,7 @@ impl Game {
 
     /// [`Game::water_body_name`] for terrain `terrain`.
     fn water_body_name_as(&mut self, terrain: Terrain) -> String {
-        let hallucinating = self.hallucination() && !self.program.state.game_over;
+        let hallucinating = self.hero.hallucination() && !self.program.state.game_over;
         let hero_level = self.hero.level;
         let (what, liquid) = match terrain {
             Terrain::LavaPool => ("molten", "lava"),
@@ -1251,9 +1256,9 @@ impl Game {
                 self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
             );
         }
-        let far = self.distance_to_hero(x, y) > near_distance
+        let far = self.hero.distance_to_hero(x, y) > near_distance
             || (!self.display.vision.can_see_location(x, y)
-                && (!self.hero_at(x, y) || self.levitation()));
+                && (!self.hero.hero_at(x, y) || self.hero.levitation()));
         if far && !self.context.loop_state.decor_levitate_override {
             return self.water_body_name(x, y);
         }
@@ -1318,7 +1323,7 @@ impl Game {
             (b'i', 0, "something you're carrying"),
             (b'?', b'n', "something else (by symbol or name)"),
         ];
-        if !self.hero.swallowed && !self.hallucination() {
+        if !self.hero.swallowed && !self.hero.hallucination() {
             choices.extend([
                 (0, 0, ""),
                 (b'm', 0, "nearby monsters"),

@@ -18,7 +18,7 @@
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
-use crate::game::{Clock, Game, MonsterId};
+use crate::game::{Clock, Game, Hero, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::monster::MON_MIGRATING;
 use crate::monster::creation::{
@@ -254,7 +254,7 @@ impl Game {
             || self.terrain_at(x, y) == Terrain::Fountain
         {
             let steed_aloft =
-                self.hero.steed == Some(monster) && (self.flying() || self.levitation());
+                self.hero.steed == Some(monster) && (self.flying() || self.hero.levitation());
             let above_water = (t.is_flyer() || t.is_floater()) && !steed_aloft;
             let was_above_water =
                 old.is_some_and(|o| (o.is_flyer() || o.is_floater()) && !steed_aloft);
@@ -323,7 +323,10 @@ impl Game {
         let in_lava = self.is_lava(x, y) && !aloft;
         let in_fountain = self.terrain_at(x, y) == Terrain::Fountain;
         // A flying hero's steed stays above it.
-        if self.hero.steed == Some(monster) && (self.flying() || self.levitation()) && !water_wall {
+        if self.hero.steed == Some(monster)
+            && (self.flying() || self.hero.levitation())
+            && !water_wall
+        {
             return false;
         }
         // Gremlin multiplying won't go on forever since the hit points keep
@@ -443,7 +446,7 @@ impl Game {
                     self.you(&format!("drown {name}."));
                 }
             }
-            if self.is_engulfing_hero(monster) {
+            if self.hero.is_engulfing_hero(monster) {
                 // This can happen after a purple worm plucks the hero off a
                 // flying steed while over water.
                 let (name, water) = self.in_call_order(
@@ -563,7 +566,7 @@ impl Game {
                 let m = self.monsters.get(id);
                 (Creature::Monster(id), m.undetected, m.trapped)
             }
-            None if self.hero_at(x, y) => (
+            None if self.hero.hero_at(x, y) => (
                 Creature::Hero,
                 self.hero.undetected,
                 self.hero.trap_turns != 0,
@@ -628,7 +631,7 @@ impl Game {
     /// Notes the monsters the hero sees up close for the first time.
     /// C: mon.c:see_nearby_monsters()
     pub(crate) fn see_nearby_monsters(&mut self) {
-        if self.hallucination() || (self.blind() && !self.blind_telepathy()) {
+        if self.hero.hallucination() || (self.hero.blind() && !self.hero.blind_telepathy()) {
             return;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -667,7 +670,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !is_on_map(x, y) || self.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
                 let Some(monster) = self.monster_at_position(x, y) else {
@@ -680,7 +683,7 @@ impl Game {
                 );
                 let t = self.monster_type_of(monster);
                 if !disguised
-                    && (self.hallucination() || (!m.peaceful && !t.has_no_attacks()))
+                    && (self.hero.hallucination() || (!m.peaceful && !t.has_no_attacks()))
                     && (!t.is_hider() || !m.undetected)
                     && !m.is_helpless()
                     && !self.is_scary_square(hero_x, hero_y, monster)
@@ -691,12 +694,6 @@ impl Game {
             }
         }
         false
-    }
-
-    /// C macro: youprop.h:Blind_telepat
-    pub(crate) fn blind_telepathy(&self) -> bool {
-        let p = self.hero.properties[nethack_data::tables::ids::TELEPAT];
-        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
     /// Frees objects whose deletion was deferred; the port defers none.
@@ -711,5 +708,13 @@ impl Clock {
         nethack_data::support::calendar::night(
             &nethack_data::support::calendar::LocalTime::from_epoch(self.now),
         )
+    }
+}
+
+impl Hero {
+    /// C macro: youprop.h:Blind_telepat
+    pub(crate) fn blind_telepathy(&self) -> bool {
+        let p = self.properties[nethack_data::tables::ids::TELEPAT];
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 }

@@ -224,8 +224,8 @@ impl Game {
         }
         self.destroy_object(statue);
         // Avoid hiding under nothing.
-        if self.hero_at(x, y)
-            && self.hero_polymorphed()
+        if self.hero.hero_at(x, y)
+            && self.hero.hero_polymorphed()
             && self.catalog.monster_types[self.hero.current_species.index()].hides_under()
             && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
         {
@@ -257,7 +257,7 @@ impl Game {
         } else {
             "comes to life"
         };
-        if self.hero_at(x, y) || cause == AnimationCause::Spell {
+        if self.hero.hero_at(x, y) || cause == AnimationCause::Spell {
             let m = self.monsters.get(monster);
             let room = self.shop_room_at(m.position.x, m.position.y);
             let shopkeeper = self.shopkeeper_of(room);
@@ -272,7 +272,7 @@ impl Game {
             };
             let line = capitalized(format!("{your}{name}"));
             self.print_message(&format!("{line} {what}!"));
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             // They don't know it's a statue.
             let name = self.random_monster_name();
             self.print_message_the(&format!("{name} suddenly seems more animated."));
@@ -293,7 +293,7 @@ impl Game {
                 "something".to_owned()
             };
             self.you(&format!("find {name} posing as a statue."));
-            if !self.can_spot_monster(monster) && self.blind() {
+            if !self.can_spot_monster(monster) && self.hero.blind() {
                 self.map_invisible(x, y);
             }
             self.stop_occupation();

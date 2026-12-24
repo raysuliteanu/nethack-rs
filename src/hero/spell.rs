@@ -108,7 +108,8 @@ impl Game {
                 self.aggravate();
             }
             2 => {
-                let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.range(100, 250));
+                let n =
+                    self.hero.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.range(100, 250));
                 self.make_blinded(n, true);
             }
             3 => self.lose_all_gold(),
@@ -131,7 +132,7 @@ impl Game {
                 }
                 let was_in_use = self.objects.get(book).in_use;
                 self.objects.get_mut(book).in_use = false;
-                let resists = self.has_property(POISON_RES);
+                let resists = self.hero.has_property(POISON_RES);
                 // C evaluates these arguments in either order.
                 let (n, x) = if resists { (2, 1) } else { (4, 3) };
                 let sides = if resists { 6 } else { 10 };
@@ -146,7 +147,7 @@ impl Game {
                 self.objects.get_mut(book).in_use = was_in_use;
             }
             6 => {
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.shield_effect(self.hero.position.x, self.hero.position.y);
                     self.print_message_the("book radiates explosive energy, but you are unharmed!");
                 } else {
@@ -172,7 +173,7 @@ impl Game {
             self.you("feel a malignant aura surround the magic-absorbing blade.");
             return;
         }
-        let antimagic = self.has_property(ANTIMAGIC);
+        let antimagic = self.hero.has_property(ANTIMAGIC);
         if antimagic {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
         }
@@ -185,7 +186,7 @@ impl Game {
                 .collect()
         };
         let object_count = things(self).len() as i32;
-        let divisor = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
+        let divisor = i32::from(antimagic) + i32::from(self.hero.has_property(HALF_SPDAM)) + 1;
         let count = self.rng.roll(6 / divisor);
         if object_count != 0 {
             for _ in 0..count {
@@ -224,7 +225,7 @@ impl Game {
             } else {
                 self.curse(saddle);
             }
-            if self.blind() {
+            if self.hero.blind() {
                 self.objects.get_mut(saddle).buc_known = false;
             } else {
                 let glows = self.your_object_with_verb_capitalized(saddle, Some("glow"));
@@ -235,7 +236,7 @@ impl Game {
                 };
                 let color = self.hallucination_color(Some(color));
                 self.print_message(&format!("{glows} {color}."));
-                let known = !self.hallucination();
+                let known = !self.hero.hallucination();
                 self.objects.get_mut(saddle).buc_known = known;
             }
         }
@@ -321,7 +322,7 @@ impl Game {
         if self.context.action.spellbook.delay != 0 && lenses && self.rng.below(2) != 0 {
             self.context.action.spellbook.delay += 1;
         }
-        if self.confusion() {
+        if self.hero.confusion() {
             self.confused_book(book.expect("a book to be confused by"));
             self.context.forget_book();
             self.lose_study_time();
@@ -412,11 +413,11 @@ impl Game {
         let book_type = self.objects.get(book).kind;
         let object_class = self.catalog.object_types.types[book_type.index()];
         let level = i32::from(object_class.spell_level());
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         let continuing = self.context.action.spellbook.delay != 0
             && self.context.action.spellbook.book == Some(book);
         let dull = self.catalog.object_types.description(book_type.index()) == Some("dull");
-        if !confused && !self.has_property(SLEEP_RES) && dull {
+        if !confused && !self.hero.has_property(SLEEP_RES) && dull {
             let mut dullness = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
                 dullness -= self.rng.roll(level);
@@ -539,7 +540,7 @@ impl Game {
         self.context.forget_book();
         let n = self.hero_extras.spell_count() as i32;
         let mut bolt_index = self.rng.below(n + 1);
-        if self.confusion() {
+        if self.hero.confusion() {
             bolt_index = bolt_index.max(self.rng.below(n + 1));
         }
         let luck = self.luck();
@@ -623,7 +624,7 @@ impl Game {
     /// Whether the hero cannot cast anything now.
     /// C: spell.c:rejectcasting()
     fn reject_casting(&mut self) -> bool {
-        if self.stunned() {
+        if self.hero.stunned() {
             self.you("are too impaired to cast a spell.");
             true
         } else if !self.can_chant(crate::monster::traits::Creature::Hero) {
@@ -747,7 +748,7 @@ impl Game {
             self.your("skin feels warm for a moment.");
             return;
         }
-        if !self.blind() {
+        if !self.hero.blind() {
             let golden = self.hallucination_color(Some("golden"));
             if spell_protection != 0 {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
@@ -807,7 +808,7 @@ impl Game {
         // C does the greater first.
         let confuse = |g: &mut Game| {
             if confusion != 0 {
-                let n = g.intrinsic_timeout_of(CONFUSION) + confusion;
+                let n = g.hero.intrinsic_timeout_of(CONFUSION) + confusion;
                 g.make_confused(n, false);
             }
         };
@@ -815,7 +816,7 @@ impl Game {
             confuse(self);
         }
         if stun != 0 {
-            let n = self.intrinsic_timeout_of(STUNNED) + stun;
+            let n = self.hero.intrinsic_timeout_of(STUNNED) + stun;
             self.make_stunned(n, false);
         }
         if confusion < stun {
@@ -828,7 +829,7 @@ impl Game {
     /// C: spell.c:spelleffects_check()
     /// C macro: spell.h:SPELL_LEV_PW()
     fn spell_effects_check(&mut self, spell: usize) -> Result<i32, i32> {
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         if self.reject_casting() {
             return Err(ECMD_OK);
         }
@@ -937,7 +938,7 @@ impl Game {
         let hero = self.hero.position;
         for x in hero.x - 10..=hero.x + 10 {
             for y in hero.y - 10..=hero.y + 10 {
-                if !self.hero_at(x, y) && self.can_center_spell(x, y) {
+                if !self.hero.hero_at(x, y) && self.can_center_spell(x, y) {
                     self.temporary_glyph_at(x, y);
                 }
             }
@@ -1179,7 +1180,7 @@ impl Game {
             return;
         }
         const ZT_LIGHTNING: i32 = 5;
-        let beam = if self.hallucination() {
+        let beam = if self.hero.hallucination() {
             self.rng.below_on_display_rng(6)
         } else {
             ZT_LIGHTNING

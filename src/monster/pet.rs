@@ -159,7 +159,7 @@ impl Game {
             return Some(self.pet_type());
         }
         let skill = self.catalog.spell_skill_type(SPE_CREATE_FAMILIAR);
-        let max = 3 * i32::from(self.skill_level(skill));
+        let max = 3 * i32::from(self.hero.skill_level(skill));
         let species = self.random_species_adjusted(0, max);
         if species.is_none() && !quietly {
             self.print_message("There seems to be nothing available for a familiar.");
@@ -291,7 +291,7 @@ impl Game {
             pet_memory.hungry_time = min_hungry_time;
         }
         // The starting pet is made before the move loop, and is not logged.
-        if self.first_breach(|c| &mut c.pets) && self.program.state.in_move_loop {
+        if self.hero.first_breach(|c| &mut c.pets) && self.program.state.in_move_loop {
             let (his, what) = (
                 self.flags.hero_his(),
                 crate::object::names::grammar::an(self.monster_species_name(monster)),
@@ -306,7 +306,7 @@ impl Game {
     /// C: mon.c:see_monster_closeup()
     pub(crate) fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
         // Hallucinatory monsters are not recorded.
-        if self.hallucination() || (self.blind() && !self.has_property(TELEPAT)) {
+        if self.hero.hallucination() || (self.hero.blind() && !self.hero.has_property(TELEPAT)) {
             return;
         }
         let m = self.monsters.get(monster);

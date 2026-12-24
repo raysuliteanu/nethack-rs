@@ -30,7 +30,7 @@ use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -215,7 +215,7 @@ impl Game {
             .map(|y| {
                 let row: String = (start..stop)
                     .map(|x| match self.level.seen_angles_at(Coord { x, y }) {
-                        _ if self.hero_at(x, y) => "@@".to_owned(),
+                        _ if self.hero.hero_at(x, y) => "@@".to_owned(),
                         0 => "  ".to_owned(),
                         angles => format!("{angles:02x}"),
                     })
@@ -240,7 +240,7 @@ impl Game {
         for y in 0..ROWNO as i16 {
             let row: String = (1..COLNO as i16)
                 .map(|x| match self.display.vision.could_see_bits_at(x, y) {
-                    _ if self.hero_at(x, y) => '@',
+                    _ if self.hero.hero_at(x, y) => '@',
                     0 => ' ',
                     seen => char::from(b'0' + seen),
                 })
@@ -259,7 +259,7 @@ impl Game {
                 (1..COLNO as i16)
                     .map(|x| {
                         let cell = self.level.cell(Coord { x, y }).expect("on the map");
-                        if self.hero_at(x, y) {
+                        if self.hero.hero_at(x, y) {
                             '@'
                         } else if cell.terrain.is_wall() || cell.terrain == Terrain::SecretDoor {
                             char::from(b'0' + (cell.door_flags & crate::display::WM_MASK))
@@ -407,7 +407,7 @@ impl Game {
     /// C: wizcmds.c:wiz_throwranges()
     pub(super) fn show_throw_ranges_command(&mut self) -> i32 {
         use crate::combat::hero_throwing::Toss;
-        let recoils = self.topology.is_air_plane(self.hero.level) || self.levitation();
+        let recoils = self.topology.is_air_plane(self.hero.level) || self.hero.levitation();
         let mut lines = vec![
             "throw/hurtle range calculations:".to_owned(),
             format!(
@@ -618,7 +618,7 @@ impl Game {
             }
         }
         lines.push(String::new());
-        self.list_timed_properties(&mut lines);
+        self.hero.list_timed_properties(&mut lines);
         if self.hero.swallow_turns != 0 {
             lines.push(String::new());
             lines.push(format!("Swallow countdown is {}.", self.hero.swallow_turns));
@@ -636,31 +636,6 @@ impl Game {
         }
         self.show_report(WindowKind::Menu, &lines, false);
         crate::command::ECMD_OK
-    }
-
-    /// C: timeout.c:wiz_timeout_queue()
-    fn list_timed_properties(&self, lines: &mut Vec<String>) {
-        let turns = |p: u8| self.hero.properties[p].intrinsic & TIMEOUT;
-        let timed = TIMED_PROPERTIES.iter().filter(|&&(p, _)| turns(p) != 0);
-        let Some(longest) = timed.clone().map(|(_, name)| name.len()).max() else {
-            lines.push("No timed properties.".to_owned());
-            return;
-        };
-        lines.push("Timed properties:".to_owned());
-        lines.push(String::new());
-        let unusual = TIMED_PROPERTIES
-            .iter()
-            .position(|&(p, _)| p == COLD_RES)
-            .expect("it is listed");
-        let mut told = false;
-        for &(p, name) in timed {
-            let index = TIMED_PROPERTIES.iter().position(|t| t.0 == p);
-            if !told && index >= Some(unusual) {
-                lines.push(" -- settable via #wizintrinsic only --".to_owned());
-                told = true;
-            }
-            lines.push(format!(" {name:<longest$} {:4}", turns(p)));
-        }
     }
 
     /// C: region.c:visible_region_summary()
@@ -1261,5 +1236,32 @@ fn c_nan() -> &'static str {
         "-nan"
     } else {
         "nan"
+    }
+}
+
+impl Hero {
+    /// C: timeout.c:wiz_timeout_queue()
+    fn list_timed_properties(&self, lines: &mut Vec<String>) {
+        let turns = |p: u8| self.properties[p].intrinsic & TIMEOUT;
+        let timed = TIMED_PROPERTIES.iter().filter(|&&(p, _)| turns(p) != 0);
+        let Some(longest) = timed.clone().map(|(_, name)| name.len()).max() else {
+            lines.push("No timed properties.".to_owned());
+            return;
+        };
+        lines.push("Timed properties:".to_owned());
+        lines.push(String::new());
+        let unusual = TIMED_PROPERTIES
+            .iter()
+            .position(|&(p, _)| p == COLD_RES)
+            .expect("it is listed");
+        let mut told = false;
+        for &(p, name) in timed {
+            let index = TIMED_PROPERTIES.iter().position(|t| t.0 == p);
+            if !told && index >= Some(unusual) {
+                lines.push(" -- settable via #wizintrinsic only --".to_owned());
+                told = true;
+            }
+            lines.push(format!(" {name:<longest$} {:4}", turns(p)));
+        }
     }
 }

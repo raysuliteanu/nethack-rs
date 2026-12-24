@@ -368,7 +368,7 @@ impl Game {
     /// and pictures their other forms go by.
     /// C macro: you.h:Ugender
     pub(crate) fn hero_own_form_is_female(&self) -> bool {
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             self.hero.own_female
         } else {
             self.flags.female
@@ -381,7 +381,7 @@ impl Game {
     pub(crate) fn report_hero_status(&mut self) {
         use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let mut info = String::new();
-        if self.has_property(SICK) {
+        if self.hero.has_property(SICK) {
             info.push_str(", dying from");
             let kind = self.hero.sickness_type;
             if kind & SICK_VOMITABLE != 0 {
@@ -405,7 +405,7 @@ impl Game {
                 info.push_str(text);
             }
         }
-        if self.blind() {
+        if self.hero.blind() {
             info.push_str(", blind");
             let creamed = i64::from(self.hero.creamed);
             if creamed != 0 {
@@ -441,7 +441,7 @@ impl Game {
         }
         if self.very_fast() {
             info.push_str(", very fast");
-        } else if self.fast() {
+        } else if self.hero.fast() {
             info.push_str(", fast");
         }
         if self.hero.undetected {
@@ -449,7 +449,7 @@ impl Game {
         } else if self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING {
             info.push_str(", disguised");
         }
-        if self.invisible() {
+        if self.hero.invisible() {
             info.push_str(", invisible");
         }
         if let Some(holder) = self.hero.stuck_to {
@@ -489,7 +489,7 @@ impl Game {
         };
         let alignment = crate::hero::role::alignment_text(self.hero.alignment.kind);
         let h = &self.hero;
-        let (level, now, most) = if self.hero_polymorphed() {
+        let (level, now, most) = if self.hero.hero_polymorphed() {
             (
                 i32::from(self.catalog.monster_types[h.current_species.index()].level),
                 h.polymorph_hit_points,
@@ -546,7 +546,7 @@ impl Game {
     /// C: insight.c:background_enlightenment()
     fn report_background(&mut self, report: &Report) {
         let over = report.when.is_over();
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let female = self.hero_own_form_is_female();
         let gender = |female: bool| GENDERS[usize::from(female)].adjective.unwrap_or_default();
         self.report_line(report, "");
@@ -672,7 +672,7 @@ impl Game {
             };
             let what = if self.topology.is_named(here, "rogue") {
                 ", a primitive area"
-            } else if self.topology.is_named(here, "bigrm") && !self.blind() {
+            } else if self.topology.is_named(here, "bigrm") && !self.hero.blind() {
                 ", a very big room"
             } else {
                 ""
@@ -761,12 +761,12 @@ impl Game {
         let over = report.when.is_over();
         self.report_line(report, "");
         self.report_line(report, "Basics:");
-        let most = if self.hero_polymorphed() {
+        let most = if self.hero.hero_polymorphed() {
             self.hero.polymorph_max_hit_points
         } else {
             self.hero.max_hit_points
         };
-        let now = self.current_hit_points().max(0);
+        let now = self.hero.current_hit_points().max(0);
         let text = if now == most && most > 1 {
             format!("all {most} hit points")
         } else {
@@ -784,7 +784,7 @@ impl Game {
             _ => format!("{now} out of {most} {POWER}"),
         };
         self.you_had(report, &text);
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let level = self.creature_type(Creature::Hero).level;
             let text = match level {
                 // The status line shows "HD:0".
@@ -879,7 +879,7 @@ impl Game {
         // Being polymorphed or wearing certain cursed items prevents hero from
         // reliably tracking changes to characteristics.
         let worn = self.hero_extras.worn;
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let mut hidden = polymorphed
             || (!self.hero.properties[FIXED_ABIL].extrinsic.is_empty()
                 && self.what_holds_either_ring(RIN_SUSTAIN_ABILITY).is_some());
@@ -950,7 +950,7 @@ impl Game {
             self.monster_name_with(steed, article, None, flags, false)
         });
         let mut you_too = "You ".to_owned();
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let mut text = "transformed".to_owned();
             if self.hero_is_genocided() {
                 let feel = if over { "felt" } else { "feel" };
@@ -964,8 +964,8 @@ impl Game {
             you_too.push_str(&format!("and {name} "));
         }
         // Other movement situations that hero should always know.
-        if self.levitation() {
-            if self.levitates_at_will() && magic {
+        if self.hero.levitation() {
+            if self.hero.levitates_at_will() && magic {
                 self.you_were(report, "levitating, at will");
             } else {
                 let how = format!("levitating{}", self.source_of_property(LEVITATION));
@@ -993,7 +993,7 @@ impl Game {
             };
             self.you_were_by(report, &format!("walking on {on}"), WWALKING);
         }
-        if self.hero_polymorphed()
+        if self.hero.hero_polymorphed()
             && (self.hero.undetected
                 || self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING)
         {
@@ -1054,16 +1054,16 @@ impl Game {
         if property(self, VOMITING) != 0 {
             self.you_were(report, "nauseated");
         }
-        if self.stunned() {
+        if self.hero.stunned() {
             self.you_were(report, "stunned");
         }
-        if self.confusion() {
+        if self.hero.confusion() {
             self.you_were(report, "confused");
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.you_were(report, "hallucinating");
         }
-        if self.blind() {
+        if self.hero.blind() {
             let blinded = property(self, BLINDED);
             let how = if blinded & FROMOUTSIDE != 0 {
                 "permanently"
@@ -1095,7 +1095,7 @@ impl Game {
                 self.you_were(report, &text);
             }
         }
-        if self.deaf() {
+        if self.hero.deaf() {
             self.you_were_by(report, "deaf", DEAF);
         }
         // External troubles, more or less.
@@ -1154,7 +1154,8 @@ impl Game {
                 let m = self.monsters.get(monster);
                 let (dx, dy) = (m.position.x - hero.x, m.position.y - hero.y);
                 let where_ = crate::interface::pick_position::distance_description(dx, dy, true);
-                let how = if self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks()
+                let how = if self.hero.hero_polymorphed()
+                    && self.creature_type(Creature::Hero).sticks()
                 {
                     "holding"
                 } else {
@@ -1200,7 +1201,7 @@ impl Game {
             let why = self.source_of_property(FUMBLING);
             self.report_fact(report, "You ", "fumble", "fumbled", &why);
         }
-        if self.sleepy() && (magic || self.knows_cause(SLEEPY)) {
+        if self.hero.sleepy() && (magic || self.knows_cause(SLEEPY)) {
             let why = self.source_of_property(SLEEPY);
             let left = self.options.wizard_note(property(self, SLEEPY) & timeout);
             let how = format!(" asleep uncontrollably{why}{left}");
@@ -1260,7 +1261,7 @@ impl Game {
         // Unlike ring of increase accuracy's effect, the monk's suit penalty
         // is too blatant to be restricted to magical enlightenment.
         if self.options.instance_flags.tux_penalty
-            && !self.hero_polymorphed()
+            && !self.hero.hero_polymorphed()
             && let Some(suit) = self.hero_extras.worn.body_armor
         {
             let exact = over || self.options.wizard_mode;
@@ -1292,7 +1293,7 @@ impl Game {
     fn walks_on_water(&self) -> bool {
         let hero = self.hero.position;
         !self.hero.underwater
-            && !self.levitation()
+            && !self.hero.levitation()
             && !self.flying()
             && self.water_walking()
             && (self.is_pool(hero.x, hero.y) || self.is_lava(hero.x, hero.y))
@@ -1435,7 +1436,7 @@ impl Game {
         if skill == P_NONE || ammunition {
             return;
         }
-        let level = self.skill_level(skill);
+        let level = self.hero.skill_level(skill);
         let has = !matches!(level, P_UNSKILLED | P_SKILLED);
         let how = if level == P_ISRESTRICTED {
             "no".to_owned() // Restricted.
@@ -1470,7 +1471,7 @@ impl Game {
     fn report_two_weapon_skill(&mut self, report: &Report, first: SkillKind, text: &str) {
         let second = self.weapon_type(self.hero_extras.worn.swap_weapon);
         let level_name = |g: &Self, skill: SkillKind| g.skill_level_name(skill).to_lowercase();
-        let both = self.skill_level(P_TWO_WEAPON_COMBAT);
+        let both = self.hero.skill_level(P_TWO_WEAPON_COMBAT);
         let (both, both_name) = if both == P_ISRESTRICTED {
             (P_UNSKILLED, "restricted".to_owned())
         } else {
@@ -1480,7 +1481,7 @@ impl Game {
         let (mut also_limited, mut also_limits, mut also_equal) = ("", "", false);
         for skill in [first, second] {
             let is_second = skill == second && first != second;
-            let level = self.skill_level(skill);
+            let level = self.hero.skill_level(skill);
             let has = level != P_UNSKILLED && level != P_SKILLED;
             let name = self.hero_extras.skill_name(skill);
             match both.cmp(&level) {
@@ -1619,7 +1620,7 @@ impl Game {
         if self.hero.properties[INVULNERABLE].intrinsic != 0 {
             self.you_were_by(report, "invulnerable", INVULNERABLE);
         }
-        let has = |g: &Game, p: u8| g.has_property(p);
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if has(self, ANTIMAGIC) {
             self.you_were_by(report, "magic-protected", ANTIMAGIC);
         }
@@ -1684,11 +1685,11 @@ impl Game {
             let why = self.blocker_of_property(BLINDED);
             self.you_could(report, &format!("see{why}")); // Eyes of the Overworld.
         }
-        if has(self, BLND_RES) && !self.blind() {
+        if has(self, BLND_RES) && !self.hero.blind() {
             self.you_were_by(report, "not subject to light-induced blindness", BLND_RES);
         }
         if has(self, SEE_INVIS) {
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.report_fact_by(report, ["You ", "see", "saw", " invisible"], SEE_INVIS);
             } else if sight.intrinsic & FROMOUTSIDE == 0 {
                 self.report_fact(
@@ -1760,7 +1761,7 @@ impl Game {
         if has(self, SEARCHING) {
             self.you_had_by(report, "automatic searching", SEARCHING);
         }
-        if self.clairvoyant() {
+        if self.hero.clairvoyant() {
             self.you_were_by(report, "clairvoyant", CLAIRVOYANT);
         } else if has(self, CLAIRVOYANT) {
             let why =
@@ -1820,7 +1821,7 @@ impl Game {
             };
             self.you_were_by(report, &format!("{how}charismatic"), ADORNED);
         }
-        let invisible = self.invisible();
+        let invisible = self.hero.invisible();
         if invisible && !has(self, SEE_INVIS) {
             self.you_were_by(report, "invisible", INVIS);
         } else if invisible {
@@ -1891,7 +1892,7 @@ impl Game {
         if would_fly {
             // Wording quibble: for past tense, "hadn't been" would sound
             // better than "weren't".
-            let why = if self.levitation() {
+            let why = if self.hero.levitation() {
                 " if you weren't levitating"
             } else if blocked == WornSlots::SPECIAL {
                 " if you weren't trapped"
@@ -1957,7 +1958,7 @@ impl Game {
         let to_hit = i32::from(self.hero.to_hit_bonus);
         if to_hit != 0 {
             let mut text = combat_bonus("to hit", to_hit, exact);
-            if self.options.instance_flags.tux_penalty && !self.hero_polymorphed() {
+            if self.options.instance_flags.tux_penalty && !self.hero.hero_polymorphed() {
                 let penalty = self.hero_extras.role.spell_armor;
                 let how = if to_hit < 0 {
                     "increasing"
@@ -2047,7 +2048,7 @@ impl Game {
             );
         }
         if self.unchanging() {
-            if !self.hero_polymorphed() {
+            if !self.hero.hero_polymorphed() {
                 self.you_could_by(report, "not change from your current form", UNCHANGING);
             }
             // Blocked shape changes.
@@ -2080,7 +2081,7 @@ impl Game {
         }
         let form = self.hero.current_species;
         let lycanthropy = self.hero.lycanthropy;
-        if self.hero_polymorphed()
+        if self.hero.hero_polymorphed()
             && form != lycanthropy
             // Dying of turning into slime is not worth mentioning again.
             && !(report.when == LookedAt::Dead && form == PM_GREEN_SLIME && !self.unchanging())
@@ -2118,14 +2119,14 @@ impl Game {
             };
             self.you_were(report, &format!("{name}{beast}"));
         }
-        if self.unchanging() && self.hero_polymorphed() {
+        if self.unchanging() && self.hero.hero_polymorphed() {
             self.you_could_by(report, "not change from your current form", UNCHANGING);
         }
         if self.hero_hates_silver() {
             self.you_were(report, "harmed by silver");
         }
         // Movement and non-armor-based protection.
-        if self.fast() {
+        if self.hero.fast() {
             let how = if self.very_fast() {
                 "very fast"
             } else {
@@ -2400,8 +2401,8 @@ impl Game {
         }
         // Ascending comes last and the Amulet, which was delivered then, next to
         // last.
-        if self.remove_achievement(ACHIEVEMENT_ASCENDED) {
-            if self.remove_achievement(ACHIEVEMENT_AMULET) {
+        if self.hero.remove_achievement(ACHIEVEMENT_ASCENDED) {
+            if self.hero.remove_achievement(ACHIEVEMENT_AMULET) {
                 self.record_achievement(ACHIEVEMENT_AMULET);
             }
             self.record_achievement(ACHIEVEMENT_ASCENDED);

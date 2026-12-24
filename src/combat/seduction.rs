@@ -34,7 +34,8 @@ impl Game {
     /// The hero is somewhere else than `monster` now, or will be.
     fn seduction_interrupted(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        self.hero.level_change_flags != 0 || self.distance_to_hero(m.position.x, m.position.y) > 2
+        self.hero.level_change_flags != 0
+            || self.hero.distance_to_hero(m.position.x, m.position.y) > 2
     }
 
     /// Whether the hero's charisma makes a seducer ask first.
@@ -161,7 +162,7 @@ impl Game {
                 }
             }
             // Being deaf bypasses the question.
-            if !self.deaf() && self.charms_seducer() {
+            if !self.hero.deaf() && self.charms_seducer() {
                 if !self.seducer_asks_for_ring(ring, " looks pretty.  May I have it?\"") {
                     continue;
                 }
@@ -215,7 +216,7 @@ impl Game {
                     break; // No point trying further rings.
                 }
             }
-            if !self.deaf() && self.charms_seducer() {
+            if !self.hero.deaf() && self.charms_seducer() {
                 let question = " looks pretty.  Would you wear it for me?\"";
                 if !self.seducer_asks_for_ring(ring, question) {
                     continue;
@@ -284,7 +285,7 @@ impl Game {
         ]
         .iter()
         .all(|&g| self.hero_extras.garment(g).is_none());
-        let how = if self.deaf() {
+        let how = if self.hero.deaf() {
             "seems to murmur into your ear"
         } else if naked {
             "murmurs sweet nothings into your ear"
@@ -338,7 +339,7 @@ impl Game {
         if self.seduction_interrupted(monster) {
             return;
         }
-        if self.deaf() {
+        if self.hero.deaf() {
             self.print_message(&format!("{seducer} takes off your {name}."));
         } else if self.charms_seducer() {
             let dear = if self.rng.below(2) == 0 {
@@ -370,7 +371,7 @@ impl Game {
     /// C: mhitu.c:doseduce()
     /// C: invent.c:u_carried_gloves()
     fn seducer_gives_up(&mut self, monster: MonsterId, seen: bool) {
-        if !self.deaf() {
+        if !self.hero.deaf() {
             let today = nethack_data::support::calendar::yyyymmdd(
                 &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
             );
@@ -419,7 +420,11 @@ impl Game {
             0 => {
                 self.you_feel("drained of energy.");
                 self.hero.energy = 0;
-                let sides = if self.has_property(HALF_PHDAM) { 5 } else { 10 };
+                let sides = if self.hero.has_property(HALF_PHDAM) {
+                    5
+                } else {
+                    10
+                };
                 self.hero.max_energy -= self.rng.roll(sides);
                 self.exercise(A_CON, false);
                 self.hero.max_energy = self.hero.max_energy.max(0);
@@ -495,7 +500,7 @@ impl Game {
             _ => {
                 self.you_feel("restored to health!");
                 self.hero.hit_points = self.hero.max_hit_points;
-                if self.hero_polymorphed() {
+                if self.hero.hero_polymorphed() {
                     self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
                 }
                 self.exercise(A_STR, true);
@@ -539,7 +544,7 @@ impl Game {
         }
         cost = cost.min(money);
         if cost == 0 {
-            if self.deaf() {
+            if self.hero.deaf() {
                 self.print_message("No charge.");
             } else {
                 self.verbalize("It's on the house!");
@@ -588,7 +593,7 @@ impl Game {
             TELEPORT => self.you_feel("less jumpy."),
             POISON_RES => self.you_feel("a little sick!"),
             TELEPAT => {
-                if self.blind() && !self.has_property(TELEPAT) {
+                if self.hero.blind() && !self.hero.has_property(TELEPAT) {
                     self.see_monsters(); // Can't sense monsters anymore!
                 }
                 self.your("senses fail!");
@@ -596,14 +601,14 @@ impl Game {
             COLD_RES => self.you_feel("cooler."),
             INVIS => self.you_feel("paranoid."),
             SEE_INVIS => {
-                if !self.see_invisible() {
+                if !self.hero.see_invisible() {
                     self.set_mimic_blocking();
                     self.see_monsters();
                     // Might not be able to see self anymore.
                     let hero = self.hero.position;
                     self.update_location(hero.x, hero.y);
                 }
-                self.you(if self.hallucination() {
+                self.you(if self.hero.hallucination() {
                     "tawt you taw a puttie tat!"
                 } else {
                     "thought you saw something!"

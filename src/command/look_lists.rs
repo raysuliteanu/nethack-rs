@@ -15,7 +15,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::game::{Game, Options};
+use crate::game::{Game, Hero, Options};
 use crate::interface::pick_position::{
     GPCOORDS_COMPASS, GPCOORDS_MAP, GPCOORDS_NONE, GPCOORDS_SCREEN, glyph_is_object,
     glyph_is_warning,
@@ -31,23 +31,6 @@ use nethack_data::tables::ids::*;
 const NEAR: i16 = 8;
 
 impl Game {
-    /// The places on the map, row by row, or only those `nearby` the hero.
-    /// C: pager.c:look_region_nearby()
-    fn places_to_look_at(&self, nearby: bool) -> Vec<Coord> {
-        let hero = self.hero.position;
-        let (most_x, most_y) = (COLNO as i16 - 1, ROWNO as i16 - 1);
-        let (columns, rows) = if nearby {
-            (
-                (hero.x - NEAR).max(1)..=(hero.x + NEAR).min(most_x),
-                (hero.y - NEAR).max(0)..=(hero.y + NEAR).min(most_y),
-            )
-        } else {
-            (1..=most_x, 0..=most_y)
-        };
-        rows.flat_map(|y| columns.clone().map(move |x| Coord { x, y }))
-            .collect()
-    }
-
     /// Starts a list in `window` with a `title`.
     fn put_list_title(&mut self, window: WindowId, title: &str) {
         self.window.put_string(window, TextAttribute::NONE, title);
@@ -66,7 +49,7 @@ impl Game {
         text: &str,
     ) {
         let mode = self.options.list_coordinates();
-        let mut place = self.coordinate_description(at, mode);
+        let mut place = self.hero.coordinate_description(at, mode);
         if pad {
             place.push(' ');
         }
@@ -89,13 +72,13 @@ impl Game {
         let window = self.window.create_window(WindowKind::Text);
         let what = if monsters { "monsters" } else { "objects" };
         let mut any = false;
-        for at in self.places_to_look_at(nearby) {
+        for at in self.hero.places_to_look_at(nearby) {
             let Coord { x, y } = at;
             let glyph = self.glyph_at(x, y);
             let text = if !monsters {
                 glyph_is_object(glyph).then(|| self.look_at_object(x, y, glyph))
             } else if glyph_is_monster(glyph) {
-                if self.hero_at(x, y) && self.can_spot_self() {
+                if self.hero.hero_at(x, y) && self.hero.can_spot_self() {
                     Some(self.look_at_self())
                 } else {
                     self.monster_at_position(x, y)
@@ -117,8 +100,8 @@ impl Game {
                     let hero = self.hero.position;
                     let mode = self.options.list_coordinates();
                     let near = if mode != GPCOORDS_COMPASS {
-                        self.coordinate_description(hero, mode)
-                    } else if self.can_spot_self() {
+                        self.hero.coordinate_description(hero, mode)
+                    } else if self.hero.can_spot_self() {
                         "you".to_owned()
                     } else {
                         "your position".to_owned()
@@ -162,7 +145,7 @@ impl Game {
         let mut any = false;
         let level = self.hero.level;
         let shifting = self.topology.is_water_plane(level) || self.topology.is_air_plane(level);
-        for at in self.places_to_look_at(nearby) {
+        for at in self.hero.places_to_look_at(nearby) {
             let Coord { x, y } = at;
             let mut glyph = self.glyph_at(x, y);
             let known = self
@@ -203,7 +186,7 @@ impl Game {
     pub(super) fn list_shown_engravings(&mut self, nearby: bool) {
         let window = self.window.create_window(WindowKind::Text);
         let mut any = false;
-        for at in self.places_to_look_at(nearby) {
+        for at in self.hero.places_to_look_at(nearby) {
             let Coord { x, y } = at;
             let index = crate::dungeon::level::cell_index(x, y);
             let remembered = self.level.memory[index];
@@ -379,5 +362,24 @@ impl Options {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
         }
+    }
+}
+
+impl Hero {
+    /// The places on the map, row by row, or only those `nearby` the hero.
+    /// C: pager.c:look_region_nearby()
+    fn places_to_look_at(&self, nearby: bool) -> Vec<Coord> {
+        let hero = self.position;
+        let (most_x, most_y) = (COLNO as i16 - 1, ROWNO as i16 - 1);
+        let (columns, rows) = if nearby {
+            (
+                (hero.x - NEAR).max(1)..=(hero.x + NEAR).min(most_x),
+                (hero.y - NEAR).max(0)..=(hero.y + NEAR).min(most_y),
+            )
+        } else {
+            (1..=most_x, 0..=most_y)
+        };
+        rows.flat_map(|y| columns.clone().map(move |x| Coord { x, y }))
+            .collect()
     }
 }

@@ -24,7 +24,7 @@ use super::{
     TRAVP_GUESS, TRAVP_TRAVEL,
 };
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, Hero, MonsterId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -107,7 +107,7 @@ impl Game {
     /// C: hack.c:carrying_too_much()
     fn carrying_too_much(&mut self) -> bool {
         let load = self.near_capacity();
-        let (hit_points, max_hit_points) = if self.hero_polymorphed() {
+        let (hit_points, max_hit_points) = if self.hero.hero_polymorphed() {
             (
                 self.hero.polymorph_hit_points,
                 self.hero.polymorph_max_hit_points,
@@ -115,7 +115,7 @@ impl Game {
         } else {
             (self.hero.hit_points, self.hero.max_hit_points)
         };
-        let limit = if self.hero_polymorphed() { 5 } else { 10 };
+        let limit = if self.hero.hero_polymorphed() { 5 } else { 10 };
         if (load >= OVERLOADED
             || (load > SLT_ENCUMBER && hit_points < limit && hit_points != max_hit_points))
             && !self.topology.is_named(self.hero.level, "air")
@@ -170,7 +170,7 @@ impl Game {
             return false;
         }
         let hero_level = self.hero.level;
-        let floats = self.levitation()
+        let floats = self.hero.levitation()
             || self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water");
         self.you(if floats {
@@ -196,20 +196,14 @@ impl Game {
     /// Whether the hero, stunned or confused, moves just anywhere.
     /// C: hack.c:u_maybe_impaired()
     fn hero_maybe_impaired(&mut self) -> bool {
-        self.stunned() || (self.confusion() && self.rng.below(5) == 0)
-    }
-
-    /// Whether the hero cannot move diagonally.
-    /// C macro: hack.h:NODIAG()
-    fn hero_moves_like_grid_bug(&self) -> bool {
-        self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG
+        self.hero.stunned() || (self.hero.confusion() && self.rng.below(5) == 0)
     }
 
     /// Picks a random direction, for an impaired hero.
     /// C: cmd.c:confdir()
     pub(crate) fn confused_direction(&mut self, force_impairment: bool) {
         if force_impairment || self.hero_maybe_impaired() {
-            let directions = if self.hero_moves_like_grid_bug() {
+            let directions = if self.hero.hero_moves_like_grid_bug() {
                 4
             } else {
                 8
@@ -298,7 +292,7 @@ impl Game {
                 crate::monster::creation::APPEARANCE_FURNITURE
                     | crate::monster::creation::APPEARANCE_OBJECT
             ) && !self.protected_from_shape_changers();
-            if (!self.blind() && self.monster_visible(monster) && !hidden)
+            if (!self.hero.blind() && self.monster_visible(monster) && !hidden)
                 || self.senses_monster(monster)
             {
                 self.set_multi_turn(0);
@@ -387,7 +381,7 @@ impl Game {
             self.set_multi_turn(0);
         }
         // The hero's tread may disturb nearby buried zombies.
-        if !self.levitation()
+        if !self.hero.levitation()
             && !self.flying()
             && !self.stealth()
             && self.catalog.monster_types[self.hero.current_species.index()].corpse_weight as i32
@@ -513,7 +507,7 @@ impl Game {
         let peaceful = m.peaceful;
         if disguised && !self.protected_from_shape_changers() && !self.senses_monster(monster) {
             self.stumble_onto_mimic(monster);
-        } else if peaceful && !self.hallucination() {
+        } else if peaceful && !self.hero.hallucination() {
             // "dog" or "Fido", no "invisible dog" or "it".
             let name = self.monster_exact_name(monster);
             self.print_message(&format!("Pardon me, {name}."));
@@ -608,7 +602,7 @@ impl Game {
             }
             self.remove_from_inventory(object);
             let acid = self.objects.get(object).kind == nethack_data::tables::ids::POT_ACID;
-            let in_view = !self.blind();
+            let in_view = !self.hero.blind();
             self.break_message(object, in_view);
             self.break_object(
                 object,
@@ -669,7 +663,7 @@ impl Game {
         let skill = self.wielded_weapon_skill_type();
         // Restricted or unskilled: -1, basic: 0, skilled: 1, expert: 2, and so
         // on.
-        let skill_bonus = i32::from(self.skill_level(skill)).max(i32::from(P_UNSKILLED)) - 2;
+        let skill_bonus = i32::from(self.hero.skill_level(skill)).max(i32::from(P_UNSKILLED)) - 2;
         // Higher value is worse for player.
         let roll = self.rng.below(if weapon.is_some() {
             20
@@ -979,7 +973,7 @@ impl Game {
             TrapResult::Killed => {
                 // You killed your pet by direct action, so get experience and
                 // possibly penalties.
-                if self.first_breach(|c| &mut c.kills) {
+                if self.hero.first_breach(|c| &mut c.kills) {
                     self.live_log(
                         crate::command::chronicle::LOG_CONDUCT,
                         "killed for the first time",
@@ -1007,10 +1001,10 @@ impl Game {
     fn avoid_trap_or_region(&mut self, at: Coord) -> bool {
         let Coord { x, y } = at;
         let reckless = !self.context.action.no_pickup || self.context.action.run_mode != 0;
-        if !self.blind()
-            && !self.stunned()
-            && !self.confusion()
-            && !self.hallucination()
+        if !self.hero.blind()
+            && !self.hero.stunned()
+            && !self.hero.confusion()
+            && !self.hero.hallucination()
             && reckless
             && let Some(new_region) = self.visible_region_at(x, y)
             // From one cloud into another, only a poisonous one matters.
@@ -1034,8 +1028,8 @@ impl Game {
                 }
             }
         }
-        if !self.stunned()
-            && !self.confusion()
+        if !self.hero.stunned()
+            && !self.hero.confusion()
             && reckless
             && let Some(trap) = self
                 .trap_at(nethack_data::support::coord::Coord { x, y })
@@ -1053,7 +1047,7 @@ impl Game {
     /// C: hack.c:slippery_ice_fumbling()
     fn slippery_ice_fumbling(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let on_ice = !self.levitation() && self.is_ice(hero_x, hero_y);
+        let on_ice = !self.hero.levitation() && self.is_ice(hero_x, hero_y);
         use crate::hero::attributes::TIMEOUT;
         use crate::monster::traits::Creature;
         use nethack_data::tables::ids::{FROMOUTSIDE, FUMBLING};
@@ -1071,7 +1065,7 @@ impl Game {
                 || t.is_whirly()
         };
         if on_ice && !sure_footed() {
-            let cold_resistant = self.has_property(nethack_data::tables::ids::COLD_RES);
+            let cold_resistant = self.hero.has_property(nethack_data::tables::ids::COLD_RES);
             if self.rng.below(if cold_resistant { 3 } else { 2 }) == 0 {
                 let fumbling = &mut self.hero.properties[FUMBLING].intrinsic;
                 // Slip on next move.
@@ -1090,7 +1084,7 @@ impl Game {
             return false;
         }
         if self.avoid_moving_on_trap(x, y, would_stop)
-            || (self.blind() && self.avoid_moving_on_liquid(x, y, would_stop))
+            || (self.hero.blind() && self.avoid_moving_on_liquid(x, y, would_stop))
         {
             self.set_multi_turn(0);
             if would_stop {
@@ -1126,7 +1120,7 @@ impl Game {
     /// Whether to stop before known water or lava at (`x`, `y`).
     /// C: hack.c:avoid_moving_on_liquid()
     fn avoid_moving_on_liquid(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let in_air = self.levitation() || self.flying();
+        let in_air = self.hero.levitation() || self.flying();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let terrain = self.terrain_at(x, y);
         let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
@@ -1161,8 +1155,8 @@ impl Game {
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if new_terrain != self.hero_simple_floor_type(hero_x, hero_y)
-            && !self.stunned()
-            && !self.confusion()
+            && !self.hero.stunned()
+            && !self.hero.confusion()
             && self
                 .level
                 .seen_angles_at(nethack_data::support::coord::Coord { x, y })
@@ -1201,7 +1195,7 @@ impl Game {
         if self.terrain_at(x, y) == Terrain::LavaWall {
             return Terrain::LavaWall;
         }
-        let in_air = self.levitation() || self.flying() || !self.grounded_hero();
+        let in_air = self.hero.levitation() || self.flying() || !self.grounded_hero();
         if !in_air && self.is_pool(x, y) {
             Terrain::Pool
         } else if !in_air && self.is_lava(x, y) {
@@ -1224,12 +1218,12 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         // Grid bugs stop trying to move diagonally.
-        if self.hero_moves_like_grid_bug() && dx != 0 && dy != 0 {
+        if self.hero.hero_moves_like_grid_bug() && dx != 0 && dy != 0 {
             self.you("cannot move diagonally.");
             self.set_multi_turn(0);
             return;
         }
-        if self.blind() || self.context.action.run_mode == 0 {
+        if self.hero.blind() || self.context.action.run_mode == 0 {
             return;
         }
         let run = self.context.action.run_mode;
@@ -1239,11 +1233,11 @@ impl Game {
         'outer: for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
                 let in_front = x == hero_x + dx && y == hero_y + dy;
-                if !crate::dungeon::level::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
                 // Grid bugs ignore diagonals.
-                if self.hero_moves_like_grid_bug() && x != hero_x && y != hero_y {
+                if self.hero.hero_moves_like_grid_bug() && x != hero_x && y != hero_y {
                     continue;
                 }
                 let monster = self.monster_at_position(x, y);
@@ -1443,7 +1437,7 @@ impl Game {
             .attacks
             .iter()
             .find(|a| a.kind == nethack_data::tables::ids::AT_EXPL)
-            .filter(|_| self.hero_polymorphed());
+            .filter(|_| self.hero.hero_polymorphed());
         let mut boulder = None;
         let solid;
         let target;
@@ -1464,7 +1458,7 @@ impl Game {
             if !underwater {
                 boulder = at(self, BOULDER);
                 if crate::command::look::glyph_is_statue(glyph)
-                    || (self.hallucination() && crate::display::glyph_is_monster(glyph))
+                    || (self.hero.hallucination() && crate::display::glyph_is_monster(glyph))
                 {
                     boulder = at(self, STATUE);
                 }
@@ -1537,5 +1531,13 @@ impl Game {
             self.return_to_own_form();
         }
         true
+    }
+}
+
+impl Hero {
+    /// Whether the hero cannot move diagonally.
+    /// C macro: hack.h:NODIAG()
+    fn hero_moves_like_grid_bug(&self) -> bool {
+        self.current_species == nethack_data::tables::ids::PM_GRID_BUG
     }
 }

@@ -13,7 +13,7 @@
 
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use nethack_data::support::coord::Coord;
@@ -175,7 +175,7 @@ impl Game {
                 .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
                 .map(|t| t.position)
         {
-            let how = match self.distance_to_hero(portal.x, portal.y) {
+            let how = match self.hero.distance_to_hero(portal.x, portal.y) {
                 ..=9 => Some("hot!"),
                 10..=64 => Some("very warm."),
                 65..=144 => Some("warm."),
@@ -196,7 +196,7 @@ impl Game {
                 let m = self.monsters.get_mut(monster);
                 m.sleeping = false;
                 let (x, y) = (m.position.x, m.position.y);
-                if self.distance_to_hero(x, y) > 2 {
+                if self.hero.distance_to_hero(x, y) > 2 {
                     self.you(
                         "get the creepy feeling that somebody noticed your taking the Amulet.",
                     );
@@ -232,18 +232,6 @@ impl Game {
             .find(|&o| self.is_prize(o, prize))
     }
 
-    /// C: wizard.c:you_have()
-    fn hero_has_prize(&self, prize: Prize) -> bool {
-        let has = &self.hero.special_items;
-        match prize {
-            Prize::Amulet => has.amulet,
-            Prize::Bell => has.bell,
-            Prize::Candelabrum => has.menorah,
-            Prize::Book => has.book,
-            Prize::QuestArtifact => has.quest_artifact,
-        }
-    }
-
     /// How `monster` can get `prize`, if it wants it and someone else has it;
     /// its goal is then where that is.
     /// C: wizard.c:target_on()
@@ -258,7 +246,7 @@ impl Game {
         }
         let mut found = None;
         if !self.monster_has_prize(monster, prize) {
-            if self.hero_has_prize(prize) {
+            if self.hero.hero_has_prize(prize) {
                 found = Some((self.hero.position, Strategy::Hero(prize)));
             } else if let Some(object) = self.prize_on_floor(prize) {
                 let o = self.objects.get(object);
@@ -364,7 +352,7 @@ impl Game {
                 {
                     return;
                 }
-                if self.hero_at(goal.x, goal.y) || matches!(strategy, Strategy::Hero(_)) {
+                if self.hero.hero_at(goal.x, goal.y) || matches!(strategy, Strategy::Hero(_)) {
                     // The player is standing on it (or has it).
                     self.go_near_or_stay(monster, goal);
                 } else if matches!(strategy, Strategy::Floor(_)) {
@@ -417,7 +405,8 @@ impl Game {
             (m.position.x, m.position.y)
         };
         // If the hero is not around, cast healing spells.
-        if self.distance_to_hero(x, y) > BOLT_LIM * BOLT_LIM && m.hit_points <= m.max_hit_points - 8
+        if self.hero.distance_to_hero(x, y) > BOLT_LIM * BOLT_LIM
+            && m.hit_points <= m.max_hit_points - 8
         {
             let amount = self.rng.roll(8);
             self.heal_monster(monster, amount, 0);
@@ -516,7 +505,7 @@ impl Game {
         m.tameness = 0;
         m.peaceful = false;
         self.set_malign(wizard);
-        if !self.deaf() {
+        if !self.hero.deaf() {
             self.print_message("A voice booms out...");
             self.verbalize(&format!("So thou thought thou couldst {verb} me, fool."));
         }
@@ -575,7 +564,7 @@ impl Game {
         match which {
             0 | 1 => self.you_feel("vaguely nervous."),
             2 => {
-                if !self.blind() {
+                if !self.hero.blind() {
                     let color = self.hallucination_color(Some("black"));
                     self.you(&format!("notice a {color} glow surrounding you."));
                 }
@@ -607,7 +596,7 @@ impl Game {
     /// `monster` insults or intimidates the hero.
     /// C: wizard.c:cuss()
     pub(super) fn monster_cusses(&mut self, monster: MonsterId) {
-        if self.deaf() {
+        if self.hero.deaf() {
             return;
         }
         let m = self.monsters.get(monster);
@@ -677,5 +666,19 @@ impl Game {
             }
         }
         self.wake_monsters_near(x, y, 5 * 5);
+    }
+}
+
+impl Hero {
+    /// C: wizard.c:you_have()
+    fn hero_has_prize(&self, prize: Prize) -> bool {
+        let has = &self.special_items;
+        match prize {
+            Prize::Amulet => has.amulet,
+            Prize::Bell => has.bell,
+            Prize::Candelabrum => has.menorah,
+            Prize::Book => has.book,
+            Prize::QuestArtifact => has.quest_artifact,
+        }
     }
 }

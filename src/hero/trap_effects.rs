@@ -56,10 +56,10 @@ impl Game {
     /// tells.
     /// C: trap.c:reset_utrap()
     pub(crate) fn free_hero_from_trap(&mut self, message: bool) {
-        let (levitated, flew) = (self.levitation(), self.flying());
+        let (levitated, flew) = (self.hero.levitation(), self.flying());
         self.set_hero_trapped(0, TT_NONE);
         if message {
-            if !levitated && self.levitation() {
+            if !levitated && self.hero.levitation() {
                 self.float_up();
             }
             if !flew && self.flying() {
@@ -96,7 +96,8 @@ impl Game {
             self.print_message(&format!("Air currents pull you down into {whose} {what}!"));
         } else if !forced {
             let plunged = flags & (TOOKPLUNGE | VIASITTING) != 0;
-            let in_air = flags & HURTLING != 0 || self.levitation() || (self.flying() && !plunged);
+            let in_air =
+                flags & HURTLING != 0 || self.hero.levitation() || (self.flying() && !plunged);
             if is_floor_triggered(kind) && in_air {
                 if seen {
                     let step = self.hero_locomotion("step");
@@ -107,7 +108,7 @@ impl Game {
             }
             let clings = self.creature_type(Creature::Hero).is_clinger();
             if seen
-                && !self.has_property(FUMBLING)
+                && !self.hero.has_property(FUMBLING)
                 && !matches!(kind, MAGIC_PORTAL | VIBRATING_SQUARE | ANTI_MAGIC)
                 && flags & (FORCEBUNGLE | TOOKPLUNGE) == 0
                 && !joined_pit
@@ -203,7 +204,7 @@ impl Game {
     fn missile_lands_at_hero(&mut self, object: ObjectId) {
         let hero = self.hero.position;
         self.place_object(object, hero.x, hero.y);
-        if !self.blind() {
+        if !self.hero.blind() {
             self.observe_object(object);
         }
         self.stack_object(object);
@@ -300,7 +301,7 @@ impl Game {
             self.print_message("It passes harmlessly through you.");
             harmless = true;
         }
-        if !self.blind() {
+        if !self.hero.blind() {
             self.observe_object(rock);
         }
         self.stack_object(rock);
@@ -316,10 +317,10 @@ impl Game {
     fn board_squeaks_under_hero(&mut self, trap: usize, flags: u32) {
         let forced =
             flags & (FORCETRAP | FAILEDUNTRAP) != 0 || (self.flying() && flags & VIASITTING != 0);
-        if (self.levitation() || self.flying()) && !forced {
-            if !self.blind() {
+        if (self.hero.levitation() || self.flying()) && !forced {
+            if !self.hero.blind() {
                 self.see_trap(trap);
-                self.you(if self.hallucination() {
+                self.you(if self.hero.hallucination() {
                     "notice a crease in the linoleum."
                 } else {
                     "notice a loose board below you."
@@ -328,7 +329,7 @@ impl Game {
             return;
         }
         self.see_trap(trap);
-        if self.deaf() {
+        if self.hero.deaf() {
             self.print_message("A board beneath you vibrates.");
         } else {
             let note = squeak(&self.level.traps[trap]);
@@ -341,7 +342,7 @@ impl Game {
     fn bear_trap_catches_hero(&mut self, trap: usize, flags: u32) {
         let damage = self.rng.dice(2, 4);
         let forced = flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0;
-        if (self.levitation() || self.flying()) && !forced {
+        if (self.hero.levitation() || self.flying()) && !forced {
             return;
         }
         self.feel_trap(trap);
@@ -496,7 +497,7 @@ impl Game {
             if let Some(boots) = self.hero_extras.worn.boots {
                 self.print_inventory_item("", boots, 0);
             }
-        } else if self.has_property(ANTIMAGIC) || self.unchanging() {
+        } else if self.hero.has_property(ANTIMAGIC) || self.unchanging() {
             let hero = self.hero.position;
             self.shield_effect(hero.x, hero.y);
             self.you_feel("momentarily different.");
@@ -534,7 +535,7 @@ impl Game {
         let sitting = flags & VIASITTING != 0;
         let sokoban = self.sokoban_rules();
         // KMH -- You can't escape the Sokoban level traps.
-        if !sokoban && (self.levitation() || (self.flying() && !plunged && !sitting)) {
+        if !sokoban && (self.hero.levitation() || (self.flying() && !plunged && !sitting)) {
             return;
         }
         self.feel_trap(trap);
@@ -709,7 +710,7 @@ impl Game {
         let sokoban = self.sokoban_rules();
         // We'll fall even while levitating in Sokoban; otherwise, if we won't
         // fall and won't be told that we aren't falling, give up now.
-        if self.blind() && self.levitation() && !sokoban {
+        if self.hero.blind() && self.hero.levitation() && !sokoban {
             return;
         }
         let plunged = flags & TOOKPLUNGE != 0;
@@ -787,7 +788,7 @@ impl Game {
         let here = self.hero.level;
         let stays = if self.sokoban_rules() && self.can_fall_through(here) {
             None // KMH -- You can't escape the Sokoban level traps.
-        } else if self.levitation()
+        } else if self.hero.levitation()
             || self.hero.stuck_to.is_some()
             || !(self.can_fall_through(here)
                 || self
@@ -818,7 +819,7 @@ impl Game {
     /// The floor opens under the hero, where there is no trap, and closes again.
     /// C: trap.c:fall_through(), without a trap
     pub(crate) fn floor_opens_under_hero(&mut self) {
-        if self.blind() && self.levitation() && !self.sokoban_rules() {
+        if self.hero.blind() && self.hero.levitation() && !self.sokoban_rules() {
             return;
         }
         let hero = self.hero.position;
@@ -948,13 +949,13 @@ impl Game {
                 let spine = self.body_part(SPINE);
                 self.print_message(&format!("A shiver runs up and down your {spine}!"));
             }
-            14 => self.you_hear(if self.hallucination() {
+            14 => self.you_hear(if self.hero.hallucination() {
                 "the moon howling at you."
             } else {
                 "distant howling."
             }),
             16 => self.your("pack shakes violently!"),
-            17 => self.you(if self.hallucination() {
+            17 => self.you(if self.hero.hallucination() {
                 "smell hamburgers."
             } else {
                 "smell charred flesh."
@@ -963,7 +964,7 @@ impl Game {
             11 => self.magic_trap_toggles_invisibility(),
             12 => self.fire_trap_burns_hero(None), // A flash of fire.
             15 => {
-                let home = if self.hallucination() {
+                let home = if self.hero.hallucination() {
                     "Cleveland"
                 } else if self.topology.in_quest(self.hero.level) || self.at_quest_entrance() {
                     "your nearby homeland"
@@ -972,7 +973,7 @@ impl Game {
                 };
                 if self.topology.is_named(self.hero.level, "x-strt") {
                     let odd = self.flags.female
-                        || self.hero_polymorphed()
+                        || self.hero.hero_polymorphed()
                             && self.creature_type(Creature::Hero).is_neuter();
                     let oddly = if odd { "oddly " } else { "" };
                     self.you_feel(&format!("{oddly}like the prodigal son."));
@@ -1018,13 +1019,13 @@ impl Game {
         self.you_hear("a low hum.");
         let p = self.hero.properties[INVIS];
         let form = self.creature_type(Creature::Hero).species_invisible();
-        if !self.invisible() {
-            if !self.blind() {
+        if !self.hero.invisible() {
+            if !self.hero.blind() {
                 self.self_invisibility_message();
             }
         } else if p.extrinsic.is_empty() && !form {
-            if !self.blind() {
-                if self.has_property(SEE_INVIS) {
+            if !self.hero.blind() {
+                if self.hero.has_property(SEE_INVIS) {
                     self.you_cant("see through yourself anymore.");
                 } else {
                     self.you("can see yourself again!");
@@ -1053,14 +1054,14 @@ impl Game {
             self.you("are momentarily blinded by a flash of light!");
             let turns = self.rng.range(5, 10);
             self.make_blinded(i64::from(turns), false);
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.your("vision quickly clears.");
             }
-        } else if !self.blind() {
+        } else if !self.hero.blind() {
             self.you_see("a flash of light!");
         }
         // Deafness effects.
-        let turns = if self.deaf() {
+        let turns = if self.hero.deaf() {
             // Magic vibrations still hit you.
             self.you_feel("rankled.");
             self.rng.range(5, 15)
@@ -1068,7 +1069,8 @@ impl Game {
             self.you_hear("a deafening roar!");
             self.rng.range(20, 30)
         };
-        self.increment_intrinsic_timeout(DEAF, i64::from(turns));
+        self.hero
+            .increment_intrinsic_timeout(DEAF, i64::from(turns));
         self.display.state.update_status = true;
         let hero = self.hero.position;
         for _ in 0..count {
@@ -1096,10 +1098,10 @@ impl Game {
             return;
         }
         self.see_trap(trap);
-        if self.has_property(ANTIMAGIC) {
+        if self.hero.has_property(ANTIMAGIC) {
             // Having more than one protection doesn't add up.
             let mut damage = self.rng.roll(4);
-            if self.has_property(HALF_PHDAM) || self.has_property(HALF_SPDAM) {
+            if self.hero.has_property(HALF_PHDAM) || self.hero.has_property(HALF_SPDAM) {
                 damage += self.rng.roll(4);
             }
             // Give Magicbane wielder dose of own medicine.
@@ -1121,10 +1123,10 @@ impl Game {
             if carries {
                 damage += self.rng.roll(4);
             }
-            if self.has_property(PASSES_WALLS) {
+            if self.hero.has_property(PASSES_WALLS) {
                 damage = (damage + 3) / 4;
             }
-            let left = self.current_hit_points();
+            let left = self.hero.current_hit_points();
             self.you_feel(if damage >= left {
                 "unbearably torpid!"
             } else if damage >= left / 4 {
@@ -1321,7 +1323,7 @@ impl Game {
         let hero = self.hero.position;
         let sokoban = self.sokoban_rules();
         let t = self.creature_type(Creature::Hero);
-        if self.has_property(PASSES_WALLS) {
+        if self.hero.has_property(PASSES_WALLS) {
             // Marked as trapped so they can pick things up.
             self.you(&format!("ascend from the {pit}."));
             self.free_hero_from_trap(false);
@@ -1349,7 +1351,7 @@ impl Game {
                         self.message_no_repeat(&format!("{name} is still in a pit."));
                         return;
                     }
-                    let line = if self.hallucination() && self.rng.below(5) == 0 {
+                    let line = if self.hero.hallucination() && self.rng.below(5) == 0 {
                         "You've fallen, and you can't get up."
                     } else {
                         "You are still in a pit."
@@ -1359,7 +1361,7 @@ impl Game {
                 return;
             }
             self.free_hero_from_trap(false);
-            let how = if sokoban && self.levitation() {
+            let how = if sokoban && self.hero.levitation() {
                 "struggle against the air currents and float"
             } else if self.hero.steed.is_some() {
                 "ride"
@@ -1392,7 +1394,7 @@ impl Game {
                 t.is_floater()
                     || t.is_flyer()
                     || (t.is_clinger() && self.topology.has_ceiling(self.hero.level))
-                    || self.levitation()
+                    || self.hero.levitation()
                     || self.flying()
             }
             SLP_GAS_TRAP => t.breathless(),
@@ -1430,7 +1432,7 @@ impl Game {
     /// C: hack.c:avoid_trap_andor_region()
     pub(super) fn declines_to_enter_trap(&mut self, trap: usize) -> bool {
         let kind = i32::from(self.level.traps[trap].kind);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if self.hero_is_clearly_immune_to_trap(kind) && !hallucinating {
             return false;
         }
@@ -1511,7 +1513,7 @@ impl Game {
             let ceiling = self.ceiling(at);
             self.print_message(&format!("{name} jumps near you from the {ceiling}."));
         } else if peaceful {
-            let name = if self.blind() && !self.senses_monster(monster) {
+            let name = if self.hero.blind() && !self.senses_monster(monster) {
                 "something".to_owned()
             } else {
                 self.a_monster_name(monster)
@@ -1537,7 +1539,7 @@ impl Game {
         let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
         let hero = self.hero.position;
         let mut lost_steed = None;
-        if (self.levitation() || self.flying()) && !forced {
+        if (self.hero.levitation() || self.flying()) && !forced {
             if !seen && self.rng.below(3) != 0 {
                 return;
             }
@@ -1612,7 +1614,7 @@ impl Game {
     pub(crate) fn boulder_rolls_at_hero(&mut self, trap: usize) {
         let known = self.level.traps[trap].seen;
         self.feel_trap(trap);
-        let click = if self.deaf() { "" } else { "Click!  " };
+        let click = if self.hero.deaf() { "" } else { "Click!  " };
         self.print_message(&format!("{click}You trigger a rolling boulder trap!"));
         let launch = if known { Launch::Known } else { Launch::Plain };
         if !self.launch_boulder(trap, launch) {
@@ -1630,7 +1632,7 @@ impl Game {
     /// C: trap.c:dofiretrap()
     pub(crate) fn fire_trap_burns_hero(&mut self, box_: Option<ObjectId>) {
         let hero = self.hero.position;
-        let sees = !self.blind();
+        let sees = !self.hero.blind();
         let first = self.rng.dice(2, 4);
         let source = match box_ {
             Some(box_) => self.object_name(box_),
@@ -1663,7 +1665,7 @@ impl Game {
             self.shield_effect(hero.x, hero.y);
             self.monsters_notice_resistance(M_SEEN_FIRE);
             damage = self.rng.below(2);
-        } else if self.hero_polymorphed() {
+        } else if self.hero.hero_polymorphed() {
             let most = self.hero.polymorph_max_hit_points;
             let golem = match self.hero.current_species {
                 PM_PAPER_GOLEM => most,
@@ -1693,7 +1695,7 @@ impl Game {
             }
             if self.hero.max_hit_points < least {
                 self.set_max_hit_points(old_most.min(least));
-                if !self.has_property(DRAIN_RES) {
+                if !self.hero.has_property(DRAIN_RES) {
                     self.lose_experience_level(None); // Never fatal.
                 }
             }

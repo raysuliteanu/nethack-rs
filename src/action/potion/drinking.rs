@@ -24,7 +24,7 @@ use super::drink_ok;
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, Hero, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
@@ -48,7 +48,7 @@ struct PotionFeedback {
 impl Game {
     /// The timeout of property `p` with `increase` more turns.
     fn intrinsic_timeout_plus(&self, p: u8, increase: i32) -> i64 {
-        (self.intrinsic_timeout_of(p) + i64::from(increase)).clamp(0, TIMEOUT)
+        (self.hero.intrinsic_timeout_of(p) + i64::from(increase)).clamp(0, TIMEOUT)
     }
 
     /// The `q` command.
@@ -133,7 +133,7 @@ impl Game {
         }
         if feedback.nothing != 0 {
             feedback.unidentified += 1;
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "normal"
             } else {
                 "peculiar"
@@ -208,7 +208,7 @@ impl Game {
             }
             POT_PARALYSIS => self.potion_effect_paralysis(blessing),
             POT_SLEEPING => {
-                if self.has_property(SLEEP_RES)
+                if self.hero.has_property(SLEEP_RES)
                     || !self.hero.properties[FREE_ACTION].extrinsic.is_empty()
                 {
                     self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_SLEEP);
@@ -231,9 +231,9 @@ impl Game {
             }
             POT_SICKNESS => self.potion_effect_sickness(object),
             POT_CONFUSION => {
-                if self.confusion() {
+                if self.hero.confusion() {
                     feedback.nothing += 1;
-                } else if self.hallucination() {
+                } else if self.hero.hallucination() {
                     self.print_message("What a trippy feeling!");
                     feedback.unidentified += 1;
                 } else {
@@ -247,14 +247,14 @@ impl Game {
             POT_SPEED | SPE_HASTE_SELF => self.potion_effect_speed(object, feedback),
             POT_BLINDNESS => {
                 let p = self.hero.properties[BLINDED];
-                if self.blind()
+                if self.hero.blind()
                     || ((p.intrinsic != 0 || !p.extrinsic.is_empty()) && !p.blocked.is_empty())
                 {
                     feedback.nothing += 1;
                 }
                 let n = self.rng.range(200, 250 - 125 * blessing);
                 let n = self.intrinsic_timeout_plus(BLINDED, n);
-                let talk = !self.blind();
+                let talk = !self.hero.blind();
                 self.make_blinded(n, talk);
             }
             POT_GAIN_LEVEL => self.potion_effect_gain_level(cursed, blessed, feedback),
@@ -309,7 +309,8 @@ impl Game {
                 } else if self.objects.get(object).lit {
                     let face = self.body_part(crate::monster::body_parts::FACE);
                     self.you(&format!("burn your {face}."));
-                    let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
+                    let vulnerable =
+                        !self.hero.has_property(FIRE_RES) || self.hero.has_property(COLD_RES);
                     let damage = self.rng.dice(if vulnerable { 4 } else { 2 }, 4);
                     self.lose_hit_points(
                         damage,
@@ -324,8 +325,8 @@ impl Game {
                 self.exercise(A_WIS, refreshing);
             }
             POT_ACID => {
-                if self.has_property(ACID_RES) {
-                    let how = if self.hallucination() {
+                if self.hero.has_property(ACID_RES) {
+                    let how = if self.hero.hallucination() {
                         "tangy"
                     } else {
                         "sour"
@@ -352,7 +353,7 @@ impl Game {
                 feedback.unidentified += 1;
             }
             POT_POLYMORPH => {
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "normal"
                 } else {
                     "strange"
@@ -396,7 +397,7 @@ impl Game {
         }
         let how = if !blessed {
             "good"
-        } else if self.unfixable_trouble_count(false) != 0 {
+        } else if self.hero.unfixable_trouble_count(false) != 0 {
             "better"
         } else {
             "great"
@@ -426,40 +427,13 @@ impl Game {
         }
     }
 
-    /// How many troubles the hero has that restoring ability (or, with
-    /// `is_horn`, a unicorn horn) does not help with.
-    /// C: apply.c:unfixable_trouble_count()
-    fn unfixable_trouble_count(&self, is_horn: bool) -> i32 {
-        let has = |p: u8| self.has_property(p);
-        // A horn only helps with what is timed.
-        let unhelped = |p: u8, has: bool| {
-            has && (!is_horn || self.hero.properties[p].intrinsic & !TIMEOUT != 0)
-        };
-        [
-            has(STONED),
-            has(SLIMED),
-            has(STRANGLED),
-            self.hero.attribute_temporary.values[A_DEX] < 0 && has(WOUNDED_LEGS),
-            self.hero.attribute_temporary.values[A_STR] < 0 && self.hero.hunger_state >= WEAK,
-            unhelped(SICK, has(SICK)),
-            unhelped(STUNNED, self.stunned()),
-            unhelped(CONFUSION, self.confusion()),
-            unhelped(HALLUC, self.hallucination()),
-            unhelped(VOMITING, has(VOMITING)),
-            unhelped(DEAF, self.deaf()),
-        ]
-        .into_iter()
-        .filter(|&t| t)
-        .count() as i32
-    }
-
     /// C: potion.c:peffect_hallucination()
     fn potion_effect_hallucination(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
         if !self.hero.properties[HALLUC_RES].extrinsic.is_empty() {
             feedback.nothing += 1;
             return;
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             feedback.nothing += 1;
         }
         let o = self.objects.get(object);
@@ -506,7 +480,7 @@ impl Game {
         let o = self.objects.get(object);
         if o.blessed {
             let book = o.class == SPBOOK_CLASS;
-            if self.detect_monsters() {
+            if self.hero.detect_monsters() {
                 feedback.nothing += 1;
             }
             feedback.unidentified += 1;
@@ -518,7 +492,8 @@ impl Game {
             } else {
                 self.rng.below(100) + 100
             };
-            self.increment_intrinsic_timeout(DETECT_MONSTERS, i64::from(more));
+            self.hero
+                .increment_intrinsic_timeout(DETECT_MONSTERS, i64::from(more));
             for x in 1..crate::dungeon::level::COLNO as i16 {
                 for y in 0..crate::dungeon::level::ROWNO as i16 {
                     self.unmap_invisible(x, y);
@@ -582,7 +557,7 @@ impl Game {
                 self.you_feel("quite proud of yourself.");
                 let n = self.rng.dice(2, 6);
                 self.heal_up(n, 0, false, false);
-                if is_lycanthrope && !self.hero_polymorphed() {
+                if is_lycanthrope && !self.hero.hero_polymorphed() {
                     self.hero_turns_beast();
                 }
                 self.exercise(A_CON, true);
@@ -605,7 +580,7 @@ impl Game {
             } else {
                 self.you_feel("full of dread.");
             }
-            if is_lycanthrope && !self.hero_polymorphed() {
+            if is_lycanthrope && !self.hero.hero_polymorphed() {
                 self.hero_turns_beast();
             }
             self.exercise(A_CON, false);
@@ -618,7 +593,7 @@ impl Game {
         let o = self.objects.get(object);
         // C `odiluted`
         let (diluted, cursed, blessed) = (o.erosion != 0, o.cursed, o.blessed);
-        let what = if self.hallucination() {
+        let what = if self.hero.hallucination() {
             "dandelion wine"
         } else {
             "liquid fire"
@@ -661,7 +636,7 @@ impl Game {
             self.you_feel(&format!("rather itchy under {name}."));
             return;
         }
-        if self.invisible() || self.blind() || blocked {
+        if self.hero.invisible() || self.hero.blind() || blocked {
             feedback.nothing += 1;
         } else {
             self.self_invisibility_message();
@@ -676,7 +651,7 @@ impl Game {
         } else {
             let blessing = self.blessing_sign(object);
             let n = self.rng.dice(6 - 3 * blessing, 100) + 100;
-            self.increment_intrinsic_timeout(INVIS, i64::from(n));
+            self.hero.increment_intrinsic_timeout(INVIS, i64::from(n));
         }
         self.update_location(self.hero.position.x, self.hero.position.y);
         if cursed {
@@ -728,7 +703,7 @@ impl Game {
     /// C: potion.c:peffect_see_invisible()
     fn potion_effect_see_invisible(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
         // C `Invisible`: invisible even to the hero.
-        let msg = self.invisible() && !self.see_invisible() && !self.blind();
+        let msg = self.hero.invisible() && !self.hero.see_invisible() && !self.hero.blind();
         let o = self.objects.get(object);
         let (object_type, diluted, cursed, blessed) = (o.kind, o.erosion != 0, o.cursed, o.blessed);
         let p = &self.hero.properties;
@@ -736,7 +711,7 @@ impl Game {
             - if p[INVIS].intrinsic != 0 { 3 } else { 0 }
             - if p[SEE_INVIS].intrinsic != 0 { 6 } else { 0 };
         feedback.unidentified += 1;
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if cursed {
             let how = if hallucinating { "overripe" } else { "rotten" };
             self.print_message(&format!("Yecch!  This tastes {how}."));
@@ -761,12 +736,13 @@ impl Game {
             self.hero.properties[SEE_INVIS].intrinsic |= FROMOUTSIDE;
         } else {
             let n = self.rng.range(100, 750);
-            self.increment_intrinsic_timeout(SEE_INVIS, i64::from(n));
+            self.hero
+                .increment_intrinsic_timeout(SEE_INVIS, i64::from(n));
         }
         self.set_mimic_blocking();
         self.see_monsters();
         self.update_location(self.hero.position.x, self.hero.position.y);
-        if msg && !self.blind() {
+        if msg && !self.hero.blind() {
             self.you("can see through yourself, but you are visible!");
             feedback.unidentified -= 1;
         }
@@ -779,7 +755,7 @@ impl Game {
             return;
         }
         let hero_level = self.hero.level;
-        if self.levitation()
+        if self.hero.levitation()
             || self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water")
         {
@@ -807,7 +783,7 @@ impl Game {
         let (blessed, cursed, from_sink) = (o.blessed, o.cursed, o.corpse_species != 0);
         self.print_message("Yecch!  This stuff tastes like poison.");
         let healer = self.hero_extras.role.species == PM_HEALER;
-        let resists = self.has_property(POISON_RES);
+        let resists = self.hero.has_property(POISON_RES);
         if blessed {
             let juice = self.fruit_name(true);
             self.print_message(&format!("(But in fact it was mildly stale {juice}.)"));
@@ -849,7 +825,7 @@ impl Game {
                 self.exercise(A_CON, false);
             }
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.you("are shocked back to your senses!");
             self.make_hallucinated(0, false, WornSlots::empty());
         }
@@ -891,7 +867,8 @@ impl Game {
     fn potion_effect_speed(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
         let o = self.objects.get(object);
         let (is_potion, cursed) = (o.kind == POT_SPEED, o.cursed);
-        if is_potion && self.has_property(WOUNDED_LEGS) && !cursed && self.hero.steed.is_none() {
+        if is_potion && self.hero.has_property(WOUNDED_LEGS) && !cursed && self.hero.steed.is_none()
+        {
             self.heal_legs(0);
             feedback.unidentified += 1;
             return;
@@ -914,11 +891,11 @@ impl Game {
             );
             self.your(&format!("{legs} get new energy."));
         } else {
-            let much = if self.fast() { "" } else { "much " };
+            let much = if self.hero.fast() { "" } else { "much " };
             self.you(&format!("are suddenly moving {much}faster."));
         }
         self.exercise(A_DEX, true);
-        self.increment_intrinsic_timeout(FAST, duration);
+        self.hero.increment_intrinsic_timeout(FAST, duration);
     }
 
     /// C: potion.c:peffect_gain_level()
@@ -995,8 +972,8 @@ impl Game {
         feedback: &mut PotionFeedback,
     ) {
         let blocked = !self.hero.properties[LEVITATION].blocked.is_empty();
-        if !self.levitation() && !blocked {
-            self.set_intrinsic_timeout(LEVITATION, 1);
+        if !self.hero.levitation() && !blocked {
+            self.hero.set_intrinsic_timeout(LEVITATION, 1);
             self.float_up();
         } else {
             feedback.nothing += 1;
@@ -1032,14 +1009,16 @@ impl Game {
             }
         } else if blessed {
             let n = self.rng.range(50, 250);
-            self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
+            self.hero
+                .increment_intrinsic_timeout(LEVITATION, i64::from(n));
             self.hero.properties[LEVITATION].intrinsic |= I_SPECIAL;
         } else {
             let n = self.rng.range(140, 10);
-            self.increment_intrinsic_timeout(LEVITATION, i64::from(n));
+            self.hero
+                .increment_intrinsic_timeout(LEVITATION, i64::from(n));
         }
         let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
-        if self.levitation() && here == Terrain::Sink {
+        if self.hero.levitation() && here == Terrain::Sink {
             self.spot_effects(false);
         }
         self.float_vs_flight();
@@ -1082,7 +1061,7 @@ impl Game {
         cure_blindness: bool,
     ) {
         if hit_points != 0 {
-            let polymorphed = self.hero_polymorphed();
+            let polymorphed = self.hero.hero_polymorphed();
             let h = &mut self.hero;
             if polymorphed {
                 h.polymorph_hit_points += hit_points;
@@ -1121,7 +1100,7 @@ impl Game {
         match text.filter(|_| !self.flags.beginner) {
             Some(text) => self.print_message(text),
             None => {
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "normal"
                 } else {
                     "strange"
@@ -1226,7 +1205,7 @@ impl Game {
             }
             POT_SICKNESS => {
                 if self.hero_extras.role.species != PM_HEALER {
-                    let hit_points = if self.hero_polymorphed() {
+                    let hit_points = if self.hero.hero_polymorphed() {
                         &mut self.hero.polymorph_hit_points
                     } else {
                         &mut self.hero.hit_points
@@ -1238,7 +1217,7 @@ impl Game {
             }
             POT_HALLUCINATION => self.you("have a momentary vision."),
             POT_CONFUSION | POT_BOOZE => {
-                if !self.confusion() {
+                if !self.hero.confusion() {
                     self.you_feel("somewhat dizzy.");
                 }
                 let n = self.rng.roll(5);
@@ -1246,9 +1225,9 @@ impl Game {
                 self.make_confused(n, false);
             }
             POT_INVISIBILITY => {
-                if !self.blind() && !self.invisible() {
+                if !self.hero.blind() && !self.hero.invisible() {
                     known = true;
-                    let how = if self.see_invisible() {
+                    let how = if self.hero.see_invisible() {
                         "could see right through yourself"
                     } else {
                         "couldn't see yourself"
@@ -1259,7 +1238,7 @@ impl Game {
             POT_PARALYSIS | POT_SLEEPING => {
                 known = true;
                 let sleep = object_type == POT_SLEEPING;
-                if !free_action && !(sleep && self.has_property(SLEEP_RES)) {
+                if !free_action && !(sleep && self.hero.has_property(SLEEP_RES)) {
                     if sleep {
                         self.you_feel("rather tired.");
                     } else {
@@ -1290,22 +1269,22 @@ impl Game {
                 }
             }
             POT_SPEED => {
-                if !self.fast() {
+                if !self.hero.fast() {
                     self.your("knees seem more flexible now.");
                 }
                 let n = self.rng.roll(5);
-                self.increment_intrinsic_timeout(FAST, i64::from(n));
+                self.hero.increment_intrinsic_timeout(FAST, i64::from(n));
                 self.exercise(A_DEX, true);
             }
             POT_BLINDNESS => {
-                if !self.blind() && !self.unaware() {
+                if !self.hero.blind() && !self.unaware() {
                     known = true;
                     self.print_message("It suddenly gets dark.");
                 }
                 let n = self.rng.roll(5);
                 let n = self.intrinsic_timeout_plus(BLINDED, n);
                 self.make_blinded(n, false);
-                if !self.blind() && !self.unaware() {
+                if !self.hero.blind() && !self.unaware() {
                     self.your("vision quickly clears.");
                 }
             }
@@ -1318,7 +1297,7 @@ impl Game {
                     // won't cure lycanthropy.
                     if blessed && self.hero.current_species == lycanthropy {
                         self.hero_turns_back(false);
-                    } else if cursed && !self.hero_polymorphed() {
+                    } else if cursed && !self.hero.hero_polymorphed() {
                         self.hero_turns_beast();
                     }
                 }
@@ -1336,5 +1315,33 @@ impl Game {
                 self.try_call(object);
             }
         }
+    }
+}
+
+impl Hero {
+    /// How many troubles the hero has that restoring ability (or, with
+    /// `is_horn`, a unicorn horn) does not help with.
+    /// C: apply.c:unfixable_trouble_count()
+    fn unfixable_trouble_count(&self, is_horn: bool) -> i32 {
+        let has = |p: u8| self.has_property(p);
+        // A horn only helps with what is timed.
+        let unhelped =
+            |p: u8, has: bool| has && (!is_horn || self.properties[p].intrinsic & !TIMEOUT != 0);
+        [
+            has(STONED),
+            has(SLIMED),
+            has(STRANGLED),
+            self.attribute_temporary.values[A_DEX] < 0 && has(WOUNDED_LEGS),
+            self.attribute_temporary.values[A_STR] < 0 && self.hunger_state >= WEAK,
+            unhelped(SICK, has(SICK)),
+            unhelped(STUNNED, self.stunned()),
+            unhelped(CONFUSION, self.confusion()),
+            unhelped(HALLUC, self.hallucination()),
+            unhelped(VOMITING, has(VOMITING)),
+            unhelped(DEAF, self.deaf()),
+        ]
+        .into_iter()
+        .filter(|&t| t)
+        .count() as i32
     }
 }

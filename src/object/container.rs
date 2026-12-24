@@ -169,7 +169,7 @@ impl Game {
             .trap_at(self.hero.position)
             .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
-            if self.rides_unskilled() {
+            if self.hero.rides_unskilled() {
                 self.rider_cant_reach(); // Not skilled enough to reach.
             } else {
                 self.cant_reach_floor(x, y, true, false);
@@ -270,7 +270,7 @@ impl Game {
             .or_else(|| {
                 chests.iter().copied().min_by_key(|&o| {
                     let o = self.objects.get(o);
-                    self.distance_to_hero(o.position.x, o.position.y)
+                    self.hero.distance_to_hero(o.position.x, o.position.y)
                 })
             });
         if let Some(coffers) = coffers {
@@ -314,7 +314,7 @@ impl Game {
         ) else {
             return ECMD_OK;
         };
-        let underfoot = self.hero_at(at.x, at.y);
+        let underfoot = self.hero.hero_at(at.x, at.y);
         let has_container = !self.containers_at(at.x, at.y).is_empty();
         if underfoot && has_container {
             return self.loot_containers_here();
@@ -333,7 +333,7 @@ impl Game {
         // Always use a turn when choosing a direction is impaired, even if
         // you've successfully targeted a saddled creature and then answered
         // "no" to the "remove its saddle?" prompt.
-        if self.confusion() || self.stunned() {
+        if self.hero.confusion() || self.hero.stunned() {
             time = 1;
         }
         if !looted_monster {
@@ -436,7 +436,7 @@ impl Game {
             self.you("have no hands!");
             return ECMD_OK;
         }
-        if self.confusion() {
+        if self.hero.confusion() {
             if self.rng.below(6) != 0 && self.reverse_loot() {
                 return ECMD_TIME;
             }
@@ -621,7 +621,7 @@ impl Game {
             self.print_message(&format!("{name} {have} vanished!"));
         } else {
             let name = self.full_object_name(item);
-            let see = if self.blind() { "notice" } else { "see" };
+            let see = if self.hero.blind() { "notice" } else { "see" };
             self.you(&format!("{see} {name} disappear!"));
         }
         let hero = self.hero.position;
@@ -979,7 +979,7 @@ impl Game {
         }
         self.objects.get_mut(box_).special = 0;
         if acts {
-            let cat = if self.hallucination() {
+            let cat = if self.hero.hallucination() {
                 self.random_monster_name()
             } else {
                 "housecat".to_owned()
@@ -2201,7 +2201,7 @@ impl Game {
             self.object_location(object)
                 .is_some_and(|(x, y)| self.display.vision.can_see_location(x, y))
         } else {
-            !self.blind()
+            !self.hero.blind()
         }
     }
 

@@ -57,7 +57,7 @@ impl Game {
         {
             return false;
         }
-        match self.rng.below(3) + i32::from(self.hallucination()) {
+        match self.rng.below(3) + i32::from(self.hero.hallucination()) {
             0 => self.you_hear("the tones of courtly conversation."),
             1 => self.you_hear("a sceptre pounded in judgment."),
             2 => {
@@ -75,7 +75,7 @@ impl Game {
         if t.symbol != S_ANT || !t.is_flyer() || !self.monster_in_room(monster, RoomKind::Beehive) {
             return false;
         }
-        match self.rng.below(2) + i32::from(self.hallucination()) {
+        match self.rng.below(2) + i32::from(self.hero.hallucination()) {
             0 => self.you_hear("a low buzzing."),
             1 => self.you_hear("an angry drone."),
             _ => {
@@ -98,7 +98,7 @@ impl Game {
             return false;
         }
         let hair = self.body_part(HAIR);
-        match self.rng.below(2) + i32::from(self.hallucination()) {
+        match self.rng.below(2) + i32::from(self.hero.hallucination()) {
             0 => self.you("suddenly realize it is unnaturally quiet."),
             1 => {
                 let neck = self.body_part(NECK);
@@ -126,7 +126,7 @@ impl Game {
             "a sound reminiscent of a seal barking.",
             "Doctor Dolittle!",
         ];
-        let i = self.rng.below(2) as usize + usize::from(self.hallucination());
+        let i = self.rng.below(2) as usize + usize::from(self.hero.hallucination());
         self.you_hear(ZOO_MSG[i]);
         true
     }
@@ -159,7 +159,7 @@ impl Game {
             (false, true, "an animal carcass being offered in sacrifice."),
             (true, false, "a strident plea for donations."),
         ];
-        let choices = 3 + i32::from(self.hallucination());
+        let choices = 3 + i32::from(self.hero.hallucination());
         let speechless = self.monster_type_of(monster).sound <= MS_ANIMAL;
         let in_sight =
             self.can_see_monster(monster) || self.display.vision.can_see_location(altar.x, altar.y);
@@ -172,7 +172,7 @@ impl Game {
             }
         }
         if message.ends_with(' ') {
-            let hallucinating = self.hallucination();
+            let hallucinating = self.hero.hallucination();
             let god = self.god_name_perhaps_hallucinated(alignment, hallucinating);
             self.you_hear(&format!("{message}{god}."));
         } else {
@@ -187,7 +187,7 @@ impl Game {
             return false;
         }
         // Don't produce silly effects when she's clearly visible.
-        if self.hallucination() || !self.can_see_monster(monster) {
+        if self.hero.hallucination() || !self.can_see_monster(monster) {
             const ORACLE_MSG: [&str; 5] = [
                 "a strange wind.",     // Jupiter at Dodona
                 "convulsive ravings.", // Apollo at Delphi
@@ -195,7 +195,7 @@ impl Game {
                 "someone say \"No more woodchucks!\"",
                 "a loud ZOT!", // Both rec.humor.oracle
             ];
-            let i = self.rng.below(3) as usize + 2 * usize::from(self.hallucination());
+            let i = self.rng.below(3) as usize + 2 * usize::from(self.hero.hallucination());
             self.you_hear(ORACLE_MSG[i]);
         }
         true
@@ -227,7 +227,7 @@ impl Game {
                 "dice being thrown.",
                 "General MacArthur!",
             ];
-            let i = self.rng.below(3) as usize + usize::from(self.hallucination());
+            let i = self.rng.below(3) as usize + usize::from(self.hero.hallucination());
             self.you_hear(BARRACKS_MSG[i]);
             return true;
         }
@@ -237,10 +237,10 @@ impl Game {
     /// Gives the level's ambient sounds.
     /// C: sounds.c:dosounds()
     pub(crate) fn ambient_sounds(&mut self) {
-        if self.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
+        if self.hero.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
             return;
         }
-        let hallucinating = usize::from(self.hallucination());
+        let hallucinating = usize::from(self.hero.hallucination());
         if self.level.fountain_count != 0 && self.rng.below(400) == 0 {
             const FOUNTAIN_MSG: [&str; 4] = [
                 "bubbling water.",
@@ -379,10 +379,10 @@ impl Game {
         else {
             return;
         };
-        if self.hero_shops().contains(&room) {
+        if self.hero.hero_shops().contains(&room) {
             return;
         }
-        let noise = self.rng.below(2) as usize + usize::from(self.hallucination());
+        let noise = self.rng.below(2) as usize + usize::from(self.hero.hallucination());
         self.you_hear(NOISES[noise]);
         let m = self.monsters.get(shopkeeper);
         let (x, y) = (m.position.x, m.position.y);

@@ -21,7 +21,7 @@ use crate::command::{
 };
 use crate::display::{glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol};
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::game::{Game, Options};
+use crate::game::{Game, Hero, Options};
 use crate::interface::key_bindings::SpecialKey;
 use crate::interface::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::interface::window::{Input, TextAttribute, WindowId, WindowKind};
@@ -814,7 +814,7 @@ impl Game {
         let mut out = Vec::new();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                if self.hero_at(x, y)
+                if self.hero.hero_at(x, y)
                     || self.location_is_interesting(x, y, location_kind, area.as_ref())
                 {
                     out.push(Coord { x, y });
@@ -827,24 +827,6 @@ impl Game {
         out
     }
 
-    /// `at` as the `whatis_coord` option `coordinate_mode` describes it.
-    /// C: getpos.c:coord_desc()
-    pub(crate) fn coordinate_description(&self, at: Coord, coordinate_mode: u8) -> String {
-        let Coord { x, y } = at;
-        match coordinate_mode {
-            GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
-                let (dx, dy) = (x - self.hero.position.x, y - self.hero.position.y);
-                format!(
-                    "({})",
-                    distance_description(dx, dy, coordinate_mode == GPCOORDS_COMFULL)
-                )
-            }
-            GPCOORDS_MAP => format!("<{x},{y}>"),
-            GPCOORDS_SCREEN => format!("[{:02},{:02}]", y + 2, x),
-            _ => String::new(),
-        }
-    }
-
     /// Describes the spot under the cursor as it moves.
     /// C: getpos.c:auto_describe()
     pub(crate) fn auto_describe(&mut self, cursor_x: i16, cursor_y: i16) {
@@ -854,7 +836,7 @@ impl Game {
         };
         let (found, _out, first_match, _species) = self.do_screen_description(at, true, 0);
         if found != 0 {
-            let symbol_text = self.coordinate_description(
+            let symbol_text = self.hero.coordinate_description(
                 Coord {
                     x: cursor_x,
                     y: cursor_y,
@@ -912,7 +894,7 @@ impl Game {
         for c in &all_locations[1..] {
             let (found, _out, first_match, _species) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let symbol_text = self.coordinate_description(
+                let symbol_text = self.hero.coordinate_description(
                     *c,
                     self.options.instance_flags.position_coordinates as u8,
                 );
@@ -1410,6 +1392,26 @@ impl Game {
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;
         result
+    }
+}
+
+impl Hero {
+    /// `at` as the `whatis_coord` option `coordinate_mode` describes it.
+    /// C: getpos.c:coord_desc()
+    pub(crate) fn coordinate_description(&self, at: Coord, coordinate_mode: u8) -> String {
+        let Coord { x, y } = at;
+        match coordinate_mode {
+            GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
+                let (dx, dy) = (x - self.position.x, y - self.position.y);
+                format!(
+                    "({})",
+                    distance_description(dx, dy, coordinate_mode == GPCOORDS_COMFULL)
+                )
+            }
+            GPCOORDS_MAP => format!("<{x},{y}>"),
+            GPCOORDS_SCREEN => format!("[{:02},{:02}]", y + 2, x),
+            _ => String::new(),
+        }
     }
 }
 

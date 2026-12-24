@@ -502,7 +502,7 @@ impl Game {
             .display
             .vision
             .can_see_location(m.position.x, m.position.y);
-        let sees_invisible = self.has_property(SEE_INVIS);
+        let sees_invisible = self.hero.has_property(SEE_INVIS);
         // Get a copy of monster's name before altering its visibility.
         let name = if sees_invisible {
             self.monster_name_upper(monster)

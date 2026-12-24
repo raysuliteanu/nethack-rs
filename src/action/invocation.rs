@@ -50,7 +50,7 @@ impl Game {
         self.set_multi_turn(0); // Stop running or travelling.
         let place = if let Some(steed) = self.hero.steed {
             format!("beneath {}", self.monster_name_your(steed))
-        } else if self.levitation() || self.flying() {
+        } else if self.hero.levitation() || self.flying() {
             "beneath you".to_owned()
         } else {
             let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
@@ -61,7 +61,7 @@ impl Game {
         if let Some(candelabrum) = candelabrum.filter(|&o| self.is_lit_with_seven_candles(o)) {
             let what = self.object_name(candelabrum);
             let what = self.the_upper(&what);
-            let how = if self.blind() {
+            let how = if self.hero.blind() {
                 "throbs palpably"
             } else {
                 "glows with a strange light"
@@ -171,7 +171,7 @@ impl Game {
         };
         if self.hero_can_invoke() {
             if cursed {
-                self.print_message_the(if self.blind() {
+                self.print_message_the(if self.hero.blind() {
                     "Book seems to be ignoring you!"
                 } else {
                     "runes appear scrambled.  You can't read them!"
@@ -284,7 +284,7 @@ impl Game {
         self.monsters.get_mut(monster).peaceful = true;
         let same_side =
             i32::from(t.alignment).signum() == i32::from(self.hero.alignment.kind).signum();
-        if same_side && self.distance_to_hero(x, y) < 4 {
+        if same_side && self.hero.distance_to_hero(x, y) < 4 {
             let tameness = self.monsters.get(monster).tameness;
             if tameness == 0 {
                 self.tame_monster(monster, None, true);

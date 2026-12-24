@@ -34,7 +34,7 @@ impl Game {
                 || self.hero_amphibious()
                 || (!self.topology.is_named(hero_level, "water")
                     && !self.is_water_wall(x, y)
-                    && (self.levitation() || self.flying() || self.water_walking()));
+                    && (self.hero.levitation() || self.flying() || self.water_walking()));
         } else if you.symbol == nethack_data::tables::ids::S_EEL
             && self.rng.below(13) != 0
             && !over_liquid
@@ -42,7 +42,7 @@ impl Game {
             return false;
         } else if self.is_lava(x, y) && !over_liquid {
             let fire = self.hero.properties[nethack_data::tables::ids::FIRE_RES];
-            return self.levitation()
+            return self.hero.levitation()
                 || self.flying()
                 || ((fire.intrinsic != 0 || !fire.extrinsic.is_empty())
                     && self.water_walking()
@@ -51,7 +51,7 @@ impl Game {
                         .worn
                         .boots
                         .is_some_and(|o| self.objects.get(o).erosion_proof))
-                || (self.hero_polymorphed() && you.likes_lava());
+                || (self.hero.hero_polymorphed() && you.likes_lava());
         }
         if you.passes_walls() && self.may_pass_wall(x, y) {
             return true;
@@ -217,7 +217,8 @@ impl Game {
                                     y: next_y,
                                 })
                                 != 0
-                                || (!self.blind() && self.display.vision.could_see(next_x, next_y)))
+                                || (!self.hero.blind()
+                                    && self.display.vision.could_see(next_x, next_y)))
                         {
                             if next_x == hero_x && next_y == hero_y {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
@@ -340,7 +341,7 @@ impl Game {
                         }
                     }
                 }
-                if self.hero_at(path_x, path_y) {
+                if self.hero.hero_at(path_x, path_y) {
                     // No guesses: just go in the general direction.
                     let (current_x, current_y) = (self.hero.position.x, self.hero.position.y);
                     self.hero.dx = i32::from((self.hero.travel_goal.x - current_x).signum());
@@ -374,7 +375,7 @@ impl Game {
     pub(crate) fn is_valid_travel_point(&mut self, x: i16, y: i16) -> bool {
         let (target_x, target_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         let glyph = self.glyph_at(x, y);
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             return true;
         }
         if crate::dungeon::level::is_on_map(x, y)

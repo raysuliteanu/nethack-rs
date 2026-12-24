@@ -148,14 +148,14 @@ impl Game {
                 physical = true;
                 being_digested = true;
                 let name = self.monster_name_upper(monster);
-                if self.has_property(SLOW_DIGESTION) {
+                if self.hero.has_property(SLOW_DIGESTION) {
                     // Messages are handled below.
                     self.hero.swallow_turns = 0;
                     damage = 0;
                 } else if self.hero.swallow_turns == 0 {
                     self.print_message(&format!("{name} totally digests you!"));
                     damage = self.hero.hit_points;
-                    if self.has_property(HALF_PHDAM) {
+                    if self.hero.has_property(HALF_PHDAM) {
                         damage *= 2; // Sorry.
                     }
                 } else {
@@ -197,11 +197,11 @@ impl Game {
                 }
             }
             AD_ACID => {
-                if self.has_property(ACID_RES) {
+                if self.hero.has_property(ACID_RES) {
                     self.you("are covered with a seemingly harmless goo.");
                     damage = 0;
                 } else {
-                    if self.hallucination() {
+                    if self.hero.hallucination() {
                         self.print_message("Ouch!  You've been slimed!");
                     } else {
                         self.you("are covered in slime!  It burns!");
@@ -288,7 +288,7 @@ impl Game {
             } else {
                 "get expelled!"
             });
-            if self.flags.verbose && t.digests() && self.has_property(SLOW_DIGESTION) {
+            if self.flags.verbose && t.digests() && self.hero.has_property(SLOW_DIGESTION) {
                 let name = self.monster_name(monster);
                 self.print_message(&format!("Obviously {name} doesn't like your taste."));
             }
@@ -423,7 +423,7 @@ impl Game {
     /// A hero who could see again is blinded by what engulfs them; true if so.
     /// C: mhitu.c:gulp_blnd_check()
     pub(crate) fn engulfer_blinds_hero_again(&mut self) -> bool {
-        if self.eyes_blinded() || !self.hero.swallowed {
+        if self.hero.eyes_blinded() || !self.hero.swallowed {
             return false;
         }
         let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
@@ -446,16 +446,16 @@ impl Game {
         if !self.can_blind(creature, Creature::Hero, attack.kind, None) {
             return;
         }
-        let was_blinded = self.eyes_blinded();
-        if self.blind() {
+        let was_blinded = self.hero.eyes_blinded();
+        if self.hero.blind() {
             // Keep them blind until disgorged.
-            self.increment_intrinsic_timeout(BLINDED, 1);
+            self.hero.increment_intrinsic_timeout(BLINDED, 1);
         } else {
             if !was_blinded {
                 self.you_cant("see in here!");
             }
             self.make_blinded(turns.into(), false);
-            if !was_blinded && !self.blind() {
+            if !was_blinded && !self.hero.blind() {
                 self.your("vision quickly clears.");
             }
         }
@@ -473,7 +473,7 @@ impl Game {
             AD_COLD => (COLD_RES, "mildly chilly.", "are freezing to death!"),
             _ => (FIRE_RES, "mildly hot.", "are burning to a crisp!"),
         };
-        let resists = self.has_property(property);
+        let resists = self.hero.has_property(property);
         if resists {
             self.shield_effect(hero.x, hero.y);
             if damage_type == AD_ELEC {
@@ -561,7 +561,7 @@ impl Game {
                     if bright {
                         self.you("are blinded by a blast of light!");
                         self.make_blinded(damage.into(), false);
-                        if !self.blind() {
+                        if !self.hero.blind() {
                             self.your("vision quickly clears.");
                         }
                     } else if self.flags.verbose {
@@ -570,11 +570,11 @@ impl Game {
                 }
             }
             AD_HALU => {
-                unaffected |= self.blind()
+                unaffected |= self.hero.blind()
                     || matches!(self.hero.current_species, PM_BLACK_LIGHT | PM_VIOLET_FUNGUS)
                     || self.creature_type(Creature::Hero).has_damage_type(AD_STUN);
                 if found_hero && !unaffected {
-                    if !self.hallucination() {
+                    if !self.hero.hallucination() {
                         self.you("are caught in a blast of kaleidoscopic light!");
                     }
                     // Avoid hallucinating the black light as it dies.
@@ -627,13 +627,13 @@ impl Game {
             return ATTACK_MISSED;
         }
         let medusa = m.species == PM_MEDUSA;
-        let reflects = self.has_property(REFLECTING)
+        let reflects = self.hero.has_property(REFLECTING)
             && self.display.vision.could_see(m.position.x, m.position.y)
             && medusa;
         // Assumes that hero has to see monster's gaze in order to be affected.
         // When hallucinating, hero's brain doesn't register what it's seeing
         // correctly so the gaze is usually ineffective.
-        let fails = (self.hallucination() && self.rng.below(4) != 0)
+        let fails = (self.hero.hallucination() && self.rng.below(4) != 0)
             || (self.unaware() && !reflects)
             || m.cancelled;
         // What its failure looks like, and whether it is like that already.
@@ -646,7 +646,7 @@ impl Game {
                     } else if self.unaware() {
                         // Can't see attacker even though not blind.
                         reaction = Some((if medusa { 4 } else { 2 }, false));
-                    } else if medusa && self.hallucination() && self.rng.below(3) == 0 {
+                    } else if medusa && self.hero.hallucination() && self.rng.below(3) == 0 {
                         self.print_message("Someone seems overdue for a serpent cut.");
                     } else {
                         // C means to say that a cancelled Medusa "doesn't look
@@ -662,7 +662,7 @@ impl Game {
                     return self.medusa_meets_reflection(monster);
                 } else if self.can_see_monster(monster)
                     && self.display.vision.could_see(m.position.x, m.position.y)
-                    && !self.has_property(STONE_RES)
+                    && !self.hero.has_property(STONE_RES)
                     && !self.unaware()
                 {
                     let name = possessive(&self.monster_name(monster));
@@ -684,7 +684,7 @@ impl Game {
                         let turns = self.rng.dice(3, 4);
                         let delay = turns + self.rng.below(6);
                         self.monsters.get_mut(monster).special_attack_timeout += delay;
-                        if self.confusion() {
+                        if self.hero.confusion() {
                             self.you("are getting more and more confused.");
                         } else {
                             let name = possessive(&self.monster_name_upper(monster));
@@ -721,7 +721,7 @@ impl Game {
             AD_BLND => {
                 if self.can_see_monster(monster)
                     && !self.resists_blinding(Creature::Hero)
-                    && self.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM
+                    && self.hero.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM
                 {
                     if fails {
                         let look = self.rng.range(2, 2) as usize;
@@ -746,7 +746,7 @@ impl Game {
             kind => self.impossible(&format!("Gaze attack {}?", kind.0)),
         }
         if let Some((look, already)) = reaction {
-            let look = if self.hallucination() && self.rng.below(3) != 0 {
+            let look = if self.hero.hallucination() && self.rng.below(3) != 0 {
                 self.rng.below(REACTIONS.len() as i32) as usize
             } else {
                 look
@@ -818,7 +818,7 @@ impl Game {
         self.stop_occupation();
         // Not blind at this point implies you're wearing the Eyes of the
         // Overworld; make them block this particular stun attack too.
-        if self.blind() {
+        if self.hero.blind() {
             // We don't want to increment stun duration every time or sighted
             // hero will become incapacitated.
             let already = self.hero.properties[STUNNED].intrinsic & TIMEOUT;
@@ -838,7 +838,7 @@ impl Game {
             &format!("{name} attacks you with a fiery gaze!"),
         );
         self.stop_occupation();
-        let resists = self.has_property(FIRE_RES);
+        let resists = self.hero.has_property(FIRE_RES);
         if resists {
             let Coord { x, y } = self.hero.position;
             self.shield_effect(x, y);

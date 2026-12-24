@@ -48,7 +48,7 @@ impl Game {
         }
         if (!candle && o.age == 0) || (object_type == MAGIC_LAMP && o.special == 0) {
             if object_type == BRASS_LANTERN {
-                if self.blind() {
+                if self.hero.blind() {
                     self.print_message("Nothing seems to happen.");
                 } else {
                     self.your("lantern is out of power.");
@@ -63,9 +63,9 @@ impl Game {
             if object_type != BRASS_LANTERN && lamp.is_some() && self.rng.below(3) == 0 {
                 let what = self.fingers_or_gloves(true);
                 self.print_message_the(&format!("lamp spills and covers your {what} with oil."));
-                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
+                let n = self.hero.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
                 self.make_glib(n);
-            } else if self.blind() {
+            } else if self.hero.blind() {
                 self.print_message("Nothing seems to happen.");
             } else {
                 let flickers = self.the_object_with_verb(object, Some("flicker"));
@@ -86,7 +86,7 @@ impl Game {
                 let whose = String::from_utf8_lossy(&s_suffix(name.as_bytes())).into_owned();
                 let flames = plural_suffix(self.objects.get(object).quantity);
                 let burn = self.object_tense(object, "burn");
-                let end = if self.blind() { "." } else { " brightly!" };
+                let end = if self.hero.blind() { "." } else { " brightly!" };
                 self.print_message(&format!("{whose} flame{flames} {burn}{end}"));
                 let hero = self.hero.position;
                 let o = self.objects.get(object);
@@ -107,7 +107,7 @@ impl Game {
         let o = self.objects.get(object);
         let (special, cursed, lit) = (o.special, o.cursed, o.lit);
         let s = if special == 1 { "candle" } else { "candles" };
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if lit {
             self.you(&format!("snuff the {s}."));
             self.end_burn(object, true);
@@ -279,7 +279,7 @@ impl Game {
             object
         };
         let your = self.shopkeeper_your(object);
-        let is_dim = if self.blind() {
+        let is_dim = if self.hero.blind() {
             ""
         } else {
             "  It gives off a dim light."

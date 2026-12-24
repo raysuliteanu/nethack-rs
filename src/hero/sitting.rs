@@ -141,7 +141,7 @@ impl Game {
                 self.adjust_attribute(attribute, 1, 0);
             }
             3 => {
-                let resists = self.has_property(SHOCK_RES);
+                let resists = self.hero.has_property(SHOCK_RES);
                 let massive = if resists { "n" } else { " massive" };
                 self.print_message(&format!(
                     "A{massive} electric shock shoots through your body!"
@@ -152,7 +152,7 @@ impl Game {
             }
             4 => {
                 self.you_feel("much, much better!");
-                let polymorphed = self.hero_polymorphed();
+                let polymorphed = self.hero.hero_polymorphed();
                 let hero = &mut self.hero;
                 if polymorphed {
                     if hero.polymorph_hit_points >= hero.polymorph_max_hit_points - 5 {
@@ -175,7 +175,7 @@ impl Game {
             6 => {
                 if i32::from(self.hero.luck) + self.rng.below(5) < 0 {
                     self.you_feel("your luck is changing.");
-                    self.change_luck(1);
+                    self.hero.change_luck(1);
                 } else {
                     self.make_wish();
                 }
@@ -198,10 +198,10 @@ impl Game {
                 self.throne_speaks("A curse upon thee for sitting upon this most holy throne!");
                 if self.luck() > 0 {
                     let turns = self.rng.range(100, 250);
-                    let turns = self.timeout_plus(BLINDED, turns);
+                    let turns = self.hero.timeout_plus(BLINDED, turns);
                     self.make_blinded(turns, true);
                     let loss = if self.luck() > 1 { self.rng.roll(2) } else { 1 };
-                    self.change_luck(-loss as i8);
+                    self.hero.change_luck(-loss as i8);
                 } else {
                     self.random_curse();
                 }
@@ -227,7 +227,7 @@ impl Game {
             _ => {
                 self.your("mind turns into a pretzel!");
                 let turns = self.rng.range(7, 16);
-                let turns = self.timeout_plus(CONFUSION, turns);
+                let turns = self.hero.timeout_plus(CONFUSION, turns);
                 self.make_confused(turns, false);
             }
         }
@@ -240,7 +240,7 @@ impl Game {
             if self.level.no_magic_mapping {
                 self.print_message("A terrible drone fills your head!");
                 let turns = self.rng.roll(30);
-                let turns = self.timeout_plus(CONFUSION, turns);
+                let turns = self.hero.timeout_plus(CONFUSION, turns);
                 self.make_confused(turns, false);
             } else {
                 self.print_message("An image forms in your mind.");
@@ -249,7 +249,7 @@ impl Game {
             return;
         }
         // Avoid "vision clears" if hero can't see.
-        if !self.blind() {
+        if !self.hero.blind() {
             self.your("vision becomes clear.");
         } else {
             let eye = self.body_part(EYE);
@@ -290,7 +290,7 @@ impl Game {
             5 => {
                 // Permanent level drain.
                 self.print_message("Sitting on the throne was a terrible experience.");
-                if !self.has_property(DRAIN_RES) {
+                if !self.hero.has_property(DRAIN_RES) {
                     self.lose_experience_level(Some("a bad experience sitting on a throne"));
                     if self.hero.max_experience_level > self.hero.experience_level {
                         self.hero.max_experience_level -= 1;
@@ -365,7 +365,7 @@ impl Game {
             12 => {
                 // Acid damage.
                 self.print_message("The throne is covered in acid!");
-                let resists = self.has_property(ACID_RES);
+                let resists = self.hero.has_property(ACID_RES);
                 let damage = self.rng.roll(if resists { 16 } else { 80 });
                 self.lose_hit_points(damage, "acidic chair");
                 self.exercise(A_CON, false);
@@ -387,7 +387,7 @@ impl Game {
         let nutrition = i32::from(self.catalog.object_types.types[EGG.index()].nutrition);
         let in_water = self.creature_type(Creature::Hero).eggs_in_water();
         if !self.flags.female {
-            let who = if self.hallucination() {
+            let who = if self.hero.hallucination() {
                 "You may think you are a platypus, but a male still"
             } else {
                 "Males"
@@ -404,7 +404,7 @@ impl Game {
                 self.print_message("A splash tetra you are not.");
                 return ECMD_OK;
             }
-            if self.hero_polymorphed()
+            if self.hero.hero_polymorphed()
                 && matches!(self.hero.current_species, PM_GIANT_EEL | PM_ELECTRIC_EEL)
             {
                 self.you("yearn for the Sargasso Sea.");
@@ -448,7 +448,7 @@ impl Game {
         if !self.can_reach_floor(false) {
             if self.hero.swallowed {
                 self.there("are no seats in here!");
-            } else if self.levitation() {
+            } else if self.hero.levitation() {
                 self.you("tumble in place.");
             } else {
                 self.you("are sitting on air.");
@@ -468,7 +468,7 @@ impl Game {
             return ECMD_OK;
         }
         let terrain = self.terrain_at(x, y);
-        let gremlin = self.hero_polymorphed() && species == PM_GREMLIN;
+        let gremlin = self.hero.hero_polymorphed() && species == PM_GREMLIN;
         if (self.is_pool(x, y) && !self.underwater())
             || (gremlin && (terrain == Terrain::Fountain || self.is_pool(x, y)))
         {
@@ -534,7 +534,7 @@ impl Game {
         if kind == CORPSE && self.catalog.monster_types[species as usize].amorphous() {
             self.print_message("It's squishy...");
         } else if kind == CREAM_PIE {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 self.print_message("Squelch!");
             }
             self.use_up_count(object, quantity);
@@ -567,7 +567,7 @@ impl Game {
                     trap.is_some_and(|t| i32::from(self.level.traps[t].kind) == SPIKED_PIT);
                 if spiked {
                     self.you("sit down on a spike.  Ouch!");
-                    let damage = if self.has_property(HALF_PHDAM) {
+                    let damage = if self.hero.has_property(HALF_PHDAM) {
                         self.rng.below(2)
                     } else {
                         1
@@ -587,7 +587,7 @@ impl Game {
                 // Must have fire resistance or they'd be dead already.
                 let lava = self.hallucination_liquid("lava");
                 self.you(&format!("sit in the {lava}!"));
-                if self.has_property(SLIMED) {
+                if self.hero.has_property(SLIMED) {
                     self.burn_away_slime();
                 }
                 self.hero.trap_turns += self.rng.roll(4) as u32;
@@ -607,7 +607,7 @@ impl Game {
         let water = self.hallucination_liquid("water");
         self.you(&format!("sit in the {water}."));
         let Coord { x, y } = self.hero.position;
-        if self.hero_polymorphed() && self.hero.current_species == PM_GREMLIN {
+        if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREMLIN {
             // Splitting--or failing to do so--protects gear from the water.
             if self.split_monster(Creature::Hero, None).is_some()
                 && self.terrain_at(x, y) == Terrain::Fountain
@@ -663,13 +663,17 @@ impl Game {
                     return ECMD_TIME;
                 }
                 self.print_message_the(&format!("{lava} burns you!"));
-                let dice = if self.has_property(FIRE_RES) { 2 } else { 10 };
+                let dice = if self.hero.has_property(FIRE_RES) {
+                    2
+                } else {
+                    10
+                };
                 let damage = self.rng.dice(dice, 10); // Lava damage.
                 self.lose_hit_points(damage, Killer::By("sitting on lava"));
             }
             _ if self.is_ice(x, y) => {
                 sit_on(self, "ice");
-                if !self.has_property(COLD_RES) {
+                if !self.hero.has_property(COLD_RES) {
                     self.print_message_the("ice feels cold.");
                 }
             }

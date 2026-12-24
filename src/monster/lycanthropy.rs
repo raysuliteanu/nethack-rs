@@ -85,7 +85,7 @@ impl Game {
         }
         self.change_were(monster);
         self.context.loop_state.lycanthropy_changes += 1;
-        if !self.deaf() && !self.can_see_monster(monster) {
+        if !self.hero.deaf() && !self.can_see_monster(monster) {
             let howler = match self.monsters.get(monster).species {
                 PM_WEREWOLF => "wolf",
                 PM_WEREJACKAL => "jackal",
@@ -112,7 +112,7 @@ impl Game {
             self.impossible(&format!("unknown lycanthrope {name}."));
             return;
         }
-        if self.can_see_monster(monster) && !self.hallucination() {
+        if self.can_see_monster(monster) && !self.hero.hallucination() {
             let new = self.catalog.monster_types[species.index()];
             let what = if new.is_human() {
                 "human"

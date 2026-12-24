@@ -185,7 +185,7 @@ impl Game {
             let form = &self.catalog.monster_types[self.hero.current_species.index()];
             if self.hero.swallowed {
                 applies[HELD] = true;
-            } else if self.hero_polymorphed() && form.sticks() {
+            } else if self.hero.hero_polymorphed() && form.sticks() {
                 applies[HOLDING] = true;
             } else {
                 let holder = self.monsters.get(stuck).species;
@@ -199,13 +199,13 @@ impl Game {
             applies[FOOD_POISONED] = self.hero.sickness_type & SICK_VOMITABLE != 0;
             applies[TERMINALLY_ILL] = self.hero.sickness_type & SICK_NONVOMITABLE != 0;
         }
-        applies[BLIND] = self.blind();
+        applies[BLIND] = self.hero.blind();
         applies[CONFUSED] = has(CONFUSION);
-        applies[DEAF] = self.deaf();
+        applies[DEAF] = self.hero.deaf();
         applies[FLYING] = self.flying();
         applies[GLOWING_HANDS] = self.hero.confusing_touch != 0;
-        applies[HALLUCINATING] = self.hallucination();
-        applies[LEVITATING] = self.levitation();
+        applies[HALLUCINATING] = self.hero.hallucination();
+        applies[LEVITATING] = self.hero.levitation();
         applies[RIDING] = self.hero.steed.is_some();
         applies[SLIMED] = has(nethack_data::tables::ids::SLIMED);
         applies[STONED] = has(nethack_data::tables::ids::STONED);

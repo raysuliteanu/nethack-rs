@@ -141,7 +141,7 @@ impl Game {
                 if self.object_unpolymorphable(object) {
                     result = 0;
                 } else {
-                    if self.first_breach(|c| &mut c.polymorphed_objects) {
+                    if self.hero.first_breach(|c| &mut c.polymorphed_objects) {
                         let text = format!("polymorphed {} first object", self.flags.hero_his());
                         self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
                     }
@@ -188,7 +188,7 @@ impl Game {
                 learn_it = result != 0;
             }
             WAN_STRIKING | SPE_FORCE_BOLT => {
-                learn_it = self.display.vision.can_see_location(x, y) || !self.deaf();
+                learn_it = self.display.vision.can_see_location(x, y) || !self.hero.deaf();
                 if object_type == BOULDER {
                     if self.display.vision.can_see_location(x, y) {
                         self.print_message_the("boulder falls apart.");
@@ -201,7 +201,7 @@ impl Game {
                         // It came to life instead.
                     } else if !self.display.vision.can_see_location(x, y) {
                         self.you_hear("a crumbling sound.");
-                    } else if self.hallucination() {
+                    } else if self.hero.hallucination() {
                         let name = self.random_monster_name();
                         self.print_message_the(&format!("{name} shatters."));
                     } else {
@@ -211,7 +211,8 @@ impl Game {
                     let by_hero = !self.context.action.monster_moving;
                     let mut broke = self.break_test(object);
                     if broke {
-                        let in_view = !self.blind() && self.display.vision.can_see_location(x, y);
+                        let in_view =
+                            !self.hero.blind() && self.display.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
                         let breaker = if by_hero {
                             crate::action::drop::Breaker::Hero
@@ -289,7 +290,7 @@ impl Game {
         } else if self.is_schroedingers_box(object) {
             let name = self.object_name(object);
             let name = self.the(&name);
-            let cat = if self.hallucination() {
+            let cat = if self.hero.hallucination() {
                 self.random_monster_name()
             } else {
                 "cat".to_owned()
@@ -398,7 +399,7 @@ impl Game {
             && self.topology.in_sokoban(self.hero.level)
         {
             self.hero.conduct.sokoban_cheats += 1;
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
         let quantity = self.rng.range(60, 7);
         let o = self.objects.get_mut(object);
@@ -789,7 +790,7 @@ impl Game {
         let any = id == STRANGE_OBJECT;
         if o.kind == BOULDER && self.topology.in_sokoban(self.hero.level) {
             self.hero.conduct.sokoban_cheats += 1;
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
         let new = if any {
             let mut magic = self.catalog.object_types.types[o.kind.index()].magic;

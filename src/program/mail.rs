@@ -89,7 +89,7 @@ impl Game {
     /// of what the hero could see.
     /// C: mail.c:md_start()
     fn mail_daemon_start(&mut self) -> Option<(i16, i16)> {
-        if self.blind() && !self.blind_telepathy() {
+        if self.hero.blind() && !self.hero.blind_telepathy() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             return self
                 .nearby_position(Coord { x, y }, nethack_data::tables::ids::NON_PM)
@@ -117,7 +117,7 @@ impl Game {
                     continue;
                 }
                 for x in [left, right] {
-                    let distance = self.distance_to_hero(x, row as i16);
+                    let distance = self.hero.distance_to_hero(x, row as i16);
                     if distance <= farthest {
                         continue;
                     }
@@ -151,7 +151,7 @@ impl Game {
         let mut nearest = -1;
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !crate::dungeon::level::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
                 if self.accessible(x, y) && self.monster_at_position(x, y).is_none() {
@@ -248,11 +248,11 @@ impl Game {
                 break;
             }
             let monster = self.monster_at_position(x, y);
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 if monster.is_some() {
                     let exclamation = EXCLAMATIONS[self.rng.below(3) as usize];
                     self.verbalize(exclamation);
-                } else if self.hero_at(x, y) {
+                } else if self.hero.hero_at(x, y) {
                     self.verbalize("Excuse me.");
                 }
             }
@@ -270,7 +270,7 @@ impl Game {
             self.take_monster_off_map(x, y);
             self.place_monster(daemon, x, y);
             self.update_location(x, y);
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 self.verbalize("This place's too crowded.  I'm outta here.");
             } else {
                 self.print_message("Never mind.");
@@ -304,7 +304,7 @@ impl Game {
             return;
         };
         if self.rush_mail_daemon(daemon, stop) {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let hello = self.hello(Some(daemon));
                 let name = self.hero_extras.player_name.clone();
                 self.verbalize(&format!("{hello}, {name}!  {text}."));
@@ -312,7 +312,7 @@ impl Game {
                 self.print_message(&format!("Message:  {text}."));
             }
             let scroll = self.make_object(SCR_MAIL, false, false);
-            if !self.monster_next_to_hero(daemon) && !self.deaf() {
+            if !self.monster_next_to_hero(daemon) && !self.hero.deaf() {
                 self.verbalize("Catch!");
             }
             self.window

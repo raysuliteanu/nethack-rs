@@ -208,7 +208,7 @@ impl Game {
             // Ball&chain not unplaced while swallowed.
             return;
         }
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let felt = self.hero.ball_and_chain_felt;
         if !self.carried(ball) {
             let at = self.object_position(ball);
@@ -340,7 +340,7 @@ impl Game {
     /// blind. `moved` says which of them will move (`BC_*`).
     /// C: ball.c:move_bc(), with `before`
     pub(crate) fn pick_up_ball_and_chain(&mut self, moved: u8) {
-        if self.blind() {
+        if self.hero.blind() {
             return; // The blind hero's are moved afterwards.
         }
         if moved == 0 {
@@ -389,7 +389,7 @@ impl Game {
             chain: chain_to,
             ..
         } = drag;
-        if !self.blind() {
+        if !self.hero.blind() {
             let on_floor = !self.carried(ball);
             let chain_on_top = moved & BC_CHAIN != 0
                 || (moved == 0 && self.hero.ball_order == BallOrder::ChainOnTop);
@@ -646,7 +646,7 @@ impl Game {
             })
         };
         if into_water || trap.is_some() {
-            if self.levitation() {
+            if self.hero.levitation() {
                 self.you_feel("a tug from the iron ball.");
                 if let Some(trap) = trap {
                     self.level.traps[trap].seen = true;
@@ -727,7 +727,7 @@ impl Game {
     /// The ball, thrown or dropped at (`x`, `y`), pulls the hero after it.
     /// C: ball.c:drop_ball()
     pub(crate) fn drop_ball(&mut self, x: i16, y: i16) {
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if blind {
             self.hero.ball_order = self.find_ball_order(); // Get the order.
             // Pick up glyph.
@@ -737,7 +737,7 @@ impl Game {
                 self.remembered_glyph(Coord { x, y })
             };
         }
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             return;
         }
         if self.hero.trap_turns != 0 && !matches!(self.hero.trap_type, TT_INFLOOR | TT_BURIEDBALL) {
@@ -745,7 +745,7 @@ impl Game {
         }
         self.hero.previous_position.x = self.hero.position.x;
         self.hero.previous_position.y = self.hero.position.y;
-        let falls_in = !self.levitation()
+        let falls_in = !self.hero.levitation()
             && self.monster_at_position(x, y).is_none()
             && self.hero.trap_turns == 0
             && (self.is_pool(x, y)
@@ -781,12 +781,12 @@ impl Game {
             };
         }
         self.move_object(chain, hero);
-        if self.blind() {
+        if self.hero.blind() {
             self.hero.ball_order = self.find_ball_order();
         }
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.update_location(old_x, old_y); // Clean up old position.
-        if !self.hero_at(old_x, old_y) {
+        if !self.hero.hero_at(old_x, old_y) {
             self.spot_effects(true);
         }
     }
@@ -938,7 +938,7 @@ impl Game {
         self.set_worn(Some(ball), W_BALL);
         if !self.hero.swallowed {
             self.place_ball_and_chain();
-            if self.blind() {
+            if self.hero.blind() {
                 self.remember_under_ball_and_chain(true);
             }
             // See ball&chain if can't see self.

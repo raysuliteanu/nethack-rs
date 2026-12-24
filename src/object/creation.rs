@@ -236,7 +236,7 @@ impl Game {
 
     /// Whether the hero cannot see what things look like.
     fn blind_or_hallucinating(&self) -> bool {
-        self.blind() || self.hallucination()
+        self.hero.blind() || self.hero.hallucination()
     }
 
     /// C macro: obj.h:is_multigen()

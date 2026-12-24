@@ -156,7 +156,7 @@ impl Game {
     /// C: do_name.c:hcolor()
     pub(crate) fn hallucination_color(&mut self, preferred: Option<&'static str>) -> &'static str {
         match preferred {
-            Some(color) if !self.hallucination() => color,
+            Some(color) if !self.hero.hallucination() => color,
             _ => HCOLORS[self.rng.below_on_display_rng(HCOLORS.len() as i32) as usize],
         }
     }
@@ -186,7 +186,7 @@ impl Game {
             "white",
         ];
         let k = self.rng.below(CLR_MAX);
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.hallucination_color(None)
         } else if k == NO_COLOR {
             "colorless"
@@ -198,7 +198,7 @@ impl Game {
     /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
     /// C: do_name.c:hliquid()
     pub(crate) fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
-        if !self.hallucination() || self.program.state.game_over {
+        if !self.hero.hallucination() || self.program.state.game_over {
             return preferred;
         }
         let i = self.rng.below_on_display_rng(HLIQUIDS.len() as i32 + 1);
@@ -213,7 +213,7 @@ impl Game {
         self.hero.divine_protection = 0;
         self.display.state.update_status = true;
         self.hero.alignment.kind = new;
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let adjective = crate::hero::role::alignment_text(new);
         if helm_on {
             self.adjust_alignment(-7);
@@ -275,7 +275,7 @@ impl Game {
     pub(crate) fn change_sex(&mut self) {
         // Some monsters are always of one sex and their sex can't be changed.
         let t = &self.catalog.monster_types[self.hero.current_species.index()];
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         if !polymorphed || (!t.is_male() && !t.is_female() && !t.is_neuter()) {
             self.flags.female = !self.flags.female;
         }
@@ -310,7 +310,7 @@ impl Game {
         {
             return;
         }
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let (message, appearance) = match ObjectTypeId(self.hero.appearance as i16) {
             // Revert from hallucinatory to "normal" mimicking.
             ORANGE if !hallucinating => ("You now prefer mimicking yourself.", GOLD_PIECE),
@@ -377,7 +377,7 @@ impl Game {
     /// Learns about things picked up while blind.
     /// C: invent.c:learn_unseen_invent()
     pub(super) fn learn_unseen_inventory(&mut self) {
-        if self.blind() {
+        if self.hero.blind() {
             return;
         }
         let cleric = self.hero_extras.role.species == PM_CLERIC;

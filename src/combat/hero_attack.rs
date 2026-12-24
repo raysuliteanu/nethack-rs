@@ -178,7 +178,7 @@ impl Game {
             return true;
         }
         let you = self.creature_type(Creature::Hero);
-        if self.hero_polymorphed() && you.has_no_attacks() {
+        if self.hero.hero_polymorphed() && you.has_no_attacks() {
             // Certain "pacifist" monsters don't attack.
             self.you("have no way to attack monsters physically.");
             self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
@@ -215,7 +215,7 @@ impl Game {
                 self.you("miss wildly and stumble forwards.");
                 return false;
             }
-            if self.hero_polymorphed() {
+            if self.hero.hero_polymorphed() {
                 self.hero_attacks_in_form(monster);
             } else {
                 self.hero_strikes(monster, &you.attacks[0]);
@@ -239,7 +239,7 @@ impl Game {
             && !crate::display::glyph_is_invisible(
                 self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph,
             )
-            && !self.is_engulfing_hero(monster)
+            && !self.hero.is_engulfing_hero(monster)
         {
             self.map_invisible(x, y);
         }
@@ -289,7 +289,7 @@ impl Game {
     ) -> bool {
         // If you're close enough to attack, alert any waiting monster.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
-        if self.is_engulfing_hero(monster) {
+        if self.hero.is_engulfing_hero(monster) {
             return false;
         }
         if self.context.action.force_fight {
@@ -315,7 +315,7 @@ impl Game {
         if !self.can_spot_monster(monster)
             && !warned
             && !marked
-            && !(!self.blind() && undetected && t.hides_under())
+            && !(!self.hero.blind() && undetected && t.hides_under())
         {
             self.print_message("Wait!  There's something there you can't see!");
             self.map_invisible(at.x, at.y);
@@ -358,7 +358,7 @@ impl Game {
                 self.reveal_mimic(monster);
                 return false;
             }
-            if !self.telepathy_senses_monster(monster) && !self.detect_monsters() {
+            if !self.telepathy_senses_monster(monster) && !self.hero.detect_monsters() {
                 self.report_hidden_monster(monster);
                 return true;
             }
@@ -374,9 +374,9 @@ impl Game {
         }
         if self.flags.confirm
             && self.monsters.get(monster).peaceful
-            && !self.confusion()
-            && !self.hallucination()
-            && !self.stunned()
+            && !self.hero.confusion()
+            && !self.hero.hallucination()
+            && !self.hero.stunned()
         {
             // Intelligent chaotic weapon-wielding centaurs etc.
             if weapon.is_some_and(|w| {
@@ -405,7 +405,7 @@ impl Game {
         let name = self.monster_name_called(monster);
         let unseen = name == "it";
         let top = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
-        if !self.blind() && self.hallucination() {
+        if !self.hero.blind() && self.hero.hallucination() {
             let kind = if tame { "tame" } else { "wild" };
             let (what, how) = if unseen {
                 ("creature", "is present")
@@ -413,7 +413,7 @@ impl Game {
                 (name.as_str(), "appears")
             };
             self.print_message(&format!("A {kind} {what} {how}!"));
-        } else if self.blind() || (self.is_pool(x, y) && !self.underwater()) {
+        } else if self.hero.blind() || (self.is_pool(x, y) && !self.underwater()) {
             self.print_message("Wait!  There's a hidden monster there!");
         } else if let Some(object) = top {
             let what = if unseen {
@@ -458,8 +458,8 @@ impl Game {
     pub(crate) fn report_mimic(&mut self, monster: MonsterId, waits: bool) {
         let m = self.monsters.get(monster).clone();
         let shape = m.appearance_kind();
-        if self.blind() {
-            let what = if !self.has_property(TELEPAT) {
+        if self.hero.blind() {
+            let what = if !self.hero.has_property(TELEPAT) {
                 "a monster".to_owned() // With default format.
             } else if shape == APPEARANCE_MONSTER {
                 self.a_monster_name(monster) // Differs from what was sensed.
@@ -506,7 +506,7 @@ impl Game {
         } else {
             "Wait!  That's".to_owned()
         };
-        let what = if m.invisible && !self.has_property(SEE_INVIS) {
+        let what = if m.invisible && !self.hero.has_property(SEE_INVIS) {
             "a monster".to_owned()
         } else if shape == APPEARANCE_MONSTER {
             self.monster_name_with(
@@ -565,7 +565,7 @@ impl Game {
     /// C: weapon.c:abon()
     /// C macro: attrib.h:STR18()
     pub(crate) fn attribute_to_hit_bonus(&self) -> i32 {
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             return self.adjusted_level(&self.creature_type(Creature::Hero)) - 3;
         }
         const fn strength18(x: i32) -> i32 {
@@ -611,13 +611,14 @@ impl Game {
                 || weapon == self.hero_extras.worn.swap_weapon);
         if both {
             let level = self
+                .hero
                 .skill_level(P_TWO_WEAPON_COMBAT)
-                .min(self.skill_level(own));
+                .min(self.hero.skill_level(own));
             (P_TWO_WEAPON_COMBAT, level)
         } else if own == P_NONE {
             (P_NONE, P_UNSKILLED)
         } else {
-            (own, self.skill_level(own))
+            (own, self.hero.skill_level(own))
         }
     }
 
@@ -660,7 +661,7 @@ impl Game {
         };
         // KMH -- It's harder to hit while you are riding.
         if self.hero.steed.is_some() {
-            bonus -= match self.skill_level(P_RIDING) {
+            bonus -= match self.hero.skill_level(P_RIDING) {
                 P_BASIC => 1,
                 P_SKILLED | P_EXPERT => 0,
                 _ => 2,
@@ -711,7 +712,7 @@ impl Game {
         };
         // KMH -- Riding gives some thrusting damage.
         if self.hero.steed.is_some() && skill != P_TWO_WEAPON_COMBAT {
-            bonus += match self.skill_level(P_RIDING) {
+            bonus += match self.hero.skill_level(P_RIDING) {
                 P_SKILLED => 1,
                 P_EXPERT => 2,
                 _ => 0,
@@ -737,7 +738,7 @@ impl Game {
             + self.monster_armor_class(monster)
             + i32::from(self.hero.to_hit_bonus)
             + sign_of(luck) * ((luck.abs() + 2) / 3)
-            + if self.hero_polymorphed() {
+            + if self.hero.hero_polymorphed() {
                 i32::from(self.creature_type(Creature::Hero).level)
             } else {
                 self.hero.experience_level
@@ -754,7 +755,7 @@ impl Game {
         }
         // Role/race adjustments.
         let mut penalty = 0;
-        if self.hero_extras.role.species == PM_MONK && !self.hero_polymorphed() {
+        if self.hero_extras.role.species == PM_MONK && !self.hero.hero_polymorphed() {
             if self.hero_extras.worn.body_armor.is_some() {
                 penalty = self.hero_extras.role.spell_armor;
                 bonus -= penalty;
@@ -938,7 +939,7 @@ impl Game {
     /// C: uhitm.c:double_punch()
     fn punches_twice(&mut self) -> bool {
         // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
-        let skill = self.skill_level(P_BARE_HANDED_COMBAT);
+        let skill = self.hero.skill_level(P_BARE_HANDED_COMBAT);
         self.hero_extras.worn.weapon.is_none()
             && self.hero_extras.worn.shield.is_none()
             && skill > P_BASIC
@@ -986,7 +987,7 @@ impl Game {
             let m = self.monsters.get(monster);
             if self.rng.below(25) == 0
                 && m.hit_points < m.max_hit_points / 2
-                && !self.is_engulfing_hero(monster)
+                && !self.hero.is_engulfing_hero(monster)
             {
                 // Maybe should regurgitate if swallowed?
                 let turns = if self.rng.below(3) == 0 {
@@ -1060,7 +1061,7 @@ impl Game {
             self.god_strikes_for_priest(monster);
         }
         if anger_guards {
-            let silent = self.deaf();
+            let silent = self.hero.deaf();
             self.anger_guards(silent);
         }
         alive
@@ -1150,14 +1151,14 @@ impl Game {
             && blow.damage > 1
             && melee
             && object.is_none()
-            && !self.hero_polymorphed()
+            && !self.hero.hero_polymorphed()
         {
             // VERY small chance of stunning opponent if unarmed.
             already_killed = self.maybe_stagger(monster, &mut blow);
         } else if !unarmed
             && blow.damage > 1
             && melee
-            && !self.hero_polymorphed()
+            && !self.hero.hero_polymorphed()
             && !self.hero.two_weapon
             && self.hero_extras.worn.weapon.is_some()
         {
@@ -1524,7 +1525,7 @@ impl Game {
             // Multi-shot throwing is too powerful here.
             && hand_to_hand
             && self.can_backstab(monster)
-            && !self.hero_polymorphed()
+            && !self.hero.hero_polymorphed()
         {
             let name = self.monster_name(monster);
             self.you(&format!("strike {name} from behind!"));
@@ -1608,7 +1609,7 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_weapon_melee()
     fn maybe_shatter_weapon(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
         let skill = self.wielded_weapon_skill_type();
-        if skill == P_NONE || self.skill_level(skill) < P_SKILLED {
+        if skill == P_NONE || self.hero.skill_level(skill) < P_SKILLED {
             return;
         }
         let Some(weapon) = self.monsters.get(monster).weapon else {
@@ -1663,7 +1664,7 @@ impl Game {
                 if self.break_test(object) {
                     let what = self.your_simple_name(object);
                     self.you(&format!("break {what}.  That's bad luck!"));
-                    self.change_luck(-2);
+                    self.hero.change_luck(-2);
                     self.use_up(object);
                     blow.has_bonus = false;
                     blow.reported = true;
@@ -1809,7 +1810,7 @@ impl Game {
             self.hero_extras.wielding_non_weapon = true;
         }
         if laid_by_hero && is_species {
-            self.change_luck(-(count.min(5) as i8));
+            self.hero.change_luck(-(count.min(5) as i8));
         }
         let s = if count == 1 { "" } else { "s" };
         let name = self.monster_name(monster);
@@ -1895,7 +1896,7 @@ impl Game {
         let how = if pie { AT_WEAP } else { AT_SPIT };
         let sound = if pie { "Splat!" } else { "Splash!" };
         if self.can_blind(Some(Creature::Hero), creature, how, Some(object)) {
-            if self.blind() {
+            if self.hero.blind() {
                 self.print_message(sound);
             } else if !pie {
                 let name = self.monster_name(monster);
@@ -2042,13 +2043,13 @@ impl Game {
     fn jousts(&mut self, monster: MonsterId, object: ObjectId) -> Option<Joust> {
         let wielded = Some(object) == self.hero_extras.worn.weapon
             || (self.hero.two_weapon && Some(object) == self.hero_extras.worn.swap_weapon);
-        if self.fumbling() || self.stunned() || !wielded || self.hero.trap_turns != 0 {
+        if self.fumbling() || self.hero.stunned() || !wielded || self.hero.trap_turns != 0 {
             return None;
         }
         // If using two weapons, use worse of lance and two-weapon skills.
-        let mut skill = self.skill_level(self.weapon_type(Some(object)));
+        let mut skill = self.hero.skill_level(self.weapon_type(Some(object)));
         if self.hero.two_weapon {
-            skill = skill.min(self.skill_level(P_TWO_WEAPON_COMBAT));
+            skill = skill.min(self.hero.skill_level(P_TWO_WEAPON_COMBAT));
         }
         let skill = i32::from(skill.max(P_UNSKILLED));
         // Odds to joust are expert: 80%, skilled: 60%, basic: 40%, unskilled:
@@ -2122,7 +2123,7 @@ impl Game {
     /// An unarmed blow may send the monster staggering: whether that kills it.
     /// C: uhitm.c:hmon_hitmon_stagger()
     fn maybe_stagger(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
-        if self.rng.roll(100) < i32::from(self.skill_level(P_BARE_HANDED_COMBAT))
+        if self.rng.roll(100) < i32::from(self.hero.skill_level(P_BARE_HANDED_COMBAT))
             && !blow.target.is_big()
             && !blow.target.thick_skinned()
         {
@@ -2289,7 +2290,8 @@ impl Game {
             return;
         }
         let hands = plural(self.body_part(HAND));
-        let unseen = self.blind() || (self.hero_invisible() && !self.has_property(SEE_INVIS));
+        let unseen =
+            self.hero.blind() || (self.hero.hero_invisible() && !self.hero.has_property(SEE_INVIS));
         let last = self.hero.confusing_touch == 1;
         match (last, unseen) {
             (true, true) => self.your(&format!("{hands} stop tingling.")),
@@ -2352,7 +2354,7 @@ impl Game {
             }
             AD_ACID => {
                 if hit && self.rng.below(2) != 0 {
-                    if self.blind() || !self.flags.verbose {
+                    if self.hero.blind() || !self.flags.verbose {
                         self.you("are splashed!");
                     } else {
                         let (name, acid) = self.in_call_order(
@@ -2411,7 +2413,7 @@ impl Game {
             }
             AD_MAGM => {
                 // Wrath of gods for attacking Oracle.
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     let hero = self.hero.position;
                     self.shield_effect(hero.x, hero.y);
                     self.monsters_notice_resistance(M_SEEN_MAGR);
@@ -2470,7 +2472,7 @@ impl Game {
             }
             AD_STUN => {
                 // Specifically yellow mold.
-                if !self.stunned() {
+                if !self.hero.stunned() {
                     self.make_stunned(i64::from(damage), true);
                 }
             }
@@ -2515,7 +2517,7 @@ impl Game {
     /// Whether the hero's resistance `property` protects them, who feel `what`;
     /// monsters notice either way.
     fn hero_shrugs_off(&mut self, property: u8, seen: u64, what: &str) -> bool {
-        if !self.has_property(property) {
+        if !self.hero.has_property(property) {
             self.monsters_forget_resistance(seen);
             return false;
         }
@@ -2530,7 +2532,7 @@ impl Game {
     /// C: uhitm.c:passive()
     fn monster_paralyzes_attacker(&mut self, monster: MonsterId, damage: i32) {
         if self.monsters.get(monster).species != PM_FLOATING_EYE {
-            if self.has_property(FREE_ACTION) {
+            if self.hero.has_property(FREE_ACTION) {
                 self.you("momentarily stiffen.");
             } else {
                 // Gelatinous cube.
@@ -2550,14 +2552,14 @@ impl Game {
             let name = self.monster_name_with_adjective(monster, "blind");
             self.print_message(&format!("{name} cannot defend itself."));
             if self.rng.below(500) == 0 {
-                self.change_luck(-1);
+                self.hero.change_luck(-1);
             }
             return;
         }
         let whose = possessive(&self.monster_name_upper(monster));
         if self.hero_reflects(&format!("{whose} gaze is reflected by your"), ".") {
             // Reflected.
-        } else if self.hallucination() && self.rng.below(4) != 0 {
+        } else if self.hero.hallucination() && self.rng.below(4) != 0 {
             let name = self.monster_name_upper(monster);
             // Both words are arguments of one call, so the order they draw in
             // is the C compiler's (UB-022): bug-compatible per lane.
@@ -2573,7 +2575,7 @@ impl Game {
             self.print_message(&format!("{name} looks {rather}{how}."));
         } else {
             let whose = possessive(&self.monster_name(monster));
-            if self.has_property(FREE_ACTION) {
+            if self.hero.has_property(FREE_ACTION) {
                 self.you(&format!("momentarily stiffen under {whose} gaze!"));
                 return;
             }

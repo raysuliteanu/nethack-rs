@@ -463,7 +463,7 @@ impl crate::game::Game {
     /// C: o_init.c:observe_object()
     pub(crate) fn observe_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
-        if object_type >= ids::FIRST_OBJECT && !self.hallucination() {
+        if object_type >= ids::FIRST_OBJECT && !self.hero.hallucination() {
             self.objects.get_mut(object).description_known = true;
             self.discover_object(object_type, false, true, false);
         }

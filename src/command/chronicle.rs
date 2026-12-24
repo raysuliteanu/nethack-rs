@@ -15,7 +15,7 @@
 
 use crate::command::ECMD_OK;
 use crate::flags::Flags;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::pet::Conduct;
@@ -205,24 +205,16 @@ impl Game {
         self.live_log(flags, &text);
     }
 
-    /// Counts one more breach of the conduct that `count` picks: whether it is
-    /// the first.
-    pub(crate) fn first_breach(&mut self, count: fn(&mut Conduct) -> &mut i64) -> bool {
-        let count = count(&mut self.hero.conduct);
-        *count += 1;
-        *count == 1
-    }
-
     /// The hero may have become literate, as `how` tells.
     pub(crate) fn becomes_literate(&mut self, how: &str) {
-        if self.first_breach(|c| &mut c.literate) {
+        if self.hero.first_breach(|c| &mut c.literate) {
             self.live_log(LOG_CONDUCT, &format!("became literate by {how}"));
         }
     }
 
     /// The hero may have given up atheism, as `how` tells.
     pub(crate) fn turns_to_gods(&mut self, how: &str) {
-        if self.first_breach(|c| &mut c.gnostic) {
+        if self.hero.first_breach(|c| &mut c.gnostic) {
             self.live_log(LOG_CONDUCT, how);
         }
     }
@@ -253,7 +245,7 @@ impl Game {
     /// `before` and `after` are indexes in `GENDERS`.
     /// C: polyself.c:livelog_newform()
     pub(crate) fn log_new_form(&mut self, polymorphed: bool, before: i32, after: i32) {
-        if self.hero_polymorphed() || before == after {
+        if self.hero.hero_polymorphed() || before == after {
             return;
         }
         let (was_female, female) = (before != 0, after != 0);
@@ -351,11 +343,29 @@ impl Game {
             self.log_achievement(achievement);
         }
     }
+}
+
+impl Flags {
+    /// "his" or "her", for the hero.
+    /// C macro: you.h:uhis()
+    pub(crate) fn hero_his(&self) -> &'static str {
+        if self.female { "her" } else { "his" }
+    }
+}
+
+impl Hero {
+    /// Counts one more breach of the conduct that `count` picks: whether it is
+    /// the first.
+    pub(crate) fn first_breach(&mut self, count: fn(&mut Conduct) -> &mut i64) -> bool {
+        let count = count(&mut self.conduct);
+        *count += 1;
+        *count == 1
+    }
 
     /// Takes achievement `achievement` back, if the hero has it.
     /// C: insight.c:remove_achievement()
     pub(crate) fn remove_achievement(&mut self, achievement: i8) -> bool {
-        let achievements = &mut self.hero.achievements;
+        let achievements = &mut self.achievements;
         let Some(at) = achievements
             .iter()
             .position(|a| a.abs() == achievement.abs())
@@ -364,13 +374,5 @@ impl Game {
         };
         achievements.copy_within(at + 1.., at);
         true
-    }
-}
-
-impl Flags {
-    /// "his" or "her", for the hero.
-    /// C macro: you.h:uhis()
-    pub(crate) fn hero_his(&self) -> &'static str {
-        if self.female { "her" } else { "his" }
     }
 }

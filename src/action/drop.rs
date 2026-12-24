@@ -315,7 +315,7 @@ impl Game {
             self.sell_object(object, x, y);
         }
         let object = self.stack_object(object);
-        if self.blind() && self.levitation() {
+        if self.hero.blind() && self.hero.levitation() {
             self.map_object(object, false);
         }
         self.update_location(x, y);
@@ -413,7 +413,7 @@ impl Game {
             return;
         };
         if self.can_spot_monster(demon) {
-            let who = if self.hallucination() {
+            let who = if self.hero.hallucination() {
                 let name = crate::object::names::grammar::an(&self.random_monster_name());
                 crate::object::names::grammar::capitalized(name)
             } else {
@@ -469,7 +469,7 @@ impl Game {
         let mut explodes = false;
         let o = self.objects.get(object);
         match o.kind {
-            MIRROR if hero_caused => self.change_luck(-2),
+            MIRROR if hero_caused => self.hero.change_luck(-2),
             EXPENSIVE_CAMERA => {
                 let cursed = o.cursed;
                 self.release_camera_demon(cursed, Coord { x, y });
@@ -478,7 +478,7 @@ impl Game {
                 explodes = o.corpse_species == i32::from(PM_PYROLISK.0);
                 if hero_caused && o.special != 0 && o.corpse_species >= 0 {
                     let n = o.quantity.min(5) as i8;
-                    self.change_luck(-n);
+                    self.hero.change_luck(-n);
                 }
             }
             object_type if o.class == POTION_CLASS => {
@@ -566,10 +566,10 @@ impl Game {
                 continue;
             };
             if object_type == MIRROR {
-                self.change_luck(-2);
+                self.hero.change_luck(-2);
             }
             if object_type == EGG && special != 0 && corpse_species >= 0 {
-                self.change_luck(-1);
+                self.hero.change_luck(-1);
             }
             self.you_hear(&format!("a muffled {result}."));
             if let Some(shopkeeper) = shopkeeper {
@@ -639,7 +639,7 @@ impl Game {
             .map(|t| i32::from(self.level.traps[t].kind));
         let pit_or_hole = trap
             .is_some_and(|t| crate::dungeon::trap::is_pit(t) || crate::dungeon::trap::is_hole(t));
-        let here = self.hero_at(x, y);
+        let here = self.hero.hero_at(x, y);
         let o = self.objects.get(object);
         let (kind, class, globby, blessed) = (o.kind, o.class, o.globby, o.blessed);
         let was_hero_s = o.inventory_letter != 0;
@@ -655,8 +655,8 @@ impl Game {
         if self.is_lava(x, y) {
             return self.lava_damage(object, x, y);
         } else if self.is_pool(x, y) {
-            let in_air = self.levitation() || self.flying();
-            if (self.blind() || in_air) && !self.deaf() && here {
+            let in_air = self.hero.levitation() || self.flying();
+            if (self.hero.blind() || in_air) && !self.hero.deaf() && here {
                 if !self.underwater() {
                     if self.weight(object) > SPLASH_WEIGHT {
                         self.print_message("Splash!");
@@ -679,7 +679,7 @@ impl Game {
                 return self.ship_object(object, x, y, false);
             }
             let whose = if t.made_by_hero { "your" } else { "the" };
-            if self.blind() && !self.deaf() {
+            if self.hero.blind() && !self.hero.deaf() {
                 let what = self.object_name(object);
                 let what = self.the(&what);
                 self.you_hear(&format!("{what} tumble downwards."));
@@ -723,14 +723,14 @@ impl Game {
             .expect("a pit or hole is there");
         let t = &self.level.traps[trap];
         let (kind, seen) = (i32::from(t.kind), t.seen);
-        let here = self.hero_at(x, y);
+        let here = self.hero.hero_at(x, y);
         let monster = self.monster_at_position(x, y);
         let trapped = monster.filter(|&m| self.monsters.get(m).trapped);
         let hero_trapped = self.hero.trap_turns != 0 && here;
         let mut squished = false;
         if trapped.is_some() || hero_trapped {
             if !verb.is_empty() && (self.display.vision.can_see_location(x, y) || here) {
-                let which = if self.blind() { "A" } else { "The" };
+                let which = if self.hero.blind() { "A" } else { "The" };
                 let falls = crate::object::names::grammar::verb_tense(None, verb);
                 let with = if monster.is_some() { "" } else { " with you" };
                 self.print_message(&format!("{which} boulder {falls} into the pit{with}."));
@@ -740,7 +740,7 @@ impl Game {
                 if self.monsters.contains(monster) {
                     self.monsters.get_mut(monster).trapped = false;
                 }
-            } else if !self.has_property(PASSES_WALLS)
+            } else if !self.hero.has_property(PASSES_WALLS)
                 && !self
                     .creature_type(crate::monster::traits::Creature::Hero)
                     .throws_rocks()
@@ -757,9 +757,9 @@ impl Game {
             }
         }
         if !squished && !verb.is_empty() {
-            if self.blind() && here {
+            if self.hero.blind() && here {
                 self.you_hear("a CRASH! beneath you.");
-            } else if !self.blind() && self.display.vision.can_see_location(x, y) {
+            } else if !self.hero.blind() && self.display.vision.can_see_location(x, y) {
                 self.print_message_the(match kind {
                     TRAPDOOR if !seen => "boulder triggers and plugs a trap door.",
                     TRAPDOOR => "boulder plugs a trap door.",
@@ -873,14 +873,14 @@ impl Game {
                 } else {
                     self.you(&format!("push {what} into the {place}."));
                 }
-                if self.flags.verbose && !self.blind() {
+                if self.flags.verbose && !self.hero.blind() {
                     self.print_message("Now you can cross it!");
                 }
             }
         }
         if !fills || !pushed {
             let seen = if pushed {
-                !self.blind()
+                !self.hero.blind()
             } else {
                 self.display.vision.can_see_location(x, y)
             };
@@ -893,7 +893,7 @@ impl Game {
                     self.print_message(&format!(
                         "There is a large splash as {what} {how} the {place}."
                     ));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     let how = if lava { " sizzling" } else { "" };
                     self.you_hear(&format!("a{how} splash."));
                 }
@@ -917,7 +917,7 @@ impl Game {
             } else if !fills
                 && self.flags.verbose
                 && if pushed {
-                    !self.blind()
+                    !self.hero.blind()
                 } else {
                     self.display.vision.can_see_location(x, y) // The splash may change that.
                 }
@@ -1058,9 +1058,9 @@ impl Game {
                     y: hero.y,
                 });
         // The player will know something happened inside his own inventory.
-        if !((!self.blind() && visible) || in_pack) {
+        if !((!self.hero.blind() && visible) || in_pack) {
             self.you_hear("a faint sloshing sound.");
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             if on_floor {
                 self.you_see("parts of the floor melting!");
             } else if in_pack {
@@ -1182,11 +1182,11 @@ impl Game {
     /// Shows the hero the curse state of `object`, dropped on an altar.
     /// C: do.c:doaltarobj()
     pub(crate) fn altar_object(&mut self, object: ObjectId) {
-        if self.blind() {
+        if self.hero.blind() {
             return;
         }
         if self.objects.get(object).class != COIN_CLASS {
-            if !self.context.action.monster_moving && self.first_breach(|c| &mut c.gnostic) {
+            if !self.context.action.monster_moving && self.hero.first_breach(|c| &mut c.gnostic) {
                 let what = self.full_object_name(object);
                 let text = format!("eschewed atheism, by dropping {what} on an altar");
                 self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -1204,7 +1204,7 @@ impl Game {
             let name = self.full_object_name(object);
             let hit = self.object_tense(object, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
-            if !self.hallucination() {
+            if !self.hero.hallucination() {
                 self.objects.get_mut(object).buc_known = true;
             }
         } else {
@@ -1525,14 +1525,14 @@ impl Game {
             let glass = self.catalog.object_types.types[object_type.index()].material == GLASS;
             let result = if glass || object_type == EXPENSIVE_CAMERA {
                 if object_type == MIRROR {
-                    self.change_luck(-2);
+                    self.hero.change_luck(-2);
                 }
                 "crash"
             } else {
                 // Eggs the hero laid.
                 if object_type == EGG && o.special != 0 && o.corpse_species >= 0 {
                     let n = o.quantity.min(5) as i8;
-                    self.change_luck(-n);
+                    self.hero.change_luck(-n);
                 }
                 "splat"
             };
@@ -1804,7 +1804,7 @@ impl Game {
             if !no_breaking && !soft {
                 if how == MIGR_WITH_HERO {
                     if self.break_test(object) {
-                        let seen = !self.blind() && self.display.vision.can_see_location(x, y);
+                        let seen = !self.hero.blind() && self.display.vision.can_see_location(x, y);
                         self.break_message(object, seen);
                         if self.break_object(object, x, y, Breaker::Other) {
                             continue;

@@ -498,13 +498,13 @@ impl Game {
                     } else {
                         !exact_text
                             && field == BL_TITLE
-                            && self.hero_polymorphed()
+                            && self.hero.hero_polymorphed()
                             && is_for_other_titles(text)
                     }
                 }
                 When::Always => true,
                 When::CriticalHitPoints => {
-                    let applies = field == BL_HP && self.hit_points_are_critical(false);
+                    let applies = field == BL_HP && self.hero.hit_points_are_critical(false);
                     if applies {
                         critical = true;
                         (directed, changed, thresholded) = (false, false, false);

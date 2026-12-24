@@ -85,7 +85,7 @@ impl Game {
     ) -> bool {
         let Coord { x, y } = at;
         let index = crate::dungeon::level::cell_index(x, y);
-        let here = self.hero_at(x, y);
+        let here = self.hero.hero_at(x, y);
         let mut burned = false;
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             let o = self.objects.get(object);
@@ -195,7 +195,7 @@ impl Game {
         }
         if carried || self.display.vision.can_see_location(x, y) {
             let name = self.your_object_name_capitalized(object);
-            let msg = if self.blind() {
+            let msg = if self.hero.blind() {
                 format!("{name} {} warm.", self.object_tense(object, "feel"))
             } else {
                 format!("{name} {} light!", self.object_tense(object, "catch"))
@@ -372,7 +372,7 @@ impl Game {
             let prop = g.catalog.object_types.types[o.kind.index()].property;
             let turns_lycanthrope = o.kind == POT_WATER
                 && g.hero.lycanthropy >= LOW_PM
-                && if g.hero_polymorphed() {
+                && if g.hero.hero_polymorphed() {
                     o.blessed
                 } else {
                     o.cursed
@@ -423,7 +423,7 @@ impl Game {
                     && self.resists_fire(carrier);
                 match class {
                     _ if object_type == SPE_BOOK_OF_THE_DEAD => {
-                        if if is_hero { !self.blind() } else { seen } {
+                        if if is_hero { !self.hero.blind() } else { seen } {
                             let name = if is_hero {
                                 self.object_name(object)
                             } else {

@@ -158,7 +158,10 @@ impl Game {
     /// place.
     /// C: makemon.c:set_mimic_sym()
     pub(crate) fn set_mimic_appearance(&mut self, monster: MonsterId) {
-        if self.has_property(nethack_data::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
+        if self
+            .hero
+            .has_property(nethack_data::tables::ids::PROT_FROM_SHAPE_CHANGERS)
+        {
             return;
         }
         let m = self.monster(monster);
@@ -553,7 +556,7 @@ impl Game {
             }
         }
         let (offset_x, offset_y) = (i32::from(near_x), i32::from(near_y));
-        let first_side = if self.level_generation.making_level || self.blind() {
+        let first_side = if self.level_generation.making_level || self.hero.blind() {
             1
         } else {
             0
@@ -612,7 +615,7 @@ impl Game {
     ) -> Option<MonsterId> {
         let Coord { x, y } = at;
         let any_monster = monster_type.is_none();
-        let at_hero = self.hero_at(x, y);
+        let at_hero = self.hero.hero_at(x, y);
         let mut allow_inventory = !creation_flags.contains(NO_MINVENT);
         let count_birth = !creation_flags.contains(MM_NOCOUNTBIRTH);
         let flags = (creation_flags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
@@ -1086,7 +1089,7 @@ impl Game {
         let hero = self.hero.position;
         let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
             " next to you"
-        } else if self.distance_to_hero(x, y) <= BOLT_LIM * BOLT_LIM {
+        } else if self.hero.distance_to_hero(x, y) <= BOLT_LIM * BOLT_LIM {
             " close by"
         } else {
             ""

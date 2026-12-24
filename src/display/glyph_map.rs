@@ -39,11 +39,11 @@ impl Game {
         } else {
             GLYPH_UNEXPLORED
         };
-        let is_you = self.hero_at(x, y) && glyph_is_monster(glyph);
+        let is_you = self.hero.hero_at(x, y) && glyph_is_monster(glyph);
         let mut mapping = self.display.glyph_map[glyph as usize];
         if is_you {
             if !self.options.instance_flags.wc_color
-                || self.hero_polymorphed()
+                || self.hero.hero_polymorphed()
                 || glyph != self.hero_glyph()
             {
                 // No color tweak.

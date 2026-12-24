@@ -37,7 +37,7 @@ mod wall_angles;
 
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -582,7 +582,7 @@ impl Game {
 
     /// C macro: display.h:hero_glyph
     pub(crate) fn hero_glyph(&self) -> i32 {
-        let species = if self.hero_polymorphed() || !self.flags.showrace {
+        let species = if self.hero.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
             self.hero_extras.race.species
@@ -619,14 +619,6 @@ impl Game {
         if self.level.hero_memory {
             self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph;
         }
-    }
-
-    /// The squared distance from the hero.
-    /// C macro: hack.h:distu()
-    pub(crate) fn distance_to_hero(&self, x: i16, y: i16) -> i32 {
-        let dx = i32::from(self.hero.position.x - x);
-        let dy = i32::from(self.hero.position.y - y);
-        dx * dx + dy * dy
     }
 
     /// Records the terrain the hero last saw at `at`.
@@ -728,7 +720,7 @@ impl Game {
             && !is_plain
             && !(self.options.accessibility.monster_notices && glyph_is_monster(glyph))
             && !glyph_is_monster(old.glyph)
-            && !self.hero_at(x, y)
+            && !self.hero.hero_at(x, y)
     }
 
     /// The hero's steed, or the hero as themselves, or what they mimic.
@@ -759,40 +751,18 @@ impl Game {
         self.show_glyph(x, y, glyph);
     }
 
-    /// C macro: display.h:canspotself()
-    pub(crate) fn can_spot_self(&self) -> bool {
-        let p = &self.hero.properties;
-        let is_invisible = (p[INVIS].intrinsic != 0 || !p[INVIS].extrinsic.is_empty())
-            && p[INVIS].blocked.is_empty();
-        let invisible = is_invisible && !self.see_invisible();
-        let can_see_self =
-            self.blind() || self.hero.swallowed || (!invisible && !self.hero.undetected);
-        can_see_self || self.senses_self()
-    }
-
-    /// C macro: display.h:senseself()
-    pub(crate) fn senses_self(&self) -> bool {
-        !self.hero.properties[TELEPAT].extrinsic.is_empty() || self.detect_monsters()
-    }
-
-    /// C macro: youprop.h:Detect_monsters
-    pub(crate) fn detect_monsters(&self) -> bool {
-        let p = self.hero.properties[DETECT_MONSTERS];
-        p.intrinsic != 0 || !p.extrinsic.is_empty()
-    }
-
     /// Not invisible to the hero, hiding or buried.
     /// C: display.c:mon_visible()
     pub(crate) fn monster_visible(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!m.invisible || self.see_invisible()) && !m.undetected && !m.buried
+        (!m.invisible || self.hero.see_invisible()) && !m.undetected && !m.buried
     }
 
     /// C: display.c:see_with_infrared()
     pub(crate) fn see_with_infrared(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[INFRAVISION];
         let m = self.monsters.get(monster);
-        !self.blind()
+        !self.hero.blind()
             && (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && self.catalog.monster_types[m.species.index()]
                 .flags3
@@ -806,9 +776,9 @@ impl Game {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         let mindless = self.catalog.monster_types[m.species.index()].mindless();
-        let d = self.distance_to_hero(m.position.x, m.position.y);
+        let d = self.hero.distance_to_hero(m.position.x, m.position.y);
         !mindless
-            && ((self.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
+            && ((self.hero.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
                 || (!p.extrinsic.is_empty() && d <= self.hero.unblind_telepathy_range))
     }
 
@@ -847,9 +817,9 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.hero.swallowed || self.hero.stuck_to == Some(monster))
             && (!self.underwater()
-                || (self.distance_to_hero(m.position.x, m.position.y) <= 2
+                || (self.hero.distance_to_hero(m.position.x, m.position.y) <= 2
                     && self.is_pool(m.position.x, m.position.y)))
-            && (self.detect_monsters()
+            && (self.hero.detect_monsters()
                 || self.telepathy_senses_monster(monster)
                 || self.match_warn_of_monster(monster))
     }
@@ -873,10 +843,11 @@ impl Game {
                 .display
                 .vision
                 .can_see_location(m.position.x, m.position.y)
-                && (self.see_invisible() || self.detect_monsters()))
-                || (!self.blind()
+                && (self.hero.see_invisible() || self.hero.detect_monsters()))
+                || (!self.hero.blind()
                     && (p.intrinsic & !INTRINSIC) != 0
-                    && self.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM))
+                    && self.hero.distance_to_hero(m.position.x, m.position.y)
+                        <= BOLT_LIM * BOLT_LIM))
     }
 
     /// Whether moving into peaceful monster `monster` should not attack it.
@@ -890,7 +861,7 @@ impl Game {
             && self.monsters.get(monster).peaceful
             && self.can_spot_monster(monster)
             && !prop(CONFUSION)
-            && !self.hallucination()
+            && !self.hero.hallucination()
             && !prop(STUNNED)
     }
 
@@ -900,7 +871,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && !m.peaceful
-            && self.distance_to_hero(m.position.x, m.position.y) < 100
+            && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
     }
 }
@@ -1107,7 +1078,7 @@ impl Game {
     /// A random monster type while hallucinating.
     /// C macro: display.h:what_mon()
     fn what_monster(&mut self, monster: Species) -> Species {
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.random_monster()
         } else {
             monster
@@ -1218,7 +1189,7 @@ impl Game {
             o.description_known,
         );
         if object_type == STATUE {
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 // C leaves the order of these two draws to the compiler,
                 // as one expression; the oracle's compilers take them left
                 // to right.
@@ -1240,7 +1211,7 @@ impl Game {
             };
             return corpse_species + base;
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             return self.random_object_glyph();
         }
         if object_type == CORPSE {
@@ -1345,6 +1316,37 @@ fn map_symbol_terrain(symbol: u32) -> Terrain {
 /// C macro: display.h:glyph_is_swallow()
 pub(crate) fn glyph_is_swallow(glyph: i32) -> bool {
     (GLYPH_SWALLOW_OFF..GLYPH_EXPLODE_OFF).contains(&glyph)
+}
+
+impl Hero {
+    /// C macro: display.h:canspotself()
+    pub(crate) fn can_spot_self(&self) -> bool {
+        let p = &self.properties;
+        let is_invisible = (p[INVIS].intrinsic != 0 || !p[INVIS].extrinsic.is_empty())
+            && p[INVIS].blocked.is_empty();
+        let invisible = is_invisible && !self.see_invisible();
+        let can_see_self = self.blind() || self.swallowed || (!invisible && !self.undetected);
+        can_see_self || self.senses_self()
+    }
+
+    /// C macro: youprop.h:Detect_monsters
+    pub(crate) fn detect_monsters(&self) -> bool {
+        let p = self.properties[DETECT_MONSTERS];
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
+    }
+
+    /// The squared distance from the hero.
+    /// C macro: hack.h:distu()
+    pub(crate) fn distance_to_hero(&self, x: i16, y: i16) -> i32 {
+        let dx = i32::from(self.position.x - x);
+        let dy = i32::from(self.position.y - y);
+        dx * dx + dy * dy
+    }
+
+    /// C macro: display.h:senseself()
+    pub(crate) fn senses_self(&self) -> bool {
+        !self.properties[TELEPAT].extrinsic.is_empty() || self.detect_monsters()
+    }
 }
 
 #[cfg(test)]

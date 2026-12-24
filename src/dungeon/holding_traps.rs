@@ -114,7 +114,7 @@ impl Game {
             // Striking transforms trapdoor into hole.
             self.print_message(if seen {
                 "The trapdoor beneath you shatters."
-            } else if self.blind() {
+            } else if self.hero.blind() {
                 "Something beneath you shatters."
             } else {
                 "There's a trapdoor beneath you; it shatters."
@@ -130,7 +130,7 @@ impl Game {
         if !striking && kind == HOLE {
             // Locking transforms hole into trapdoor.
             self.level.traps[trap].kind = TRAPDOOR as u8;
-            if self.blind() || !seen {
+            if self.hero.blind() || !seen {
                 let what = if self.is_ice(hero.x, hero.y) {
                     "frost"
                 } else {

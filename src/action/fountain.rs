@@ -15,7 +15,7 @@
 use crate::command::enlightenment::LookedAt;
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::body_parts::{ARM, FACE, HAND, HEAD};
 use crate::monster::movement::NO_TRAP_FLAGS;
@@ -108,7 +108,7 @@ impl Game {
             return false;
         }
         let name = self.a_monster_name_upper(monster);
-        if !self.deaf() {
+        if !self.hero.deaf() {
             self.print_message(&format!("{name} yells:"));
             self.verbalize("Hey, stop using that fountain!");
             return true;
@@ -172,10 +172,10 @@ impl Game {
             self.print_message_the("fountain bubbles furiously for a moment, then calms.");
             return;
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.you_hear("something hissing!");
         } else {
-            let what = if self.hallucination() {
+            let what = if self.hero.hallucination() {
                 plural(&self.random_monster_name())
             } else {
                 "snakes".to_owned()
@@ -200,7 +200,7 @@ impl Game {
         let Some(demon) = self.make_monster(Some(PM_WATER_DEMON), hero, MM_NOMSG) else {
             return;
         };
-        if self.blind() {
+        if self.hero.blind() {
             self.you_feel("the presence of evil.");
         } else {
             let name = self.a_monster_name(demon);
@@ -228,7 +228,7 @@ impl Game {
             self.make_monster(Some(PM_WATER_NYMPH), hero, MM_NOMSG)
         };
         if let Some(nymph) = nymph {
-            if self.blind() {
+            if self.hero.blind() {
                 self.you_hear("a seductive voice.");
             } else {
                 let name = self.a_monster_name(nymph);
@@ -236,7 +236,7 @@ impl Game {
             }
             self.monsters.get_mut(nymph).sleeping = false;
             self.newcomer_meets_trap(nymph);
-        } else if self.blind() {
+        } else if self.hero.blind() {
             self.you_hear("a loud pop.");
         } else {
             self.print_message("A large bubble rises to the surface and pops.");
@@ -265,7 +265,7 @@ impl Game {
     fn water_gushes_to(&mut self, x: i16, y: i16, pools: &mut i32) {
         let hero = self.hero.position;
         if (x + y) % 2 != 0
-            || self.hero_at(x, y)
+            || self.hero.hero_at(x, y)
             || self
                 .rng
                 .below(1 + nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }))
@@ -302,7 +302,7 @@ impl Game {
 
     /// C: fountain.c:dofindgem()
     fn find_fountain_gem(&mut self) {
-        if self.blind() {
+        if self.hero.blind() {
             self.you_feel("a gem here!");
         } else {
             self.you("spot a gem in the sparkling waters!");
@@ -322,7 +322,7 @@ impl Game {
         let hero = self.hero.position;
         let magic = self.level.cell(hero).expect("on the map").horizontal;
         let fate = self.rng.roll(30);
-        if self.levitation() {
+        if self.hero.levitation() {
             self.report_floating_above("fountain");
             return;
         }
@@ -374,10 +374,10 @@ impl Game {
             23 => self.water_demon_appears(),
             24 => self.fountain_curses_items(),
             25 => {
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.you_see("an image of someone stalking you.");
                     self.print_message("But it disappears.");
-                } else if self.invisible() {
+                } else if self.hero.invisible() {
                     self.you("feel transparent.");
                 } else {
                     self.you("feel very self-conscious.");
@@ -471,7 +471,7 @@ impl Game {
     /// The hero dips `what` into the fountain where they are.
     /// C: fountain.c:dipfountain()
     pub(super) fn dip_into_fountain(&mut self, what: Dipped) {
-        if self.levitation() {
+        if self.hero.levitation() {
             self.report_floating_above("fountain");
             return;
         }
@@ -507,7 +507,7 @@ impl Game {
             }
             17..=20 => {
                 if let Some(object) = object.filter(|&o| self.objects.get(o).cursed) {
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         let water = self.hallucination_liquid("water");
                         self.print_message_the(&format!("{water} glows for a moment."));
                     }
@@ -538,7 +538,7 @@ impl Game {
                     let below = i32::from(count - level.level) + 1;
                     let amount = self.rng.roll(below * 2) + 5;
                     self.make_gold(i64::from(amount), hero.x, hero.y);
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         let water = self.hallucination_liquid("water");
                         self.print_message(&format!(
                             "Far below you, you see coins glistening in the {water}."
@@ -696,7 +696,7 @@ impl Game {
     /// C: fountain.c:breaksink()
     pub(super) fn break_sink(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if self.display.vision.can_see_location(x, y) || self.hero_at(x, y) {
+        if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
             self.print_message_the("pipes break!  Water spurts out!");
         }
         self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
@@ -709,7 +709,7 @@ impl Game {
     /// The hero drinks from the sink where they are.
     /// C: fountain.c:drinksink()
     pub(super) fn drink_from_sink(&mut self) {
-        if self.levitation() {
+        if self.hero.levitation() {
             self.report_floating_above("sink");
             return;
         }
@@ -722,7 +722,7 @@ impl Game {
                 let water = water(self);
                 self.you(&format!("take a sip of {how} {water}."));
                 if fate == 2 {
-                    if self.has_property(FIRE_RES) {
+                    if self.hero.has_property(FIRE_RES) {
                         self.print_message("It seems quite tasty.");
                         self.monsters_notice_resistance(M_SEEN_FIRE);
                     } else {
@@ -736,7 +736,7 @@ impl Game {
                 if self.catalog.species_is_gone(PM_SEWER_RAT) {
                     self.print_message_the("sink seems quite dirty.");
                 } else if let Some(rat) = self.make_monster(Some(PM_SEWER_RAT), hero, MM_NOMSG) {
-                    let what = if self.blind() || !self.can_spot_monster(rat) {
+                    let what = if self.hero.blind() || !self.can_spot_monster(rat) {
                         "something squirmy".to_owned()
                     } else {
                         self.a_monster_name(rat)
@@ -796,7 +796,7 @@ impl Game {
                 self.print_message("Ew, what a stench!");
                 self.create_gas_cloud(hero.x, hero.y, 1, 4);
             }
-            19 if self.hallucination() => {
+            19 if self.hero.hallucination() => {
                 self.print_message("From the murky drain, a hand reaches up... --oops--");
             }
             _ => {
@@ -831,14 +831,14 @@ impl Game {
         o.cursed = false;
         o.blessed = false;
         let kind = o.kind;
-        let color = if self.blind() {
+        let color = if self.hero.blind() {
             "odd"
         } else {
             let color = self.catalog.object_types.description(kind.index());
             self.hallucination_color(color)
         };
         self.print_message(&format!("Some {color} liquid flows from the faucet."));
-        if !self.blind() && !self.hallucination() {
+        if !self.hero.blind() && !self.hero.hallucination() {
             self.observe_object(potion);
         }
         let o = self.objects.get_mut(potion);
@@ -892,12 +892,12 @@ impl Game {
         let mut names_it = true;
         match self.objects.get(object).kind {
             POT_POLYMORPH => self.polymorph_sink(),
-            POT_OIL if !self.blind() => {
+            POT_OIL if !self.hero.blind() => {
                 self.print_message("It leaves an oily film on the basin.");
             }
             // Acts like a drain cleaner product.
-            POT_ACID if !self.blind() => self.print_message_the("drain seems less clogged."),
-            POT_ACID if !self.deaf() => self.you_hear("a sucking sound."),
+            POT_ACID if !self.hero.blind() => self.print_message_the("drain seems less clogged."),
+            POT_ACID if !self.hero.deaf() => self.you_hear("a sucking sound."),
             POT_LEVITATION => self.sink_backs_up(hero),
             POT_OBJECT_DETECTION if ring_there => {
                 self.you("sense a ring lost down the drain.");
@@ -933,21 +933,21 @@ impl Game {
     /// C: fountain.c:sink_backs_up()
     pub(super) fn sink_backs_up(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        let what = if !self.blind() {
+        let what = if !self.hero.blind() {
             "Muddy waste pops up from the drain".to_owned()
-        } else if !self.deaf() {
+        } else if !self.hero.deaf() {
             "You hear a sloshing sound".to_owned()
         } else {
             let face = self.body_part(FACE);
             format!("Something splashes you in the {face}")
         };
-        let sound = if self.deaf() { "" } else { "Flupp!  " };
+        let sound = if self.hero.deaf() { "" } else { "Flupp!  " };
         self.print_message(&format!("{sound}{what}."));
         if self.door_flags_at(x, y) & SINK_RING_FOUND != 0 {
             return;
         }
         // Once per sink.
-        if !self.blind() {
+        if !self.hero.blind() {
             self.you_see("a ring shining in its midst.");
         }
         self.make_random_object_at(RING_CLASS, x, y, true);
@@ -1033,7 +1033,8 @@ impl Game {
             if self.terrain_at(x, y) != Terrain::Room
                 || self.trap_at(at).is_some()
                 || self.engraving_at(x, y).is_some()
-                || (self.display.vision.can_see_location(x, y) && self.distance_to_hero(x, y) <= 9)
+                || (self.display.vision.can_see_location(x, y)
+                    && self.hero.distance_to_hero(x, y) <= 9)
             {
                 continue;
             }
@@ -1076,7 +1077,7 @@ impl Game {
         }
         let mut sink_gone = false;
         let mut tells = self.sink_shows_ring_effect(kind, negative, &mut sink_gone);
-        if !self.blind() && !tells {
+        if !self.hero.blind() && !tells {
             // Effects that need eyes.
             tells = true;
             self.sink_shows_ring_by_sight(kind, negative);
@@ -1124,7 +1125,7 @@ impl Game {
                 self.you(&format!("smell rotten {fruit}."));
             }
             RIN_AGGRAVATE_MONSTER => {
-                let what = if self.hallucination() {
+                let what = if self.hero.hallucination() {
                     plural(&self.random_monster_name())
                 } else {
                     "flies".to_owned()
@@ -1175,7 +1176,7 @@ impl Game {
                     {
                         continue;
                     }
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         let (name, vanish) = self.in_call_order(
                             |g| g.full_object_name(object),
                             |g| g.object_tense(object, "vanish"),
@@ -1220,7 +1221,7 @@ impl Game {
             RIN_INVISIBILITY => self.you("don't see anything happen to the sink."),
             RIN_FREE_ACTION => self.you_see("the ring slide right down the drain!"),
             RIN_SEE_INVISIBLE => {
-                let what = if self.hallucination() {
+                let what = if self.hero.hallucination() {
                     "oxygen molecules"
                 } else {
                     "air"
@@ -1255,9 +1256,11 @@ impl Game {
             _ => {}
         }
     }
+}
 
+impl Hero {
     /// Whether the hero's confusion or the like has `turns` left, plus more.
     pub(crate) fn timeout_plus(&self, property: u8, turns: i32) -> i64 {
-        (self.hero.properties[property].intrinsic & TIMEOUT) + i64::from(turns)
+        (self.properties[property].intrinsic & TIMEOUT) + i64::from(turns)
     }
 }

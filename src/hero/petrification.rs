@@ -83,7 +83,7 @@ impl Game {
     /// The hero turns to stone a little more.
     /// C: timeout.c:stoned_dialogue()
     pub(crate) fn petrification_advances(&mut self) {
-        let turns = self.intrinsic_timeout_of(STONED);
+        let turns = self.hero.intrinsic_timeout_of(STONED);
         let no_limbs = self.creature_type(Creature::Hero).has_no_limbs();
         let limbs = if no_limbs { "extremities" } else { "limbs" };
         let message = match turns {
@@ -120,14 +120,14 @@ impl Game {
                 self.context.loop_state.multi_reason = Some("getting stoned".to_owned());
                 self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
                 // "Your limbs have turned to stone" so terminate wounded legs.
-                if self.has_property(WOUNDED_LEGS) && self.hero.steed.is_none() {
+                if self.hero.has_property(WOUNDED_LEGS) && self.hero.steed.is_none() {
                     self.heal_legs(2);
                 }
             }
             2 => {
-                let deaf = self.intrinsic_timeout_of(DEAF);
+                let deaf = self.hero.intrinsic_timeout_of(DEAF);
                 if deaf > 0 && deaf < 5 {
-                    self.set_intrinsic_timeout(DEAF, 5);
+                    self.hero.set_intrinsic_timeout(DEAF, 5);
                 }
                 // If also vomiting or turning into slime, stop those.
                 if self.hero.properties[VOMITING].intrinsic != 0 {
@@ -249,7 +249,7 @@ impl Game {
     /// Whether a blind hero feeling `object` would turn to stone.
     /// C: invent.c:will_feel_cockatrice()
     pub(crate) fn will_feel_cockatrice(&self, object: ObjectId) -> bool {
-        self.blind() && self.hand_is_petrified_by(object)
+        self.hero.blind() && self.hand_is_petrified_by(object)
     }
 
     /// The hero, if blind, feels `object`.

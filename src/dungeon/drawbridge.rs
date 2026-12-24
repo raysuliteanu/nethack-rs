@@ -115,7 +115,7 @@ impl Game {
     /// C: dbridge.c:m_to_e()
     /// C: dbridge.c:e_at()
     fn occupant_at(&self, at: Coord) -> Option<Occupant> {
-        if self.hero_at(at.x, at.y) {
+        if self.hero.hero_at(at.x, at.y) {
             return Some(Occupant {
                 who: Creature::Hero,
                 species: self.creature_type(Creature::Hero),
@@ -182,12 +182,12 @@ impl Game {
                     || self.hero_breathless()
                     || self.swimming()
                     || self.flying()
-                    || self.levitation());
+                    || self.hero.levitation());
             return hero_lives || t.is_swimmer() || t.is_flyer() || t.is_floater();
         }
         // Must force call to lava_effects() for the hero.
         if self.is_lava(x, y) {
-            return (hero && (self.levitation() || self.flying()))
+            return (hero && (self.hero.levitation() || self.flying()))
                 || t.likes_lava()
                 || t.is_flyer();
         }
@@ -226,7 +226,7 @@ impl Game {
         // Out of 8.
         let mut misses = if t.is_flyer() && !self.occupant_is_helpless(occupant) {
             5 // Flying requires mobility.
-        } else if t.is_floater() || (occupant.who.is_hero() && self.levitation()) {
+        } else if t.is_floater() || (occupant.who.is_hero() && self.hero.levitation()) {
             3 // Doesn't require mobility.
         } else if chunks && self.is_pool(occupant.at.x, occupant.at.y) {
             2 // Sitting ducks.
@@ -246,7 +246,7 @@ impl Game {
             return false;
         }
         let (stuck, confused, stunned) = match occupant.who {
-            Creature::Hero => (self.fumbling(), self.confusion(), self.stunned()),
+            Creature::Hero => (self.fumbling(), self.hero.confusion(), self.hero.stunned()),
             Creature::Monster(monster) => {
                 let m = self.monsters.get(monster);
                 let stuck = occupant.species.speed == 0 || m.worm_number != 0;
@@ -298,7 +298,7 @@ impl Game {
                         && let Some(to) =
                             self.nearby_position(at, Species(occupant.species.index as i16))
                     {
-                        let strange = if self.hallucination() {
+                        let strange = if self.hero.hallucination() {
                             "normal"
                         } else {
                             "strange"
@@ -423,7 +423,7 @@ impl Game {
                     if seen {
                         let who = self.occupant_phrase(&occupant, "are");
                         self.print_message(&format!("{who} crushed by the falling portcullis!"));
-                    } else if !self.deaf() {
+                    } else if !self.hero.deaf() {
                         self.you_hear("a crushing sound.");
                     }
                     self.occupant_dies(
@@ -528,7 +528,7 @@ impl Game {
             return;
         }
         let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
-        if pool && !seen && !self.deaf() {
+        if pool && !seen && !self.hero.deaf() {
             self.you_hear("a splash.");
         }
         if self.occupant_survives_at(&occupant, occupant.at) {
@@ -540,7 +540,7 @@ impl Game {
         }
         if (pool || lava) && seen && !hero {
             // Drowning will supply messages if necessary.
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 let what = if lava { "lava" } else { "moat" };
                 let who = self.occupant_phrase(&occupant, "drink");
                 self.print_message(&format!("{who} the {what} and disappears."));
@@ -606,7 +606,7 @@ impl Game {
         {
             let hero = self.hero.position;
             let coming = ((hero.x == x || hero.y == y) && !self.underwater())
-                || self.distance_to_hero(x2, y2) < self.distance_to_hero(x, y);
+                || self.hero.distance_to_hero(x2, y2) < self.hero.distance_to_hero(x, y);
             let how = if coming { "coming" } else { "going" };
             self.you_see(&format!("a drawbridge {how} up!"));
         } else {
@@ -620,7 +620,7 @@ impl Game {
         cell.horizontal = matches!(direction, DB_NORTH | DB_SOUTH);
         cell.door_flags = crate::dungeon::level::W_NONDIGGABLE;
         self.bridge_affects_occupants(span, portcullis);
-        if self.level.objects_at[cell_index(x, y)].is_some() && !self.deaf() {
+        if self.level.objects_at[cell_index(x, y)].is_some() && !self.hero.deaf() {
             self.you_hear("smashing and crushing.");
         }
         self.revive_nasty(x, y, None);
@@ -646,7 +646,7 @@ impl Game {
         if self.display.vision.can_see_location(x, y)
             || self.display.vision.can_see_location(x2, y2)
         {
-            let going = self.distance_to_hero(x2, y2) < self.distance_to_hero(x, y);
+            let going = self.hero.distance_to_hero(x2, y2) < self.hero.distance_to_hero(x, y);
             let how = if going { "going" } else { "coming" };
             self.you_see(&format!("a drawbridge {how} down!"));
         } else {
@@ -687,7 +687,8 @@ impl Game {
             } else {
                 (span, "drawbridge collapses")
             };
-            if self.display.vision.can_see_location(near.x, near.y) || self.hero_at(near.x, near.y)
+            if self.display.vision.can_see_location(near.x, near.y)
+                || self.hero.hero_at(near.x, near.y)
             {
                 let liquid = if lava {
                     self.hallucination_liquid("lava")
@@ -711,7 +712,7 @@ impl Game {
             }
         } else {
             // No moat beneath.
-            if self.display.vision.can_see_location(x, y) || self.hero_at(x, y) {
+            if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
                 self.print_message_the("drawbridge disintegrates!");
             } else {
                 self.you_hear("a loud *CRASH*!");
@@ -793,7 +794,7 @@ impl Game {
         }
         let hero = occupant.who.is_hero();
         if seen {
-            let text = if !hero && self.hallucination() {
+            let text = if !hero && self.hero.hallucination() {
                 let who = self.occupant_phrase(&occupant, "get");
                 format!("{who} into some heavy metal!")
             } else {
@@ -801,7 +802,7 @@ impl Game {
                 format!("{who} hit by a huge chunk of metal!")
             };
             self.print_message(&text);
-        } else if !self.deaf() && !hero && !self.is_pool(span.x, span.y) {
+        } else if !self.hero.deaf() && !hero && !self.is_pool(span.x, span.y) {
             self.you_hear("a crushing sound.");
         }
         self.occupant_dies(

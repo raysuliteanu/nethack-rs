@@ -55,22 +55,22 @@ impl Game {
         self.you(&format!("flip through the pages of {name}."));
         let o = self.objects.get(object);
         let (object_type, studied) = (o.kind, o.use_count);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if object_type == SPE_BOOK_OF_THE_DEAD {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let sound = if hallucinating {
                     "chuckling"
                 } else {
                     "rustling"
                 };
                 self.you_hear(&format!("the pages make an unpleasant {sound} sound."));
-            } else if !self.blind() {
+            } else if !self.hero.blind() {
                 let red = self.hallucination_color(Some("red"));
                 self.you_see(&format!("the pages glow faintly {red}."));
             } else {
                 self.you_feel("the pages tremble.");
             }
-        } else if self.blind() {
+        } else if self.hero.blind() {
             let how = if hallucinating {
                 "freshly picked"
             } else {
@@ -134,7 +134,7 @@ impl Game {
                 object
             };
             self.drop_carried(coin);
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             let msg = if self.rng.below(100) != 0 {
                 "Wow, a double header!"
             } else {
@@ -155,7 +155,7 @@ impl Game {
     /// C: apply.c:use_cream_pie()
     /// C: mondata.c:can_blnd()
     pub(super) fn use_cream_pie(&mut self, object: ObjectId) -> i32 {
-        let was_blind = self.blind();
+        let was_blind = self.hero.blind();
         let was_creamed = self.hero.creamed != 0;
         let several = self.objects.get(object).quantity > 1;
         let object = if several {
@@ -164,7 +164,7 @@ impl Game {
             object
         };
         let face = self.body_part(FACE);
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.you("give yourself a facial.");
         } else {
             let name = self.object_name(object);
@@ -179,9 +179,9 @@ impl Game {
         if self.hero.properties[BLINDED].extrinsic.is_empty() {
             let increase = self.rng.roll(25);
             self.hero.creamed += increase as u32;
-            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(increase);
+            let n = self.hero.intrinsic_timeout_of(BLINDED) + i64::from(increase);
             self.make_blinded(n, false);
-            if !self.blind() || was_blind {
+            if !self.hero.blind() || was_blind {
                 let more = if was_creamed { "more " } else { "" };
                 self.print_message(&format!("There's {more}sticky goop all over your {face}."));
             } else {
@@ -466,7 +466,7 @@ impl Game {
                 return ECMD_OK;
             }
             self.consume_object_charge(object);
-            let old_slippery = self.intrinsic_timeout_of(GLIB);
+            let old_slippery = self.hero.intrinsic_timeout_of(GLIB);
             match chosen {
                 Chosen::Object(o) => {
                     let name = self.your_object_name(o);
@@ -504,7 +504,7 @@ impl Game {
     /// C macro: obj.h:is_flimsy()
     pub(super) fn use_stone(&mut self, stone: ObjectId) -> i32 {
         const SCRITCH: &str = "\"scritch, scritch\"";
-        if !self.blind() {
+        if !self.hero.blind() {
             self.observe_object(stone);
         }
         let t = self.objects.get(stone);
@@ -538,9 +538,9 @@ impl Game {
             && !is_gray_stone(object_type)
             && !self.object_resists(object, 80, 100)
         {
-            if self.blind() {
+            if self.hero.blind() {
                 self.you_feel("something shatter.");
-            } else if self.hallucination() {
+            } else if self.hero.hallucination() {
                 self.print_message("Oh, wow, look at the pretty shards.");
             } else {
                 let name = self.object_name(object);
@@ -551,10 +551,10 @@ impl Game {
             self.use_up(object);
             return ECMD_TIME;
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.print_message(SCRITCH);
             return ECMD_TIME;
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             self.print_message("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
@@ -698,7 +698,7 @@ impl Game {
             let name = self.your_object_name(object);
             self.you(&format!("blow bubbles through {name}."));
         } else {
-            if self.deaf() {
+            if self.hero.deaf() {
                 let nose = self.body_part(NOSE);
                 self.you_feel(&format!("rushing air tickle your {nose}."));
             } else {
@@ -719,7 +719,7 @@ impl Game {
             self.you("are incapable of using the whistle.");
         } else if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             let very = if very { "very " } else { "" };
-            let what = if self.deaf() {
+            let what = if self.hero.deaf() {
                 "frequency vibration"
             } else {
                 "pitched humming noise"
@@ -730,8 +730,8 @@ impl Game {
                 self.teleport_to_random_pet();
             }
         } else {
-            let deaf = self.deaf();
-            let how = if self.hallucination() {
+            let deaf = self.hero.deaf();
+            let how = if self.hero.hallucination() {
                 "normal"
             } else if very && !deaf {
                 "strange, high-pitched"
@@ -761,7 +761,7 @@ impl Game {
             self.you("have no hands!");
             return ECMD_OK;
         }
-        if self.deaf() {
+        if self.hero.deaf() {
             self.you_cant("hear anything!");
             return ECMD_OK;
         }
@@ -902,10 +902,10 @@ impl Game {
             .filter(|&o| self.objects.get(o).kind == CORPSE)
             .collect();
         let one = quantity == 1 && corpses.len() == 1;
-        let here = self.hero_at(target_x, target_y);
+        let here = self.hero.hero_at(target_x, target_y);
         let monster_type = &self.catalog.monster_types[corpse_species as usize];
         let healer = self.hero_extras.role.species == PM_HEALER;
-        if self.hallucination() {
+        if self.hero.hallucination() {
             let who = if !is_corpse {
                 "You're both stoned"
             } else if !one {
@@ -921,7 +921,7 @@ impl Game {
             *result = ECMD_TIME;
         } else if is_corpse {
             let glyph = self.object_to_glyph(object);
-            if self.blind() && self.glyph_at(target_x, target_y) != glyph {
+            if self.hero.blind() && self.glyph_at(target_x, target_y) != glyph {
                 self.map_object(object, true);
             }
             let reviver = healer
@@ -942,7 +942,7 @@ impl Game {
                 "determine that {that} unfortunate being{s} {are}{mostly} dead."
             ));
         } else {
-            let what = if self.blind() {
+            let what = if self.hero.blind() {
                 let that = if here { "This" } else { "That" };
                 let kind = if monster_type.humanoid() {
                     "person"
@@ -982,11 +982,12 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let hero_sees_it = !self.blind() && (!self.invisible() || self.see_invisible());
+        let hero_sees_it =
+            !self.hero.blind() && (!self.hero.invisible() || self.hero.see_invisible());
         let visage = self.beautiful();
         let mirror = self.simple_object_names(object);
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
-            if self.blind() {
+            if self.hero.blind() {
                 self.print_message("Nothing seems to happen.");
             } else {
                 self.print_message_the(&format!("{mirror} fogs up and doesn't reflect!"));
@@ -1010,14 +1011,14 @@ impl Game {
                 let turns = self.hero.properties[CONFUSION].intrinsic;
                 let turns = turns + i64::from(self.rng.dice(3, 4));
                 self.make_confused(turns, false);
-            } else if self.hallucination() {
+            } else if self.hero.hallucination() {
                 let color = self.hallucination_color(None);
                 self.you(&format!("look {color}."));
             } else if self.hero.properties[SICK].intrinsic != 0 {
                 self.you("look peaked.");
             } else if self.hero.hunger_state >= WEAK {
                 self.you("look undernourished.");
-            } else if self.hero_polymorphed() {
+            } else if self.hero.hero_polymorphed() {
                 let form = an(self.hero_form_name());
                 self.you(&format!("look like {form}."));
             } else {
@@ -1031,7 +1032,7 @@ impl Game {
             }
         } else if self.underwater() {
             if hero_sees_it {
-                self.you(if self.hallucination() {
+                self.you(if self.hero.hallucination() {
                     "give the fish a chance to fix their makeup."
                 } else {
                     "reflect the murky water."
@@ -1062,7 +1063,7 @@ impl Game {
             self.you("stiffen momentarily under your gaze.");
             return;
         }
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         self.print_message(&if hallucinating {
             format!("Yow!  The {mirror} stares back!")
         } else {
@@ -1225,7 +1226,7 @@ impl Game {
                 self.make_known(MAGIC_LAMP);
                 self.update_inventory();
             } else if self.rng.below(2) != 0 {
-                let how = if self.blind() {
+                let how = if self.hero.blind() {
                     "smell"
                 } else {
                     "see a puff of"
@@ -1251,7 +1252,7 @@ impl Game {
             let light_count = i64::from(self.rng.range(90, 10));
             match self.rng.below(13) / 2 {
                 0 => {
-                    let sick = self.intrinsic_timeout_of(SICK);
+                    let sick = self.hero.intrinsic_timeout_of(SICK);
                     let n = if sick != 0 {
                         sick / 3 + 1
                     } else {
@@ -1262,23 +1263,23 @@ impl Game {
                     self.make_sick(n, Some(&name), true, SICK_NONVOMITABLE);
                 }
                 1 => {
-                    let n = self.intrinsic_timeout_of(BLINDED) + light_count;
+                    let n = self.hero.intrinsic_timeout_of(BLINDED) + light_count;
                     self.make_blinded(n, true);
                 }
                 2 => {
-                    if !self.confusion() {
-                        let how = if self.hallucination() {
+                    if !self.hero.confusion() {
+                        let how = if self.hero.hallucination() {
                             "trippy"
                         } else {
                             "confused"
                         };
                         self.you(&format!("suddenly feel {how}."));
                     }
-                    let n = self.intrinsic_timeout_of(CONFUSION) + light_count;
+                    let n = self.hero.intrinsic_timeout_of(CONFUSION) + light_count;
                     self.make_confused(n, true);
                 }
                 3 => {
-                    let n = self.intrinsic_timeout_of(STUNNED) + light_count;
+                    let n = self.hero.intrinsic_timeout_of(STUNNED) + light_count;
                     self.make_stunned(n, true);
                 }
                 4 => {
@@ -1289,14 +1290,14 @@ impl Game {
                     }
                 }
                 5 => {
-                    let n = self.intrinsic_timeout_of(HALLUC) + light_count;
+                    let n = self.hero.intrinsic_timeout_of(HALLUC) + light_count;
                     self.make_hallucinated(n, true, WornSlots::empty());
                 }
                 _ => {
-                    if self.deaf() {
+                    if self.hero.deaf() {
                         self.print_message("Nothing seems to happen.");
                     }
-                    let n = self.intrinsic_timeout_of(DEAF) + light_count;
+                    let n = self.hero.intrinsic_timeout_of(DEAF) + light_count;
                     self.make_deaf(n, true);
                 }
             }
@@ -1378,12 +1379,12 @@ impl Game {
         } else {
             "set the figurine on the ground"
         };
-        let supposedly = if self.blind() { "supposedly " } else { "" };
+        let supposedly = if self.hero.blind() { "supposedly " } else { "" };
         self.you(&format!("{how} and it {supposedly}transforms."));
         self.make_familiar(Some(object), x, y, false);
         self.stop_timer(FIG_TRANSFORM, TimerArg::Object(object));
         self.use_up(object);
-        if self.blind() {
+        if self.hero.blind() {
             self.map_invisible(x, y);
         }
         ECMD_TIME
@@ -1435,7 +1436,7 @@ impl Game {
         let you = self.creature_type(Creature::Hero);
         let what = if you.has_no_hands() {
             Some("without hands")
-        } else if self.stunned() {
+        } else if self.hero.stunned() {
             Some("while stunned")
         } else if let Some(engulfer) = engulfer {
             Some(if self.monster_type_of(engulfer).digests() {
@@ -1445,7 +1446,7 @@ impl Game {
             })
         } else if self.underwater() {
             Some("underwater")
-        } else if self.levitation() {
+        } else if self.hero.levitation() {
             Some("while levitating")
         } else if self.is_pool(hero_x, hero_y) {
             Some("in water")
@@ -1484,7 +1485,7 @@ impl Game {
         };
         let your = self.shopkeeper_your(item);
         let info = self.context.loop_state.trap_setting;
-        if info.object == Some(item) && self.hero_at(info.position.x, info.position.y) {
+        if info.object == Some(item) && self.hero.hero_at(info.position.x, info.position.y) {
             let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -1494,7 +1495,7 @@ impl Game {
                 8.. => 4,
                 _ => 5,
             };
-            if self.blind() {
+            if self.hero.blind() {
                 needed *= 2;
             }
             if trap_type == BEAR_TRAP {
@@ -1516,7 +1517,7 @@ impl Game {
                 bungled: false,
             };
             if let Some(steed) = self.hero.steed
-                && self.skill_level(P_RIDING) < P_BASIC
+                && self.hero.skill_level(P_RIDING) < P_BASIC
             {
                 let clumsy = self.fumbling() || self.objects.get(item).cursed;
                 let luck = self.luck();
@@ -1564,7 +1565,7 @@ impl Game {
         let info = self.context.loop_state.trap_setting;
         let object = info
             .object
-            .filter(|&o| self.carried(o) && self.hero_at(info.position.x, info.position.y));
+            .filter(|&o| self.carried(o) && self.hero.hero_at(info.position.x, info.position.y));
         let Some(object) = object else {
             self.context.loop_state.trap_setting.object = None;
             return 0;
@@ -1636,7 +1637,7 @@ impl Game {
         if self.objects.get(object).cursed {
             match self.rng.below(3) {
                 2 => {
-                    let old = self.intrinsic_timeout_of(GLIB);
+                    let old = self.hero.intrinsic_timeout_of(GLIB);
                     let n = self.rng.range(10, 3);
                     self.make_glib(old + i64::from(n));
                     let how = if old != 0 {
@@ -1655,7 +1656,7 @@ impl Game {
                             self.hero.creamed += n as u32;
                             let how = if old != 0 { "has more" } else { "now has" };
                             self.print_message(&format!("Yecch!  Your {face} {how} gunk on it!"));
-                            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(n);
+                            let n = self.hero.intrinsic_timeout_of(BLINDED) + i64::from(n);
                             self.make_blinded(n, true);
                         }
                         Some(worn) => {
@@ -1696,9 +1697,9 @@ impl Game {
         }
         if self.hero.creamed != 0 {
             let n = i64::from(self.hero.creamed);
-            self.increment_intrinsic_timeout(BLINDED, -n);
+            self.hero.increment_intrinsic_timeout(BLINDED, -n);
             self.hero.creamed = 0;
-            if !self.eyes_blinded() {
+            if !self.hero.eyes_blinded() {
                 self.glop_off();
             } else {
                 self.your(&format!("{face} feels clean now."));
@@ -1713,7 +1714,7 @@ impl Game {
     fn glop_off(&mut self) {
         self.print_message("You've got the glop off.");
         if !self.engulfer_blinds_hero_again() {
-            self.set_intrinsic_timeout(BLINDED, 1);
+            self.hero.set_intrinsic_timeout(BLINDED, 1);
             self.make_blinded(0, true);
         }
     }
@@ -1736,8 +1737,8 @@ impl Game {
     /// C: do.c:wipeoff()
     pub(crate) fn wipe_off(&mut self) -> i32 {
         self.hero.creamed -= self.hero.creamed.min(4);
-        let n = self.intrinsic_timeout_of(BLINDED).min(4);
-        self.increment_intrinsic_timeout(BLINDED, -n);
+        let n = self.hero.intrinsic_timeout_of(BLINDED).min(4);
+        self.hero.increment_intrinsic_timeout(BLINDED, -n);
         if self.hero.properties[BLINDED].intrinsic == 0 {
             self.hero.creamed = 0;
             self.glop_off();

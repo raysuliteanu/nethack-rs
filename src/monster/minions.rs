@@ -194,7 +194,7 @@ impl Game {
                 let t = self.monster_type_of(made);
                 let m = self.monsters.get(made);
                 let (x, y) = (m.position.x, m.position.y);
-                if t.symbol == S_ANGEL && !self.blind() {
+                if t.symbol == S_ANGEL && !self.hero.blind() {
                     self.show_transient_light(Coord { x, y });
                     flashed = true;
                 }
@@ -271,7 +271,7 @@ impl Game {
         }
         if talks {
             let god = self.hero_extras.alignment_god_name(alignment);
-            if self.deaf() {
+            if self.hero.deaf() {
                 let gods = crate::object::names::grammar::possessive(god);
                 self.you_feel(&format!("{gods} booming voice:"));
             } else {
@@ -333,7 +333,7 @@ impl Game {
         }
         if self.creature_type(Creature::Hero).symbol == S_DEMON {
             // Won't blackmail their own.
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let name = self.a_monster_name_upper(demon);
                 let sibling = if self.flags.female {
                     "Sister"
@@ -363,7 +363,7 @@ impl Game {
             self.set_malign(demon);
             return false;
         }
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         // The demand is unmeetable if the monster has the Amulet, or if the
         // hero cannot hear it.
         if self.monster_has_amulet(demon) || deaf {
@@ -512,7 +512,7 @@ impl Game {
         if let Some(angel) = angel {
             if self.can_spot_monster(angel) {
                 let name = self.monster_name_upper(angel);
-                if self.deaf() {
+                if self.hero.deaf() {
                     self.print_message(&format!("{name} vanishes!"));
                 } else {
                     self.print_message(&format!("{name} rebukes you, saying:"));
@@ -536,7 +536,7 @@ impl Game {
     /// C: minion.c:gain_guardian_angel()
     pub(crate) fn gain_guardian_angel(&mut self) {
         self.hear_again(); // Attempt to cure any deafness now.
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         if self.conflict() {
             if deaf {
                 self.you_feel("a booming voice:");
@@ -575,7 +575,7 @@ impl Game {
             self.hero.conduct.pets += 1;
         }
         self.update_location(x, y);
-        if self.blind() {
+        if self.hero.blind() {
             self.you_feel("the presence of a friendly angel near you.");
         } else {
             self.print_message("An angel appears near you.");

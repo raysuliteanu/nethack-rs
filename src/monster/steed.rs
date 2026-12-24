@@ -17,7 +17,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 use crate::end_of_game::Killer;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
 use crate::hero::teleport::MOVE_ALLOW_DRAG;
 use crate::monster::body_parts::LEG;
@@ -65,11 +65,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero rides, but not well enough to reach the floor.
-    pub(crate) fn rides_unskilled(&self) -> bool {
-        self.hero.steed.is_some() && self.skill_level(P_RIDING) < P_BASIC
-    }
-
     /// The hero applies saddle `saddle`.
     /// C: steed.c:use_saddle()
     pub(crate) fn use_saddle(&mut self, saddle: ObjectId) -> i32 {
@@ -85,7 +80,7 @@ impl Game {
             self.print_message("Saddle yourself?  Very funny...");
             return ECMD_OK;
         }
-        let (x, y) = self.spot_ahead();
+        let (x, y) = self.hero.spot_ahead();
         let Some(monster) = Some((x, y))
             .filter(|&(x, y)| is_on_map(x, y))
             .and_then(|(x, y)| self.monster_at_position(x, y))
@@ -165,14 +160,14 @@ impl Game {
         if self.hero_extras.role.species == PM_KNIGHT {
             chance += 20;
         }
-        chance += match self.skill_level(P_RIDING) {
+        chance += match self.hero.skill_level(P_RIDING) {
             P_BASIC => 0,
             P_SKILLED => 15,
             P_EXPERT => 30,
             _ => -20,
         };
         let w = self.hero_extras.worn;
-        if self.confusion() || self.fumbling() || self.glib() {
+        if self.hero.confusion() || self.fumbling() || self.glib() {
             chance -= 20;
         } else if w
             .gloves
@@ -210,7 +205,7 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let (x, y) = self.spot_ahead();
+        let (x, y) = self.hero.spot_ahead();
         if !is_on_map(x, y) {
             return ECMD_CANCEL;
         }
@@ -224,12 +219,6 @@ impl Game {
         }
     }
 
-    /// The place next to the hero in the direction of the current command.
-    fn spot_ahead(&self) -> (i16, i16) {
-        let hero = self.hero.position;
-        (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16)
-    }
-
     /// What keeps the hero, as they are now, from riding; false if something
     /// does.
     /// C: steed.c:mount_steed()
@@ -240,7 +229,7 @@ impl Game {
             return false;
         }
         // Is the player in the right form?
-        if self.hallucination() && !force {
+        if self.hero.hallucination() && !force {
             self.print_message("Maybe you should find a designated driver.");
             return false;
         }
@@ -250,7 +239,7 @@ impl Game {
         // damage is always healed upon dismount (Wounded_legs context switch).
         // By preventing a hero with Wounded_legs from mounting a steed, the
         // potential for abuse is reduced.
-        if self.has_property(WOUNDED_LEGS) {
+        if self.hero.has_property(WOUNDED_LEGS) {
             self.legs_in_no_shape("riding", false);
             if !(force && self.options.wizard_mode) {
                 return false;
@@ -266,7 +255,7 @@ impl Game {
             self.heal_legs(0);
         }
         let t = self.creature_type(Creature::Hero);
-        if self.hero_polymorphed()
+        if self.hero.hero_polymorphed()
             && (!t.humanoid() || t.is_very_small() || t.is_big() || t.slithy())
         {
             self.you("won't fit on a saddle.");
@@ -290,7 +279,7 @@ impl Game {
         let reachable = monster.filter(|&monster| {
             let m = self.monsters.get(monster);
             force
-                || !((self.blind() && !self.blind_telepathy())
+                || !((self.hero.blind() && !self.hero.blind_telepathy())
                     || m.undetected
                     || matches!(
                         m.appearance_kind(),
@@ -303,7 +292,7 @@ impl Game {
         };
         let m = self.monsters.get(monster);
         let at = m.position;
-        if m.species == PM_LONG_WORM && self.spot_ahead() != (at.x, at.y) {
+        if m.species == PM_LONG_WORM && self.hero.spot_ahead() != (at.x, at.y) {
             // As of 3.6.2: test_move(below) is used to check for trying to
             // mount diagonally into or out of a doorway or through a tight
             // squeeze; attempting to mount a tail segment when hero was not
@@ -343,7 +332,7 @@ impl Game {
         self.wake_possible_steed(monster);
         if !force {
             let t = self.monster_type_of(monster);
-            if self.levitation() && !t.is_floater() && !t.is_flyer() {
+            if self.hero.levitation() && !t.is_floater() && !t.is_flyer() {
                 // Must have Lev_at_will at this point.
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} magically floats up!"));
@@ -447,7 +436,11 @@ impl Game {
         }
         let t = self.monster_type_of(monster);
         // Is the player impaired?
-        if !t.is_floater() && !t.is_flyer() && self.levitation() && !self.levitates_at_will() {
+        if !t.is_floater()
+            && !t.is_flyer()
+            && self.hero.levitation()
+            && !self.hero.levitates_at_will()
+        {
             let name = self.monster_name(monster);
             self.you(&format!("cannot reach {name}."));
             return false;
@@ -468,10 +461,10 @@ impl Game {
             return false;
         }
         let o = self.objects.get(saddle);
-        let slips = self.confusion()
+        let slips = self.hero.confusion()
             || self.fumbling()
             || self.glib()
-            || self.has_property(WOUNDED_LEGS)
+            || self.hero.has_property(WOUNDED_LEGS)
             || o.cursed
             || o.greased
             || self.hero.experience_level + i32::from(self.monsters.get(monster).tameness)
@@ -479,7 +472,7 @@ impl Game {
         if !slips {
             return true;
         }
-        if self.levitation() {
+        if self.hero.levitation() {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} slips away from you."));
             return false;
@@ -597,7 +590,7 @@ impl Game {
         // C also means to skip the diagonals for a hero who has become a grid
         // bug, but tests `j % 1` (UB-049, bug-compatible with C).
         steps.extend((0..N_DIRS).filter(|&d| !tried[d]).map(step_in));
-        let impaired = self.stunned() || self.confusion() || self.fumbling();
+        let impaired = self.hero.stunned() || self.hero.confusion() || self.fumbling();
         let first_pass = match reason {
             DismountReason::ByChoice if !impaired => 0,
             DismountReason::ByChoice | DismountReason::Knocked => 1,
@@ -616,7 +609,7 @@ impl Game {
             for (j, &(dx, dy)) in steps.iter().enumerate() {
                 let (x, y) = (hero.x + dx, hero.y + dy);
                 if !is_on_map(x, y)
-                    || self.hero_at(x, y)
+                    || self.hero.hero_at(x, y)
                     || !self.accessible(x, y)
                     || self.monster_at_position(x, y).is_some()
                     || !self.test_move(hero.x, hero.y, dx, dy, TEST_MOVE)
@@ -624,7 +617,7 @@ impl Game {
                     continue;
                 }
                 candidates += 1;
-                let distance = self.distance_to_hero(x, y);
+                let distance = self.hero.distance_to_hero(x, y);
                 let better = match nearest {
                     None => true,
                     Some(nearest) => {
@@ -664,14 +657,14 @@ impl Game {
     /// C: steed.c:dismount_steed()
     pub(crate) fn dismount(&mut self, reason: DismountReason) {
         let was_trapped = self.hero.trap_turns != 0;
-        let mut heals_legs = self.has_property(WOUNDED_LEGS);
+        let mut heals_legs = self.hero.has_property(WOUNDED_LEGS);
         let mut spot = self.landing_spot(reason, false);
         let Some(steed) = self.hero.steed else {
             return;
         };
         // While riding these refer to the steed's abilities.
         self.hero.steed = None;
-        let (flying, levitating) = (self.flying(), self.levitation());
+        let (flying, levitating) = (self.flying(), self.hero.levitation());
         let falls = self.hero_locomotion("fall");
         self.hero.steed = Some(steed);
         let saddle = self.which_armor(steed, W_SADDLE);
@@ -787,7 +780,7 @@ impl Game {
             self.print_message(&format!(
                 "You've been through the dungeon on {name} with no name."
             ));
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 self.print_message("It felt good to get out of the rain.");
             }
         }
@@ -938,7 +931,7 @@ impl Game {
     /// The name of `steed`, with no article if it has one of its own, as traps
     /// tell of it.
     pub(crate) fn steed_name(&mut self, steed: MonsterId, adjective: Option<&str>) -> String {
-        let article = if self.monster_has_given_name(steed) && !self.hallucination() {
+        let article = if self.monster_has_given_name(steed) && !self.hero.hallucination() {
             Article::None
         } else {
             Article::The
@@ -1058,10 +1051,10 @@ impl Game {
                 // You go together.
                 self.teleport_hero(None);
                 let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
-                let controlled = self.has_property(TELEPORT_CONTROL) && !self.stunned();
+                let controlled = self.hero.has_property(TELEPORT_CONTROL) && !self.hero.stunned();
                 if controlled
                     || !self.display.vision.could_see(x, y)
-                    || self.distance_to_hero(x, y) >= 16
+                    || self.hero.distance_to_hero(x, y) >= 16
                 {
                     self.learn_wand(object);
                 }
@@ -1158,5 +1151,18 @@ impl Game {
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
         self.update_monster_extrinsics(monster, saddle, true, false);
+    }
+}
+
+impl Hero {
+    /// Whether the hero rides, but not well enough to reach the floor.
+    pub(crate) fn rides_unskilled(&self) -> bool {
+        self.steed.is_some() && self.skill_level(P_RIDING) < P_BASIC
+    }
+
+    /// The place next to the hero in the direction of the current command.
+    fn spot_ahead(&self) -> (i16, i16) {
+        let hero = self.position;
+        (hero.x + self.dx as i16, hero.y + self.dy as i16)
     }
 }

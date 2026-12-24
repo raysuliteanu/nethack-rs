@@ -173,7 +173,7 @@ impl Game {
                     }
                     self.monster_changes_speed(monster, -1, Some(zapped), false);
                     self.check_gear_next_turn(monster); // Might want speed boots.
-                    if self.is_engulfing_hero(monster) && t.is_whirly() {
+                    if self.hero.is_engulfing_hero(monster) && t.is_whirly() {
                         let name = self.monster_name(monster);
                         self.you(&format!("disrupt {name}!"));
                         self.print_message("A huge hole opens up...");
@@ -286,7 +286,7 @@ impl Game {
                 if self.put_monster_to_sleep(monster, turns, Some(WAND_CLASS)) {
                     self.sleeper_lets_go(monster);
                 }
-                if !self.blind() {
+                if !self.hero.blind() {
                     out.learns = true;
                 }
             }
@@ -411,8 +411,8 @@ impl Game {
             return false;
         }
         let by_zap = kind != POT_POLYMORPH;
-        let sees = |g: &Self| g.can_see_monster(monster) || g.is_engulfing_hero(monster);
-        let tells = !self.hallucination() && sees(self);
+        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfing_hero(monster);
+        let tells = !self.hero.hallucination() && sees(self);
         let mut learns = false;
         // Dropped inventory won't be hit by this zap.
         if by_zap {
@@ -440,7 +440,7 @@ impl Game {
             }
             if changed
                 && tells
-                && (self.can_spot_monster(monster) || self.is_engulfing_hero(monster))
+                && (self.can_spot_monster(monster) || self.hero.is_engulfing_hero(monster))
             {
                 learns = true;
             }
@@ -630,7 +630,7 @@ impl Game {
         let objects = self.objects.object_chain(inventory);
         if objects.is_empty() {
             let name = self.monster_name_never_it_upper(monster);
-            let besides = if self.is_engulfing_hero(monster) {
+            let besides = if self.hero.is_engulfing_hero(monster) {
                 " besides you"
             } else {
                 ""
@@ -764,7 +764,7 @@ impl Game {
         }
         if self.hero.steed == Some(monster) {
             add(true, "carrying you");
-            if self.has_property(WOUNDED_LEGS) {
+            if self.hero.has_property(WOUNDED_LEGS) {
                 // Both apply to steed instead of hero when mounted.
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
                 let leg = self.monster_body_part(monster, crate::monster::body_parts::LEG);
@@ -863,7 +863,7 @@ impl Game {
         if let Some(region) = self.visible_region_at(x, y) {
             // At present, the hero must be next to the monster.
             let r = self.hero.xray_range.max(1);
-            if how.region || self.distance_to_hero(x, y) <= r * (r + 1) {
+            if how.region || self.hero.distance_to_hero(x, y) <= r * (r + 1) {
                 let poison =
                     self.level.regions[region].glyph == crate::dungeon::region::GLYPH_POISONCLOUD;
                 let gas = if poison { "poison gas" } else { "vapor" };
@@ -884,7 +884,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         if self.hero.swallowed {
             if t.digests() {
-                if self.blind() {
+                if self.hero.blind() {
                     self.you_feel("a sudden rush of air!");
                 } else {
                     let name = self.monster_name_upper(monster);
@@ -959,7 +959,7 @@ impl Game {
             });
         }
         // Might pacify monster if adjacent.
-        if self.rng.below(2) != 0 && self.distance_to_hero(x, y) <= 2 {
+        if self.rng.below(2) != 0 && self.hero.distance_to_hero(x, y) <= 2 {
             self.reward_untrapping(trap, monster);
         }
         true
@@ -1074,7 +1074,7 @@ impl Game {
             return false;
         }
         let t = self.monster_type_of(monster);
-        if self.is_engulfing_hero(monster) && self.no_teleport_level(monster) {
+        if self.hero.is_engulfing_hero(monster) && self.no_teleport_level(monster) {
             if verbosely {
                 let name = self.monster_name(monster);
                 self.you(&format!("are no longer inside {name}!"));
@@ -1222,7 +1222,7 @@ impl Game {
     pub(in crate::action) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
         let m = self.monsters.get(monster);
         let (x, y, hit_points) = (m.position.x, m.position.y, m.hit_points);
-        if !self.deaf() && self.distance_to_hero(x, y) <= 90 {
+        if !self.hero.deaf() && self.hero.distance_to_hero(x, y) <= 90 {
             // Its cry can be heard somewhat farther than the waking radius.
             let how = if damage > hit_points / 2 {
                 "wails in agony"

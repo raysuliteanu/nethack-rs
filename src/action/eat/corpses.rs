@@ -30,11 +30,11 @@ impl Game {
         let (vegan, vegetarian) = (monster_type.vegan(), monster_type.vegetarian());
         let name = monster_type.names[2].unwrap_or_default();
         // Only the first breach of a meal is logged.
-        let mut logged = self.first_breach(|c| &mut c.food);
+        let mut logged = self.hero.first_breach(|c| &mut c.food);
         if logged {
             self.live_log(LOG_CONDUCT, &format!("ate for the first time - {name}"));
         }
-        if !vegan && self.first_breach(|c| &mut c.unvegan) && !logged {
+        if !vegan && self.hero.first_breach(|c| &mut c.unvegan) && !logged {
             let text = format!("consumed animal products ({name}) for the first time");
             self.live_log(LOG_CONDUCT, &text);
             logged = true;
@@ -85,7 +85,7 @@ impl Game {
         // shouldn't eat current species when polymorphed.
         let eaten = self.catalog.monster_types[species.index()];
         let own = eaten.your_race(self.hero_extras.race.self_mask);
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let lycanthropy = self.hero.lycanthropy;
         let kin = own
@@ -103,7 +103,7 @@ impl Game {
         }
         self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
         let n = self.rng.range(4, 2);
-        self.change_luck(-n as i8);
+        self.hero.change_luck(-n as i8);
         true
     }
 
@@ -177,7 +177,7 @@ impl Game {
     /// Stops the hero turning to stone.
     /// C: eat.c:fix_petrification()
     pub(in crate::action) fn fix_petrification(&mut self) {
-        let msg = if self.hallucination() {
+        let msg = if self.hero.hallucination() {
             let fine = if self.current_attribute(A_CHA) > 15 {
                 "fine "
             } else {
@@ -225,9 +225,9 @@ impl Game {
         if !self.should_give_intrinsic(prop, species) && !self.temporary_intrinsic(prop, species) {
             return;
         }
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if prop == ACID_RES || prop == STONE_RES {
-            if !self.has_property(prop) {
+            if !self.hero.has_property(prop) {
                 let how = match (prop, hallucinating) {
                     (ACID_RES, true) => "secure from flashbacks",
                     (ACID_RES, false) => "less concerned about being harmed by acid",
@@ -237,7 +237,7 @@ impl Game {
                 self.you_feel(&format!("{how}."));
             }
             let n = self.rng.dice(3, 6);
-            self.increment_intrinsic_timeout(prop, i64::from(n));
+            self.hero.increment_intrinsic_timeout(prop, i64::from(n));
             return;
         }
         if self.hero.properties[prop].intrinsic & FROMOUTSIDE != 0 {
@@ -253,7 +253,7 @@ impl Game {
             SHOCK_RES if hallucinating => self.you_feel("grounded in reality."),
             SHOCK_RES => self.your("health currently feels amplified!"),
             POISON_RES => {
-                let how = if self.has_property(POISON_RES) {
+                let how = if self.hero.has_property(POISON_RES) {
                     "especially healthy."
                 } else {
                     "healthy."
@@ -272,7 +272,7 @@ impl Game {
             _ => return,
         }
         self.hero.properties[prop].intrinsic |= FROMOUTSIDE;
-        if prop == TELEPAT && self.blind() {
+        if prop == TELEPAT && self.hero.blind() {
             self.see_monsters();
         }
     }
@@ -311,14 +311,14 @@ impl Game {
     /// The hero mimics a pile of gold for `turns` turns.
     /// C: eat.c:cpostfx()
     fn mimic_gold(&mut self, turns: i32) {
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let shape = if hallucinating {
             "an orange"
         } else {
             "a pile of gold"
         };
         // You're changing form.
-        if self.first_breach(|c| &mut c.polymorphed_self) {
+        if self.hero.first_breach(|c| &mut c.polymorphed_self) {
             let text = format!("changed form for the first time by mimicking {shape}");
             self.live_log(LOG_CONDUCT, &text);
         }
@@ -329,7 +329,7 @@ impl Game {
         }
         self.set_multi_turn(-turns);
         self.context.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
-        let own = crate::object::names::grammar::an(if self.hero_polymorphed() {
+        let own = crate::object::names::grammar::an(if self.hero.hero_polymorphed() {
             self.hero_form_name()
         } else {
             self.hero_extras.race.noun.expect("a race noun")
@@ -362,7 +362,7 @@ impl Game {
                 catches_lycanthropy = crate::monster::lycanthropy::other_were_form(species);
             }
             PM_NURSE => {
-                if self.hero_polymorphed() {
+                if self.hero.hero_polymorphed() {
                     self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
                 } else {
                     self.hero.hit_points = self.hero.max_hit_points;
@@ -374,10 +374,10 @@ impl Game {
             }
             PM_STALKER | PM_YELLOW_LIGHT | PM_GIANT_BAT | PM_BAT => {
                 if species == PM_STALKER {
-                    if !self.invisible() {
+                    if !self.hero.invisible() {
                         let n = self.rng.range(100, 50);
-                        self.set_intrinsic_timeout(INVIS, i64::from(n));
-                        if !self.blind() && self.hero.properties[INVIS].blocked.is_empty() {
+                        self.hero.set_intrinsic_timeout(INVIS, i64::from(n));
+                        if !self.hero.blind() && self.hero.properties[INVIS].blocked.is_empty() {
                             self.self_invisibility_message();
                         }
                     } else {
@@ -391,7 +391,7 @@ impl Game {
                 }
                 let times = if species == PM_BAT { 1 } else { 2 };
                 for _ in 0..times {
-                    let n = self.intrinsic_timeout_of(STUNNED) + 30;
+                    let n = self.hero.intrinsic_timeout_of(STUNNED) + 30;
                     self.make_stunned(n, false);
                 }
             }
@@ -418,10 +418,10 @@ impl Game {
                 }
             }
             PM_LIZARD => {
-                if self.intrinsic_timeout_of(STUNNED) > 2 {
+                if self.hero.intrinsic_timeout_of(STUNNED) > 2 {
                     self.make_stunned(2, false);
                 }
-                if self.intrinsic_timeout_of(CONFUSION) > 2 {
+                if self.hero.intrinsic_timeout_of(CONFUSION) > 2 {
                     self.make_confused(2, false);
                 }
                 check_intrinsics = true;
@@ -454,7 +454,8 @@ impl Game {
                     self.toggle_displacement(None, WornSlots::empty(), true);
                 }
                 let n = self.rng.dice(6, 6);
-                self.increment_intrinsic_timeout(DISPLACED, i64::from(n));
+                self.hero
+                    .increment_intrinsic_timeout(DISPLACED, i64::from(n));
             }
             PM_DISENCHANTER => {
                 // Picks an intrinsic at random and removes it.
@@ -496,7 +497,7 @@ impl Game {
         let magical = monster_type.has_attack_type(AT_MAGC) || species == PM_NEWT;
         if trippy {
             self.print_message("Oh wow!  Great stuff!");
-            let n = self.intrinsic_timeout_of(HALLUC) + 200;
+            let n = self.hero.intrinsic_timeout_of(HALLUC) + 200;
             self.make_hallucinated(n, false, WornSlots::empty());
         }
         if magical {
@@ -556,7 +557,7 @@ impl Game {
         let nutrition = monster_type.corpse_nutrition;
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let stoneable = monster_type.flesh_petrifies()
-            && !self.has_property(STONE_RES)
+            && !self.hero.has_property(STONE_RES)
             && !self.becomes_golem_when_stoned(Creature::Hero);
         let slimeable = species == i32::from(PM_GREEN_SLIME.0)
             && self.hero.properties[SLIMED].intrinsic == 0
@@ -568,7 +569,7 @@ impl Game {
             crate::timer::TimerArg::Object(object),
         ) != 0;
         let mut logged = false;
-        if !vegan && self.first_breach(|c| &mut c.unvegan) {
+        if !vegan && self.hero.first_breach(|c| &mut c.unvegan) {
             self.log_animal_product(object);
             logged = true;
         }
@@ -618,7 +619,7 @@ impl Game {
             }
             self.use_up_food(object);
             return 2;
-        } else if acidic && !self.has_property(ACID_RES) {
+        } else if acidic && !self.hero.has_property(ACID_RES) {
             told = true;
             self.you("have a very bad case of stomach acid.");
             let n = self.rng.roll(15);
@@ -626,7 +627,7 @@ impl Game {
         } else if poisonous && self.rng.below(5) != 0 {
             told = true;
             self.print_message("Ecch - that must have been poisonous!");
-            if self.has_property(POISON_RES) {
+            if self.hero.has_property(POISON_RES) {
                 self.you("seem unaffected by the poison.");
             } else {
                 // C evaluates these arguments in either order.
@@ -677,7 +678,7 @@ impl Game {
                 self.consume_eaten_nutrition(object, 2);
             }
         } else if (species == i32::from(PM_COCKATRICE.0) || species == i32::from(PM_CHICKATRICE.0))
-            && (self.has_property(STONE_RES) || self.hallucination())
+            && (self.hero.has_property(STONE_RES) || self.hero.hallucination())
         {
             self.print_message("This tastes just like chicken!");
         } else if species == i32::from(PM_FLOATING_EYE.0) && self.hero.current_species == PM_RAVEN {
@@ -685,7 +686,7 @@ impl Game {
         } else if !told && self.catalog.monster_types[species as usize].noncorporeal() {
             // A wraith should be the only noncorporeal corpse; it is not
             // "stringy", "fatty" or the like.
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "funny."
             } else {
                 "remarkable!"
@@ -731,7 +732,7 @@ impl Game {
         } else {
             self.rng.below(PALATABLE.len() as i32) as usize
         };
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let (is, taste) = PALATABLE[index];
         let verb = if hallucinating || (palatable && is) {
             "is"

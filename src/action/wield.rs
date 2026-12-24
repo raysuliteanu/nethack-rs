@@ -149,7 +149,7 @@ impl Game {
             let hand = self.hands(both);
             let which = if both {
                 ""
-            } else if self.hero_right_handed() {
+            } else if self.hero.hero_right_handed() {
                 "dominant right "
             } else {
                 "dominant left "
@@ -190,7 +190,7 @@ impl Game {
                 let name = self.shopkeeper_name(shopkeeper);
                 let what = self.object_name(new_weapon);
                 // A shopkeeper who could not say it looks it.
-                if !self.deaf() && self.monster_type_of(shopkeeper).sound > MS_ANIMAL {
+                if !self.hero.deaf() && self.monster_type_of(shopkeeper).sound > MS_ANIMAL {
                     self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
                 } else {
                     let his = self.monster_his(shopkeeper);
@@ -628,7 +628,7 @@ impl Game {
     /// C: wield.c:can_twoweapon()
     pub(crate) fn can_two_weapon(&mut self) -> bool {
         if !self.catalog.monster_types[self.hero.current_species.index()].could_two_weapon() {
-            if self.hero_polymorphed() {
+            if self.hero.hero_polymorphed() {
                 self.you_cant("use two weapons in your current form.");
                 return false;
             }

@@ -34,7 +34,7 @@ use crate::combat::monster_attacks_monster::{
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Catalog, Context, Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Context, Game, Hero, MonsterId, ObjectId};
 use crate::monster::body_parts::NECK;
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::names::species_name;
@@ -114,7 +114,7 @@ impl Game {
 
     /// Whether the hero can choose a form when awake.
     fn controls_polymorph(&self) -> bool {
-        self.has_property(POLYMORPH_CONTROL) && !(self.stunned() || self.unaware())
+        self.hero.has_property(POLYMORPH_CONTROL) && !(self.hero.stunned() || self.unaware())
     }
 
     /// Strangling stops or starts (`on`) for a hero whose new form can or
@@ -160,10 +160,10 @@ impl Game {
         let sticking =
             self.hero_type().sticks() && self.hero.stuck_to.is_some() && !self.hero.swallowed;
         let was_mimicking = self.hero.appearance_type != 0;
-        let was_blind = self.blind();
-        let saw_invisible = self.see_invisible();
+        let was_blind = self.hero.blind();
+        let saw_invisible = self.hero.see_invisible();
         let old_light = self.hero_type().emits_light();
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             // Restore old attributes.
             self.hero.attributes = self.hero.own_attributes;
             self.hero.attribute_max = self.hero.own_attribute_max;
@@ -201,12 +201,12 @@ impl Game {
                 .unwrap_or_else(|| "self-genocide".to_owned());
             self.hero_dies(Death::Genocided, Killer::By(&name));
         }
-        if self.see_invisible() != saw_invisible {
+        if self.hero.see_invisible() != saw_invisible {
             self.set_mimic_blocking();
         }
         self.finish_change_of_form(was_blind);
         self.check_strangling(true);
-        if !self.levitation()
+        if !self.hero.levitation()
             && self.hero.stuck_to.is_none()
             && (self.is_pool(x, y) || self.is_lava(x, y))
         {
@@ -234,8 +234,8 @@ impl Game {
 
     /// Reverting from eyeless.
     fn eyes_grow_back(&mut self, was_blind: bool) {
-        if was_blind && !self.blind() {
-            self.set_intrinsic_timeout(BLINDED, 1);
+        if was_blind && !self.hero.blind() {
+            self.hero.set_intrinsic_timeout(BLINDED, 1);
             self.make_blinded(0, true); // Remove blindness.
         }
     }
@@ -354,7 +354,7 @@ impl Game {
             self.make_stoned(0, None, None);
         }
         if self.hero.hit_points <= 0 {
-            if self.has_property(POLYMORPH_CONTROL) {
+            if self.hero.has_property(POLYMORPH_CONTROL) {
                 self.hero.hit_points = 1; // Even when stunned or unaware.
             } else {
                 self.new_form_is_unhealthy();
@@ -363,7 +363,7 @@ impl Game {
         }
         self.update_hunger_state(false);
         // Use saved gender we're about to revert to, not current.
-        let female = if self.hero_polymorphed() {
+        let female = if self.hero.hero_polymorphed() {
             self.hero.own_female
         } else {
             self.flags.female
@@ -420,7 +420,7 @@ impl Game {
             return;
         }
         // Being stunned or unaware doesn't negate this aspect of control.
-        if !self.has_property(POLYMORPH_CONTROL)
+        if !self.hero.has_property(POLYMORPH_CONTROL)
             && !options.controlled
             && !draconian
             && !is_were
@@ -636,7 +636,7 @@ impl Game {
             }
             let original = self.hero.original_species;
             if self.options.wizard_mode
-                && self.hero_polymorphed()
+                && self.hero.hero_polymorphed()
                 && (species == original
                     || (original == PM_CLERIC
                         && species == PM_ALIGNED_CLERIC
@@ -650,7 +650,7 @@ impl Game {
             if is_were
                 && (crate::monster::lycanthropy::were_form_like(species) == lycanthropy
                     || species == crate::monster::lycanthropy::other_were_form(lycanthropy)
-                    || (self.hero_polymorphed() && species == PM_HUMAN))
+                    || (self.hero.hero_polymorphed() && species == PM_HUMAN))
             {
                 return Ok(Some(self.take_beast_form(species)));
             }
@@ -775,7 +775,7 @@ impl Game {
     /// C: polyself.c:polyself()
     fn take_beast_form(&mut self, species: Species) -> Settled {
         let lycanthropy = self.hero.lycanthropy;
-        if self.hero_polymorphed()
+        if self.hero.hero_polymorphed()
             && crate::monster::lycanthropy::were_form_like(species) != lycanthropy
         {
             // Illegal; force a new person.
@@ -836,7 +836,7 @@ impl Game {
         let mut species = species;
         let old_type = self.hero_type();
         let sticking = old_type.sticks() && self.hero.stuck_to.is_some() && !self.hero.swallowed;
-        let was_blind = self.blind();
+        let was_blind = self.hero.blind();
         let was_hiding_under = self.hero.undetected && old_type.hides_under();
         let mut t = self.catalog.monster_types[species.index()];
         // Allow extinct.
@@ -846,7 +846,7 @@ impl Game {
             self.exercise(A_WIS, true);
             return false;
         }
-        if self.first_breach(|c| &mut c.polymorphed_self) {
+        if self.hero.first_breach(|c| &mut c.polymorphed_self) {
             let what = crate::object::names::grammar::an(species_name(&t, self.flags.female));
             let text = format!("changed form for the first time, becoming {what}");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -855,7 +855,7 @@ impl Game {
         // since the polymorph was always in effect by then.
         self.exercise(A_CON, false);
         self.exercise(A_WIS, true);
-        if !self.hero_polymorphed() {
+        if !self.hero.hero_polymorphed() {
             // Human to monster; save human stats.
             self.hero.own_attributes = self.hero.attributes;
             self.hero.own_attribute_max = self.hero.attribute_max;
@@ -1044,7 +1044,7 @@ impl Game {
             return true;
         }
         self.find_armor_class();
-        let over_liquid = !self.levitation()
+        let over_liquid = !self.hero.levitation()
             && self.hero.stuck_to.is_none()
             && !self.flying()
             && (self.is_pool(x, y) || self.is_lava(x, y));
@@ -1693,7 +1693,11 @@ impl Game {
                 if self.rng.below(2) == 0 {
                     // "Your acid" looks strange coming immediately after the
                     // player has been told that the hero changed back.
-                    let your = if self.hero_polymorphed() { "your " } else { "" };
+                    let your = if self.hero.hero_polymorphed() {
+                        "your "
+                    } else {
+                        ""
+                    };
                     let (name, acid) = self.in_call_order(
                         |g| g.monster_name_upper(monster),
                         |g| g.hallucination_liquid("acid"),
@@ -1729,7 +1733,7 @@ impl Game {
             _ => {}
         }
         // These affect the enemy only if the hero is still a monster.
-        if !self.hero_polymorphed() {
+        if !self.hero.hero_polymorphed() {
             return ATTACK_HIT;
         }
         if self.rng.below(3) == 0 {
@@ -1848,9 +1852,9 @@ impl Game {
         if self.monsters.get(monster).can_see
             && t.has_eyes()
             && self.rng.below(3) != 0
-            && (t.perceives() || !self.hero_invisible())
+            && (t.perceives() || !self.hero.hero_invisible())
         {
-            if self.blind() {
+            if self.hero.blind() {
                 let kind = species_name(&self.hero_type(), self.flags.female);
                 self.print_message(&format!("As a blind {kind}, you cannot defend yourself."));
             } else {
@@ -1874,7 +1878,7 @@ impl Game {
         race: Species,
         test: fn(&nethack_data::tables::MonsterType) -> bool,
     ) -> bool {
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             test(&self.hero_type())
         } else {
             self.hero_extras.race.species == race
@@ -1896,12 +1900,12 @@ impl Game {
     /// golem then dies. This does not cure lycanthropy.
     /// C: zap.c:cancel_monst()
     pub(crate) fn cancel_hero_form(&mut self) {
-        if !self.hero_polymorphed() {
+        if !self.hero.hero_polymorphed() {
             return;
         }
         if self.hero.current_species == PM_CLAY_GOLEM {
-            if self.blind() {
-                let how = if self.hallucination() {
+            if self.hero.blind() {
+                let how = if self.hero.hallucination() {
                     "dark"
                 } else {
                     "light"
@@ -1932,11 +1936,6 @@ impl Game {
             .intersects(G_GENOD);
         self.creature_type(creature)
             .polymorphs_when_stoned(genocided)
-    }
-
-    /// C macro: you.h:Upolyd
-    pub fn hero_polymorphed(&self) -> bool {
-        self.hero.current_species != self.hero.original_species
     }
 
     /// The hero's gender in the current form: 0 male, 1 female, 2 none.
@@ -2039,7 +2038,7 @@ impl Game {
             (SEE_INVIS, monster_type.perceives()),
             (TELEPAT, monster_type.telepathic()),
             (INFRAVISION, {
-                let form = if self.hero_polymorphed() {
+                let form = if self.hero.hero_polymorphed() {
                     monster_type
                 } else {
                     self.catalog.monster_types[self.hero_extras.race.species.index()]
@@ -2157,5 +2156,12 @@ impl Context {
         *generation = generation
             .checked_add(1)
             .expect("hero form generation overflow");
+    }
+}
+
+impl Hero {
+    /// C macro: you.h:Upolyd
+    pub fn hero_polymorphed(&self) -> bool {
+        self.current_species != self.original_species
     }
 }

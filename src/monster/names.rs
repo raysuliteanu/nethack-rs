@@ -136,17 +136,17 @@ impl Game {
         if article == Article::Your && !tame {
             article = Article::The;
         }
-        if self.is_engulfing_hero(monster) {
+        if self.hero.is_engulfing_hero(monster) {
             article = Article::The;
             suppress |= SUPPRESS_INVISIBLE;
         }
-        let do_hallu = self.hallucination() && !suppress.contains(SUPPRESS_HALLUCINATION);
+        let do_hallu = self.hero.hallucination() && !suppress.contains(SUPPRESS_HALLUCINATION);
         let show_invisible = invisible && !suppress.contains(SUPPRESS_INVISIBLE);
         let do_it = !self.can_spot_monster(monster)
             && article != Article::Your
             && !game_over
             && self.hero.steed != Some(monster)
-            && !self.is_engulfing_hero(monster)
+            && !self.hero.is_engulfing_hero(monster)
             && !suppress.contains(SUPPRESS_IT);
         let do_saddle = !suppress.contains(SUPPRESS_SADDLE);
         let use_appearance = appears_as_monster && !suppress.contains(SUPPRESS_MAPPEARANCE);
@@ -207,7 +207,11 @@ impl Game {
         if show_invisible {
             buf.push_str("invisible ");
         }
-        if do_saddle && worn_mask.contains(W_SADDLE) && !self.blind() && !self.hallucination() {
+        if do_saddle
+            && worn_mask.contains(W_SADDLE)
+            && !self.hero.blind()
+            && !self.hero.hallucination()
+        {
             buf.push_str("saddled ");
         }
         let has_adjectives = !buf.is_empty();
@@ -422,9 +426,9 @@ impl Game {
     pub(crate) fn distant_monster_name(&mut self, monster: MonsterId, article: Article) -> String {
         let m = self.monsters.get(monster);
         if m.species == PM_HIGH_CLERIC
-            && !self.hallucination()
+            && !self.hero.hallucination()
             && self.topology.is_named(self.hero.level, "astral")
-            && self.distance_to_hero(m.position.x, m.position.y) > 2
+            && self.hero.distance_to_hero(m.position.x, m.position.y) > 2
         {
             let the = if article == Article::The { "the " } else { "" };
             let title = if m.female {
@@ -490,7 +494,7 @@ impl Game {
     fn pronoun_gender(&mut self, monster: MonsterId, flags: u32) -> usize {
         let override_vis = flags & PRONOUN_NO_IT != 0;
         let random_if_hallucinating = flags & PRONOUN_HALLU != 0;
-        if random_if_hallucinating && self.hallucination() {
+        if random_if_hallucinating && self.hero.hallucination() {
             // "he", "she", "it" or "they".
             return self.rng.below(4) as usize;
         }

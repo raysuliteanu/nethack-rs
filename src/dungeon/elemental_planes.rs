@@ -86,10 +86,10 @@ impl Game {
                     cloud.player_flags |= crate::dungeon::region::REG_NOT_HEROS;
                 }
                 sound = true;
-                loud |= self.distance_to_hero(x, y) < 15;
+                loud |= self.hero.distance_to_hero(x, y) < 15;
             }
         }
-        if sound && !self.deaf() {
+        if sound && !self.hero.deaf() {
             let loud = if loud { "loud " } else { "" };
             self.message_no_repeat(&format!("You hear a {loud}whoosh!"));
         }
@@ -148,7 +148,7 @@ impl Game {
                 m.position = Coord { x: 0, y: 0 };
                 m.state |= MOVES_WITH_BUBBLE;
             }
-            if !self.hero.swallowed && self.hero_at(x, y) {
+            if !self.hero.swallowed && self.hero.hero_at(x, y) {
                 cargo.push((at, Carried::Hero));
                 self.context.loop_state.hero_bubble = Some(index);
             }
@@ -338,7 +338,8 @@ impl Game {
     /// On the Plane of Air, the hero may not get anywhere: whether so.
     /// C: hack.c:air_turbulence()
     pub(crate) fn air_turbulence(&mut self) -> bool {
-        if !self.on_air_plane() || self.rng.below(4) == 0 || self.levitation() || self.flying() {
+        if !self.on_air_plane() || self.rng.below(4) == 0 || self.hero.levitation() || self.flying()
+        {
             return false;
         }
         match self.rng.below(3) {
@@ -494,7 +495,8 @@ impl Game {
             // already deaf, we sense the thunder's vibrations.
             self.print_message("Kaboom!!!  Boom!!  Boom!!");
             let turns = self.rng.range(20, 30);
-            self.increment_intrinsic_timeout(nethack_data::tables::ids::DEAF, turns.into());
+            self.hero
+                .increment_intrinsic_timeout(nethack_data::tables::ids::DEAF, turns.into());
             self.display.state.update_status = true;
             if !self.hero.invulnerable {
                 self.stop_occupation();

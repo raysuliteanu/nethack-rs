@@ -85,7 +85,7 @@ impl Game {
     /// Names a monster picked on the map.
     /// C: do_name.c:do_mgivenname()
     fn call_monster(&mut self) {
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.you("would never recognize it anyway.");
             return;
         }
@@ -95,7 +95,7 @@ impl Game {
         {
             return;
         }
-        let here = self.hero_at(spot.x, spot.y);
+        let here = self.hero.hero_at(spot.x, spot.y);
         let steed = self
             .hero
             .steed
@@ -129,7 +129,7 @@ impl Game {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} doesn't like being called names!"));
             }
-        } else if m.is_shopkeeper && !self.deaf() && !m.is_helpless() && t.sound > MS_ANIMAL {
+        } else if m.is_shopkeeper && !self.hero.deaf() && !m.is_helpless() && t.sound > MS_ANIMAL {
             if !self.is_already_named(monster, &name, &given) {
                 let own = self.shopkeeper_name(monster);
                 self.verbalize(&format!("I'm {own}, not {given}."));
@@ -165,7 +165,7 @@ impl Game {
                 crate::monster::creation::APPEARANCE_FURNITURE
                     | crate::monster::creation::APPEARANCE_OBJECT
             )
-            || (m.invisible && !self.see_invisible());
+            || (m.invisible && !self.hero.see_invisible());
         let seen = self.display.vision.can_see_location(x, y) || self.see_with_infrared(monster);
         (self.senses_monster(monster) || (seen && !hidden)).then_some(monster)
     }
@@ -540,7 +540,7 @@ impl Game {
         if self.get_position(&mut spot, false, Some(&goal)) < 0 || spot.x <= 0 {
             return;
         }
-        let here = self.hero_at(spot.x, spot.y);
+        let here = self.hero.hero_at(spot.x, spot.y);
         let glyph = self.glyph_at(spot.x, spot.y);
         let mut made_up = None;
         let object = if here {
@@ -569,7 +569,7 @@ impl Game {
     fn name_type_on_map(&mut self, object: ObjectId) {
         let buf = self.simple_object_names(object);
         let plural = self.objects.get(object).quantity > 1;
-        if self.hallucination() {
+        if self.hero.hallucination() {
             let female = self.hero_own_form_is_female();
             let role = match self.hero_extras.role.name.female {
                 Some(name) if female => name,

@@ -73,7 +73,7 @@ impl Game {
                     if crate::dungeon::level::is_on_map(x, y)
                         && self.accessible(x, y)
                         && self.monster_at_position(x, y).is_none()
-                        && !self.hero_at(x, y)
+                        && !self.hero.hero_at(x, y)
                     {
                         spots.push(Coord { x, y });
                     }
@@ -115,7 +115,7 @@ impl Game {
         let mut damage = 0;
         let mut kind = STRANGE_OBJECT;
         if seen {
-            let green = !self.hallucination()
+            let green = !self.hero.hallucination()
                 && matches!(
                     self.monster_type_of(monster).color,
                     CLR_GREEN | CLR_BRIGHT_GREEN

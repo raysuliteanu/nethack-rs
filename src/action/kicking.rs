@@ -89,7 +89,7 @@ impl Game {
             self.you("are too small to do any kicking.");
         } else if self.hero.steed.is_some() {
             return None;
-        } else if self.has_property(WOUNDED_LEGS) {
+        } else if self.hero.has_property(WOUNDED_LEGS) {
             self.legs_in_no_shape("kicking", false);
         } else if self.near_capacity() > 1 {
             self.your("load is too heavy to balance yourself for a kick.");
@@ -100,7 +100,7 @@ impl Game {
         } else if self.hero.trap_turns != 0 {
             match self.hero.trap_type {
                 crate::dungeon::trap::TT_PIT => {
-                    if self.has_property(PASSES_WALLS) {
+                    if self.hero.has_property(PASSES_WALLS) {
                         return Some(false);
                     }
                     self.print_message("There's not enough room to kick down here.");
@@ -111,7 +111,9 @@ impl Game {
                 }
                 _ => {}
             }
-        } else if self.object_kind_at(BOULDER, hero.x, hero.y) && !self.has_property(PASSES_WALLS) {
+        } else if self.object_kind_at(BOULDER, hero.x, hero.y)
+            && !self.hero.has_property(PASSES_WALLS)
+        {
             self.print_message("There's not enough room to kick in here.");
         } else {
             return Some(false);
@@ -174,7 +176,7 @@ impl Game {
             return ECMD_TIME;
         }
         let in_air = self.topology.is_air_plane(self.hero.level);
-        if self.levitation() {
+        if self.hero.levitation() {
             let (back_x, back_y) = (hero.x - dx, hero.y - dy);
             // Doors can be opened while levitating, so they must be reachable
             // for bracing purposes. Possible extension: allow bracing against
@@ -228,7 +230,7 @@ impl Game {
             return ECMD_TIME;
         }
         if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
-            && (!self.levitation()
+            && (!self.hero.levitation()
                 || in_air
                 || self.topology.is_water_plane(self.hero.level)
                 || self.object_kind_at(BOULDER, x, y))
@@ -295,7 +297,7 @@ impl Game {
             }
         }
         // Recoil if floating.
-        if (self.topology.is_air_plane(self.hero.level) || self.levitation())
+        if (self.topology.is_air_plane(self.hero.level) || self.hero.levitation())
             && self.context.action.hero_moved
         {
             let own = self.creature_type(Creature::Hero).corpse_weight as i32
@@ -319,7 +321,7 @@ impl Game {
         // Anger target even if wild miss will occur.
         self.make_monster_angry(monster, true);
         let t = self.monster_type_of(monster);
-        if self.levitation() && self.rng.below(3) == 0 && t.is_very_small() && !t.is_flyer() {
+        if self.hero.levitation() && self.rng.below(3) == 0 && t.is_very_small() && !t.is_flyer() {
             self.print_message("Floating in the air, you miss wildly!");
             self.exercise(A_DEX, false);
             self.monster_responds_to_kick(monster, false, true);
@@ -350,7 +352,9 @@ impl Game {
         // This is almost always worthless, since you can either take one turn
         // and do all your kicks, or else take one turn and attack the monster
         // normally, getting all your attacks _including_ all your kicks.
-        if self.hero_polymorphed() && self.creature_type(Creature::Hero).has_attack_type(AT_KICK) {
+        if self.hero.hero_polymorphed()
+            && self.creature_type(Creature::Hero).has_attack_type(AT_KICK)
+        {
             self.kick_with_form_attacks(monster);
             return;
         }
@@ -782,12 +786,13 @@ impl Game {
         if let Some(trap) = self.trap_at(Coord { x, y }) {
             let t = &self.level.traps[trap];
             let trap_kind = i32::from(t.kind);
-            let pit = crate::dungeon::trap::is_pit(trap_kind) && !self.has_property(PASSES_WALLS);
+            let pit =
+                crate::dungeon::trap::is_pit(trap_kind) && !self.hero.has_property(PASSES_WALLS);
             if pit || trap_kind == WEB {
                 if !t.seen {
                     self.find_trap(trap);
                 }
-                let place = if self.hallucination() {
+                let place = if self.hero.hallucination() {
                     "tizzy"
                 } else if trap_kind == WEB {
                     "web"
@@ -864,7 +869,7 @@ impl Game {
                 object = self.split_object(object, 1);
                 self.context.loop_state.kicked_object = Some(object);
             } else if self.rng.below(20) != 0 {
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     self.print_message("Thwwpingg!");
                 }
                 let how = [
@@ -882,7 +887,7 @@ impl Game {
                 return self.rng.below(3) == 0 || martial;
             }
         }
-        if slides && !self.blind() {
+        if slides && !self.hero.blind() {
             let what = self.full_object_name_capitalized(object);
             let slide = self.object_tense(object, "slide");
             let surface = self.surface(x, y);
@@ -978,7 +983,7 @@ impl Game {
             g.the_upper(&name)
         };
         if stays {
-            if self.blind() {
+            if self.hero.blind() {
                 self.print_message("It doesn't come loose.");
             } else {
                 let what = name(self);
@@ -987,7 +992,7 @@ impl Game {
             }
             return self.rng.below(3) == 0 || martial;
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.print_message("It comes loose.");
         } else {
             let what = name(self);
@@ -1132,7 +1137,7 @@ impl Game {
         self.exercise(A_DEX, false);
         if self.kicks_martially() || self.current_attribute(A_DEX) >= 16 || self.rng.below(3) != 0 {
             self.you("kick at empty space.");
-            if self.blind() {
+            if self.hero.blind() {
                 self.feel_location(x, y);
             }
         } else {
@@ -1141,7 +1146,7 @@ impl Game {
             let turns = 5 + self.rng.roll(5);
             self.set_wounded_legs(RIGHT_SIDE, turns);
         }
-        if (self.topology.is_air_plane(self.hero.level) || self.levitation())
+        if (self.topology.is_air_plane(self.hero.level) || self.hero.levitation())
             && self.rng.below(2) != 0
         {
             self.hurtle(-self.hero.dx, -self.hero.dy, 1, true);
@@ -1156,7 +1161,7 @@ impl Game {
         self.exercise(A_STR, false);
         let mut at = crate::dungeon::level::is_on_map(x, y).then_some(Coord { x, y });
         if at.is_some() {
-            if self.blind() {
+            if self.hero.blind() {
                 self.feel_location(x, y); // We know we hit it.
             }
             if self.is_drawbridge_wall(x, y) {
@@ -1185,7 +1190,7 @@ impl Game {
         let cause = format!("kicking {what}");
         let damage = self.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, Killer::By(&cause));
-        if self.topology.is_air_plane(self.hero.level) || self.levitation() {
+        if self.topology.is_air_plane(self.hero.level) || self.hero.levitation() {
             let range = self.rng.range(2, 4); // Assume it's heavy.
             self.hurtle(-self.hero.dx, -self.hero.dy, range, true);
         }
@@ -1260,12 +1265,12 @@ impl Game {
             return; // Uses a turn.
         }
         // Not enough leverage to kick open doors while levitating.
-        if self.levitation() {
+        if self.hero.levitation() {
             self.kick_hurts(x, y, "");
             return;
         }
         self.exercise(A_DEX, true);
-        let buster = self.hero_polymorphed() && self.creature_type(Creature::Hero).is_giant();
+        let buster = self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).is_giant();
         // Door is known to be closed or locked.
         let opens = buster || {
             let luck = self.luck();
@@ -1279,7 +1284,7 @@ impl Game {
         };
         let in_town = self.level.in_town(Coord { x, y });
         if !opens {
-            if self.blind() {
+            if self.hero.blind() {
                 self.feel_location(x, y); // We know we hit it.
             }
             self.exercise(A_STR, true);
@@ -1287,7 +1292,7 @@ impl Game {
             // fairly strong connotation of noise that a deaf hero shouldn't
             // hear; we've kept the extra 'm's because they can be a bit more
             // than a whisper.
-            let sound = if self.deaf() || self.rng.below(3) == 0 {
+            let sound = if self.hero.deaf() || self.rng.below(3) == 0 {
                 "Thwack"
             } else {
                 "Whammm"
@@ -1330,7 +1335,7 @@ impl Game {
     /// The hero kicks `terrain` that is no door, at (`x`, `y`).
     /// C: dokick.c:kick_nondoor()
     fn kick_terrain(&mut self, x: i16, y: i16, terrain: Terrain, power: i32) {
-        let levitates = self.levitation();
+        let levitates = self.hero.levitation();
         match terrain {
             Terrain::SecretDoor | Terrain::SecretCorridor => {
                 if levitates || self.rng.below(30) >= power {
@@ -1356,7 +1361,7 @@ impl Game {
             }
             Terrain::Throne => self.kick_throne(x, y),
             Terrain::Altar => {
-                let what = if self.blind() {
+                let what = if self.hero.blind() {
                     "something"
                 } else {
                     "the altar"
@@ -1417,7 +1422,7 @@ impl Game {
             self.level.set_terrain_at(x, y, Terrain::Room);
             let gold = self.rng.roll(200);
             self.make_gold(gold.into(), x, y);
-            if self.blind() {
+            if self.hero.blind() {
                 self.print_message("CRASH!  You destroy it.");
             } else {
                 self.print_message("CRASH!  You destroy the throne.");
@@ -1432,7 +1437,7 @@ impl Game {
                     self.random_type_in_range(DILITHIUM_CRYSTAL, ObjectTypeId(LUCKSTONE.0 - 1));
                 self.make_object_at(kind, x, y, false, true);
             }
-            if self.blind() {
+            if self.hero.blind() {
                 self.you("kick something loose!");
             } else {
                 self.you("kick loose some ornamental coins and gems!");
@@ -1452,7 +1457,7 @@ impl Game {
 
     /// C: dokick.c:kick_nondoor()
     fn kick_fountain(&mut self, x: i16, y: i16) {
-        let what = if self.blind() {
+        let what = if self.hero.blind() {
             "something"
         } else {
             "the fountain"
@@ -1496,7 +1501,7 @@ impl Game {
             cell.horizontal = false;
             self.make_object_at(ROCK, x, y, true, false);
             self.delete_engraving_at(x, y);
-            if self.blind() {
+            if self.hero.blind() {
                 // [Feel this happen if deaf?]
                 self.print_message("Crack!  Something broke!");
             } else {
@@ -1588,7 +1593,7 @@ impl Game {
         };
         let gender = self.hero_form_gender();
         if self.rng.below(5) != 0 {
-            self.print_message(if self.deaf() {
+            self.print_message(if self.hero.deaf() {
                 "Klunk!"
             } else {
                 "Klunk!  The pipes vibrate noisily."
@@ -1598,10 +1603,10 @@ impl Game {
             && self.rng.below(3) == 0
             && !gone(self, PM_BLACK_PUDDING)
         {
-            if !self.blind() {
+            if !self.hero.blind() {
                 let black = self.hallucination_color(Some("black"));
                 self.print_message(&format!("A {black} ooze gushes up from the drain!"));
-            } else if !self.deaf() {
+            } else if !self.hero.deaf() {
                 self.you_hear("a gushing sound.");
             }
             self.make_monster(Some(PM_BLACK_PUDDING), Coord { x, y }, MM_NOMSG);
@@ -1613,7 +1618,7 @@ impl Game {
             && !gone(self, PM_AMOROUS_DEMON)
         {
             // Can't resist...
-            let who = if self.blind() {
+            let who = if self.hero.blind() {
                 "Something"
             } else {
                 "The dish washer"

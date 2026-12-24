@@ -417,7 +417,7 @@ impl Game {
                 TT_LAVA => !self.is_lava(x, y),
                 _ => false,
             };
-            if self.hero.trap_turns != 0 && self.hero_at(x, y) && held {
+            if self.hero.trap_turns != 0 && self.hero.hero_at(x, y) && held {
                 self.free_hero_from_trap(false);
             }
         } else if matches!(level.terrain, Terrain::Stairs | Terrain::Ladder)
@@ -1101,7 +1101,7 @@ impl Game {
     /// C macro: rm.h:trap_to_defsym()
     pub fn trap_name(&mut self, trap_type: u8, override_: bool) -> String {
         let mut trap_type = trap_type;
-        if self.hallucination() && !override_ {
+        if self.hero.hallucination() && !override_ {
             let real = TRAPNUM as usize;
             let total = real + HALU_TRAPNAMES.len();
             let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
@@ -1283,10 +1283,10 @@ impl Game {
                 if self.display.vision.can_see_location(at.x, at.y) {
                     let what = an(&self.object_name(boulder));
                     self.you_see(&format!("{what} start to roll."));
-                } else if self.hallucination() {
+                } else if self.hero.hallucination() {
                     self.you_hear("someone bowling.");
                 } else {
-                    let where_ = if self.distance_to_hero(at.x, at.y) <= 4 * 4 {
+                    let where_ = if self.hero.distance_to_hero(at.x, at.y) <= 4 * 4 {
                         "nearby"
                     } else {
                         "in the distance"
@@ -1348,7 +1348,7 @@ impl Game {
                     rolling = None;
                     break;
                 }
-            } else if self.hero_at(at.x, at.y) {
+            } else if self.hero.hero_at(at.x, at.y) {
                 let damage = self.weapon_damage(boulder, Creature::Hero);
                 if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);
@@ -1397,7 +1397,7 @@ impl Game {
                 } else if terrain == Terrain::Stone || terrain.is_wall() || terrain == Terrain::Tree
                 {
                     to = at; // Object stops here.
-                    if !self.deaf() {
+                    if !self.hero.deaf() {
                         self.print_message("Thump!");
                     }
                     self.wake_monsters_near(at.x, at.y, 16);
@@ -1466,7 +1466,7 @@ impl Game {
                         if seen {
                             self.interface.set_message_location(x, y);
                             self.print_message("Suddenly the rolling boulder disappears!");
-                        } else if !self.deaf() {
+                        } else if !self.hero.deaf() {
                             self.you_hear("a rumbling stop abruptly.");
                         }
                         self.objects.get_mut(boulder).trapped = false;

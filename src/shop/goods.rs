@@ -618,7 +618,7 @@ impl Game {
     pub(crate) fn unpaid_price(&mut self, object: ObjectId, price: UnpaidPrice) -> i64 {
         let mut amount = 0;
         let mut found = false;
-        for room in self.hero_shops() {
+        for room in self.hero.hero_shops() {
             let Some(shopkeeper) = self.shopkeeper_of(room) else {
                 continue;
             };
@@ -1254,7 +1254,7 @@ impl Game {
                     self.message_no_repeat(&format!(
                         "{name} booms: \"{player}, you are a thief!\""
                     ));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     self.message_no_repeat("You hear a scream, \"Thief!\"");
                 }
             }

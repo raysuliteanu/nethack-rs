@@ -115,7 +115,7 @@ impl Game {
         } else {
             "scroll"
         };
-        if self.blind() {
+        if self.hero.blind() {
             if !description_known {
                 self.you(&format!(
                     "don't know whether that {type_word} is blank or not."
@@ -167,7 +167,7 @@ impl Game {
             SPE_NOVEL => {
                 let fan_fiction = self.rng.below(3) == 0;
                 let tear_up = self.rng.below(3) == 0;
-                let hallucinating = self.hallucination();
+                let hallucinating = self.hero.hallucination();
                 if fan_fiction {
                     let start = if tear_up { "" } else { "start to " };
                     let what = if hallucinating { "awesome" } else { "lame" };
@@ -280,7 +280,7 @@ impl Game {
             }
         }
         let luck = self.luck();
-        if self.blind() && self.rng.luck_adjusted(3, luck) != 0 {
+        if self.hero.blind() && self.rng.luck_adjusted(3, luck) != 0 {
             self.you("fail to write the scroll correctly and it disappears.");
             self.use_up(paper);
             self.delete_object(new_object, None);

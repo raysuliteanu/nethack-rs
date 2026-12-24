@@ -261,7 +261,7 @@ impl Game {
             && self.display.vision.could_see(x, y)
         {
             self.update_location(x, y);
-            let how = if self.blind() {
+            let how = if self.hero.blind() {
                 "smell a whiff"
             } else {
                 "see a puff"
@@ -281,7 +281,7 @@ impl Game {
         let Coord { x, y } = at;
         let see_it = self.display.vision.can_see_location(x, y);
         let water_level = self.topology.is_named(self.hero.level, "water");
-        let mut message = if !self.deaf() {
+        let mut message = if !self.hero.deaf() {
             Some("You hear hissing gas.")
         } else if by_hero {
             Some("That seemed remarkably uneventful.")
@@ -308,7 +308,7 @@ impl Game {
                 message = Some("The water evaporates.");
             }
         } else if water_level {
-            message = (see_it || !self.deaf()).then_some("Some water boils.");
+            message = (see_it || !self.hero.deaf()).then_some("Some water boils.");
         } else if see_it {
             message = Some("Some water evaporates.");
         }
@@ -329,7 +329,7 @@ impl Game {
         if let Some(trap) = trap {
             // If water walking/swimming/magical breathing, maybe fall into the
             // new pit; if flying or levitating, nothing will happen.
-            if self.hero_at(x, y) {
+            if self.hero.hero_at(x, y) {
                 self.trigger_trap(trap, crate::monster::movement::NO_TRAP_FLAGS);
             } else if let Some(monster) = monster {
                 self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
@@ -408,7 +408,7 @@ impl Game {
         } else if !lava {
             self.you_hear("a crackling sound.");
         }
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             if self.hero.underwater {
                 // Leave the no longer existent water.
                 self.hero.underwater = false;
@@ -418,7 +418,7 @@ impl Game {
             } else if self.hero.trap_turns != 0
                 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
             {
-                if self.has_property(PASSES_WALLS) {
+                if self.hero.has_property(PASSES_WALLS) {
                     self.you("pass through the now-solid rock.");
                     self.free_hero_from_trap(true);
                 } else {

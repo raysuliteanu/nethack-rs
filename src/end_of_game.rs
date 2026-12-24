@@ -293,7 +293,7 @@ impl Game {
         if m.invisible {
             name.push_str("invisible ");
         }
-        if self.hallucination() && self.can_spot_monster(monster) {
+        if self.hero.hallucination() && self.can_spot_monster(monster) {
             name.push_str("hallucinogen-distorted ");
         }
         if imitates {
@@ -424,16 +424,16 @@ impl Game {
         self.update_status_lines();
         self.hero.deaths += 1;
         if self.hero.hit_points != 0
-            || (self.hero_polymorphed() && self.hero.polymorph_hit_points != 0)
+            || (self.hero.hero_polymorphed() && self.hero.polymorph_hit_points != 0)
         {
             self.hero.hit_points = 0;
             self.hero.polymorph_hit_points = 0;
             self.display.state.update_status = true;
         }
-        if self.has_property(LIFESAVED) {
+        if self.hero.has_property(LIFESAVED) {
             self.print_message("But wait...");
             self.make_known(AMULET_OF_LIFE_SAVING);
-            let glows = if self.blind() {
+            let glows = if self.hero.blind() {
                 "feels warm"
             } else {
                 "begins to glow"
@@ -540,7 +540,7 @@ impl Game {
             self.set_own_max_hit_points(least);
         }
         self.hero.hit_points = self.hero.max_hit_points.min(healed);
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             // Unchanging, or death which bypasses losing hit points.
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points.min(healed);
         }
@@ -578,7 +578,7 @@ impl Game {
                 // Might drop hero onto a trap that kills them all over again.
                 self.expel_hero(monster, true);
             } else {
-                if self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks() {
+                if self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks() {
                     let name = self.monster_name(monster);
                     self.you(&format!("release {name}."));
                 } else {

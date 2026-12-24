@@ -132,7 +132,7 @@ impl Game {
             self.map_location(x, y, false);
             // No terrain type.
             self.options.instance_flags.terrain_type = 37;
-        } else if !self.blind() && !self.hallucination() && !self.hero.swallowed {
+        } else if !self.hero.blind() && !self.hero.hallucination() && !self.hero.swallowed {
             // Close enough to generic objects to see what they are.
             self.see_nearby_objects();
         }
@@ -143,7 +143,7 @@ impl Game {
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
         if self.hero_extras.race.species != nethack_data::tables::ids::PM_DWARF
-            || self.hero_polymorphed()
+            || self.hero.hero_polymorphed()
         {
             return;
         }

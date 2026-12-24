@@ -203,7 +203,7 @@ impl Game {
         }
         self.check_special_room(false);
         let hero = self.hero.position;
-        if self.terrain_at(hero.x, hero.y) == Terrain::Sink && self.levitation() {
+        if self.terrain_at(hero.x, hero.y) == Terrain::Sink && self.hero.levitation() {
             self.hero_falls_into_sink();
         }
         if !self.context.loop_state.dismounting {
@@ -218,7 +218,7 @@ impl Game {
                 && p.intrinsic & !(I_SPECIAL | TIMEOUT) == 0
             {
                 if self.rng.below(2) != 0 {
-                    self.increment_intrinsic_timeout(LEVITATION, 1); // Defer timeout.
+                    self.hero.increment_intrinsic_timeout(LEVITATION, 1); // Defer timeout.
                 } else if self.float_down(I_SPECIAL | TIMEOUT, WornSlots::empty()) {
                     // Timeout early; levitation has ended, and float_down()
                     // has already set off the trap and picked things up.
@@ -280,7 +280,7 @@ impl Game {
         let saved = self.hero.properties[LEVITATION];
         let innate = saved.intrinsic & (FROMOUTSIDE | FROMFORM) != 0;
         let blocked = saved.blocked == WornSlots::SPECIAL;
-        let falls = !innate && !blocked && !self.has_property(FLYING);
+        let falls = !innate && !blocked && !self.hero.has_property(FLYING);
         if !falls {
             self.you(if innate || blocked {
                 "wobble unsteadily for a moment."
@@ -354,16 +354,16 @@ impl Game {
             || self.closed_door(hero_x, hero_y)
             || terrain == Terrain::Water
             || terrain == Terrain::LavaWall;
-        let (was_levitating, was_flying) = (self.levitation(), self.flying());
+        let (was_levitating, was_flying) = (self.hero.levitation(), self.flying());
         use nethack_data::tables::ids::{FLYING, LEVITATION};
         if blocks_levitation {
-            if self.levitation() {
+            if self.hero.levitation() {
                 self.you_cant("levitate in here.");
             }
             self.hero.properties[LEVITATION].blocked |= WornSlots::FROM_OUTSIDE;
         } else if !self.hero.properties[LEVITATION].blocked.is_empty() {
             self.hero.properties[LEVITATION].blocked &= !WornSlots::FROM_OUTSIDE;
-            if self.levitation() || !self.hero.properties[LEVITATION].blocked.is_empty() {
+            if self.hero.levitation() || !self.hero.properties[LEVITATION].blocked.is_empty() {
                 self.float_up();
             }
         }
@@ -379,7 +379,7 @@ impl Game {
                 self.you("start flying.");
             }
         }
-        if self.levitation() != was_levitating || self.flying() != was_flying {
+        if self.hero.levitation() != was_levitating || self.flying() != was_flying {
             self.display.state.update_status = true;
         }
         if self.flags.terrainstatus {

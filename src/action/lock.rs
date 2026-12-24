@@ -502,7 +502,7 @@ impl Game {
             },
         };
         let automatic = at.is_some() || container.is_some();
-        let chance = if self.hero_at(spot.x, spot.y) {
+        let chance = if self.hero.hero_at(spot.x, spot.y) {
             match self.pick_container_lock(tool, automatic, container) {
                 Ok(chance) => chance,
                 Err(learned) => return learned,
@@ -546,7 +546,11 @@ impl Game {
         // Pick lock on a container.
         if self.hero.dz < 0 && !automatic {
             // Beware stale u.dz value.
-            let there = if self.levitation() { "here" } else { "there" };
+            let there = if self.hero.levitation() {
+                "here"
+            } else {
+                "there"
+            };
             self.there(&format!("isn't any sort of lock up {there}."));
             return Err(true);
         } else if self.is_lava(x, y) {
@@ -598,7 +602,8 @@ impl Game {
                     b'q' => return Err(false),
                     _ => {
                         let sure = self.hero_has_magic_key();
-                        let confused = self.has_property(CONFUSION) || self.hallucination();
+                        let confused =
+                            self.hero.has_property(CONFUSION) || self.hero.hallucination();
                         self.untrap_box(object, sure, confused);
                         return Err(true); // Even if no trap found.
                     }
@@ -713,7 +718,7 @@ impl Game {
         }
         if self.terrain_at(x, y) != Terrain::Door {
             let learned = self.learns_by_feeling(x, y);
-            let see = if self.blind() { "feel" } else { "see" };
+            let see = if self.hero.blind() { "feel" } else { "see" };
             if self.is_drawbridge_wall(x, y) {
                 self.you(&format!("{see} no lock on the drawbridge."));
             } else {
@@ -738,7 +743,7 @@ impl Game {
                 b'q' => return Err(false),
                 _ => {
                     let sure = self.hero_has_magic_key();
-                    let confused = self.has_property(CONFUSION) || self.hallucination();
+                    let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
                     self.untrap_door(at, sure, confused);
                     return Err(true); // Even if no trap found.
                 }
@@ -958,7 +963,7 @@ impl Game {
     pub(super) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
         if let Some(monster) = self.monster_at_position(x, y)
             && self.is_posing_as_door(monster)
-            && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
+            && !self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
         {
             self.stumble_onto_mimic(monster);
             return true;
@@ -1013,7 +1018,7 @@ impl Game {
         let Coord { x, y } = spot;
         // Open at yourself/up/down: switch to loot unless there is a closed
         // door here (possible with Passes_walls) and direction isn't 'down'.
-        if self.hero_at(x, y) && (self.hero.dz > 0 || !self.closed_door(x, y)) {
+        if self.hero.hero_at(x, y) && (self.hero.dz > 0 || !self.closed_door(x, y)) {
             return self.loot_command();
         }
         // This used to be done prior to get_adjacent_loc() but doing so was
@@ -1027,7 +1032,7 @@ impl Game {
         }
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
-        if self.confusion() || self.stunned() {
+        if self.hero.confusion() || self.hero.stunned() {
             result = ECMD_TIME;
         }
         {
@@ -1052,10 +1057,10 @@ impl Game {
         }
         if door.terrain != Terrain::Door {
             if self.containers_at(x, y).is_empty() {
-                let see = if self.blind() { "feel" } else { "see" };
+                let see = if self.hero.blind() { "feel" } else { "see" };
                 self.you(&format!("{see} no door there."));
             } else {
-                let seems = if self.blind() { "Feels" } else { "Seems" };
+                let seems = if self.hero.blind() { "Feels" } else { "Seems" };
                 self.print_message(&format!("{seems} like something lootable over there."));
             }
             return result;
@@ -1186,11 +1191,11 @@ impl Game {
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if self.hero_at(x, y) && !self.has_property(PASSES_WALLS) {
+        if self.hero.hero_at(x, y) && !self.hero.has_property(PASSES_WALLS) {
             self.you("are in the way!");
             return ECMD_TIME;
         }
-        let see = if self.blind() { "feel" } else { "see" };
+        let see = if self.hero.blind() { "feel" } else { "see" };
         if !crate::dungeon::level::is_on_map(x, y) {
             self.you(&format!("{see} no door there."));
             return result;
@@ -1200,10 +1205,10 @@ impl Game {
         }
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
-        if self.confusion() || self.stunned() {
+        if self.hero.confusion() || self.hero.stunned() {
             result = ECMD_TIME;
         }
-        if self.blind() && self.learns_by_feeling(x, y) {
+        if self.hero.blind() && self.learns_by_feeling(x, y) {
             result = ECMD_TIME; // Learned something.
         }
         let at = Coord { x, y };
@@ -1288,7 +1293,7 @@ impl Game {
             "bowl",
             "ampoule",
         ];
-        let names: &[&'static str] = if self.hallucination() {
+        let names: &[&'static str] = if self.hero.hallucination() {
             &HALLUCINATED
         } else {
             &BOTTLES
@@ -1302,7 +1307,7 @@ impl Game {
         let o = self.objects.get(object);
         if o.class == POTION_CLASS {
             let bottle = an(self.bottle_name());
-            let how = if self.blind() { "hear" } else { "see" };
+            let how = if self.hero.blind() { "hear" } else { "see" };
             self.you(&format!("{how} {bottle} shatter!"));
             let t = self.creature_type(crate::monster::traits::Creature::Hero);
             if !t.breathless() || t.has_eyes() {
@@ -1416,7 +1421,7 @@ impl Game {
                 let original = self.rng.dice(4, 4);
                 let mut damage = original;
                 self.you("are jolted by a surge of electricity!");
-                if self.has_property(SHOCK_RES) {
+                if self.hero.has_property(SHOCK_RES) {
                     let hero = self.hero.position;
                     self.shield_effect(hero.x, hero.y);
                     self.you("don't seem to be affected.");
@@ -1431,7 +1436,7 @@ impl Game {
                 }
             }
             3..=5 => {
-                if self.has_property(FREE_ACTION) {
+                if self.hero.has_property(FREE_ACTION) {
                     self.you("momentarily stiffen.");
                 } else {
                     self.print_message("Suddenly you are frozen in place!");
@@ -1456,7 +1461,7 @@ impl Game {
         const SMELLS: [&str; 6] = [
             "humid", "odorless", "pungent", "chilling", "acrid", "biting",
         ];
-        let kind = if self.blind() {
+        let kind = if self.hero.blind() {
             SMELLS[self.rng.below(6) as usize]
         } else {
             self.random_color()
@@ -1464,16 +1469,16 @@ impl Game {
         let name = self.object_name(container);
         let the = self.the(&name);
         self.print_message(&format!("A cloud of {kind} gas billows from {the}."));
-        if !self.stunned() {
-            if self.hallucination() {
+        if !self.hero.stunned() {
+            if self.hero.hallucination() {
                 self.print_message("What a groovy feeling!");
             } else {
                 let stagger = self
                     .creature_type(crate::monster::traits::Creature::Hero)
                     .stagger("stagger");
-                let end = if self.has_property(HALLUC_RES) {
+                let end = if self.hero.has_property(HALLUC_RES) {
                     ""
-                } else if self.blind() {
+                } else if self.hero.blind() {
                     " and get dizzy"
                 } else {
                     " and your vision blurs"
@@ -1481,9 +1486,9 @@ impl Game {
                 self.you(&format!("{stagger}{end}..."));
             }
         }
-        let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(7, 16));
+        let turns = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(7, 16));
         self.make_stunned(turns, false);
-        let turns = self.intrinsic_timeout_of(HALLUC) + i64::from(self.rng.range(5, 16));
+        let turns = self.hero.intrinsic_timeout_of(HALLUC) + i64::from(self.rng.range(5, 16));
         self.make_hallucinated(turns, false, WornSlots::empty());
     }
 

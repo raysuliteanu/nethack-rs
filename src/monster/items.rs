@@ -22,7 +22,7 @@ use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
@@ -244,7 +244,7 @@ impl Game {
                 let (name, what) = self.in_call_order(
                     |g| g.monster_name(monster),
                     |g| {
-                        if g.hallucination() {
+                        if g.hero.hallucination() {
                             g.random_monster_name()
                         } else {
                             "ghost".to_owned()
@@ -345,7 +345,7 @@ impl Game {
             AUGMENT_IT, Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
         };
         let seen = self.can_see_monster(monster);
-        if !seen && self.deaf() {
+        if !seen && self.hero.deaf() {
             return; // No feedback.
         }
         self.observe_object(scroll); // Seeing or hearing it read reveals its label.
@@ -369,7 +369,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             let unique = t.generation_flags.intersects(G_UNIQ) || m.is_shopkeeper;
-            let recognize = !self.hallucination() && (m.ever_seen || (similar && !unique));
+            let recognize = !self.hero.hallucination() && (m.ever_seen || (similar && !unique));
             let confused = m.confused;
             let flags = SUPPRESS_INVISIBLE
                 | SUPPRESS_SADDLE
@@ -417,7 +417,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             let what = self.singular(potion, Game::full_object_name);
             self.print_monster_message(Some(monster), &format!("{name} drinks {what}!"));
-        } else if !self.deaf() {
+        } else if !self.hero.deaf() {
             self.you_hear("a chugging sound.");
         }
     }
@@ -791,7 +791,7 @@ impl Game {
         for (xx, yy) in spots {
             // Skip if it's hero's location or a diagonal spot and monster
             // can't move diagonally or some other monster is there.
-            if self.hero_at(xx, yy)
+            if self.hero.hero_at(xx, yy)
                 || (xx != x && yy != y && !diagonals)
                 || ((xx, yy) != (x, y) && self.monster_at_position(xx, yy).is_some())
             {
@@ -903,7 +903,7 @@ impl Game {
                     let name = self.monster_name_upper(monster);
                     let what = self.full_object_name(bugle);
                     self.print_monster_message(Some(monster), &format!("{name} plays {what}!"));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     self.you_hear("a bugle playing reveille!");
                 }
                 self.awaken_soldiers(Creature::Monster(monster));
@@ -951,7 +951,7 @@ impl Game {
                 let hole = matches!(defense, Defense::Trapdoor(_));
                 self.monster_enters_trap(monster, spot, seen_place, hole);
                 if hole {
-                    let below = self.level_below();
+                    let below = self.hero.level_below();
                     self.migrate_to_level(monster, below, MIGR_RANDOM);
                 } else {
                     self.monster_teleports(monster, seen, false, None);
@@ -994,14 +994,6 @@ impl Game {
             PM_GIANT_EEL
         } else {
             PM_CROCODILE
-        }
-    }
-
-    /// The level below the hero's.
-    pub(crate) fn level_below(&self) -> crate::dungeon::LevelAddress {
-        crate::dungeon::LevelAddress {
-            dungeon: self.hero.level.dungeon,
-            level: self.hero.level.level + 1,
         }
     }
 
@@ -1321,12 +1313,12 @@ impl Game {
                 "falls"
             };
             self.print_monster_message(Some(monster), &format!("{name} {how} through..."));
-        } else if !self.deaf() {
+        } else if !self.hero.deaf() {
             self.you_hear(&format!("something crash through the {floor}."));
         }
         // We made sure that there is a level for mtmp to go to.
         self.fill_pit(x, y);
-        let below = self.level_below();
+        let below = self.hero.level_below();
         self.migrate_to_level(monster, below, MIGR_RANDOM);
     }
 
@@ -1565,7 +1557,7 @@ impl Game {
                 Offense::TeleportWand,
                 charged
                     // Don't give controlled hero a free ride.
-                    && !self.has_property(TELEPORT_CONTROL)
+                    && !self.hero.has_property(TELEPORT_CONTROL)
                     // Do try to move hero to a more vulnerable spot.
                     && (!self.no_teleport_level(monster) || !m.monster_knows_traps(TELEP_TRAP))
                     && (self.is_scary_square(hero.x, hero.y, monster)
@@ -1602,7 +1594,7 @@ impl Game {
             consider!(
                 EXPENSIVE_CAMERA,
                 Offense::Camera,
-                ((!self.blind() && !self.resists_blinding(Creature::Hero))
+                ((!self.hero.blind() && !self.resists_blinding(Creature::Hero))
                     || self.creature_type(Creature::Hero).hates_light())
                     && adjacent
                     && charged
@@ -1674,7 +1666,7 @@ impl Game {
     /// C: mthrowu.c:m_lined_up()
     pub(crate) fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
         // Hero concealment usually trumps monst awareness of being lined up.
-        if self.hero_polymorphed()
+        if self.hero.hero_polymorphed()
             && self.rng.below(25) != 0
             && (self.hero.undetected
                 || !matches!(
@@ -1788,7 +1780,7 @@ impl Game {
         }
         let may_hide = !m.invisible
             && !m.invisibility_blocked
-            && (!m.peaceful || self.has_property(SEE_INVIS))
+            && (!m.peaceful || self.hero.has_property(SEE_INVIS))
             && (!t.has_attack_type(AT_GAZE) || m.cancelled);
         let may_hurry = m.speed != MFAST && !m.is_guard;
         let mut found: Option<(MiscUse, ObjectId)> = None;
@@ -1820,7 +1812,7 @@ impl Game {
                 && self.rng.below(5) == 0
                 && m.weapon == Some(id)
                 // Hero's location must be known and adjacent.
-                && self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+                && self.hero.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
                 && self.monster_next_to_hero(monster)
                 // Don't bother if it can't work (this doesn't prevent cursed
                 // weapons from being targeted).
@@ -1889,7 +1881,7 @@ impl Game {
             for yy in y - 1..=y + 1 {
                 let spot = Coord { x: xx, y: yy };
                 if is_on_map(xx, yy)
-                    && !self.hero_at(xx, yy)
+                    && !self.hero.hero_at(xx, yy)
                     && (diagonals || xx == x || yy == y)
                     && ((xx, yy) == (x, y) || self.monster_at_position(xx, yy).is_none())
                     && let Some(trap) = self.trap_at(spot)
@@ -2130,7 +2122,7 @@ impl Game {
                 if self.can_see_monster(id) {
                     let name = self.monster_name_upper(id);
                     self.print_message(&format!("{name} is now ready for battle!"));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     self.message_no_repeat("You hear the rattle of battle gear being readied.");
                 }
                 continue;
@@ -2254,7 +2246,7 @@ impl Game {
                 let whose = crate::object::names::grammar::capitalized(
                     crate::object::names::grammar::possessive(&name),
                 );
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "normal"
                 } else {
                     "strange"
@@ -2652,7 +2644,7 @@ impl Game {
             let what = self.distant_name(object, Game::full_object_name);
             self.print_monster_message(Some(monster), &format!("{name} {verb} {what}."));
             self.objects.get_mut(object).quantity = quantity;
-        } else if !self.deaf() {
+        } else if !self.hero.deaf() {
             self.you_hear(if class == POTION_CLASS {
                 "drinking."
             } else {
@@ -2688,7 +2680,7 @@ impl Game {
             }
         }
         if stoning && seen {
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 let name = self.monster_name(monster);
                 self.print_message(&format!(
                     "What a pity - {name} just ruined a future piece of art!"
@@ -2744,7 +2736,7 @@ impl Game {
         // Don't want hidden light source inside the monster.
         let snuffs =
             self.objects.get(object).lit && self.monster_type_of(monster).has_attack_type(AT_ENGL);
-        if snuffs && self.is_engulfing_hero(monster) && !self.blind() {
+        if snuffs && self.hero.is_engulfing_hero(monster) && !self.hero.blind() {
             let name = self.the_object_with_verb(object, Some("go"));
             self.print_message(&format!("{name} out."));
         }
@@ -2866,7 +2858,7 @@ impl Game {
         if self.rng.below(40) == 0 && !monster_type.nonliving() && !vampshifter {
             return AMULET_OF_LIFE_SAVING;
         }
-        let see_invisible = self.has_property(SEE_INVIS);
+        let see_invisible = self.hero.has_property(SEE_INVIS);
         match self.rng.below(3) {
             0 => {
                 if is_guard {
@@ -2967,6 +2959,16 @@ impl Game {
 /// C macro: hack.h:NODIAG()
 fn cannot_go_diagonally(species: Species) -> bool {
     species == PM_GRID_BUG
+}
+
+impl Hero {
+    /// The level below the hero's.
+    pub(crate) fn level_below(&self) -> crate::dungeon::LevelAddress {
+        crate::dungeon::LevelAddress {
+            dungeon: self.level.dungeon,
+            level: self.level.level + 1,
+        }
+    }
 }
 
 #[cfg(test)]

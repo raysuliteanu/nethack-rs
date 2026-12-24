@@ -384,7 +384,7 @@ impl Player {
             2 => vec![b'`', self.pick(b"abcdefg")],
             3 => vec![b'm', b'`', self.pick(b"osca"), b'a'],
             4 => vec![b'C', b'd', self.pick(b"abcdef")],
-            5 if game.hero_polymorphed() => {
+            5 if game.hero.hero_polymorphed() => {
                 vec![meta(b'm'), self.pick_target(game)]
             }
             _ => {

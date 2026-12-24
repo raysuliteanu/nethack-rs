@@ -179,7 +179,7 @@ impl Game {
                 && self.catalog.object_types.types[object_type.index()].subtype == ARM_BOOTS;
             self.you(if !boots {
                 "move very quietly."
-            } else if self.levitation() || self.flying() {
+            } else if self.hero.levitation() || self.flying() {
                 "float imperceptibly."
             } else {
                 "walk very quietly."
@@ -220,8 +220,8 @@ impl Game {
         {
             return;
         }
-        let blind = self.blind();
-        let invisible = self.invisible() && !self.see_invisible();
+        let blind = self.hero.blind();
+        let invisible = self.hero.invisible() && !self.hero.see_invisible();
         let telepathy = self.hero.properties[TELEPAT];
         let detect = self.hero.properties[DETECT_MONSTERS];
         let sees_self = !blind && !self.hero.swallowed && !invisible;
@@ -292,9 +292,9 @@ impl Game {
             CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(object), old_property, true),
             MUMMY_WRAPPING => {
                 let p = self.hero.properties[INVIS];
-                if (p.intrinsic != 0 || !p.extrinsic.is_empty()) && !self.blind() {
+                if (p.intrinsic != 0 || !p.extrinsic.is_empty()) && !self.hero.blind() {
                     self.update_location(self.hero.position.x, self.hero.position.y);
-                    self.you(if self.see_invisible() {
+                    self.you(if self.hero.see_invisible() {
                         "can no longer see through yourself!"
                     } else {
                         "can see yourself!"
@@ -304,11 +304,11 @@ impl Game {
             CLOAK_OF_INVISIBILITY => {
                 if old_property.is_empty()
                     && self.hero.properties[INVIS].intrinsic == 0
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
                     self.make_known(object_type);
                     self.update_location(self.hero.position.x, self.hero.position.y);
-                    let how = if self.see_invisible() {
+                    let how = if self.hero.see_invisible() {
                         " see through"
                     } else {
                         "not see"
@@ -344,7 +344,8 @@ impl Game {
                     && self.hero.properties[FUMBLING].intrinsic & !TIMEOUT == 0
                 {
                     let n = self.rng.roll(20);
-                    self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
+                    self.hero
+                        .increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
             }
             LEVITATION_BOOTS => {
@@ -357,7 +358,7 @@ impl Game {
                     self.display.state.update_status = true;
                     self.make_known(object_type);
                     self.float_up();
-                    if self.levitation() {
+                    if self.hero.levitation() {
                         self.spot_effects(false);
                     }
                 } else {
@@ -373,7 +374,7 @@ impl Game {
             }
             FEDORA => {
                 if self.hero_extras.role.species == PM_ARCHEOLOGIST {
-                    self.change_luck(1);
+                    self.hero.change_luck(1);
                 }
             }
             HELM_OF_CAUTION => self.see_monsters(),
@@ -415,7 +416,7 @@ impl Game {
             self.hero_change_alignment(new, true);
         }
         if !self.objects.get(object).cursed {
-            if self.blind() {
+            if self.hero.blind() {
                 let name = self.the_object_with_verb(object, Some("vibrate"));
                 self.print_message(&format!("{name} for a moment."));
             } else {
@@ -424,7 +425,7 @@ impl Game {
                 self.print_message(&format!("{name} {black} for a moment."));
             }
             self.curse(object);
-            if self.blind() {
+            if self.hero.blind() {
                 self.set_buc_known(object, false);
             } else if self.hero_extras.role.species == PM_CLERIC {
                 self.set_buc_known(object, true);
@@ -433,7 +434,7 @@ impl Game {
             }
         }
         self.display.state.update_status = true;
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.print_message("My brain hurts!");
         } else if object_type == DUNCE_CAP {
             let h = &self.hero;
@@ -473,7 +474,7 @@ impl Game {
                 match object_type {
                     FEDORA => {
                         if self.hero_extras.role.species == PM_ARCHEOLOGIST {
-                            self.change_luck(-1);
+                            self.hero.change_luck(-1);
                         }
                     }
                     DUNCE_CAP => self.display.state.update_status = true,
@@ -526,7 +527,7 @@ impl Game {
                 match object_type {
                     SPEED_BOOTS if !self.very_fast() && !cancelled => {
                         self.make_known(object_type);
-                        let bit = if self.fast() { " a bit" } else { "" };
+                        let bit = if self.hero.fast() { " a bit" } else { "" };
                         self.you_feel(&format!("yourself slow down{bit}."));
                     }
                     WATER_WALKING_BOOTS => {
@@ -538,7 +539,7 @@ impl Game {
                             .is_clinger()
                             && self.topology.has_ceiling(self.hero.level);
                         if (self.is_pool(x, y) || self.is_lava(x, y))
-                            && !self.levitation()
+                            && !self.hero.levitation()
                             && !self.flying()
                             && !clings
                             && !cancelled
@@ -577,9 +578,9 @@ impl Game {
                         self.toggle_displacement(Some(object), old_property, false)
                     }
                     MUMMY_WRAPPING => {
-                        if self.invisible() && !self.blind() {
+                        if self.hero.invisible() && !self.hero.blind() {
                             self.update_location(x, y);
-                            self.you(if self.see_invisible() {
+                            self.you(if self.hero.see_invisible() {
                                 "can see through yourself."
                             } else {
                                 "can no longer see yourself."
@@ -589,11 +590,11 @@ impl Game {
                     CLOAK_OF_INVISIBILITY => {
                         if old_property.is_empty()
                             && self.hero.properties[INVIS].intrinsic == 0
-                            && !self.blind()
+                            && !self.hero.blind()
                         {
                             self.make_known(object_type);
                             self.update_location(x, y);
-                            let what = if self.see_invisible() {
+                            let what = if self.hero.see_invisible() {
                                 "no longer see through yourself"
                             } else {
                                 "see yourself"
@@ -646,7 +647,7 @@ impl Game {
         };
         if putting_on {
             if prop == FAST && !self.very_fast() {
-                let more = if self.fast() { " a bit more" } else { "" };
+                let more = if self.hero.fast() { " a bit more" } else { "" };
                 self.you(&format!("speed up{more}."));
             }
             self.hero.properties[prop].extrinsic |= W_ARM;
@@ -692,7 +693,7 @@ impl Game {
             }
             AMULET_OF_CHANGE => {
                 let sex = self.hero_form_gender();
-                if !self.has_property(UNCHANGING) {
+                if !self.hero.has_property(UNCHANGING) {
                     self.change_sex();
                 }
                 let changed = self.hero_form_gender() != sex;
@@ -937,10 +938,10 @@ impl Game {
             RIN_SEE_INVISIBLE => {
                 self.set_mimic_blocking();
                 self.see_monsters();
-                if self.invisible()
+                if self.hero.invisible()
                     && old_property.is_empty()
                     && self.hero.properties[SEE_INVIS].intrinsic == 0
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
                     self.update_location(x, y);
                     self.print_message("Suddenly you are transparent, but there!");
@@ -952,7 +953,7 @@ impl Game {
                 if old_property.is_empty()
                     && i.intrinsic == 0
                     && i.blocked.is_empty()
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
                     self.learn_ring(object, true);
                     self.update_location(x, y);
@@ -967,7 +968,7 @@ impl Game {
                 {
                     self.float_up();
                     self.learn_ring(object, true);
-                    if self.levitation() {
+                    if self.hero.levitation() {
                         self.spot_effects(false);
                     }
                 } else {
@@ -1003,7 +1004,7 @@ impl Game {
                         .is_none_or(|w| !(g.welded(w) && welded_hand) || !g.bimanual(w))
             })
         };
-        let righty = self.hero_right_handed();
+        let righty = self.hero.hero_right_handed();
         let left = slips(self, self.hero_extras.worn.left_ring, !righty);
         let right = slips(self, self.hero_extras.worn.right_ring, righty);
         let mut also = "";
@@ -1027,12 +1028,12 @@ impl Game {
             }
         }
         let hand = self.body_part(HAND);
-        let off_hand = if self.hero_right_handed() {
+        let off_hand = if self.hero.hero_right_handed() {
             "left "
         } else {
             "right "
         };
-        let main_hand = if self.hero_right_handed() {
+        let main_hand = if self.hero.hero_right_handed() {
             "right "
         } else {
             "left "
@@ -1132,23 +1133,23 @@ impl Game {
             }
             RIN_WARNING => self.see_monsters(),
             RIN_SEE_INVISIBLE => {
-                if !self.see_invisible() {
+                if !self.hero.see_invisible() {
                     self.set_mimic_blocking();
                     self.see_monsters();
                 }
-                if self.invisible() && !self.see_invisible() && !self.blind() {
+                if self.hero.invisible() && !self.hero.see_invisible() && !self.hero.blind() {
                     self.update_location(x, y);
                     self.print_message("Suddenly you cannot see yourself.");
                     self.learn_ring(object, true);
                 }
             }
             RIN_INVISIBILITY => {
-                if !self.invisible()
+                if !self.hero.invisible()
                     && self.hero.properties[INVIS].blocked.is_empty()
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
                     self.update_location(x, y);
-                    let how = if self.see_invisible() {
+                    let how = if self.hero.see_invisible() {
                         " completely"
                     } else {
                         ".."
@@ -1163,7 +1164,7 @@ impl Game {
                     .contains(WornSlots::FROM_OUTSIDE)
                 {
                     self.float_down(0, WornSlots::empty());
-                    if !self.levitation() {
+                    if !self.hero.levitation() {
                         self.learn_ring(object, true);
                     }
                 } else {
@@ -1192,11 +1193,11 @@ impl Game {
     /// Puts on eyewear `object`.
     /// C: do_wear.c:Blindf_on()
     pub(super) fn blindfold_on(&mut self, object: ObjectId) {
-        let already_blind = self.blind();
+        let already_blind = self.hero.blind();
         self.remove_worn_item(object);
         self.set_worn(Some(object), W_TOOL);
         self.on_message(object);
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if blind && !already_blind {
             if self.flags.verbose {
                 self.you_cant("see any more.");
@@ -1221,7 +1222,7 @@ impl Game {
     /// Takes off eyewear `object`.
     /// C: do_wear.c:Blindf_off()
     pub(super) fn blindfold_off(&mut self, object: ObjectId) {
-        let was_blind = self.blind();
+        let was_blind = self.hero.blind();
         self.context.action.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
         self.off_message(object);
@@ -1231,7 +1232,7 @@ impl Game {
 
     /// C: do_wear.c:Blindf_off()
     fn report_sight_after_blindfold(&mut self, was_blind: bool, lenses: bool) {
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if blind && was_blind {
             if !lenses {
                 self.you("still cannot see.");
@@ -1256,7 +1257,7 @@ impl Game {
     /// what that does to their sight.
     /// C: do_wear.c:Blindf_off()
     pub(crate) fn blindfold_off_quietly(&mut self) {
-        let was_blind = self.blind();
+        let was_blind = self.hero.blind();
         let lenses = self
             .hero_extras
             .worn
@@ -1640,7 +1641,7 @@ impl Game {
 
     /// [`Game::can_wear_object_noisy`] without the messages.
     fn can_wear_object(&self, object: ObjectId) -> Result<WornSlots, WearProblem> {
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         let o = self.objects.get(object);
         let object_class = &self.catalog.object_types.types[o.kind.index()];
@@ -1931,7 +1932,7 @@ impl Game {
         }
         if let Some(weapon) = w.weapon {
             let learned = !self.objects.get(weapon).buc_known;
-            let main = if self.hero_right_handed() {
+            let main = if self.hero.hero_right_handed() {
                 W_RINGR
             } else {
                 W_RINGL
@@ -2022,7 +2023,7 @@ impl Game {
                 self.print_message_the("ring is stuck.");
                 return;
             }
-            let main = if self.hero_right_handed() {
+            let main = if self.hero.hero_right_handed() {
                 w.right_ring
             } else {
                 w.left_ring

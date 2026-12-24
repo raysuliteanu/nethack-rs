@@ -127,7 +127,7 @@ impl Game {
         let mut glyph = self.object_to_glyph(object);
         if glyph_is_generic_object(glyph)
             && self.display.vision.can_see_location(x, y)
-            && !self.hallucination()
+            && !self.hero.hallucination()
         {
             let r = if self.hero.xray_range > 2 {
                 self.hero.xray_range
@@ -135,13 +135,13 @@ impl Game {
                 2
             };
             let near_distance = (r * r) * 2 - r;
-            if self.distance_to_hero(x, y) <= near_distance {
+            if self.hero.distance_to_hero(x, y) <= near_distance {
                 self.observe_object(object);
                 glyph = self.object_to_glyph(object);
             }
         }
         if self.level.hero_memory {
-            let remembered = if self.hallucination() && object_type == STATUE {
+            let remembered = if self.hero.hallucination() && object_type == STATUE {
                 self.random_object_glyph()
             } else {
                 glyph
@@ -156,7 +156,7 @@ impl Game {
     /// Remembers an unseen monster at (`x`, `y`) (not the hero's spot).
     /// C: display.c:map_invisible()
     pub(crate) fn map_invisible(&mut self, x: i16, y: i16) {
-        if !self.hero_at(x, y) {
+        if !self.hero.hero_at(x, y) {
             self.remember_glyph(x, y, GLYPH_INVISIBLE);
             self.show_glyph(x, y, GLYPH_INVISIBLE);
         }
@@ -239,7 +239,7 @@ impl Game {
         }
         self.update_last_seen_terrain(Coord { x, y });
         if show
-            && !self.blind()
+            && !self.hero.blind()
             && let Some(r) = self.visible_region_at(x, y)
         {
             let glyph = self.level.regions[r].glyph;
@@ -339,7 +339,7 @@ impl Game {
             }
         }
         if !is_mimicking || sensed {
-            let count = if m.tameness != 0 && !self.hallucination() {
+            let count = if m.tameness != 0 && !self.hero.hallucination() {
                 if worm_tail {
                     pet_glyph(PM_LONG_WORM_TAIL, m.female)
                 } else {
@@ -371,7 +371,7 @@ impl Game {
             (m.position.x, m.position.y)
         };
         let glyph = if self.monster_warning(monster) {
-            let warning_level = if self.hallucination() {
+            let warning_level = if self.hero.hallucination() {
                 self.rng
                     .below_on_display_rng(crate::display::symbols::WARNCOUNT as i32 - 1)
                     + 1
@@ -419,11 +419,11 @@ impl Game {
                 return true;
             }
             let r = self.hero.xray_range.max(1);
-            if !self.blind()
+            if !self.hero.blind()
                 && self.monster_visible(m)
                 && monster_info.appearance_kind() != APPEARANCE_FURNITURE
                 && monster_info.appearance_kind() != APPEARANCE_OBJECT
-                && self.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
+                && self.hero.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
             {
                 return true;
             }
@@ -436,7 +436,7 @@ impl Game {
     /// Redraws (`x`, `y`) by touch if the hero is blind, else by sight.
     /// C: display.c:feel_newsym()
     pub(crate) fn feel_or_update_location(&mut self, x: i16, y: i16) {
-        if self.blind() {
+        if self.hero.blind() {
             self.feel_location(x, y);
         } else {
             self.update_location(x, y);
@@ -585,7 +585,7 @@ impl Game {
                 self.show_glyph(x, y, g);
             }
         }
-        if !self.hero_at(x, y)
+        if !self.hero.hero_at(x, y)
             && let Some(m) = self.monster_at_position(x, y)
             && self.senses_monster(m)
         {
@@ -641,7 +641,7 @@ impl Game {
             return;
         }
         if self.hero.swallowed {
-            if self.hero_at(x, y) {
+            if self.hero.hero_at(x, y) {
                 self.display_self();
             }
             return;
@@ -649,7 +649,7 @@ impl Game {
         if self.underwater()
             && !self.topology.is_named(self.hero.level, "water")
             && (!(self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
-                || self.distance_to_hero(x, y) > 2)
+                || self.hero.distance_to_hero(x, y) > 2)
         {
             return;
         }
@@ -676,8 +676,8 @@ impl Game {
                     return;
                 }
             }
-            if self.hero_at(x, y) {
-                let see_self = self.can_spot_self();
+            if self.hero.hero_at(x, y) {
+                let see_self = self.hero.can_spot_self();
                 self.map_location(x, y, !see_self);
                 if see_self {
                     self.display_self();
@@ -689,7 +689,7 @@ impl Game {
                             && (self.telepathy_senses_monster(m) || self.match_warn_of_monster(m)))
                 });
                 if let Some(m) = monster
-                    && (see_it || (!worm_tail && self.detect_monsters()))
+                    && (see_it || (!worm_tail && self.hero.detect_monsters()))
                 {
                     if self.monsters.get(m).trapped
                         && let Some(t) = self.trap_at(position)
@@ -717,10 +717,10 @@ impl Game {
                     self.map_location(x, y, true);
                 }
             }
-        } else if self.hero_at(x, y) {
+        } else if self.hero.hero_at(x, y) {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.feel_location(hero_x, hero_y);
-            if self.can_spot_self() {
+            if self.hero.can_spot_self() {
                 self.display_self();
             }
         } else if let Some(m) = self.monster_at_position(x, y)
@@ -728,7 +728,7 @@ impl Game {
                 let see_it = self.telepathy_senses_monster(m)
                     || self.match_warn_of_monster(m)
                     || (self.see_with_infrared(m) && self.monster_visible(m));
-                see_it || (self.detect_monsters() && !self.is_worm_tail(m, x, y))
+                see_it || (self.hero.detect_monsters() && !self.is_worm_tail(m, x, y))
             }
         {
             let see_it = self.telepathy_senses_monster(m)

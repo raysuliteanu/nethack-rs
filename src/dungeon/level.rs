@@ -1837,7 +1837,7 @@ impl crate::game::Game {
         let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
             && self.hero.swallowed
-            && self.hero_at(x, y)
+            && self.hero.hero_at(x, y)
         {
             let t = self.monster_type_of(engulfer);
             if t.is_animal() {

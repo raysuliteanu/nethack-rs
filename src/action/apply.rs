@@ -132,7 +132,7 @@ fn display_positions(
     let at = game.hero.position;
     for x in at.x - reach..=at.x + reach {
         for y in at.y - reach..=at.y + reach {
-            if valid(game, x, y) && (own || !game.hero_at(x, y)) {
+            if valid(game, x, y) && (own || !game.hero.hero_at(x, y)) {
                 game.temporary_glyph_at(x, y);
             }
         }
@@ -175,7 +175,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
     match o.kind {
         CREAM_PIE | EUCALYPTUS_LEAF | LUMP_OF_ROYAL_JELLY => ObjectSuitability::Suggest,
-        BANANA if game.hallucination() => ObjectSuitability::Downplay,
+        BANANA if game.hero.hallucination() => ObjectSuitability::Downplay,
         // As C's `is_graystone()`; only one known not to be a touchstone is out.
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.description_known
@@ -290,7 +290,7 @@ impl Game {
                 if self.objects.get(object).blessed {
                     self.use_magic_whistle(object);
                     if self.rng.below(49) == 0 {
-                        if !self.blind() {
+                        if !self.hero.blind() {
                             let glows =
                                 self.your_object_with_verb_capitalized(object, Some("glow"));
                             let color = self.hallucination_color(Some("brown"));
@@ -352,7 +352,7 @@ impl Game {
                 ECMD_TIME
             }
             FLINT | LUCKSTONE | LOADSTONE | TOUCHSTONE => self.use_stone(object),
-            BANANA if self.hallucination() => {
+            BANANA if self.hero.hallucination() => {
                 self.print_message("It rings! ... But no-one answers.");
                 ECMD_TIME
             }
@@ -549,7 +549,7 @@ impl Game {
                 self.make_monster(None, hero, NO_MM_FLAGS);
                 continue;
             }
-            let at_hero = self.hero_at(x, y);
+            let at_hero = self.hero.hero_at(x, y);
             if !at_hero && let Some(monster) = self.monster_at_position(x, y) {
                 self.zap_hits_monster(monster, wand);
             }

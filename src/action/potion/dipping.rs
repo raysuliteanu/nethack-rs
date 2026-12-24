@@ -140,9 +140,9 @@ impl Game {
                 forgets_pickup(self);
                 self.dip_into_sink(dipped);
             }
-            _ if self.levitation() => self.report_floating_above(into),
+            _ if self.hero.levitation() => self.report_floating_above(into),
             _ if self.hero.steed.is_some_and(|steed| {
-                !self.monster_type_of(steed).is_swimmer() && self.rides_unskilled()
+                !self.monster_type_of(steed).is_swimmer() && self.hero.rides_unskilled()
             }) =>
             {
                 self.rider_cant_reach(); // Not skilled enough to reach.
@@ -270,7 +270,7 @@ impl Game {
             let name = self.object_name_with_corpse(object);
             let name = self.the_upper(&name);
             let turn = self.object_tense(object, "turn");
-            let color = if self.blind() {
+            let color = if self.hero.blind() {
                 "wrinkled"
             } else {
                 self.hallucination_color(Some(if potion_diluted { "orange" } else { "red" }))
@@ -344,14 +344,14 @@ impl Game {
             if potion_cursed {
                 let what = self.fingers_or_gloves(true);
                 self.print_message_the(&format!("potion spills and covers your {what} with oil."));
-                let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
+                let n = self.hero.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
                 self.make_glib(n);
             } else if (!self.is_rust_prone(object) && !self.is_corrodeable(object))
                 || self.is_ammo(object)
                 || (rust == 0 && corrosion == 0)
             {
                 let name = self.your_object_name_capitalized(object);
-                self.print_message(&if self.blind() {
+                self.print_message(&if self.hero.blind() {
                     format!("{name} {} oily.", self.object_tense(object, "feel"))
                 } else {
                     format!(
@@ -361,7 +361,7 @@ impl Game {
                 });
             } else {
                 let name = self.your_object_name_capitalized(object);
-                let are = self.object_tense(object, if self.blind() { "feel" } else { "are" });
+                let are = self.object_tense(object, if self.hero.blind() { "feel" } else { "are" });
                 let what = match (rust, corrosion) {
                     (1.., 1..) => "corroded and rusty",
                     (1.., _) => "rusty",
@@ -409,7 +409,7 @@ impl Game {
             self.objects.get_mut(potion).in_use = false;
             return ECMD_TIME;
         }
-        if self.first_breach(|c| &mut c.polymorphed_objects) {
+        if self.hero.first_breach(|c| &mut c.polymorphed_objects) {
             let text = format!("polymorphed {} first item", self.flags.hero_his());
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
@@ -436,11 +436,11 @@ impl Game {
             self.print_message("This bottle turns out to be empty.");
             return;
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.print_message("As you open the bottle, something emerges.");
             return;
         }
-        let what = if self.hallucination() {
+        let what = if self.hero.hallucination() {
             self.random_monster_name()
         } else {
             "ghost".to_owned()
@@ -464,7 +464,7 @@ impl Game {
             self.print_message("It turns out to be empty.");
             return;
         };
-        if self.blind() {
+        if self.hero.blind() {
             self.you("smell acrid fumes.");
             self.print_message("Something speaks.");
         } else {
@@ -604,8 +604,8 @@ impl Game {
         }
         s.buc_known = false;
         s.description_known = false;
-        if !self.blind() {
-            if !self.hallucination() {
+        if !self.hero.blind() {
+            if !self.hero.hallucination() {
                 self.observe_object(single);
             }
             let how = if mixture == POT_WATER && self.objects.get(single).description_known {
@@ -678,7 +678,7 @@ impl Game {
         if self.dip_potion_explosion(object, damage) {
             return;
         }
-        let unseen = self.blind() || self.hallucination();
+        let unseen = self.hero.blind() || self.hero.hallucination();
         let o = self.objects.get_mut(object);
         o.blessed = false;
         o.cursed = false;
@@ -704,7 +704,7 @@ impl Game {
                 }
                 _ => {
                     self.use_up_all(object);
-                    let glows = if self.blind() {
+                    let glows = if self.hero.blind() {
                         ""
                     } else {
                         "glows brightly and "
@@ -716,10 +716,14 @@ impl Game {
         }
         let object_type = self.objects.get(object).kind;
         self.objects.get_mut(object).erosion = u8::from(object_type != POT_WATER);
-        if object_type == POT_WATER && !self.hallucination() {
-            let clears = if self.blind() { "" } else { ", then clears" };
+        if object_type == POT_WATER && !self.hero.hallucination() {
+            let clears = if self.hero.blind() {
+                ""
+            } else {
+                ", then clears"
+            };
             self.print_message_the(&format!("mixture bubbles{clears}."));
-        } else if !self.blind() {
+        } else if !self.hero.blind() {
             let description = self.catalog.object_types.description(object_type.index());
             let color = self.hallucination_color(description);
             self.print_message_the(&format!("mixture looks {color}."));
@@ -746,7 +750,7 @@ impl Game {
             return false;
         }
         self.objects.get_mut(object).in_use = true;
-        let boom = if self.deaf() { "" } else { "BOOM!  " };
+        let boom = if self.hero.deaf() { "" } else { "BOOM!  " };
         self.print_message(&format!("{boom}They explode!"));
         let hero = self.hero.position;
         self.wake_monsters_near(hero.x, hero.y, (BOLT_LIM + 1) * (BOLT_LIM + 1));
@@ -778,10 +782,10 @@ impl Game {
     /// Whether the hero sees `object`, which they have, glow: also their own
     /// blindfold, which they see around.
     pub(crate) fn sees_own_object_glow(&self, object: ObjectId) -> bool {
-        !self.blind()
+        !self.hero.blind()
             || (self.hero_extras.worn.blindfold == Some(object)
                 && !self.hero.properties[BLINDED].extrinsic.is_empty()
-                && !self.eyes_blinded())
+                && !self.hero.eyes_blinded())
     }
 
     /// Dips `object` into potion of water `potion`, which glows if it is
@@ -828,7 +832,7 @@ impl Game {
             } else {
                 format!("{object_phrase} {color}.")
             });
-            self.objects.get_mut(object).buc_known = !self.hallucination();
+            self.objects.get_mut(object).buc_known = !self.hero.hallucination();
         } else if !known {
             self.objects.get_mut(object).buc_known = false;
         }

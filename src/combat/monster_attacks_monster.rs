@@ -151,7 +151,7 @@ impl Game {
     /// C: mhitm.c:noises()
     fn hear_fight(&mut self, aggressor: MonsterId, attack: &Attack) {
         let far = self.monster_distance_to_hero(aggressor) > 15;
-        if !self.deaf()
+        if !self.hero.deaf()
             && (far != self.context.fight_state.far_noise
                 || self.clock.moves - self.context.fight_state.noise_time > 10)
         {
@@ -241,7 +241,7 @@ impl Game {
         if self.hero.stuck_to == Some(monster) && self.is_stuck_to_hero(monster) {
             return false;
         }
-        let has_swallowed = self.is_engulfing_hero(monster);
+        let has_swallowed = self.hero.is_engulfing_hero(monster);
         let mut next = self.level.monsters;
         while let Some(other) = next {
             next = self.monsters.get(other).next;
@@ -885,7 +885,7 @@ impl Game {
                     return None;
                 }
                 // Engulfing attacks are directed at the hero if possible.
-                if self.is_engulfing_hero(aggressor) {
+                if self.hero.is_engulfing_hero(aggressor) {
                     return made(ATTACK_MISSED, false, true, None);
                 }
                 if *to_hit <= self.rng.roll(20 + index as i32) {
@@ -1243,7 +1243,7 @@ impl Game {
         }
         let blocked = |creature: Creature, other_whirly: bool| {
             let passes = match creature {
-                Creature::Hero => self.has_property(PASSES_WALLS),
+                Creature::Hero => self.hero.has_property(PASSES_WALLS),
                 Creature::Monster(_) => self.creature_type(creature).passes_walls(),
             };
             let (x, y) = self.creature_position(creature);
@@ -1669,7 +1669,7 @@ impl Game {
         defender: MonsterId,
         weapon: ObjectId,
     ) {
-        if !self.flags.verbose || self.blind() || !self.monster_visible(aggressor) {
+        if !self.flags.verbose || self.hero.blind() || !self.monster_visible(aggressor) {
             return;
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
@@ -1940,14 +1940,14 @@ impl Game {
             return 0;
         }
         let (gender, invisible) = match aggressor {
-            Creature::Hero => (self.hero_form_gender(), self.hero_invisible()),
+            Creature::Hero => (self.hero_form_gender(), self.hero.hero_invisible()),
             Creature::Monster(a) => {
                 let a = self.monsters.get(a);
                 (a.gender(&self.catalog.monster_types), a.invisible)
             }
         };
         let (perceives, other_gender) = match defender {
-            Creature::Hero => (self.has_property(SEE_INVIS), self.hero_form_gender()),
+            Creature::Hero => (self.hero.has_property(SEE_INVIS), self.hero_form_gender()),
             Creature::Monster(d) => (
                 self.monster_type_of(d).perceives(),
                 self.monsters.get(d).gender(&self.catalog.monster_types),

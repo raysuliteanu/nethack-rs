@@ -481,7 +481,7 @@ impl Game {
             }
             let monster = self.monster_at_position(at.x, at.y);
             let seen = monster.is_some_and(|m| self.can_spot_monster(m));
-            if seen || self.hero_at(at.x, at.y) {
+            if seen || self.hero.hero_at(at.x, at.y) {
                 if !self.get_direction(Some("which direction?")) {
                     return ECMD_CANCEL;
                 }
@@ -520,7 +520,7 @@ impl Game {
             if self.get_position(&mut at, true, Some("a monster")) < 0 || at.x < 0 {
                 return ECMD_CANCEL;
             }
-            let here = self.hero_at(at.x, at.y);
+            let here = self.hero.hero_at(at.x, at.y);
             let monster = if here {
                 self.hero.steed
             } else {
@@ -576,7 +576,7 @@ impl Game {
             if answer < 0 || at.x < 1 {
                 break;
             }
-            let monster = if self.hero_at(at.x, at.y) {
+            let monster = if self.hero.hero_at(at.x, at.y) {
                 match self.pick_steed_or_suicide() {
                     Some(steed) => Some(steed),
                     None => break,
@@ -763,7 +763,7 @@ impl Game {
                 self.print_message(&text);
             }
             _ => {
-                if property == WARN_OF_MON && !self.has_property(WARN_OF_MON) {
+                if property == WARN_OF_MON && !self.hero.has_property(WARN_OF_MON) {
                     let warning = &mut self.context.action.warning_type;
                     warning.species_index = PM_GRID_BUG;
                     warning.species = Some(PM_GRID_BUG.index());
@@ -771,7 +771,7 @@ impl Game {
                 if property == GLIB {
                     self.make_glib(new);
                 } else {
-                    self.increment_intrinsic_timeout(property, turns);
+                    self.hero.increment_intrinsic_timeout(property, turns);
                 }
                 self.display.state.update_status = true; // With the message.
                 let how = if old != 0 { "increased by" } else { "set to" };
@@ -1190,12 +1190,12 @@ impl Game {
         let here = self.hero.level;
         self.dungeon_state.seen_levels.remove(&here);
         if self.topology.is_named(here, "minend") {
-            if self.remove_achievement(MINES_PRIZE) {
+            if self.hero.remove_achievement(MINES_PRIZE) {
                 self.print_message("Mine's-end achievement revoked.");
             }
             self.context.action.achievements.mines_prize_id = 0;
         } else if self.topology.is_named(here, "soko1") {
-            if self.remove_achievement(SOKOBAN_PRIZE) {
+            if self.hero.remove_achievement(SOKOBAN_PRIZE) {
                 self.print_message("Soko-prize achievement revoked.");
             }
             self.context.action.achievements.sokoban_prize_id = 0;

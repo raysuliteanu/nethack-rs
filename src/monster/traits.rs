@@ -19,7 +19,7 @@
 //! C: mondata.c
 //! C: mon.c
 
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
 use nethack_data::tables::ArtifactNumber;
@@ -99,7 +99,7 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(crate) fn monster_can_see_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.invisible() || self.monster_type_of(monster).perceives())
+        (!self.hero.invisible() || self.monster_type_of(monster).perceives())
             && !self.underwater()
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
@@ -158,12 +158,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero is inside monster `monster`.
-    /// C macro: monst.h:engulfing_u()
-    pub(crate) fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
-        self.hero.swallowed && self.hero.stuck_to == Some(monster)
-    }
-
     /// Whether monster `monster` is next to the hero.
     /// C macro: you.h:m_next2u()
     pub(crate) fn monster_next_to_hero(&self, monster: MonsterId) -> bool {
@@ -174,7 +168,7 @@ impl Game {
     /// C macro: hack.h:mdistu()
     pub(crate) fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
-        self.distance_to_hero(m.position.x, m.position.y)
+        self.hero.distance_to_hero(m.position.x, m.position.y)
     }
 
     /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
@@ -193,35 +187,29 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(super) fn monster_sees_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.hero_invisible() || self.catalog.monster_types[m.species.index()].perceives())
+        (!self.hero.hero_invisible() || self.catalog.monster_types[m.species.index()].perceives())
             && !self.underwater()
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
-    /// The hero is invisible.
-    /// C macro: youprop.h:Invis
-    pub(crate) fn hero_invisible(&self) -> bool {
-        self.has_property(INVIS) && self.hero.properties[INVIS].blocked.is_empty()
-    }
-
     /// C macro: youprop.h:Displaced
     pub(crate) fn hero_displaced(&self) -> bool {
-        self.has_property(DISPLACED)
+        self.hero.has_property(DISPLACED)
     }
 
     /// C macro: youprop.h:Conflict
     pub(crate) fn conflict(&self) -> bool {
-        self.has_property(CONFLICT)
+        self.hero.has_property(CONFLICT)
     }
 
     /// C macro: youprop.h:Aggravate_monster
     pub(super) fn aggravates_monsters(&self) -> bool {
-        self.has_property(AGGRAVATE_MONSTER)
+        self.hero.has_property(AGGRAVATE_MONSTER)
     }
 
     /// C macro: youprop.h:Protection_from_shape_changers
     pub(crate) fn protected_from_shape_changers(&self) -> bool {
-        self.has_property(PROT_FROM_SHAPE_CHANGERS)
+        self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
     }
 
     /// The level has Sokoban's rules.
@@ -272,7 +260,7 @@ impl Game {
     /// Whether disease does not harm the hero.
     /// C macro: youprop.h:Sick_resistance()
     pub(crate) fn resists_sickness(&self) -> bool {
-        self.has_property(SICK_RES) || self.is_defended(Creature::Hero, AD_DISE)
+        self.hero.has_property(SICK_RES) || self.is_defended(Creature::Hero, AD_DISE)
     }
 
     /// For the hero or a monster.
@@ -283,7 +271,7 @@ impl Game {
             Creature::Hero => {
                 // Artifacts and worn things set the hero's properties too.
                 let damage_type = DamageType(property + 1);
-                self.has_property(property)
+                self.hero.has_property(property)
                     || self.hero_extras.worn.weapon.is_some_and(|w| {
                         self.objects.get(w).artifact != 0 && self.defends(damage_type, w)
                     })
@@ -402,7 +390,7 @@ impl Game {
     pub(crate) fn resists_blinding(&mut self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         let blind_already = match creature {
-            Creature::Hero => self.blind() || self.unaware(),
+            Creature::Hero => self.hero.blind() || self.unaware(),
             Creature::Monster(id) => {
                 let m = self.monsters.get(id);
                 m.blinded_timeout != 0
@@ -422,7 +410,7 @@ impl Game {
                 .is_some()
             || self.resists_blinding_by_artifact(creature);
         // Only the player can give it to a hero without such a reason.
-        if !resists && creature.is_hero() && self.has_property(BLND_RES) {
+        if !resists && creature.is_hero() && self.hero.has_property(BLND_RES) {
             self.impossible("'Blnd_resist' but not resists_blnd()?");
             return true;
         }
@@ -564,14 +552,14 @@ impl Game {
         {
             return false;
         }
-        !(creature.is_hero() && self.has_property(STRANGLED))
+        !(creature.is_hero() && self.hero.has_property(STRANGLED))
     }
 
     /// Whether creature `creature` can recite spells and prayers.
     /// C: mondata.c:can_chant()
     pub(crate) fn can_chant(&self, creature: Creature) -> bool {
         let t = self.creature_type(creature);
-        !((creature.is_hero() && self.has_property(STRANGLED))
+        !((creature.is_hero() && self.hero.has_property(STRANGLED))
             || t.is_silent()
             || !t.has_head()
             || t.sound == MS_BUZZ
@@ -879,5 +867,19 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl Hero {
+    /// The hero is invisible.
+    /// C macro: youprop.h:Invis
+    pub(crate) fn hero_invisible(&self) -> bool {
+        self.has_property(INVIS) && self.properties[INVIS].blocked.is_empty()
+    }
+
+    /// Whether the hero is inside monster `monster`.
+    /// C macro: monst.h:engulfing_u()
+    pub(crate) fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
+        self.swallowed && self.stuck_to == Some(monster)
     }
 }

@@ -174,7 +174,7 @@ impl Game {
         let t = &self.level.traps[trap];
         is_pit(i32::from(t.kind))
             && t.seen
-            && self.hero_at(t.position.x, t.position.y)
+            && self.hero.hero_at(t.position.x, t.position.y)
             && !self.hero_is_in_pit()
     }
 
@@ -182,7 +182,7 @@ impl Game {
     /// C: trap.c:uescaped_shaft()
     pub(crate) fn hero_escaped_shaft(&self, trap: usize) -> bool {
         let t = &self.level.traps[trap];
-        is_hole(i32::from(t.kind)) && t.seen && self.hero_at(t.position.x, t.position.y)
+        is_hole(i32::from(t.kind)) && t.seen && self.hero.hero_at(t.position.x, t.position.y)
     }
 
     /// C: dig.c:pick_can_reach()
@@ -260,7 +260,7 @@ impl Game {
             if self.hero.swallowed {
                 // All directions are viable when swallowed.
             } else if self.movement_command(key, MV_WALK) {
-                if !self.direction_allows_move() {
+                if !self.hero.direction_allows_move() {
                     continue;
                 }
                 let x = self.hero.position.x + self.hero.dx as i16;
@@ -299,7 +299,7 @@ impl Game {
                 "Turbulence torpedoes your {digging_verb} attempts."
             ));
         } else if self.hero.dz < 0 {
-            if self.levitation() {
+            if self.hero.levitation() {
                 self.you("don't have enough leverage.");
             } else {
                 let ceiling = self.ceiling(hero);
@@ -1081,7 +1081,7 @@ impl Game {
         }
         if zap || self.context.action.digging.warned {
             self.verbalize("Halt, vandal!  You're under arrest!");
-            let deaf = self.deaf();
+            let deaf = self.hero.deaf();
             self.anger_guards(deaf);
         } else {
             let what = if terrain == Terrain::Door {
@@ -1188,7 +1188,7 @@ impl Game {
             return true;
         }
         // Okay, you've chewed through something.
-        if self.first_breach(|c| &mut c.food) {
+        if self.hero.first_breach(|c| &mut c.food) {
             let what = if boulder.is_some() {
                 "a boulder"
             } else if tree {
@@ -1247,7 +1247,7 @@ impl Game {
                 let nutrition = self.catalog.object_types.types[HEAVY_IRON_BALL.index()].weight;
                 self.more_hungry(-(nutrition as i32));
             }
-            text = if self.hero_at(x, y) {
+            text = if self.hero.hero_at(x, y) {
                 "devour the iron bars."
             } else {
                 "eat through the bars."
@@ -1363,7 +1363,11 @@ impl Game {
     }
 
     fn report_floor_too_hard(&mut self, at: Coord) {
-        let there = if self.hero_at(at.x, at.y) { "" } else { "t" };
+        let there = if self.hero.hero_at(at.x, at.y) {
+            ""
+        } else {
+            "t"
+        };
         let surface = self.surface(at.x, at.y);
         self.print_message_the(&format!("{surface} {there}here is too hard to dig in."));
     }
@@ -1433,7 +1437,11 @@ impl Game {
             if let Some(trap) = trap.filter(|_| kind.is_some_and(is_pit))
                 && self.rng.below(2) != 0
             {
-                let adjacent = if self.hero_at(x, y) { "" } else { "adjacent " };
+                let adjacent = if self.hero.hero_at(x, y) {
+                    ""
+                } else {
+                    "adjacent "
+                };
                 self.print_message_the(&format!("boulder settles into the {adjacent}pit."));
                 self.level.traps[trap].kind = PIT as u8; // Crush spikes.
             } else {
@@ -1543,8 +1551,8 @@ impl Game {
             }
             2 | 3 => {
                 let zombie = what == 2;
-                if !self.blind() {
-                    self.print_message(match (zombie, self.hallucination()) {
+                if !self.hero.blind() {
+                    self.print_message(match (zombie, self.hero.hallucination()) {
                         (true, true) => "Dude!  The living dead!",
                         (true, false) => "The grave's owner is very upset!",
                         (false, true) => "I want my mummy!",
@@ -1624,7 +1632,7 @@ impl Game {
             }
         }
         // Damage to the hero.
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             self.pool_effects(false);
         } else if let Some(monster) = self.monster_at_position(x, y) {
             self.monster_in_liquid(monster);
@@ -1647,7 +1655,7 @@ impl Game {
     fn make_dug_hole(&mut self, digger: Digger, at: Coord, kind: i32) {
         let Coord { x, y } = at;
         let by_hero = digger == Digger::Hero;
-        let at_hero = self.hero_at(x, y);
+        let at_hero = self.hero.hero_at(x, y);
         if at_hero && self.hero.trap_turns != 0 {
             if self.hero.trap_type == TT_BURIEDBALL {
                 self.buried_ball_to_punishment();
@@ -1733,7 +1741,7 @@ impl Game {
             }
             self.switch_terrain();
             if at_hero {
-                if self.levitation() || self.flying() {
+                if self.hero.levitation() || self.flying() {
                     self.free_hero_from_trap(true);
                 } else {
                     let turns = self.rng.range(4, 2) as u32;
@@ -1757,7 +1765,7 @@ impl Game {
             }
         } else if at_hero {
             self.switch_terrain();
-            let mut stays = self.levitation() || self.flying() || self.hero.stuck_to.is_some();
+            let mut stays = self.hero.levitation() || self.flying() || self.hero.stuck_to.is_some();
             // A leashed pet may not be able to fall right now.
             if !stays && self.leashed_pet_is_away() {
                 self.you("are jerked back by your pet!");
@@ -1941,6 +1949,7 @@ impl Game {
         cell.terrain = filling;
         cell.door_flags = 0;
         let message = self
+            .hero
             .hero_at(at.x, at.y)
             .then_some("Suddenly %s flows in from the adjacent pit!");
         self.liquid_flows(at, filling, Some(pit), message);
@@ -1986,7 +1995,7 @@ impl Game {
         let below = if self.topology.is_named(here, "castle") {
             self.topology.named_levels["valley"]
         } else {
-            self.level_below()
+            self.hero.level_below()
         };
         self.migrate_to_level(monster, below, MIGR_RANDOM);
     }
@@ -2014,7 +2023,7 @@ impl Game {
         ) {
             return false;
         }
-        if self.hero_at(at.x, at.y) {
+        if self.hero.hero_at(at.x, at.y) {
             if self.hero.trap_type != TT_BURIEDBALL {
                 self.free_hero_from_trap(true);
             }
@@ -2162,7 +2171,7 @@ impl Game {
     /// The hero feels air moving where something was opened.
     /// C: dig.c:draft_message()
     pub(super) fn feel_draft(&mut self, unexpected: bool) {
-        if !self.hallucination() {
+        if !self.hero.hallucination() {
             self.you_feel(if unexpected {
                 "an unexpected draft."
             } else {
@@ -2317,7 +2326,7 @@ impl Game {
                     }
                     dug(self, new);
                     self.display.unblock_point(x, y);
-                } else if !self.blind() {
+                } else if !self.hero.blind() {
                     self.print_message_the(safe);
                 }
                 break;

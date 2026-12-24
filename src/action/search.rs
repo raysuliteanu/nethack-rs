@@ -16,7 +16,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, Hero, MonsterId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -58,7 +58,7 @@ impl Game {
             .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES)
-            && !self.blind()
+            && !self.hero.blind()
         {
             // Lenses help searching.
             spot_found += 2;
@@ -66,10 +66,10 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..hero_x + 2 {
             for y in hero_y - 1..hero_y + 2 {
-                if !is_on_map(x, y) || self.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
-                if !automatic && (self.blind() || self.visible_region_at(x, y).is_some()) {
+                if !automatic && (self.hero.blind() || self.visible_region_at(x, y).is_some()) {
                     self.feel_location(x, y);
                 }
                 let at = Coord { x, y };
@@ -112,7 +112,7 @@ impl Game {
                     }
                     // Whether an invisible monster has moved; blind,
                     // feel_location() did it.
-                    if !automatic && monster.is_none() && !self.blind() {
+                    if !automatic && monster.is_none() && !self.hero.blind() {
                         self.unmap_invisible(x, y);
                     }
                     if let Some(trap) = self.trap_at(at)
@@ -156,7 +156,7 @@ impl Game {
             {
                 if via_warning && found {
                     self.interface.set_message_location(x, y);
-                    let how = if self.blind() {
+                    let how = if self.hero.blind() {
                         "to check nearby"
                     } else {
                         "look close by"
@@ -226,7 +226,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !is_on_map(x, y) || self.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
                     continue;
                 }
                 if let Some(monster) = self.monster_at_position(x, y)
@@ -248,7 +248,7 @@ impl Game {
         let trap_type = self.level.traps[trap].kind;
         let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(trap_type) - 1);
         let mut cleared = false;
-        if self.hallucination()
+        if self.hero.hallucination()
             || self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph != trap_glyph
         {
             // Too much clutter to see the find otherwise.
@@ -301,7 +301,7 @@ impl Game {
             if self.monster_nearby() {
                 self.message_no_repeat(&format!("{act}{buf}"));
                 return true;
-            } else if self.dangerous_properties() {
+            } else if self.hero.dangerous_properties() {
                 self.message_no_repeat(&format!(
                     "{capitalized_verb} doesn't feel like a good idea right now."
                 ));
@@ -310,15 +310,6 @@ impl Game {
         }
         *found_count = 0;
         false
-    }
-
-    /// C: do.c:danger_uprops()
-    fn dangerous_properties(&self) -> bool {
-        let p = &self.hero.properties;
-        p[STONED].intrinsic != 0
-            || p[SLIMED].intrinsic != 0
-            || p[STRANGLED].intrinsic != 0
-            || p[SICK].intrinsic != 0
     }
 
     /// The `.` command: rest a move.
@@ -336,5 +327,16 @@ impl Game {
             return ECMD_OK;
         }
         ECMD_TIME
+    }
+}
+
+impl Hero {
+    /// C: do.c:danger_uprops()
+    fn dangerous_properties(&self) -> bool {
+        let p = &self.properties;
+        p[STONED].intrinsic != 0
+            || p[SLIMED].intrinsic != 0
+            || p[STRANGLED].intrinsic != 0
+            || p[SICK].intrinsic != 0
     }
 }

@@ -256,7 +256,7 @@ impl Game {
         {
             return false;
         }
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if message && !self.monsters.get(monster).peaceful && self.can_spot_monster(monster) {
             let name = self.monster_name_upper(monster);
             let how = if hallucinating {
@@ -286,7 +286,8 @@ impl Game {
         if self.hero.stuck_to == Some(monster) {
             if self.hero.swallowed {
                 self.expel_hero(monster, true);
-            } else if !(self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks()) {
+            } else if !(self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks())
+            {
                 self.unstick_monster(monster);
             }
         }

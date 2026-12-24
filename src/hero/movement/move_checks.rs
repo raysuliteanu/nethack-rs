@@ -58,7 +58,7 @@ impl Game {
         {
             self.print_message(&msg);
             // A reminder of the hero's form.
-            if self.hero_polymorphed() && msg.starts_with("You survived that ") {
+            if self.hero.hero_polymorphed() && msg.starts_with("You survived that ") {
                 let t = &self.catalog.monster_types[self.hero.current_species.index()];
                 let form = crate::object::names::grammar::an(crate::monster::names::species_name(
                     t,
@@ -135,7 +135,7 @@ impl Game {
     /// Loses a hit point from overexertion, or passes out.
     /// C: hack.c:overexert_hp()
     pub(crate) fn overexert_hit_points(&mut self) {
-        let hit_points = if self.hero_polymorphed() {
+        let hit_points = if self.hero.hero_polymorphed() {
             &mut self.hero.polymorph_hit_points
         } else {
             &mut self.hero.hit_points
@@ -229,7 +229,7 @@ impl Game {
             .expect("on the map");
         let mut test_diagonal = false;
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
-            if self.blind() && mode == DO_MOVE {
+            if self.hero.blind() && mode == DO_MOVE {
                 self.feel_location(x, y);
             }
             let you = self.hero.current_species.index();
@@ -316,7 +316,7 @@ impl Game {
             }
         } else if location.terrain == Terrain::Door {
             if self.closed_door(x, y) {
-                if self.blind() && mode == DO_MOVE {
+                if self.hero.blind() && mode == DO_MOVE {
                     self.feel_location(x, y);
                 }
                 let you = self.hero.current_species.index();
@@ -346,8 +346,8 @@ impl Game {
                         }
                         if self.flags.autoopen
                             && self.context.action.run_mode == 0
-                            && !self.confusion()
-                            && !self.stunned()
+                            && !self.hero.confusion()
+                            && !self.hero.stunned()
                             && !self.fumbling()
                         {
                             let result = self.open_door_in_direction(Coord { x, y });
@@ -360,8 +360,8 @@ impl Game {
                             self.context.action.hero_moved =
                                 hero_x != self.hero.position.x || hero_y != self.hero.position.y;
                         } else if x == hero_x || y == hero_y {
-                            if self.blind()
-                                || self.stunned()
+                            if self.hero.blind()
+                                || self.hero.stunned()
                                 || self.current_attribute(nethack_data::tables::ids::A_DEX) < 10
                                 || self.fumbling()
                             {
@@ -400,7 +400,7 @@ impl Game {
             {
                 // Diagonal moves into a door are not allowed.
                 if mode == DO_MOVE {
-                    if self.blind() {
+                    if self.hero.blind() {
                         self.feel_location(x, y);
                     }
                     if self.underwater() || self.flags.mention_walls {
@@ -443,7 +443,7 @@ impl Game {
             return false;
         }
         // A travel path that crosses no known trap and no water or lava.
-        if self.context.action.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
+        if self.context.action.run_mode == 8 && mode != DO_MOVE && !self.hero.hero_at(x, y) {
             let at = nethack_data::support::coord::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
@@ -456,7 +456,7 @@ impl Game {
                 && (self.is_pool(x, y) || self.is_lava(x, y))
                 && (self.is_water_wall(x, y)
                     || self.terrain_at(x, y) == Terrain::LavaWall
-                    || !(self.levitation()
+                    || !(self.hero.levitation()
                         || self.flying()
                         || (if self.is_pool(x, y) {
                             self.known_water_walking()
@@ -491,7 +491,7 @@ impl Game {
         {
             if mode != TEST_TRAV
                 && self.context.action.run_mode >= 2
-                && !(self.blind() || self.hallucination())
+                && !(self.hero.blind() || self.hero.hallucination())
                 && !self.could_move_onto_boulder(x, y)
             {
                 if mode == DO_MOVE && self.flags.mention_walls {

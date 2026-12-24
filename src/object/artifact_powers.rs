@@ -227,7 +227,7 @@ impl Game {
                 let mut damage = 0;
                 if silver {
                     let physical = self.rng.roll(10);
-                    damage += if self.has_property(HALF_PHDAM) {
+                    damage += if self.hero.has_property(HALF_PHDAM) {
                         (physical + 1) / 2
                     } else {
                         physical
@@ -250,7 +250,7 @@ impl Game {
             .object_chain(self.hero_extras.inventory)
             .contains(&object);
         if lose_it && carried {
-            if self.levitation() {
+            if self.hero.levitation() {
                 self.remove_from_inventory(object);
                 self.hit_floor(object, true);
             } else {
@@ -390,7 +390,7 @@ impl Game {
             return;
         }
         self.begin_burn(object, false);
-        if !self.blind() {
+        if !self.hero.blind() {
             let begins = if self.objects.get(object).class == ARMOR_CLASS {
                 self.your_object_with_verb_capitalized(object, Some("begin"))
             } else {
@@ -414,7 +414,7 @@ impl Game {
     /// Lit `object` goes dark.
     pub(crate) fn report_end_of_light(&mut self, object: ObjectId) {
         self.end_burn(object, false);
-        if !self.blind() {
+        if !self.hero.blind() {
             let stops = self.the_object_with_verb(object, Some("stop"));
             self.print_message(&format!("{stops} shining."));
         }
@@ -447,7 +447,7 @@ impl Game {
                 self.impossible(&format!("obj_adjust_light_radius: can't find {name}"));
             }
         }
-        if !self.blind()
+        if !self.hero.blind()
             && let Some((x, y)) = self.object_location(object)
         {
             let o = self.objects.get(object);

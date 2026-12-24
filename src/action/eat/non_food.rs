@@ -48,7 +48,7 @@ impl Game {
         self.print_message(&format!("Ulch - that {name} was rustproofed!"));
         // The regurgitated object's rustproofing is gone now.
         self.objects.get_mut(object).erosion_proof = false;
-        let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.below(10));
+        let turns = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.below(10));
         self.make_stunned(turns, true);
         let name = self.object_name(object);
         let the = self.the(&name);
@@ -99,7 +99,7 @@ impl Game {
         meal.can_choke = satiated;
         meal.nutrition_modifier = nutrition;
         meal.eating = true; // Needed for less_hungry().
-        let mut logged = self.first_breach(|c| &mut c.food);
+        let mut logged = self.hero.first_breach(|c| &mut c.food);
         if logged {
             let what = self.food_name(object, false);
             let text = format!("ate for the first time ({what})");
@@ -107,7 +107,7 @@ impl Game {
         }
         let material = self.catalog.object_types.types[kind.index()].material;
         if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {
-            if self.first_breach(|c| &mut c.unvegan) && !logged {
+            if self.hero.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);
                 logged = true;
             }
@@ -127,7 +127,7 @@ impl Game {
         }
         if class == WEAPON_CLASS && poisoned {
             self.print_message("Ecch - that must have been poisonous!");
-            if self.has_property(POISON_RES) {
+            if self.hero.has_property(POISON_RES) {
                 self.you("seem unaffected by the poison.");
             } else {
                 // Both are arguments of one C call (UB-022).
@@ -208,7 +208,7 @@ impl Game {
         }
         if kind == TRIDENT && !cursed {
             // Sugarless chewing gum which used to be heavily advertised on TV.
-            self.print_message(if self.hallucination() {
+            self.print_message(if self.hero.hallucination() {
                 "Four out of five dentists agree."
             } else {
                 "That was pure chewing satisfaction!"
@@ -317,7 +317,7 @@ impl Game {
                 if self.hero.properties[SLEEP_RES].intrinsic & FROMOUTSIDE == 0 {
                     self.accessory_has_effect(object);
                 }
-                if !self.has_property(SLEEP_RES) {
+                if !self.hero.has_property(SLEEP_RES) {
                     self.you_feel("wide awake.");
                 }
                 self.hero.properties[SLEEP_RES].intrinsic |= FROMOUTSIDE;
@@ -336,7 +336,7 @@ impl Game {
             }
             AMULET_OF_UNCHANGING => {
                 // Un-change: it's a pun.
-                if !self.unchanging() && self.hero_polymorphed() {
+                if !self.unchanging() && self.hero.hero_polymorphed() {
                     self.accessory_has_effect(object);
                     self.make_known(kind);
                     self.return_to_own_form();
@@ -387,11 +387,11 @@ impl Game {
                 self.set_mimic_blocking();
                 self.see_monsters();
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
-                if self.hero_invisible()
+                if self.hero.hero_invisible()
                     && before == 0
                     && self.hero.properties[SEE_INVIS].extrinsic.is_empty()
                     && !you.perceives()
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
                     self.update_location(hero.x, hero.y);
                     self.print_message("Suddenly you can see yourself.");
@@ -403,11 +403,11 @@ impl Game {
                 if before == 0
                     && invisible.extrinsic.is_empty()
                     && invisible.blocked.is_empty()
-                    && !self.see_invisible()
-                    && !self.blind()
+                    && !self.hero.see_invisible()
+                    && !self.hero.blind()
                 {
                     self.update_location(hero.x, hero.y);
-                    let how = if self.hallucination() {
+                    let how = if self.hero.hallucination() {
                         "normal"
                     } else {
                         "strange"
@@ -420,10 +420,11 @@ impl Game {
             RIN_LEVITATION => {
                 // Not for good.
                 self.hero.properties[LEVITATION].intrinsic = before;
-                if !self.levitation() {
+                if !self.hero.levitation() {
                     self.float_up();
                     let turns = self.rng.dice(10, 20);
-                    self.increment_intrinsic_timeout(LEVITATION, i64::from(turns));
+                    self.hero
+                        .increment_intrinsic_timeout(LEVITATION, i64::from(turns));
                     self.make_known(kind);
                 }
             }

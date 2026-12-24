@@ -169,7 +169,8 @@ impl Game {
                     let duration = 10 - tenth;
                     self.stop_occupation();
                     self.you("faint from lack of food.");
-                    self.increment_intrinsic_timeout(DEAF, i64::from(duration));
+                    self.hero
+                        .increment_intrinsic_timeout(DEAF, i64::from(duration));
                     self.display.state.update_status = true;
                     self.set_multi_turn(-duration);
                     self.context.loop_state.multi_reason =
@@ -178,7 +179,7 @@ impl Game {
                         Some("You regain consciousness.".to_owned());
                     self.context.loop_state.after_move = Some(AfterMove::Unfaint);
                     new_hunger_state = FAINTED;
-                    if !self.levitation() {
+                    if !self.hero.levitation() {
                         self.self_touch();
                     }
                 }
@@ -209,7 +210,7 @@ impl Game {
                 });
             match new_hunger_state {
                 HUNGRY => {
-                    if self.hallucination() {
+                    if self.hero.hallucination() {
                         self.you(if !increase {
                             "now have a lesser case of the munchies."
                         } else {
@@ -232,7 +233,7 @@ impl Game {
                 }
                 WEAK => {
                     let role = self.hero_extras.role.species;
-                    if self.hallucination() {
+                    if self.hero.hallucination() {
                         self.print_message(if !increase {
                             "You still have the munchies."
                         } else {
@@ -269,7 +270,7 @@ impl Game {
             self.hero.hunger_state = new_hunger_state;
             self.display.state.update_status = true;
             self.update_status_lines();
-            let hit_points = if self.hero_polymorphed() {
+            let hit_points = if self.hero.hero_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -695,7 +696,7 @@ impl Game {
         let what = self.food_word(object);
         self.print_message(&format!("Blecch!  {how} {what}!"));
         if self.rng.below(4) == 0 {
-            let how = if self.hallucination() {
+            let how = if self.hero.hallucination() {
                 "trippy"
             } else {
                 self.body_part(crate::monster::body_parts::LIGHT_HEADED)
@@ -703,19 +704,19 @@ impl Game {
             self.you_feel(&format!("rather {how}."));
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
             self.make_confused(n, false);
-        } else if self.rng.below(4) == 0 && !self.blind() {
+        } else if self.rng.below(4) == 0 && !self.hero.blind() {
             self.print_message("Everything suddenly goes dark.");
-            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.dice(2, 10));
+            let n = self.hero.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.dice(2, 10));
             self.make_blinded(n, false);
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.your("vision quickly clears.");
             }
         } else if self.rng.below(3) == 0 {
             let duration = self.rng.roll(10);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let how = if !self.blind() {
+            let how = if !self.hero.blind() {
                 "goes dark".to_owned()
-            } else if self.levitation()
+            } else if self.hero.levitation()
                 || self.topology.is_named(self.hero.level, "air")
                 || self.topology.is_named(self.hero.level, "water")
             {
@@ -726,7 +727,8 @@ impl Game {
                 format!("you slap against the {}", self.surface(x, y))
             };
             self.print_message_the(&format!("world spins and {how}."));
-            self.increment_intrinsic_timeout(DEAF, i64::from(duration));
+            self.hero
+                .increment_intrinsic_timeout(DEAF, i64::from(duration));
             self.display.state.update_status = true;
             self.set_multi_turn(-duration);
             self.context.loop_state.multi_reason = Some("unconscious from rotten food".to_owned());
@@ -857,7 +859,7 @@ impl Game {
         if cadaver || object_type == EGG || object_type == TIN || object_type == GLOB_OF_GREEN_SLIME
         {
             dangerous = is(|p| p.flesh_petrifies())
-                && !self.has_property(STONE_RES)
+                && !self.hero.has_property(STONE_RES)
                 && !self.becomes_golem_when_stoned(Creature::Hero);
             if species == i32::from(PM_GREEN_SLIME.0) || object_type == GLOB_OF_GREEN_SLIME {
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
@@ -883,9 +885,9 @@ impl Game {
             format!("like {it} could be tainted.")
         } else if is_rotten || (cadaver && rotted > 3) {
             format!("like {it} could be rotten!")
-        } else if cadaver && is(|p| p.poisonous()) && !self.has_property(POISON_RES) {
+        } else if cadaver && is(|p| p.poisonous()) && !self.hero.has_property(POISON_RES) {
             format!("like {it} might be poisonous!")
-        } else if object_type == APPLE && cursed && !self.has_property(SLEEP_RES) {
+        } else if object_type == APPLE && cursed && !self.hero.has_property(SLEEP_RES) {
             format!("like {it} might have been poisoned.")
         } else if cadaver
             && !is(|p| p.vegetarian())
@@ -893,7 +895,7 @@ impl Game {
             && self.hero_extras.role.species == PM_MONK
         {
             "unhealthy.".to_owned()
-        } else if cadaver && is(|p| p.acidic()) && !self.has_property(ACID_RES) {
+        } else if cadaver && is(|p| p.acidic()) && !self.hero.has_property(ACID_RES) {
             "rather acidic.".to_owned()
         } else if self.hero.current_species == PM_RUST_MONSTER
             && self.is_metallic(object)
@@ -1001,7 +1003,7 @@ impl Game {
             self.start_tin(object);
             return ECMD_TIME;
         }
-        let logged = self.first_breach(|c| &mut c.food);
+        let logged = self.hero.first_breach(|c| &mut c.food);
         if logged {
             let what = self.food_name(object, false);
             self.live_log(LOG_CONDUCT, &format!("ate for the first time - {what}"));
@@ -1071,7 +1073,7 @@ impl Game {
         let (age, is_rotten) = (o.age, o.erosion != 0);
         let object_class = self.catalog.object_types.types[object_type.index()];
         if object_class.material == FLESH {
-            if self.first_breach(|c| &mut c.unvegan) && !logged {
+            if self.hero.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);
                 logged = true;
             }
@@ -1084,7 +1086,7 @@ impl Game {
         } else if matches!(
             object_type,
             PANCAKE | FORTUNE_COOKIE | CREAM_PIE | CANDY_BAR | LUMP_OF_ROYAL_JELLY
-        ) && self.first_breach(|c| &mut c.unvegan)
+        ) && self.hero.first_breach(|c| &mut c.unvegan)
             && !logged
         {
             let what = self.food_name(object, false);

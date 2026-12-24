@@ -279,7 +279,7 @@ impl Game {
             b'C' => "chaotic".to_owned(),
             b'N' => "neutral".to_owned(),
             b'L' => "lawful".to_owned(),
-            b'x' => if self.blind() { "sense" } else { "see" }.to_owned(),
+            b'x' => if self.hero.blind() { "sense" } else { "see" }.to_owned(),
             b'Z' => self.topology.dungeons[0].definition.name.clone(),
             b'%' => "%".to_owned(),
             b'l' => self

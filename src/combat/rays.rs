@@ -256,7 +256,7 @@ impl Game {
         let mut fireball = ray.kind == FIREBALL;
         let (mut x, mut y) = (ray.from.x, ray.from.y);
         let (mut dx, mut dy) = ray.direction;
-        let look = if self.hallucination() {
+        let look = if self.hero.hallucination() {
             self.rng.below(6)
         } else {
             damage_type
@@ -333,7 +333,7 @@ impl Game {
                         }
                         RayMeets::Absorbed => break,
                     }
-                } else if self.hero_at(x, y) && range >= 0 {
+                } else if self.hero.hero_at(x, y) && range >= 0 {
                     self.set_multi_turn(0);
                     // A ray may hit the steed instead.
                     let steed = self
@@ -362,8 +362,8 @@ impl Game {
                             let what = self.flash_text(flash);
                             let what = self.the_upper(&what);
                             self.print_message(&format!("{what} hits you!"));
-                            if self.has_property(REFLECTING) {
-                                if self.blind() {
+                            if self.hero.has_property(REFLECTING) {
+                                if self.hero.blind() {
                                     self.print_message("For some reason you are not affected.");
                                 } else {
                                     self.hero_reflects("But it reflects from your", "!");
@@ -376,7 +376,7 @@ impl Game {
                                 self.ray_hits_hero(&ray, flash);
                                 self.monsters_forget_resistance(M_SEEN_REFL);
                             }
-                        } else if !self.blind() {
+                        } else if !self.hero.blind() {
                             let what = self.flash_text(flash);
                             let what = self.the_upper(&what);
                             self.print_message(&format!("{what} whizzes by you!"));
@@ -727,7 +727,7 @@ impl Game {
                     damage = 0; // Can still blind the monster.
                 }
                 if !self.resists_blinding(victim)
-                    && !(ray.kind > 0 && self.is_engulfing_hero(monster))
+                    && !(ray.kind > 0 && self.hero.is_engulfing_hero(monster))
                     && dice_count > 2
                 {
                     // Sufficiently powerful lightning blinds monsters.
@@ -877,7 +877,7 @@ impl Game {
         let mut damage = 0;
         match flash % 10 {
             ZT_MAGIC_MISSILE => {
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
                     self.print_message_the("missiles bounce off!");
                     self.monsters_notice_resistance(M_SEEN_MAGR);
@@ -889,7 +889,7 @@ impl Game {
             }
             ZT_FIRE => {
                 let original = self.rng.dice(dice_count, 6);
-                if self.has_property(FIRE_RES) {
+                if self.hero.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel hot!");
                     self.monsters_notice_resistance(M_SEEN_FIRE);
@@ -910,7 +910,7 @@ impl Game {
             }
             ZT_COLD => {
                 let original = self.rng.dice(dice_count, 6);
-                if self.has_property(COLD_RES) {
+                if self.hero.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel cold.");
                     self.monsters_notice_resistance(M_SEEN_COLD);
@@ -923,7 +923,7 @@ impl Game {
                 }
             }
             ZT_SLEEP => {
-                if self.has_property(SLEEP_RES) {
+                if self.hero.has_property(SLEEP_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel sleepy.");
                     self.monsters_notice_resistance(M_SEEN_SLEEP);
@@ -948,7 +948,7 @@ impl Game {
             }
             ZT_LIGHTNING => {
                 let original = self.rng.dice(dice_count, 6);
-                if self.has_property(SHOCK_RES) {
+                if self.hero.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("aren't affected.");
                     self.monsters_notice_resistance(M_SEEN_ELEC);
@@ -966,7 +966,7 @@ impl Game {
             }
             ZT_ACID => {
                 let acid = self.hallucination_liquid("acid");
-                if self.has_property(ACID_RES) {
+                if self.hero.has_property(ACID_RES) {
                     self.print_message_the(&format!("{acid} doesn't hurt."));
                     self.monsters_notice_resistance(M_SEEN_ACID);
                 } else {
@@ -1017,7 +1017,7 @@ impl Game {
         };
         // Half_spell_damage protection yields half-damage for wands & spells,
         // including hero's own ricochets; breath attacks do full damage.
-        let damage = if damage != 0 && self.has_property(HALF_SPDAM) && flash < 20 {
+        let damage = if damage != 0 && self.hero.has_property(HALF_SPDAM) && flash < 20 {
             (damage + 1) / 2
         } else {
             damage
@@ -1032,7 +1032,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         if flash == DISINTEGRATION {
             let protected = self.inventory_resistance_check(AD_DISN);
-            if self.has_property(DISINT_RES) {
+            if self.hero.has_property(DISINT_RES) {
                 self.you("are not disintegrated.");
                 self.monsters_notice_resistance(M_SEEN_DISINT);
                 return false;
@@ -1069,7 +1069,7 @@ impl Game {
                 self.you("seem unaffected.");
                 return false;
             }
-            if self.has_property(ANTIMAGIC) {
+            if self.hero.has_property(ANTIMAGIC) {
                 self.shield_effect(x, y);
                 self.monsters_notice_resistance(M_SEEN_MAGR);
                 self.you("aren't affected.");
@@ -1176,7 +1176,7 @@ impl Game {
             return ATTACK_HIT;
         };
         if self.monsters.get(monster).cancelled {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 if self.can_see_monster(monster) {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} coughs."));
@@ -1199,7 +1199,7 @@ impl Game {
         let kind = ray_of_damage(damage_type);
         if self.can_see_monster(monster) {
             let name = self.monster_name_upper(monster);
-            let what = if self.hallucination() {
+            let what = if self.hero.hallucination() {
                 self.hallucinatory_blast().to_owned()
             } else {
                 BREATHS[kind as usize].to_owned()
@@ -1219,7 +1219,7 @@ impl Game {
             let turns = 8 + self.rng.below(18);
             self.monsters.get_mut(monster).special_attack_timeout = turns;
         }
-        if target.is_none() && damage_type == AD_SLEE && !self.has_property(SLEEP_RES) {
+        if target.is_none() && damage_type == AD_SLEE && !self.hero.has_property(SLEEP_RES) {
             let turns = self.rng.roll(20);
             self.monsters.get_mut(monster).special_attack_timeout += turns;
         }
@@ -1362,17 +1362,17 @@ impl Game {
                 outcome(self)
             }
             Offense::Camera => {
-                if self.hallucination() {
+                if self.hero.hallucination() {
                     self.verbalize("Say cheese!");
-                } else if !self.blind() {
+                } else if !self.hero.blind() {
                     let name = self.monster_name_upper(monster);
                     let what = an(&self.object_name(object));
                     self.print_message(&format!("{name} takes a picture of you with {what}!"));
                 }
-                if !self.blind() && !self.resists_blinding(Creature::Hero) {
+                if !self.hero.blind() && !self.resists_blinding(Creature::Hero) {
                     self.you("are blinded by the flash of light!");
                     let turns = i64::from(self.rng.roll(1 + 50));
-                    let before = self.intrinsic_timeout_of(BLINDED);
+                    let before = self.hero.intrinsic_timeout_of(BLINDED);
                     self.make_blinded(before + turns, false);
                 }
                 self.light_hurts_gremlin_hero(true, 5);
@@ -1420,7 +1420,7 @@ impl Game {
                 break;
             }
             self.context.projectile_position = Coord { x, y };
-            if self.hero_at(x, y) {
+            if self.hero.hero_at(x, y) {
                 self.monster_beam_hits(monster, None, wand);
                 range -= 3;
             } else if let Some(target) = self.monster_at_position(x, y) {
@@ -1500,7 +1500,7 @@ impl Game {
                 reveals = true;
                 let Coord { x, y } = self.hero.position;
                 let mut learn = true;
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.monsters_notice_resistance(M_SEEN_MAGR);
                     self.shield_effect(x, y);
                     self.print_message("Boing!");
@@ -1510,7 +1510,7 @@ impl Game {
                     self.monsters_forget_resistance(M_SEEN_MAGR);
                     self.print_message_the("wand hits you!");
                     let mut damage = self.rng.dice(2, 12);
-                    if self.has_property(HALF_SPDAM) {
+                    if self.hero.has_property(HALF_SPDAM) {
                         damage = (damage + 1) / 2;
                     }
                     self.lose_hit_points(damage, "wand");
@@ -1615,9 +1615,13 @@ impl Game {
     pub(crate) fn hero_is_unturned(&mut self) {
         self.unturn_dead(None); // Hit carried corpses and eggs.
         if self.creature_type(Creature::Hero).is_undead() {
-            let more = if self.stunned() { "even more " } else { "" };
+            let more = if self.hero.stunned() {
+                "even more "
+            } else {
+                ""
+            };
             self.you_feel(&format!("frightened and {more}stunned."));
-            let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.roll(30));
+            let turns = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.roll(30));
             self.make_stunned(turns, false);
         } else {
             self.you("shudder in dread.");
@@ -1665,7 +1669,7 @@ impl Game {
                 } else {
                     !cursed
                 };
-                if hit && !self.hero_at(x, y) && self.boulder_can_fall(x, y) {
+                if hit && !self.hero.hero_at(x, y) && self.boulder_can_fall(x, y) {
                     self.drop_boulder_on_monster(x, y, confused, false);
                 }
             }
@@ -1695,7 +1699,7 @@ impl Game {
         if greased {
             self.grease_protect(object, None);
         } else if class == SCROLL_CLASS && kind != SCR_BLANK_PAPER {
-            if kind != SCR_MAIL && !self.blind() {
+            if kind != SCR_MAIL && !self.hero.blind() {
                 let what = self.object_name_with_verb(object, Some("fade"));
                 if by_hero {
                     self.your(&format!("{what}."));
@@ -1720,7 +1724,7 @@ impl Game {
     /// What a ray of type `beam_type` is called.
     /// C: zap.c:flash_str()
     pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {
-        if self.hallucination() {
+        if self.hero.hallucination() {
             format!("blast of {}", self.hallucinatory_blast())
         } else {
             FLASH_TYPES[beam_type as usize].to_owned()

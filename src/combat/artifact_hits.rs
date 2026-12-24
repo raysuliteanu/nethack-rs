@@ -94,10 +94,10 @@ impl Game {
             }
         };
         let hero_attacks = attacker == Some(Creature::Hero);
-        let inside = matches!(defender, Creature::Monster(m) if self.is_engulfing_hero(m));
+        let inside = matches!(defender, Creature::Monster(m) if self.hero.is_engulfing_hero(m));
         let visible = attacker.is_some_and(|a| sees(self, a))
             || sees(self, defender)
-            || (hero_attacks && inside && !self.blind());
+            || (hero_attacks && inside && !self.hero.blind());
         let victim = match defender {
             Creature::Hero => "you".to_owned(),
             Creature::Monster(m) => self.monster_name(m),
@@ -200,9 +200,10 @@ impl Game {
         let number = ArtifactNumber(i16::from(self.objects.get(hit.artifact).artifact));
         let hero_attacks = hit.attacker == Some(Creature::Hero);
         let t = self.creature_type(hit.defender);
-        let engulfer = matches!(hit.defender, Creature::Monster(m) if self.is_engulfing_hero(m));
+        let engulfer =
+            matches!(hit.defender, Creature::Monster(m) if self.hero.is_engulfing_hero(m));
         let hit_points = match hit.defender {
-            Creature::Hero => self.current_hit_points(),
+            Creature::Hero => self.hero.current_hit_points(),
             Creature::Monster(m) => self.monsters.get(m).hit_points,
         };
         let fatal = 2 * hit_points + FATAL_DAMAGE;
@@ -309,7 +310,7 @@ impl Game {
         let verb = self.beheading_verb();
         let name = self.monster_name(m);
         self.print_message(&format!("{blade} {verb} {name}!"));
-        if self.hallucination() && !self.flags.female {
+        if self.hero.hallucination() && !self.flags.female {
             self.print_message("Good job Henry, but that wasn't Anne.");
         }
         self.observe_object(hit.artifact);
@@ -339,7 +340,7 @@ impl Game {
         };
         let Creature::Monster(m) = hit.defender else {
             let before = self.hero.max_hit_points;
-            if self.blind() {
+            if self.hero.blind() {
                 let what = if stormbringer {
                     "unholy blade"
                 } else {
@@ -451,7 +452,7 @@ impl Game {
             *damage += self.rng.roll(4);
         }
         // Give the hit message prior to inflicting the effects.
-        let verb = effect.verb(self.hallucination());
+        let verb = effect.verb(self.hero.hallucination());
         let told = hero_attacks || hit.defender.is_hero() || hit.visible;
         if told {
             let verbs = verb_tense(None, verb);
@@ -476,7 +477,7 @@ impl Game {
             }
             MagicbaneEffect::Scare => {
                 match hit.defender {
-                    Creature::Hero if self.has_property(ANTIMAGIC) => resisted = true,
+                    Creature::Hero if self.hero.has_property(ANTIMAGIC) => resisted = true,
                     Creature::Hero => {
                         self.set_multi_turn(-3);
                         self.context.loop_state.multi_reason =
@@ -570,7 +571,7 @@ impl Game {
         // Even a cancelled monster can be polymorphed into a golem, and some
         // magical energy remains in spellcasters to be absorbed later.
         let Creature::Monster(m) = hit.defender else {
-            if self.has_property(ANTIMAGIC) {
+            if self.hero.has_property(ANTIMAGIC) {
                 return false;
             }
             let species = self.hero.current_species;

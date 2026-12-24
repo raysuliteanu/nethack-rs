@@ -113,7 +113,7 @@ impl Game {
             return PoisonGasEffect::None;
         }
         let resists = match creature {
-            Creature::Hero => self.has_property(POISON_RES),
+            Creature::Hero => self.hero.has_property(POISON_RES),
             Creature::Monster(_) => self.resists_poison(creature),
         };
         if resists {
@@ -255,9 +255,9 @@ impl Game {
                 through_door = true;
             }
         }
-        let flows_under_doors =
-            (t.amorphous() || self.can_turn_to_fog(monster)) && !self.is_engulfing_hero(monster);
-        let sees_hero = m.can_see && (!self.hero_invisible() || t.perceives());
+        let flows_under_doors = (t.amorphous() || self.can_turn_to_fog(monster))
+            && !self.hero.is_engulfing_hero(monster);
+        let sees_hero = m.can_see && (!self.hero.hero_invisible() || t.perceives());
         let mut positions = Vec::new();
         loop {
             // A eel that finds no water tries again without wanting any.
@@ -340,7 +340,7 @@ impl Game {
                                 && self.monster_at_position(next_x, y).is_some()
                                 && self.worm_crosses(x, y, next_x, next_y)
                                 && self.monster_at_position(next_x, next_y).is_none()
-                                && !self.hero_at(next_x, next_y)))
+                                && !self.hero.hero_at(next_x, next_y)))
                     {
                         continue;
                     }
@@ -413,8 +413,8 @@ impl Game {
             }
             info |= ALLOW_SSM;
         }
-        if self.hero_at(next_x, next_y) || believed_here {
-            if self.hero_at(next_x, next_y) {
+        if self.hero.hero_at(next_x, next_y) || believed_here {
+            if self.hero.hero_at(next_x, next_y) {
                 // If it's right next to the hero, it has noticed.
                 let m = self.monsters.get_mut(monster);
                 m.believed_hero_position = Coord {

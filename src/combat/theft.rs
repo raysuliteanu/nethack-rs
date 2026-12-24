@@ -88,7 +88,7 @@ impl Game {
                 feet.strip_prefix("rear ").unwrap_or(&feet)
             };
             let name = self.monster_name_upper(monster);
-            let where_ = if self.levitation() || self.flying() {
+            let where_ = if self.hero.levitation() || self.flying() {
                 "beneath"
             } else {
                 "between"
@@ -179,7 +179,7 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let near = self.distance_to_hero(m.position.x, m.position.y) <= 2;
+        let near = self.hero.distance_to_hero(m.position.x, m.position.y) <= 2;
         // Maybe the thief polymorphed into something without a steal attack,
         // or perhaps while stealing hero's suit the thief took away amulet of
         // life saving.
@@ -318,7 +318,7 @@ impl Game {
             return Theft::Leaves(None);
         }
         // Nymphs might target uchain if hero has no other items.
-        if self.blind() {
+        if self.hero.blind() {
             self.print_message("Somebody tries to rob you, but finds nothing to steal.");
         } else if self.inventory_count(true) > self.inventory_count(false) {
             self.print_message(&format!(
@@ -539,7 +539,7 @@ impl Game {
         let what = self.your_object_name(object);
         // Set mavenge bit so knights won't suffer an alignment penalty during
         // retaliation; not applicable for removing attached iron ball.
-        if !self.has_property(CONFLICT) {
+        if !self.hero.has_property(CONFLICT) {
             self.monsters.get_mut(monster).deserves_retaliation = true;
         }
         self.take_stolen_off_bill(object);

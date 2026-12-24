@@ -282,7 +282,7 @@ impl Game {
                 "wall"
             };
             self.print_message(&format!("A {what} of molten lava."));
-            if !(self.levitation() || self.flying())
+            if !(self.hero.levitation() || self.flying())
                 || self.terrain_at(hero.x, hero.y) == Terrain::LavaWall
             {
                 self.pool_effects(false);

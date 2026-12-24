@@ -229,7 +229,7 @@ impl Game {
         if !name_known && object_class.uses_known && object_class.unique {
             self.objects.get_mut(object).known = false;
         }
-        if !self.blind() && self.context.naming_from_afar == 0 {
+        if !self.hero.blind() && self.context.naming_from_afar == 0 {
             self.observe_object(object);
         }
         if self.hero_extras.role.species == PM_CLERIC {
@@ -878,7 +878,7 @@ impl Game {
                         // Bug-compatible with C (UB-048): the first ")" stays.
                         base.push_str("; slippery)");
                     }
-                    if !self.blind() && o.lit && self.artifact_light(object) {
+                    if !self.hero.blind() && o.lit && self.artifact_light(object) {
                         let how = self.artifact_light_description(object);
                         base.pop();
                         base.push_str(&format!(", {how} lit)"));
@@ -1057,7 +1057,7 @@ impl Game {
                 } else {
                     format!(
                         "{} {hand}",
-                        if self.hero_right_handed() {
+                        if self.hero.hero_right_handed() {
                             "right"
                         } else {
                             "left"
@@ -1075,7 +1075,7 @@ impl Game {
                     }
                 ));
                 // Describe its light in the same parentheses.
-                let light = if self.blind() {
+                let light = if self.hero.blind() {
                     None
                 } else if self.context.warned_monster_count != 0
                     && Some(object) == self.hero_extras.worn.weapon
@@ -1097,7 +1097,7 @@ impl Game {
             if self.hero.two_weapon {
                 base.push_str(&format!(
                     " (wielded in {} {})",
-                    if self.hero_right_handed() {
+                    if self.hero.hero_right_handed() {
                         "left"
                     } else {
                         "right"
@@ -1585,7 +1585,7 @@ impl Game {
             .is_some_and(|(object_x, object_y)| {
                 self.display.vision.can_see_location(object_x, object_y)
                     && (self.objects.get(object).artifact != 0
-                        || self.distance_to_hero(object_x, object_y) <= near_distance)
+                        || self.hero.distance_to_hero(object_x, object_y) <= near_distance)
             });
         let s = if near {
             function(self, object)

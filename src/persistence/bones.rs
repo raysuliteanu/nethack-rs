@@ -114,7 +114,8 @@ impl Game {
         let mut count = 0;
         for near_x in x - 1..=x + 1 {
             for near_y in y - 1..=y + 1 {
-                if !crate::dungeon::level::is_on_map(near_x, near_y) || self.hero_at(near_x, near_y)
+                if !crate::dungeon::level::is_on_map(near_x, near_y)
+                    || self.hero.hero_at(near_x, near_y)
                 {
                     continue;
                 }
@@ -187,7 +188,7 @@ impl Game {
     /// C: end.c:really_done()
     /// C: mkobj.c:mk_named_object()
     pub(crate) fn bury_hero(&mut self, story: &str) -> Option<ObjectId> {
-        let species = if self.hero_polymorphed() {
+        let species = if self.hero.hero_polymorphed() {
             self.hero.current_species
         } else {
             self.hero_extras.race.species

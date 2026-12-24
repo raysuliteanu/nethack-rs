@@ -25,7 +25,7 @@ pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 
-use crate::game::{Context, Game, Options};
+use crate::game::{Context, Game, Hero, Options};
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
@@ -356,7 +356,7 @@ impl Game {
                     // Not a movement command after a movement prefix.
                 } else if self.context.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK) != 0
                     && !self.context.action.travel
-                    && !self.direction_allows_move()
+                    && !self.hero.direction_allows_move()
                 {
                     // A grid bug moving diagonally.
                     self.you_cant("get there from here...");
@@ -403,18 +403,6 @@ impl Game {
             }
             return;
         }
-    }
-
-    /// C: cmd.c:dxdy_moveok()
-    pub(crate) fn direction_allows_move(&mut self) -> bool {
-        if self.hero.dx != 0
-            && self.hero.dy != 0
-            && self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG
-        {
-            self.hero.dx = 0;
-            self.hero.dy = 0;
-        }
-        self.hero.dx != 0 || self.hero.dy != 0
     }
 
     /// Sets the direction of a movement command, and how it moves.
@@ -472,7 +460,7 @@ impl Game {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
-        } else if self.hero_at(destination.x, destination.y) {
+        } else if self.hero.hero_at(destination.x, destination.y) {
             self.you("are already here.");
             self.options.instance_flags.travel_destination =
                 nethack_data::support::coord::Coord { x: 0, y: 0 };
@@ -679,7 +667,7 @@ impl Game {
                 _ if is(SpecialKey::DirectionMouse) => return self.direction_by_position(),
                 _ => {
                     let moves = self.movement_command(symbol, MV_ANY);
-                    if moves && !self.direction_allows_move() {
+                    if moves && !self.hero.direction_allows_move() {
                         self.you_cant("orient yourself that direction.");
                         return false;
                     }
@@ -1626,5 +1614,19 @@ impl Context {
         self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Key(key));
+    }
+}
+
+impl Hero {
+    /// C: cmd.c:dxdy_moveok()
+    pub(crate) fn direction_allows_move(&mut self) -> bool {
+        if self.dx != 0
+            && self.dy != 0
+            && self.current_species == nethack_data::tables::ids::PM_GRID_BUG
+        {
+            self.dx = 0;
+            self.dy = 0;
+        }
+        self.dx != 0 || self.dy != 0
     }
 }

@@ -137,9 +137,12 @@ impl Game {
     /// or at their displaced image: where, if either.
     fn misplaced_hero(&self, monster: MonsterId) -> Option<Misplaced> {
         let m = self.monsters.get(monster);
-        if self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y) {
+        if self
+            .hero
+            .hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+        {
             None
-        } else if self.invisible() && !self.monster_type_of(monster).perceives() {
+        } else if self.hero.invisible() && !self.monster_type_of(monster).perceives() {
             Some(Misplaced::Near)
         } else if self.hero_displaced() {
             Some(Misplaced::Image)
@@ -166,7 +169,7 @@ impl Game {
             };
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} points {how}."));
-        } else if (self.clock.moves % 4 == 0 || self.rng.below(4) == 0) && !self.deaf() {
+        } else if (self.clock.moves % 4 == 0 || self.rng.below(4) == 0) && !self.hero.deaf() {
             self.message_no_repeat("You hear a mumbled curse.");
         }
     }
@@ -204,7 +207,8 @@ impl Game {
         }
         match spell {
             Spell::DeathTouch => {
-                (self.has_property(ANTIMAGIC) || self.hallucination()) && self.rng.below(2) == 0
+                (self.hero.has_property(ANTIMAGIC) || self.hero.hallucination())
+                    && self.rng.below(2) == 0
             }
             Spell::Geyser => self.rng.below(5) == 0,
             Spell::CloneWizard => !m.is_wizard || self.context.action.wizard_count > 1,
@@ -221,11 +225,11 @@ impl Game {
                     // Peaceful monster won't cast invisibility if you can't
                     // see invisible, same as when monsters drink potions of
                     // invisibility.
-                    || (m.peaceful && !self.has_property(SEE_INVIS))
+                    || (m.peaceful && !self.hero.has_property(SEE_INVIS))
             }
             Spell::CureSelf => m.hit_points == m.max_hit_points,
             // Blindness spell on blinded player.
-            Spell::BlindHero => self.eyes_blinded(),
+            Spell::BlindHero => self.hero.eyes_blinded(),
             _ => false,
         }
     }
@@ -331,7 +335,7 @@ impl Game {
         };
         if self.rng.below(level * 10) < fumbles {
             // Fumbled attack.
-            if self.can_see_monster(monster) && !self.deaf() {
+            if self.can_see_monster(monster) && !self.hero.deaf() {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
                 self.interface.set_message_location(x, y);
@@ -372,7 +376,7 @@ impl Game {
         } else {
             self.rng.dice(level / 2 + 1, 6)
         };
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             damage = (damage + 1) / 2;
         }
         match damage_type {
@@ -393,7 +397,7 @@ impl Game {
             }
             AD_MAGM => {
                 self.you("are hit by a shower of missiles!");
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.shield_hero();
                     self.print_message_the("missiles bounce off!");
                     self.monsters_notice_resistance(M_SEEN_MAGR);
@@ -428,7 +432,7 @@ impl Game {
     /// frost, as the monsters see.
     /// C: mcastu.c:castmu()
     fn hero_resists_spell(&mut self, property: u8, seen: u64) -> bool {
-        if !self.has_property(property) {
+        if !self.hero.has_property(property) {
             self.monsters_forget_resistance(seen);
             return false;
         }
@@ -470,7 +474,7 @@ impl Game {
         let drain = damage / 2;
         self.you_feel("drained...");
         let story = self.death_by_monster("the touch of death", "inflicted", monster);
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             self.hero.polymorph_hit_points = 0;
             self.return_to_own_form(); // Fatal if unchanging.
             return;
@@ -484,7 +488,7 @@ impl Game {
         let least = self.least_max_hit_points(3);
         self.set_max_hit_points((most - drain).max(least));
         // Reduce pending damage if reduction in max HP has lowered hit points.
-        damage = self.loss_after_lower_maximum(damage, before);
+        damage = self.hero.loss_after_lower_maximum(damage, before);
         self.lose_hit_points(damage, Killer::By(&story));
     }
 
@@ -502,7 +506,7 @@ impl Game {
             self.impossible("cast directed spell with dmg=0?");
             return;
         }
-        let resists = self.has_property(ANTIMAGIC);
+        let resists = self.hero.has_property(ANTIMAGIC);
         let mut damage = damage;
         let mut hurts = false;
         match spell {
@@ -514,7 +518,7 @@ impl Game {
                 if t.nonliving() || t.is_demon() {
                     self.you("seem no deader than before.");
                 } else if !resists && self.rng.below(level) > 12 {
-                    if self.hallucination() {
+                    if self.hero.hallucination() {
                         self.you("have an out of body experience.");
                     } else {
                         self.hero_touched_by_death(monster);
@@ -565,7 +569,7 @@ impl Game {
                 let (x, y) = (m.position.x, m.position.y);
                 if self.can_see_monster(monster) {
                     let name = self.monster_name_upper(monster);
-                    let how = if self.has_property(SEE_INVIS) {
+                    let how = if self.hero.has_property(SEE_INVIS) {
                         "becomes transparent"
                     } else {
                         "disappears"
@@ -634,7 +638,7 @@ impl Game {
                 hurts = true;
             }
             Spell::Insects => self.monster_summons_insects(monster),
-            Spell::BlindHero if self.eyes_blinded() => {
+            Spell::BlindHero if self.hero.eyes_blinded() => {
                 self.impossible("no reason for monster to cast blindness spell?");
             }
             Spell::BlindHero => {
@@ -646,13 +650,13 @@ impl Game {
                     crate::object::names::grammar::plural(eye)
                 };
                 self.print_message(&format!("Scales cover your {eyes}!"));
-                let turns = if self.has_property(HALF_SPDAM) {
+                let turns = if self.hero.has_property(HALF_SPDAM) {
                     100
                 } else {
                     200
                 };
                 self.make_blinded(turns, false);
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.your("vision quickly clears.");
                 }
             }
@@ -671,7 +675,7 @@ impl Game {
     /// C: mcastu.c:mcast_psi_bolt()
     /// C: mcastu.c:mcast_open_wounds()
     fn half_if_resisted(&mut self, damage: i32) -> i32 {
-        if self.has_property(ANTIMAGIC) {
+        if self.hero.has_property(ANTIMAGIC) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
             (damage + 1) / 2
@@ -683,7 +687,7 @@ impl Game {
 
     /// C: mcastu.c:mcast_weaken_you()
     fn monster_weakens_hero(&mut self, monster: MonsterId) {
-        if self.has_property(ANTIMAGIC) {
+        if self.hero.has_property(ANTIMAGIC) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
             self.you_feel("momentarily weakened.");
@@ -691,7 +695,7 @@ impl Game {
         }
         self.you("suddenly feel weaker!");
         let mut most = (i32::from(self.monsters.get(monster).level) - 6).max(1);
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             most = (most + 1) / 2;
         }
         // C calls rnd() and death_inflicted_by() as arguments, but only the
@@ -704,16 +708,16 @@ impl Game {
 
     /// C: mcastu.c:mcast_stun_you()
     fn monster_stuns_hero(&mut self) {
-        if self.has_property(ANTIMAGIC) || self.has_property(FREE_ACTION) {
+        if self.hero.has_property(ANTIMAGIC) || self.hero.has_property(FREE_ACTION) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
-            if !self.stunned() {
+            if !self.hero.stunned() {
                 self.you_feel("momentarily disoriented.");
             }
             self.make_stunned(1, false);
             return;
         }
-        self.you(if self.stunned() {
+        self.you(if self.hero.stunned() {
             "struggle to keep your balance."
         } else {
             "reel..."
@@ -724,17 +728,17 @@ impl Game {
             4
         };
         let mut turns = self.rng.dice(dice, 4);
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             turns = (turns + 1) / 2;
         }
-        let before = self.intrinsic_timeout_of(STUNNED);
+        let before = self.hero.intrinsic_timeout_of(STUNNED);
         self.make_stunned(before + i64::from(turns), false);
         self.monsters_forget_resistance(M_SEEN_MAGR);
     }
 
     /// C: mcastu.c:mcast_paralyze()
     fn monster_freezes_hero(&mut self, monster: MonsterId) -> i32 {
-        let damage = if self.has_property(ANTIMAGIC) || self.has_property(FREE_ACTION) {
+        let damage = if self.hero.has_property(ANTIMAGIC) || self.hero.has_property(FREE_ACTION) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
             if self.context.multi_turn >= 0 {
@@ -747,7 +751,7 @@ impl Game {
             }
             let turns = 4 + i32::from(self.monsters.get(monster).level);
             self.monsters_forget_resistance(M_SEEN_MAGR);
-            if self.has_property(HALF_SPDAM) {
+            if self.hero.has_property(HALF_SPDAM) {
                 (turns + 1) / 2
             } else {
                 turns
@@ -761,20 +765,20 @@ impl Game {
 
     /// C: mcastu.c:mcast_confuse_you()
     fn monster_confuses_hero(&mut self, monster: MonsterId) {
-        if self.has_property(ANTIMAGIC) {
+        if self.hero.has_property(ANTIMAGIC) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
             self.you_feel("momentarily dizzy.");
             return;
         }
-        let was_confused = self.confusion();
+        let was_confused = self.hero.confusion();
         let mut turns = i32::from(self.monsters.get(monster).level);
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             turns = (turns + 1) / 2;
         }
         let before = self.hero.properties[CONFUSION].intrinsic;
         self.make_confused(before + i64::from(turns), true);
-        if self.hallucination() {
+        if self.hero.hallucination() {
             let how = if was_confused { "trippier" } else { "trippy" };
             self.you_feel(&format!("{how}!"));
         } else {
@@ -789,14 +793,14 @@ impl Game {
         self.print_message("A pillar of fire strikes all around you!");
         let original = self.rng.dice(8, 6);
         let mut damage = original;
-        if self.has_property(FIRE_RES) {
+        if self.hero.has_property(FIRE_RES) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_FIRE);
             damage = 0;
         } else {
             self.monsters_forget_resistance(M_SEEN_FIRE);
         }
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             damage = (damage + 1) / 2;
         }
         self.burn_away_slime();
@@ -814,7 +818,7 @@ impl Game {
         let reflects = self.hero_reflects("It bounces off your", ".");
         let original = self.rng.dice(8, 6);
         let mut damage = original;
-        if reflects || self.has_property(SHOCK_RES) {
+        if reflects || self.hero.has_property(SHOCK_RES) {
             self.shield_hero();
             damage = 0;
             if reflects {
@@ -826,7 +830,7 @@ impl Game {
         } else {
             self.monsters_forget_resistance(M_SEEN_ELEC | M_SEEN_REFL);
         }
-        if self.has_property(HALF_SPDAM) {
+        if self.hero.has_property(HALF_SPDAM) {
             damage = (damage + 1) / 2;
         }
         self.destroy_items(AD_ELEC, original);
@@ -896,14 +900,14 @@ impl Game {
         // Not canspotmon() which includes unseen things sensed via warning.
         let sees_caster = self.can_see_monster(monster)
             || self.telepathy_senses_monster(monster)
-            || self.detect_monsters();
+            || self.hero.detect_monsters();
         let mut what = if class == S_SNAKE {
             "snakes"
         } else {
             "insects"
         }
         .to_owned();
-        if self.hallucination() {
+        if self.hero.hallucination() {
             what = crate::object::names::grammar::plural(&self.bogus_monster_name());
         }
         if !sees_caster {
@@ -921,7 +925,7 @@ impl Game {
                 what
             };
             let appear = crate::object::names::grammar::verb_tense(Some(&what), "appear");
-            if self.deaf() {
+            if self.hero.deaf() {
                 self.print_message(&format!("{} {appear}.", capitalized(what)));
             } else {
                 self.you_hear(&format!(

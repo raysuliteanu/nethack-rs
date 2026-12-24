@@ -180,7 +180,7 @@ impl Game {
                 self.kill_genocided_monsters();
                 self.update_inventory(); // Eggs & tins.
                 self.print_message(&format!("Wiped out all {names}."));
-                if self.hero_polymorphed()
+                if self.hero.hero_polymorphed()
                     && self.hero_is_shifted_vampire()
                     // Current shifted form or base vampire form.
                     && (species == self.hero.current_species
@@ -188,7 +188,7 @@ impl Game {
                 {
                     self.polymorph_hero(REVERT); // Shifted vampire to vampire.
                 }
-                if self.hero_polymorphed() && species == self.hero.current_species {
+                if self.hero.hero_polymorphed() && species == self.hero.current_species {
                     self.hero.polymorph_hit_points = -1;
                     if self.unchanging() {
                         if !std::mem::replace(&mut told_of_death, true) {
@@ -205,7 +205,7 @@ impl Game {
                 if self.hero_extras.is_own_kind(species) {
                     self.hero.hit_points = -1;
                     let first = !std::mem::replace(&mut told_of_death, true);
-                    if self.hero_polymorphed() {
+                    if self.hero.hero_polymorphed() {
                         if first {
                             let how = self.dead_inside();
                             self.you_feel(&format!("{how} inside."));
@@ -310,7 +310,7 @@ impl Game {
                 continue;
             }
             // First revert if current shifted form or base vampire form.
-            if self.hero_polymorphed()
+            if self.hero.hero_polymorphed()
                 && self.hero_is_shifted_vampire()
                 && (species == self.hero.current_species
                     || species == self.hero.shapeshifter_species)
@@ -331,7 +331,7 @@ impl Game {
                 self.adjust_alignment(side);
             }
             if !t.generation_flags.intersects(G_GENO) {
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     if self.flags.verbose {
                         self.print_message("A thunderous voice booms through the caverns:");
                     }
@@ -361,12 +361,12 @@ impl Game {
         let t = self.catalog.monster_types[species.index()];
         let name = t.names[2].unwrap_or_default();
         let mut which = "all ";
-        let shown = if !self.hallucination() {
+        let shown = if !self.hero.hallucination() {
             if t.generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
                 which = if t.type_is_proper_name() { "" } else { "the " };
             }
             name.to_owned()
-        } else if self.hero_polymorphed() {
+        } else if self.hero.hero_polymorphed() {
             // Hallucinate hero's type.
             let t = self.creature_type(Creature::Hero);
             crate::monster::names::species_name(&t, self.flags.female).to_owned()
@@ -403,7 +403,7 @@ impl Game {
             };
             // Polymorphed characters will die as soon as they're rehumanized.
             // Unchanging prevents rehumanization.
-            if self.hero_polymorphed() && species != self.hero.current_species {
+            if self.hero.hero_polymorphed() && species != self.hero.current_species {
                 self.context.delayed_killer(POLYMORPH, killer);
                 let how = self.dead_inside();
                 self.you_feel(&format!("{how} inside."));
@@ -502,7 +502,7 @@ impl Game {
     pub(crate) fn scroll_scares_monsters(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (kind, class) = (o.kind, o.class);
-        let backfires = self.confusion() || o.cursed;
+        let backfires = self.hero.confusion() || o.cursed;
         let mut near = false;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
@@ -569,7 +569,7 @@ impl Game {
             results = self.maybe_tame(engulfer, object);
             seen_results = results;
         } else {
-            let reach = if self.confusion() { 5 } else { 1 };
+            let reach = if self.hero.confusion() { 5 } else { 1 };
             for dx in -reach..=reach {
                 for dy in -reach..=reach {
                     let (x, y) = (self.hero.position.x + dx, self.hero.position.y + dy);
@@ -620,7 +620,7 @@ impl Game {
         if blessed {
             self.genocide_class();
         } else {
-            self.genocide_species(match (self.confusion(), cursed) {
+            self.genocide_species(match (self.hero.confusion(), cursed) {
                 (true, reversed) => Genocide::Own { reversed },
                 (false, true) => Genocide::Reversed,
                 (false, false) => Genocide::Chosen,

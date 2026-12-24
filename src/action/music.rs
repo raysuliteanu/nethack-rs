@@ -177,7 +177,11 @@ impl Game {
         let seen = self.display.vision.can_see_location(x, y);
         if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
             if seen {
-                let below = if self.hero_at(x, y) { " below you" } else { "" };
+                let below = if self.hero.hero_at(x, y) {
+                    " below you"
+                } else {
+                    ""
+                };
                 self.print_message(&format!("KADOOM!  The boulder falls into a chasm{below}!"));
             }
             if let Some(monster) = monster {
@@ -201,7 +205,7 @@ impl Game {
         }
         if let Some(monster) = monster {
             self.monster_falls_into_chasm(monster, seen);
-        } else if self.hero_at(x, y) {
+        } else if self.hero.hero_at(x, y) {
             self.hero_stands_over_chasm(hero_in_pit);
         } else {
             self.update_location(x, y);
@@ -264,7 +268,7 @@ impl Game {
             self.free_hero_from_trap(true);
         }
         let t = self.creature_type(Creature::Hero);
-        if self.levitation() || self.flying() || t.is_clinger() {
+        if self.hero.levitation() || self.flying() || t.is_clinger() {
             if !was_in_pit {
                 self.print_message("A chasm opens up under you!");
                 self.you("don't fall in!");
@@ -299,7 +303,7 @@ impl Game {
         if keeps_footing {
             self.exercise(A_DEX, true);
         } else {
-            let shaken = self.hero_polymorphed() && (t.slithy() || t.has_no_limbs());
+            let shaken = self.hero.hero_polymorphed() && (t.slithy() || t.has_no_limbs());
             self.self_touch_as(if shaken {
                 "Shaken, you"
             } else {
@@ -450,7 +454,7 @@ impl Game {
     /// C: music.c:improvised_notes()
     fn improvise_notes(&mut self) -> bool {
         // You can change your tune, usually.
-        if self.has_property(UNCHANGING) && self.context.action.jingle[0] != 0 {
+        if self.hero.has_property(UNCHANGING) && self.context.action.jingle[0] != 0 {
             return true;
         }
         let count = self.rng.roll(self.context.action.jingle.len() as i32 - 1) as usize;
@@ -465,13 +469,13 @@ impl Game {
     /// C: music.c:do_improvisation()
     fn describe_performance(&mut self, instrument: ObjectId) {
         let mut mode = 0;
-        if self.stunned() {
+        if self.hero.stunned() {
             mode |= PLAYS_STUNNED;
         }
-        if self.has_property(CONFUSION) {
+        if self.hero.has_property(CONFUSION) {
             mode |= PLAYS_CONFUSED;
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             mode |= PLAYS_HALLUCINATING;
         }
         if self.rng.below(2) == 0 {
@@ -486,7 +490,7 @@ impl Game {
                 mode = PLAYS_HALLUCINATING;
             }
         }
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         match mode {
             0 => {
                 let name = self.your_object_name(instrument);
@@ -506,7 +510,7 @@ impl Game {
     /// The hero plays whatever comes to mind on `instrument`.
     /// C: music.c:do_improvisation()
     fn improvise(&mut self, instrument: ObjectId) {
-        let clear_headed = !(self.stunned() || self.has_property(CONFUSION));
+        let clear_headed = !(self.hero.stunned() || self.hero.has_property(CONFUSION));
         let o = self.objects.get(instrument);
         let mut kind = o.kind;
         let mut mundane = false;
@@ -520,13 +524,13 @@ impl Game {
         self.describe_performance(instrument);
         let familiar = self.improvise_notes();
         let level = self.hero.experience_level;
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         match kind {
             MAGIC_FLUTE => {
                 // Make monsters fall asleep.
                 self.consume_object_charge(instrument);
                 let seem = if deaf { "seem to " } else { "" };
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "piped"
                 } else {
                     "soft"
@@ -650,13 +654,13 @@ impl Game {
             );
             self.you(&format!("{verb} {}.", an(riff)));
         } else {
-            if self.deaf() {
+            if self.hero.deaf() {
                 self.you("pound on the drum.");
             } else {
                 let known = if familiar { "familiar " } else { "" };
                 self.you(&format!("beat a {known}deafening row!"));
                 let turns = self.rng.range(20, 30);
-                self.increment_intrinsic_timeout(DEAF, turns.into());
+                self.hero.increment_intrinsic_timeout(DEAF, turns.into());
             }
             self.exercise(A_WIS, false);
         }
@@ -687,7 +691,7 @@ impl Game {
             } else {
                 AD_FIRE
             });
-            if !self.blind() {
+            if !self.hero.blind() {
                 let what = self.flash_text(ray);
                 self.print_message(&format!("A {what} blasts out of the horn!"));
             }
@@ -714,7 +718,8 @@ impl Game {
             self.you(&format!("are incapable of playing {name}."));
             return ECMD_OK;
         }
-        let muddled = self.stunned() || self.has_property(CONFUSION) || self.hallucination();
+        let muddled =
+            self.hero.stunned() || self.hero.has_property(CONFUSION) || self.hero.hallucination();
         let mut answer = b'y';
         if !drum && !muddled {
             answer = self.ask_yes_no_quit("Improvise?");
@@ -733,7 +738,7 @@ impl Game {
         };
         let name = self.object_name(instrument);
         let name = self.the(&name);
-        self.you(&if self.deaf() {
+        self.you(&if self.hero.deaf() {
             format!("can feel {name} emitting vibrations.")
         } else {
             format!("extract a strange sound from {name}!")
@@ -803,7 +808,7 @@ impl Game {
             }
             return;
         }
-        if self.deaf() {
+        if self.hero.deaf() {
             return;
         }
         // Okay, it wasn't the right tune, but perhaps we can give the player

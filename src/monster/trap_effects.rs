@@ -496,7 +496,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         let note = squeak(&self.level.traps[trap]);
         if self.sees_monster_in_trap(monster) {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let name = self.monster_name(monster);
                 self.print_monster_message(
                     Some(monster),
@@ -849,7 +849,7 @@ impl Game {
         } else if crate::dungeon::level::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
             if self.monster_at_position(fixed.x, fixed.y).is_none()
-                && !self.hero_at(fixed.x, fixed.y)
+                && !self.hero.hero_at(fixed.x, fixed.y)
             {
                 self.relocate_monster_to_with(monster, fixed, crate::dungeon::teleport::RLOC_MSG);
             }
@@ -1192,7 +1192,7 @@ impl Game {
             .display
             .vision
             .can_see_location(m.position.x, m.position.y)
-            || self.blind()
+            || self.hero.blind()
         {
             return;
         }
@@ -1264,14 +1264,18 @@ impl Game {
             }
         } else if in_sight {
             self.update_location(x, y);
-            let noise = if self.deaf() { "" } else { "KAABLAMM!!!  " };
+            let noise = if self.hero.deaf() {
+                ""
+            } else {
+                "KAABLAMM!!!  "
+            };
             let name = self.monster_name_upper(monster);
             self.print_monster_message(
                 Some(monster),
                 &format!("{noise}{name} triggers {whose} land mine!"),
             );
         }
-        if !in_sight && !self.deaf() {
+        if !in_sight && !self.hero.deaf() {
             self.print_message("Kaablamm!  You hear an explosion in the distance!");
         }
         self.blow_up_mine(trap);
@@ -1308,7 +1312,7 @@ impl Game {
         let in_sight = self.display.vision.can_see_location(x, y) && self.can_spot_monster(monster);
         self.update_location(x, y);
         if in_sight {
-            let click = if self.deaf() { "" } else { "Click!  " };
+            let click = if self.hero.deaf() { "" } else { "Click!  " };
             let name = self.monster_name_upper(monster);
             let what = if self.level.traps[trap].seen {
                 "a rolling boulder trap"
@@ -1400,7 +1404,7 @@ impl Game {
         }
         if self.burn_floor_objects(at, sees, false)
             && !sees
-            && self.distance_to_hero(at.x, at.y) <= 3 * 3
+            && self.hero.distance_to_hero(at.x, at.y) <= 3 * 3
         {
             self.you("smell smoke.");
         }

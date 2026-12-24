@@ -172,7 +172,7 @@ impl Game {
                 -self.rng.roll(5)
             };
             self.adjust_alignment(loss);
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.print_message("The engraving beneath you fades.");
             }
             self.delete_engraving_at(hero_x, hero_y);
@@ -234,7 +234,7 @@ impl Game {
                 }
             }
         }
-        if got_mad != 0 && !self.hallucination() {
+        if got_mad != 0 && !self.hero.hallucination() {
             let mut who = self.catalog.monster_types[guardian.index()].names[2]
                 .unwrap_or_default()
                 .to_owned();
@@ -270,7 +270,7 @@ impl Game {
             if t.humanoid() || m.is_shopkeeper || m.is_priest {
                 if t.is_watch() {
                     self.verbalize("Halt!  You're under arrest!");
-                    let deaf = self.deaf();
+                    let deaf = self.hero.deaf();
                     self.anger_guards(deaf);
                 } else {
                     self.humanoid_responds(id, victim_species);
@@ -309,7 +309,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let guardian = self.hero_extras.role.guard_species;
         let (mut said, mut exclaimed, mut needs_stop) = (String::new(), false, false);
-        if !self.deaf()
+        if !self.hero.deaf()
             && self.rng.below(5) == 0
             && let Some(gasp) = self.maybe_gasp(monster)
         {
@@ -448,7 +448,7 @@ impl Game {
         let hero = self.hero.position;
         let adjacent = (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1;
         if self.monster_type_of(monster).sound == MS_SHRIEK && adjacent {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} shrieks."));
                 self.stop_occupation();

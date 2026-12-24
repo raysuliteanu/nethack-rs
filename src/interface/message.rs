@@ -134,7 +134,7 @@ impl Game {
                 }
                 mode => mode,
             };
-            let at = self.coordinate_description(at, mode);
+            let at = self.hero.coordinate_description(at, mode);
             self.print_message_even_if_blank(&format!("{at}: {line}"));
         } else if !line.is_empty() {
             self.print_message_even_if_blank(line);
@@ -367,7 +367,7 @@ impl Game {
     /// Shows what the hero hears, if the hero can hear.
     /// C: pline.c:You_hear()
     pub(crate) fn you_hear(&mut self, line: &str) {
-        if (self.deaf() && !self.unaware()) || !self.flags.acoustics {
+        if (self.hero.deaf() && !self.unaware()) || !self.flags.acoustics {
             return;
         }
         let prefix = if self.underwater() {
@@ -384,7 +384,7 @@ impl Game {
     pub(crate) fn you_see(&mut self, line: &str) {
         let prefix = if self.unaware() {
             "You dream that you see "
-        } else if self.blind() {
+        } else if self.hero.blind() {
             "You sense "
         } else {
             "You see "

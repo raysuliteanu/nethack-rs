@@ -76,7 +76,7 @@ impl Game {
         if self.catalog.object_types.types[object_type.index()].name_known {
             self.observe_object(object);
         } else {
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.observe_object(object);
             }
             if self.objects.get(object).description_known {
@@ -121,7 +121,7 @@ impl Game {
         let mut known = false;
         match object_type {
             WAN_LIGHT | SPE_LIGHT => {
-                known = description_known && !self.blind();
+                known = description_known && !self.hero.blind();
                 self.light_room(true, Some(object));
                 self.light_hurts_gremlin_hero(true, 5);
             }
@@ -225,7 +225,7 @@ impl Game {
             let monster = g.monster_at_position(x, y);
             let mut lists = vec![g.level.buried_objects, g.level.floor_objects];
             lists.extend(monster.map(|m| g.monsters.get(m).inventory));
-            if g.hero_at(x, y) {
+            if g.hero.hero_at(x, y) {
                 lists.push(g.hero_extras.inventory);
             }
             for list in lists {
@@ -349,7 +349,7 @@ impl Game {
         if crate::display::glyph_is_map_symbol(glyph) {
             self.level.memory[crate::dungeon::level::cell_index(x, y)].seen_angles = 0xff;
         }
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let save = self.display.vision.could_see_bits_at(x, y);
         if !blind {
             use crate::display::vision::{COULD_SEE, IN_SIGHT};
@@ -416,7 +416,7 @@ impl Game {
             self.exercise(A_STR, false);
             return ECMD_TIME;
         } else if need_dir && !self.get_direction(None) {
-            if !self.blind() {
+            if !self.hero.blind() {
                 let name = self.object_name(object);
                 let name = self.the_upper(&name);
                 self.print_message(&format!("{name} glows and fades."));
@@ -639,10 +639,10 @@ impl Game {
                         } else {
                             "The door crashes open!"
                         });
-                    } else if !self.deaf() {
+                    } else if !self.hero.deaf() {
                         let how = if !trapped {
                             "crashing sound"
-                        } else if self.distance_to_hero(x, y) > 7 * 7 {
+                        } else if self.hero.distance_to_hero(x, y) > 7 * 7 {
                             "distant explosion"
                         } else {
                             "nearby explosion"
@@ -692,7 +692,7 @@ impl Game {
         let mut damage = 0;
         match object_type {
             WAN_STRIKING | SPE_FORCE_BOLT => {
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
                     self.print_message("Boing!");
                     self.monsters_notice_resistance(M_SEEN_MAGR);
@@ -709,7 +709,7 @@ impl Game {
             }
             WAN_LIGHTNING => {
                 let original = self.rng.dice(12, 6);
-                if self.has_property(SHOCK_RES) {
+                if self.hero.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("zap yourself, but seem unharmed.");
                     self.monsters_notice_resistance(M_SEEN_ELEC);
@@ -739,7 +739,7 @@ impl Game {
             }
             WAN_FIRE | FIRE_HORN => {
                 let original = self.rng.dice(12, 6);
-                if self.has_property(FIRE_RES) {
+                if self.hero.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("rather warm.");
                     self.monsters_notice_resistance(M_SEEN_FIRE);
@@ -755,7 +755,7 @@ impl Game {
             }
             WAN_COLD | SPE_CONE_OF_COLD | FROST_HORN => {
                 let original = self.rng.dice(12, 6);
-                if self.has_property(COLD_RES) {
+                if self.hero.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("a little chill.");
                     self.monsters_notice_resistance(M_SEEN_COLD);
@@ -768,7 +768,7 @@ impl Game {
                 self.destroy_items(AD_COLD, original);
             }
             WAN_MAGIC_MISSILE | SPE_MAGIC_MISSILE => {
-                if self.has_property(ANTIMAGIC) {
+                if self.hero.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
                     self.print_message_the("missiles bounce!");
                     self.monsters_notice_resistance(M_SEEN_MAGR);
@@ -791,14 +791,14 @@ impl Game {
                 }
                 self.display.state.update_status = true;
                 self.find_armor_class();
-                if self.hero_polymorphed() {
+                if self.hero.hero_polymorphed() {
                     self.cancel_hero_form();
                 }
                 learn_it = false;
             }
             SPE_DRAIN_LIFE => {
                 // C's Drain_resistance.
-                if self.has_property(DRAIN_RES) {
+                if self.hero.has_property(DRAIN_RES) {
                     learn_it = false;
                 } else {
                     self.lose_experience_level(Some("life drainage"));
@@ -807,7 +807,7 @@ impl Game {
             WAN_MAKE_INVISIBLE => {
                 learn_it = false;
                 let blocked = !self.hero.properties[INVIS].blocked.is_empty();
-                let msg = !self.invisible() && !self.blind() && !blocked;
+                let msg = !self.hero.invisible() && !self.hero.blind() && !blocked;
                 if blocked
                     && let Some(cloak) = self
                         .hero_extras
@@ -819,7 +819,7 @@ impl Game {
                     self.you_feel(&format!("rather itchy under {name}."));
                 } else {
                     let n = self.rng.range(15, 31);
-                    self.increment_intrinsic_timeout(INVIS, i64::from(n));
+                    self.hero.increment_intrinsic_timeout(INVIS, i64::from(n));
                     if msg {
                         learn_it = true;
                         self.update_location(x, y);
@@ -832,7 +832,7 @@ impl Game {
                 self.speed_up(i64::from(n));
             }
             WAN_SLEEP | SPE_SLEEP => {
-                if self.has_property(SLEEP_RES) {
+                if self.hero.has_property(SLEEP_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel sleepy!");
                     self.monsters_notice_resistance(M_SEEN_SLEEP);
@@ -851,7 +851,7 @@ impl Game {
                 let fast = self.hero.properties[FAST].intrinsic;
                 if fast & (crate::hero::attributes::TIMEOUT | INTRINSIC) != 0 {
                     self.hero.properties[FAST].intrinsic = 0;
-                    if self.fast() {
+                    if self.hero.fast() {
                         self.your("quickness feels less natural.");
                     } else {
                         self.you("slow down.");
@@ -864,9 +864,9 @@ impl Game {
             WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {
                 self.teleport_hero(None);
                 let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
-                learn_it = (self.has_property(TELEPORT_CONTROL) && !self.stunned())
+                learn_it = (self.hero.has_property(TELEPORT_CONTROL) && !self.hero.stunned())
                     || !self.display.vision.could_see(x, y)
-                    || self.distance_to_hero(x, y) >= 16;
+                    || self.hero.distance_to_hero(x, y) >= 16;
             }
             WAN_DEATH | SPE_FINGER_OF_DEATH => {
                 let t = self.creature_type(Creature::Hero);
@@ -1048,7 +1048,7 @@ impl Game {
         }
         self.you("are blinded by the flash!");
         self.make_blinded(duration, false);
-        if !self.blind() {
+        if !self.hero.blind() {
             self.your("vision quickly clears.");
         }
         true
@@ -1282,7 +1282,11 @@ impl Game {
                             self.print_message("Nothing happens.");
                         } else {
                             let how = if self.is_lava(x, y) { "boils" } else { "pools" };
-                            let place = if self.levitation() { "beneath" } else { "at" };
+                            let place = if self.hero.levitation() {
+                                "beneath"
+                            } else {
+                                "at"
+                            };
                             let feet = plural(self.body_part(FOOT));
                             self.print_message(&format!("Blood {how} {place} your {feet}."));
                         }
@@ -1446,7 +1450,7 @@ impl Game {
                 && self.door_lock(object, x, y)
             {
                 if self.display.vision.can_see_location(x, y)
-                    || (object_type == WAN_STRIKING && !self.deaf())
+                    || (object_type == WAN_STRIKING && !self.hero.deaf())
                 {
                     self.learn_wand(object);
                 }
@@ -1497,7 +1501,7 @@ impl Game {
                     WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.relocate_engraving(e),
                     SPE_STONE_TO_FLESH => {
                         if self.level.engravings[e].kind == crate::action::engrave::ENGRAVE {
-                            self.print_message_the(if self.hallucination() {
+                            self.print_message_the(if self.hero.hallucination() {
                                 "floor runs like butter!"
                             } else {
                                 "edges on the floor get smoother."
@@ -1576,7 +1580,7 @@ impl Game {
                 let already = self.level.traps[t].seen;
                 self.level.traps[t].seen = true;
                 self.update_location(x, y);
-                let hallucinating = self.hallucination();
+                let hallucinating = self.hero.hallucination();
                 if !already || hallucinating {
                     let name = self.trap_name(trap_type, false);
                     let the = hallucinating && self.rng.below(4) == 0;

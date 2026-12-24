@@ -8,7 +8,7 @@
 //! The names of body parts for each kind of monster, and the hero's.
 //! C: polyself.c
 
-use crate::game::Game;
+use crate::game::{Game, Hero};
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
 
@@ -31,12 +31,6 @@ impl Game {
         part: usize,
     ) -> &'static str {
         body_part_of(&self.monster_type_of(monster), part)
-    }
-
-    /// The hero is right-handed.
-    /// C macro: you.h:URIGHTY
-    pub(crate) fn hero_right_handed(&self) -> bool {
-        self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED
     }
 }
 
@@ -411,6 +405,14 @@ fn body_part_of(t: &nethack_data::tables::MonsterType, part: usize) -> &'static 
         &ANIMAL
     };
     parts[part]
+}
+
+impl Hero {
+    /// The hero is right-handed.
+    /// C macro: you.h:URIGHTY
+    pub(crate) fn hero_right_handed(&self) -> bool {
+        self.handedness == crate::hero::new_hero::RIGHT_HANDED
+    }
 }
 
 #[cfg(test)]

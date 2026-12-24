@@ -20,7 +20,7 @@ use crate::dungeon::level::{D_BROKEN, D_CLOSED};
 use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::body_parts::{EYE, HAND};
 use crate::monster::priest::SpecialMove;
@@ -92,11 +92,6 @@ impl Game {
         } else {
             0
         }
-    }
-
-    /// The rooms of the shops the hero is in.
-    pub(crate) fn hero_shops(&self) -> Vec<u8> {
-        room_letters(&self.hero.shops)
     }
 
     /// Who keeps the shop in room `room`, wherever they are on the level. C
@@ -186,13 +181,13 @@ impl Game {
     /// Whether the hero hears `shopkeeper` speak.
     /// C macro: shk.c:muteshk()
     pub(crate) fn hears_shopkeeper(&self, shopkeeper: MonsterId) -> bool {
-        !self.deaf() && !self.is_mute(shopkeeper)
+        !self.hero.deaf() && !self.is_mute(shopkeeper)
     }
 
     /// How someone talks to the hero, who reads their signs when deaf.
     /// C: shk.c:says()
     pub(crate) fn speaking_verb(&self) -> &'static str {
-        if self.deaf() { "signs" } else { "says" }
+        if self.hero.deaf() { "signs" } else { "says" }
     }
 
     /// C macro: shk.c:muteshk()
@@ -205,7 +200,7 @@ impl Game {
     /// C: shknam.c:shkname()
     pub(crate) fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
         let mut name = self.shop_of(shopkeeper).name.clone();
-        if self.hallucination() && !self.program.state.game_over {
+        if self.hero.hallucination() && !self.program.state.game_over {
             // C first asks for the monster's name, which is random.
             self.random_monster_name();
             let kinds = SHTYPES.iter().filter(|s| s.probability != 0).count() as i32;
@@ -227,7 +222,7 @@ impl Game {
     /// Whether `shopkeeper` is Izchak, of the Minetown lighting store.
     /// C: shknam.c:is_izchak()
     pub(super) fn is_izchak(&self, shopkeeper: MonsterId, override_hallucination: bool) -> bool {
-        if self.hallucination() && !override_hallucination {
+        if self.hero.hallucination() && !override_hallucination {
             return false;
         }
         let m = self.monsters.get(shopkeeper);
@@ -251,7 +246,7 @@ impl Game {
             ["it", "its", "it"],
             ["they", "their", "them"],
         ];
-        if self.hallucination() {
+        if self.hero.hallucination() {
             return GENDERS[self.rng.below(4) as usize];
         }
         let t = self.monster_type_of(monster);
@@ -305,22 +300,10 @@ impl Game {
                 }
             }
         }
-        if self.hero_shops().contains(&room) {
+        if self.hero.hero_shops().contains(&room) {
             self.settle_bill(Some(shopkeeper));
             self.shop_of_mut(shopkeeper).bill_state = BillState::None;
-            self.remove_hero_shop(room);
-        }
-    }
-
-    /// Takes shop room `room` off the shops the hero is in.
-    /// C: shk.c:remove_ushop()
-    fn remove_hero_shop(&mut self, room: u8) {
-        let shops = &mut self.hero.shops;
-        let length = room_letters(shops).len();
-        if let Some(at) = shops[..length].iter().position(|&c| c == room) {
-            // Shift what follows, up to the terminator, down over it.
-            shops.copy_within(at + 1..length, at);
-            shops[length - 1] = 0;
+            self.hero.remove_hero_shop(room);
         }
     }
 
@@ -475,7 +458,7 @@ impl Game {
             Coord { x, y },
             crate::dungeon::teleport::RLOC_NOMSG,
         ) && in_the_way
-            && !self.deaf()
+            && !self.hero.deaf()
             && !self.is_mute(shopkeeper)
         {
             self.verbalize("Out of my way, scum!");
@@ -570,7 +553,7 @@ impl Game {
     /// The Keystone Kops come for the hero, who robbed `shopkeeper`.
     /// C: shk.c:call_kops()
     fn call_kops(&mut self, shopkeeper: MonsterId, near_shop: bool) {
-        if !self.deaf() {
+        if !self.hero.deaf() {
             self.print_message("An alarm sounds!");
         }
         let no_kops = [
@@ -585,7 +568,7 @@ impl Game {
                 .flags
                 .intersects(G_GONE)
         });
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         if !self.anger_guards(deaf) && no_kops {
             if self.flags.verbose && !deaf {
                 self.print_message("But no one seems to respond to it.");
@@ -686,7 +669,7 @@ impl Game {
             self.repair_shop(shopkeeper);
         }
         let hero = self.hero.position;
-        let hero_distance = self.distance_to_hero(x, y);
+        let hero_distance = self.hero.distance_to_hero(x, y);
         let in_reach =
             self.monsters.get(shopkeeper).species != PM_GRID_BUG || x == hero.x || y == hero.y;
         if hero_distance < 3 && in_reach {
@@ -724,7 +707,7 @@ impl Game {
             if self.monsters.get(shopkeeper).can_see && self.monster_can_see_hero(shopkeeper) {
                 goal = hero;
             }
-        } else if !self.invisible() && self.hero.steed.is_none() {
+        } else if !self.hero.invisible() && self.hero.steed.is_none() {
             hero_on_door = hero == door;
             let bad_goods = hero_on_door && self.brings_digging_tool();
             if hero_on_door {
@@ -733,7 +716,7 @@ impl Game {
                 }
                 avoid = !bad_goods;
             } else {
-                avoid = self.hero.shops[0] != 0 && self.distance_to_hero(goal.x, goal.y) > 8;
+                avoid = self.hero.shops[0] != 0 && self.hero.distance_to_hero(goal.x, goal.y) > 8;
             }
             let near_post = nethack_data::support::util::distance_squared(Coord { x, y }, goal) < 3;
             if ((robbed == 0 && bill_count == 0 && debit == 0) || avoid) && near_post {
@@ -761,7 +744,7 @@ impl Game {
         let hero = self.hero.position;
         [PICK_AXE, DWARVISH_MATTOCK].into_iter().any(|tool| {
             self.carrying(tool).is_some()
-                || (self.fast() && self.object_kind_at(tool, hero.x, hero.y))
+                || (self.hero.fast() && self.object_kind_at(tool, hero.x, hero.y))
         })
     }
 
@@ -870,7 +853,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(shopkeeper);
-        let far = !self.is_within_hero_distance(m.position, 5);
+        let far = !self.hero.is_within_hero_distance(m.position, 5);
         let shop = self.shop_of(shopkeeper);
         if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
             return;
@@ -1041,7 +1024,7 @@ impl Game {
         let (mut seen, mut present) = (0, 0);
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
-                if self.hero_at(x, y) {
+                if self.hero.hero_at(x, y) {
                     continue;
                 }
                 let Some(monster) = self.monster_at_position(x, y) else {
@@ -1059,7 +1042,9 @@ impl Game {
                 }
             }
         }
-        if self.blind() && !(self.blind_telepathy() || self.has_property(DETECT_MONSTERS)) {
+        if self.hero.blind()
+            && !(self.hero.blind_telepathy() || self.hero.has_property(DETECT_MONSTERS))
+        {
             present += 1; // Force feedback to be less specific.
         }
         let seems = if seen < present { "seems to be" } else { "is" };
@@ -1077,7 +1062,7 @@ impl Game {
         let known_empty = room_letters(&self.context.loop_state.empty_shops).contains(&room);
         let nobody = |g: &mut Game| {
             g.context.loop_state.empty_shops = g.hero.shops;
-            g.remove_hero_shop(room);
+            g.hero.remove_hero_shop(room);
         };
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
@@ -1122,7 +1107,7 @@ impl Game {
         if self.is_mute(shopkeeper) || self.shop_of(shopkeeper).following {
             return; // No dialog.
         }
-        if self.invisible() {
+        if self.hero.invisible() {
             let name = self.shopkeeper_name_upper(shopkeeper);
             self.print_message(&format!("{name} senses your presence."));
             if self.hears_shopkeeper(shopkeeper) {
@@ -1193,7 +1178,7 @@ impl Game {
                 self.print_message_the(&format!("atmosphere at {whose} {kind} seems unwelcoming."));
             }
         } else if robbed != 0 {
-            if !self.deaf() {
+            if !self.hero.deaf() {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} mutters imprecations against shoplifters."));
             } else {
@@ -1254,7 +1239,7 @@ impl Game {
                 return true;
             }
             let hero = self.hero.position;
-            return self.fast()
+            return self.hero.fast()
                 && (self.object_kind_at(PICK_AXE, hero.x, hero.y)
                     || self.object_kind_at(DWARVISH_MATTOCK, hero.x, hero.y));
         }
@@ -1264,7 +1249,7 @@ impl Game {
             ("pick-axe", picks)
         } else {
             // The shopkeeper calls it by its right name.
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.make_known(DWARVISH_MATTOCK);
             }
             ("mattock", mattocks)
@@ -1393,7 +1378,7 @@ impl Game {
         if (m.position) != post
             || m.is_helpless()
             || !(x == post.x - 1 || x == post.x + 1 || y == post.y - 1 || y == post.y + 1)
-            || !(self.invisible()
+            || !(self.hero.invisible()
                 || self.carrying(PICK_AXE).is_some()
                 || self.carrying(DWARVISH_MATTOCK).is_some()
                 || self.hero.steed.is_some())
@@ -1406,7 +1391,7 @@ impl Game {
 
     fn report_shopkeeper_blocks(&mut self, shopkeeper: MonsterId) {
         let name = self.shopkeeper_name_upper(shopkeeper);
-        let senses = if self.invisible() {
+        let senses = if self.hero.invisible() {
             " senses your motion and"
         } else {
             ""
@@ -1431,11 +1416,11 @@ impl Game {
             return false;
         }
         let monster = self.monster_at_position(x, y);
-        let here = self.hero_at(x, y);
+        let here = self.hero.hero_at(x, y);
         if damage.terrain < Terrain::Room as i8 {
             // The spot mustn't be occupied.
             let m = self.monsters.get(shopkeeper);
-            if (here && !self.has_property(PASSES_WALLS))
+            if (here && !self.hero.has_property(PASSES_WALLS))
                 || m.position == (Coord { x, y })
                 || monster.is_some_and(|m| !self.monster_type_of(m).passes_walls())
             {
@@ -1484,7 +1469,7 @@ impl Game {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let what = if near { "an incantation" } else { "something" };
             self.print_message(&format!("{name} whispers {what}."));
-        } else if !self.deaf() && near {
+        } else if !self.hero.deaf() && near {
             self.you_hear("someone muttering an incantation.");
         }
         let damage = self.level.damage[index];
@@ -1565,7 +1550,7 @@ impl Game {
             let hero = self.hero.position;
             if self.shop_room_inside(hero) == self.shop_of(shopkeeper).shop_room as u8 {
                 self.you_feel("more claustrophobic than before.");
-            } else if !self.deaf() && self.rng.below(10) == 0 {
+            } else if !self.hero.deaf() && self.rng.below(10) == 0 {
                 self.message_no_repeat("The dungeon acoustics noticeably change.");
             }
         }
@@ -1737,8 +1722,8 @@ impl Game {
                 self.pet_yelps(shopkeeper);
             }
         } else {
-            let known = pursues || in_shop || self.is_within_hero_distance(at, 1);
-            if self.deaf() {
+            let known = pursues || in_shop || self.hero.is_within_hero_distance(at, 1);
+            if self.hero.deaf() {
                 // See UB-022 for the order of the draws.
                 let (name, mood, his) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let his = self.shopkeeper_his(shopkeeper);
@@ -1789,7 +1774,7 @@ impl Game {
                 if let Some((chosen, place)) = &mut found
                     && *chosen == shopkeeper
                 {
-                    let distance = self.distance_to_hero(x, y);
+                    let distance = self.hero.distance_to_hero(x, y);
                     if distance < nearest_damage {
                         nearest_damage = distance;
                         *place = damage.place;
@@ -1813,7 +1798,7 @@ impl Game {
                 }
                 found = Some((shopkeeper, damage.place));
                 nearest_keeper = distance;
-                nearest_damage = self.distance_to_hero(x, y);
+                nearest_damage = self.hero.distance_to_hero(x, y);
             }
         }
         let Some((shopkeeper, at)) = found.filter(|_| cost != 0) else {
@@ -1836,13 +1821,13 @@ impl Game {
             return;
         }
         if in_shop {
-            if !self.is_within_hero_distance(
+            if !self.hero.is_within_hero_distance(
                 Coord {
                     x: keeper_x,
                     y: keeper_y,
                 },
                 1,
-            ) && self.is_within_hero_distance(
+            ) && self.hero.is_within_hero_distance(
                 Coord {
                     x: keeper_x,
                     y: keeper_y,
@@ -1854,7 +1839,7 @@ impl Game {
                 self.move_monster_next_to_with(shopkeeper, RLOC_NOMSG);
             }
             let m = self.monsters.get(shopkeeper);
-            if !self.is_within_hero_distance(m.position, 1) {
+            if !self.hero.is_within_hero_distance(m.position, 1) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
                 return;
             }
@@ -1875,7 +1860,7 @@ impl Game {
             self.move_monster_to(shopkeeper, at, RLOC_MSG);
         }
         let funds = self.money_count() + self.shop_of(shopkeeper).credit;
-        if (!self.is_within_hero_distance(at, 1) && !in_shop)
+        if (!self.hero.is_within_hero_distance(at, 1) && !in_shop)
             || cannot_mollify
             || funds < cost
             || self.rng.below(50) == 0
@@ -1888,7 +1873,7 @@ impl Game {
 
     /// C: shk.c:pay_for_damage()
     fn offer_restitution(&mut self, shopkeeper: MonsterId, cost: i64, animal: bool) {
-        if self.invisible() {
+        if self.hero.invisible() {
             let name = self.shopkeeper_name(shopkeeper);
             self.your(&format!("invisibility does not fool {name}!"));
         }
@@ -1981,14 +1966,6 @@ impl Game {
                 || self.shop_of(shopkeeper).usual_position == Coord { x, y })
     }
 
-    /// Whether `at` is at most `n` steps from the hero.
-    /// C: apply.c:um_dist(), negated
-    fn is_within_hero_distance(&self, at: Coord, n: i16) -> bool {
-        let Coord { x, y } = at;
-        let hero = self.hero.position;
-        (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
-    }
-
     /// C: shk.c:inhishop()
     pub(crate) fn in_own_shop(&self, shopkeeper: MonsterId) -> bool {
         self.monster_in_own_shop(self.monsters.get(shopkeeper))
@@ -2024,6 +2001,33 @@ impl Game {
     }
 }
 
+impl Hero {
+    /// The rooms of the shops the hero is in.
+    pub(crate) fn hero_shops(&self) -> Vec<u8> {
+        room_letters(&self.shops)
+    }
+
+    /// Whether `at` is at most `n` steps from the hero.
+    /// C: apply.c:um_dist(), negated
+    fn is_within_hero_distance(&self, at: Coord, n: i16) -> bool {
+        let Coord { x, y } = at;
+        let hero = self.position;
+        (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
+    }
+
+    /// Takes shop room `room` off the shops the hero is in.
+    /// C: shk.c:remove_ushop()
+    fn remove_hero_shop(&mut self, room: u8) {
+        let shops = &mut self.shops;
+        let length = room_letters(shops).len();
+        if let Some(at) = shops[..length].iter().position(|&c| c == room) {
+            // Shift what follows, up to the terminator, down over it.
+            shops.copy_within(at + 1..length, at);
+            shops[length - 1] = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::game::Game;
@@ -2032,10 +2036,10 @@ mod tests {
     fn removing_a_shop_shifts_the_rest_down_to_the_terminator() {
         let mut game = Game::new(1, 1);
         game.hero.shops = [3, 5, 4, 0, 9];
-        game.remove_hero_shop(5);
+        game.hero.remove_hero_shop(5);
         // As C's string shift: the byte after the terminator stays.
         assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
-        game.remove_hero_shop(7);
+        game.hero.remove_hero_shop(7);
         assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
     }
 }

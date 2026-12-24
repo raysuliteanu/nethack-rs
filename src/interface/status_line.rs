@@ -401,7 +401,7 @@ impl Game {
                 "status 'reassess' before init"
             );
         }
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         for info in &STATUS_FIELDS {
             let format = if info.field == BL_TITLE && self.options.instance_flags.wc2_hitpointbar {
                 "%-30.30s"
@@ -455,7 +455,7 @@ impl Game {
     /// The hero's rank, or what they have turned into.
     /// C: botl.c:do_statusline1()
     fn status_title(&self) -> String {
-        if !self.hero_polymorphed() {
+        if !self.hero.hero_polymorphed() {
             return self
                 .hero_extras
                 .rank_of(self.hero.experience_level, self.flags.female)
@@ -511,7 +511,7 @@ impl Game {
     /// C: botl.c:do_statusline2()
     pub(super) fn second_status_line(&mut self) -> String {
         use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let place = format!(
             "{}$:{:<2}",
             self.describe_level(),
@@ -524,7 +524,7 @@ impl Game {
         };
         let health = format!(
             "HP:{}({}) Pw:{}({}) AC:{:<2}",
-            self.current_hit_points().clamp(0, 9999),
+            self.hero.current_hit_points().clamp(0, 9999),
             most.min(9999),
             self.hero.energy.min(9999),
             self.hero.max_energy.min(9999),
@@ -565,12 +565,12 @@ impl Game {
             (sick(SICK_NONVOMITABLE), "TermIll"),
             (hunger != NOT_HUNGRY, HU_STAT[hunger as usize]),
             (burden > 0, ENC_STAT[burden as usize]),
-            (self.blind(), "Blind"),
-            (self.deaf(), "Deaf"),
-            (self.stunned(), "Stun"),
-            (self.confusion(), "Conf"),
-            (self.hallucination(), "Hallu"),
-            (self.levitation(), "Lev"),
+            (self.hero.blind(), "Blind"),
+            (self.hero.deaf(), "Deaf"),
+            (self.hero.stunned(), "Stun"),
+            (self.hero.confusion(), "Conf"),
+            (self.hero.hallucination(), "Hallu"),
+            (self.hero.levitation(), "Lev"),
             (self.flying(), "Fly"),
             (self.hero.steed.is_some(), "Ride"),
         ]
@@ -587,7 +587,7 @@ impl Game {
         // The port lays the fields out by options, such as hitpointbar,
         // that may have changed since it last heard.
         self.tell_port_settings();
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         let index = 1 - self.interface.status_lines.current_index;
         self.interface.status_lines.current_index = index;
@@ -628,7 +628,7 @@ impl Game {
             _ => "Lawful",
         }
         .to_owned();
-        let hit_points = self.current_hit_points().max(0);
+        let hit_points = self.hero.current_hit_points().max(0);
         let most = if polymorphed {
             self.hero.polymorph_max_hit_points
         } else {
@@ -888,7 +888,7 @@ impl Game {
     /// C: botl.c:evaluate_and_notify_windowport()
     fn evaluate_and_notify_status(&mut self, index: usize) {
         let mut updated = 0;
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         for info in &STATUS_FIELDS {
             if self.shows_status_field(info.field, polymorphed)
                 && self.evaluate_status_field(info.field, info.kind, index)

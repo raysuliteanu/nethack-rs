@@ -136,7 +136,7 @@ impl Game {
                     return ECMD_TIME;
                 }
             }
-            if level.blocked.is_empty() && self.blind() {
+            if level.blocked.is_empty() && self.hero.blind() {
                 // Does not give away stairs the hero does not know of.
                 let glyph =
                     self.level.memory[crate::dungeon::level::cell_index(hero_x, hero_y)].glyph;
@@ -167,7 +167,7 @@ impl Game {
             return ECMD_OK;
         }
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+        if self.hero.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             self.hero.undetected = false;
             if self.flying() {
                 self.you("fly out of hiding."); // Lurker above.
@@ -400,8 +400,8 @@ impl Game {
     /// C: do.c:familiar_level_msg()
     fn feel_deja_vu(&mut self) {
         let which = self.rng.below(4);
-        let seems = if self.blind() { "seems" } else { "looks" };
-        let text = match (which, self.hallucination()) {
+        let seems = if self.hero.blind() { "seems" } else { "looks" };
+        let text = match (which, self.hero.hallucination()) {
             (0, false) => "You have a sense of deja vu.".to_owned(),
             (1, false) => "You feel like you've been here before.".to_owned(),
             (2, false) => format!("This place {seems} familiar..."),
@@ -634,7 +634,7 @@ impl Game {
                 self.hero_on_up_stairs();
             }
             if up {
-                let great_effort = self.hero_extras.worn.ball.is_some() && !self.levitation();
+                let great_effort = self.hero_extras.worn.ball.is_some() && !self.hero.levitation();
                 if self.flags.verbose || great_effort {
                     let climb = self.hero_locomotion("climb");
                     let who = if great_effort {

@@ -151,7 +151,7 @@ impl Game {
             // attacking, i.e. a floating eye.
             if cut
                 || self.monsters.get(monster).is_dead()
-                || !self.hero_polymorphed()
+                || !self.hero.hero_polymorphed()
                 || self.context.multi_turn < 0
             {
                 break;
@@ -762,7 +762,7 @@ impl Game {
         match attack.damage_type {
             AD_PHYS | AD_WERE | AD_HEAL | AD_LEGS => self.form_hurts(monster, attack, hit),
             AD_STUN => {
-                if !self.blind() {
+                if !self.hero.blind() {
                     let staggers = plural(self.monster_type_of(monster).stagger("stagger"));
                     self.form_target(monster, &format!("{staggers} for a moment."));
                 }
@@ -794,7 +794,7 @@ impl Game {
             AD_BLND => {
                 let kind = attack.kind;
                 if self.can_blind(Some(Creature::Hero), Creature::Monster(monster), kind, None) {
-                    if !self.blind() && self.monsters.get(monster).can_see {
+                    if !self.hero.blind() && self.monsters.get(monster).can_see {
                         self.form_target(monster, "is blinded.");
                     }
                     let m = self.monsters.get_mut(monster);
@@ -809,7 +809,7 @@ impl Game {
                     && !self.monsters.get(monster).cancelled
                 {
                     if self.monsters.get(monster).species == PM_CLAY_GOLEM {
-                        if !self.blind() {
+                        if !self.hero.blind() {
                             let whose = possessive(&self.monster_name(monster));
                             self.print_message(&format!(
                                 "Some writing vanishes from {whose} head!"
@@ -852,7 +852,7 @@ impl Game {
                     && hit.damage < self.monsters.get(monster).hit_points
                     && !self.form_attack_negated(monster, true)
                 {
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         self.form_target(monster, "is frozen by you!");
                     }
                     let turns = self.rng.roll(10);
@@ -864,7 +864,7 @@ impl Game {
                 {
                     let turns = self.rng.roll(10);
                     if self.put_monster_to_sleep(monster, turns, None) {
-                        if !self.blind() {
+                        if !self.hero.blind() {
                             self.form_target(monster, "is put to sleep by you!");
                         }
                         self.sleeper_lets_go(monster);
@@ -959,7 +959,7 @@ impl Game {
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);
         let damage_type = attack.damage_type;
-        let seen = !self.blind();
+        let seen = !self.hero.blind();
         if seen {
             let what = match damage_type {
                 AD_FIRE => {
@@ -1037,7 +1037,7 @@ impl Game {
         }
         // Record the name before losing sight of monster.
         let name = self.monster_name_upper(monster);
-        let sees = |g: &Self| g.can_see_monster(monster) || g.is_engulfing_hero(monster);
+        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfing_hero(monster);
         let saw = sees(self);
         if self.hero_teleports_monster(monster, false) && saw && !sees(self) {
             self.print_message(&format!("{name} suddenly disappears!"));
@@ -1424,11 +1424,11 @@ impl Game {
             if let Some(gold) = gold.take() {
                 self.monster_pick_up(monster, gold);
             }
-            if !self.hero_polymorphed() {
+            if !self.hero.hero_polymorphed() {
                 break; // No longer have ability to steal.
             }
             let worn = self.objects.get(object).worn_mask;
-            if self.objects.get(object).artifact != 0 && !self.blind() {
+            if self.objects.get(object).artifact != 0 && !self.hero.blind() {
                 self.find_artifact(object);
             }
             self.extract_from_monster_inventory(monster, object, true);
@@ -1552,7 +1552,7 @@ impl Game {
             }
         }
         let eats = attack.damage_type == AD_DGST;
-        let slow = self.has_property(SLOW_DIGESTION);
+        let slow = self.hero.has_property(SLOW_DIGESTION);
         let petrifying = (t.touch_petrifies() || (eats && t.index == i32::from(PM_MEDUSA.0)))
             && !self.resists_stoning(Creature::Hero);
         // Engulfing a cockatrice or digesting a Rider or Medusa.
@@ -1740,7 +1740,7 @@ impl Game {
             let mut finished = format!("You totally digest {name}.");
             if turns != 0 {
                 self.you(&format!("digest {name}."));
-                if self.has_property(SLOW_DIGESTION) {
+                if self.hero.has_property(SLOW_DIGESTION) {
                     turns *= 2;
                 }
                 self.set_multi_turn(-turns);
@@ -1806,7 +1806,7 @@ impl Game {
     /// Whether the hero is invisible and can't see that.
     /// C macro: youprop.h:Invisible
     fn hero_is_unseen_by_self(&self) -> bool {
-        self.hero_invisible() && !self.see_invisible()
+        self.hero.hero_invisible() && !self.hero.see_invisible()
     }
 }
 

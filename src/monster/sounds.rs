@@ -84,12 +84,12 @@ impl Game {
             return;
         }
         // Presumably nearness and soundok checks have already been made.
-        let verb = if self.hallucination() {
+        let verb = if self.hero.hallucination() {
             self.hallucinated_sound()
         } else {
             self.growl_verb(monster)
         };
-        if self.can_see_monster(monster) || !self.deaf() {
+        if self.can_see_monster(monster) || !self.hero.deaf() {
             let name = self.monster_name_upper(monster);
             let verb = verb_tense(None, verb);
             self.print_message(&format!("{name} {verb}!"));
@@ -108,7 +108,7 @@ impl Game {
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
         }
-        let verb = if self.hallucination() {
+        let verb = if self.hero.hallucination() {
             self.hallucinated_sound()
         } else {
             let (heard, seen) = match sound {
@@ -120,7 +120,7 @@ impl Game {
                 MS_WAIL => ("wail", "cringe"),
                 _ => return,
             };
-            if self.deaf() { seen } else { heard }
+            if self.hero.deaf() { seen } else { heard }
         };
         self.monster_makes_sound(monster, verb, '!', 12);
     }
@@ -132,7 +132,7 @@ impl Game {
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
         }
-        let verb = if self.hallucination() {
+        let verb = if self.hero.hallucination() {
             self.hallucinated_sound()
         } else {
             match sound {

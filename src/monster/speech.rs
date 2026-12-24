@@ -89,7 +89,7 @@ impl Game {
             !m.is_helpless()
                 && m.can_see
                 && t.has_eyes()
-                && (!self.has_property(INVIS) || t.perceives())
+                && (!self.hero.has_property(INVIS) || t.perceives())
                 && m.position == (Coord { x, y }) // Not a worm's tail.
         })
     }
@@ -170,7 +170,7 @@ impl Game {
                 && self.responsive_monster_at(Coord { x, y }).is_some();
             if visible
                 || unseen
-                || (statue && self.hallucination())
+                || (statue && self.hero.hallucination())
                 || answers
                 || !(self.accessible(x, y)
                     || self.terrain_at(x, y) == crate::dungeon::level::Terrain::IronBars)
@@ -178,7 +178,7 @@ impl Game {
                 break;
             }
         }
-        if unseen || (statue && self.hallucination()) {
+        if unseen || (statue && self.hero.hallucination()) {
             let what = if unseen { "unseen " } else { "" };
             self.print_message(&format!("That {what}creature is ignoring you!"));
             return true;
@@ -204,7 +204,7 @@ impl Game {
             self.hero.position,
             Coord { x, y },
         ) <= 1
-            && !self.deaf()
+            && !self.hero.deaf()
             && self.monster_makes_noise(monster) != 0
         {
             if !visible {
@@ -239,7 +239,7 @@ impl Game {
             }
             return;
         }
-        let deaf = self.deaf();
+        let deaf = self.hero.deaf();
         let which = if deaf {
             self.rng.range(2, 1)
         } else {
@@ -281,8 +281,8 @@ impl Game {
             return ECMD_OK;
         }
         let hero = self.hero.position;
-        if !self.deaf()
-            && !self.blind()
+        if !self.hero.deaf()
+            && !self.hero.blind()
             && let Some(object) = self.priced_object_at(hero)
         {
             // Standing on something in a shop and chatting causes the shopkeeper
@@ -344,7 +344,7 @@ impl Game {
         // If this monster is waiting for something, prod it into action.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         let m = self.monsters.get(monster);
-        if !self.deaf() && m.tameness != 0 && m.eating_timeout != 0 {
+        if !self.hero.deaf() && m.tameness != 0 && m.eating_timeout != 0 {
             if !self.can_spot_monster(monster) {
                 self.map_invisible(x, y);
             }
@@ -352,7 +352,7 @@ impl Game {
             self.print_message(&format!("{name} is eating noisily."));
             return ECMD_OK;
         }
-        if self.deaf() {
+        if self.hero.deaf() {
             let response = if t.humanoid() {
                 "falls on deaf ears"
             } else {
@@ -376,9 +376,9 @@ impl Game {
             .visible_object_at(x, y)
             .is_some_and(|o| self.objects.get(o).kind == STATUE)
         {
-            if !self.blind() {
+            if !self.hero.blind() {
                 // If hallucinating, you can't tell it's a statue.
-                let what = if self.hallucination() {
+                let what = if self.hero.hallucination() {
                     self.random_monster_name()
                 } else {
                     "statue".to_owned()
@@ -388,20 +388,20 @@ impl Game {
             return true;
         }
         let terrain = self.terrain_at(x, y);
-        if self.deaf() || !(terrain.is_wall() || terrain == Terrain::SecretDoor) {
+        if self.hero.deaf() || !(terrain.is_wall() || terrain == Terrain::SecretDoor) {
             return false;
         }
         // Talking to a wall; secret door remains hidden by behaving like a
         // wall; IS_WALL() test excludes solid rock even when that serves as a
         // wall bordering a corridor.
-        if self.blind()
+        if self.hero.blind()
             && !self.level.memory[crate::dungeon::level::cell_index(x, y)]
                 .last_seen_terrain
                 .is_wall()
         {
             // When blind, you can only talk to a wall if it has already been
             // mapped as a wall.
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             let reply = self.wall_talk();
             self.print_message_the(&format!("wall {reply}"));
         } else {
@@ -433,13 +433,13 @@ impl Game {
         // Presumably nearness and sleep checks have already been made.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster).clone();
-        if self.deaf() {
+        if self.hero.deaf() {
             return ECMD_OK;
         }
         // Shopkeepers can handle being unable to speak.
         if t.is_silent() && !m.is_shopkeeper {
             let name = self.monster_name_upper(monster);
-            let what = if self.hallucination() {
+            let what = if self.hero.hallucination() {
                 self.wall_talk()
             } else {
                 "makes no sound."
@@ -464,14 +464,14 @@ impl Game {
         } else if sound == MS_ORC
             && (crate::monster::monster_type::same_race(&t, &hero)
                 || crate::monster::monster_type::same_race(&t, &race)
-                || self.hallucination())
+                || self.hero.hallucination())
         {
             // Some normally non-speaking types can/will speak if hero is
             // similar.
             sound = MS_HUMANOID;
         } else if sound == MS_MOO && m.tameness == 0 {
             sound = MS_BELLOW;
-        } else if self.hallucination() && self.seems_a_gecko(monster) {
+        } else if self.hero.hallucination() && self.seems_a_gecko(monster) {
             // Silliness; formerly had a slight chance to interfere with
             // shopping.
             sound = MS_SELL;
@@ -737,7 +737,7 @@ impl Game {
                 Speech::Nothing
             }
             MS_SELL
-                if !self.hallucination()
+                if !self.hero.hallucination()
                     || t.is_silent()
                     || (m.is_shopkeeper && self.rng.below(2) == 0) =>
             {
@@ -793,7 +793,7 @@ impl Game {
         let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
         let night = nethack_data::support::calendar::night(&now);
         let form = self.hero.current_species;
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let kindred = polymorphed && matches!(form, PM_VAMPIRE | PM_VAMPIRE_LEADER);
         let night_child =
             polymorphed && matches!(form, PM_WOLF | PM_WINTER_WOLF | PM_WINTER_WOLF_CUB);
@@ -926,7 +926,7 @@ impl Game {
         } else if t.symbol == S_CENTAUR {
             Speech::Does("discusses hunting.")
         } else if t.is_gnome() {
-            let plan = if self.hallucination() {
+            let plan = if self.hero.hallucination() {
                 self.rng.below(4)
             } else {
                 0

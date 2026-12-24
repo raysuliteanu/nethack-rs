@@ -348,7 +348,7 @@ impl Game {
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
             if self.rng.below(3) == 0
-                && !self.has_property(DRAIN_RES)
+                && !self.hero.has_property(DRAIN_RES)
                 && !self.magic_attack_negated(aggressor, defender, true)
             {
                 self.lose_experience_level(Some("life drainage"));
@@ -768,14 +768,14 @@ impl Game {
             Creature::Hero => {
                 let kind = attack.kind;
                 if self.can_blind(Some(Creature::Monster(aggressor)), defender, kind, None) {
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         let name = self.monster_name_upper(aggressor);
                         self.print_message(&format!("{name} blinds you!"));
                     }
                     let already =
                         self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
                     self.make_blinded(already + i64::from(result.damage), false);
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         self.your("vision quickly clears.");
                     }
                 }
@@ -843,8 +843,8 @@ impl Game {
             return;
         }
         let Creature::Monster(d) = defender else {
-            if !self.deaf() {
-                if self.blind() {
+            if !self.hero.deaf() {
+                if self.hero.blind() {
                     self.you_hear("laughter.");
                 } else {
                     let name = self.monster_name_upper(aggressor);
@@ -884,7 +884,7 @@ impl Game {
             self.aggressor_killed(aggressor, d, result);
             return;
         }
-        if !self.deaf() {
+        if !self.hero.deaf() {
             if !self.context.fight_state.visible {
                 self.you_hear("laughter.");
             } else if self.can_see_monster(aggressor) {
@@ -1056,7 +1056,7 @@ impl Game {
             return;
         }
         // Negative armor class doesn't reduce this damage.
-        if self.has_property(HALF_PHDAM) {
+        if self.hero.has_property(HALF_PHDAM) {
             result.damage = (result.damage + 1) / 2;
         }
         self.monster_damages_hero(aggressor, result.damage);
@@ -1099,7 +1099,7 @@ impl Game {
         if i32::from(self.hero.attributes.values[A_INT])
             <= self.hero_extras.attribute_minimum(A_INT)
         {
-            if self.has_property(LIFESAVED) {
+            if self.hero.has_property(LIFESAVED) {
                 self.hero_dies(
                     crate::end_of_game::Death::Died,
                     crate::end_of_game::Killer::By("brainlessness"),
@@ -1268,8 +1268,9 @@ impl Game {
                 self.urgent_message(&format!("{name} {verb} itself around you!"));
             }
         } else if holds {
-            let breathes =
-                self.has_property(SWIMMING) || self.hero_amphibious() || self.hero_breathless();
+            let breathes = self.hero.has_property(SWIMMING)
+                || self.hero_amphibious()
+                || self.hero_breathless();
             if self.is_pool(x, y) && !breathes {
                 let name = self.monster_name_upper(aggressor);
                 self.urgent_message(&format!("{name} drowns you..."));
@@ -1318,10 +1319,10 @@ impl Game {
                 && self.rng.below(3) == 0
                 && !self.magic_attack_negated(aggressor, defender, true)
             {
-                if self.has_property(FREE_ACTION) {
+                if self.hero.has_property(FREE_ACTION) {
                     self.you("momentarily stiffen.");
                 } else {
-                    if self.blind() {
+                    if self.hero.blind() {
                         self.you("are frozen!");
                     } else {
                         let name = self.monster_name(aggressor);
@@ -1392,7 +1393,7 @@ impl Game {
                 self.monsters_forget_resistance(M_SEEN_SLEEP);
                 let turns = self.rng.roll(10);
                 self.fall_asleep(-turns, true);
-                if self.blind() {
+                if self.hero.blind() {
                     self.you("are put to sleep!");
                 } else {
                     let name = self.monster_name(aggressor);
@@ -1442,7 +1443,7 @@ impl Game {
             if t.flaming() {
                 self.print_message_the("slime burns away!");
                 result.damage = 0;
-            } else if self.has_property(UNCHANGING)
+            } else if self.hero.has_property(UNCHANGING)
                 || t.noncorporeal()
                 || t.index == i32::from(PM_GREEN_SLIME.0)
             {
@@ -1556,7 +1557,7 @@ impl Game {
             if !cancelled && self.rng.below(4) == 0 && !waiting {
                 let more = self.rng.below(6);
                 self.monsters.get_mut(aggressor).special_attack_timeout += result.damage + more;
-                self.you(if self.confusion() {
+                self.you(if self.hero.confusion() {
                     "are getting even more confused."
                 } else {
                     "are getting confused."
@@ -1595,7 +1596,7 @@ impl Game {
             Creature::Hero => {
                 self.report_hit(aggressor, attack);
                 let damage = self.maybe_half_physical_damage(result.damage);
-                if damage < self.current_hit_points() {
+                if damage < self.hero.current_hit_points() {
                     if !negated {
                         self.monster_polymorphs_hero(aggressor, result);
                     } else if self.monsters.get(aggressor).cancelled {
@@ -1668,7 +1669,7 @@ impl Game {
             return;
         }
         let roll = self.rng.below(20);
-        let resists = self.has_property(ANTIMAGIC);
+        let resists = self.hero.has_property(ANTIMAGIC);
         match roll {
             17..=19 if !resists => {
                 self.hero_touched_by_death(aggressor);
@@ -2016,20 +2017,20 @@ impl Game {
                 return;
             }
             if cancelled {
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     let name = self.monster_name(aggressor);
                     self.you_hear(&format!("a cough from {name}!"));
                 }
                 return;
             }
-            if self.hallucination() && !self.blind() {
+            if self.hero.hallucination() && !self.hero.blind() {
                 self.you_hear("hissing."); // You_hear() deals with Deaf/!Deaf.
                 let name = self.monster_name_upper(aggressor);
                 self.print_message(&format!("{name} appears to be blowing you a kiss..."));
-            } else if !self.deaf() {
+            } else if !self.hero.deaf() {
                 let whose = possessive(&self.monster_name(aggressor));
                 self.you_hear(&format!("{whose} hissing!"));
-            } else if !self.blind() {
+            } else if !self.hero.blind() {
                 let name = self.monster_name_upper(aggressor);
                 self.print_message(&format!("{name} seems to grimace."));
             }
@@ -2089,7 +2090,7 @@ impl Game {
         // A cancelled nurse is just an ordinary monster, nurses don't heal
         // those that cause petrification.
         let petrifies =
-            self.hero_polymorphed() && self.creature_type(Creature::Hero).touch_petrifies();
+            self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).touch_petrifies();
         if self.monsters.get(aggressor).cancelled || petrifies {
             self.report_hit(aggressor, attack);
             return;
@@ -2110,7 +2111,7 @@ impl Game {
         .any(Option::is_some);
         if armed || dressed {
             if self.hero_extras.role.species == PM_HEALER {
-                if !self.deaf() && self.clock.moves % 5 == 0 {
+                if !self.hero.deaf() && self.clock.moves % 5 == 0 {
                     self.verbalize("Doc, I can't help you unless you cooperate.");
                 }
                 result.damage = 0;
@@ -2132,7 +2133,7 @@ impl Game {
         );
         let healing = self.rng.roll(7);
         let mut leaves = false;
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             self.hero.polymorph_hit_points += healing;
             if self.rng.below(7) == 0 {
                 // No upper limit necessary; effect is temporary.
@@ -2243,7 +2244,7 @@ impl Game {
         // This case is too obvious to ignore, but Nethack is not in general
         // very good at considering height--most short monsters still _can_
         // attack you when you're flying or mounted.
-        let above = self.hero.steed.is_some() || self.levitation() || self.flying();
+        let above = self.hero.steed.is_some() || self.hero.levitation() || self.flying();
         if above && !self.monster_type_of(aggressor).is_flyer() {
             self.print_message(&format!("{name} tries to reach your {side_name} {leg}!"));
             result.damage = 0;
@@ -2313,7 +2314,7 @@ impl Game {
             result.finish(ATTACK_AGGRESSOR_DIED);
             return;
         }
-        if self.flags.verbose && !self.deaf() {
+        if self.flags.verbose && !self.hero.deaf() {
             self.verbalize("Burrrrp!");
         }
         let a = self.monsters.get(aggressor);
@@ -2423,7 +2424,7 @@ impl Game {
                 .any(|&kind| self.creature_type(Creature::Hero).has_damage_type(kind))
             {
                 let name = self.monster_name_upper(aggressor);
-                let how = if self.deaf() {
+                let how = if self.hero.deaf() {
                     "says something but you can't hear it"
                 } else if self.monsters.get(aggressor).inventory.is_some() {
                     "brags about the goods some dungeon explorer provided"
@@ -2437,7 +2438,7 @@ impl Game {
                 result.finish(ATTACK_AGGRESSOR_DONE);
                 return;
             } else if cancelled {
-                if !self.blind() {
+                if !self.hero.blind() {
                     let name = self.monster_name_with_adjective(aggressor, "plain");
                     let (verb, how) = if self.flags.female {
                         ("charm", "unaffected")
@@ -2591,7 +2592,7 @@ impl Game {
         let (weapon, airborne) = match creature {
             Creature::Hero => (
                 self.hero_extras.worn.weapon,
-                self.flying() || self.levitation(),
+                self.flying() || self.hero.levitation(),
             ),
             Creature::Monster(m) => {
                 let t = self.monster_type_of(m);
@@ -2623,26 +2624,27 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_tlpt()
     fn attack_teleports_hero(&mut self, result: &mut AttackResult) {
         if self.flags.verbose {
-            let controlled =
-                self.has_property(TELEPORT_CONTROL) && !self.stunned() && !self.unconscious();
+            let controlled = self.hero.has_property(TELEPORT_CONTROL)
+                && !self.hero.stunned()
+                && !self.unconscious();
             let very = if controlled { "" } else { "very " };
             self.your(&format!("position suddenly seems {very}uncertain!"));
         }
         self.teleport_hero(None);
-        let halved = self.has_property(HALF_PHDAM);
+        let halved = self.hero.has_property(HALF_PHDAM);
         let damage = if halved {
             (result.damage - 1) / 2
         } else {
             result.damage
         };
-        let left = self.current_hit_points();
+        let left = self.hero.current_hit_points();
         if damage >= left {
             result.damage = (left - 1) * if halved { 2 } else { 1 };
             if result.damage < 1 {
                 result.damage = 1;
                 // This might increase current HP beyond maximum HP but it will
                 // be immediately reduced by caller.
-                if left == 1 && self.hero_polymorphed() {
+                if left == 1 && self.hero.hero_polymorphed() {
                     self.hero.polymorph_hit_points += 1;
                 } else if left == 1 {
                     self.hero.hit_points += 1;
@@ -2655,7 +2657,7 @@ impl Game {
     /// C: mhitm.c:mon_poly()
     fn monster_polymorphs_hero(&mut self, aggressor: MonsterId, result: &mut AttackResult) {
         let old = self.hero.current_species;
-        if self.has_property(ANTIMAGIC) {
+        if self.hero.has_property(ANTIMAGIC) {
             let hero = self.hero.position;
             self.shield_effect(hero.x, hero.y);
         } else if !self.unchanging() {
@@ -2963,7 +2965,7 @@ impl Game {
                     // Update its idea of where you are.
                     self.set_believed_hero_position(m);
                 }
-                if !self.stunned() && self.rng.below(4) == 0 {
+                if !self.hero.stunned() && self.rng.below(4) == 0 {
                     self.make_stunned(i64::from(distance + 1), true); // 2 or 3
                 }
             }

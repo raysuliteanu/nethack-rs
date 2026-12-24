@@ -87,7 +87,7 @@ impl Game {
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
                 || (hero
-                    && ((!self.hero_polymorphed()
+                    && ((!self.hero.hero_polymorphed()
                         && u64::from(self.hero_extras.race.self_mask as u32) & artifact.target
                             != 0)
                         || (artifact.target & M2_WERE.bits() != 0
@@ -106,10 +106,10 @@ impl Game {
                 AD_FIRE => !self.resists_fire(creature),
                 AD_COLD => !self.resists_cold(creature),
                 AD_ELEC => !self.resists_shock(creature),
-                AD_MAGM | AD_STUN if hero => !self.has_property(ANTIMAGIC),
+                AD_MAGM | AD_STUN if hero => !self.hero.has_property(ANTIMAGIC),
                 AD_MAGM | AD_STUN => self.rng.below(100) >= i32::from(t.magic_resistance),
                 AD_DRST => !self.resists_poison(creature),
-                AD_DRLI if hero => !self.has_property(DRAIN_RES),
+                AD_DRLI if hero => !self.hero.has_property(DRAIN_RES),
                 AD_DRLI => !self.resists_level_drain(creature),
                 AD_STON => !self.resists_stoning(creature),
                 _ => {
@@ -359,7 +359,7 @@ impl Game {
     /// How much better the hero's spell `spell` hits.
     /// C: zap.c:spell_hit_bonus()
     pub(crate) fn spell_to_hit_bonus(&self, spell: ObjectTypeId) -> i32 {
-        let bonus = match self.skill_level(self.catalog.spell_skill_type(spell)) {
+        let bonus = match self.hero.skill_level(self.catalog.spell_skill_type(spell)) {
             P_ISRESTRICTED | P_UNSKILLED => -4,
             P_SKILLED => 2,
             P_EXPERT => 3,

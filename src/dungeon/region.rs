@@ -305,7 +305,7 @@ impl Game {
                 self.teleport_hero_safely(0);
                 if self.region_danger() {
                     let turns = self.rng.dice(4, 4) + 4;
-                    self.set_intrinsic_timeout(
+                    self.hero.set_intrinsic_timeout(
                         nethack_data::tables::ids::MAGICAL_BREATHING,
                         i64::from(turns),
                     );
@@ -315,7 +315,11 @@ impl Game {
             }
         }
         // Maybe cure blindness too.
-        if self.intrinsic_timeout_of(nethack_data::tables::ids::BLINDED) == 1 {
+        if self
+            .hero
+            .intrinsic_timeout_of(nethack_data::tables::ids::BLINDED)
+            == 1
+        {
             self.make_blinded(0, true);
         }
     }
@@ -328,8 +332,8 @@ impl Game {
         self.is_hero_inside_gas_cloud()
             && !you.nonliving()
             && !self.hero_breathless()
-            && !self.has_property(MAGICAL_BREATHING)
-            && !self.has_property(POISON_RES)
+            && !self.hero.has_property(MAGICAL_BREATHING)
+            && !self.hero.has_property(POISON_RES)
     }
 
     /// Makes `cloud` a gas cloud doing `damage` and adds it to the level.
@@ -364,7 +368,7 @@ impl Game {
     pub(crate) fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.context.action.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
+        if !self.context.action.monster_moving && self.hero.hero_at(x, y) && cloud_size == 1 {
             let unharmed = self.poison_gas_effect(crate::monster::traits::Creature::Hero)
                 == crate::monster::positions::PoisonGasEffect::None;
             inside_cloud |= damage == 0 || unharmed;
@@ -522,9 +526,9 @@ impl Game {
                 self.display.unblock_point(x, y);
             }
         }
-        if !self.blind() && !self.hero.swallowed {
+        if !self.hero.blind() && !self.hero.swallowed {
             for &(x, y) in &spots {
-                if self.hero_at(x, y) {
+                if self.hero.hero_at(x, y) {
                     *within = true;
                 } else if self.display.vision.can_see_location(x, y) {
                     *seen += 1;
@@ -549,7 +553,7 @@ impl Game {
             }
         }
         self.hero.underwater = underwater;
-        if !self.blind() {
+        if !self.hero.blind() {
             for &(x, y) in &spots {
                 if crate::dungeon::level::is_on_map(x, y)
                     && self.display.vision.can_see_location(x, y)
@@ -587,7 +591,7 @@ impl Game {
             return false;
         }
         if !t.is_silent() {
-            if self.display.vision.can_see_location(x, y) || self.distance_to_hero(x, y) < 8 {
+            if self.display.vision.can_see_location(x, y) || self.hero.distance_to_hero(x, y) < 8 {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} coughs!"));
             }
@@ -633,14 +637,14 @@ impl Game {
         {
             return;
         }
-        if !self.blind() {
+        if !self.hero.blind() {
             let eyes = crate::object::names::grammar::plural(
                 self.body_part(crate::monster::body_parts::EYE),
             );
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
         }
-        if self.has_property(POISON_RES) {
+        if self.hero.has_property(POISON_RES) {
             self.you("cough!");
             let hero = self.hero.position;
             self.wake_monsters_near(hero.x, hero.y, 2);

@@ -79,7 +79,7 @@ impl Game {
         {
             self.pet_attacks_from_afar(steed, true);
             return ECMD_TIME;
-        } else if self.hero_polymorphed() {
+        } else if self.hero.hero_polymorphed() {
             self.print_message("Any special ability you may have is purely reflexive.");
         } else {
             self.you("don't have a special ability in your normal form!");
@@ -171,7 +171,7 @@ impl Game {
         let unsuitable = self.is_pool(x, y)
             || self.is_lava(x, y)
             || matches!(terrain, Terrain::Air | Terrain::Cloud);
-        if self.levitation() || unsuitable {
+        if self.hero.levitation() || unsuitable {
             let what = if unsuitable { "solid" } else { "the" };
             self.you(&format!("must be on {what} ground to spin a web."));
             return ECMD_OK;
@@ -307,10 +307,10 @@ impl Game {
             self.impossible(&format!("gaze attack {}?", damage_type.0));
             return ECMD_OK;
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.you_cant("see anything to gaze at.");
             return ECMD_OK;
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             self.you_cant("gaze at anything you can see.");
             return ECMD_OK;
         }
@@ -332,10 +332,10 @@ impl Game {
             looked += 1;
             let m = self.monsters.get(monster);
             let t = self.monster_type_of(monster);
-            if self.invisible() && !t.perceives() {
+            if self.hero.invisible() && !t.perceives() {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} seems not to notice your gaze."));
-            } else if m.invisible && !self.see_invisible() {
+            } else if m.invisible && !self.hero.see_invisible() {
                 let name = self.monster_name_upper(monster);
                 self.you_cant(&format!("see where to gaze at {name}."));
             } else if matches!(
@@ -343,11 +343,11 @@ impl Game {
                 APPEARANCE_FURNITURE | APPEARANCE_OBJECT
             ) {
                 looked -= 1;
-            } else if self.flags.safe_pet && m.tameness != 0 && !self.confusion() {
+            } else if self.flags.safe_pet && m.tameness != 0 && !self.hero.confusion() {
                 let name = self.monster_name_your(monster);
                 self.you(&format!("avoid gazing at {name}."));
             } else {
-                if self.flags.confirm && m.peaceful && !self.confusion() {
+                if self.flags.confirm && m.peaceful && !self.hero.confusion() {
                     let how = if damage_type == AD_CONF {
                         "confuse"
                     } else {
@@ -417,7 +417,7 @@ impl Game {
         }
         if species == PM_FLOATING_EYE {
             let whose = possessive(&self.monster_name(monster));
-            if self.has_property(FREE_ACTION) {
+            if self.hero.has_property(FREE_ACTION) {
                 self.you(&format!("stiffen momentarily under {whose} gaze."));
             } else {
                 self.you(&format!("are frozen by {whose} gaze!"));
@@ -607,7 +607,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let t = self.monster_type_of(monster);
             if m.is_dead()
-                || self.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
+                || self.hero.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
                 || m.peaceful
                 || t.mindless()
             {

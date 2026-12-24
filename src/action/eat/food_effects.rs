@@ -19,7 +19,7 @@
 
 use super::SICK_ALL;
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, Hero, ObjectId};
 use crate::monster::traits::Creature;
 use nethack_data::tables::MonsterType;
 use nethack_data::tables::ids::*;
@@ -35,7 +35,7 @@ impl Game {
             if !m.is_dead()
                 && !m.is_off_map()
                 && self.monster_type_of(monster).olfaction()
-                && self.distance_to_hero(m.position.x, m.position.y) < 7
+                && self.hero.distance_to_hero(m.position.x, m.position.y) < 7
             {
                 self.monster_flees(monster, 0, false, false);
             }
@@ -49,7 +49,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, cursed, special) = (o.kind, o.cursed, o.special);
         let (age, species) = (o.age, o.corpse_species);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let orc = self.hero_counts_as(PM_ORC, MonsterType::is_orc);
         let elf = self.hero_counts_as(PM_ELF, MonsterType::is_elf);
         let you = self.catalog.monster_types[self.hero.current_species.index()];
@@ -77,7 +77,8 @@ impl Game {
                 // C stale_egg()
                 if self.clock.moves - age > 2 * 200 {
                     self.print_message("Ugh.  Rotten egg.");
-                    let n = self.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.dice(10, 4));
+                    let n =
+                        self.hero.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.dice(10, 4));
                     self.make_vomiting(n, true);
                 } else {
                     self.food_feedback(object);
@@ -132,7 +133,7 @@ impl Game {
                 let how = if hallucinating { "primo" } else { "yummy" };
                 self.print_message(&format!("My, this is a {how} {name}!"));
             }
-            APPLE if cursed && !self.has_property(SLEEP_RES) => {}
+            APPLE if cursed && !self.hero.has_property(SLEEP_RES) => {}
             // Only a Mac's C prints this.
             APPLE if cfg!(target_os = "macos") => {
                 self.print_message("Delicious!  Must be a Macintosh!");
@@ -160,7 +161,7 @@ impl Game {
     /// How food `object` tastes.
     fn food_feedback(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let how = if o.cursed {
             if hallucinating { "grody!" } else { "terrible!" }
         } else if matches!(o.kind, CRAM_RATION | K_RATION | C_RATION) {
@@ -194,7 +195,7 @@ impl Game {
             FORTUNE_COOKIE => {
                 let truth = self.blessing_sign(object);
                 self.read_fortune_cookie(truth);
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.becomes_literate("reading the fortune inside a cookie");
                 }
             }
@@ -207,7 +208,7 @@ impl Game {
                 }
                 self.gain_strength(Some(object), 1, true);
                 let n = self.rng.roll(20);
-                if self.hero_polymorphed() {
+                if self.hero.hero_polymorphed() {
                     self.royal_jelly_heals_form(if cursed { -n } else { n });
                     if !cursed {
                         self.heal_legs(0);
@@ -251,10 +252,10 @@ impl Game {
                     self.make_vomiting(0, true);
                 }
             }
-            APPLE if cursed && !self.has_property(SLEEP_RES) => {
-                if self.hero_extras.race.species == PM_DWARF && self.hallucination() {
+            APPLE if cursed && !self.hero.has_property(SLEEP_RES) => {
+                if self.hero_extras.race.species == PM_DWARF && self.hero.hallucination() {
                     self.verbalize("Heigh-ho, ho-hum, I think I'll skip work today.");
-                } else if self.deaf() || !self.flags.acoustics {
+                } else if self.hero.deaf() || !self.flags.acoustics {
                     self.you("fall asleep.");
                 } else {
                     self.you_hear("sinister laughter as you fall asleep...");
@@ -274,7 +275,7 @@ impl Game {
             return;
         }
         self.print_message(FORTUNE);
-        if self.blind() {
+        if self.hero.blind() {
             self.print_message("What a pity that you cannot read it!");
             return;
         }
@@ -301,22 +302,6 @@ impl Game {
             }
             .to_owned(),
         );
-    }
-
-    /// The hit points of the hero's present form.
-    pub(crate) fn current_hit_points(&self) -> i32 {
-        if self.hero_polymorphed() {
-            self.hero.polymorph_hit_points
-        } else {
-            self.hero.hit_points
-        }
-    }
-
-    /// What is left of `loss` when cutting the maximum has already taken some
-    /// of the `before` hit points there were.
-    /// C: attrib.c:adjuhploss()
-    pub(crate) fn loss_after_lower_maximum(&self, loss: i32, before: i32) -> i32 {
-        (loss - (before - self.current_hit_points()).max(0)).max(1)
     }
 
     /// The hero gains `increase` strength (a random amount if 0), or loses it
@@ -361,7 +346,7 @@ impl Game {
         let mut count = count;
         let min = self.hero_extras.attribute_minimum(A_STR);
         let least_hit_points = self.least_max_hit_points(1);
-        let was_polymorphed = self.hero_polymorphed();
+        let was_polymorphed = self.hero.hero_polymorphed();
         let mut str = i32::from(self.hero.attributes.values[A_STR]) - count;
         let mut damage = 0;
         while str < min {
@@ -371,7 +356,7 @@ impl Game {
         }
         if damage != 0 {
             self.lose_hit_points(damage, killer);
-            if self.hero_polymorphed() {
+            if self.hero.hero_polymorphed() {
                 // When still polymorphed, reduce the form's maximum; never
                 // below 1.
                 self.set_max_hit_points((self.hero.polymorph_max_hit_points - damage).max(1));
@@ -382,7 +367,7 @@ impl Game {
             }
             self.display.state.update_status = true;
         }
-        if count > 0 && (self.hero_polymorphed() || !was_polymorphed) {
+        if count > 0 && (self.hero.hero_polymorphed() || !was_polymorphed) {
             self.adjust_attribute(A_STR, -count, 1);
         }
     }
@@ -415,17 +400,35 @@ impl Game {
         if body_part {
             self.exercise(A_CON, false);
         }
-        let n = self.intrinsic_timeout_of(STUNNED) + i64::from(damage);
+        let n = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(damage);
         self.make_stunned(n, true);
     }
 
     /// Damage `damage`, or half of it for a hero who resists.
     /// C macro: hack.h:Maybe_Adjust_Phys()
     pub(crate) fn maybe_half_physical_damage(&self, damage: i32) -> i32 {
-        if self.has_property(HALF_PHDAM) {
+        if self.hero.has_property(HALF_PHDAM) {
             (damage + 1) / 2
         } else {
             damage
         }
+    }
+}
+
+impl Hero {
+    /// The hit points of the hero's present form.
+    pub(crate) fn current_hit_points(&self) -> i32 {
+        if self.hero_polymorphed() {
+            self.polymorph_hit_points
+        } else {
+            self.hit_points
+        }
+    }
+
+    /// What is left of `loss` when cutting the maximum has already taken some
+    /// of the `before` hit points there were.
+    /// C: attrib.c:adjuhploss()
+    pub(crate) fn loss_after_lower_maximum(&self, loss: i32, before: i32) -> i32 {
+        (loss - (before - self.current_hit_points()).max(0)).max(1)
     }
 }

@@ -96,7 +96,7 @@ impl Game {
         if self.flags.verbose {
             if seen && !self.unaware() {
                 self.print_monster_message(Some(monster), "KABOOM!!  You see a door explode.");
-            } else if !self.deaf() {
+            } else if !self.hero.deaf() {
                 let how = if self.monster_distance_to_hero(monster) > 7 * 7 {
                     "distant"
                 } else {
@@ -148,7 +148,7 @@ impl Game {
     /// Monster `monster` yells `shout`, or waves its arms at a deaf hero.
     /// C: monmove.c:mon_yells()
     pub(crate) fn monster_yells(&mut self, monster: MonsterId, shout: &str) {
-        if self.deaf() {
+        if self.hero.deaf() {
             if self.can_spot_monster(monster) {
                 // "waves" rather than "gestures": sounds unfriendly.
                 let no_limbs = self.monster_type_of(monster).has_no_limbs();
@@ -197,7 +197,7 @@ impl Game {
             return;
         };
         if !self.monster_type_of(monster).is_rider() {
-            if !self.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
+            if !self.hero.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
                 if self.can_spot_monster(monster) {
                     let m = self.monsters.get(monster);
                     let (monster_x, monster_y) = (m.position.x, m.position.y);
@@ -297,7 +297,7 @@ impl Game {
                 let cell = self.level.cell_mut(door).expect("a door is on the map");
                 if cell.door_flags & DOOR_WARNED != 0 {
                     self.monster_yells(monster, "Halt, thief!  You're under arrest!");
-                    let deaf = self.deaf();
+                    let deaf = self.hero.deaf();
                     self.anger_guards(deaf);
                 } else {
                     cell.door_flags |= DOOR_WARNED;
@@ -327,7 +327,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let (from_x, from_y, can_move, peaceful) =
                 (m.position.x, m.position.y, m.can_move, m.peaceful);
-            let threatening = self.hallucination()
+            let threatening = self.hero.hallucination()
                 || (!peaceful && !self.monster_type_of(monster).has_no_attacks());
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             if threatening
@@ -335,7 +335,7 @@ impl Game {
                 // And the monster was not already in view and close.
                 && (!already_seen
                     || !self.display.vision.could_see(x, y)
-                    || self.distance_to_hero(x, y) > NOTICE_LIMIT)
+                    || self.hero.distance_to_hero(x, y) > NOTICE_LIMIT)
                 && self.can_spot_monster(monster)
                 && self.display.vision.could_see(from_x, from_y)
                 && can_move
@@ -563,7 +563,7 @@ impl Game {
                 // Tell the player even if the hero is unconscious.
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} is frightened."));
-            } else if self.rng.below(10) != 0 || self.deaf() {
+            } else if self.rng.below(10) != 0 || self.hero.deaf() {
                 // Via flees_light(), the hero is wielding or wearing a light.
                 let source = if let Some(w) = self
                     .hero_extras
@@ -621,8 +621,8 @@ impl Game {
         // It may be near where it thinks the hero is, but cannot see the
         // sanctuary or engraving where the hero really is.
         let m = self.monsters.get(monster);
-        let unseen =
-            !m.can_see || (self.hero_invisible() && !self.monster_type_of(monster).perceives());
+        let unseen = !m.can_see
+            || (self.hero.hero_invisible() && !self.monster_type_of(monster).perceives());
         let (x, y) = if unseen {
             (believed_x, believed_y)
         } else {
@@ -660,7 +660,7 @@ impl Game {
             self.print_message("It feels quite soothing.");
         } else if !self.hero.invulnerable {
             let senses = self.senses_monster(monster);
-            let blind_telepathy = self.blind_telepathy();
+            let blind_telepathy = self.hero.blind_telepathy();
             if senses || (blind_telepathy && self.rng.below(2) != 0) || self.rng.below(10) == 0 {
                 // The hero has been mimicking or hiding.
                 if self.hero.undetected {
@@ -677,7 +677,7 @@ impl Game {
                 };
                 self.print_message(&format!("It locks on to your {what}!"));
                 let mut damage = self.rng.roll(15);
-                if self.has_property(HALF_SPDAM) {
+                if self.hero.has_property(HALF_SPDAM) {
                     damage = (damage + 1) / 2;
                 }
                 self.lose_hit_points(damage, "psychic blast");
@@ -773,7 +773,7 @@ impl Game {
         if !m.can_move || m.strategy.intersects(STRAT_WAITMASK) {
             let (x, y) = (m.position.x, m.position.y);
             let talks = m.can_move && m.strategy.intersects(STRAT_CLOSE) && !m.sleeping;
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 self.update_location(x, y);
             }
             let hero = self.hero.position;
@@ -785,7 +785,7 @@ impl Game {
         }
         // There is a chance we will wake it.
         if self.monsters.get(monster).sleeping && !self.disturb_monster(monster) {
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
                 self.update_location(x, y);
@@ -965,7 +965,7 @@ impl Game {
                     if m.is_guard && (m.is_dead() || m.position.x == 0) {
                         return true;
                     }
-                    if self.hallucination() {
+                    if self.hero.hallucination() {
                         let (x, y) = (m.position.x, m.position.y);
                         self.update_location(x, y);
                     }
@@ -992,7 +992,7 @@ impl Game {
                             || self.find_offensive_item(monster).is_some());
                     if !ranged {
                         // An engulfer/grabber checks.
-                        if self.is_engulfing_hero(monster) {
+                        if self.hero.is_engulfing_hero(monster) {
                             return self.monster_attacks_hero(monster);
                         }
                         return false;
@@ -1008,7 +1008,7 @@ impl Game {
             && (!self.monsters.get(monster).peaceful
                 || (self.conflict() && !self.resists_conflict(monster)))
         {
-            let hit_points = if self.hero_polymorphed() {
+            let hit_points = if self.hero.hero_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -1070,7 +1070,7 @@ impl Game {
     fn demon_blackmails(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-        if self.hero_at(believed_x, believed_y) {
+        if self.hero.hero_at(believed_x, believed_y) {
             return self.demon_talks(monster);
         }
         let who = if self.display.vision.can_see_location(believed_x, believed_y) {
@@ -1408,7 +1408,7 @@ impl Game {
             && !self.conflict()
             && is_on_map(kicked.x, kicked.y)
             && (x, y) == (kicked.x, kicked.y)
-            && self.distance_to_hero(x, y) <= 2
+            && self.hero.distance_to_hero(x, y) <= 2
     }
 
     /// Whether peaceful monster `monster` keeps from behind a boulder the hero
@@ -1422,7 +1422,7 @@ impl Game {
             && !m.confused
             && !m.stunned
             && !self.conflict()
-            && self.distance_to_hero(x, y) == 4
+            && self.hero.distance_to_hero(x, y) == 4
             && self.object_kind_at(
                 BOULDER,
                 x + sign_of(i32::from(hero_x - x)) as i16,
@@ -1642,7 +1642,7 @@ impl Game {
             // Set also in domove(), hack.c.
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.is_engulfing_hero(monster) && (x, y) != (old_x, old_y) {
+            if self.hero.is_engulfing_hero(monster) && (x, y) != (old_x, old_y) {
                 // If the monster moved, then update the hero's position.
                 self.hero.previous_position.x = self.hero.position.x;
                 self.hero.previous_position.y = self.hero.position.y;
@@ -1783,7 +1783,7 @@ impl Game {
                 self.print_monster_message(Some(monster), &format!("{name} {}.", verbs.0));
             } else if *can_see_it {
                 self.you_see(&format!("a door {}.", verbs.1));
-            } else if !self.deaf() {
+            } else if !self.hero.deaf() {
                 self.you_hear(&format!("a door {}.", verbs.1));
             }
         }
@@ -1884,7 +1884,7 @@ impl Game {
             APPROACH_TOWARDS
         };
         let (mut range_min, mut range_max) = (0, 0);
-        if m.confused || self.is_engulfing_hero(monster) {
+        if m.confused || self.hero.is_engulfing_hero(monster) {
             approach = APPROACH_ANYWHERE;
         } else {
             let lit = |x: i16, y: i16| self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
@@ -1898,7 +1898,7 @@ impl Game {
             };
             if !m.can_see
                 || (should_see
-                    && self.hero_invisible()
+                    && self.hero.hero_invisible()
                     && !t.perceives()
                     && self.rng.below(11) != 0)
                 || hero_mimics(STRANGE_OBJECT)
@@ -1998,7 +1998,7 @@ impl Game {
             );
         };
         let (mut x, mut y) = (chosen.at.x, chosen.at.y);
-        if !self.hero_at(x, y) && self.is_stuck_to_hero(monster) {
+        if !self.hero.hero_at(x, y) && self.is_stuck_to_hero(monster) {
             return MonsterMove::Done;
         }
         if self.wields_digging_tool(monster, Coord { x, y }) {
@@ -2010,7 +2010,7 @@ impl Game {
             let m = self.monsters.get(monster);
             (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         }
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             let m = self.monsters.get_mut(monster);
             m.believed_hero_position = Coord { x, y };
             return MonsterMove::Nothing;
@@ -2131,7 +2131,7 @@ impl Game {
             }
         }
         if m.species == nethack_data::tables::ids::PM_MAIL_DAEMON {
-            if !self.deaf() && self.can_see_monster(monster) {
+            if !self.hero.deaf() && self.can_see_monster(monster) {
                 self.verbalize("I'm late!");
             }
             self.remove_monster(monster);
@@ -2299,7 +2299,7 @@ impl Game {
         };
         cell.door_flags = 0;
         self.update_location(x, y);
-        if self.hero_at(x, y) {
+        if self.hero.hero_at(x, y) {
             self.switch_terrain();
         }
     }
@@ -2488,7 +2488,7 @@ impl Game {
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
         elbereth
-            && (self.hero_at(x, y) || (engraving.guards_objects && objects_here))
+            && (self.hero.hero_at(x, y) || (engraving.guards_objects && objects_here))
             && !(monster.is_shopkeeper
                 || monster.is_guard
                 || !monster.can_see
@@ -2519,7 +2519,7 @@ impl Game {
             return;
         }
         let t = self.monster_type_of(monster);
-        let unseen = !m.can_see || (self.hero_invisible() && !t.perceives());
+        let unseen = !m.can_see || (self.hero.hero_invisible() && !t.perceives());
         let displaced = self.hero_displaced()
             && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
         let spread: i32 = if self.underwater() {

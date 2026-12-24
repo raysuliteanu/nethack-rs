@@ -15,7 +15,7 @@ use super::{
     DISP_TETHER, GLYPH_UNEXPLORED, TMP_AT_MAX_GLYPHS, TemporaryGlyph, zap_direction_glyph,
 };
 use crate::display::Display;
-use crate::game::Game;
+use crate::game::{Game, Hero};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -38,15 +38,6 @@ impl Game {
             }
             self.update_location(x, y);
         }
-    }
-
-    /// The tether glyph at `at`, pointing at the hero.
-    /// C: display.c:tether_glyph()
-    fn tether_glyph(&self, at: Coord) -> i32 {
-        let Coord { x, y } = at;
-        let target_dx = i32::from(self.hero.position.x - x);
-        let target_dy = i32::from(self.hero.position.y - y);
-        zap_direction_glyph(target_dx.signum(), target_dy.signum(), 2)
     }
 
     /// Temporarily shows glyphs: `x` is a `DISP_*` control (`y` then a
@@ -142,7 +133,7 @@ impl Game {
                     if let Some(&p) = temporary.saved.last() {
                         let previous_shown = self.display.vision.can_see_location(p.x, p.y);
                         if previous_shown {
-                            let g = self.tether_glyph(p);
+                            let g = self.hero.tether_glyph(p);
                             self.show_glyph(p.x, p.y, g);
                         } else {
                             suppress_show = true;
@@ -312,7 +303,7 @@ impl Game {
                 if crate::dungeon::level::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
                 {
-                    if self.blind() && !self.hero_at(x, y) {
+                    if self.hero.blind() && !self.hero.hero_at(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     } else {
                         self.update_location(x, y);
@@ -349,5 +340,16 @@ impl Display {
     /// The innermost `temporary_glyph_at()` effect.
     fn current_temporary_glyph(&mut self) -> &mut TemporaryGlyph {
         self.statics.temporary_glyphs.last_mut().expect("an effect")
+    }
+}
+
+impl Hero {
+    /// The tether glyph at `at`, pointing at the hero.
+    /// C: display.c:tether_glyph()
+    fn tether_glyph(&self, at: Coord) -> i32 {
+        let Coord { x, y } = at;
+        let target_dx = i32::from(self.position.x - x);
+        let target_dy = i32::from(self.position.y - y);
+        zap_direction_glyph(target_dx.signum(), target_dy.signum(), 2)
     }
 }

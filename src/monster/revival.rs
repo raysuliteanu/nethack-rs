@@ -648,7 +648,7 @@ impl Game {
                     };
                     self.print_message(&format!("{who} claws itself out of the ground!"));
                     self.update_location(x, y);
-                } else if self.distance_to_hero(x, y) < 5 * 5 {
+                } else if self.hero.distance_to_hero(x, y) < 5 * 5 {
                     self.you_hear("scratching noises.");
                 }
                 self.fill_pit(x, y);
@@ -906,7 +906,7 @@ impl Game {
                         self.cry_verb(monster).as_bytes(),
                     ))
                     .into_owned();
-                    let seems = if t.is_silent() || self.deaf() {
+                    let seems = if t.is_silent() || self.hero.deaf() {
                         "seems"
                     } else {
                         "sounds"
@@ -918,7 +918,7 @@ impl Game {
                         "?"
                     };
                     self.print_message(&format!("{whose} {cry} {seems} like \"{parent}{end}\""));
-                } else if t.symbol == S_DRAGON && !self.deaf() {
+                } else if t.symbol == S_DRAGON && !self.hero.deaf() {
                     self.verbalize("Gleep!"); // Mything eggs :-)
                 }
                 true // Even if you are blind.
@@ -1065,8 +1065,8 @@ impl Game {
             }
         } else {
             // Couldn't see corpse's location.
-            if self.hero_extras.role.species == PM_HEALER && !self.deaf() && !t.nonliving() {
-                if self.hallucination() {
+            if self.hero_extras.role.species == PM_HEALER && !self.hero.deaf() && !t.nonliving() {
+                if self.hero.hallucination() {
                     self.you_hear("a defibrillator.");
                 } else {
                     let name = if t.type_is_proper_name() {

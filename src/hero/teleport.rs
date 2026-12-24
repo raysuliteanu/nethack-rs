@@ -65,7 +65,7 @@ impl Game {
             }
         }
         if let Some((x, y)) = pet
-            && self.distance_to_hero(x, y) > 2
+            && self.hero.distance_to_hero(x, y) > 2
         {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
@@ -84,7 +84,7 @@ impl Game {
             let kind = i32::from(self.level.traps[trap].kind);
             let over_hole = (crate::dungeon::trap::is_pit(kind)
                 || crate::dungeon::trap::is_hole(kind))
-                && (self.levitation() || self.flying());
+                && (self.hero.levitation() || self.flying());
             if kind != VIBRATING_SQUARE && !over_hole {
                 return false;
             }
@@ -112,7 +112,7 @@ impl Game {
         }
         // Then look at all of them, near ones first.
         let mut flags = CC_RING_PAIRS | CC_SKIP_MONS;
-        if !self.has_property(PASSES_WALLS) {
+        if !self.hero.has_property(PASSES_WALLS) {
             flags |= CC_SKIP_INACCS;
         }
         let hero = self.hero.position;
@@ -159,7 +159,7 @@ impl Game {
             return;
         }
         // Don't show trap if "Sorry...".
-        if !self.eyes_blinded() {
+        if !self.hero.eyes_blinded() {
             self.make_blinded(0, false);
         }
         if (self.hero.special_items.amulet || self.is_wizards_tower_level())
@@ -172,7 +172,8 @@ impl Game {
             }
         }
         let blessed = scroll.is_some_and(|s| self.objects.get(s).blessed);
-        let controls = (self.has_property(TELEPORT_CONTROL) || blessed) && !self.stunned();
+        let controls =
+            (self.hero.has_property(TELEPORT_CONTROL) || blessed) && !self.hero.stunned();
         if controls || self.options.wizard_mode {
             if self.unconscious() {
                 self.print_message("Being unconscious, you cannot control your teleport.");
@@ -388,7 +389,7 @@ impl Game {
             // Try to use the spell.
             let spell = self.hero_extras.spell_index(SPE_TELEPORT_AWAY);
             let fresh = spell.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10);
-            casts = fresh && !self.confusion();
+            casts = fresh && !self.hero.confusion();
             if !casts {
                 self.you(if able {
                     "are not able to teleport at will."
@@ -553,7 +554,7 @@ impl Game {
             if answer == "*" {
                 return Some(LevelChoice::Random);
             }
-            if self.confusion() {
+            if self.hero.confusion() {
                 let luck = self.luck();
                 if self.rng.luck_adjusted(5, luck) != 0 {
                     self.print_message("Oops...");
@@ -634,7 +635,9 @@ impl Game {
         }
         let mut depth = None;
         let mut picked = None;
-        if (self.has_property(TELEPORT_CONTROL) && !self.stunned()) || self.options.wizard_mode {
+        if (self.hero.has_property(TELEPORT_CONTROL) && !self.hero.stunned())
+            || self.options.wizard_mode
+        {
             match self.ask_for_level() {
                 None => return,
                 Some(LevelChoice::Depth(0)) => return self.hero_goes_nowhere(),
@@ -780,7 +783,7 @@ impl Game {
         }
         let how = if killer.is_some() {
             "" // Arrival in heaven is pending.
-        } else if self.levitation() {
+        } else if self.hero.levitation() {
             "float gently down to earth"
         } else if self.flying() {
             "fly down to the ground"
@@ -887,7 +890,7 @@ impl Game {
             self.schedule_level_change(to, crate::action::stairs::UTOTYPE_ATSTAIRS, text, None);
             return;
         }
-        let dizzy = if self.stunned() {
+        let dizzy = if self.hero.stunned() {
             "You feel dizzier."
         } else {
             "You feel slightly dizzy."
@@ -912,7 +915,7 @@ impl Game {
     /// C: teleport.c:tele_trap()
     fn teleport_trap_goes_off(&mut self, trap: usize) {
         let hero = self.hero.position;
-        let protected = self.has_property(ANTIMAGIC);
+        let protected = self.hero.has_property(ANTIMAGIC);
         if protected
             || self.topology.in_endgame(self.hero.level)
             || self.no_teleport_level_for_hero()
@@ -961,7 +964,7 @@ impl Game {
         };
         self.you(&format!("{how} a level teleport trap!"));
         let hero = self.hero.position;
-        let protected = self.has_property(ANTIMAGIC) && !intentional;
+        let protected = self.hero.has_property(ANTIMAGIC) && !intentional;
         if protected {
             self.shield_effect(hero.x, hero.y);
         }
@@ -972,16 +975,20 @@ impl Game {
         self.delete_trap(trap);
         self.update_location(hero.x, hero.y); // Get rid of trap symbol.
         self.level_teleport_hero();
-        let controls = self.has_property(TELEPORT_CONTROL);
-        if self.hallucination() || controls {
-            let how = if self.hallucination() {
+        let controls = self.hero.has_property(TELEPORT_CONTROL);
+        if self.hero.hallucination() || controls {
+            let how = if self.hero.hallucination() {
                 "oriented"
             } else {
                 "centered"
             };
             self.you(&format!("briefly feel {how}."));
         } else {
-            let more = if self.confusion() { "even more " } else { "" };
+            let more = if self.hero.confusion() {
+                "even more "
+            } else {
+                ""
+            };
             self.you_feel(&format!("{more}disoriented."));
         }
         // Do this after processing the level teleportation attempt because

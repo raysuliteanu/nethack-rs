@@ -172,7 +172,7 @@ impl Game {
     /// both the hero and a monster if the hero is swallowed or riding.
     fn monster_in_blast(&self, at: Coord) -> Option<MonsterId> {
         self.monster_at_position(at.x, at.y)
-            .or(self.hero.steed.filter(|_| self.hero_at(at.x, at.y)))
+            .or(self.hero.steed.filter(|_| self.hero.hero_at(at.x, at.y)))
     }
 
     /// An explosion at (`x`, `y`), of `damage`. `kind` is C's beam type:
@@ -224,14 +224,14 @@ impl Game {
         // Held but not engulfed implies holder is reaching into second spot so
         // might get hit by double damage.
         let held = self.hero.stuck_to.filter(|_| !self.hero.swallowed);
-        let grabbing = self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks();
+        let grabbing = self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks();
         let grabbed = held.is_some() && !grabbing;
         // Where what the hero holds is.
         let grabbed_at = held.filter(|_| grabbing).map(|m| {
             let m = self.monsters.get(m);
             (m.position.x, m.position.y)
         });
-        let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hallucination();
+        let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hero.hallucination();
         let (mut name, damage_type) = if kind == FORCE_BLAST {
             (String::new(), AD_PHYS)
         } else {
@@ -285,7 +285,7 @@ impl Game {
                 if !is_on_map(at.x, at.y) {
                     continue;
                 }
-                let here = self.hero_at(at.x, at.y);
+                let here = self.hero.hero_at(at.x, at.y);
                 let hero_immune = here && self.immune_to_blast(Creature::Hero, damage_type, source);
                 let monster = self
                     .monster_in_blast(at)
@@ -321,12 +321,12 @@ impl Game {
             if matches!(source, BlastSource::Monster(_) | BlastSource::Trap) {
                 name = "explosion".to_owned();
             }
-            if !self.deaf() && source != BlastSource::Scroll {
+            if !self.hero.deaf() && source != BlastSource::Scroll {
                 self.you_hear("a blast.");
                 told = true;
             }
         }
-        if !self.deaf() && !told {
+        if !self.hero.deaf() && !told {
             self.print_message("Boom!");
         }
 
@@ -336,7 +336,7 @@ impl Game {
         if damage != 0 {
             for square in &squares {
                 let at = square.at;
-                if self.hero_at(at.x, at.y) {
+                if self.hero.hero_at(at.x, at.y) {
                     caught = Some(!square.hero_immune);
                     // If the player is attacking via polyself into something
                     // with an explosion attack, leave them (and their gear)
@@ -412,7 +412,7 @@ impl Game {
                 }) {
                     hero_damage *= 2;
                 }
-                if self.hero_polymorphed() {
+                if self.hero.hero_polymorphed() {
                     self.hero.polymorph_hit_points -= hero_damage;
                 } else {
                     self.hero.hit_points -= hero_damage;
@@ -435,7 +435,7 @@ impl Game {
             } else {
                 self.monsters_notice_resistance(seen);
             }
-            if self.hero_polymorphed() {
+            if self.hero.hero_polymorphed() {
                 if self.hero.polymorph_hit_points <= 0 || self.hero.hit_points <= 0 {
                     self.return_to_own_form();
                 }
@@ -566,7 +566,7 @@ impl Game {
         let Coord { x, y } = square.at;
         let creature = Creature::Monster(monster);
         let seen = self.display.vision.can_see_location(x, y);
-        if self.is_engulfing_hero(monster) {
+        if self.hero.is_engulfing_hero(monster) {
             self.report_explosion_inside(monster, damage_type, source);
         } else if seen {
             if self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING {
@@ -903,7 +903,7 @@ impl Game {
             self.update_location(x, y);
         }
         self.update_location(from_x, from_y);
-        if self.hero_at(from_x, from_y) && self.hero.undetected {
+        if self.hero.hero_at(from_x, from_y) && self.hero.undetected {
             self.hero_hide_under();
         }
         if let Some(monster) = self.monster_at_position(from_x, from_y) {
@@ -965,7 +965,7 @@ impl Game {
         if !fragile || !self.break_test(object) {
             return false;
         }
-        let in_view = !self.blind() && seen;
+        let in_view = !self.hero.blind() && seen;
         self.break_message(object, in_view);
         self.break_object(object, x, y, crate::action::drop::Breaker::Other)
     }
@@ -994,7 +994,7 @@ impl Game {
                 fragment.object = None;
                 fragment.stopped = true;
             }
-        } else if self.hero_at(to.x, to.y) {
+        } else if self.hero.hero_at(to.x, to.y) {
             if self.context.multi_turn != 0 {
                 self.set_multi_turn(0);
             }

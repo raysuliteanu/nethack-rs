@@ -27,7 +27,7 @@ use nethack_data::tables::ids::*;
 /// C: apply.c:get_valid_jump_position()
 fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
-        && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
+        && (game.terrain_at(x, y) >= Terrain::Door || game.hero.has_property(PASSES_WALLS))
         && game
             .jump_obstacle(Coord { x, y }, game.context.loop_state.jumping_is_magic)
             .is_none()
@@ -43,7 +43,7 @@ impl Game {
     /// C: apply.c:jump()
     /// C: apply.c:dojump()
     pub(crate) fn jump(&mut self, magic: i32) -> i32 {
-        let jumping = self.has_property(JUMPING);
+        let jumping = self.hero.has_property(JUMPING);
         let physical = magic == 0;
         if physical
             && !jumping
@@ -95,7 +95,7 @@ impl Game {
             }
             self.you(&format!("cannot escape from {name}!"));
             return ECMD_OK;
-        } else if self.levitation()
+        } else if self.hero.levitation()
             || self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water")
         {
@@ -111,7 +111,7 @@ impl Game {
         } else if physical && (self.hero.nutrition <= 100 || self.current_attribute(A_STR) < 6) {
             self.you("lack the strength to jump!");
             return ECMD_OK;
-        } else if physical && self.has_property(WOUNDED_LEGS) {
+        } else if physical && self.hero.has_property(WOUNDED_LEGS) {
             self.legs_in_no_shape("jumping", true);
             return ECMD_OK;
         } else if let Some(steed) = self.hero.steed.filter(|_| self.hero.trap_turns != 0) {
@@ -130,7 +130,11 @@ impl Game {
             self.print_message(msg);
             return ECMD_FAIL;
         }
-        if let Some(steed) = self.hero.steed.filter(|_| self.hero_at(spot.x, spot.y)) {
+        if let Some(steed) = self
+            .hero
+            .steed
+            .filter(|_| self.hero.hero_at(spot.x, spot.y))
+        {
             let name = self.monster_name_your_upper(steed);
             self.print_message(&format!("{name} isn't capable of jumping in place."));
             return ECMD_FAIL;
@@ -145,7 +149,7 @@ impl Game {
             }
             self.free_hero_from_trap(true);
         }
-        if self.hero_at(spot.x, spot.y) {
+        if self.hero.hero_at(spot.x, spot.y) {
             // Escaping from a trap takes precedence over jumping in place.
             if was_trapped {
                 let hunger = self.rng.roll(10);
@@ -163,7 +167,7 @@ impl Game {
                 );
                 return ECMD_TIME;
             }
-            self.you(if self.hallucination() {
+            self.you(if self.hero.hallucination() {
                 "hop up and down a bit."
             } else {
                 "decide not to jump after all."
@@ -273,7 +277,7 @@ impl Game {
         const VERT: i32 = 2;
         const DIAG: i32 = 3;
         let jumping = self.hero.properties[JUMPING];
-        let distance = self.distance_to_hero(x, y);
+        let distance = self.hero.distance_to_hero(x, y);
         if magic == 0
             && jumping.intrinsic & !INTRINSIC == 0
             && jumping.extrinsic.is_empty()
@@ -293,7 +297,7 @@ impl Game {
         let at = self.hero.position;
         let (dx, dy) = (x - at.x, y - at.y);
         let kind = |dx: i16, dy: i16| {
-            if magic != 0 || self.has_property(PASSES_WALLS) || (dx == 0 && dy == 0) {
+            if magic != 0 || self.hero.has_property(PASSES_WALLS) || (dx == 0 && dy == 0) {
                 ANY
             } else if dy == 0 {
                 HORZ
@@ -322,7 +326,7 @@ impl Game {
             return Some("You can't jump diagonally out of a doorway.");
         }
         let passes = |x: i16, y: i16| {
-            if self.has_property(PASSES_WALLS) {
+            if self.hero.has_property(PASSES_WALLS) {
                 return true;
             }
             let terrain = self.terrain_at(x, y);

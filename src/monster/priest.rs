@@ -342,7 +342,7 @@ impl Game {
                 _ => {}
             }
         }
-        if self.monster_at_position(x, y).is_some() || self.hero_at(x, y) {
+        if self.monster_at_position(x, y).is_some() || self.hero.hero_at(x, y) {
             return SpecialMove::Stayed;
         }
         self.take_monster_off_map(old_x, old_y);
@@ -390,7 +390,7 @@ impl Game {
                 }
                 avoid = false;
             }
-        } else if self.hero_invisible() {
+        } else if self.hero.hero_invisible() {
             avoid = false;
         }
         self.move_special_monster(
@@ -424,10 +424,13 @@ impl Game {
         let sanctum = self.monsters.get(priest).species == PM_HIGH_CLERIC
             && (at_sanctum || self.topology.in_endgame(hero_level));
         let can_speak = !self.monsters.get(priest).is_helpless();
-        if can_speak && !self.deaf() && self.clock.moves >= self.priest_info(priest).intone_time {
+        if can_speak
+            && !self.hero.deaf()
+            && self.clock.moves >= self.priest_info(priest).intone_time
+        {
             let was_priest = self.monsters.get(priest).is_priest;
             // Don't reveal the altar's owner upon entry.
-            if sanctum && !self.hallucination() {
+            if sanctum && !self.hero.hallucination() {
                 self.monsters.get_mut(priest).is_priest = false;
             }
             let who = if self.can_see_monster(priest) {
@@ -458,7 +461,7 @@ impl Game {
             let place = if shrined { "sacred" } else { "desecrated" };
             first = Some(format!("Pilgrim, you enter a {place} place!"));
         }
-        if let Some(first) = first.filter(|_| can_speak && !self.deaf()) {
+        if let Some(first) = first.filter(|_| can_speak && !self.hero.deaf()) {
             self.verbalize(&first);
             if let Some(second) = second {
                 self.verbalize(second);
@@ -573,7 +576,7 @@ impl Game {
         ];
         let coaligned = self.is_coaligned(priest);
         let strayed = self.hero.alignment.record < 0;
-        if self.first_breach(|c| &mut c.gnostic) {
+        if self.hero.first_breach(|c| &mut c.gnostic) {
             let name = self.monster_name(priest);
             let text = format!("rejected atheism by consulting with {name}");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -625,7 +628,7 @@ impl Game {
             .find(|o| o.class == COIN_CLASS)
             .map_or(0, |o| o.quantity);
         if money > 0 {
-            let bits = if self.hallucination() {
+            let bits = if self.hero.hallucination() {
                 self.currency(money)
             } else if money == 1 {
                 "bit".to_owned()
@@ -710,7 +713,8 @@ impl Game {
             self.verbalize("I bestow upon thee a blessing.");
             let turns = (500 * offer / suggested) as i32;
             let turns = self.rng.range(turns, turns);
-            self.increment_intrinsic_timeout(CLAIRVOYANT, i64::from(turns));
+            self.hero
+                .increment_intrinsic_timeout(CLAIRVOYANT, i64::from(turns));
         } else if offer < suggested * count * 3 {
             self.priest_grants_protection(offer, suggested);
         } else {
@@ -790,7 +794,7 @@ impl Game {
             (room.low_x, room.high_x, room.low_y, room.high_y)
         };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if self.hero_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
+        if self.hero.hero_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
             if self.terrain_at(hero_x, hero_y) == Terrain::Door {
                 if hero_x == low_x - 1 {
                     (x, y) = (high_x, hero_y);

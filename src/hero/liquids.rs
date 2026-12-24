@@ -20,7 +20,7 @@ use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::TT_LAVA;
 use crate::dungeon::{DungeonTopology, LevelAddress};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, Hero, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, UNENCUMBERED};
 use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
 use crate::interface::message::PLNMSG_BACK_ON_GROUND;
@@ -39,15 +39,6 @@ impl Game {
         self.hero_amphibious() || self.hero_breathless() || self.swimming()
     }
 
-    /// Whether the hero can stop levitating at will.
-    /// C macro: youprop.h:Lev_at_will
-    pub(crate) fn levitates_at_will(&self) -> bool {
-        let p = self.hero.properties[LEVITATION];
-        (p.intrinsic & I_SPECIAL != 0 || p.extrinsic.contains(W_ARTI))
-            && p.intrinsic & !(I_SPECIAL | crate::hero::attributes::TIMEOUT) == 0
-            && (p.extrinsic & !W_ARTI).is_empty()
-    }
-
     /// Leaving or entering water or lava where the hero stands; `new_spot`
     /// is true from `spot_effects()`. True if the hero ended up elsewhere.
     /// C: hack.c:pooleffects()
@@ -57,7 +48,7 @@ impl Game {
         }
         let hero = self.hero.position;
         if self.hero.stuck_to.is_some()
-            || self.levitation()
+            || self.hero.levitation()
             || self.flying()
             || !self.is_pool_or_lava(hero.x, hero.y)
         {
@@ -92,7 +83,7 @@ impl Game {
         }
         // If hiding on ceiling then don't automatically enter pool.
         let you = self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+        if self.hero.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             return false;
         }
         // Drown or burn? The hero might be a swimmer.
@@ -121,7 +112,7 @@ impl Game {
             }
         } else if water_plane {
             return;
-        } else if self.levitation() {
+        } else if self.hero.levitation() {
             let water = self.hallucination_liquid("water");
             self.you(&format!("pop out of the {water} like a cork!"));
         } else if self.flying() {
@@ -145,7 +136,7 @@ impl Game {
     /// C: trap.c:back_on_ground()
     pub(crate) fn back_on_ground(&mut self, rescued: bool) {
         let hero = self.hero.position;
-        let mut preposition = if self.levitation() || self.flying() {
+        let mut preposition = if self.hero.levitation() || self.flying() {
             "over"
         } else {
             "on"
@@ -270,7 +261,7 @@ impl Game {
             let mark = if self.survives_in_water() { '.' } else { '!' };
             self.you(&format!("{how} into the {water}{mark}"));
             if !self.swimming() && !solid {
-                self.you(if self.hallucination() {
+                self.you(if self.hero.hallucination() {
                     "sink like the Titanic."
                 } else {
                     "sink like a rock."
@@ -353,7 +344,7 @@ impl Game {
                 self.print_message("But you aren't drowning.");
             }
             if !self.topology.is_water_plane(self.hero.level) {
-                if self.hallucination() {
+                if self.hero.hallucination() {
                     self.your("keel hits the bottom.");
                 } else {
                     self.you("touch bottom.");
@@ -377,7 +368,7 @@ impl Game {
         let t = self.creature_type(Creature::Hero);
         if (self.teleportation() || t.can_teleport())
             && !self.unaware()
-            && (self.has_property(TELEPORT_CONTROL) || self.rng.below(3) < self.luck() + 2)
+            && (self.hero.has_property(TELEPORT_CONTROL) || self.rng.below(3) < self.luck() + 2)
         {
             self.you("attempt a teleport spell."); // utcsri!carroll
             if self.no_teleport_level_for_hero() {
@@ -514,7 +505,7 @@ impl Game {
         if self.creature_type(Creature::Hero).likes_lava() {
             return false;
         }
-        let resists = |g: &Self| g.has_property(FIRE_RES);
+        let resists = |g: &Self| g.hero.has_property(FIRE_RES);
         let survives = resists(self) || (self.water_walking() && damage < self.hero.hit_points);
         // A check for items which will be destroyed, set before taking any
         // off: that may drop the hero into lava again.
@@ -624,7 +615,7 @@ impl Game {
     /// C: trap.c:lava_effects()
     fn hero_burns_up(&mut self, damage: i32, protected: &[u32], burnt: i32, told: i32) -> bool {
         let survives =
-            self.has_property(LIFESAVED) || self.flags.explore || self.options.wizard_mode;
+            self.hero.has_property(LIFESAVED) || self.flags.explore || self.options.wizard_mode;
         let (mut burnt, mut told) = (burnt, told);
         self.options.instance_flags.in_lava_effects += 1; // (See above.)
         let mut next = self.hero_extras.inventory;
@@ -635,7 +626,7 @@ impl Game {
                 // Skip protected item; caller expects to retain access.
                 self.objects.get_mut(object).in_use = true;
             } else if o.kind == SPE_BOOK_OF_THE_DEAD {
-                if survives && !self.blind() {
+                if survives && !self.hero.blind() {
                     let what = self.object_name(object);
                     let what = self.the_upper(&what);
                     let color = self.hallucination_color(Some("dark red"));
@@ -709,11 +700,11 @@ impl Game {
         self.options.instance_flags.in_lava_effects -= 1;
         if !lands {
             // Nowhere safe to go.
-            if !self.has_property(FIRE_RES) {
-                self.set_intrinsic_timeout(FIRE_RES, 5);
+            if !self.hero.has_property(FIRE_RES) {
+                self.hero.set_intrinsic_timeout(FIRE_RES, 5);
             }
             if !self.water_walking() {
-                self.set_intrinsic_timeout(WWALKING, 5);
+                self.hero.set_intrinsic_timeout(WWALKING, 5);
             }
             self.lava_burns_things(damage);
             return false;
@@ -743,7 +734,7 @@ impl Game {
         // Ordinarily we'd have to be fire resistant to survive long enough to
         // become stuck in lava, but it can happen without it if the hero is in
         // wizard mode or lost the resistance.
-        if !self.has_property(FIRE_RES) {
+        if !self.hero.has_property(FIRE_RES) {
             self.hero.hit_points = (self.hero.hit_points + 2) / 3;
         }
         self.hero.trap_turns = self.hero.trap_turns.wrapping_sub(1 << 8);
@@ -754,14 +745,14 @@ impl Game {
             // Can only get here via life-saving; try to get away from lava.
             self.free_hero_from_trap(true);
             // Levitation or flight have become unblocked, otherwise Tport.
-            if !self.levitation() && !self.flying() {
+            if !self.hero.levitation() && !self.flying() {
                 self.teleport_hero_safely(MOVE_ALLOW_DRAG | MOVE_TELEPORT);
             }
         } else if !self.hero.moved {
             // Can't fully turn into slime while in lava, but might not have it
             // be burned away until you've come awfully close.
             if self.hero.properties[SLIMED].intrinsic != 0
-                && i64::from(self.rng.roll(10 - 1)) >= self.intrinsic_timeout_of(SLIMED)
+                && i64::from(self.rng.roll(10 - 1)) >= self.hero.intrinsic_timeout_of(SLIMED)
             {
                 self.print_message(SINK_DEEPER);
                 self.burn_away_slime();
@@ -784,5 +775,16 @@ impl DungeonTopology {
     /// C macro: dungeon.h:Is_waterlevel()
     pub(crate) fn is_water_plane(&self, level: LevelAddress) -> bool {
         self.is_named(level, "water")
+    }
+}
+
+impl Hero {
+    /// Whether the hero can stop levitating at will.
+    /// C macro: youprop.h:Lev_at_will
+    pub(crate) fn levitates_at_will(&self) -> bool {
+        let p = self.properties[LEVITATION];
+        (p.intrinsic & I_SPECIAL != 0 || p.extrinsic.contains(W_ARTI))
+            && p.intrinsic & !(I_SPECIAL | crate::hero::attributes::TIMEOUT) == 0
+            && (p.extrinsic & !W_ARTI).is_empty()
     }
 }

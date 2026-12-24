@@ -37,7 +37,7 @@ fn is_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
         return false;
     }
     let (min, max) = game.context.loop_state.polearm_range;
-    (min..=max).contains(&game.distance_to_hero(x, y))
+    (min..=max).contains(&game.hero.distance_to_hero(x, y))
         && (game.display.vision.can_see_location(x, y)
             || (game.display.vision.could_see(x, y)
                 && glyph_is_polearm_target(game.glyph_at(x, y))))
@@ -52,7 +52,7 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
         && game.display.vision.can_see_location(x, y)
-        && game.distance_to_hero(x, y) <= game.grapple_range()
+        && game.hero.distance_to_hero(x, y) <= game.grapple_range()
 }
 
 /// C: apply.c:display_grapple_positions()
@@ -123,7 +123,7 @@ impl Game {
                 self.fire_damage(object, false, hero_x, hero_y);
             }
         } else if dz > 0 || (dx == 0 && dy == 0) {
-            if self.levitation() || self.flying() || self.hero.steed.is_some() {
+            if self.hero.levitation() || self.flying() || self.hero.steed.is_some() {
                 let top = self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)];
                 if let Some(top) = top {
                     let o = self.objects.get(top);
@@ -264,7 +264,7 @@ impl Game {
                 } else {
                     "A monster".to_owned()
                 };
-                let how = if self.blind() {
+                let how = if self.hero.blind() {
                     "hadn't noticed"
                 } else {
                     "couldn't see"
@@ -283,7 +283,7 @@ impl Game {
             // It isn't wielding a weapon; attack it.
             let mut snaps = true;
             if self.monsters.get(monster).appearance_kind() != 0
-                && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
+                && !self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
                 && !self.senses_monster(monster)
             {
                 self.stumble_onto_mimic(monster);
@@ -411,9 +411,9 @@ impl Game {
     /// C: apply.c:grapple_range()
     fn grapple_range(&self) -> i32 {
         let skill = self.wielded_weapon_skill_type();
-        if skill == P_NONE || self.skill_level(skill) <= P_BASIC {
+        if skill == P_NONE || self.hero.skill_level(skill) <= P_BASIC {
             4
-        } else if self.skill_level(skill) == P_SKILLED {
+        } else if self.hero.skill_level(skill) == P_SKILLED {
             5
         } else {
             8
@@ -436,7 +436,7 @@ impl Game {
             return ECMD_CANCEL;
         }
         let skill = self.wielded_weapon_skill_type();
-        if self.distance_to_hero(spot.x, spot.y) > self.grapple_range() {
+        if self.hero.distance_to_hero(spot.x, spot.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
         } else if !self.display.vision.can_see_location(spot.x, spot.y) {
@@ -448,7 +448,7 @@ impl Game {
         }
         let surface = self.surface(spot.x, spot.y);
         let mut to_hit = self.rng.below(5);
-        if skill != P_NONE && self.skill_level(skill) >= P_SKILLED {
+        if skill != P_NONE && self.hero.skill_level(skill) >= P_SKILLED {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
             for text in [
@@ -462,7 +462,7 @@ impl Game {
             to_hit = self.rng.below(4);
             let picks = self.select_menu(win, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
-                let odds = if self.skill_level(skill) > P_SKILLED {
+                let odds = if self.hero.skill_level(skill) > P_SKILLED {
                     20
                 } else {
                     2
@@ -512,7 +512,7 @@ impl Game {
                 }
                 return ECMD_TIME;
             }
-            4 if self.skill_level(skill) <= P_BASIC => {
+            4 if self.hero.skill_level(skill) <= P_BASIC => {
                 self.you("hook yourself!");
                 let damage = self.rng.range(10, 10);
                 let damage = self.maybe_half_physical_damage(damage);
@@ -573,7 +573,7 @@ impl Game {
                 && {
                     let m = self.monsters.get(m);
                     (min_range..=max_range)
-                        .contains(&self.distance_to_hero(m.position.x, m.position.y))
+                        .contains(&self.hero.distance_to_hero(m.position.x, m.position.y))
                 }
         })
     }
@@ -589,7 +589,7 @@ impl Game {
     /// just one.
     /// C: apply.c:find_poleable_mon()
     fn find_polearm_target(&self) -> Option<Coord> {
-        let impaired = self.confusion() || self.stunned() || self.hallucination();
+        let impaired = self.hero.confusion() || self.hero.stunned() || self.hero.hallucination();
         let at = self.hero.position;
         let reach = integer_sqrt(self.context.loop_state.polearm_range.1) as i16;
         let mut found = None;
@@ -655,11 +655,11 @@ impl Game {
         }
         let Coord { x, y } = spot;
         let glyph = self.glyph_at(x, y);
-        if self.distance_to_hero(x, y) > max_range {
+        if self.hero.distance_to_hero(x, y) > max_range {
             self.print_message("Too far!");
             return ECMD_FAIL;
-        } else if self.distance_to_hero(x, y) < min_range {
-            self.print_message(if at_once && self.hero_at(x, y) {
+        } else if self.hero.distance_to_hero(x, y) < min_range {
+            self.print_message(if at_once && self.hero.hero_at(x, y) {
                 "Don't know what to hit."
             } else {
                 "Too close!"
@@ -698,7 +698,7 @@ impl Game {
             if snickersnee {
                 free_hit = true;
                 self.context.action.snickersnee_turn = self.clock.moves;
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     self.print_message("Shkinng!");
                 }
             }

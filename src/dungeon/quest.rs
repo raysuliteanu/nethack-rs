@@ -11,7 +11,7 @@
 //! C: quest.c
 
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use nethack_data::tables::ids::*;
 
 /// The least alignment that starts the quest.
@@ -151,7 +151,7 @@ impl Game {
         if self.options.wizard_mode {
             self.explain_quest_purity();
         }
-        match self.quest_purity() {
+        match self.hero.quest_purity() {
             ..0 => {
                 if !self.hero_extras.quest_status.leader_angry {
                     self.show_common_text("banished");
@@ -206,25 +206,12 @@ impl Game {
         }
     }
 
-    /// C: quest.c:is_pure()
-    fn quest_purity(&self) -> i32 {
-        const CURRENT: usize = 0;
-        const ORIGINAL: usize = 1;
-        let hero = &self.hero;
-        let original = hero.base_alignments[ORIGINAL];
-        let converted = hero.base_alignments[CURRENT] != original;
-        if converted {
-            -1
-        } else {
-            i32::from(hero.alignment.record >= LEAST_ALIGNMENT && hero.alignment.kind == original)
-        }
-    }
-
     /// Whether the hero may go past the first quest level.
     /// C: quest.c:ok_to_quest()
     pub(crate) fn may_go_on_quest(&self) -> bool {
         let status = &self.hero_extras.quest_status;
-        ((status.got_quest || status.got_thanks) && self.quest_purity() > 0) || status.killed_leader
+        ((status.got_quest || status.got_thanks) && self.hero.quest_purity() > 0)
+            || status.killed_leader
     }
 
     /// The leader sends the hero back through the portal. C could also seal it,
@@ -251,7 +238,7 @@ impl Game {
     /// C: quest.c:finish_quest()
     pub(crate) fn finish_quest(&mut self, object: Option<ObjectId>) {
         if let Some(object) = object.filter(|&o| !self.is_quest_artifact(o)) {
-            if self.deaf() {
+            if self.hero.deaf() {
                 return; // Optional, unlike quest completion.
             }
             // Identify it first so that the message refers to it by name.
@@ -430,5 +417,20 @@ impl Game {
                     let m = self.monsters.get(m);
                     !m.is_dead() && among(self, m.inventory)
                 })
+    }
+}
+
+impl Hero {
+    /// C: quest.c:is_pure()
+    fn quest_purity(&self) -> i32 {
+        const CURRENT: usize = 0;
+        const ORIGINAL: usize = 1;
+        let original = self.base_alignments[ORIGINAL];
+        let converted = self.base_alignments[CURRENT] != original;
+        if converted {
+            -1
+        } else {
+            i32::from(self.alignment.record >= LEAST_ALIGNMENT && self.alignment.kind == original)
+        }
     }
 }

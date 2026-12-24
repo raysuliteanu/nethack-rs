@@ -25,7 +25,7 @@
 //! C: potion.c
 //! C: trap.c
 
-use crate::game::{Game, HeroExtras};
+use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
@@ -407,7 +407,7 @@ impl Game {
 
     /// C macro: attrib.h:ATTRMAX()
     pub(crate) fn attribute_maximum(&self, attribute: usize) -> i32 {
-        if attribute == A_STR && self.hero_polymorphed() {
+        if attribute == A_STR && self.hero.hero_polymorphed() {
             return self.form_maximum_strength();
         }
         i32::from(self.hero_extras.race.attribute_max[attribute])
@@ -705,7 +705,7 @@ impl Game {
             if new_level > old_level {
                 self.add_weapon_skill(new_level - old_level);
             } else {
-                self.lose_weapon_skill(old_level - new_level);
+                self.hero.lose_weapon_skill(old_level - new_level);
             }
         }
     }
@@ -867,17 +867,6 @@ pub(crate) fn experience_for_level(level: i32) -> i64 {
 
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
-    /// The hero has property `p` from any source, as C's `HFoo || EFoo`.
-    pub(crate) fn has_property(&self, p: u8) -> bool {
-        let prop = self.hero.properties[p];
-        prop.intrinsic != 0 || !prop.extrinsic.is_empty()
-    }
-
-    /// C macro: youprop.h:Fast
-    pub(crate) fn fast(&self) -> bool {
-        self.has_property(FAST)
-    }
-
     /// Speed from anything but an intrinsic.
     /// C macro: youprop.h:Very_fast
     pub(crate) fn very_fast(&self) -> bool {
@@ -885,121 +874,80 @@ impl Game {
         prop.intrinsic & !INTRINSIC != 0 || !prop.extrinsic.is_empty()
     }
 
-    /// C macro: youprop.h:Searching
-    pub(crate) fn searching(&self) -> bool {
-        self.has_property(SEARCHING)
-    }
-
     /// C macro: youprop.h:Stealth
     pub(crate) fn stealth(&self) -> bool {
-        self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked.is_empty()
+        self.hero.has_property(STEALTH) && self.hero.properties[STEALTH].blocked.is_empty()
     }
 
     /// C macro: youprop.h:Teleportation
     pub(crate) fn teleportation(&self) -> bool {
-        self.has_property(TELEPORT)
+        self.hero.has_property(TELEPORT)
     }
 
     /// C macro: youprop.h:Polymorph
     pub(crate) fn polymorph(&self) -> bool {
-        self.has_property(POLYMORPH)
+        self.hero.has_property(POLYMORPH)
     }
 
     /// C macro: youprop.h:Unchanging
     pub(crate) fn unchanging(&self) -> bool {
-        self.has_property(UNCHANGING)
+        self.hero.has_property(UNCHANGING)
     }
 
     /// C macro: youprop.h:Regeneration
     fn regeneration(&self) -> bool {
-        self.has_property(REGENERATION)
+        self.hero.has_property(REGENERATION)
     }
 
     /// C macro: youprop.h:Energy_regeneration
     pub(crate) fn energy_regeneration(&self) -> bool {
-        self.has_property(ENERGY_REGENERATION)
-    }
-
-    /// C macro: youprop.h:Sleepy
-    pub(crate) fn sleepy(&self) -> bool {
-        self.has_property(SLEEPY)
+        self.hero.has_property(ENERGY_REGENERATION)
     }
 
     /// C macro: allmain.c:U_CAN_REGEN()
     pub(crate) fn hero_can_regenerate(&self) -> bool {
-        self.regeneration() || (self.sleepy() && self.hero.fell_asleep_at != 0)
+        self.regeneration() || (self.hero.sleepy() && self.hero.fell_asleep_at != 0)
     }
 
     /// C macro: youprop.h:Warning
     pub(crate) fn warning(&self) -> bool {
-        self.has_property(WARNING)
-    }
-
-    /// C macro: youprop.h:Warn_of_mon
-    pub(crate) fn warn_of_monster(&self) -> bool {
-        self.has_property(WARN_OF_MON)
-    }
-
-    /// Telepathy from a worn item.
-    /// C macro: youprop.h:Unblind_telepat
-    pub(crate) fn unblind_telepathy(&self) -> bool {
-        !self.hero.properties[TELEPAT].extrinsic.is_empty()
-    }
-
-    /// C macro: youprop.h:BClairvoyant
-    pub(crate) fn clairvoyance_blocked(&self) -> bool {
-        !self.hero.properties[CLAIRVOYANT].blocked.is_empty()
-    }
-
-    /// C macro: youprop.h:Clairvoyant
-    pub(crate) fn clairvoyant(&self) -> bool {
-        self.has_property(CLAIRVOYANT) && !self.clairvoyance_blocked()
-    }
-
-    /// C macro: youprop.h:Stunned
-    pub(crate) fn stunned(&self) -> bool {
-        self.hero.properties[STUNNED].intrinsic != 0
-    }
-
-    /// C macro: youprop.h:Confusion
-    pub(crate) fn confusion(&self) -> bool {
-        self.hero.properties[CONFUSION].intrinsic != 0
+        self.hero.has_property(WARNING)
     }
 
     /// C macro: youprop.h:Fumbling
     pub(crate) fn fumbling(&self) -> bool {
-        self.has_property(FUMBLING)
+        self.hero.has_property(FUMBLING)
     }
 
     /// C macro: youprop.h:Passes_walls
     pub(crate) fn hero_passes_walls(&self) -> bool {
-        self.has_property(PASSES_WALLS)
+        self.hero.has_property(PASSES_WALLS)
     }
 
     /// C macro: youprop.h:Wwalking
     pub(crate) fn water_walking(&self) -> bool {
-        self.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
+        self.hero.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
     }
 
     /// C macro: youprop.h:Hunger
     pub(crate) fn hunger(&self) -> bool {
-        self.has_property(HUNGER)
+        self.hero.has_property(HUNGER)
     }
 
     /// C macro: youprop.h:Slow_digestion
     pub(crate) fn slow_digestion(&self) -> bool {
-        self.has_property(SLOW_DIGESTION)
+        self.hero.has_property(SLOW_DIGESTION)
     }
 
     /// C macro: youprop.h:Cold_resistance
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn cold_resistance(&self) -> bool {
-        self.has_property(COLD_RES)
+        self.hero.has_property(COLD_RES)
     }
 
     /// C macro: youprop.h:Swimming
     pub(crate) fn swimming(&self) -> bool {
-        self.has_property(SWIMMING)
+        self.hero.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
                 self.catalog.monster_types[self.monsters.get(s).species.index()].is_swimmer()
             })
@@ -1007,13 +955,13 @@ impl Game {
 
     /// C macro: youprop.h:Amphibious
     pub(crate) fn hero_amphibious(&self) -> bool {
-        self.has_property(MAGICAL_BREATHING)
+        self.hero.has_property(MAGICAL_BREATHING)
             || self.catalog.monster_types[self.hero.current_species.index()].amphibious()
     }
 
     /// C macro: youprop.h:Breathless
     pub(crate) fn hero_breathless(&self) -> bool {
-        self.has_property(MAGICAL_BREATHING)
+        self.hero.has_property(MAGICAL_BREATHING)
             || self.catalog.monster_types[self.hero.current_species.index()].breathless()
     }
 }
@@ -1045,7 +993,7 @@ impl Game {
             return;
         }
         // No physical exercise while polymorphed; the body's temporary.
-        if self.hero_polymorphed() && i != A_WIS {
+        if self.hero.hero_polymorphed() && i != A_WIS {
             return;
         }
         if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
@@ -1117,7 +1065,7 @@ impl Game {
         // Status checks.
         if self.clock.moves % 5 == 0 {
             if self.hero.properties[CLAIRVOYANT].intrinsic & (INTRINSIC | TIMEOUT) != 0
-                && !self.clairvoyance_blocked()
+                && !self.hero.clairvoyance_blocked()
             {
                 self.exercise(A_WIS, true);
             }
@@ -1129,11 +1077,12 @@ impl Game {
             {
                 self.exercise(A_CON, false);
             }
-            if self.confusion() || self.hallucination() {
+            if self.hero.confusion() || self.hero.hallucination() {
                 self.exercise(A_WIS, false);
             }
-            let wounded_legs = self.has_property(WOUNDED_LEGS);
-            if (wounded_legs && self.hero.steed.is_none()) || self.fumbling() || self.stunned() {
+            let wounded_legs = self.hero.has_property(WOUNDED_LEGS);
+            if (wounded_legs && self.hero.steed.is_none()) || self.fumbling() || self.hero.stunned()
+            {
                 self.exercise(A_DEX, false);
             }
         }
@@ -1158,7 +1107,7 @@ impl Game {
                 let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if exercised < 0 { base <= low_limit } else { base >= high_limit })
                     // No exercise but Wisdom while polymorphed.
-                    || (self.hero_polymorphed() && i != A_WIS)
+                    || (self.hero.hero_polymorphed() && i != A_WIS)
                     // Not always a gain.
                     || self.rng.below(AVAL)
                         > if i != A_WIS {
@@ -1234,7 +1183,7 @@ impl Game {
         }
         // Increase hit points (when polymorphed, do monster form first in
         // order to retain normal human/whatever increase for later).
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let more = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_hit_points += more;
             // Acts on the form's most hit points while polymorphed.
@@ -1349,7 +1298,7 @@ impl Game {
         if h.experience > 0 {
             h.experience = experience_for_level(hero_level) - 1;
         }
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let count = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_max_hit_points -= count;
             self.hero.polymorph_hit_points -= count;
@@ -1421,29 +1370,6 @@ impl Game {
             .count()
     }
 
-    /// The hero loses `n` skill slots, and skill if there is none unused.
-    /// C: weapon.c:lose_weapon_skill()
-    fn lose_weapon_skill(&mut self, n: i32) {
-        for _ in 0..n {
-            let h = &mut self.hero;
-            if h.skill_slots != 0 {
-                h.skill_slots -= 1;
-            } else if h.skills_advanced != 0 {
-                h.skills_advanced -= 1;
-                let skill = SkillKind(h.skill_record.0[h.skills_advanced as usize] as i8);
-                let s = &mut h.weapon_skills[skill.index()].skill;
-                assert!(
-                    *s > i16::from(P_UNSKILLED),
-                    "lose_weapon_skill ({})",
-                    skill.0
-                );
-                *s -= 1;
-                // What is left over of the slots it took.
-                self.hero.skill_slots = self.slots_required(skill) - 1;
-            }
-        }
-    }
-
     /// Whether the hero can advance skill `skill` now.
     /// C: weapon.c:can_advance()
     pub(crate) fn can_advance(&self, skill: SkillKind) -> bool {
@@ -1460,18 +1386,7 @@ impl Game {
             && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
             && ((self.options.wizard_mode && without_practice)
                 || (i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
-                    && self.hero.skill_slots >= self.slots_required(skill)))
-    }
-
-    /// The slots advancing skill `skill` takes.
-    /// C: weapon.c:slots_required()
-    pub(crate) fn slots_required(&self, skill: SkillKind) -> i32 {
-        let tmp = i32::from(self.hero.weapon_skills[skill.index()].skill);
-        if skill <= P_UNICORN_HORN || skill == P_TWO_WEAPON_COMBAT {
-            tmp
-        } else {
-            (tmp + 1) / 2
-        }
+                    && self.hero.skill_slots >= self.hero.slots_required(skill)))
     }
 
     /// Says that the hero can advance skill `skill`.
@@ -1515,7 +1430,7 @@ impl Game {
     ) {
         self.display.state.update_status = true;
         self.end_running(true);
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let hero = &mut self.hero;
             hero.polymorph_hit_points -= n;
             hero.polymorph_max_hit_points =
@@ -1543,32 +1458,6 @@ impl Game {
         }
     }
 
-    /// The hero is invisible.
-    /// C macro: youprop.h:Invis
-    pub(crate) fn invisible(&self) -> bool {
-        let p = self.hero.properties[INVIS];
-        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
-    }
-
-    /// C macro: youprop.h:Hallucination
-    pub(crate) fn hallucination(&self) -> bool {
-        let h = self.hero.properties[HALLUC];
-        let r = self.hero.properties[HALLUC_RES];
-        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic.is_empty()
-    }
-
-    /// C macro: youprop.h:Blind
-    pub(crate) fn blind(&self) -> bool {
-        let p = self.hero.properties[BLINDED];
-        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
-    }
-
-    /// C macro: youprop.h:Deaf
-    pub(crate) fn deaf(&self) -> bool {
-        let p = self.hero.properties[DEAF];
-        p.intrinsic != 0 || !p.extrinsic.is_empty() || self.hero.roleplay.deaf
-    }
-
     /// By itself or on a flying steed.
     /// C macro: youprop.h:Flying
     pub(crate) fn flying(&self) -> bool {
@@ -1579,20 +1468,9 @@ impl Game {
         (p.intrinsic != 0 || !p.extrinsic.is_empty() || steed_flies) && p.blocked.is_empty()
     }
 
-    /// C macro: youprop.h:Levitation
-    pub(crate) fn levitation(&self) -> bool {
-        let p = self.hero.properties[LEVITATION];
-        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
-    }
-
     /// C macro: youprop.h:Underwater
     pub(crate) fn underwater(&self) -> bool {
         self.hero.underwater
-    }
-
-    /// C macro: you.h:u_at()
-    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
-        self.hero.position == Coord { x, y }
     }
 
     /// Heals the hero's wounded legs.
@@ -1632,7 +1510,7 @@ impl Game {
     /// Sets the hero's most hit points.
     /// C: attrib.c:setuhpmax()
     pub(crate) fn set_max_hit_points(&mut self, new_max: i32) {
-        if !self.hero_polymorphed() {
+        if !self.hero.hero_polymorphed() {
             self.set_own_max_hit_points(new_max);
             return;
         }
@@ -1658,11 +1536,6 @@ impl Game {
         }
     }
 
-    /// The timeout of property `p`, as C's `HFoo & TIMEOUT`.
-    pub(crate) fn intrinsic_timeout_of(&self, p: u8) -> i64 {
-        self.hero.properties[p].intrinsic & TIMEOUT
-    }
-
     /// Adds `n` to the hero's alignment record.
     /// C: attrib.c:adjalign()
     pub(crate) fn adjust_alignment(&mut self, n: i32) {
@@ -1682,29 +1555,6 @@ impl Game {
         }
     }
 
-    /// Changes the hero's luck by `n`, within its bounds.
-    /// C: attrib.c:change_luck()
-    pub(crate) fn change_luck(&mut self, n: i8) {
-        let luck = self.hero.luck.wrapping_add(n);
-        self.hero.luck = luck.clamp(LUCKMIN, LUCKMAX);
-    }
-
-    /// Adds `increase` to the timeout of property `p`.
-    /// C: potion.c:incr_itimeout()
-    /// C: potion.c:itimeout_incr()
-    pub(crate) fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
-        let old = self.hero.properties[p].intrinsic;
-        self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
-    }
-
-    /// Sets the timeout of property `p`.
-    /// C: potion.c:set_itimeout()
-    /// C: potion.c:itimeout()
-    pub(crate) fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
-        let prop = &mut self.hero.properties[p].intrinsic;
-        *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
-    }
-
     /// The hero's `side` leg is hurt for `turns` turns.
     /// C: do.c:set_wounded_legs()
     pub(crate) fn set_wounded_legs(&mut self, side: WornSlots, turns: i32) {
@@ -1715,23 +1565,11 @@ impl Game {
             self.hero.attribute_temporary.values[A_DEX] -= 1;
         }
         if !wounded || legs.intrinsic & crate::hero::attributes::TIMEOUT < i64::from(turns) {
-            self.set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
+            self.hero
+                .set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
         }
         self.hero.properties[WOUNDED_LEGS].extrinsic |= side;
         self.encumbrance_message();
-    }
-
-    /// Whether the hero's eyes are blinded, not just covered.
-    /// C macro: youprop.h:Blinded
-    pub(crate) fn eyes_blinded(&self) -> bool {
-        let p = self.hero.properties[BLINDED];
-        p.intrinsic != 0 && p.blocked.is_empty()
-    }
-
-    /// C macro: youprop.h:See_invisible
-    pub(crate) fn see_invisible(&self) -> bool {
-        let p = self.hero.properties[SEE_INVIS];
-        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
     /// Asleep or fainted.
@@ -1777,6 +1615,171 @@ impl Game {
     /// C macro: youprop.h:Glib
     pub(crate) fn glib(&self) -> bool {
         self.hero.properties[GLIB].intrinsic != 0
+    }
+}
+
+impl Hero {
+    /// C macro: youprop.h:Blind
+    pub(crate) fn blind(&self) -> bool {
+        let p = self.properties[BLINDED];
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
+    }
+
+    /// Changes the hero's luck by `n`, within its bounds.
+    /// C: attrib.c:change_luck()
+    pub(crate) fn change_luck(&mut self, n: i8) {
+        let luck = self.luck.wrapping_add(n);
+        self.luck = luck.clamp(LUCKMIN, LUCKMAX);
+    }
+
+    /// C macro: youprop.h:Clairvoyant
+    pub(crate) fn clairvoyant(&self) -> bool {
+        self.has_property(CLAIRVOYANT) && !self.clairvoyance_blocked()
+    }
+
+    /// C macro: youprop.h:Deaf
+    pub(crate) fn deaf(&self) -> bool {
+        let p = self.properties[DEAF];
+        p.intrinsic != 0 || !p.extrinsic.is_empty() || self.roleplay.deaf
+    }
+
+    /// Whether the hero's eyes are blinded, not just covered.
+    /// C macro: youprop.h:Blinded
+    pub(crate) fn eyes_blinded(&self) -> bool {
+        let p = self.properties[BLINDED];
+        p.intrinsic != 0 && p.blocked.is_empty()
+    }
+
+    /// C macro: youprop.h:Fast
+    pub(crate) fn fast(&self) -> bool {
+        self.has_property(FAST)
+    }
+
+    /// C macro: youprop.h:Hallucination
+    pub(crate) fn hallucination(&self) -> bool {
+        let h = self.properties[HALLUC];
+        let r = self.properties[HALLUC_RES];
+        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic.is_empty()
+    }
+
+    /// C macro: you.h:u_at()
+    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
+        self.position == Coord { x, y }
+    }
+
+    /// Adds `increase` to the timeout of property `p`.
+    /// C: potion.c:incr_itimeout()
+    /// C: potion.c:itimeout_incr()
+    pub(crate) fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
+        let old = self.properties[p].intrinsic;
+        self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
+    }
+
+    /// The timeout of property `p`, as C's `HFoo & TIMEOUT`.
+    pub(crate) fn intrinsic_timeout_of(&self, p: u8) -> i64 {
+        self.properties[p].intrinsic & TIMEOUT
+    }
+
+    /// The hero is invisible.
+    /// C macro: youprop.h:Invis
+    pub(crate) fn invisible(&self) -> bool {
+        let p = self.properties[INVIS];
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
+    }
+
+    /// C macro: youprop.h:Levitation
+    pub(crate) fn levitation(&self) -> bool {
+        let p = self.properties[LEVITATION];
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
+    }
+
+    /// The hero loses `n` skill slots, and skill if there is none unused.
+    /// C: weapon.c:lose_weapon_skill()
+    fn lose_weapon_skill(&mut self, n: i32) {
+        for _ in 0..n {
+            if self.skill_slots != 0 {
+                self.skill_slots -= 1;
+            } else if self.skills_advanced != 0 {
+                self.skills_advanced -= 1;
+                let skill = SkillKind(self.skill_record.0[self.skills_advanced as usize] as i8);
+                let s = &mut self.weapon_skills[skill.index()].skill;
+                assert!(
+                    *s > i16::from(P_UNSKILLED),
+                    "lose_weapon_skill ({})",
+                    skill.0
+                );
+                *s -= 1;
+                // What is left over of the slots it took.
+                self.skill_slots = self.slots_required(skill) - 1;
+            }
+        }
+    }
+
+    /// C macro: youprop.h:Searching
+    pub(crate) fn searching(&self) -> bool {
+        self.has_property(SEARCHING)
+    }
+
+    /// C macro: youprop.h:Sleepy
+    pub(crate) fn sleepy(&self) -> bool {
+        self.has_property(SLEEPY)
+    }
+
+    /// C macro: youprop.h:Stunned
+    pub(crate) fn stunned(&self) -> bool {
+        self.properties[STUNNED].intrinsic != 0
+    }
+
+    /// Telepathy from a worn item.
+    /// C macro: youprop.h:Unblind_telepat
+    pub(crate) fn unblind_telepathy(&self) -> bool {
+        !self.properties[TELEPAT].extrinsic.is_empty()
+    }
+
+    /// C macro: youprop.h:Warn_of_mon
+    pub(crate) fn warn_of_monster(&self) -> bool {
+        self.has_property(WARN_OF_MON)
+    }
+
+    /// The hero has property `p` from any source, as C's `HFoo || EFoo`.
+    pub(crate) fn has_property(&self, p: u8) -> bool {
+        let prop = self.properties[p];
+        prop.intrinsic != 0 || !prop.extrinsic.is_empty()
+    }
+
+    /// C macro: youprop.h:Confusion
+    pub(crate) fn confusion(&self) -> bool {
+        self.properties[CONFUSION].intrinsic != 0
+    }
+
+    /// C macro: youprop.h:See_invisible
+    pub(crate) fn see_invisible(&self) -> bool {
+        let p = self.properties[SEE_INVIS];
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
+    }
+
+    /// C macro: youprop.h:BClairvoyant
+    pub(crate) fn clairvoyance_blocked(&self) -> bool {
+        !self.properties[CLAIRVOYANT].blocked.is_empty()
+    }
+
+    /// Sets the timeout of property `p`.
+    /// C: potion.c:set_itimeout()
+    /// C: potion.c:itimeout()
+    pub(crate) fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
+        let prop = &mut self.properties[p].intrinsic;
+        *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
+    }
+
+    /// The slots advancing skill `skill` takes.
+    /// C: weapon.c:slots_required()
+    pub(crate) fn slots_required(&self, skill: SkillKind) -> i32 {
+        let tmp = i32::from(self.weapon_skills[skill.index()].skill);
+        if skill <= P_UNICORN_HORN || skill == P_TWO_WEAPON_COMBAT {
+            tmp
+        } else {
+            (tmp + 1) / 2
+        }
     }
 }
 

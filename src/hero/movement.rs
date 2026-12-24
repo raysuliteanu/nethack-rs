@@ -110,7 +110,7 @@ impl Game {
         let has_name = self.monster_has_given_name(monster);
         let is_tame = m.tameness != 0;
         let is_peaceful = m.peaceful && !is_tame;
-        let article = if is_tame && !self.hallucination() {
+        let article = if is_tame && !self.hero.hallucination() {
             Article::Your
         } else if !has_name && !species.type_is_proper_name() {
             Article::A
@@ -159,7 +159,7 @@ impl Game {
             |&one, &other| {
                 let distance = |monster| {
                     let m = self.monsters.get(monster);
-                    self.distance_to_hero(m.position.x, m.position.y)
+                    self.hero.distance_to_hero(m.position.x, m.position.y)
                 };
                 distance(one) - distance(other)
             },
@@ -182,8 +182,8 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let distance = self.distance_to_hero(x, y);
-        let is_closer = distance <= self.distance_to_hero(old_x, old_y);
+        let distance = self.hero.distance_to_hero(x, y);
+        let is_closer = distance <= self.hero.distance_to_hero(old_x, old_y);
         let how = if distance < 3 {
             " next to you"
         } else if distance > BOLT_LIM * BOLT_LIM {
@@ -292,7 +292,7 @@ impl Game {
             match room_kind {
                 RoomKind::Zoo => self.print_message("Welcome to David's treasure zoo!"),
                 RoomKind::Swamp => {
-                    let msg = if self.blind() {
+                    let msg = if self.hero.blind() {
                         "It feels rather humid down here."
                     } else {
                         "It looks rather muddy down here."
@@ -698,7 +698,7 @@ impl Game {
         use crate::monster::movement::NO_TRAP_FLAGS;
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
         self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
-        if self.levitation() {
+        if self.hero.levitation() {
             return false; // Maybe another ring/potion/boots.
         }
         if !self.hero.properties[LEVITATION].blocked.is_empty() {
@@ -856,7 +856,7 @@ impl Game {
                 let name = self.monster_name(engulfer);
                 self.you(&format!("spiral up into {name}."));
             }
-        } else if self.hallucination() {
+        } else if self.hero.hallucination() {
             self.print_message("Up, up, and awaaaay!  You're walking on air!");
         } else if self.topology.is_named(self.hero.level, "air") {
             self.you("gain control over your movements.");
@@ -866,7 +866,7 @@ impl Game {
         if let Some(steed) = self.hero.steed {
             let t = self.monster_type_of(steed);
             if !t.is_floater() && !t.is_flyer() {
-                if self.levitates_at_will() {
+                if self.hero.levitates_at_will() {
                     let name = self.monster_name_upper(steed);
                     self.print_message(&format!("{name} magically floats up!"));
                 } else {
@@ -888,7 +888,7 @@ impl Game {
     /// C: hack.c:u_locomotion()
     pub(crate) fn hero_locomotion(&self, default: &'static str) -> String {
         let capital = default.starts_with(|c: char| c.is_ascii_uppercase());
-        if self.levitation() {
+        if self.hero.levitation() {
             if capital { "Float" } else { "float" }.to_owned()
         } else if self.flying() {
             if capital { "Fly" } else { "fly" }.to_owned()
@@ -940,7 +940,7 @@ impl Game {
         let mut carrying_capacity = WT_WEIGHTCAP_STRCON
             * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
             + WT_WEIGHTCAP_SPARE;
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             // Consistent with what monsters can carry.
             let t = &self.catalog.monster_types[self.hero.current_species.index()];
             let weight = i64::from(t.corpse_weight);
@@ -1058,7 +1058,7 @@ impl Game {
         if self.hero.underwater || extrinsic_mask.contains(W_SADDLE) {
             return;
         }
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let hero = self.hero.position;
         if self.sokoban_rules() && trap.is_some() {
             // Justification elsewhere for Sokoban traps is based on air

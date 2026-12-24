@@ -37,7 +37,7 @@ impl Game {
     fn potion_wets_saddle(&mut self, monster: MonsterId, potion: ObjectId, saddle: ObjectId) {
         use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
         let m = self.monsters.get(monster);
-        let sees = !self.blind()
+        let sees = !self.hero.blind()
             && self
                 .display
                 .vision
@@ -92,7 +92,7 @@ impl Game {
             }
             Creature::Monster(monster) => {
                 hits_saddle = self.potion_hits_saddle(monster, potion);
-                distance = self.distance_to_hero(x, y);
+                distance = self.hero.distance_to_hero(x, y);
                 self.report_potion_breaking(monster, bottle, hits_saddle.is_some(), x, y);
                 if self.rng.below(5) != 0
                     && self.monsters.get(monster).hit_points > 1
@@ -208,17 +208,17 @@ impl Game {
                 self.explode_oil(potion, hero.x, hero.y);
             }
             POT_POLYMORPH => {
-                let how = if self.hallucination() {
+                let how = if self.hero.hallucination() {
                     "normal"
                 } else {
                     "strange"
                 };
                 self.you_feel(&format!("a little {how}."));
-                if !self.has_property(UNCHANGING) && !self.has_property(ANTIMAGIC) {
+                if !self.hero.has_property(UNCHANGING) && !self.hero.has_property(ANTIMAGIC) {
                     self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 }
             }
-            POT_ACID if !self.has_property(ACID_RES) => {
+            POT_ACID if !self.hero.has_property(ACID_RES) => {
                 let much = if blessed {
                     " a little"
                 } else if cursed {

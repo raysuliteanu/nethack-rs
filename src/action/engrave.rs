@@ -168,7 +168,7 @@ impl Game {
                     && self.catalog.monster_types[self.monsters.get(m).species.index()]
                         .has_attack_type(AT_HUGS)
             })
-            || (self.levitation() && !on_planes)
+            || (self.hero.levitation() && !on_planes)
         {
             return false;
         }
@@ -372,7 +372,7 @@ impl Game {
         if self.level.engravings[engraving].actual.is_empty() {
             return;
         }
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let mut sensed = false;
         match self.level.engravings[engraving].kind {
             DUST => {
@@ -599,7 +599,7 @@ impl Game {
     /// C: engrave.c:blengr()
     fn engrave_with_wand(&mut self, attempt: &mut EngravingAttempt, object: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let surface = self.surface(x, y);
         let object_type = self.objects.get(object).kind;
         let engraving_index = self.engraving_at(x, y);
@@ -695,7 +695,7 @@ impl Game {
                     }
                     attempt.identifies_stylus = true;
                 }
-                let deaf = self.deaf();
+                let deaf = self.hero.deaf();
                 attempt.post_engrave_text = match object_type {
                     WAN_DIGGING if blind && !deaf => "You hear drilling!",
                     WAN_DIGGING if blind => "You feel tremors.",
@@ -816,7 +816,7 @@ impl Game {
                         if special > 0 {
                             self.dry_a_towel(object, -1, true);
                         }
-                        if self.blind() {
+                        if self.hero.blind() {
                             let name = self.your_object_with_verb_capitalized(object, Some("get"));
                             self.print_message(&format!("{name} {dusty}."));
                         } else {
@@ -1053,7 +1053,7 @@ impl Game {
                 self.clock.moves,
                 attempt.kind,
             );
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.print_message_the(&format!("engraving now reads: \"{buf}\"."));
                 let i = self.engraving_at(x, y).expect("just made");
                 let engraving_index = &mut self.level.engravings[i];
@@ -1070,7 +1070,7 @@ impl Game {
         {
             let name = self.object_name(o);
             let name = capitalized(self.the(&name));
-            let glows = if self.blind() {
+            let glows = if self.hero.blind() {
                 ""
             } else {
                 "glows violently, then "
@@ -1104,7 +1104,9 @@ impl Game {
             let mut c = b'n';
             if attempt.kind == HEADSTONE {
                 c = b'y'; // No choice, only append.
-            } else if attempt.kind == kind && (!self.blind() || kind == BURN || kind == ENGRAVE) {
+            } else if attempt.kind == kind
+                && (!self.hero.blind() || kind == BURN || kind == ENGRAVE)
+            {
                 let query = "Do you want to add to the current engraving?";
                 c = self.ask_yes_no(query, "ynq", b'y', true);
                 if c == b'q' {
@@ -1112,9 +1114,9 @@ impl Game {
                     return;
                 }
             }
-            if c == b'n' || self.blind() {
+            if c == b'n' || self.hero.blind() {
                 if matches!(kind, DUST | ENGR_BLOOD | MARK) {
-                    if self.blind() {
+                    if self.hero.blind() {
                         // It goes once the hero is engraving.
                         attempt.overwriting = true;
                     } else {
@@ -1141,7 +1143,7 @@ impl Game {
                     attempt.result = ECMD_TIME;
                     return;
                 } else if attempt.kind != kind || c == b'n' {
-                    if !self.blind() || self.can_reach_floor(true) {
+                    if !self.hero.blind() || self.can_reach_floor(true) {
                         self.you("will overwrite the current message.");
                     }
                     attempt.overwriting = true;
@@ -1197,7 +1199,7 @@ impl Game {
         if len == 0 || text.contains(&0x1b) {
             match object {
                 Some(o) if attempt.zapping_wand => {
-                    if !self.blind() {
+                    if !self.hero.blind() {
                         let name = self.the_object_with_verb(o, Some("glow"));
                         let fade = self.object_tense(o, "fade");
                         self.print_message(&format!("{name}, then {fade}."));
@@ -1219,10 +1221,10 @@ impl Game {
                 continue;
             }
             if (matches!(attempt.kind, DUST | ENGR_BLOOD) && self.rng.below(25) == 0)
-                || (self.blind() && self.rng.below(11) == 0)
-                || (self.confusion() && self.rng.below(7) == 0)
-                || (self.stunned() && self.rng.below(4) == 0)
-                || (self.hallucination() && self.rng.below(2) == 0)
+                || (self.hero.blind() && self.rng.below(11) == 0)
+                || (self.hero.confusion() && self.rng.below(7) == 0)
+                || (self.hero.stunned() && self.rng.below(4) == 0)
+                || (self.hero.hallucination() && self.rng.below(2) == 0)
             {
                 *c = b' ' + self.rng.roll(96 - 2) as u8;
             }
@@ -1253,7 +1255,7 @@ impl Game {
             self.you("are blinded by the flash!");
             let n = self.rng.roll(50);
             self.make_blinded(i64::from(n), false);
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.your("vision quickly clears.");
             }
         }

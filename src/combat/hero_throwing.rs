@@ -486,7 +486,7 @@ impl Game {
             class == WEAPON_CLASS
         };
         // No point checking if there's only 1.
-        if quantity <= 1 || !stackable || self.confusion() || self.stunned() {
+        if quantity <= 1 || !stackable || self.hero.confusion() || self.hero.stunned() {
             return 1;
         }
         let skill = self.object_skill(object);
@@ -501,7 +501,7 @@ impl Game {
         // Bonus if the player is proficient in this weapon...
         let mut count = 1;
         let weapon_type = self.weapon_type(Some(object));
-        match self.skill_level(weapon_type) {
+        match self.hero.skill_level(weapon_type) {
             P_EXPERT => count += if weak { 1 } else { 2 },
             P_SKILLED if !weak => count += 1,
             _ => {}
@@ -651,10 +651,10 @@ impl Game {
         let returning = self.returning_weapon(object);
         let tether = returning.filter(|r| r.tethered && from.worn_mask.contains(W_WEP));
         let toss = self.toss_kind(object);
-        let mut impaired = self.confusion()
-            || self.stunned()
-            || self.blind()
-            || self.hallucination()
+        let mut impaired = self.hero.confusion()
+            || self.hero.stunned()
+            || self.hero.blind()
+            || self.hero.hallucination()
             || self.fumbling();
         self.context.not_on_head = false; // Reset potentially stale value.
         let (cursed, greased, kind, class) = {
@@ -718,7 +718,7 @@ impl Game {
             self.context.flight_is_over(true);
             return;
         } else if kind == BOOMERANG && !self.underwater() {
-            if self.topology.is_air_plane(self.hero.level) || self.levitation() {
+            if self.topology.is_air_plane(self.hero.level) || self.hero.levitation() {
                 self.hurtle(-dx, -dy, 1, true);
             }
             let reached = self.boomerang_flies(object, dx, dy);
@@ -755,7 +755,7 @@ impl Game {
                 self.context.loop_state.thrown_object = None;
             }
             // Have to do this after the flight so the hero's position is right.
-            if self.topology.is_air_plane(self.hero.level) || self.levitation() {
+            if self.topology.is_air_plane(self.hero.level) || self.hero.levitation() {
                 self.hurtle(-self.hero.dx, -self.hero.dy, recoil, true);
             }
             if gone {
@@ -793,7 +793,7 @@ impl Game {
     /// C: dothrow.c:throwit()
     fn drop_for_lack_of_stamina(&mut self, object: ObjectId) {
         let weight = self.objects.get(object).weight as i32;
-        let (hit_points, max) = if self.hero_polymorphed() {
+        let (hit_points, max) = if self.hero.hero_polymorphed() {
             (
                 self.hero.polymorph_hit_points,
                 self.hero.polymorph_max_hit_points,
@@ -801,7 +801,7 @@ impl Game {
         } else {
             (self.hero.hit_points, self.hero.max_hit_points)
         };
-        let few = if self.hero_polymorphed() { 5 } else { 10 };
+        let few = if self.hero.hero_polymorphed() { 5 } else { 10 };
         if (self.hero.dx != 0 || self.hero.dy != 0 || self.hero.dz < 1)
             && self.calculate_capacity(weight) > 1
             && hit_points < few
@@ -900,7 +900,7 @@ impl Game {
             range = throw_units;
         }
         range = range.max(1);
-        let recoils = self.topology.is_air_plane(self.hero.level) || self.levitation();
+        let recoils = self.topology.is_air_plane(self.hero.level) || self.hero.levitation();
         if recoils {
             // Action, reaction...
             let recoil = (throw_units - range).max(1);
@@ -986,7 +986,7 @@ impl Game {
             self.context.flight_is_over(true);
             return true;
         }
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let mut damage = self.rng.below(2);
         let mut object = object;
         if tethered {
@@ -1020,7 +1020,11 @@ impl Game {
                     "back to you, landing",
                 )
             };
-            let place = if self.levitation() { "beneath" } else { "at" };
+            let place = if self.hero.levitation() {
+                "beneath"
+            } else {
+                "at"
+            };
             let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
             self.print_message(&format!("{subject} {verb} {place} your {feet}."));
         } else {
@@ -1089,7 +1093,7 @@ impl Game {
             }
         }
         // Some sound effects when item lands in water or lava.
-        if !self.deaf()
+        if !self.hero.deaf()
             && !self.underwater()
             && (self.is_pool(x, y) || (self.is_lava(x, y) && !self.is_flammable(object)))
         {
@@ -1369,7 +1373,7 @@ impl Game {
             if matches!(terrain, Terrain::Water | Terrain::LavaWall) {
                 break;
             }
-            if self.objects.get(object).lit && !self.blind() {
+            if self.objects.get(object).lit && !self.hero.blind() {
                 self.show_lit_object_flying(object, x, y);
             }
             // Iron bars will block anything big enough and break some things.
@@ -1407,7 +1411,7 @@ impl Game {
             if skip.0 != 0 && range == skip.0 && may_skip {
                 if self.is_pool(x, y) && monster.is_none() {
                     skipping = true;
-                    if self.blind() {
+                    if self.hero.blind() {
                         let what = self.your_object_name(object);
                         self.you_hear(&format!("{what} skip."));
                     } else {
@@ -1432,7 +1436,7 @@ impl Game {
                     let t = self.monster_type_of(m);
                     t.symbol == S_EEL || t.is_swimmer() || t.amphibious()
                 }) {
-                    if !self.blind() && self.can_spot_monster(swimmer) {
+                    if !self.hero.blind() && self.can_spot_monster(swimmer) {
                         let what = self.your_object_name_capitalized(object);
                         let pass = self.object_tense(object, "pass");
                         let whom = self.monster_name(swimmer);
@@ -1608,7 +1612,7 @@ impl Game {
             return false;
         }
         let in_view =
-            !self.blind() && (from_inventory || self.display.vision.can_see_location(x, y));
+            !self.hero.blind() && (from_inventory || self.display.vision.can_see_location(x, y));
         self.break_message(object, in_view);
         let breaker = if from_inventory {
             Breaker::HeroHolding
@@ -1665,7 +1669,7 @@ impl Game {
                 self.context.projectile_position = previous;
                 break;
             }
-            if self.hero_at(x, y) {
+            if self.hero.hero_at(x, y) {
                 // On the last step.
                 if self.fumbling() || self.rng.below(20) >= i32::from(self.current_attribute(A_DEX))
                 {
@@ -1685,7 +1689,7 @@ impl Game {
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
             if self.terrain_at(x, y) == Terrain::Sink {
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     self.print_message("Klonk!");
                 }
                 self.wake_monsters_near(x, y, 20);
@@ -1739,7 +1743,7 @@ impl Game {
             if self.break_test(object) {
                 let what = self.full_object_name_capitalized(object);
                 self.print_message(&format!("{what} hits the {ceiling}."));
-                let in_view = !self.blind();
+                let in_view = !self.hero.blind();
                 self.break_message(object, in_view);
                 if self.break_object(object, hero.x, hero.y, Breaker::HeroHolding) {
                     return false;
@@ -1794,7 +1798,7 @@ impl Game {
         } else {
             0
         };
-        let in_view = !self.blind();
+        let in_view = !self.hero.blind();
         self.break_message(object, in_view);
         let hero = self.hero.position;
         let gone = self.break_object(object, hero.x, hero.y, Breaker::HeroHolding);
@@ -1809,14 +1813,14 @@ impl Game {
             let face = self.body_part(FACE);
             self.print_message(&format!("You've got it all over your {face}!"));
             if blinding != 0 {
-                if kind == BLINDING_VENOM && !self.blind() {
+                if kind == BLINDING_VENOM && !self.hero.blind() {
                     self.print_message("It blinds you!");
                 }
                 self.hero.creamed += blinding as u32;
                 let already =
                     self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
                 self.make_blinded(already + i64::from(blinding), false);
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.your("vision quickly clears.");
                 }
             }
@@ -1903,7 +1907,7 @@ impl Game {
 
         if let Some(helmet) = helmet {
             // Note: 'harmless' and 'petrifies' are mutually exclusive.
-            let hit_points = if self.hero_polymorphed() {
+            let hit_points = if self.hero.hero_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -2059,7 +2063,7 @@ impl Game {
     /// damage ignore it; distance and monster size affect chance to hit.
     /// C: dothrow.c:thitmonst()
     fn missile_to_hit(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
-        let level = if self.hero_polymorphed() {
+        let level = if self.hero.hero_polymorphed() {
             i32::from(self.creature_type(Creature::Hero).level)
         } else {
             self.hero.experience_level
@@ -2138,7 +2142,7 @@ impl Game {
                     // their own.
                     let elf = self.hero_extras.race.species == PM_ELF;
                     let samurai = self.hero_extras.role.species == PM_SAMURAI;
-                    let own_form = !self.hero_polymorphed()
+                    let own_form = !self.hero.hero_polymorphed()
                         || self
                             .creature_type(Creature::Hero)
                             .your_race(self.hero_extras.race.self_mask);
@@ -2307,7 +2311,7 @@ impl Game {
         // doesn't need the items any more, or if they have made the leader
         // angry.
         if finished || !peaceful {
-            if peaceful && !self.deaf() {
+            if peaceful && !self.hero.deaf() {
                 // Just in case, identify the object so its name will appear in
                 // the message.
                 self.fully_identify_object(object);
@@ -2373,7 +2377,7 @@ impl Game {
             };
         } else if same_side {
             text += " gratefully";
-            self.change_luck(match (identified, guessed) {
+            self.hero.change_luck(match (identified, guessed) {
                 (true, _) => 5,
                 (_, true) => 2,
                 _ => 1,
@@ -2385,7 +2389,7 @@ impl Game {
             } else {
                 self.rng.below(3) - 1
             };
-            self.change_luck(luck as i8);
+            self.hero.change_luck(luck as i8);
         }
         if taken {
             text += " accepts your gift.";
@@ -2396,7 +2400,7 @@ impl Game {
             }
             self.monster_pick_up(monster, object); // May merge and free it.
         }
-        if !self.blind() {
+        if !self.hero.blind() {
             self.print_message(&text);
         }
         if !self.teleport_restricted(monster) {

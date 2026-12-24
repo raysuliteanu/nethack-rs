@@ -211,13 +211,13 @@ impl Game {
                 }
             }
             INVIS => {
-                if !p.blocked.is_empty() || self.blind() {
+                if !p.blocked.is_empty() || self.hero.blind() {
                     self.report_wasted_power(object);
                     return;
                 }
                 self.update_location(self.hero.position.x, self.hero.position.y);
                 if on {
-                    let how = if self.hallucination() {
+                    let how = if self.hero.hallucination() {
                         "normal"
                     } else {
                         "strange"
@@ -245,7 +245,7 @@ impl Game {
 
     /// C: artifact.c:invoke_healing()
     fn invoke_healing(&mut self, object: ObjectId) {
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let heals = if polymorphed {
             (self.hero.polymorph_max_hit_points + 1 - self.hero.polymorph_hit_points) / 2
         } else {
@@ -258,7 +258,7 @@ impl Game {
         let blindness = p[BLINDED];
         let cures_blindness = blindness.intrinsic & TIMEOUT > creamed;
         // The hero is told twice (UB-062, bug-compatible with C).
-        if ill || i64::from(self.eyes_blinded()) > creamed {
+        if ill || i64::from(self.hero.eyes_blinded()) > creamed {
             self.you_feel("better.");
         }
         if !ill && !cures_blindness {
@@ -379,7 +379,7 @@ impl Game {
         {
             self.you_feel("very disoriented for a moment.");
         } else {
-            if self.blind() {
+            if self.hero.blind() {
                 self.you_feel("weightless for a moment.");
             } else {
                 self.you("are surrounded by a shimmering sphere!");
@@ -530,11 +530,13 @@ impl Game {
             self.light_room(true, Some(object));
             let here = self.hero.position;
             let lit = self.level.cell(here).expect("on the map").lit;
-            self.print_message(if !self.blind() && lit && !self.level.was_lit_at(here) {
-                "It is lit here now."
-            } else {
-                NOTHING_SEEMS_TO_HAPPEN
-            });
+            self.print_message(
+                if !self.hero.blind() && lit && !self.level.was_lit_at(here) {
+                    "It is lit here now."
+                } else {
+                    NOTHING_SEEMS_TO_HAPPEN
+                },
+            );
         } else {
             let vulnerable = self.hero.current_species == PM_GREMLIN;
             let o = self.objects.get(object);
@@ -560,7 +562,7 @@ impl Game {
     /// C: artifact.c:finesse_ahriman()
     /// C: artifact.c:artifact_has_invprop()
     pub(crate) fn object_keeps_hero_afloat(&mut self, object: ObjectId) -> bool {
-        if !self.levitation()
+        if !self.hero.levitation()
             || !self.is_artifact(object)
             || self.artifact_entry(object).invoke_property != LEVITATION
             || !self.hero.properties[LEVITATION].extrinsic.contains(W_ARTI)
@@ -571,7 +573,7 @@ impl Game {
         let p = &mut self.hero.properties[LEVITATION];
         p.intrinsic &= !(I_SPECIAL | TIMEOUT);
         p.extrinsic &= !W_ARTI;
-        let comes_down = !self.levitation();
+        let comes_down = !self.hero.levitation();
         self.hero.properties[LEVITATION] = saved;
         comes_down
     }

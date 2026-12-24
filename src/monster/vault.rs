@@ -17,7 +17,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{D_NODOOR, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
@@ -144,13 +144,6 @@ impl Game {
             .expect("a vault guard has its extension")
     }
 
-    /// Whether the hero is more than `n` squares away from (`x`, `y`).
-    /// C: apply.c:um_dist()
-    pub(crate) fn hero_is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
-        let hero = self.hero.position;
-        (hero.x - x).abs() > n || (hero.y - y).abs() > n
-    }
-
     /// Changes what is at (`x`, `y`).
     fn set_vault_terrain(&mut self, at: Coord, terrain: Terrain, flags: u8) {
         let cell = self.level.cell_mut(at).expect("on the map");
@@ -195,7 +188,7 @@ impl Game {
                 let o = self.objects.get(ball);
                 !self.carried(ball) && o.position == (Coord { x, y })
             });
-            if (self.hero_at(x, y) && !dead)
+            if (self.hero.hero_at(x, y) && !dead)
                 || (!force_show && self.display.vision.could_see(x, y))
                 || ball_here
             {
@@ -235,7 +228,7 @@ impl Game {
         // Only if the hero is still alive: this might get here when the game
         // is over.
         let hero = self.hero.position;
-        let hit_points = if self.hero_polymorphed() {
+        let hit_points = if self.hero.hero_polymorphed() {
             self.hero.polymorph_hit_points
         } else {
             self.hero.hit_points
@@ -403,7 +396,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         // Arriving with gold anywhere but next to the guard sets it loose.
         if (self.money_count() != 0 || self.hidden_gold(true) != 0)
-            && self.hero_is_farther_than(x, y, 1)
+            && self.hero.hero_is_farther_than(x, y, 1)
         {
             if self.monsters.get(guard).peaceful {
                 if self.can_spot_monster(guard) {
@@ -596,7 +589,7 @@ impl Game {
             crate::object::names::grammar::plural(&name)
         };
         let line = format!("{what} shatter.");
-        if self.blind() {
+        if self.hero.blind() {
             self.you_hear(&line);
         } else {
             self.you_see(&line);
@@ -605,7 +598,7 @@ impl Game {
 
     /// Says `line` unless the hero is deaf.
     fn guard_says(&mut self, line: &str) {
-        if !self.deaf() {
+        if !self.hero.deaf() {
             self.verbalize(line);
         }
     }
@@ -637,7 +630,7 @@ impl Game {
                 .is_silent()
             || self.context.multi_turn < 0
         {
-            if self.deaf() {
+            if self.hero.deaf() {
                 let name = self.monster_name_never_it_upper(guard);
                 self.print_message(&format!("{name} huffs and turns to leave."));
             } else {
@@ -657,8 +650,8 @@ impl Game {
             self.set_multi_turn(0);
             self.end_multi_turn(None);
         }
-        let deaf = self.deaf();
-        let blind = self.blind();
+        let deaf = self.hero.deaf();
+        let blind = self.hero.blind();
         let mut answer = Vec::new();
         for _ in 0..5 {
             let line = self.ask_line(if deaf {
@@ -935,7 +928,7 @@ impl Game {
         let m = self.monsters.get(guard);
         let from = m.position;
         let species = m.species;
-        let under_hero = self.hero_at(at.x, at.y);
+        let under_hero = self.hero.hero_at(at.x, at.y);
         let seen = self.display.vision.can_see_location(at.x, at.y);
         if under_hero {
             // Grab the gold from between the hero's feet. If the guard is two
@@ -943,7 +936,7 @@ impl Game {
             let Some(gold) = self.gold_at(at.x, at.y) else {
                 return; // Should not happen.
             };
-            let distance = self.distance_to_hero(from.x, from.y);
+            let distance = self.hero.distance_to_hero(from.x, from.y);
             if distance > 2 && seen {
                 let (mut best, mut best_distance) = (from, distance);
                 for _ in 0..10 {
@@ -952,7 +945,7 @@ impl Game {
                     let Some(spot) = self.nearby_position(at, species) else {
                         continue;
                     };
-                    let distance = self.distance_to_hero(spot.x, spot.y);
+                    let distance = self.hero.distance_to_hero(spot.x, spot.y);
                     let walk = |c: Coord| nethack_data::support::util::distance_squared(c, from);
                     if distance < best_distance
                         || (distance == best_distance && walk(spot) < walk(best))
@@ -1042,7 +1035,7 @@ impl Game {
             crate::monster::names::NameSuppression::empty(),
             false,
         );
-        self.you(&if self.hero_is_farther_than(x, y, 2) {
+        self.you(&if self.hero.hero_is_farther_than(x, y, 2) {
             format!("see {name} approaching.")
         } else {
             format!("are confronted by {name}.")
@@ -1136,7 +1129,7 @@ impl Game {
             return SpecialMove::Stayed;
         }
         let done = self.guard_info(guard).done;
-        if self.hero_is_farther_than(x, y, 1) || done {
+        if self.hero.hero_is_farther_than(x, y, 1) || done {
             if !done && self.rng.below(10) == 0 {
                 let held = self.hero.stuck_to.is_some()
                     && !self
@@ -1164,9 +1157,9 @@ impl Game {
     ) -> Option<SpecialMove> {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
-        if hero_in_vault && (carries_gold || self.hero_is_farther_than(x, y, 1)) {
+        if hero_in_vault && (carries_gold || self.hero.hero_is_farther_than(x, y, 1)) {
             let warnings = self.guard_info(guard).warnings;
-            if warnings == 3 && !self.deaf() {
+            if warnings == 3 && !self.hero.deaf() {
                 let what = match (carries_gold, money) {
                     (false, _) => "",
                     (true, 0) => "drop that hidden gold and ",
@@ -1243,8 +1236,8 @@ impl Game {
             return None;
         }
         let warn = info.warnings < 6;
-        let deaf = self.deaf();
-        if deaf && !self.blind() {
+        let deaf = self.hero.deaf();
+        if deaf && !self.hero.blind() {
             let name = self.monster_name_never_it_upper(guard);
             let his = self.monster_his_never_it(guard);
             self.print_message(&if warn {
@@ -1516,5 +1509,14 @@ impl Game {
             object = item.next;
         }
         value
+    }
+}
+
+impl Hero {
+    /// Whether the hero is more than `n` squares away from (`x`, `y`).
+    /// C: apply.c:um_dist()
+    pub(crate) fn hero_is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
+        let hero = self.position;
+        (hero.x - x).abs() > n || (hero.y - y).abs() > n
     }
 }

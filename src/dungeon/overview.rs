@@ -186,7 +186,7 @@ impl Game {
         seen.has_drawbridge = false;
         seen.sokoban_solved = self.topology.in_sokoban(here) && !self.sokoban_rules();
         // This way, a blind hero does not learn of it.
-        if !self.blind() {
+        if !self.hero.blind() {
             seen.big_room = named(self, "bigrm");
         }
         seen.rogue_level = named(self, "rogue");
@@ -244,7 +244,7 @@ impl Game {
             }
         }
         // Update the hero's own spot, which might have changed under them.
-        if !self.levitation() {
+        if !self.hero.levitation() {
             let hero = self.hero.position;
             self.update_last_seen_terrain(hero);
         }

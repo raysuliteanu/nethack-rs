@@ -359,7 +359,7 @@ impl Game {
                 let o = self.objects.get(object);
                 let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(gold, x, y);
-                under_hero |= self.hero_at(x, y);
+                under_hero |= self.hero.hero_at(x, y);
             }
         }
         for monster in self.detectable_monsters() {
@@ -369,7 +369,7 @@ impl Game {
             if loose || self.monsters.get(monster).species == PM_GOLD_GOLEM {
                 self.rng.roll(10); // Usually more than 1.
                 self.map_imaginary_object(GOLD_PIECE, 0, x, y);
-                under_hero |= self.hero_at(x, y);
+                under_hero |= self.hero.hero_at(x, y);
                 continue;
             }
             let found = self
@@ -379,7 +379,7 @@ impl Game {
                 .find_map(|object| gold_in(self, object));
             if let Some(gold) = found {
                 self.map_found_object(gold, x, y);
-                under_hero |= self.hero_at(x, y);
+                under_hero |= self.hero.hero_at(x, y);
             }
         }
         let mut shown = TER_DETECT | TER_OBJ;
@@ -411,7 +411,7 @@ impl Game {
             let o = self.objects.get(source);
             (o.blessed, o.cursed)
         });
-        let confused = self.confusion() || cursed;
+        let confused = self.hero.confusion() || cursed;
         let (class, what) = if confused {
             (POTION_CLASS, "something")
         } else {
@@ -545,7 +545,8 @@ impl Game {
                 o.blessed && matches!(o.class, POTION_CLASS | SPBOOK_CLASS),
             )
         });
-        let what = if self.hallucination() || (self.confusion() && class == SCROLL_CLASS) {
+        let what = if self.hero.hallucination() || (self.hero.confusion() && class == SCROLL_CLASS)
+        {
             "something"
         } else if class != 0 {
             nethack_data::tables::DEF_OC_SYMS[class as usize]
@@ -733,7 +734,7 @@ impl Game {
         let monsters = self.detectable_monsters();
         if monsters.is_empty() {
             if let Some(detector) = detector {
-                let text = if self.hallucination() {
+                let text = if self.hero.hallucination() {
                     "You get the heebie jeebies."
                 } else {
                     "You feel threatened."
@@ -790,7 +791,7 @@ impl Game {
     /// cursed scroll of gold detection shows as gold.
     /// C: detect.c:sense_trap()
     pub(super) fn sense_trap(&mut self, trap: Option<usize>, kind: i32, at: Coord, as_gold: bool) {
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         if hallucinating || as_gold {
             let kind = if hallucinating {
                 ObjectTypeId(
@@ -842,7 +843,7 @@ impl Game {
             if trapped {
                 self.objects.get_mut(object).trap_known = true;
                 self.observe_object(object);
-                if self.hero_at(x, y) {
+                if self.hero.hero_at(x, y) {
                     found.here = true;
                 } else {
                     found.there = true;
@@ -1039,7 +1040,7 @@ impl Game {
     /// The hero gazes into crystal ball `ball`.
     /// C: detect.c:use_crystal_ball()
     pub(crate) fn use_crystal_ball(&mut self, ball: ObjectId) {
-        if self.blind() {
+        if self.hero.blind() {
             let name = self.object_name(ball);
             let name = self.the(&name);
             self.print_message(&format!("Too bad you can't see {name}."));
@@ -1060,7 +1061,7 @@ impl Game {
             self.crystal_ball_overwhelms(ball, artifact || blessed);
             return;
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             let turns = self.rng.roll(if charged { 4 } else { 2 });
             self.set_multi_turn(-turns);
             self.context.loop_state.multi_reason =
@@ -1131,7 +1132,7 @@ impl Game {
             1 => self.print_message(&format!("{what} too much to comprehend!")),
             2 => {
                 self.print_message(&format!("{what} you!"));
-                let turns = self.timeout_plus(CONFUSION, haze_turns);
+                let turns = self.hero.timeout_plus(CONFUSION, haze_turns);
                 self.make_confused(turns, false);
             }
             3 if resists => {
@@ -1143,13 +1144,13 @@ impl Game {
                 let turns =
                     (self.hero.properties[BLINDED].intrinsic & TIMEOUT) + i64::from(haze_turns);
                 self.make_blinded(turns, false);
-                if !self.blind() {
+                if !self.hero.blind() {
                     self.your("vision quickly clears.");
                 }
             }
             4 => {
                 self.print_message(&format!("{what} your mind!"));
-                let turns = self.timeout_plus(HALLUC, haze_turns);
+                let turns = self.hero.timeout_plus(HALLUC, haze_turns);
                 self.make_hallucinated(turns, false, WornSlots::empty());
             }
             _ => {
@@ -1246,7 +1247,7 @@ impl Game {
         let unconstrained = self.unconstrain_map();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let confused = self.confusion();
+                let confused = self.hero.confusion();
                 self.show_map_spot(x, y, confused);
             }
         }
@@ -1270,7 +1271,7 @@ impl Game {
         use crate::display::vision::IN_SIGHT;
         let hero = self.hero.position;
         let extended =
-            spell.is_some_and(|spell| self.objects.get(spell).blessed || self.clairvoyant());
+            spell.is_some_and(|spell| self.objects.get(spell).blessed || self.hero.clairvoyant());
         let rows = (hero.y - 5).max(0)..=if hero.y + 6 >= ROWNO as i16 {
             ROWNO as i16 - 1
         } else {
@@ -1297,7 +1298,7 @@ impl Game {
             for y in rows.clone() {
                 let old_glyph = self.glyph_at(x, y);
                 // This will remove 'remembered, unseen mon' (and objects).
-                let confused = self.confusion();
+                let confused = self.hero.confusion();
                 self.show_map_spot(x, y, confused);
                 // If there are any objects here, see the top one.
                 if let Some(object) = self.level.objects_at[cell_index(x, y)] {
@@ -1361,7 +1362,7 @@ impl Game {
         // see_monsters() to update visible ones and warned-of ones.
         for x in columns {
             for y in rows.clone() {
-                if self.hero_at(x, y) {
+                if self.hero.hero_at(x, y) {
                     continue;
                 }
                 let glyph = self.glyph_at(x, y);
@@ -1389,7 +1390,7 @@ impl Game {
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if self.monster_type_of(engulfer).digests() {
                 // Purple worm.
-                if self.blind() {
+                if self.hero.blind() {
                     self.print_message("Its mouth opens!");
                 } else {
                     let name = self.monster_name_upper(engulfer);
@@ -1429,12 +1430,12 @@ impl Game {
             }
             let trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
             if trapped {
-                if self.distance_to_hero(x, y) < 3 {
+                if self.hero.distance_to_hero(x, y) < 3 {
                     self.body_part_trapped("door", false);
                 } else {
                     let how = if self.display.vision.can_see_location(x, y) {
                         "see"
-                    } else if !self.deaf() {
+                    } else if !self.hero.deaf() {
                         "hear"
                     } else {
                         "feel the shock of"
@@ -1461,7 +1462,7 @@ impl Game {
                 *count += 1;
             }
             let mut noticed = false;
-            let opened = if self.hero_at(x, y) {
+            let opened = if self.hero.hero_at(x, y) {
                 self.holding_trap_frees_hero()
                     || self.falling_trap_opens_under_hero(true, &mut noticed)
             } else {
@@ -1485,7 +1486,7 @@ impl Game {
     pub(crate) fn trapped_chest_at(&mut self, kind: i32, x: i16, y: i16) -> bool {
         if !crate::display::glyph_is_trap(self.glyph_at(x, y))
             || kind != TRAPPED_CHEST
-            || (self.hallucination() && self.rng.below(20) != 0)
+            || (self.hero.hallucination() && self.rng.below(20) != 0)
         {
             return false;
         }
@@ -1501,7 +1502,7 @@ impl Game {
             })
         };
         let carries = |monster: MonsterId| has_trapped(self.monsters.get(monster).inventory);
-        (self.hero_at(x, y)
+        (self.hero.hero_at(x, y)
             && (has_trapped(self.hero_extras.inventory) || self.hero.steed.is_some_and(carries)))
             || self.monster_at_position(x, y).is_some_and(carries)
     }
@@ -1513,7 +1514,7 @@ impl Game {
         use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR};
         if !crate::display::glyph_is_trap(self.glyph_at(x, y))
             || kind != TRAPPED_DOOR
-            || (self.hallucination() && self.rng.below(20) != 0)
+            || (self.hero.hallucination() && self.rng.below(20) != 0)
             || self.terrain_at(x, y) != Terrain::Door
         {
             return false;
@@ -1530,7 +1531,7 @@ impl Game {
     pub(crate) fn reveal_terrain(&mut self, shown: u32) {
         // 'full' overrides haze_turnsment and implies no-traps, no-objs, no-mons.
         let full = shown & TER_FULL != 0;
-        if (self.hallucination() || self.stunned() || self.confusion()) && !full {
+        if (self.hero.hallucination() || self.hero.stunned() || self.hero.confusion()) && !full {
             self.you("are too disoriented for this.");
             return;
         }
@@ -1668,7 +1669,7 @@ impl Game {
             if let Some(engulfer) = self
                 .hero
                 .stuck_to
-                .filter(|_| monsters && swallowed && self.hero_at(x, y))
+                .filter(|_| monsters && swallowed && self.hero.hero_at(x, y))
             {
                 glyph = self.true_monster_glyph(engulfer);
             } else if (!monsters && (glyph_is_monster(glyph) || glyph_is_warning(glyph)))
@@ -1749,11 +1750,11 @@ impl Game {
     pub(super) fn magic_mapping(&mut self, source: ObjectId) {
         let o = self.objects.get(source);
         let (scroll, blessed, cursed) = (o.class == SCROLL_CLASS, o.blessed, o.cursed);
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         let unmappable = self.level.no_magic_mapping;
         if scroll && unmappable {
             self.your("mind is filled with crazy lines!");
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 self.print_message("Wow!  Modern art.");
             } else {
                 let head = self.body_part(HEAD);

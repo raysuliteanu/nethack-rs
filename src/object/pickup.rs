@@ -203,7 +203,7 @@ impl Game {
             self.you(&format!("pick up {whose} tongue."));
             self.print_message("But it's kind of slimy, so you drop it.");
         } else {
-            let see = if self.blind() { "feel" } else { "see" };
+            let see = if self.hero.blind() { "feel" } else { "see" };
             self.you(&format!("don't {see} anything in here to pick up."));
         }
         false
@@ -275,9 +275,9 @@ impl Game {
         if !self.can_reach_floor(trap_type.is_some_and(crate::dungeon::trap::is_pit)) {
             if trap.is_some_and(|t| self.hero_teeters_at_pit(t)) {
                 self.you("cannot reach the bottom of the pit.");
-            } else if self.rides_unskilled() {
+            } else if self.hero.rides_unskilled() {
                 self.rider_cant_reach();
-            } else if self.blind() {
+            } else if self.hero.blind() {
                 self.you("cannot reach anything here.");
             } else {
                 let surface_name = match trap_type {
@@ -1237,7 +1237,7 @@ impl Game {
     pub(crate) fn pickup_object(&mut self, object: ObjectId, count: i64, telekinesis: bool) -> i32 {
         let mut object = object;
         let mut count = count;
-        if !self.blind() {
+        if !self.hero.blind() {
             self.observe_object(object);
         }
         if Some(object) == self.hero_extras.worn.chain {
@@ -1324,7 +1324,7 @@ impl Game {
             self.hero.shops[0] = room;
             self.add_to_bill(object, true, false, false);
             self.hero.shops = shops;
-            robs_shop = self.objects.get(object).unpaid && !self.hero_shops().contains(&room);
+            robs_shop = self.objects.get(object).unpaid && !self.hero.hero_shops().contains(&room);
         }
         let object = self.add_to_inventory(object);
         // If you're taking a shop item from outside the shop, make shk notice.

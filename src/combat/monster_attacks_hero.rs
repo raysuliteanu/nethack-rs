@@ -67,9 +67,9 @@ impl Game {
         let name = self.monster_name_upper(monster);
         let m = self.monsters.get(monster);
         if seduction != 0 && !m.cancelled && m.special_attack_timeout == 0 {
-            let how = if !self.blind() {
+            let how = if !self.hero.blind() {
                 "smiles at"
-            } else if !self.deaf() {
+            } else if !self.hero.deaf() {
                 "talks to"
             } else {
                 "touches"
@@ -152,7 +152,7 @@ impl Game {
     /// Monster `monster` swings `weapon` at the hero.
     /// C: mhitu.c:mswings()
     fn report_swing_at_hero(&mut self, monster: MonsterId, weapon: ObjectId, bash: bool) {
-        if self.flags.verbose && !self.blind() && self.monster_visible(monster) {
+        if self.flags.verbose && !self.hero.blind() && self.monster_visible(monster) {
             let name = self.monster_name_upper(monster);
             let (verb, his) =
                 self.in_call_order(|g| g.swing_verb(weapon, bash), |g| g.monster_his(monster));
@@ -174,7 +174,7 @@ impl Game {
     fn report_wild_miss(&mut self, monster: MonsterId, attack: &Attack) {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster).clone();
-        let invisible = self.hero_invisible();
+        let invisible = self.hero.hero_invisible();
         let unseen = !m.can_see || (invisible && !t.perceives());
         let displaced = self.hero_displaced();
         let submerged = self.underwater();
@@ -268,7 +268,7 @@ impl Game {
                     y: believed_y,
                 },
             ),
-            found_hero: self.hero_at(believed_x, believed_y),
+            found_hero: self.hero.hero_at(believed_x, believed_y),
             seen: self.can_see_monster(monster),
         }
     }
@@ -363,7 +363,7 @@ impl Game {
             self.print_message(&format!("Something {what}!"));
         }
         if self.context.multi_turn < 0 {
-            let what = if self.hero_polymorphed() {
+            let what = if self.hero.hero_polymorphed() {
                 an(self.hero_form_name_by_current_sex())
             } else {
                 "yourself".to_owned()
@@ -505,7 +505,7 @@ impl Game {
         if self.context.multi_turn < 0 {
             to_hit += 4;
         }
-        if (self.hero_invisible() && !t.perceives()) || !m.can_see {
+        if (self.hero.hero_invisible() && !t.perceives()) || !m.can_see {
             to_hit -= 2;
         }
         if m.trapped {
@@ -568,7 +568,7 @@ impl Game {
                 }
                 // (Hero might have been displaced.)
                 let at = self.context.projectile_position;
-                if !self.hero_at(at.x, at.y) {
+                if !self.hero.hero_at(at.x, at.y) {
                     continue;
                 }
             }
@@ -910,7 +910,7 @@ impl Game {
             }
             return;
         }
-        let from_nowhere = if self.deaf() {
+        let from_nowhere = if self.hero.deaf() {
             " from nowhere"
         } else {
             let verb = self.growl_verb(monster);
@@ -971,7 +971,7 @@ impl Game {
         if result.done {
             return result.flags;
         }
-        if self.current_hit_points() < 1 {
+        if self.hero.current_hit_points() < 1 {
             // Already dead? Change back, or die, as appropriate.
             self.monster_damages_hero(monster, 1);
             result.damage = 0;
@@ -1015,13 +1015,13 @@ impl Game {
     /// C: mhitu.c:hitmu()
     fn attacker_leaves_hiding(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).undetected = false;
-        if self.telepathy_senses_monster(monster) || self.detect_monsters() {
+        if self.telepathy_senses_monster(monster) || self.hero.detect_monsters() {
             return;
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)] {
-            let what = if self.blind() && !self.objects.get(object).description_known {
+            let what = if self.hero.blind() && !self.objects.get(object).description_known {
                 "something".to_owned()
             } else if self.is_pool(x, y) && !self.underwater() {
                 "the water".to_owned()
@@ -1045,7 +1045,7 @@ impl Game {
     fn drain_life_force(&mut self, damage: i32) {
         let mut loss = self.rng.below(damage / 2 + 1);
         let level = self.hero.experience_level;
-        let polymorphed = self.hero_polymorphed();
+        let polymorphed = self.hero.hero_polymorphed();
         let maximum = self.hero.max_hit_points;
         if polymorphed || maximum > 25 * level {
             loss = damage;
@@ -1072,7 +1072,7 @@ impl Game {
     /// C: mhitu.c:mdamageu()
     pub(crate) fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
         self.display.state.update_status = true;
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             self.hero.polymorph_hit_points -= damage;
             self.show_damage(damage);
             let hero = &mut self.hero;
@@ -1095,7 +1095,7 @@ impl Game {
     /// C: hack.c:showdamage()
     pub(crate) fn show_damage(&mut self, damage: i32) {
         if self.options.instance_flags.showdamage && damage != 0 {
-            let left = self.current_hit_points();
+            let left = self.hero.current_hit_points();
             self.print_message(&format!("[HP {}, {left} left]", -damage));
         }
     }
@@ -1172,7 +1172,7 @@ impl Game {
     /// C: mhitu.c:u_slow_down()
     pub(super) fn hero_slows_down(&mut self) {
         self.hero.properties[FAST].intrinsic = 0;
-        if !self.has_property(FAST) {
+        if !self.hero.has_property(FAST) {
             self.you("slow down.");
         } else {
             // Speed boots.
@@ -1321,7 +1321,7 @@ impl Game {
             let before = self.hero.hit_points;
             let minimum = self.least_max_hit_points(3);
             self.set_own_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
-            let loss = self.loss_after_lower_maximum(loss, before);
+            let loss = self.hero.loss_after_lower_maximum(loss, before);
             self.lose_hit_points(loss, killer);
             let constitution_loss = if attribute == A_CON { -3 } else { -1 };
             if self.adjust_attribute(A_CON, constitution_loss, 1) {

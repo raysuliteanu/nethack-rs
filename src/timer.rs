@@ -368,7 +368,7 @@ impl Game {
                 self.hero.spell_protection_timeout = self.hero.spell_protection_period;
                 self.hero.spell_protection -= 1;
                 self.find_armor_class();
-                if !self.blind() {
+                if !self.hero.blind() {
                     let color = self.hallucination_color(Some("golden"));
                     let msg = format!(
                         "The {color} haze around you {}.",
@@ -421,7 +421,7 @@ impl Game {
             let no_limbs =
                 self.catalog.monster_types[self.hero.current_species.index()].has_no_limbs();
             let text = match half {
-                4 if self.blind() => None,
+                4 if self.hero.blind() => None,
                 4 => {
                     let green = self.hallucination_color(Some("green"));
                     Some(format!("You are turning a little {green}."))
@@ -430,7 +430,7 @@ impl Game {
                 3 => Some("Your limbs are getting oozy.".to_owned()),
                 2 => Some("Your skin begins to peel away.".to_owned()),
                 _ => {
-                    let what = if self.hallucination() {
+                    let what = if self.hero.hallucination() {
                         crate::object::names::grammar::an(&self.random_monster_name())
                     } else {
                         "a green slime".to_owned()
@@ -462,7 +462,7 @@ impl Game {
                 // Skin begins to peel.
                 let deaf = self.hero.properties[DEAF].intrinsic & TIMEOUT;
                 if deaf > 0 && deaf < 5 {
-                    self.set_intrinsic_timeout(DEAF, 5);
+                    self.hero.set_intrinsic_timeout(DEAF, 5);
                 }
             }
             1 if self.hero.properties[STONED].intrinsic != 0 => {
@@ -482,7 +482,7 @@ impl Game {
         let killer = self.context.delayed_killer_of(SLIMED);
         self.context.free_killer(SLIMED);
         // Redundant: becoming a green slime cures sliming.
-        if self.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
+        if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
             return;
         }
         let named = killer.as_ref().filter(|killer| !killer.name.is_empty());
@@ -641,48 +641,48 @@ impl Game {
             }
             FAST => {
                 if !self.very_fast() {
-                    let how = if self.fast() { " a bit" } else { "" };
+                    let how = if self.hero.fast() { " a bit" } else { "" };
                     self.you_feel(&format!("yourself slow down{how}."));
                 }
             }
             CONFUSION => {
                 // For make_confused() to have something to end.
-                self.set_intrinsic_timeout(CONFUSION, 1);
+                self.hero.set_intrinsic_timeout(CONFUSION, 1);
                 self.make_confused(0, true);
-                if !self.has_property(CONFUSION) {
+                if !self.hero.has_property(CONFUSION) {
                     self.stop_occupation();
                 }
             }
             STUNNED => {
-                self.set_intrinsic_timeout(STUNNED, 1);
+                self.hero.set_intrinsic_timeout(STUNNED, 1);
                 self.make_stunned(0, true);
-                if !self.has_property(STUNNED) {
+                if !self.hero.has_property(STUNNED) {
                     self.stop_occupation();
                 }
             }
             BLINDED => {
-                let was_blind = self.blind();
-                self.set_intrinsic_timeout(BLINDED, 1);
+                let was_blind = self.hero.blind();
+                self.hero.set_intrinsic_timeout(BLINDED, 1);
                 self.make_blinded(0, true);
-                if was_blind && !self.blind() {
+                if was_blind && !self.hero.blind() {
                     self.stop_occupation();
                 }
             }
             DEAF => {
-                self.set_intrinsic_timeout(DEAF, 1);
+                self.hero.set_intrinsic_timeout(DEAF, 1);
                 self.make_deaf(0, true);
                 self.display.state.update_status = true;
-                if !self.deaf() {
+                if !self.hero.deaf() {
                     self.stop_occupation();
                 }
             }
             INVIS => {
                 self.update_location(self.hero.position.x, self.hero.position.y);
-                if !self.invisible()
+                if !self.hero.invisible()
                     && self.hero.properties[INVIS].blocked.is_empty()
-                    && !self.blind()
+                    && !self.hero.blind()
                 {
-                    self.you(if self.see_invisible() {
+                    self.you(if self.hero.see_invisible() {
                         "can no longer see through yourself."
                     } else {
                         "are no longer invisible."
@@ -701,28 +701,28 @@ impl Game {
                 self.stop_occupation();
             }
             HALLUC => {
-                self.set_intrinsic_timeout(HALLUC, 1);
+                self.hero.set_intrinsic_timeout(HALLUC, 1);
                 self.make_hallucinated(0, true, WornSlots::empty());
-                if !self.hallucination() {
+                if !self.hero.hallucination() {
                     self.stop_occupation();
                 }
             }
             SLEEPY => {
-                if self.unconscious() || self.has_property(SLEEP_RES) {
+                if self.unconscious() || self.hero.has_property(SLEEP_RES) {
                     let n = self.rng.roll(100);
-                    self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
-                } else if self.has_property(SLEEPY) {
+                    self.hero.increment_intrinsic_timeout(SLEEPY, i64::from(n));
+                } else if self.hero.has_property(SLEEPY) {
                     self.you("fall asleep.");
                     let sleep_time = self.rng.roll(20);
                     self.fall_asleep(-sleep_time, true);
                     let n = sleep_time + self.rng.roll(100);
-                    self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
+                    self.hero.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 }
             }
             LEVITATION => {
                 // Flying that ends with it ends first, unsaid.
                 if self.hero.properties[FLYING].intrinsic & TIMEOUT == 1 {
-                    self.set_intrinsic_timeout(FLYING, 0);
+                    self.hero.set_intrinsic_timeout(FLYING, 0);
                 }
                 self.float_down(I_SPECIAL | TIMEOUT, WornSlots::empty());
             }
@@ -734,12 +734,12 @@ impl Game {
                 }
             }
             ACID_RES | STONE_RES => {
-                if self.has_property(prop) {
+                if self.hero.has_property(prop) {
                     return;
                 }
                 if self.eating_dangerous_corpse(prop) {
                     // It lasts as long as the meal.
-                    self.set_intrinsic_timeout(prop, 1);
+                    self.hero.set_intrinsic_timeout(prop, 1);
                     return;
                 }
                 if !self.unaware() {
@@ -755,29 +755,29 @@ impl Game {
                 }
             }
             FIRE_RES => {
-                if !self.has_property(FIRE_RES) {
+                if !self.hero.has_property(FIRE_RES) {
                     self.your("temporary ability to survive burning has ended.");
                 }
             }
             WWALKING => {
-                if !self.has_property(WWALKING) {
+                if !self.hero.has_property(WWALKING) {
                     self.your("temporary ability to walk on liquid has ended.");
                 }
             }
             DISPLACED => {
-                if !self.has_property(DISPLACED) {
+                if !self.hero.has_property(DISPLACED) {
                     self.toggle_displacement(None, WornSlots::empty(), false);
                 }
             }
             FUMBLING => {
-                if self.hero.moved && !(self.levitation() || self.flying()) {
+                if self.hero.moved && !(self.hero.levitation() || self.flying()) {
                     self.slip_or_trip();
                     self.set_multi_turn(-2);
                     self.context.loop_state.multi_reason = Some("fumbling".to_owned());
                     self.context.loop_state.can_move_message = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
                     if self.inventory_weight() > -WT_NOISY_INV {
-                        if !self.deaf() {
+                        if !self.hero.deaf() {
                             self.you("make a lot of noise!");
                         }
                         self.wake_nearby_monsters(false);
@@ -785,9 +785,10 @@ impl Game {
                 }
                 // Slippery ice's share of it.
                 self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
-                if self.has_property(FUMBLING) {
+                if self.hero.has_property(FUMBLING) {
                     let n = self.rng.roll(20);
-                    self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
+                    self.hero
+                        .increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
                 if self.options.instance_flags.defer_decor {
                     self.defer_decor(false);
@@ -801,7 +802,7 @@ impl Game {
                 }
             }
             WARN_OF_MON => {
-                if !self.has_property(WARN_OF_MON) {
+                if !self.hero.has_property(WARN_OF_MON) {
                     let warning = &mut self.context.action.warning_type;
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
@@ -813,11 +814,11 @@ impl Game {
                 }
             }
             PASSES_WALLS => {
-                if !self.has_property(PASSES_WALLS) {
+                if !self.hero.has_property(PASSES_WALLS) {
                     if self.hero_is_stuck_in_wall() {
                         self.you_feel("hemmed in again.");
                     } else {
-                        let usual = if self.hero_polymorphed() {
+                        let usual = if self.hero.hero_polymorphed() {
                             "unusual"
                         } else {
                             "normal"
@@ -827,7 +828,7 @@ impl Game {
                 }
             }
             MAGICAL_BREATHING if !self.hero_breathless() && self.region_danger() => {
-                let how = if self.has_property(POISON_RES) {
+                let how = if self.hero.has_property(POISON_RES) {
                     "."
                 } else {
                     " and spit blood!"
@@ -852,7 +853,7 @@ impl Game {
     fn slip_or_trip(&mut self) {
         use nethack_data::tables::ids::*;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let object = self
             .visible_object_at(x, y)
             .filter(|_| self.hero.steed.is_none() && (self.hero.underwater || !self.is_pool(x, y)));
@@ -871,7 +872,7 @@ impl Game {
                     "them"
                 }
                 .to_owned()
-            } else if description_known || !self.blind() {
+            } else if description_known || !self.hero.blind() {
                 self.full_object_name(object)
             } else {
                 match self.object_kind_id_at(ROCK, x, y) {
@@ -990,16 +991,16 @@ impl Game {
     /// C: timeout.c:vomiting_dialogue()
     fn vomiting_dialogue(&mut self) {
         use nethack_data::tables::ids::*;
-        let hallucinating = self.hallucination();
+        let hallucinating = self.hero.hallucination();
         let cannot_vomit =
             self.catalog.monster_types[self.hero.current_species.index()].cant_vomit();
         let mut text = None;
         // This turn's count is still to come.
-        let v = self.intrinsic_timeout_of(VOMITING) - 1;
+        let v = self.hero.intrinsic_timeout_of(VOMITING) - 1;
         match v {
             14 => text = Some("are feeling mildly nauseated."),
             11 => {
-                text = Some(if self.has_property(CONFUSION) {
+                text = Some(if self.hero.has_property(CONFUSION) {
                     "feel slightly more confused."
                 } else {
                     "feel slightly confused."
@@ -1007,21 +1008,22 @@ impl Game {
             }
             6 | 9 => {
                 if v == 6 {
-                    let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.dice(2, 4));
+                    let n =
+                        self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.dice(2, 4));
                     self.make_stunned(n, false);
                     // C Popeye(): the tin being opened might help.
                     if !self.popeye_hopes(VOMITING) {
                         self.stop_occupation();
                     }
                 }
-                let n = self.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.dice(2, 4));
+                let n = self.hero.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.dice(2, 4));
                 self.make_confused(n, false);
                 if self.context.multi_turn > 0 {
                     self.set_multi_turn(0);
                 }
             }
             8 => {
-                text = Some(if self.has_property(STUNNED) {
+                text = Some(if self.hero.has_property(STUNNED) {
                     "can't think straight."
                 } else {
                     "can't seem to think straight."
@@ -1098,7 +1100,7 @@ impl Game {
     /// C: timeout.c:choke_dialogue()
     fn choke_dialogue(&mut self) {
         use nethack_data::tables::ids::*;
-        let i = self.intrinsic_timeout_of(STRANGLED);
+        let i = self.hero.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
             if self.hero_breathless() || self.rng.below(50) == 0 {
                 let neck = self.body_part(crate::monster::body_parts::NECK);
@@ -1129,7 +1131,7 @@ impl Game {
     /// C: timeout.c:sickness_dialogue()
     fn sickness_dialogue(&mut self) {
         use nethack_data::tables::ids::*;
-        let j = self.intrinsic_timeout_of(SICK);
+        let j = self.hero.intrinsic_timeout_of(SICK);
         let i = j / 2;
         if (1..=3).contains(&i) && j % 2 != 0 {
             let what = if self.hero.sickness_type & crate::action::eat::SICK_NONVOMITABLE == 0 {
@@ -1142,7 +1144,7 @@ impl Game {
                 2 => format!("Your {what} is severe."),
                 _ => "You are at Death's door.".to_owned(),
             };
-            if i == 1 && self.hallucination() {
+            if i == 1 && self.hero.hallucination() {
                 // C mhe(): a random pronoun.
                 let who = ["He is", "She is", "It is", "They are"][self.rng.below(4) as usize];
                 msg.push_str(&format!("  {who} inviting you in."));
@@ -1164,7 +1166,7 @@ impl Game {
         if self.terrain_at(x, y) < crate::dungeon::level::Terrain::Door && !wet {
             return;
         }
-        let t = self.intrinsic_timeout_of(LEVITATION);
+        let t = self.hero.intrinsic_timeout_of(LEVITATION);
         let i = (t - 1) / 2;
         if t % 2 == 0 || !(1..=2).contains(&i) {
             return;
@@ -1317,7 +1319,7 @@ impl Game {
             if seen {
                 self.update_location(x, y);
                 let name = match name.strip_prefix("The ") {
-                    Some(rest) if !self.hero_at(x, y) => format!("A {rest}"),
+                    Some(rest) if !self.hero.hero_at(x, y) => format!("A {rest}"),
                     _ => name,
                 };
                 self.print_message(&format!("{name} fades away."));
@@ -1436,7 +1438,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let mimic = t.symbol == nethack_data::tables::ids::S_MIMIC;
-        let mut hidden = (m.invisible && !self.see_invisible())
+        let mut hidden = (m.invisible && !self.hero.see_invisible())
             || (mimic && m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING);
         let shelter =
             self.level.objects_at[crate::dungeon::level::cell_index(m.position.x, m.position.y)];
@@ -1457,7 +1459,7 @@ impl Game {
         let drop = t.locomotion("drop");
         match self.objects.get(object).location {
             crate::object::OBJ_INVENT => {
-                if self.blind() || hidden {
+                if self.hero.blind() || hidden {
                     self.you_feel(&format!("something {drop} from your pack!"));
                 } else {
                     self.you_see(&format!("{name} {drop} out of your pack{vanishes}!"));
@@ -1569,7 +1571,7 @@ impl Game {
                 self.monsters.get_mut(monster).undetected = false;
             }
             let you = &self.catalog.monster_types[self.hero.current_species.index()];
-            if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+            if self.hero.hero_at(x, y) && self.hero.undetected && you.hides_under() {
                 self.hero_hide_under();
             }
             self.update_location(x, y);
@@ -1750,7 +1752,7 @@ impl Game {
         }
         let location = self.object_location(object);
         let can_see_it = location
-            .is_some_and(|(x, y)| !self.blind() && self.display.vision.can_see_location(x, y));
+            .is_some_and(|(x, y)| !self.hero.blind() && self.display.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
         // The heat of a lit lamp or candle is felt, but not a lantern's.
         let by_touch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;
@@ -1789,7 +1791,7 @@ impl Game {
                                     _ => "Your".to_owned(),
                                 };
                                 self.print_message(&format!("{whose} lantern is getting dim."));
-                                if where_ == OBJ_INVENT && self.hallucination() {
+                                if where_ == OBJ_INVENT && self.hero.hallucination() {
                                     self.print_message("Batteries have not been invented yet.");
                                 }
                             } else {
@@ -1900,7 +1902,8 @@ impl Game {
                                     self.you_see(&format!("{name} consumed!"));
                                     need_redraw = true;
                                 }
-                                let msg = match (self.hallucination(), self.blind(), many) {
+                                let msg = match (self.hero.hallucination(), self.hero.blind(), many)
+                                {
                                     (true, _, true) => "They shriek!",
                                     (true, _, false) => "It shrieks!",
                                     (_, true, _) => "",

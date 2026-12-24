@@ -91,7 +91,7 @@ impl Game {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let is_engulfer = monster.is_some_and(|m| engulfer == Some(m.id()));
         let is_steed = monster.is_some_and(|m| self.hero.steed == Some(m.id()));
-        if !allow_u && self.hero_at(x, y) && !is_engulfer && !is_steed {
+        if !allow_u && self.hero.hero_at(x, y) && !is_engulfer && !is_steed {
             return false;
         }
         if self.monster_at_position(x, y).is_some() && avoid_monsters {
@@ -422,7 +422,9 @@ impl Game {
         let name = self.monster_name_never_it(monster);
         self.print_message(&format!("Teleport {name} @ <{x},{y}> where?"));
         let goal = format!("where to teleport {name}");
-        if self.get_position(&mut spot, false, Some(&goal)) >= 0 && !self.hero_at(spot.x, spot.y) {
+        if self.get_position(&mut spot, false, Some(&goal)) >= 0
+            && !self.hero.hero_at(spot.x, spot.y)
+        {
             let is_good = match position_flags {
                 None => self.relocate_position_ok(spot.x, spot.y, monster),
                 Some(flags) => {
@@ -674,7 +676,11 @@ impl Game {
             } else {
                 (self.monster_name_upper(monster), "")
             };
-            let verb = if self.blind() { "arrives" } else { "appears" };
+            let verb = if self.hero.blind() {
+                "arrives"
+            } else {
+                "appears"
+            };
             let place = near.unwrap_or("");
             format!("{name} {suddenly}{verb}{place}!")
         };

@@ -918,7 +918,7 @@ impl Game {
                         || m.appearance == S_vcdoor
                         || m.appearance < S_ndoor
                         || m.appearance == S_tree));
-            if (!m.invisible || self.see_invisible()) && blocker {
+            if (!m.invisible || self.hero.see_invisible()) && blocker {
                 return 1;
             }
         }
@@ -1021,7 +1021,7 @@ impl Game {
         // refreshing.
         if self.hero.swallowed || control == 2 {
             // Nothing seen; get_unused_cs() cleared the new table.
-        } else if self.blind() {
+        } else if self.hero.blind() {
             // The could-see table still matters to monsters seeing the
             // hero; only the spots the hero saw before need redrawing.
             let mut table = std::mem::take(&mut self.display.vision.tables[next]);
@@ -1400,7 +1400,7 @@ impl Game {
         if hero_sees_monster && m.invisible {
             how_seen |= MONSEEN_SEEINVIS;
         }
-        if (!m.invisible || self.see_invisible()) && self.see_with_infrared(monster) {
+        if (!m.invisible || self.hero.see_invisible()) && self.see_with_infrared(monster) {
             how_seen |= MONSEEN_INFRAVIS;
         }
         if self.telepathy_senses_monster(monster) {
@@ -1408,11 +1408,11 @@ impl Game {
         }
         if hero_sees_monster
             && xray_distance > 0
-            && self.distance_to_hero(m.position.x, m.position.y) <= xray_distance
+            && self.hero.distance_to_hero(m.position.x, m.position.y) <= xray_distance
         {
             how_seen |= MONSEEN_XRAYVIS;
         }
-        if self.detect_monsters() {
+        if self.hero.detect_monsters() {
             how_seen |= MONSEEN_DETECT;
         }
         if self.match_warn_of_monster(monster) {

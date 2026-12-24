@@ -76,7 +76,7 @@ impl Game {
         let diagonal = hero_x != x && hero_y != y;
         let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, hero_x, y) && self.bad_rock(you, x, hero_y);
-        let passes = self.has_property(PASSES_WALLS);
+        let passes = self.hero.has_property(PASSES_WALLS);
         let may_pass = !passes || self.may_pass_wall(x, y);
         if !passes || !may_pass {
             let door_mask = self.level.cell(at).expect("on the map").door_flags;
@@ -153,7 +153,7 @@ impl Game {
         self.check_special_room(false);
         if self.is_pool(x, y) && !self.hero.underwater {
             if self.is_water_wall(x, y)
-                || !(jumping || self.levitation() || self.flying() || self.water_walking())
+                || !(jumping || self.hero.levitation() || self.flying() || self.water_walking())
             {
                 // Couldn't move while hurtling; allow movement now so that
                 // drowning will let the hero crawl out of the water.
@@ -376,14 +376,14 @@ impl Game {
                     self.update_location(x, y);
                 }
             }
-        } else if self.hero_at(x, y) {
+        } else if self.hero.hero_at(x, y) {
             // A monster has caused it to hurtle against hero.
             let name = self.monster_name_or_someone_upper(monster);
             self.print_message(&format!("{name} bumps into you."));
             self.stop_occupation();
             let w = self.hero_extras.worn;
             // The monster may turn to stone by touching the hero's form.
-            if self.hero_polymorphed()
+            if self.hero.hero_polymorphed()
                 && self.creature_type(Creature::Hero).touch_petrifies()
                 && bare(self, monster)
             {

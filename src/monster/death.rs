@@ -297,7 +297,7 @@ impl Game {
         }
         // Avoid "It was hidden under a green mold corpse!" during Blind
         // combat.
-        if self.blind() && !self.senses_monster(monster) {
+        if self.hero.blind() && !self.senses_monster(monster) {
             self.clear_description_known(object);
         }
         let object = self.stack_object(object);
@@ -780,7 +780,7 @@ impl Game {
         }
         // We don't currently trap the hero in the statue in this case but we
         // could.
-        let was_inside = self.is_engulfing_hero(monster);
+        let was_inside = self.hero.is_engulfing_hero(monster);
         // Stoned monster's data are still needed below.
         self.kill_monster(monster);
         if was_inside && t.digests() {
@@ -990,7 +990,7 @@ impl Game {
     pub(crate) fn hero_kills_monster(&mut self, monster: MonsterId, flags: u32) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let was_inside = self.is_engulfing_hero(monster);
+        let was_inside = self.hero.is_engulfing_hero(monster);
         let mut bury_corpse = false;
         let no_message = flags & XKILL_NOMSG != 0;
         let mut no_corpse = flags & XKILL_NOCORPSE != 0;
@@ -998,7 +998,7 @@ impl Game {
         let be_sad = std::mem::replace(&mut self.options.instance_flags.sad_feeling, false);
         self.monsters.get_mut(monster).hit_points = 0; // Caller may not have.
         // KMH, conduct.
-        if flags & XKILL_NOCONDUCT == 0 && self.first_breach(|c| &mut c.kills) {
+        if flags & XKILL_NOCONDUCT == 0 && self.hero.first_breach(|c| &mut c.kills) {
             self.live_log(
                 crate::command::chronicle::LOG_CONDUCT,
                 "killed for the first time",
@@ -1015,7 +1015,7 @@ impl Game {
             } else if self.monsters.get(monster).tameness == 0 {
                 self.monster_name(monster)
             } else {
-                let named = self.monster_has_given_name(monster) && !self.hallucination();
+                let named = self.monster_has_given_name(monster) && !self.hero.hallucination();
                 let (article, suppress) = if named {
                     (Article::None, SUPPRESS_SADDLE)
                 } else {
@@ -1115,7 +1115,7 @@ impl Game {
         if self.rng.below(6) == 0
             && !self.catalog.monster_vitals[m.species.index()].flags.intersects(STATUS_NO_CORPSE)
             // No extra item from swallower or steed.
-            && !self.hero_at(x, y)
+            && !self.hero.hero_at(x, y)
             // No extra item from kops -- too easy to abuse.
             && t.symbol != S_KOP
             // No items from cloned monsters.
@@ -1187,19 +1187,19 @@ impl Game {
             && self.hero.alignment.kind != -1
         {
             self.hero.properties[TELEPAT].intrinsic &= !INTRINSIC;
-            self.change_luck(-2);
+            self.hero.change_luck(-2);
             self.you("murderer!");
-            if self.blind() && !self.blind_telepathy() {
+            if self.hero.blind() && !self.hero.blind_telepathy() {
                 self.see_monsters(); // Can't sense monsters any more.
             }
         }
         if (dead.peaceful && self.rng.below(2) == 0) || dead.tameness != 0 {
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
         if t.is_unicorn()
             && i32::from(self.hero.alignment.kind).signum() == i32::from(t.alignment).signum()
         {
-            self.change_luck(-5);
+            self.hero.change_luck(-5);
             self.you_feel("guilty...");
         }
         // Give experience points.
@@ -1214,7 +1214,7 @@ impl Game {
             let change = -(self.hero.alignment.record + limit / 2);
             self.adjust_alignment(change);
             self.hero.god_anger += 7; // Instantly become "extremely" angry.
-            self.change_luck(-20);
+            self.hero.change_luck(-20);
             let probably = if self.hero.events.quest_completed {
                 "probably "
             } else {
@@ -1233,8 +1233,8 @@ impl Game {
             // Bad.
             self.adjust_alignment(-(limit / 8));
             self.hero.god_anger += 1;
-            self.change_luck(-4);
-            self.print_message(if !self.hallucination() {
+            self.hero.change_luck(-4);
+            self.print_message(if !self.hero.hallucination() {
                 "That was probably a bad idea..."
             } else {
                 "Whoopsie-daisy!"
@@ -1252,7 +1252,7 @@ impl Game {
         } else if dead.tameness != 0 {
             self.adjust_alignment(-15); // Bad!!
             // Your god is mightily displeased...
-            if !self.hallucination() {
+            if !self.hero.hallucination() {
                 self.you_hear("the rumble of distant thunder...");
             } else {
                 self.you_hear("the studio audience applaud!");
@@ -1409,7 +1409,7 @@ impl Game {
             let message = format!("The lapidifying {name} {how} {floor}");
             self.restore_monster_hit_points(monster, 10);
             // This can happen if previously a fog cloud.
-            if self.is_engulfing_hero(monster) {
+            if self.hero.is_engulfing_hero(monster) {
                 self.expel_hero(monster, false);
             }
             if t.amorphous()

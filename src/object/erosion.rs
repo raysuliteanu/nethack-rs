@@ -79,7 +79,7 @@ impl Game {
             && carrier.is_none()
             && self.display.vision.can_see_location(spot.x, spot.y)
             && (!self.is_pool(spot.x, spot.y)
-                || (self.underwater() && self.distance_to_hero(spot.x, spot.y) <= 2));
+                || (self.underwater() && self.hero.distance_to_hero(spot.x, spot.y) <= 2));
         let print = flags & EF_VERBOSE != 0;
         let (action, msg, by_the) = match kind {
             ErosionType::Burn => ("smoulder", "burnt", "heat"),
@@ -243,7 +243,7 @@ impl Game {
             return ErosionOutcome::Destroyed;
         }
         if self.flags.verbose && print && seen {
-            let verb = if hero_is_victim && self.blind() {
+            let verb = if hero_is_victim && self.hero.blind() {
                 "feel"
             } else {
                 "look"
@@ -424,17 +424,17 @@ impl Game {
             if in_invent {
                 let water = self.hallucination_liquid("water");
                 self.print_message(&format!("Some {water} gets into your {object_text}!"));
-                self.context.loop_state.mentioned_water = !self.hallucination();
+                self.context.loop_state.mentioned_water = !self.hero.hallucination();
             }
             let contents = self.objects.get(object).contents;
             self.water_damage_chain(contents, false);
             return ErosionOutcome::Damaged;
         }
         if waterproof {
-            if in_invent && !self.blind() && !self.underwater() {
+            if in_invent && !self.hero.blind() && !self.underwater() {
                 let water = self.hallucination_liquid("water");
                 self.print_message_the(&format!("{water} cannot get into your {object_text}."));
-                self.context.loop_state.mentioned_water = !self.hallucination();
+                self.context.loop_state.mentioned_water = !self.hero.hallucination();
                 self.make_known(object_type);
             }
             return ErosionOutcome::Damaged;
@@ -550,7 +550,7 @@ impl Game {
     /// C: trap.c:fire_damage()
     pub(crate) fn fire_damage(&mut self, object: ObjectId, force: bool, x: i16, y: i16) -> bool {
         // Don't care if it's lit.
-        let in_sight = !self.blind() && self.display.vision.could_see(x, y);
+        let in_sight = !self.hero.blind() && self.display.vision.could_see(x, y);
         // Object might light in a controlled manner.
         if self.catch_lit(object) {
             return false;
@@ -690,7 +690,7 @@ impl Game {
             gone += i32::from(self.fire_damage(object, force, x, y));
         }
         self.context.loop_state.erode_spot = save_spot;
-        if gone != 0 && self.blind() && !self.display.vision.could_see(x, y) {
+        if gone != 0 && self.hero.blind() && !self.display.vision.could_see(x, y) {
             self.you("smell smoke.");
         }
         gone
@@ -699,7 +699,7 @@ impl Game {
     /// Wet potion of acid `object` explodes; `described` if just named.
     /// C: trap.c:pot_acid_damage()
     fn pot_acid_damage(&mut self, object: ObjectId, in_invent: bool, described: bool) {
-        if self.blind() && !in_invent {
+        if self.hero.blind() && !in_invent {
             self.objects.get_mut(object).description_known = false;
         }
         let o = self.objects.get(object);
@@ -745,9 +745,9 @@ impl Game {
         if o.lit && o.kind == BRASS_LANTERN && self.carried(object) {
             let hero = self.hero.position;
             let dunked = self.is_pool(hero.x, hero.y)
-                && (!(self.levitation() || self.flying() || self.water_walking())
+                && (!(self.hero.levitation() || self.flying() || self.water_walking())
                     || self.topology.is_water_plane(self.hero.level));
-            let (see, hear) = (!self.blind(), !self.deaf());
+            let (see, hear) = (!self.hero.blind(), !self.hero.deaf());
             if see || hear {
                 let name = self.your_object_name_capitalized(object);
                 let how = match (hear, see) {

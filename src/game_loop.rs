@@ -236,16 +236,16 @@ impl Game {
         } else {
             NHCORE_RESTORE_OLD_GAME
         });
-        if !new_game && self.hero_polymorphed() && self.hero_is_genocided() {
+        if !new_game && self.hero.hero_polymorphed() && self.hero_is_genocided() {
             // Death via self-genocide is pending.
             let dead = self.dead_inside();
             self.print_message(&format!("You're back, but you still feel {dead} inside."));
             return;
         }
-        if self.hallucination() {
+        if self.hero.hallucination() {
             self.print_message("NetHack is filmed in front of an undead studio audience.");
         }
-        let female = if self.hero_polymorphed() {
+        let female = if self.hero.hero_polymorphed() {
             self.hero.own_female
         } else {
             self.flags.female
@@ -317,7 +317,7 @@ impl Game {
         match self.flags.moon_phase as i32 {
             FULL_MOON => {
                 self.you("are lucky!  Full moon tonight.");
-                self.change_luck(1);
+                self.hero.change_luck(1);
             }
             NEW_MOON => self.print_message("Be careful!  New moon tonight."),
             _ => {}
@@ -325,7 +325,7 @@ impl Game {
         self.flags.friday_13th = friday_13th(&now);
         if self.flags.friday_13th {
             self.print_message("Watch out!  Bad things can happen on Friday the 13th.");
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
 
         if !resuming {
@@ -446,9 +446,9 @@ impl Game {
                 self.end_highlights();
             }
             if self.clock.moves >= self.context.action.seer_turn {
-                if (self.hero.special_items.amulet || self.clairvoyant())
+                if (self.hero.special_items.amulet || self.hero.clairvoyant())
                     && !self.topology.in_endgame(self.hero.level)
-                    && !self.clairvoyance_blocked()
+                    && !self.hero.clairvoyance_blocked()
                 {
                     self.map_vicinity(None);
                 }
@@ -482,8 +482,8 @@ impl Game {
             self.make_wish();
         }
         self.find_armor_class();
-        if !self.context.action.multi_turn_move || self.blind() {
-            if self.hallucination() {
+        if !self.context.action.multi_turn_move || self.hero.blind() {
+            if self.hero.hallucination() {
                 // Everything looks different again.
                 self.see_monsters();
                 self.see_objects();
@@ -491,9 +491,9 @@ impl Game {
                 if self.hero.swallowed {
                     self.swallowed(false);
                 }
-            } else if self.unblind_telepathy()
+            } else if self.hero.unblind_telepathy()
                 || self.warning()
-                || self.warn_of_monster()
+                || self.hero.warn_of_monster()
                 || self.any_visible_region()
             {
                 self.see_monsters();
@@ -627,7 +627,7 @@ impl Game {
         if self.hero.invulnerable {
             // In tip-top shape for now.
             self.context.loop_state.encumbrance = crate::hero::movement::UNENCUMBERED;
-        } else if if !self.hero_polymorphed() {
+        } else if if !self.hero.hero_polymorphed() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
             self.hero.polymorph_hit_points < self.hero.polymorph_max_hit_points
@@ -677,7 +677,7 @@ impl Game {
             if self.polymorph() && self.rng.below(100) == 0 {
                 self.context.loop_state.change = 1;
             } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
-                && !self.hero_polymorphed()
+                && !self.hero.hero_polymorphed()
                 && self.rng.below(80 - 20 * i32::from(self.clock.night())) == 0
             {
                 self.context.loop_state.change = 2;
@@ -696,7 +696,7 @@ impl Game {
             }
         }
 
-        if self.searching() && !self.level.no_auto_search && self.context.multi_turn >= 0 {
+        if self.hero.searching() && !self.level.no_auto_search && self.context.multi_turn >= 0 {
             self.search(true);
         }
         if self.warning() {
@@ -785,7 +785,7 @@ impl Game {
             if self.rng.below(3) != 0 {
                 move_amount += NORMAL_SPEED;
             }
-        } else if self.fast() {
+        } else if self.hero.fast() {
             // A free action on 1/3 of turns.
             if self.rng.below(3) == 0 {
                 move_amount += NORMAL_SPEED;
@@ -810,7 +810,7 @@ impl Game {
     fn regenerate_hit_points(&mut self, load: i32) {
         let encumbrance_ok = load < crate::hero::movement::MOD_ENCUMBER || !self.hero.moved;
         let mut reached_full = false;
-        if self.hero_polymorphed() {
+        if self.hero.hero_polymorphed() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let hit_points = self.hero.polymorph_hit_points;
             let most = self.hero.polymorph_max_hit_points;
@@ -825,8 +825,12 @@ impl Game {
             {
                 // Eel out of water loses hp, similar to monster eels; as hp
                 // gets lower, rate of further loss slows down.
-                let regenerates = self.has_property(nethack_data::tables::ids::REGENERATION);
-                let halved = self.has_property(nethack_data::tables::ids::HALF_PHDAM);
+                let regenerates = self
+                    .hero
+                    .has_property(nethack_data::tables::ids::REGENERATION);
+                let halved = self
+                    .hero
+                    .has_property(nethack_data::tables::ids::HALF_PHDAM);
                 let loses = hit_points > 1
                     && !regenerates
                     && self.rng.below(hit_points) > self.rng.below(8)
@@ -853,7 +857,7 @@ impl Game {
             if self.hero_can_regenerate() {
                 heal += 1;
             }
-            if self.sleepy() && self.hero.fell_asleep_at != 0 {
+            if self.hero.sleepy() && self.hero.fell_asleep_at != 0 {
                 heal += 1;
             }
             if heal != 0 {

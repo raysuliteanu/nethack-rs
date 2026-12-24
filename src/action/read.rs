@@ -368,7 +368,7 @@ impl Game {
         if class != SCROLL_CLASS && class != SPBOOK_CLASS {
             return self.read_thing(scroll);
         }
-        if self.blind() && object_type != SPE_BOOK_OF_THE_DEAD {
+        if self.hero.blind() && object_type != SPE_BOOK_OF_THE_DEAD {
             let what = if object_type == SPE_NOVEL {
                 "words"
             } else if class == SPBOOK_CLASS {
@@ -408,13 +408,13 @@ impl Game {
                 ECMD_OK
             };
         }
-        let confused = self.confusion() && object_type != SCR_MAIL;
+        let confused = self.hero.confusion() && object_type != SCR_MAIL;
         self.objects.get_mut(scroll).in_use = true;
         if object_type != SCR_BLANK_PAPER {
             let silently = !self.can_chant(crate::monster::traits::Creature::Hero);
             let no_disappearing = object_type == SCR_FIRE
                 || (object_type == SCR_REMOVE_CURSE && self.objects.get(scroll).cursed);
-            if self.blind() {
+            if self.hero.blind() {
                 let verb = if silently { "cogitate" } else { "pronounce" };
                 self.print_message(&if no_disappearing {
                     format!("You {verb} the formula on the scroll.")
@@ -434,7 +434,7 @@ impl Game {
                 } else {
                     "mispronounce"
                 };
-                self.print_message(&if self.hallucination() {
+                self.print_message(&if self.hero.hallucination() {
                     "Being so trippy, you screw up...".to_owned()
                 } else {
                     format!("Being confused, you {verb} the magic words...")
@@ -463,7 +463,7 @@ impl Game {
         const FIND_ANY_BRAILLE: &str = "feel any Braille writing.";
         let o = self.objects.get(object);
         let (object_type, o_id) = (o.kind, o.id);
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let verbose = self.flags.verbose;
         match object_type {
             FORTUNE_COOKIE => {
@@ -652,7 +652,7 @@ impl Game {
     /// `object` glows briefly.
     /// C: read.c:p_glow1()
     fn glow_message(&mut self, object: ObjectId) {
-        let glow = if self.blind() { "vibrate" } else { "glow" };
+        let glow = if self.hero.blind() { "vibrate" } else { "glow" };
         let name = self.your_object_with_verb_capitalized(object, Some(glow));
         self.print_message(&format!("{name} briefly."));
     }
@@ -661,7 +661,7 @@ impl Game {
     /// C: read.c:p_glow2()
     /// C: read.c:p_glow3()
     fn glow_color_message(&mut self, object: ObjectId, how: &str, color: &'static str) {
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let color = if blind {
             String::new()
         } else {
@@ -847,7 +847,7 @@ impl Game {
                 if is_cursed {
                     self.strip_charges(object);
                     if self.objects.get(object).lit {
-                        if !self.blind() {
+                        if !self.hero.blind() {
                             let name = self.the_object_with_verb(object, Some("go"));
                             self.print_message(&format!("{name} out!"));
                         }
@@ -1017,7 +1017,7 @@ impl Game {
             );
             s.skill -= 1;
             let level = i32::from(s.skill);
-            self.hero.skill_slots += self.slots_required(SkillKind(skill as i8));
+            self.hero.skill_slots += self.hero.slots_required(SkillKind(skill as i8));
             let current_advance = 20 * level * level;
             let previous_advance = 20 * (level - 1) * (level - 1);
             if i32::from(self.hero.weapon_skills[skill].advance) >= current_advance {
@@ -1222,7 +1222,7 @@ impl Game {
         if self.catalog.object_types.types[object_type.index()].magic {
             self.exercise(A_WIS, true);
         }
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         let gone = match object_type {
             SCR_MAIL => {
                 self.scroll_effect_mail(object);
@@ -1239,7 +1239,7 @@ impl Game {
                 false
             }
             SCR_BLANK_PAPER => {
-                if self.blind() {
+                if self.hero.blind() {
                     self.you("don't remember there being any magic words on this scroll.");
                 } else {
                     self.print_message("This scroll seems to be blank.");
@@ -1290,7 +1290,9 @@ impl Game {
                 false
             }
             // Failing to find any uses the scroll up.
-            SCR_GOLD_DETECTION if self.confusion() || cursed => self.detect_traps(Some(object)),
+            SCR_GOLD_DETECTION if self.hero.confusion() || cursed => {
+                self.detect_traps(Some(object))
+            }
             SCR_GOLD_DETECTION => self.detect_gold(object),
             SCR_FOOD_DETECTION | SPE_DETECT_FOOD => self.detect_food(Some(object)),
             SCR_IDENTIFY | SPE_IDENTIFY => self.scroll_effect_identify(object),
@@ -1302,7 +1304,7 @@ impl Game {
             SCR_AMNESIA => {
                 self.context.loop_state.effect_known = true;
                 self.forget(!blessed);
-                if self.hallucination() {
+                if self.hero.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
                 } else if nethack_data::support::util::compare_ignore_case_n(
                     self.hero_extras.player_name.as_bytes(),
@@ -1400,7 +1402,7 @@ impl Game {
     ) {
         let was_proof = self.objects.get(object).erosion_proof;
         self.objects.get_mut(object).erosion_proof = false;
-        if self.blind() {
+        if self.hero.blind() {
             self.objects.get_mut(object).erosion_proof_known = false;
             if self.hero_extras.worn.weapon == Some(object) {
                 self.your("weapon feels warm for a moment.");
@@ -1425,7 +1427,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.erosion = 0;
             o.corrosion = 0;
-            let verb = if self.blind() { "feel" } else { "look" };
+            let verb = if self.hero.blind() { "feel" } else { "look" };
             let name = self.your_object_with_verb_capitalized(object, Some(verb));
             self.print_message(&format!("{name} as good as new!"));
         }
@@ -1443,7 +1445,7 @@ impl Game {
             let s = self.objects.get(source_scroll);
             (s.blessed, s.cursed)
         };
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let Some(object) = self.some_armor() else {
             let msg = if blind {
                 "Your skin feels warm for a moment."
@@ -1457,7 +1459,7 @@ impl Game {
         };
         let object_type = self.objects.get(object).kind;
         let object_class = self.catalog.object_types.types[object_type.index()];
-        if self.confusion() {
+        if self.hero.confusion() {
             let layer = if object_class.subtype == ARM_SHIELD {
                 "layer"
             } else {
@@ -1598,7 +1600,7 @@ impl Game {
             (s.blessed, s.cursed, s.kind)
         };
         let armor = self.some_armor();
-        if self.confusion() {
+        if self.hero.confusion() {
             let Some(object) = armor else {
                 self.strange_feeling(Some(source_scroll), Some("Your bones itch."));
                 self.exercise(A_STR, false);
@@ -1624,7 +1626,7 @@ impl Game {
                     self.objects.get_mut(object).special -= 1;
                     self.adjust_attribute_bonus(object, -1);
                 }
-                let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(10, 10));
+                let n = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(10, 10));
                 self.make_stunned(n, true);
             } else if self.disintegrate_arm(armor) {
                 self.context.loop_state.effect_known = true;
@@ -1687,7 +1689,7 @@ impl Game {
         let (scroll_blessed, scroll_cursed, scroll) =
             (o.blessed, o.cursed, o.class == SCROLL_CLASS);
         // C `Invisible`: invisible even to the hero.
-        let dull = self.blind() || (self.invisible() && !self.see_invisible());
+        let dull = self.hero.blind() || (self.hero.invisible() && !self.hero.see_invisible());
         let hands = plural(self.body_part(HAND));
         let human = self.catalog.monster_types[self.hero.current_species.index()].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
@@ -1697,7 +1699,7 @@ impl Game {
             }
             let n = confusion + i64::from(self.rng.roll(100));
             self.make_confused(n, false);
-        } else if self.confusion() {
+        } else if self.hero.confusion() {
             if scroll_blessed {
                 let head = self.body_part(HEAD);
                 let what = if dull {
@@ -1758,8 +1760,8 @@ impl Game {
         let o = self.objects.get(source_scroll);
         let (object_type, scroll_blessed, scroll_cursed, scroll_quantity) =
             (o.kind, o.blessed, o.cursed, o.quantity);
-        let confused = self.confusion();
-        self.you_feel(match (self.hallucination(), confused) {
+        let confused = self.hero.confusion();
+        self.you_feel(match (self.hero.hallucination(), confused) {
             (false, false) => "like someone is helping you.",
             (false, true) => "like you need some help.",
             (true, false) => "in touch with the Universal Oneness.",
@@ -1824,13 +1826,13 @@ impl Game {
                     self.objects.get_mut(saddle).buc_known = false;
                 } else if self.objects.get(saddle).cursed {
                     self.uncurse(saddle);
-                    let blind = self.blind();
+                    let blind = self.hero.blind();
                     if !blind {
                         let glows = self.your_object_with_verb_capitalized(saddle, Some("glow"));
                         let color = self.hallucination_color(Some("amber"));
                         self.print_message(&format!("{glows} {color}."));
                     }
-                    let known = !blind && !self.hallucination();
+                    let known = !blind && !self.hero.hallucination();
                     self.objects.get_mut(saddle).buc_known = known;
                 }
             }
@@ -1851,7 +1853,7 @@ impl Game {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let weapon = self.hero_extras.worn.weapon;
-        if self.confusion()
+        if self.hero.confusion()
             && let Some(object) = weapon
             && self.erosion_matters(object)
             && self.objects.get(object).class != ARMOR_CLASS
@@ -1887,7 +1889,7 @@ impl Game {
         let Some(object) = weapon else {
             let msg = match self.hero_extras.worn.weapon {
                 Some(w) if amount >= 0 && self.will_weld(w) => {
-                    let msg = if self.blind() {
+                    let msg = if self.hero.blind() {
                         let hand = self.body_part(HAND);
                         format!("Your right {hand} tingles.")
                     } else {
@@ -1895,7 +1897,7 @@ impl Game {
                         // same result.
                         let aura = an(self.hallucination_color(Some("amber")));
                         let name = self.your_object_with_verb_capitalized(w, Some("glow"));
-                        self.objects.get_mut(w).buc_known = !self.hallucination();
+                        self.objects.get_mut(w).buc_known = !self.hero.hallucination();
                         format!("{name} with {aura} aura.")
                     };
                     self.uncurse(w);
@@ -1954,7 +1956,7 @@ impl Game {
             }
             return true;
         }
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let o = self.objects.get(object);
         let given = o.given_name().unwrap_or_default().to_owned();
         if amount < 0 && o.artifact != 0 && self.restrict_name(object, given.as_bytes()) {
@@ -2041,8 +2043,8 @@ impl Game {
     fn scroll_effect_light(&mut self, source_scroll: ObjectId) {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
-        if !self.confusion() {
-            if !self.blind() {
+        if !self.hero.confusion() {
+            if !self.hero.blind() {
                 self.context.loop_state.effect_known = true;
             }
             self.light_room(!scroll_cursed, Some(source_scroll));
@@ -2107,7 +2109,7 @@ impl Game {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let no_effect =
             engulfer.is_some() || self.underwater() || self.topology.is_named(hero_level, "water");
-        let blind = self.blind();
+        let blind = self.hero.blind();
         if !on {
             let mut still_lit = false;
             for o in self.objects.object_chain(self.hero_extras.inventory) {
@@ -2238,7 +2240,7 @@ impl Game {
         } else {
             self.bless(water);
         }
-        let seen = !self.blind();
+        let seen = !self.hero.blind();
         let glows = if seen {
             self.your_object_with_verb_capitalized(object, Some("glow"))
         } else {
@@ -2273,7 +2275,7 @@ impl Game {
     fn scroll_effect_charging(&mut self, source_scroll: ObjectId) -> bool {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed, object_type) = (o.blessed, o.cursed, o.kind);
-        if self.confusion() {
+        if self.hero.confusion() {
             if scroll_cursed {
                 self.you_feel("discharged.");
                 self.hero.energy = 0;
@@ -2308,7 +2310,7 @@ impl Game {
         if !known {
             self.learn_scroll_type(SCR_FIRE);
         }
-        if !self.confusion() {
+        if !self.hero.confusion() {
             if self.underwater() {
                 let water = self.hallucination_liquid("water");
                 self.print_message_the(&format!("{water} around you vaporizes violently!"));
@@ -2330,7 +2332,7 @@ impl Game {
                         center = self.hero.position; // Try to reach too far, get burned.
                     }
                 }
-                if self.hero_at(center.x, center.y) {
+                if self.hero.hero_at(center.x, center.y) {
                     self.print_message_the("scroll erupts in a tower of flame!");
                     self.options.instance_flags.last_msg =
                         crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
@@ -2354,10 +2356,10 @@ impl Game {
         if self.underwater() {
             let water = self.hallucination_liquid("water");
             self.print_message(&format!("A little {water} around you vaporizes."));
-        } else if self.has_property(FIRE_RES) {
+        } else if self.hero.has_property(FIRE_RES) {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
             self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_FIRE);
-            if self.blind() {
+            if self.hero.blind() {
                 self.you_feel(&format!("a pleasant warmth in your {hands}."));
             } else {
                 self.print_message(&format!("Oh, look, what a pretty fire in your {hands}."));
@@ -2376,7 +2378,7 @@ impl Game {
     fn scroll_effect_earth(&mut self, source_scroll: ObjectId) {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         let hero_level = self.hero.level;
         let in_endgame = self.topology.in_endgame(hero_level);
         if self.topology.is_named(hero_level, "rogue")
@@ -2406,7 +2408,7 @@ impl Game {
         self.context.loop_state.effect_known = true;
         if self.topology.in_sokoban(hero_level) {
             self.hero.conduct.sokoban_cheats += 1;
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
         let mut dropped = false;
         if !scroll_cursed {
@@ -2470,7 +2472,7 @@ impl Game {
     ) {
         let rock = self.falling_rock(confused);
         let there = self.monster_at_position(x, y);
-        let engulfer = there.filter(|&m| self.is_engulfing_hero(m));
+        let engulfer = there.filter(|&m| self.hero.is_engulfing_hero(m));
         let victim = there.filter(|&m| {
             let t = self.monster_type_of(m);
             !t.amorphous() && !t.passes_walls() && !t.noncorporeal() && !t.unsolid()
@@ -2511,7 +2513,7 @@ impl Game {
                         self.print_message(&format!(
                             "Fortunately, {name} is wearing a hard helmet."
                         ));
-                    } else if !self.deaf() {
+                    } else if !self.hero.deaf() {
                         self.you_hear("a clanging sound.");
                     }
                     damage = damage.min(2);
@@ -2555,7 +2557,7 @@ impl Game {
         let object = self.falling_rock(confused);
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let hits = !you.amorphous()
-            && !self.has_property(PASSES_WALLS)
+            && !self.hero.has_property(PASSES_WALLS)
             && !you.noncorporeal()
             && !you.unsolid();
         let mut damage = 0;
@@ -2595,7 +2597,7 @@ impl Game {
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let is_scroll = o.class == SCROLL_CLASS;
         let known = !is_scroll || self.catalog.object_types.types[o.kind.index()].name_known;
-        let confused = self.confusion();
+        let confused = self.hero.confusion();
         if is_scroll {
             self.use_up(source_scroll);
             let only_itself = confused || (scroll_cursed && !known);
@@ -2747,7 +2749,7 @@ impl Game {
             return;
         }
         if !self.can_center_cloud(spot.x, spot.y) {
-            if self.hallucination() {
+            if self.hero.hallucination() {
                 self.print_message("Ugh... someone cut the cheese.");
             } else if self.objects.get(source_scroll).class == SCROLL_CLASS {
                 self.print_message("The scroll crumbles with a whiff of rotten eggs.");
@@ -2775,7 +2777,7 @@ impl Game {
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
         self.valid_cloud_position(x, y)
             && self.display.vision.can_see_location(x, y)
-            && self.distance_to_hero(x, y) < 32
+            && self.hero.distance_to_hero(x, y) < 32
     }
 
     /// Marks where a stinking cloud can be put, or stops marking it.

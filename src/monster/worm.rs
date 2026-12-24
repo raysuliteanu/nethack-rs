@@ -196,7 +196,7 @@ impl Game {
             && i + 1 < segments.len()
         {
             let at = segments[i];
-            if self.distance_to_hero(at.x, at.y) < 3 && self.monster_attacks_hero(worm) {
+            if self.hero.distance_to_hero(at.x, at.y) < 3 && self.monster_attacks_hero(worm) {
                 return true; // The hero's passive ability killed the worm.
             }
             i += 1;

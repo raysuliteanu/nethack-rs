@@ -58,7 +58,7 @@ impl Game {
         use nethack_data::tables::ids::BOULDER;
         let mut first_boulder = true;
         while let Some(object) = self.boulder_at(boulder_x, boulder_y) {
-            if self.blind()
+            if self.hero.blind()
                 && crate::command::look::glyph_object(self.glyph_at(boulder_x, boulder_y))
                     != BOULDER
             {
@@ -109,8 +109,8 @@ impl Game {
                 }
                 return -1;
             }
-            if self.levitation() || self.topology.is_named(self.hero.level, "air") {
-                if self.blind() {
+            if self.hero.levitation() || self.topology.is_named(self.hero.level, "air") {
+                if self.hero.blind() {
                     self.feel_location(boulder_x, boulder_y);
                 }
                 let what = self.object_name(object);
@@ -121,7 +121,7 @@ impl Game {
             if self.catalog.monster_types[self.hero.current_species.index()].is_very_small()
                 && self.hero.steed.is_none()
             {
-                if self.blind() {
+                if self.hero.blind() {
                     self.feel_location(boulder_x, boulder_y);
                 }
                 let what = self.object_name(object);
@@ -145,7 +145,7 @@ impl Game {
                 let costly = self.is_costly_spot(boulder_x, boulder_y);
                 // Sokoban boulders don't roll diagonally.
                 if self.topology.in_sokoban(self.hero.level) && dx != 0 && dy != 0 {
-                    if self.blind() {
+                    if self.hero.blind() {
                         self.feel_location(boulder_x, boulder_y);
                     }
                     let what = self.object_name(object);
@@ -223,7 +223,7 @@ impl Game {
         beyond_x: i16,
         beyond_y: i16,
     ) {
-        if self.blind() {
+        if self.hero.blind() {
             self.feel_location(boulder_x, boulder_y);
         }
         let what = self.object_name(boulder);
@@ -234,7 +234,7 @@ impl Game {
             self.print_message(&format!("There's {who} on the other side."));
         } else {
             self.you_hear(&format!("a monster behind {what}."));
-            told = !self.deaf();
+            told = !self.hero.deaf();
             self.map_invisible(beyond_x, beyond_y);
         }
         if self.flags.verbose {
@@ -275,7 +275,7 @@ impl Game {
                 self.extract_object(boulder);
                 self.place_object(boulder, x, y);
                 self.update_location(from.0, from.1);
-                let bang = if !self.deaf() || !self.blind() {
+                let bang = if !self.hero.deaf() || !self.hero.blind() {
                     "KAABLAMM!!"
                 } else {
                     "Gadzooks"
@@ -298,7 +298,7 @@ impl Game {
             SPIKED_PIT | PIT => {
                 self.extract_object(boulder);
                 // To get the messages right, the pit is seen for now.
-                if !self.blind() {
+                if !self.hero.blind() {
                     let seen = self.display.vision.could_see_bits_at(x, y)
                         | crate::display::vision::IN_SIGHT;
                     self.display.vision.set_could_see_bits_at(x, y, seen);
@@ -306,12 +306,12 @@ impl Game {
                 if !self.floor_effects_with(boulder, x, y, "fall") {
                     self.place_object(boulder, x, y);
                 }
-                if self.monster_at_position(x, y).is_some() && !self.blind() {
+                if self.monster_at_position(x, y).is_some() && !self.hero.blind() {
                     self.update_location(x, y);
                 }
             }
             kind @ (HOLE | TRAPDOOR) => {
-                if self.blind() {
+                if self.hero.blind() {
                     let what = self.object_name(boulder);
                     let what = self.the(&what);
                     self.print_message(&format!("Kerplunk!  You no longer feel {what}."));
@@ -470,7 +470,7 @@ impl Game {
                 y: beyond_y,
             },
         );
-        if self.blind() {
+        if self.hero.blind() {
             self.feel_location(beyond_x, beyond_y);
             self.feel_location(boulder_x, boulder_y);
         } else {
@@ -517,7 +517,7 @@ impl Game {
         } else {
             self.you(&format!("try to move {what}, but in vain."));
         }
-        if self.blind() {
+        if self.hero.blind() {
             self.feel_location(boulder_x, boulder_y);
         }
     }
@@ -584,7 +584,7 @@ impl Game {
     pub(crate) fn sokoban_guilt(&mut self) {
         if self.topology.in_sokoban(self.hero.level) {
             self.hero.conduct.sokoban_cheats += 1;
-            self.change_luck(-1);
+            self.hero.change_luck(-1);
         }
     }
 

@@ -199,7 +199,7 @@ impl Game {
             CHAIN_CLASS,
         ];
         let object = item.object;
-        if !self.blind() {
+        if !self.hero.blind() {
             // xname() does this; sorting wants it sooner.
             self.observe_object(object);
         }
@@ -1087,7 +1087,7 @@ impl Game {
             "woolong",
             "zorkmid",
         ];
-        let name = if self.hallucination() {
+        let name = if self.hero.hallucination() {
             CURRENCIES[self.rng.below(CURRENCIES.len() as i32) as usize]
         } else {
             "zorkmid"
@@ -1960,7 +1960,7 @@ impl Game {
     /// C: invent.c:look_here()
     pub(super) fn look_here(&mut self, object_count: i32, flags: u32) -> i32 {
         const LOOKHERE_PICKED_SOME: u32 = 1;
-        let blind = self.blind();
+        let blind = self.hero.blind();
         let verb = if blind { "feel" } else { "see" };
         let picked_some = flags & LOOKHERE_PICKED_SOME != 0;
         let skip_feature = flags & LOOK_HERE_SKIPS_FEATURE != 0;
@@ -2223,6 +2223,7 @@ impl Game {
         let flags = crate::object::pickup::ObjectListFlags {
             in_inventory_order: true,
             include_hero: self
+                .hero
                 .is_engulfing_hero(monster)
                 .then_some(self.hero.current_species),
             ..Default::default()
@@ -2241,11 +2242,15 @@ impl Game {
     /// C: invent.c:display_minventory()
     fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
         use crate::monster::body_parts::STOMACH;
-        let verb = if self.blind() { "feel" } else { "see" };
+        let verb = if self.hero.blind() { "feel" } else { "see" };
         let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
         let stomach = self.monster_body_part(engulfer, STOMACH);
         let place = format!("{whose} {stomach}");
-        let look = if self.blind() { "try" } else { "look around" };
+        let look = if self.hero.blind() {
+            "try"
+        } else {
+            "look around"
+        };
         self.you(&format!("{look} to {verb} what is lying in {place}."));
         let inventory = self.monsters.get(engulfer).inventory;
         if inventory.is_some() {
@@ -2253,7 +2258,7 @@ impl Game {
             for &object in &objects {
                 self.feel_cockatrice(object);
             }
-            let title = if self.blind() {
+            let title = if self.hero.blind() {
                 "You feel:".to_owned()
             } else {
                 format!("Contents of {place}:")
@@ -2272,7 +2277,7 @@ impl Game {
         } else {
             self.you(&format!("{verb} no objects here."));
         }
-        if self.blind() {
+        if self.hero.blind() {
             crate::command::ECMD_TIME
         } else {
             ECMD_OK
@@ -2781,7 +2786,7 @@ impl Game {
         }
         self.destroy_object(object);
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+        if self.hero.hero_at(x, y) && self.hero.undetected && you.hides_under() {
             self.hero_hide_under();
         }
     }
@@ -2795,7 +2800,7 @@ impl Game {
         drop_msg: Option<&str>,
         hold_msg: Option<&str>,
     ) -> Option<ObjectId> {
-        if !self.blind() {
+        if !self.hero.blind() {
             self.observe_object(object);
         }
         if self.objects.get(object).artifact != 0 {
@@ -2804,7 +2809,7 @@ impl Game {
             let o = self.objects.get(object);
             let (kind, proof) = (o.kind, o.erosion_proof);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let was_polymorphed = self.hero_polymorphed();
+            let was_polymorphed = self.hero.hero_polymorphed();
             self.place_object(object, x, y);
             let touch = self.hero_touches_artifact(object);
             if touch == crate::object::artifact::ArtifactTouch::Evaded {
@@ -2812,7 +2817,7 @@ impl Game {
                 self.drop_free(object, false);
                 return Some(object);
             }
-            if was_polymorphed && !self.hero_polymorphed() {
+            if was_polymorphed && !self.hero.hero_polymorphed() {
                 // The hero loses their grip in changing back.
                 if let Some(msg) = drop_msg {
                     self.print_message(msg);
@@ -3073,7 +3078,7 @@ impl Game {
         if self.hero_extras.role_if(PM_ARCHEOLOGIST)
             && o.class == SCROLL_CLASS
             && object_type != SCR_BLANK_PAPER
-            && !self.blind()
+            && !self.hero.blind()
             && !self.catalog.object_types.types[object_type.index()].name_known
         {
             // Archeologists can read a scroll's label.

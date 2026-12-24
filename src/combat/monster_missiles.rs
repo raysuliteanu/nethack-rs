@@ -137,7 +137,7 @@ impl Game {
             _ => an(&called),
         };
         let acid = object.is_some_and(|o| self.objects.get(o).kind == ACID_VENOM);
-        let terse = self.blind() || !self.flags.verbose;
+        let terse = self.hero.blind() || !self.flags.verbose;
         let chance = i32::from(self.hero.armor_class) + level;
         let roll = self.rng.roll(20);
         if chance <= roll {
@@ -255,7 +255,7 @@ impl Game {
                     if hit {
                         let creature = match monster {
                             Some(monster) => Some(Creature::Monster(monster)),
-                            None => self.hero_at(x, y).then_some(Creature::Hero),
+                            None => self.hero.hero_at(x, y).then_some(Creature::Hero),
                         };
                         if let Some(creature) = creature {
                             self.defender_affects_object(creature, object, None);
@@ -741,7 +741,7 @@ impl Game {
         let known = self.flags.verbose
             && (self.display.vision.can_see_location(at.x, at.y)
                 || self.can_spot_monster(monster)
-                || (verb == "hit" && self.is_engulfing_hero(monster)));
+                || (verb == "hit" && self.hero.is_engulfing_hero(monster)));
         let misses = verb == "miss";
         let verb = verb_tense(Some(what), verb);
         let the = self.the_upper(what);
@@ -908,7 +908,8 @@ impl Game {
                 x: from_x,
                 y: from_y,
             } = self.context.projectile_position;
-            let in_view = !self.blind() && self.display.vision.can_see_location(from_x, from_y);
+            let in_view =
+                !self.hero.blind() && self.display.vision.can_see_location(from_x, from_y);
             self.break_message(object, in_view);
             self.break_object(object, from_x, from_y, crate::action::drop::Breaker::Other);
             if acid {
@@ -932,7 +933,7 @@ impl Game {
         if self.display.vision.can_see_location(x, y) && dissolves {
             self.print_message_the("iron bars are dissolved!");
         } else {
-            self.you_hear(if self.hallucination() {
+            self.you_hear(if self.hero.hallucination() {
                 "angry snakes!"
             } else {
                 "a hissing noise."
@@ -950,7 +951,7 @@ impl Game {
         let material = self.material(object);
         let harmless = self.is_harmless_missile(object);
         let flimsy = self.is_flimsy(object);
-        if !self.deaf() {
+        if !self.hero.deaf() {
             let sound = if matches!(kind, BOULDER | HEAVY_IRON_BALL) {
                 "Whang"
             } else if harmless {
@@ -1057,7 +1058,7 @@ impl Game {
                 if self.missile_reaches_monster(target, missile, range, true) {
                     break;
                 }
-            } else if self.hero_at(at.x, at.y) {
+            } else if self.hero.hero_at(at.x, at.y) {
                 if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);
                 }
@@ -1113,7 +1114,7 @@ impl Game {
             let already =
                 self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
             self.make_blinded(already + i64::from(blinded), false);
-            if !self.blind() {
+            if !self.hero.blind() {
                 self.your("vision quickly clears.");
             }
         }
@@ -1126,13 +1127,17 @@ impl Game {
     fn report_missile_end(&mut self, missile: ObjectId, range: i32, at: Coord) {
         let seen = self.display.vision.can_see_location(at.x, at.y);
         if range != 0 && seen && self.terrain_at(at.x, at.y) == Terrain::Sink {
-            let verb = if self.hallucination() { "plop" } else { "drop" };
+            let verb = if self.hero.hallucination() {
+                "plop"
+            } else {
+                "drop"
+            };
             let name = self.missile_name(missile);
             let the = self.the_upper(&name);
             let verb = self.object_tense(missile, verb);
             self.print_message(&format!("{the} {verb} onto the sink."));
         } else if self.context.fight_state.volley.count > 1
-            && (!self.context.fight_state.missile_reported || !self.hero_at(at.x, at.y))
+            && (!self.context.fight_state.missile_reported || !self.hero.hero_at(at.x, at.y))
             && (seen
                 || self
                     .context
@@ -1153,10 +1158,10 @@ impl Game {
         let chance = 100 - i32::from(self.current_attribute(A_DEX)) - if quick { 20 } else { 0 };
         let o = self.objects.get(missile);
         let (class, weight) = (o.class, o.weight as i32);
-        if self.blind()
-            || self.confusion()
-            || self.stunned()
-            || self.has_property(FUMBLING)
+        if self.hero.blind()
+            || self.hero.confusion()
+            || self.hero.stunned()
+            || self.hero.has_property(FUMBLING)
             || self.unaware()
             || class == VENOM_CLASS
             || self.creature_type(Creature::Hero).has_no_hands()
@@ -1246,14 +1251,14 @@ impl Game {
         if self.can_blind(None, Creature::Hero, how, Some(missile)) {
             *blinded = self.rng.roll(25);
             if kind == CREAM_PIE {
-                if self.blind() {
+                if self.hero.blind() {
                     let face = self.body_part(FACE);
                     self.print_message(&format!("There's something sticky all over your {face}."));
                 } else {
                     self.print_message("Yecch!  You've been creamed.");
                 }
             } else if kind == BLINDING_VENOM {
-                if self.blind() {
+                if self.hero.blind() {
                     let eyes = make_plural(self.body_part(EYE).as_bytes());
                     let eyes = String::from_utf8_lossy(&eyes).into_owned();
                     let sting = verb_tense(Some(&eyes), "sting");
@@ -1322,7 +1327,7 @@ impl Game {
                     self.print_message(&format!(
                         "{returns} back to {name}, landing at {his} {feet}."
                     ));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     let name = self.monster_name(monster);
                     self.you_hear(&format!("Something land near {name}."));
                 }
@@ -1336,7 +1341,7 @@ impl Game {
                     self.print_message(&format!(
                         "{flies} back toward {name}, hitting {his} {arm}!"
                     ));
-                } else if !self.deaf() {
+                } else if !self.hero.deaf() {
                     let name = self.monster_name(monster);
                     self.you_hear(&format!("something hit {name} with a thud!"));
                 }
@@ -1366,7 +1371,7 @@ impl Game {
             self.place_object(missile, x, y);
             missile = self.stack_object(missile);
         }
-        if !self.deaf() && !self.underwater() && self.is_pool(x, y) {
+        if !self.hero.deaf() && !self.underwater() && self.is_pool(x, y) {
             let heavy = self.weight(missile) > 9;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
@@ -1558,7 +1563,8 @@ impl Game {
         target: Option<MonsterId>,
     ) -> bool {
         if self.monsters.get(monster).cancelled {
-            if !self.deaf() && self.monster_distance_to_hero(monster) < BOLT_RANGE * BOLT_RANGE {
+            if !self.hero.deaf() && self.monster_distance_to_hero(monster) < BOLT_RANGE * BOLT_RANGE
+            {
                 if self.can_spot_monster(monster) {
                     let whose = possessive(&self.monster_name(monster));
                     self.print_message(&format!("A dry rattle comes from {whose} throat."));
@@ -1656,7 +1662,7 @@ impl Game {
         {
             return None;
         }
-        let clear = if self.hero_at(target_x, target_y) {
+        let clear = if self.hero.hero_at(target_x, target_y) {
             self.display.vision.could_see(from_x, from_y)
         } else {
             self.display.vision.clear_path(

@@ -95,7 +95,7 @@ impl Game {
                     || m.appearance == S_tree));
         if m.invisible && blocker {
             let (x, y) = (m.position.x, m.position.y);
-            if self.see_invisible() {
+            if self.hero.see_invisible() {
                 self.display.block_point(x, y);
             } else {
                 self.display.unblock_point(x, y);
@@ -153,7 +153,7 @@ impl Game {
                     continue;
                 }
                 if !self.display.vision.can_see_location(near_x, near_y)
-                    || self.distance_to_hero(near_x, near_y) > near_distance
+                    || self.hero.distance_to_hero(near_x, near_y) > near_distance
                 {
                     continue;
                 }

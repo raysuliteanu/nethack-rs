@@ -1064,7 +1064,7 @@ impl Game {
     /// Riding blocks stealth unless hero and steed fly.
     /// C: polyself.c:steed_vs_stealth()
     pub(crate) fn steed_vs_stealth(&mut self) {
-        if self.hero.steed.is_some() && !self.flying() && !self.levitation() {
+        if self.hero.steed.is_some() && !self.flying() && !self.hero.levitation() {
             self.hero.properties[STEALTH].blocked |= WornSlots::FROM_OUTSIDE;
         } else {
             self.hero.properties[STEALTH].blocked &= !WornSlots::FROM_OUTSIDE;
