@@ -62,12 +62,12 @@ printed() {
 printf 'OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n' \
     >"$home/.nethackrc"
 cat >"$playground/record" <<'EOF'
-5.0.0 1520 0 3 5 0 31 0 20261210 20261210 501 Val Hum Fem Neu alice,killed by a jackal
-5.0.0 840 0 2 2 0 16 0 20261211 20261211 501 Wiz Elf Mal Cha bob,killed by a newt
-5.0.0 230 0 1 1 9 14 0 20261212 20261212 501 Arc Dwa Fem Law carol,escaped
+5.0.1 1520 0 3 5 0 31 0 20261210 20261210 501 Val Hum Fem Neu alice,killed by a jackal
+5.0.1 840 0 2 2 0 16 0 20261211 20261211 501 Wiz Elf Mal Cha bob,killed by a newt
+5.0.1 230 0 1 1 9 14 0 20261212 20261212 501 Arc Dwa Fem Law carol,escaped
 4.0.0 3000 0 4 6 0 40 0 20201212 20201212 501 Sam Hum Mal Law dave,killed by a soldier ant
-5.0.0 120 0 1 1 0 12 0 20261213 20261213 501 Pri Elf Fem Cha tty1,killed by a grid bug
-5.0.0 60 0 1 1 14 14 0 20261214 20261214 501 Val Dwa Fem Law tty1,quit
+5.0.1 120 0 1 1 0 12 0 20261213 20261213 501 Pri Elf Fem Cha tty1,killed by a grid bug
+5.0.1 60 0 1 1 14 14 0 20261214 20261214 501 Val Dwa Fem Law tty1,quit
 EOF
 
 for arguments in "--usage" "--help" "-?" "?" "--version" "--version:show" \

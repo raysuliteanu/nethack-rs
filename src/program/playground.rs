@@ -456,7 +456,7 @@ pub(crate) const HAS_FILE: u8 = 0x04;
 const MAX_BONES_POOLS: i64 = 10;
 
 /// The version that the paniclog and the dumplog name.
-pub(crate) const VERSION: &str = "5.0.0";
+pub(crate) const VERSION: &str = "5.0.1";
 
 impl Game {
     /// The start of this game's level file names.

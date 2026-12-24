@@ -530,7 +530,7 @@ mod tests {
         game.clock.birthday = 1_709_294_400;
         game.clock.now = game.clock.birthday + 60;
         let name = |format: &str| game.dump_log_name(format);
-        assert_eq!(name("/tmp/a b.%n.%N.%v"), "/tmp/a b.A_b_c.A.5.0.0");
+        assert_eq!(name("/tmp/a b.%n.%N.%v"), "/tmp/a b.A_b_c.A.5.0.1");
         assert_eq!(name("%t-%T"), "1709294400-1709294460");
         assert_eq!(name("%%-%"), "%-%");
         // An unknown field ends the name.

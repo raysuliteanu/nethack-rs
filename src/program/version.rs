@@ -24,9 +24,9 @@ use crate::interface::window::{TextAttribute, WindowKind};
 
 /// The version of NetHack that the port plays as.
 /// C: nomakedefs.version_string
-const NUMBER: &str = "5.0.0";
+const NUMBER: &str = "5.0.1";
 /// C: VERSION_MAJOR, VERSION_MINOR, PATCHLEVEL
-const PARTS: [u64; 3] = [5, 0, 0];
+const PARTS: [u64; 3] = [5, 0, 1];
 
 /// Where the source came from, if the build says.
 /// C: nomakedefs.git_sha, git_branch, git_prefix

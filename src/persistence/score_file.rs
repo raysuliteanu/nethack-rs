@@ -29,7 +29,7 @@ const NAME_LENGTH: usize = 10;
 const DEATH_LENGTH: usize = 100;
 const ROLE_LENGTH: usize = 3;
 /// This game's version.
-const VERSION: [i32; 3] = [5, 0, 0];
+const VERSION: [i32; 3] = [5, 0, 1];
 
 /// One game in the list.
 /// C: struct toptenentry
