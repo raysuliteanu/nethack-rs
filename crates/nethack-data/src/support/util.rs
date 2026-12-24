@@ -233,8 +233,6 @@ pub fn s_suffix(s: &[u8]) -> Vec<u8> {
     } else if compare_ignore_case(&buf, b"you") == 0 {
         buf.push(b'r');
     } else if buf.last() == Some(&b's') {
-        // Upstream bug UB-006: C reads the byte before an empty name here;
-        // the port treats it as not 's'.
         buf.push(b'\'');
     } else {
         buf.extend_from_slice(b"'s");
@@ -419,10 +417,10 @@ pub fn substitute_n(s: &[u8], original: &[u8], replacement: &[u8], n: i32) -> (V
                 continue;
             }
         }
-        // Upstream bug UB-007 (docs/upstream-bugs.md): bug-compatible with
-        // C, which copies this character without rechecking the limit.
-        out.push(s[position]);
-        position += 1;
+        if out.len() < LIMIT {
+            out.push(s[position]);
+            position += 1;
+        }
     }
     if original.is_empty() && n == old_count + 1 {
         for &c in replacement {
@@ -437,6 +435,16 @@ pub fn substitute_n(s: &[u8], original: &[u8], replacement: &[u8], n: i32) -> (V
         return (s.to_vec(), 0);
     }
     (out, replaced_count)
+}
+
+/// The first `original` in `s`, found ignoring case, replaced by
+/// `replacement`.
+/// C: hacklib.c:strsubsti()
+pub fn substitute_ignore_case(s: &[u8], original: &[u8], replacement: &[u8]) -> Vec<u8> {
+    match find_substring_ignore_case(s, original) {
+        Some(at) => [&s[..at], replacement, &s[at + original.len()..]].concat(),
+        None => s.to_vec(),
+    }
 }
 
 /// The position of `word` in a space-separated `list`.

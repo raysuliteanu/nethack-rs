@@ -122,10 +122,7 @@ proptest! {
             prop_assert_eq!(c::onlyspace(cs.as_ptr()) != 0, h::only_spaces(&s));
             prop_assert_eq!(c::str_lines_maxlen(cs.as_ptr()), h::longest_line_length(&s));
             prop_assert_eq!(read(c::ing_suffix(cs.as_ptr())), h::ing_suffix(&s));
-            // C reads before the buffer for an empty name (UB-006).
-            if !s.is_empty() {
-                prop_assert_eq!(read(c::s_suffix(cs.as_ptr())), h::s_suffix(&s));
-            }
+            prop_assert_eq!(read(c::s_suffix(cs.as_ptr())), h::s_suffix(&s));
         }
     }
 
@@ -164,6 +161,8 @@ proptest! {
             prop_assert_eq!((read(b.as_ptr()), count), h::substitute_n(&s, &orig, &repl, n));
             let mut b = buf(&s);
             prop_assert_eq!(read(c::strsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr())), h::substitute(&s, &orig, &repl));
+            let mut b = buf(&s);
+            prop_assert_eq!(read(c::strsubsti(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr())), h::substitute_ignore_case(&s, &orig, &repl));
             let mut out = buf(&s);
             prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::strip_chars(&orig, &s));
             let mut out = buf(&s);
@@ -198,13 +197,9 @@ proptest! {
         unsafe {
             let mut out = buf(&s);
             prop_assert_eq!(read(c::stripchars(out.as_mut_ptr(), corig.as_ptr(), cs.as_ptr())), h::strip_chars(&orig, &s));
-            // With an empty `orig`, C can write its terminator one byte
-            // past its work buffer (UB-007).
-            if !orig.is_empty() {
-                let mut b = buf(&s);
-                let count = c::strNsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr(), n);
-                prop_assert_eq!((read(b.as_ptr()), count), h::substitute_n(&s, &orig, &repl, n));
-            }
+            let mut b = buf(&s);
+            let count = c::strNsubst(b.as_mut_ptr(), corig.as_ptr(), crepl.as_ptr(), n);
+            prop_assert_eq!((read(b.as_ptr()), count), h::substitute_n(&s, &orig, &repl, n));
         }
     }
 

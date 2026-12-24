@@ -1726,6 +1726,8 @@ Move an entry here with a link to its report once it is filed.
 - **Port:** returns the `BUFSZ`-character result C computes before the
   overflowing write. The oracle test does not call C with an empty `orig`
   on long strings.
+- Fixed in NetHack 5.0.1 (the character is copied only below the limit);
+  the port follows.
 
 ### UB-006: `s_suffix("")` reads before its buffer
 
@@ -1737,6 +1739,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** check for an empty string first.
 - **Reported:** 2026-12-19, [NetHack#1810](https://github.com/NetHack/NetHack/issues/1810).
 - **Port:** an empty name gets "'s". The oracle test skips the empty name.
+- Fixed in NetHack 5.0.1 (an empty name is checked first, and gets
+  "'s", as the port did).
 
 ### UB-098: `#saveoptions` can overwrite the game's own files
 

@@ -512,6 +512,7 @@ impl Game {
     /// Lava burns the hero, who has just come onto it; true if they end up
     /// elsewhere, alive.
     /// C: trap.c:lava_effects()
+    /// C: hacklib.c:is_in_usignarr()
     pub(crate) fn lava_burns_hero(&mut self) -> bool {
         let damage = self.rng.dice(6, 6); // Only applicable for water walking.
         if self.options.instance_flags.in_lava_effects != 0 {
