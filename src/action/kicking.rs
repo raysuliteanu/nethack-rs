@@ -408,7 +408,8 @@ impl Game {
     fn kick_with_form_attacks(&mut self, monster: MonsterId) {
         let (to_hit, penalty) = self.roll_to_hit(monster, AT_KICK, None, true);
         // We attack only with kicking attacks, ignoring any others.
-        self.maybe_unparalyze_monster(monster);
+        self.monsters
+            .maybe_unparalyze_monster(&mut self.rng, monster);
         for attack in self.creature_type(Creature::Hero).attacks {
             if self.context.multi_turn < 0 {
                 break; // If knocked out or such.

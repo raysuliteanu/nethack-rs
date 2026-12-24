@@ -256,7 +256,8 @@ impl Game {
         let bare = weapon.is_none();
         let (needed, penalty) = self.roll_to_hit(monster, AT_WEAP, weapon, turn.first);
         turn.first = false;
-        self.maybe_unparalyze_monster(monster);
+        self.monsters
+            .maybe_unparalyze_monster(&mut self.rng, monster);
         let roll = self.rng.roll(20);
         let mut hit = needed > roll || self.hero.swallowed;
         if turn.many_weapons {
@@ -323,7 +324,8 @@ impl Game {
         let kind = attack.kind;
         let (needed, penalty) = self.roll_to_hit(monster, kind, None, turn.first);
         turn.first = false;
-        self.maybe_unparalyze_monster(monster);
+        self.monsters
+            .maybe_unparalyze_monster(&mut self.rng, monster);
         let roll = self.rng.roll(20);
         let missed = Strike::Made {
             result: ATTACK_MISSED,
@@ -576,7 +578,8 @@ impl Game {
         let kind = attack.kind;
         let (needed, _) = self.roll_to_hit(monster, kind, None, turn.first);
         turn.first = false;
-        self.maybe_unparalyze_monster(monster);
+        self.monsters
+            .maybe_unparalyze_monster(&mut self.rng, monster);
         if needed <= self.rng.roll(20 + index as i32) {
             self.hero_misses(monster, attack, false);
             return Strike::Made {

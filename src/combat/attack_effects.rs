@@ -31,6 +31,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::ArtifactNumber;
@@ -1118,20 +1119,7 @@ impl Game {
             self.you_feel("like a scarecrow.");
         }
         self.exercise(A_WIS, false);
-        self.brain_feeds_pet(monster);
-    }
-
-    /// Eating a brain feeds a tame `monster`, in case it is a conflicted pet.
-    /// C: eat.c:eat_brains()
-    fn brain_feeds_pet(&mut self, monster: MonsterId) {
-        let m = self.monsters.get(monster);
-        if m.tameness != 0 && !m.is_minion {
-            let turns = i64::from(self.rng.roll(60));
-            if let Some(pet) = self.monsters.tame_pet_memory_mut(monster) {
-                pet.hungry_time += turns;
-            }
-            self.monsters.get_mut(monster).confused = false;
-        }
+        self.monsters.brain_feeds_pet(&mut self.rng, monster);
     }
 
     /// Mind flayer `aggressor` eats `defender`'s brain, for extra `damage`:
@@ -1197,7 +1185,7 @@ impl Game {
             let whose = possessive(&self.monster_name_upper(defender));
             self.print_message(&format!("{whose} last thought fades away..."));
         }
-        self.brain_feeds_pet(aggressor);
+        self.monsters.brain_feeds_pet(&mut self.rng, aggressor);
         ATTACK_HIT
     }
 
@@ -3013,5 +3001,18 @@ impl Game {
 impl MonsterStore {
     fn stop_waiting(&mut self, monster: MonsterId) {
         self.get_mut(monster).strategy &= !STRAT_WAITFORU;
+    }
+
+    /// Eating a brain feeds a tame `monster`, in case it is a conflicted pet.
+    /// C: eat.c:eat_brains()
+    fn brain_feeds_pet(&mut self, rng: &mut GameRng, monster: MonsterId) {
+        let m = self.get(monster);
+        if m.tameness != 0 && !m.is_minion {
+            let turns = i64::from(rng.roll(60));
+            if let Some(pet) = self.tame_pet_memory_mut(monster) {
+                pet.hungry_time += turns;
+            }
+            self.get_mut(monster).confused = false;
+        }
     }
 }

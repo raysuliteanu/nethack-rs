@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mkmaze.c, stairs.c, do_name.c and
-// objnam.c. The Git history records each change and its date.
+// from 2026. This file is derived from mkmaze.c, stairs.c, objnam.c and
+// do_name.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Pasi Kallinen, 2018.
@@ -16,6 +16,7 @@ use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
 use crate::level_generation::LevelGeneration;
+use crate::monster::MonsterStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -403,26 +404,6 @@ const ORCFRUIT: [&[u8]; 2] = [b"paddle cactus", b"dwarven root"];
 const ORC_LEADER: u64 = 1;
 
 impl Game {
-    /// Names orc `monster` a member of `gang`, or else with the suffix
-    /// `other`.
-    /// C: do_name.c:christen_orc()
-    pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
-        let mut orc_name = random_orc_name(&mut self.rng);
-        nethack_data::support::util::capitalize_first(&mut orc_name);
-        let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
-        // C also gives up on a name too long for its buffer, which these
-        // never are.
-        let name = match gang {
-            Some(gang) => {
-                let mut gang = gang.to_vec();
-                nethack_data::support::util::capitalize_first(&mut gang);
-                format!("{orc_name} of {}", String::from_utf8_lossy(&gang))
-            }
-            None => format!("{orc_name}{other}"),
-        };
-        self.monsters.name_monster(monster, &name);
-    }
-
     /// Gives orc `monster` some gold, a gem and a shiny ring, perhaps.
     /// C: mkmaze.c:shiny_orc_stuff()
     /// C: objnam.c:shiny_obj()
@@ -596,7 +577,8 @@ impl Game {
                 && self.rng.below(10) != 0
                 && self.monsters.get(monster).species != PM_ORC_CAPTAIN
             {
-                self.christen_orc(monster, Some(&gang), "");
+                self.monsters
+                    .christen_orc(&mut self.rng, monster, Some(&gang), "");
             }
         }
         // More of the gang along the way, who will carry the loot.
@@ -612,6 +594,34 @@ impl Game {
             }
         }
         self.level_extras.ransacked = false;
+    }
+}
+
+impl MonsterStore {
+    /// Names orc `monster` a member of `gang`, or else with the suffix
+    /// `other`.
+    /// C: do_name.c:christen_orc()
+    pub(crate) fn christen_orc(
+        &mut self,
+        rng: &mut GameRng,
+        monster: MonsterId,
+        gang: Option<&[u8]>,
+        other: &str,
+    ) {
+        let mut orc_name = random_orc_name(rng);
+        nethack_data::support::util::capitalize_first(&mut orc_name);
+        let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
+        // C also gives up on a name too long for its buffer, which these
+        // never are.
+        let name = match gang {
+            Some(gang) => {
+                let mut gang = gang.to_vec();
+                nethack_data::support::util::capitalize_first(&mut gang);
+                format!("{orc_name} of {}", String::from_utf8_lossy(&gang))
+            }
+            None => format!("{orc_name}{other}"),
+        };
+        self.name_monster(monster, &name);
     }
 }
 

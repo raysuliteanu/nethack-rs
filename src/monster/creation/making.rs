@@ -1133,7 +1133,8 @@ impl Game {
                 if !named && (at_crime_scene || self.rng.below(2) == 0) {
                     // Away from the crime scene, one who bought the goods.
                     let gang = at_crime_scene.then_some(given_name.as_bytes());
-                    self.christen_orc(monster, gang, " the Fence");
+                    self.monsters
+                        .christen_orc(&mut self.rng, monster, gang, " the Fence");
                 }
                 if let Some(x) = self.objects.get_mut(object).extensions.as_mut() {
                     x.name = None;

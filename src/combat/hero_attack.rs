@@ -16,6 +16,7 @@
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -27,6 +28,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::ArtifactNumber;
@@ -789,16 +791,6 @@ impl Game {
         (bonus, penalty)
     }
 
-    /// Adjust vs. monster state: an attack may free `monster` from paralysis.
-    /// C: uhitm.c:mon_maybe_unparalyze()
-    pub(crate) fn maybe_unparalyze_monster(&mut self, monster: MonsterId) {
-        if !self.monsters.get(monster).can_move && self.rng.below(10) == 0 {
-            let m = self.monsters.get_mut(monster);
-            m.can_move = true;
-            m.frozen_timeout = 0;
-        }
-    }
-
     /// The hero hits `monster` with one weapon or two; true if it lives.
     /// C: uhitm.c:hitum()
     fn hero_strikes(&mut self, monster: MonsterId, attack: &Attack) -> bool {
@@ -832,7 +824,8 @@ impl Game {
         self.context.fight_state.hand = u8::from(twice);
         let kind = attack.kind;
         let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
-        self.maybe_unparalyze_monster(monster);
+        self.monsters
+            .maybe_unparalyze_monster(&mut self.rng, monster);
         let roll = self.rng.roll(20);
         let mut hit = needed > roll || self.hero.swallowed;
         if needed > roll {
@@ -864,7 +857,8 @@ impl Game {
             self.context.fight_state.hand = 2; // Second of 2 hits.
             let other = self.hero_extras.worn.swap_weapon;
             let (needed, penalty) = self.roll_to_hit(monster, kind, other, false);
-            self.maybe_unparalyze_monster(monster);
+            self.monsters
+                .maybe_unparalyze_monster(&mut self.rng, monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll || self.hero.swallowed;
             alive = self.hero_lands_blow(monster, second, &mut hit, needed + penalty, attack, roll);
@@ -913,7 +907,8 @@ impl Game {
             let weapon = self.hero_extras.worn.weapon;
             let kind = attack.kind;
             let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
-            self.maybe_unparalyze_monster(monster);
+            self.monsters
+                .maybe_unparalyze_monster(&mut self.rng, monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll;
             self.context.projectile_position = nethack_data::support::coord::Coord { x, y };
@@ -2584,6 +2579,18 @@ impl Game {
             self.set_multi_turn(if wise { -damage } else { -127 });
             self.set_helpless_reason(monster, "frozen", true);
             self.context.loop_state.can_move_message = None;
+        }
+    }
+}
+
+impl MonsterStore {
+    /// Adjust vs. monster state: an attack may free `monster` from paralysis.
+    /// C: uhitm.c:mon_maybe_unparalyze()
+    pub(crate) fn maybe_unparalyze_monster(&mut self, rng: &mut GameRng, monster: MonsterId) {
+        if !self.get(monster).can_move && rng.below(10) == 0 {
+            let m = self.get_mut(monster);
+            m.can_move = true;
+            m.frozen_timeout = 0;
         }
     }
 }
