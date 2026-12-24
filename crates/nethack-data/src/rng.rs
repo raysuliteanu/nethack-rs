@@ -206,6 +206,10 @@ pub trait RngObserver: std::any::Any {
 /// (upstream bug UB-004). A negative `x` wraps to a huge divisor and returns
 /// the draw itself, truncated. `x == 0` divides by zero: aarch64 `udiv`
 /// gives 0, so the remainder is the draw itself, while x86-64 traps.
+///
+/// 5.0.1 moves the remainder into `rng_mod()`, which computes the same
+/// value (its 68000 path only avoids a 64-bit divide).
+/// C: rnd.c:rng_mod()
 fn modulo(r: u64, x: i32) -> i32 {
     let divisor = i64::from(x) as u64;
     let remainder = if divisor != 0 {
