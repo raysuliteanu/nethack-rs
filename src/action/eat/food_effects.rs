@@ -420,7 +420,7 @@ impl Game {
     }
 
     /// Damage `damage`, or half of it for a hero who resists.
-    /// C macro: hack.h:Maybe_Half_Phys()
+    /// C macro: hack.h:Maybe_Adjust_Phys()
     pub(crate) fn maybe_half_physical_damage(&self, damage: i32) -> i32 {
         if self.has_property(HALF_PHDAM) {
             (damage + 1) / 2
