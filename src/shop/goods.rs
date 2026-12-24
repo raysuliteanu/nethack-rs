@@ -26,6 +26,7 @@ use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::SHTYPES;
 use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::*;
 
 /// Why an object changes for the worse.
@@ -871,6 +872,14 @@ impl Game {
         o.in_use = false;
         o.bypass = false;
         self.off_level_lists.bill_objects = Some(object);
+        // Bill objects are never worn; catch any path which fails to clear
+        // the worn mask before the object ends up here.
+        let o = self.objects.get(object);
+        if !o.worn_mask.is_empty() {
+            let (kind, worn) = (o.kind.0, o.worn_mask.bits());
+            self.impossible(&format!("add_to_billobjs: worn obj ({kind}: 0x{worn:08x})"));
+            self.objects.get_mut(object).worn_mask = WornSlots::empty();
+        }
     }
 
     /// Bills what `container` holds.
