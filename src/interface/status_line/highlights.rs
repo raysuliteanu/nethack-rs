@@ -541,7 +541,7 @@ impl Game {
             if std::mem::take(&mut self.interface.status_lines.reported[field]) {
                 self.interface.status_lines.highlight_ends[field] =
                     if self.has_temporary_highlight(field) {
-                        self.clock.moves + self.instance_flags.highlight_delta
+                        self.clock.moves + self.options.instance_flags.highlight_delta
                     } else {
                         0
                     };
@@ -563,7 +563,7 @@ impl Game {
     /// Shows all status fields again after the rules changed.
     /// C: botl.c:reset_status_hilites()
     pub(crate) fn reset_status_highlights(&mut self) {
-        if self.instance_flags.highlight_delta != 0 {
+        if self.options.instance_flags.highlight_delta != 0 {
             self.interface.status_lines.highlight_ends = [0; MAXBLSTATS];
             self.interface.status_lines.update_all = true;
         }
@@ -611,8 +611,8 @@ impl Game {
         if parts.len() > 1 && !self.read_highlight_rules(&parts) {
             return false;
         }
-        if self.instance_flags.highlight_delta == 0 {
-            self.instance_flags.highlight_delta = HIGHLIGHT_TURNS;
+        if self.options.instance_flags.highlight_delta == 0 {
+            self.options.instance_flags.highlight_delta = HIGHLIGHT_TURNS;
         }
         true
     }

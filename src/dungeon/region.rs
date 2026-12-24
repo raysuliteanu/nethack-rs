@@ -354,7 +354,7 @@ impl Game {
         if !self.level_generation.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
             let what = if damage != 0 { "noxious gas" } else { "steam" };
             self.you(&format!("are enveloped in a cloud of {what}!"));
-            self.instance_flags.last_msg = PLNMSG_ENVELOPED_IN_GAS;
+            self.options.instance_flags.last_msg = PLNMSG_ENVELOPED_IN_GAS;
         }
     }
 

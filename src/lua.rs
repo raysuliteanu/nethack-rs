@@ -1579,7 +1579,7 @@ unsafe extern "C" fn debug_themed_room_callback(state: *mut ffi::lua_State) -> i
             let is_fill = ffi::lua_toboolean(state, 1) != 0;
             ffi::lua_settop(state, -2);
             let game = game_from_upvalue(state);
-            let value = (*game).wizard_mode.then(|| {
+            let value = (*game).options.wizard_mode.then(|| {
                 std::env::var(if is_fill { "THEMERMFILL" } else { "THEMERM" }).unwrap_or_default()
             });
             match value.filter(|value| !value.is_empty()) {

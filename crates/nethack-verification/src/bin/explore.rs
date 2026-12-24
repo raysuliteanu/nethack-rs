@@ -675,7 +675,7 @@ impl Player {
 
     fn command(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
-        if game.wizard_mode && self.below(8) == 0 {
+        if game.options.wizard_mode && self.below(8) == 0 {
             return self.use_wizardry(game);
         }
         if self.uses_things

@@ -265,7 +265,7 @@ impl Game {
         // The directions to show the player as likely choices.
         let down_ok = self.can_reach_floor(false);
         let mut directions = String::new();
-        for &key in self.key_bindings.direction_keys.to_vec().iter() {
+        for &key in self.options.key_bindings.direction_keys.to_vec().iter() {
             if self.hero.swallowed {
                 // All directions are viable when swallowed.
             } else if self.movement_command(key, MV_WALK) {

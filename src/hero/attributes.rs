@@ -294,7 +294,7 @@ impl Game {
     /// like.
     /// C: attrib.c:from_what()
     pub(crate) fn source_of_property(&mut self, p: u8) -> String {
-        if !self.wizard_mode {
+        if !self.options.wizard_mode {
             return String::new();
         }
         let property = self.hero.properties[p];
@@ -369,7 +369,7 @@ impl Game {
     /// In wizard mode, what blocks property `p`.
     /// C: attrib.c:from_what(), for a negative index
     pub(crate) fn blocker_of_property(&mut self, p: u8) -> String {
-        if !self.wizard_mode {
+        if !self.options.wizard_mode {
             return String::new();
         }
         let blocked = self.hero.properties[p].blocked;
@@ -1434,7 +1434,7 @@ impl Game {
         s.skill != i16::from(P_ISRESTRICTED)
             && s.skill < s.max_skill
             && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
-            && ((self.wizard_mode && without_practice)
+            && ((self.options.wizard_mode && without_practice)
                 || (i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
                     && self.hero.skill_slots >= self.slots_required(skill)))
     }

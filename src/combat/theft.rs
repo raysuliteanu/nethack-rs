@@ -256,7 +256,7 @@ impl Game {
         };
         let who = self.monster_name_or_someone_upper(monster);
         self.print_message(&format!("{who} {verb} {what}."));
-        self.instance_flags.last_msg = PLNMSG_MON_TAKES_OFF_ITEM;
+        self.options.instance_flags.last_msg = PLNMSG_MON_TAKES_OFF_ITEM;
         // Removal might trigger more messages (due to loss of Lev|Fly; descend
         // happens before the theft in progress finishes).
         self.remove_worn_item_or_chain(object, true);
@@ -556,7 +556,7 @@ impl Game {
         self.remove_from_inventory(object);
         // If we just gave a message about removing a worn item and there have
         // been no intervening messages, shorten '<mon> stole <item>' message.
-        if self.instance_flags.last_msg == PLNMSG_MON_TAKES_OFF_ITEM
+        if self.options.instance_flags.last_msg == PLNMSG_MON_TAKES_OFF_ITEM
             && self.monster_type_of(monster).symbol == S_NYMPH
         {
             name = "She".to_owned();

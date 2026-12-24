@@ -177,7 +177,7 @@ impl Game {
                 .map(|&c| char::from(DEF_OC_SYMS[c as usize].symbol as u8))
                 .collect();
             let types = if types.is_empty() { "all" } else { &types };
-            let exceptions = match self.options.autopickup_exceptions.len() {
+            let exceptions = match self.options.options.autopickup_exceptions.len() {
                 0 => "",
                 1 => ", with one exception",
                 _ => ", with some exceptions",
@@ -295,13 +295,13 @@ impl Game {
     /// C: pickup.c:deferred_decor()
     pub(crate) fn defer_decor(&mut self, defers: bool) {
         if defers {
-            self.instance_flags.defer_decor = self.flags.mention_decor;
+            self.options.instance_flags.defer_decor = self.flags.mention_decor;
             return;
         }
         if self.flags.mention_decor {
             self.describe_decor();
         }
-        self.instance_flags.defer_decor = false;
+        self.options.instance_flags.defer_decor = false;
     }
 
     /// Says what the hero is over, when out of reach of it or, with option
@@ -310,7 +310,7 @@ impl Game {
     fn describe_decor(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.hero.properties[FUMBLING].intrinsic & crate::hero::attributes::TIMEOUT == 1
-            && !self.instance_flags.defer_decor
+            && !self.options.instance_flags.defer_decor
             && !self.loop_state.decor_fumble_override
         {
             // The hero is about to trip; that comes first.
@@ -318,7 +318,7 @@ impl Game {
             return false;
         }
         let terrain = self.surface_at(x, y);
-        let previous = Terrain::from_c(self.instance_flags.previous_decor as u8);
+        let previous = Terrain::from_c(self.options.instance_flags.previous_decor as u8);
         let previous = previous.unwrap_or(Terrain::Stone);
         let feature = self.feature_at(x, y).filter(|feature| {
             feature != "open door"
@@ -354,7 +354,8 @@ impl Game {
             && (previous.is_pool_type()
                 || matches!(previous, Terrain::LavaPool | Terrain::LavaWall)
                 || previous == Terrain::Ice)
-            && self.instance_flags.last_msg != crate::interface::message::PLNMSG_BACK_ON_GROUND
+            && self.options.instance_flags.last_msg
+                != crate::interface::message::PLNMSG_BACK_ON_GROUND
         {
             self.back_on_ground(false);
         }
@@ -363,7 +364,7 @@ impl Game {
         } else {
             Terrain::Stone
         };
-        self.instance_flags.previous_decor = seen as i8;
+        self.options.instance_flags.previous_decor = seen as i8;
         changed
     }
 
@@ -373,7 +374,7 @@ impl Game {
     pub(crate) fn force_decor(&mut self, via_probing: bool) {
         self.loop_state.decor_fumble_override = true;
         self.loop_state.decor_levitate_override = via_probing;
-        self.instance_flags.previous_decor = 0;
+        self.options.instance_flags.previous_decor = 0;
         self.describe_decor();
         self.loop_state.decor_fumble_override = false;
         self.loop_state.decor_levitate_override = false;
@@ -389,7 +390,7 @@ impl Game {
     pub(crate) fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
         if autopickup && self.multi_turn < 0 && self.unaware() {
-            self.instance_flags.previous_decor = 0;
+            self.options.instance_flags.previous_decor = 0;
             return 0;
         }
         self.loop_state.pickup_encumbrance = 0;
@@ -468,7 +469,7 @@ impl Game {
         count: i64,
     ) -> i32 {
         let traditional = self.flags.menu_style == crate::flags::MENU_TRADITIONAL
-            && !self.instance_flags.menu_requested;
+            && !self.options.instance_flags.menu_requested;
         let mut chosen_by_class = None;
         if traditional && !autopickup {
             match self.pick_up_by_class(head, on_floor, count) {
@@ -727,13 +728,13 @@ impl Game {
     /// whether to pick it up.
     /// C: pickup.c:check_autopickup_exceptions()
     fn autopickup_exception(&mut self, object: ObjectId) -> Option<bool> {
-        if self.options.autopickup_exceptions.is_empty() {
+        if self.options.options.autopickup_exceptions.is_empty() {
             return None;
         }
         let name = self.full_object_name(object);
         let name = crate::object::names::grammar::make_singular(name.as_bytes());
         let name = String::from_utf8_lossy(&name);
-        let mut exceptions = self.options.autopickup_exceptions.iter();
+        let mut exceptions = self.options.options.autopickup_exceptions.iter();
         let matching = exceptions.find(|exception| exception.pattern.matches(&name))?;
         Some(matching.pick_up)
     }
@@ -804,7 +805,7 @@ impl Game {
                     && !printed_type_name
                 {
                     let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
-                        && self.instance_flags.menu_heading_object_symbol;
+                        && self.options.instance_flags.menu_heading_object_symbol;
                     let heading = self.class_heading_text(c, false, shows_symbol);
                     self.add_menu_heading(win, &heading);
                     lines.push(None);
@@ -1005,7 +1006,7 @@ impl Game {
             } else {
                 None
             };
-            let hint = hint.or(if !self.instance_flags.cmdassist {
+            let hint = hint.or(if !self.options.instance_flags.cmdassist {
                 None
             } else if !confirms_all {
                 Some("    (ignored unless some other choices are also picked)")
@@ -1045,7 +1046,7 @@ impl Game {
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
                 let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
-                    && self.instance_flags.menu_heading_object_symbol;
+                    && self.options.instance_flags.menu_heading_object_symbol;
                 let name = self.class_heading_text(class, false, shows_symbol);
                 let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(

@@ -552,7 +552,7 @@ impl Game {
                             && !self.flying()
                             && !clings
                             && !cancelled
-                            && self.instance_flags.in_lava_effects == 0
+                            && self.options.instance_flags.in_lava_effects == 0
                         {
                             // Make boots known in case you survive the drowning.
                             self.make_known(object_type);

@@ -94,7 +94,8 @@ impl Game {
             }
             if self.flags.terrainstatus {
                 // Changes while running did not update the status line.
-                self.instance_flags.terrain_type = crate::interface::status_line::UNKNOWN_TERRAIN;
+                self.options.instance_flags.terrain_type =
+                    crate::interface::status_line::UNKNOWN_TERRAIN;
                 self.classify_terrain();
             }
         }

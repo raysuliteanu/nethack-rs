@@ -189,8 +189,8 @@ impl Game {
                 };
                 let name = self.skill_name(skill);
                 let level = self.skill_level_name(skill);
-                let tabs = self.instance_flags.menu_tab_sep;
-                let text = if self.wizard_mode {
+                let tabs = self.options.instance_flags.menu_tab_sep;
+                let text = if self.options.wizard_mode {
                     let s = &self.hero.weapon_skills[skill.index()];
                     let needed = 20 * i32::from(s.skill) * i32::from(s.skill);
                     if tabs {
@@ -233,8 +233,8 @@ impl Game {
     /// C: weapon.c:enhance_weapon_skill()
     pub(crate) fn enhance_weapon_skill(&mut self) -> i32 {
         self.action_context.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
-        let without_practice =
-            self.wizard_mode && self.ask_yes_or_no("Advance skills without practice?") == b'y';
+        let without_practice = self.options.wizard_mode
+            && self.ask_yes_or_no("Advance skills without practice?") == b'y';
         while self.enhance_one_skill(without_practice) {}
         ECMD_OK
     }
@@ -290,7 +290,7 @@ impl Game {
             ("Current skills:", PICK_NONE)
         };
         let mut title = title.to_owned();
-        if self.wizard_mode && !without_practice {
+        if self.options.wizard_mode && !without_practice {
             let slots = self.hero.skill_slots;
             let s = plural_suffix(i64::from(slots));
             title.push_str(&format!("  ({slots} slot{s} available)"));

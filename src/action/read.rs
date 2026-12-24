@@ -1351,7 +1351,7 @@ impl Game {
     /// C: makemon.c:create_critters()
     pub(super) fn create_critters(&mut self, count: i32, monster_type: Option<Species>) -> bool {
         let mut any_seen = false;
-        let mut asks = self.wizard_mode; // The player chooses.
+        let mut asks = self.options.wizard_mode; // The player chooses.
         for _ in 0..count {
             if asks {
                 if self.create_chosen_monster() {
@@ -2321,7 +2321,8 @@ impl Game {
                 }
                 if self.hero_at(center.x, center.y) {
                     self.print_message_the("scroll erupts in a tower of flame!");
-                    self.instance_flags.last_msg = crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
+                    self.options.instance_flags.last_msg =
+                        crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
                     self.burn_away_slime();
                 }
             }

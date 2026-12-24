@@ -82,7 +82,7 @@ impl Game {
             }
         }
         self.hero_init_skills_discoveries();
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             self.read_wizard_kit();
             self.deliver_objects(false);
         }
@@ -97,8 +97,8 @@ impl Game {
         self.save_current_state();
         self.program.state.something_worth_saving = true;
         self.welcome(true);
-        self.accessibility.notices_blocked -= 1; // Now monsters can be noticed.
-        if self.accessibility.map_changes {
+        self.options.accessibility.notices_blocked -= 1; // Now monsters can be noticed.
+        if self.options.accessibility.map_changes {
             self.look_around_command();
         } else {
             self.notice_all_monsters(true);
@@ -139,9 +139,9 @@ impl Game {
     fn wizard_kit_text(&mut self) -> Option<String> {
         let wanted = crate::options::environment_variable("WIZKIT");
         if let Some(name) = wanted.filter(|name| !name.is_empty()) {
-            self.options.wizard_kit = name;
+            self.options.options.wizard_kit = name;
         }
-        let name = self.options.wizard_kit.clone();
+        let name = self.options.options.wizard_kit.clone();
         if name.is_empty() {
             return None;
         }
@@ -284,7 +284,7 @@ impl Game {
     /// hero stands, and the hero's first movement points.
     /// C: allmain.c:moveloop_preamble()
     pub fn move_loop_preamble(&mut self, resuming: bool) {
-        if resuming && self.instance_flags.deferred_x {
+        if resuming && self.options.instance_flags.deferred_x {
             self.explore_mode_command();
         }
         // C starts `hero_sequence` at this too, for turn 1.
@@ -333,7 +333,7 @@ impl Game {
         self.hero.previous_level.level = self.hero.level.level;
         self.action_context.hero_moved = false;
         self.program.state.in_move_loop = true;
-        if self.instance_flags.perm_invent {
+        if self.options.instance_flags.perm_invent {
             self.update_inventory();
         }
     }
@@ -351,13 +351,13 @@ impl Game {
         };
         if self.ask_for_tutorial() {
             self.hero.came_from = self.hero.level;
-            self.instance_flags.no_followers = true;
+            self.options.instance_flags.no_followers = true;
             let text = Some("Entering the tutorial.");
             self.schedule_level_change(tutorial, 0, text, None);
             self.do_deferred_level_change();
             self.recalculate_vision(0);
             self.redraw_screen();
-            self.instance_flags.no_followers = false;
+            self.options.instance_flags.no_followers = false;
         }
     }
 
@@ -412,7 +412,7 @@ impl Game {
             // Once per action that took the hero time.
             self.loop_state.hero_sequence += 1;
             self.encumbrance_message();
-            if self.instance_flags.highlight_delta != 0 {
+            if self.options.instance_flags.highlight_delta != 0 {
                 self.end_highlights();
             }
             if self.clock.moves >= self.action_context.seer_turn {

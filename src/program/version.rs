@@ -180,7 +180,7 @@ impl Game {
     /// The `#versionshort` command.
     /// C: version.c:doversion()
     pub(crate) fn version_command(&mut self) -> i32 {
-        if self.instance_flags.menu_requested {
+        if self.options.instance_flags.menu_requested {
             return self.build_options_command();
         }
         self.print_message(&full_version());
@@ -258,7 +258,7 @@ impl Game {
     /// not for mistakes of this port, so here it always says that it cannot.
     /// C: report.c:dobugreport()
     pub(crate) fn report_bug_command(&mut self) -> i32 {
-        let place = self.system_options.crash_report_url.as_deref();
+        let place = self.options.system_options.crash_report_url.as_deref();
         let place = place
             .filter(|place| !place.is_empty())
             .unwrap_or("https://www.nethack.org/");

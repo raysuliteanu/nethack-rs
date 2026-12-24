@@ -781,7 +781,7 @@ impl Game {
             }
         }
         if self.worn.body_armor.is_none() {
-            self.instance_flags.tux_penalty = false;
+            self.options.instance_flags.tux_penalty = false;
         }
         if (self.flags.weaponstatus && unworn.contains(W_WEP))
             || (self.flags.armorstatus && unworn.intersects(W_ARMOR))
@@ -858,7 +858,7 @@ impl Game {
         {
             self.hero.roleplay.nudist = false;
         }
-        self.instance_flags.tux_penalty =
+        self.options.instance_flags.tux_penalty =
             self.worn.body_armor.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))

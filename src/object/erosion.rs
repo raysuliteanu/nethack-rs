@@ -335,7 +335,7 @@ impl Game {
             _ => return String::new(),
         };
         let from = self.hero.properties[prop].extrinsic;
-        if !self.wizard_mode || from.is_empty() {
+        if !self.options.wizard_mode || from.is_empty() {
             return String::new();
         }
         let w = self.worn;

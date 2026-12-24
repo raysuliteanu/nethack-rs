@@ -148,7 +148,7 @@ impl Game {
             self.expel_from_quest();
             return;
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             self.explain_quest_purity();
         }
         match self.quest_purity() {

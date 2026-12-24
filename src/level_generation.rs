@@ -464,7 +464,7 @@ impl Game {
                 .intersects(G_GONE)
         };
         let room_count = self.level.rooms.len() as i32;
-        let kind = if (self.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
+        let kind = if (self.options.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
             || (u_depth > 1
                 && u_depth < self.topology.depth(medusa)
                 && room_count >= room_threshold
@@ -707,7 +707,7 @@ impl Game {
         let source = if source_is_end2 { br.end2 } else { br.end1 };
         // Already set, or a 2/3 chance of deferring to a later level.
         if (source.dungeon as usize) < self.topology.dungeons.len()
-            || (self.rng.below(3) != 0 && !self.wizard_mode)
+            || (self.rng.below(3) != 0 && !self.options.wizard_mode)
         {
             return;
         }

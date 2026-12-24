@@ -279,12 +279,16 @@ impl Game {
         act: &str,
         found_count: &mut i32,
     ) -> bool {
-        if self.flags.safe_wait && !self.instance_flags.menu_requested && self.multi_turn == 0 {
+        if self.flags.safe_wait
+            && !self.options.instance_flags.menu_requested
+            && self.multi_turn == 0
+        {
             let mut buf = String::new();
             let first = *found_count == 0;
             *found_count += 1;
-            if self.instance_flags.cmdassist || first {
+            if self.options.instance_flags.cmdassist || first {
                 let key = self
+                    .options
                     .key_bindings
                     .command_by_function(crate::command::command_function("reqmenu"));
                 buf = format!(

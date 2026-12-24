@@ -47,7 +47,7 @@ impl Game {
         let terrain = self.level.cell(position).expect("on the map").terrain;
         if !self.display.vision.can_see_location(x, y) && !self.level.was_lit_at(position) {
             if terrain == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
-                glyph = if self.flags.dark_room && self.instance_flags.wc_color {
+                glyph = if self.flags.dark_room && self.options.instance_flags.wc_color {
                     self.map_symbol_glyph(self.dark_room_symbol())
                 } else {
                     GLYPH_NOTHING_OFF
@@ -501,7 +501,7 @@ impl Game {
                 }
                 if do_room_glyph {
                     let g = if self.flags.dark_room
-                        && self.instance_flags.wc_color
+                        && self.options.instance_flags.wc_color
                         && !self.topology.is_named(self.hero.level, "rogue")
                     {
                         self.map_symbol_glyph(S_darkroom)
@@ -526,7 +526,7 @@ impl Game {
                     self.show_glyph(x, y, g);
                 } else if cell.terrain == Terrain::Room
                     && self.flags.dark_room
-                    && self.instance_flags.wc_color
+                    && self.options.instance_flags.wc_color
                     && glyph == self.map_symbol_glyph(S_room)
                 {
                     let g = self.map_symbol_glyph(S_darkroom);
@@ -563,7 +563,7 @@ impl Game {
             let was_lit = self.level.was_lit_at(position);
             if cell.terrain == Terrain::Room
                 && glyph == self.map_symbol_glyph(S_room)
-                && (!was_lit || (self.flags.dark_room && self.instance_flags.wc_color))
+                && (!was_lit || (self.flags.dark_room && self.options.instance_flags.wc_color))
             {
                 let symbol = if self.flags.dark_room {
                     S_darkroom
@@ -755,7 +755,7 @@ impl Game {
                 } else {
                     None
                 }
-            } else if !was_lit || (self.flags.dark_room && self.instance_flags.wc_color) {
+            } else if !was_lit || (self.flags.dark_room && self.options.instance_flags.wc_color) {
                 if glyph == self.map_symbol_glyph(S_litcorr) && terrain == Terrain::Corridor {
                     Some(S_corr)
                 } else if glyph == self.map_symbol_glyph(S_room) && terrain == Terrain::Room {

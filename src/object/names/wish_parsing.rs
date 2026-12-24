@@ -563,7 +563,7 @@ impl Game {
                     other => other,
                 },
                 Next::Wiztrap => {
-                    if self.wizard_mode && d.class == 0 {
+                    if self.options.wizard_mode && d.class == 0 {
                         let wish = crate::object::terrain_wishes::TerrainWish {
                             blessed: d.blessed,
                             looted: d.looted,
@@ -688,7 +688,7 @@ impl Game {
                 d.poisoned = true;
             } else if pick(&[b"trapped "]) {
                 // Honored only in wizard mode.
-                d.trapped = i32::from(self.wizard_mode);
+                d.trapped = i32::from(self.options.wizard_mode);
             } else if pick(&[b"untrapped "]) {
                 d.trapped = 2;
             } else if pick(&[b"locked "]) {
@@ -1086,7 +1086,7 @@ impl Game {
             || compare_ignore_case(base, b"coin") == 0
             || base.first() == Some(&b'$')
         {
-            if d.count > 5000 && !self.wizard_mode {
+            if d.count > 5000 && !self.options.wizard_mode {
                 d.count = 5000;
             } else if d.count < 1 {
                 d.count = 1;
@@ -1099,7 +1099,8 @@ impl Game {
         // A single-character class ("/" for wand, &c).
         if base.len() == 1 {
             let i = crate::lua::obj::object_class_from_char(base[0] as i8);
-            if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.wizard_mode) {
+            if i < MAXOCLASSES && i > ILLOBJ_CLASS && (i != VENOM_CLASS || self.options.wizard_mode)
+            {
                 d.class = i;
                 return Ok(Next::Any);
             }
@@ -1175,7 +1176,7 @@ impl Game {
                 }
             }
         }
-        if self.wizard_mode
+        if self.options.wizard_mode
             && (starts_with_ignore_case(d.s(d.cursor), b"bear")
                 || starts_with_ignore_case(d.s(d.cursor), b"land"))
         {
@@ -1471,7 +1472,7 @@ impl Game {
             }
         }
         let t = self.monster_types[species.index()];
-        let common = !t.generation_flags.intersects(G_UNIQ) || self.wizard_mode;
+        let common = !t.generation_flags.intersects(G_UNIQ) || self.options.wizard_mode;
         match kind {
             TIN => {
                 if self.dead_species(i32::from(species.0), false) {
@@ -1524,7 +1525,7 @@ impl Game {
         if d.kind != ObjectTypeId(0) {
             d.class = self.object_types.types[d.kind.index()].class;
         }
-        if d.kind != ObjectTypeId(0) && !self.wizard_mode {
+        if d.kind != ObjectTypeId(0) && !self.options.wizard_mode {
             match d.kind {
                 AMULET_OF_YENDOR => d.kind = FAKE_AMULET_OF_YENDOR,
                 CANDELABRUM_OF_INVOCATION => {
@@ -1577,7 +1578,7 @@ impl Game {
             let is_ammo = (o.class == WEAPON_CLASS || o.class == GEM_CLASS)
                 && (-P_CROSSBOW.0..=-P_BOW.0).contains(&skill);
             if class.merge
-                && (self.wizard_mode
+                && (self.options.wizard_mode
                     || d.count < self.rng.roll(6)
                     || (d.count <= 7 && matches!(d.kind, TALLOW_CANDLE | WAX_CANDLE))
                     || (d.count <= 20
@@ -1604,7 +1605,7 @@ impl Game {
         let luck = self.luck();
         if d.enchantment_sign == 0 {
             d.enchantment = i32::from(o.special);
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
         } else if d.class == ARMOR_CLASS
             || d.class == WEAPON_CLASS
             || (o.class == TOOL_CLASS && class.subtype != P_NONE.0)
@@ -1673,7 +1674,7 @@ impl Game {
                 }
             }
             ACID_VENOM | BLINDING_VENOM => self.objects.get_mut(object).special = 1,
-            WAN_WISHING if !self.wizard_mode => {
+            WAN_WISHING if !self.options.wizard_mode => {
                 self.objects.get_mut(object).special = if self.rng.below(10) != 0 { -1 } else { 0 };
             }
             _ => self.objects.get_mut(object).special = d.enchantment as i8,
@@ -1686,9 +1687,9 @@ impl Game {
         } else if d.uncursed {
             let o = self.objects.get_mut(object);
             o.blessed = false;
-            o.cursed = luck < 0 && !self.wizard_mode;
+            o.cursed = luck < 0 && !self.options.wizard_mode;
         } else if d.blessed {
-            let wizard = self.wizard_mode;
+            let wizard = self.options.wizard_mode;
             let o = self.objects.get_mut(object);
             o.blessed = luck >= 0 || wizard;
             o.cursed = luck < 0 && !wizard;
@@ -1702,7 +1703,7 @@ impl Game {
             let corrodeable_or_so = self.is_corrodeable(object) || self.is_rottable(object);
             let damageable =
                 self.is_damageable(object) || self.objects.get(object).kind == CRYSKNIFE;
-            let wizard = self.wizard_mode;
+            let wizard = self.options.wizard_mode;
             let o = self.objects.get_mut(object);
             o.erosion = 0;
             o.corrosion = 0;
@@ -1718,7 +1719,7 @@ impl Game {
         }
         if d.class == WAND_CLASS {
             // Prevent wishing abuse.
-            if self.objects.get(object).kind == WAN_WISHING && !self.wizard_mode {
+            if self.objects.get(object).kind == WAN_WISHING && !self.options.wizard_mode {
                 d.recharged = 1;
             }
             self.objects.get_mut(object).recharge_count = d.recharged as u8;
@@ -1770,7 +1771,7 @@ impl Game {
         }
         if self.objects.get(object).kind == TIN
             && d.tin_variety >= 0
-            && (self.rng.below(4) != 0 || self.wizard_mode)
+            && (self.rng.below(4) != 0 || self.options.wizard_mode)
         {
             self.set_tin_variety(object, d.tin_variety);
         }
@@ -1813,7 +1814,7 @@ impl Game {
                 let count = self.artifact_count();
                 self.rng.below(count) > 1
             });
-        if denied && !self.wizard_mode {
+        if denied && !self.options.wizard_mode {
             let name = self
                 .objects
                 .get(object)

@@ -12,7 +12,7 @@ fn new_game_state_matches_c_defaults() {
     assert_eq!(c_flags(), game.flags, "flags: C left, Rust right");
     assert_eq!(
         c_iflags(),
-        game.instance_flags,
+        game.options.instance_flags,
         "iflags: C left, Rust right"
     );
     assert_eq!(

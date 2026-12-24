@@ -342,7 +342,7 @@ impl Game {
     /// reader.
     /// C: mail.c:readmail()
     pub(crate) fn read_mail(&mut self) {
-        if self.instance_flags.debug_fuzzer != 0 {
+        if self.options.instance_flags.debug_fuzzer != 0 {
             return;
         }
         self.window

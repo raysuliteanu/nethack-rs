@@ -263,7 +263,7 @@ impl Game {
                 return self.use_pole(pole, true);
             } else if let Some(whip) = wielded.filter(|&w| self.objects.get(w).kind == BULLWHIP) {
                 return self.use_whip(whip);
-            } else if self.instance_flags.fireassist
+            } else if self.options.instance_flags.fireassist
                 && self.worn.swap_weapon.is_some_and(|w| {
                     let o = self.objects.get(w);
                     self.is_polearm(w) && !(o.cursed && o.buc_known)
@@ -291,7 +291,7 @@ impl Game {
             object = self.worn.quiver;
         }
         if let Some(quiver) = self.worn.quiver.filter(|&q| self.is_ammo(q))
-            && self.instance_flags.fireassist
+            && self.options.instance_flags.fireassist
             && !skips_assistance
         {
             let wielded = self.worn.weapon;

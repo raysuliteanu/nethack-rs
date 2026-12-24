@@ -374,7 +374,7 @@ impl Game {
                     name = self.hallucinated_explosion(i32::MAX);
                 }
                 self.you(&format!("are caught in the {name}!"));
-                self.instance_flags.last_msg = PLNMSG_CAUGHT_IN_EXPLOSION;
+                self.options.instance_flags.last_msg = PLNMSG_CAUGHT_IN_EXPLOSION;
             }
             if damage_type == AD_FIRE {
                 self.burn_away_slime();
@@ -669,7 +669,7 @@ impl Game {
             _ => Killer::By(name),
         };
         if matches!(
-            self.instance_flags.last_msg,
+            self.options.instance_flags.last_msg,
             PLNMSG_CAUGHT_IN_EXPLOSION | PLNMSG_TOWER_OF_FLAME
         ) {
             self.print_message("It is fatal.");

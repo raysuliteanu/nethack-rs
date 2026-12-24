@@ -714,7 +714,7 @@ impl Game {
     /// C: role.c:plnamesuffix()
     pub(crate) fn player_name_suffix_after(&mut self, user_name_length: usize) {
         let mut length = user_name_length;
-        if let Some(generic) = self.system_options.generic_users.clone() {
+        if let Some(generic) = self.options.system_options.generic_users.clone() {
             let name = &self.player_name;
             let end = name[length..]
                 .find('-')
@@ -730,7 +730,7 @@ impl Game {
         }
         while self.player_name.is_empty() {
             self.ask_hero_name();
-            if self.instance_flags.defer_player_name {
+            if self.options.instance_flags.defer_player_name {
                 break;
             }
             length = 0;

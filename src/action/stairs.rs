@@ -272,7 +272,7 @@ impl Game {
         }
         if self.topology.ledger_no(self.hero.level) == 1 {
             assert!(
-                self.instance_flags.debug_fuzzer == 0,
+                self.options.instance_flags.debug_fuzzer == 0,
                 "the fuzzer is not ported"
             );
             if self.ask_yes_no(
@@ -449,7 +449,7 @@ impl Game {
             if !self.hero.special_items.amulet {
                 return;
             }
-            if !self.wizard_mode {
+            if !self.options.wizard_mode {
                 new_level = self.topology.named_levels["earth"];
             }
         }
@@ -504,7 +504,8 @@ impl Game {
         // lock stays.
         self.abandon_lock_of(None);
         self.loop_state.trap_setting.object = None;
-        self.instance_flags.travel_destination = nethack_data::support::coord::Coord { x: 0, y: 0 };
+        self.options.instance_flags.travel_destination =
+            nethack_data::support::coord::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.
@@ -521,7 +522,7 @@ impl Game {
         self.set_hero_stuck_to(None);
         self.hero.underwater = false;
         self.hero.undetected = false;
-        if !self.instance_flags.no_followers {
+        if !self.options.instance_flags.no_followers {
             self.gather_followers(false);
         }
         self.note_level_features();
@@ -729,7 +730,7 @@ impl Game {
         // Reset the screen.
         self.vision_reset();
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
-        self.accessibility.notices_blocked += 1; // Not yet!
+        self.options.accessibility.notices_blocked += 1; // Not yet!
         self.redraw_screen();
         self.flush_screen_postpone();
 
@@ -831,7 +832,7 @@ impl Game {
         }
         self.hero.previous_level = self.hero.level;
         self.save_current_state();
-        self.accessibility.notices_blocked -= 1;
+        self.options.accessibility.notices_blocked -= 1;
         self.notice_all_monsters(true);
         self.recall_annotation();
         self.check_special_room(false);

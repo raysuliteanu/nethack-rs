@@ -701,6 +701,63 @@ impl Default for LevelExtras {
     }
 }
 
+/// The options beside those saved with the game: this session's options, the
+/// key bindings, wizard mode, what `sysconf` says, what the options modules and
+/// reading configuration files keep, and the accessibility messages.
+pub struct Options {
+    /// The options of this session only.
+    /// C: iflags
+    pub instance_flags: crate::flags::InstanceFlags,
+    /// The name of the dumplog, with "%" and a letter for what differs from
+    /// game to game; none if there is to be no dumplog.
+    /// C: sysopt.dumplogfile
+    pub(crate) dump_log_format: Option<String>,
+    /// The key bindings.
+    /// C: gc.Cmd
+    pub(crate) key_bindings: crate::command::KeyBindings,
+    /// Wizard mode.
+    /// C: wizard
+    pub wizard_mode: bool,
+    /// The types of events that the live log takes, as sysconf's LIVELOG says.
+    /// C: sysopt.livelog
+    pub(crate) live_log_kinds: i64,
+    /// The number of pools that bones are kept in.
+    /// C: sysopt.bones_pools
+    pub(crate) bones_pools: i64,
+    /// What `sysconf` says.
+    /// C: sysopt
+    pub(crate) system_options: crate::program::system_options::SystemOptions,
+    /// The system's configuration file, `sysconf`; none in a game set up
+    /// without the program.
+    /// C: SYSCF_FILE
+    pub(crate) system_config_file: Option<std::path::PathBuf>,
+    /// What the options modules keep.
+    pub(crate) options: crate::options::OptionState,
+    /// What reading configuration files keeps.
+    pub(crate) config: crate::program::configuration::ConfigState,
+    /// Extra messages for players who cannot see the map.
+    /// C: a11y
+    pub(crate) accessibility: Accessibility,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            instance_flags: crate::option_defaults::instance_flags(),
+            dump_log_format: None,
+            key_bindings: crate::command::KeyBindings::default(),
+            wizard_mode: false,
+            live_log_kinds: 0,
+            bones_pools: 0,
+            system_options: Default::default(),
+            system_config_file: None,
+            options: Default::default(),
+            config: Default::default(),
+            accessibility: Accessibility::default(),
+        }
+    }
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -716,9 +773,9 @@ pub struct Game {
     /// The options saved with the game.
     /// C: flags
     pub flags: crate::flags::Flags,
-    /// The options of this session only.
-    /// C: iflags
-    pub instance_flags: crate::flags::InstanceFlags,
+    /// This session's options, the key bindings, wizard mode and what `sysconf`
+    /// says: the options beside `flags`.
+    pub options: Options,
     /// C: svc.context
     pub action_context: crate::action_context::ActionContext,
     /// The turn counter and the time of day.
@@ -820,10 +877,6 @@ pub struct Game {
     /// What the hero knows of the levels, which levels have been visited or
     /// have a file, and the special-level lookup `align_shift()` keeps.
     pub(crate) dungeon_state: crate::dungeon::DungeonState,
-    /// The name of the dumplog, with "%" and a letter for what differs from
-    /// game to game; none if there is to be no dumplog.
-    /// C: sysopt.dumplogfile
-    pub(crate) dump_log_format: Option<String>,
     /// The glyph buffer, the glyph map, vision, the symbols and what needs
     /// updating: what the map display keeps.
     pub display: crate::display::Display,
@@ -841,14 +894,8 @@ pub struct Game {
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
-    /// The key bindings.
-    /// C: gc.Cmd
-    pub(crate) key_bindings: crate::command::KeyBindings,
     /// The artifacts of this game.
     pub artifacts: crate::object::artifact::Artifacts,
-    /// Wizard mode.
-    /// C: wizard
-    pub wizard_mode: bool,
     /// A corpse being made may rise as a zombie.
     /// C: gz.zombify
     pub(crate) zombify: bool,
@@ -862,9 +909,6 @@ pub struct Game {
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub(crate) fruits: Vec<crate::object::names::Fruit>,
-    /// The types of events that the live log takes, as sysconf's LIVELOG says.
-    /// C: sysopt.livelog
-    pub(crate) live_log_kinds: i64,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
@@ -904,23 +948,6 @@ pub struct Game {
     /// The player's own fruit.
     /// C: svp.pl_fruit
     pub(crate) player_fruit: String,
-    /// The number of pools that bones are kept in.
-    /// C: sysopt.bones_pools
-    pub(crate) bones_pools: i64,
-    /// What `sysconf` says.
-    /// C: sysopt
-    pub(crate) system_options: crate::program::system_options::SystemOptions,
-    /// The system's configuration file, `sysconf`; none in a game set up
-    /// without the program.
-    /// C: SYSCF_FILE
-    pub(crate) system_config_file: Option<std::path::PathBuf>,
-    /// What the options modules keep.
-    pub(crate) options: crate::options::OptionState,
-    /// What reading configuration files keeps.
-    pub(crate) config: crate::program::configuration::ConfigState,
-    /// Extra messages for players who cannot see the map.
-    /// C: a11y
-    pub(crate) accessibility: Accessibility,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
@@ -962,7 +989,7 @@ impl Game {
             level: Level::default(),
             hero: Hero::default(),
             flags: crate::option_defaults::flags(),
-            instance_flags: crate::option_defaults::instance_flags(),
+            options: Options::default(),
             action_context: crate::option_defaults::context(),
             clock: Clock::default(),
             object_types: ObjectTypes::default(),
@@ -1006,22 +1033,18 @@ impl Game {
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
             interface: Default::default(),
             dungeon_state: Default::default(),
-            dump_log_format: None,
             display: Default::default(),
             program: Default::default(),
             off_level_lists: OffLevelLists::default(),
             level_extras: LevelExtras::default(),
             level_generation: Default::default(),
             core_script: Default::default(),
-            key_bindings: crate::command::KeyBindings::default(),
             artifacts: crate::object::artifact::Artifacts::default(),
-            wizard_mode: false,
             zombify: false,
             death_state: Default::default(),
             fight_state: Default::default(),
             corpses_never_revive: false,
             fruits: Vec::new(),
-            live_log_kinds: 0,
             oracle_offsets: None,
             multi_turn: 0,
             command_count: 0,
@@ -1035,12 +1058,6 @@ impl Game {
             loop_state: Default::default(),
             user_name_length: 0,
             player_fruit: "slime mold".to_owned(),
-            bones_pools: 0,
-            system_options: Default::default(),
-            system_config_file: None,
-            options: Default::default(),
-            config: Default::default(),
-            accessibility: Accessibility::default(),
             last_killer: Default::default(),
             bones_fruits: Vec::new(),
             strong_seed: None,
@@ -1086,7 +1103,7 @@ impl Game {
         self.init_artifacts();
         self.hero_init_misc();
         self.core_init(data_dir)?;
-        self.accessibility.notices_blocked += 1; // Until the hero is welcome.
+        self.options.accessibility.notices_blocked += 1; // Until the hero is welcome.
         self.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         self.make_level(data_dir, strong_seed)?;
         self.hero_on_up_stairs();
@@ -1107,7 +1124,7 @@ impl Game {
     /// C: allmain.c:newgame()
     pub fn new_game_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
         self.rng.report_phase(GamePhase::NewGameBegins);
-        self.wizard_mode = wizard;
+        self.options.wizard_mode = wizard;
         self.program.data_dir = data_dir.to_path_buf();
         self.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
         self.action_context.warning_level = 1;
@@ -1146,7 +1163,7 @@ impl Game {
             let mut engine = LuaEngine::new(self)?;
             engine.load_baseline_data(data_dir)?;
             let game = engine.game_mut();
-            if game.instance_flags.window_initialized {
+            if game.options.instance_flags.window_initialized {
                 let map = game.interface.windows.map;
                 game.clear_window(map);
             }

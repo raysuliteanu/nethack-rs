@@ -509,7 +509,7 @@ impl Game {
         self.display.state.update_status = true;
         if flags.intersects(G_GENOD) {
             let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
-            self.urgent_message(if self.instance_flags.last_msg == declined {
+            self.urgent_message(if self.options.instance_flags.last_msg == declined {
                 "Yes, you do.  Green slime has been genocided..."
             } else {
                 "Unfortunately, green slime has been genocided..."
@@ -792,7 +792,7 @@ impl Game {
                     let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
-                if self.instance_flags.defer_decor {
+                if self.options.instance_flags.defer_decor {
                     self.defer_decor(false);
                 }
             }
@@ -863,26 +863,27 @@ impl Game {
             let o = self.objects.get(object);
             let one = o.quantity == 1;
             let description_known = o.description_known;
-            let what =
-                if self.instance_flags.last_msg == crate::object::inventory::PLNMSG_ONE_ITEM_HERE {
-                    if one {
-                        "it"
-                    } else if hallucinating {
-                        "they"
-                    } else {
-                        "them"
-                    }
-                    .to_owned()
-                } else if description_known || !self.blind() {
-                    self.full_object_name(object)
+            let what = if self.options.instance_flags.last_msg
+                == crate::object::inventory::PLNMSG_ONE_ITEM_HERE
+            {
+                if one {
+                    "it"
+                } else if hallucinating {
+                    "they"
                 } else {
-                    match self.object_kind_id_at(ROCK, x, y) {
-                        None => "something",
-                        Some(r) if self.objects.get(r).quantity == 1 => "a rock",
-                        Some(_) => "some rocks",
-                    }
-                    .to_owned()
-                };
+                    "them"
+                }
+                .to_owned()
+            } else if description_known || !self.blind() {
+                self.full_object_name(object)
+            } else {
+                match self.object_kind_id_at(ROCK, x, y) {
+                    None => "something",
+                    Some(r) if self.objects.get(r).quantity == 1 => "a rock",
+                    Some(_) => "some rocks",
+                }
+                .to_owned()
+            };
             if hallucinating {
                 let what = crate::object::names::grammar::capitalized(what);
                 let s = if one { "s" } else { "" };
@@ -1248,9 +1249,9 @@ impl Game {
             self.start_glob_timeout(object, 0);
             return;
         }
-        self.instance_flags.partly_eaten_hack = true;
+        self.options.instance_flags.partly_eaten_hack = true;
         let name = self.your_object_name_capitalized(object);
-        self.instance_flags.partly_eaten_hack = false;
+        self.options.instance_flags.partly_eaten_hack = false;
         let o = self.objects.get(object);
         let mut shrinks = false;
         if o.weight > 0 {

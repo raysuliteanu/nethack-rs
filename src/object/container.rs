@@ -423,7 +423,7 @@ impl Game {
                 return ECMD_TIME;
             }
         }
-        if self.instance_flags.menu_requested {
+        if self.options.instance_flags.menu_requested {
             return self.loot_in_direction();
         }
         self.loot_containers_here()
@@ -1277,7 +1277,7 @@ impl Game {
         may_put_in: bool,
         more_containers: bool,
     ) -> u8 {
-        let has_help = self.instance_flags.cmdassist;
+        let has_help = self.options.instance_flags.cmdassist;
         let choices = [
             (true, ":"),
             (may_take_out, "o"),
@@ -1621,7 +1621,7 @@ impl Game {
             let name = self.the_object_name(box_);
             let title = format!("Contents of {name}:");
             self.window.put_string(win, TextAttribute::NONE, &title);
-            let dumping = self.instance_flags.in_dumplog;
+            let dumping = self.options.instance_flags.in_dumplog;
             if !dumping {
                 self.window.put_string(win, TextAttribute::NONE, "");
             }
@@ -1665,7 +1665,7 @@ impl Game {
         let boxes = self.containers_at(x, y);
         let one_by_one = self.flags.menu_style == MENU_TRADITIONAL;
         if !boxes.is_empty()
-            && (!self.instance_flags.menu_requested || (one_by_one && boxes.len() > 1))
+            && (!self.options.instance_flags.menu_requested || (one_by_one && boxes.len() > 1))
         {
             let what = if !self.flags.verbose {
                 "a container"
@@ -1676,7 +1676,7 @@ impl Game {
             };
             let msg = format!("You can't tip {what} while carrying so much.");
             if !self.check_capacity(Some(&msg)) && self.able_to_loot(false) {
-                if boxes.len() == 1 || self.instance_flags.menu_requested {
+                if boxes.len() == 1 || self.options.instance_flags.menu_requested {
                     for &contained in &boxes {
                         let suffix = " here, tip it?";
                         let query = self.query_about(contained, "There is ", suffix, "container");
@@ -1875,7 +1875,7 @@ impl Game {
             }
             // Prices are left out of what follows.
             let unpriced = i32::from(maybe_shop_goods);
-            self.instance_flags.suppress_price += unpriced;
+            self.options.instance_flags.suppress_price += unpriced;
             if let Some(t) = target {
                 if Self::is_magic_bag(self.objects.get(t).kind)
                     && self.magic_bag_explodes(object, 0)
@@ -1900,17 +1900,17 @@ impl Game {
                     target = None; // It's gone; stop tipping.
                     let damage = self.rng.dice(6, 6);
                     self.lose_hit_points(damage, "magical explosion");
-                    self.instance_flags.suppress_price -= unpriced;
+                    self.options.instance_flags.suppress_price -= unpriced;
                     break;
                 }
                 self.add_to_container(t, object);
-                self.instance_flags.suppress_price -= unpriced;
+                self.options.instance_flags.suppress_price -= unpriced;
                 continue;
             }
             if high_drop {
                 self.objects.get_mut(object).how_lost = LOST_DROPPED;
                 self.hit_floor(object, true);
-                self.instance_flags.suppress_price -= unpriced;
+                self.options.instance_flags.suppress_price -= unpriced;
                 continue;
             }
             if altarizing {
@@ -1923,14 +1923,14 @@ impl Game {
             } else {
                 let name = self.full_object_name(object);
                 self.print_message(&format!("{name}{}", if last { '.' } else { ',' }));
-                self.instance_flags.last_msg = PLNMSG_OBJNAM_ONLY;
+                self.options.instance_flags.last_msg = PLNMSG_OBJNAM_ONLY;
             }
             self.objects.get_mut(object).how_lost = LOST_DROPPED;
             self.drop_free(object, false);
-            if self.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
+            if self.options.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
                 terse = false;
             }
-            self.instance_flags.suppress_price -= unpriced;
+            self.options.instance_flags.suppress_price -= unpriced;
         }
         self.report_lost_goods(loss);
         self.objects.get_mut(box_).weight = self.weight(box_) as u32;

@@ -51,9 +51,9 @@ pub struct StartupOptions {
     pub playground: Option<std::path::PathBuf>,
     /// Where the game's data files are; the current directory if none.
     pub data_directory: Option<std::path::PathBuf>,
-    /// See [`Game::dump_log_format`].
+    /// See [`Options::dump_log_format`](crate::game::Options::dump_log_format).
     pub dump_log_format: Option<String>,
-    /// See [`Game::live_log_kinds`].
+    /// See [`Options::live_log_kinds`](crate::game::Options::live_log_kinds).
     pub live_log_kinds: i64,
 }
 
@@ -122,9 +122,11 @@ impl StartupOptions {
         if race >= 0 {
             game.flags.initial_race = race;
         }
-        game.instance_flags.debug_mongen = self.no_monsters;
-        game.dump_log_format.clone_from(&self.dump_log_format);
-        game.live_log_kinds = self.live_log_kinds;
+        game.options.instance_flags.debug_mongen = self.no_monsters;
+        game.options
+            .dump_log_format
+            .clone_from(&self.dump_log_format);
+        game.options.live_log_kinds = self.live_log_kinds;
         if let Some(directory) = &self.playground {
             crate::program::playground::share_files_with_group();
             game.program.playground =

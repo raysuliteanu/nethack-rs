@@ -79,7 +79,7 @@ impl Game {
             unsafe { libc::atexit(linux_console_map_on_at_exit) };
             linux_console_map_off();
             if crate::interface::terminal::capabilities::has_colors() {
-                self.instance_flags.wc_color = true;
+                self.options.instance_flags.wc_color = true;
             }
         }
     }
@@ -253,7 +253,7 @@ impl Game {
         if users.starts_with('*') {
             return true;
         }
-        let name = if self.system_options.checks_player_name {
+        let name = if self.options.system_options.checks_player_name {
             Some(self.player_name.clone())
         } else {
             account_name()
@@ -266,23 +266,28 @@ impl Game {
 
     /// C: unixmain.c:authorize_wizard_mode()
     pub(crate) fn may_use_wizard_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.system_options.wizards.as_deref());
-        self.instance_flags.wiz_error_flag |= !allowed;
+        let allowed = self.is_user_in(self.options.system_options.wizards.as_deref());
+        self.options.instance_flags.wiz_error_flag |= !allowed;
         allowed
     }
 
     /// C: unixmain.c:authorize_explore_mode()
     pub(crate) fn may_use_explore_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.system_options.explorers.as_deref());
-        self.instance_flags.explore_error_flag |= !allowed;
+        let allowed = self.is_user_in(self.options.system_options.explorers.as_deref());
+        self.options.instance_flags.explore_error_flag |= !allowed;
         allowed
     }
 
     /// Tells the player that the mode of play is not the one they asked for.
     /// C: unixmain.c:wd_message()
     pub(super) fn announce_play_mode(&mut self) {
-        if self.instance_flags.wiz_error_flag {
-            let wizards = self.system_options.wizards.clone().unwrap_or_default();
+        if self.options.instance_flags.wiz_error_flag {
+            let wizards = self
+                .options
+                .system_options
+                .wizards
+                .clone()
+                .unwrap_or_default();
             if wizards.is_empty() {
                 self.you("cannot access debug (wizard) mode.");
             } else {
@@ -293,14 +298,14 @@ impl Game {
                 ));
             }
             self.flags.debug = false;
-            self.wizard_mode = false;
-            if !self.instance_flags.explore_error_flag {
+            self.options.wizard_mode = false;
+            if !self.options.instance_flags.explore_error_flag {
                 self.print_message("Entering explore/discovery mode instead.");
             }
-        } else if self.instance_flags.explore_error_flag {
+        } else if self.options.instance_flags.explore_error_flag {
             self.you("cannot access explore mode.");
             self.flags.explore = false;
-            self.instance_flags.deferred_x = false;
+            self.options.instance_flags.deferred_x = false;
         } else if self.flags.explore {
             self.you("are in non-scoring explore/discovery mode.");
         }
@@ -310,7 +315,7 @@ impl Game {
     /// C: cmd.c:dosh_core()
     /// C: unixunix.c:dosh()
     pub(crate) fn shell_command(&mut self) -> i32 {
-        if !self.is_user_in(self.system_options.shell_users.as_deref()) {
+        if !self.is_user_in(self.options.system_options.shell_users.as_deref()) {
             self.message_no_repeat("Unavailable command '!'.");
             return ECMD_OK;
         }
@@ -378,7 +383,7 @@ impl Game {
             self.message_no_repeat("'#suspend' command not available.");
             return ECMD_OK;
         }
-        if !self.is_user_in(self.system_options.shell_users.as_deref()) {
+        if !self.is_user_in(self.options.system_options.shell_users.as_deref()) {
             self.message_no_repeat("Suspend command not available.");
             return ECMD_OK;
         }
@@ -422,14 +427,14 @@ mod tests {
     #[test]
     fn only_listed_users_may_use_wizard_mode() {
         let mut game = Game::new(1, 1);
-        game.system_options.checks_player_name = true;
+        game.options.system_options.checks_player_name = true;
         game.player_name = "bob".to_owned();
         assert!(!game.may_use_wizard_mode());
-        game.system_options.wizards = Some("ann bobby".to_owned());
+        game.options.system_options.wizards = Some("ann bobby".to_owned());
         assert!(!game.may_use_wizard_mode());
-        game.system_options.wizards = Some("ann bob".to_owned());
+        game.options.system_options.wizards = Some("ann bob".to_owned());
         assert!(game.may_use_wizard_mode());
-        game.system_options.wizards = Some("*".to_owned());
+        game.options.system_options.wizards = Some("*".to_owned());
         assert!(game.may_use_wizard_mode());
     }
 }

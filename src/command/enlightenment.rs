@@ -206,7 +206,7 @@ impl Game {
 
     /// " (n)", which only a wizard-mode player sees.
     fn wizard_note(&self, n: i64) -> String {
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             format!(" ({n})")
         } else {
             String::new()
@@ -258,7 +258,7 @@ impl Game {
     /// C: insight.c:doattributes()
     pub(super) fn attributes_command(&mut self) -> i32 {
         // Show more--as if final disclosure--for wizard and explore modes.
-        let magic = self.wizard_mode || self.flags.explore;
+        let magic = self.options.wizard_mode || self.flags.explore;
         self.show_enlightenment(true, magic, LookedAt::Playing);
         crate::command::ECMD_OK
     }
@@ -296,8 +296,8 @@ impl Game {
         }
         self.report_line(&report, "");
         self.report_line(&report, "Miscellaneous:");
-        if basic && (self.wizard_mode || self.flags.explore || when.is_over()) {
-            if self.wizard_mode {
+        if basic && (self.options.wizard_mode || self.flags.explore || when.is_over()) {
+            if self.options.wizard_mode {
                 self.you_were(&report, "running in debug mode");
             } else if self.flags.explore {
                 self.you_were(&report, "running in explore mode");
@@ -744,7 +744,7 @@ impl Game {
         }
         let points = self.hero.experience;
         let mut text = format!("{points} experience point{}", plural_suffix(points));
-        if level < 30 && (over || self.wizard_mode) {
+        if level < 30 && (over || self.options.wizard_mode) {
             let needed = crate::hero::attributes::experience_for_level(level) - points;
             let more = if points > 0 { "more " } else { "" };
             // Present tense is "needed", past tense "were needed".
@@ -857,7 +857,7 @@ impl Game {
             if self.flags.pickup_thrown && !types.is_empty() {
                 text.push_str(" plus thrown");
             }
-            if !self.options.autopickup_exceptions.is_empty() {
+            if !self.options.options.autopickup_exceptions.is_empty() {
                 text.push_str(", with exceptions");
             }
             &text.clone()
@@ -1110,7 +1110,7 @@ impl Game {
         }
         if self.hero.trap_turns != 0 {
             let mut predicament = self.trap_predicament(over);
-            if self.wizard_mode {
+            if self.options.wizard_mode {
                 predicament.push_str(&format!(" {{{}}}", self.hero.trap_turns));
             }
             if self.hero.steed.is_some() {
@@ -1183,7 +1183,7 @@ impl Game {
             };
             if self.hero.steed.is_none() {
                 self.you_had(report, &text);
-            } else if let Some(name) = steed_name.filter(|_| self.wizard_mode) {
+            } else if let Some(name) = steed_name.filter(|_| self.options.wizard_mode) {
                 self.report_fact(report, &capitalized(name), " has ", " had ", &text);
             }
         }
@@ -1225,7 +1225,7 @@ impl Game {
             _ => hunger,
         };
         let exactly = |g: &Self, n: i32| {
-            if g.wizard_mode {
+            if g.options.wizard_mode {
                 format!(" <{n}>")
             } else {
                 String::new()
@@ -1256,11 +1256,11 @@ impl Game {
         self.report_weapons(report);
         // Unlike ring of increase accuracy's effect, the monk's suit penalty
         // is too blatant to be restricted to magical enlightenment.
-        if self.instance_flags.tux_penalty
+        if self.options.instance_flags.tux_penalty
             && !self.hero_polymorphed()
             && let Some(suit) = self.worn.body_armor
         {
-            let exact = over || self.wizard_mode;
+            let exact = over || self.options.wizard_mode;
             let penalty = combat_bonus("to hit", -self.role.spell_armor, exact);
             let suit = self.armor_simple_name(suit);
             self.you_had(report, &format!("{penalty} due to your {suit}"));
@@ -1598,7 +1598,7 @@ impl Game {
         } else {
             self.you_had(report, piety);
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             self.report_fact(
                 report,
                 "Your alignment ",
@@ -1782,7 +1782,7 @@ impl Game {
         }
         if self.hero.confusing_touch != 0 {
             let hits = match self.hero.confusing_touch {
-                _ if over || !self.wizard_mode => String::new(),
+                _ if over || !self.options.wizard_mode => String::new(),
                 1 => " (next hit only)".to_owned(),
                 hits => format!(" (next {hits} hits)"),
             };
@@ -1946,11 +1946,11 @@ impl Game {
         if has(self, SLOW_DIGESTION) {
             self.you_had_by(report, "slower digestion", SLOW_DIGESTION);
         }
-        let exact = over || self.wizard_mode;
+        let exact = over || self.options.wizard_mode;
         let to_hit = i32::from(self.hero.to_hit_bonus);
         if to_hit != 0 {
             let mut text = combat_bonus("to hit", to_hit, exact);
-            if self.instance_flags.tux_penalty && !self.hero_polymorphed() {
+            if self.options.instance_flags.tux_penalty && !self.hero_polymorphed() {
                 let penalty = self.role.spell_armor;
                 let how = if to_hit < 0 {
                     "increasing"
@@ -2143,7 +2143,7 @@ impl Game {
             let un = if luck < 0 { "un" } else { "" };
             let exactly = self.wizard_note(luck.into());
             self.you_were(report, &format!("{how}{un}lucky{exactly}"));
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
             self.report_fact(report, "Your luck ", "is", "was", " zero");
         }
         match self.hero.luck_bonus {
@@ -2277,7 +2277,7 @@ impl Game {
         }
         if conduct.weapon_hits == 0 {
             self.you_never(report, "hit with a wielded weapon");
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
             let hits = conduct.weapon_hits;
             let s = plural_suffix(hits);
             self.you_did(report, &format!("hit with a wielded weapon {hits} time{s}"));
@@ -2287,7 +2287,7 @@ impl Game {
         }
         if conduct.literate == 0 {
             self.you_had_been(report, "illiterate");
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
             let count = conduct.literate;
             let s = plural_suffix(count);
             self.you_did(report, &format!("read items or engraved {count} time{s}"));
@@ -2307,14 +2307,14 @@ impl Game {
         }
         if conduct.polymorphed_objects == 0 {
             self.you_never(report, "polymorphed an object");
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
             let count = conduct.polymorphed_objects;
             let s = plural_suffix(count);
             self.you_did(report, &format!("polymorphed {count} item{s}"));
         }
         if conduct.polymorphed_self == 0 {
             self.you_never(report, "changed form");
-        } else if self.wizard_mode {
+        } else if self.options.wizard_mode {
             let count = conduct.polymorphed_self;
             let s = plural_suffix(count);
             self.you_did(report, &format!("changed form {count} time{s}"));
@@ -2374,7 +2374,7 @@ impl Game {
         // Unfortunately we can't show the achievements (at least not all of
         // them) while the game is in progress because it would give away the
         // ID of Mines' End and Sokoban prizes.
-        if !(report.when.is_over() || self.wizard_mode) {
+        if !(report.when.is_over() || self.options.wizard_mode) {
             return;
         }
         // Ascending comes last and the Amulet, which was delivered then, next to
@@ -2610,7 +2610,7 @@ impl Game {
     /// The `#vanquished` command.
     /// C: insight.c:dovanquished()
     pub(super) fn vanquished_command(&mut self) -> i32 {
-        let sorts = std::mem::take(&mut self.instance_flags.menu_requested);
+        let sorts = std::mem::take(&mut self.options.instance_flags.menu_requested);
         if sorts {
             self.choose_creature_order(true);
         }
@@ -2630,7 +2630,7 @@ impl Game {
         if species.is_empty() {
             if !self.program.state.game_over {
                 self.print_message("No creatures have been vanquished.");
-            } else if self.instance_flags.in_dumplog {
+            } else if self.options.instance_flags.in_dumplog {
                 self.dump_line("No creatures were vanquished.");
             }
             return false;
@@ -2669,7 +2669,7 @@ impl Game {
         let put = |g: &mut Game, text: &str| {
             g.window.put_string(window, TextAttribute::NONE, text);
         };
-        let dumping = self.instance_flags.in_dumplog;
+        let dumping = self.options.instance_flags.in_dumplog;
         put(self, "Vanquished creatures:");
         if !dumping {
             put(self, "");
@@ -2678,7 +2678,7 @@ impl Game {
         let heading = if ask {
             TextAttribute::NONE
         } else {
-            TextAttribute(self.instance_flags.menu_headings.attribute)
+            TextAttribute(self.options.instance_flags.menu_headings.attribute)
         };
         let (mut last_class, mut after_rider, mut after_unique) = (None, false, false);
         for i in species {
@@ -2762,7 +2762,7 @@ impl Game {
     /// The `#genocided` command.
     /// C: insight.c:dogenocided()
     pub(super) fn genocided_command(&mut self) -> i32 {
-        let sorts = self.instance_flags.menu_requested;
+        let sorts = self.options.instance_flags.menu_requested;
         self.list_wiped_out(if sorts { b'a' } else { b'y' }, false);
         crate::command::ECMD_OK
     }
@@ -2776,8 +2776,8 @@ impl Game {
         let genociding = answer == b'g';
         let answer = if genociding { b'y' } else { answer };
         // Extinct species are only told of when the game is over.
-        let both =
-            !genociding && (self.program.state.game_over || self.wizard_mode || self.flags.explore);
+        let both = !genociding
+            && (self.program.state.game_over || self.options.wizard_mode || self.flags.explore);
         let genocided = self.count_wiped_out(G_GENOD);
         let extinct = if both {
             self.count_wiped_out(G_EXTINCT)
@@ -2799,7 +2799,7 @@ impl Game {
             if !self.program.state.game_over {
                 let yet = if genociding { " yet" } else { "" };
                 self.print_message(&format!("No creatures have been genocided{yet}."));
-            } else if self.instance_flags.in_dumplog {
+            } else if self.options.instance_flags.in_dumplog {
                 self.dump_line("No species were genocided or became extinct.");
             }
             return false;
@@ -2849,7 +2849,7 @@ impl Game {
             (true, false) => "Genocided species:",
             _ => "Extinct species:",
         };
-        let dumping = self.instance_flags.in_dumplog;
+        let dumping = self.options.instance_flags.in_dumplog;
         put(self, title);
         if !dumping {
             put(self, "");
@@ -2857,7 +2857,7 @@ impl Game {
         let heading = if ask {
             TextAttribute::NONE
         } else {
-            TextAttribute(self.instance_flags.menu_headings.attribute)
+            TextAttribute(self.options.instance_flags.menu_headings.attribute)
         };
         let mut last_class = None;
         for i in species {

@@ -611,9 +611,11 @@ impl Game {
                 }
             }
             self.destroy_window(window);
-            if picked.is_none() || self.instance_flags.debug_fuzzer != 0 {
-                if !self.highlight_lines().is_empty() && self.instance_flags.highlight_delta == 0 {
-                    self.instance_flags.highlight_delta = HIGHLIGHT_TURNS;
+            if picked.is_none() || self.options.instance_flags.debug_fuzzer != 0 {
+                if !self.highlight_lines().is_empty()
+                    && self.options.instance_flags.highlight_delta == 0
+                {
+                    self.options.instance_flags.highlight_delta = HIGHLIGHT_TURNS;
                 }
                 return true;
             }

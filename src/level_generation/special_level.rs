@@ -875,7 +875,7 @@ impl Game {
             if ball_lifted {
                 self.place_ball_and_chain();
             }
-            flip_coord(&mut self.instance_flags.travel_destination);
+            flip_coord(&mut self.options.instance_flags.travel_destination);
             flip_coord(&mut self.action_context.digging.position);
         }
         self.level

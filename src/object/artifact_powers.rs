@@ -443,7 +443,8 @@ impl Game {
             && let Some((x, y)) = self.object_location(object)
         {
             let o = self.objects.get(object);
-            let what = if self.instance_flags.last_msg == crate::monster::revival::PLNMSG_OBJ_GLOWS
+            let what = if self.options.instance_flags.last_msg
+                == crate::monster::revival::PLNMSG_OBJ_GLOWS
             {
                 if o.quantity == 1 { "It" } else { "They" }.to_owned()
             } else if self.carried(object) || self.display.vision.can_see_location(x, y) {

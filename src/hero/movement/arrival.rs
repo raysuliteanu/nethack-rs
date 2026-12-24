@@ -180,7 +180,7 @@ impl Game {
             return;
         }
         // Being in lava already has its own recursion.
-        if self.instance_flags.in_lava_effects != 0 {
+        if self.options.instance_flags.in_lava_effects != 0 {
             return;
         }
         let arriving = &mut self.loop_state.arriving;
@@ -202,7 +202,9 @@ impl Game {
         use nethack_data::tables::ids::{I_SPECIAL, LEVITATION};
         let (mut pick, mut trap) = (pick, trap);
         let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
-        if spot_terrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_type == MAX_TYPE {
+        if spot_terrain != self.terrain_at(x0, y0)
+            || self.options.instance_flags.terrain_type == MAX_TYPE
+        {
             self.switch_terrain();
         }
         if self.pool_effects(true) {
@@ -244,7 +246,7 @@ impl Game {
                 && self.loop_state.arriving.trap != Some(kind)
             {
                 self.loop_state.arriving.trap = Some(kind);
-                let flags = if self.instance_flags.failing_untrap != 0 {
+                let flags = if self.options.instance_flags.failing_untrap != 0 {
                     crate::monster::trap_effects::FAILEDUNTRAP
                 } else {
                     0
@@ -440,8 +442,8 @@ impl Game {
                 _ => seen as i32,
             }
         };
-        if kind != self.instance_flags.terrain_type {
-            self.instance_flags.terrain_type = kind;
+        if kind != self.options.instance_flags.terrain_type {
+            self.options.instance_flags.terrain_type = kind;
             if self.flags.terrainstatus && self.action_context.run_mode == 0 {
                 self.display.state.update_status = true;
             }

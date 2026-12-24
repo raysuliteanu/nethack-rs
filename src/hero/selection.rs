@@ -599,7 +599,7 @@ impl Game {
     /// C: role.c:genl_player_setup()
     fn confirm_hero(&mut self) -> Option<bool> {
         loop {
-            let renames = self.instance_flags.rename_allowed;
+            let renames = self.options.instance_flags.rename_allowed;
             let mut lines = self.hero_summary_lines(None);
             let yes = Line::new(b'y', Choice::Value(1), "Yes; start game");
             lines.push(Line {
@@ -620,7 +620,7 @@ impl Game {
                 Choice::Value(1) => return Some(true),
                 Choice::Value(2) => return Some(false),
                 Choice::Value(_) => {
-                    self.instance_flags.rename_in_progress = true;
+                    self.options.instance_flags.rename_in_progress = true;
                     // Only the name counts, not what comes after it.
                     let choices = self.hero_choices();
                     self.player_name.clear();
@@ -822,7 +822,9 @@ impl Game {
             return;
         };
         self.tell_port_settings();
-        if self.instance_flags.wc2_selectsaved && !self.instance_flags.rename_in_progress {
+        if self.options.instance_flags.wc2_selectsaved
+            && !self.options.instance_flags.rename_in_progress
+        {
             match self.choose_saved_game(banner) {
                 -1 => self.quit_before_game("Until next time then..."),
                 1 => return,
@@ -835,7 +837,7 @@ impl Game {
         };
         self.player_name = name;
         // Another name can be chosen together with the role.
-        self.instance_flags.rename_allowed = true;
+        self.options.instance_flags.rename_allowed = true;
     }
 
     /// Ends the program before there is a game, saying `why` if it says

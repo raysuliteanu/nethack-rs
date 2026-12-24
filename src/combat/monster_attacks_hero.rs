@@ -1089,7 +1089,7 @@ impl Game {
     /// Tells how many hit points the hero lost, if option `showdamage` is on.
     /// C: hack.c:showdamage()
     pub(crate) fn show_damage(&mut self, damage: i32) {
-        if self.instance_flags.showdamage && damage != 0 {
+        if self.options.instance_flags.showdamage && damage != 0 {
             let left = self.current_hit_points();
             self.print_message(&format!("[HP {}, {left} left]", -damage));
         }

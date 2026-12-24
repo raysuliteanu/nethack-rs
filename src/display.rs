@@ -675,7 +675,7 @@ impl Game {
             || entry.glyph_map.custom_color != info.glyph_map.custom_color
             || entry.glyph_map.glyph_flags != info.glyph_map.glyph_flags
             || entry.glyph_map.color != info.glyph_map.color
-            || self.instance_flags.use_background_glyph
+            || self.options.instance_flags.use_background_glyph
         {
             *entry = GlyphBufferEntry {
                 glyph,
@@ -705,8 +705,8 @@ impl Game {
     /// C: display.c:show_glyph()
     fn tells_glyph_change(&self, x: i16, y: i16, glyph: i32) -> bool {
         let state = &self.program.state;
-        if !self.accessibility.map_changes
-            || self.accessibility.notices_blocked != 0
+        if !self.options.accessibility.map_changes
+            || self.options.accessibility.notices_blocked != 0
             || state.redrawing
             || state.game_over
             || state.output_stopped
@@ -726,7 +726,7 @@ impl Game {
             (S_stone..=S_trwall).contains(&symbol) || (S_room..=S_darkroom).contains(&symbol);
         was_plain
             && !is_plain
-            && !(self.accessibility.monster_notices && glyph_is_monster(glyph))
+            && !(self.options.accessibility.monster_notices && glyph_is_monster(glyph))
             && !glyph_is_monster(old.glyph)
             && !self.hero_at(x, y)
     }

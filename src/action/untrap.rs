@@ -215,9 +215,9 @@ impl Game {
         }
         self.level.traps[trap].seen = false; // For the look at what is here.
         // Trigger the trap.
-        self.instance_flags.failing_untrap += 1;
+        self.options.instance_flags.failing_untrap += 1;
         self.spot_effects(true);
-        self.instance_flags.failing_untrap -= 1;
+        self.options.instance_flags.failing_untrap -= 1;
         if let Some(trap) = self.trap_at(self.hero.position) {
             self.level.traps[trap].seen = true;
         }

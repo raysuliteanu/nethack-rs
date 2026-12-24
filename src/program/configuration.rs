@@ -150,23 +150,24 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("WIZARDS", 7, true, |game, value| {
-        game.system_options.wizards = Some(value.to_owned());
+        game.options.system_options.wizards = Some(value.to_owned());
         // A later "*" keeps the list of an earlier line, as in C.
         if !value.is_empty() && value != "*" {
-            game.system_options.formatted_wizards = Some(crate::program::unix::alternatives(value));
+            game.options.system_options.formatted_wizards =
+                Some(crate::program::unix::alternatives(value));
         }
         true
     }),
     ("SHELLERS", 8, true, |game, value| {
-        game.system_options.shell_users = Some(value.to_owned());
+        game.options.system_options.shell_users = Some(value.to_owned());
         true
     }),
     ("MSGHANDLER", 9, true, |game, value| {
-        game.system_options.message_handler = Some(value.to_owned());
+        game.options.system_options.message_handler = Some(value.to_owned());
         true
     }),
     ("EXPLORERS", 7, true, |game, value| {
-        game.system_options.explorers = Some(value.to_owned());
+        game.options.system_options.explorers = Some(value.to_owned());
         true
     }),
     // For C's debugging builds.
@@ -174,81 +175,81 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     ("DUMPLOGFILE", 7, true, |game, value| {
         // Only the Linux build of C writes a dumplog.
         if cfg!(target_os = "linux") {
-            game.dump_log_format = Some(value.to_owned());
+            game.options.dump_log_format = Some(value.to_owned());
         }
         true
     }),
     ("GENERICUSERS", 12, true, |game, value| {
-        game.system_options.generic_users = Some(value.to_owned());
+        game.options.system_options.generic_users = Some(value.to_owned());
         true
     }),
     ("BONES_POOLS", 10, true, |game, value| {
-        game.bones_pools = i64::from(leading_integer(value).clamp(0, 10));
+        game.options.bones_pools = i64::from(leading_integer(value).clamp(0, 10));
         true
     }),
     ("SUPPORT", 7, true, |game, value| {
-        game.system_options.support = Some(value.to_owned());
+        game.options.system_options.support = Some(value.to_owned());
         true
     }),
     ("RECOVER", 7, true, |game, value| {
-        game.system_options.recover = Some(value.to_owned());
+        game.options.system_options.recover = Some(value.to_owned());
         true
     }),
     ("CHECK_SAVE_UID", 14, true, |game, value| {
-        game.system_options.checks_save_owner = leading_integer(value) != 0;
+        game.options.system_options.checks_save_owner = leading_integer(value) != 0;
         true
     }),
     ("CHECK_PLNAME", 12, true, |game, value| {
-        game.system_options.checks_player_name = leading_integer(value) != 0;
+        game.options.system_options.checks_player_name = leading_integer(value) != 0;
         true
     }),
     ("SEDUCE", 6, true, |game, value| {
-        game.system_options.seduce = leading_integer(value) != 0;
+        game.options.system_options.seduce = leading_integer(value) != 0;
         true
     }),
     ("HIDEUSAGE", 9, true, |game, value| {
-        game.system_options.hides_usage = leading_integer(value) != 0;
+        game.options.system_options.hides_usage = leading_integer(value) != 0;
         true
     }),
     ("MAXPLAYERS", 10, true, |game, value| {
         let count = leading_integer(value);
-        game.system_options.max_players =
+        game.options.system_options.max_players =
             game.number_in(count, 0..=25, "MAXPLAYERS (maximum is 25)", 5);
         true
     }),
     ("PERSMAX", 7, true, |game, value| {
         let count = leading_integer(value);
-        game.system_options.entries_per_player =
+        game.options.system_options.entries_per_player =
             game.number_in(count, 1..=i32::MAX, "PERSMAX (minimum is 1)", 0);
         true
     }),
     ("PERS_IS_UID", 11, true, |game, value| {
         let number = leading_integer(value);
-        game.system_options.player_is_user =
+        game.options.system_options.player_is_user =
             game.number_in(number, 0..=1, "PERS_IS_UID (must be 0 or 1)", 0) != 0;
         true
     }),
     ("ENTRYMAX", 8, true, |game, value| {
         let count = leading_integer(value);
-        game.system_options.most_entries =
+        game.options.system_options.most_entries =
             game.number_in(count, 10..=i32::MAX, "ENTRYMAX (minimum is 10)", 10);
         true
     }),
     ("POINTSMIN", 9, true, |game, value| {
         let points = leading_integer(value);
-        game.system_options.least_points =
+        game.options.system_options.least_points =
             game.number_in(points, 1..=i32::MAX, "POINTSMIN (minimum is 1)", 100);
         true
     }),
     ("MAX_STATUENAME_RANK", 10, true, |game, value| {
         let rank = leading_integer(value);
-        game.system_options.ranks_for_names =
+        game.options.system_options.ranks_for_names =
             game.number_in(rank, 1..=i32::MAX, "MAX_STATUENAME_RANK (minimum is 1)", 10);
         true
     }),
     ("LIVELOG", 7, true, |game, value| match c_integer(value) {
         kinds @ 0..=0xffff => {
-            game.live_log_kinds = kinds;
+            game.options.live_log_kinds = kinds;
             true
         }
         _ => {
@@ -275,7 +276,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("CRASHREPORTURL", 13, true, |game, value| {
-        game.system_options.crash_report_url = Some(value.to_owned());
+        game.options.system_options.crash_report_url = Some(value.to_owned());
         true
     }),
     ("GDBPATH", 7, true, |game, value| {
@@ -286,7 +287,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     }),
     ("ACCESSIBILITY", 13, true, |game, value| {
         let number = leading_integer(value);
-        game.system_options.accessibility =
+        game.options.system_options.accessibility =
             game.number_in(number, 0..=1, "ACCESSIBILITY (not 0,1)", 0) != 0;
         true
     }),
@@ -330,7 +331,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         good
     }),
     ("WIZKIT", 6, false, |game, value| {
-        game.options.wizard_kit = limited(value, 128);
+        game.options.options.wizard_kit = limited(value, 128);
         true
     }),
     ("QT_TILEWIDTH", 12, false, ignored),
@@ -425,7 +426,7 @@ impl Game {
     /// `end_config_errors()`.
     /// C: cfgfiles.c:config_error_init()
     pub(crate) fn begin_config_errors(&mut self, _from_file: bool, source: &str, is_secret: bool) {
-        self.config.frames.push(ErrorFrame {
+        self.options.config.frames.push(ErrorFrame {
             line_number: 0,
             error_count: 0,
             line_shown: false,
@@ -439,7 +440,7 @@ impl Game {
     /// complaints there were.
     /// C: cfgfiles.c:config_error_done()
     pub(crate) fn end_config_errors(&mut self) -> usize {
-        let Some(frame) = self.config.frames.last().cloned() else {
+        let Some(frame) = self.options.config.frames.last().cloned() else {
             return 0;
         };
         let count = frame.error_count;
@@ -450,7 +451,7 @@ impl Game {
                 "in"
             };
             let source = if frame.source.is_empty() {
-                &self.config.file_name
+                &self.options.config.file_name
             } else {
                 &frame.source
             };
@@ -459,7 +460,7 @@ impl Game {
             self.print_message(&text);
             self.window.wait_synch();
         }
-        self.config.frames.pop();
+        self.options.config.frames.pop();
         count
     }
 
@@ -467,7 +468,7 @@ impl Game {
     /// should be read.
     /// C: cfgfiles.c:config_error_nextline()
     fn next_config_line(&mut self, line: &str) -> bool {
-        let Some(frame) = self.config.frames.last_mut() else {
+        let Some(frame) = self.options.config.frames.last_mut() else {
             return false;
         };
         if frame.error_count != 0 && frame.is_secret {
@@ -495,10 +496,10 @@ impl Game {
         } else {
             "."
         };
-        let in_script = self.instance_flags.in_lua;
-        let Some(frame) = self.config.frames.last_mut() else {
+        let in_script = self.options.instance_flags.in_lua;
+        let Some(frame) = self.options.config.frames.last_mut() else {
             // The player gave the value in the game, or it is very early.
-            let source = if self.instance_flags.window_initialized {
+            let source = if self.options.instance_flags.window_initialized {
                 ""
             } else {
                 "config_error_add: "
@@ -509,7 +510,7 @@ impl Game {
         };
         if in_script {
             let complaint = (frame.line_number, text.to_owned());
-            self.config.script_errors.insert(0, complaint);
+            self.options.config.script_errors.insert(0, complaint);
             return;
         }
         frame.error_count += 1;
@@ -649,7 +650,7 @@ impl Game {
             return self.parse_options(value, true, true);
         }
         let in_system_config =
-            self.instance_flags.config_file_source == ChangedBy::InSystemConfig as i32;
+            self.options.instance_flags.config_file_source == ChangedBy::InSystemConfig as i32;
         let found = STATEMENTS
             .iter()
             .find(|&&(name, shortest, system_only, _)| {
@@ -669,24 +670,24 @@ impl Game {
     /// C: cfgfiles.c:handle_config_section()
     fn skips_section_line(&mut self, line: &str) -> bool {
         if let Some(name) = section_name(line) {
-            self.config.current_section = None;
-            if self.config.chosen_section.is_none() {
+            self.options.config.current_section = None;
+            if self.options.config.chosen_section.is_none() {
                 self.config_error(&format!("Section \"[{name}]\" without CHOOSE"));
             } else if name.is_empty() {
-                self.config.chosen_section = None;
+                self.options.config.chosen_section = None;
             } else {
-                self.config.current_section = Some(name.to_owned());
+                self.options.config.current_section = Some(name.to_owned());
             }
             return true;
         }
-        self.config.current_section.is_some()
-            && self.config.current_section != self.config.chosen_section
+        self.options.config.current_section.is_some()
+            && self.options.config.current_section != self.options.config.chosen_section
     }
 
     /// C: cfgfiles.c:free_config_sections()
     fn forget_config_sections(&mut self) {
-        self.config.chosen_section = None;
-        self.config.current_section = None;
+        self.options.config.chosen_section = None;
+        self.options.config.current_section = None;
     }
 
     /// Takes one of the sections that `text` lists, at random.
@@ -699,7 +700,7 @@ impl Game {
             .nth(chosen)
             .filter(|section| !section.is_empty())
             .map(str::to_owned);
-        self.config.chosen_section = section;
+        self.options.config.chosen_section = section;
     }
 
     /// Reads the lines of `text`, and calls `read_line` for each that says
@@ -789,7 +790,7 @@ impl Game {
                 }
                 Some((_, sections)) => {
                     self.choose_config_section(sections);
-                    if self.config.chosen_section.is_none() {
+                    if self.options.config.chosen_section.is_none() {
                         self.config_error("No config section to choose");
                         reader.all_good = false;
                     }
@@ -819,7 +820,7 @@ impl Game {
     fn read_config_text(&mut self, text: &str, source: ChangedBy) -> bool {
         self.forget_options_seen();
         self.forget_config_sections();
-        self.instance_flags.config_file_source = source as i32;
+        self.options.instance_flags.config_file_source = source as i32;
         let good = self.parse_config_text(text, Self::parse_config_line);
         self.forget_options_seen();
         good
@@ -830,7 +831,7 @@ impl Game {
     /// C: options.c:initoptions_init()
     /// C: options.c:initoptions()
     pub(crate) fn read_system_config(&mut self) {
-        let Some(path) = self.system_config_file.clone() else {
+        let Some(path) = self.options.system_config_file.clone() else {
             return;
         };
         let Ok(bytes) = std::fs::read(&path) else {
@@ -839,10 +840,12 @@ impl Game {
         };
         let name = path.display().to_string();
         self.begin_config_errors(true, &name, false);
-        self.options.phase = OptionPhase::SystemConfig;
-        self.config.file_name = name;
+        self.options.options.phase = OptionPhase::SystemConfig;
+        self.options.config.file_name = name;
         let good = self.read_config_text(&decode_text(&bytes), ChangedBy::InSystemConfig);
-        if self.end_config_errors() != 0 && !good && !self.instance_flags.init_options_no_terminate
+        if self.end_config_errors() != 0
+            && !good
+            && !self.options.instance_flags.init_options_no_terminate
         {
             self.end_program_with(1);
         }
@@ -862,7 +865,7 @@ impl Game {
             match read_as_player(&path) {
                 Ok(bytes) => return Some(bytes),
                 Err(error) => {
-                    let path = self.config.file_name.clone();
+                    let path = self.options.config.file_name.clone();
                     let code = error.raw_os_error().unwrap_or(0);
                     let text = if [ErrorKind::NotFound, ErrorKind::PermissionDenied]
                         .contains(&error.kind())
@@ -914,14 +917,14 @@ impl Game {
 
     /// C: cfgfiles.c:set_configfile_name()
     pub(super) fn set_config_file_name(&mut self, name: &str) {
-        self.config.file_name = limited(name, BUFSZ);
+        self.options.config.file_name = limited(name, BUFSZ);
     }
 
     /// Reads the player's options: from the file that the command line or the
     /// environment names, or the usual one, and then from the environment.
     /// C: cfgfiles.c:rcfile()
     pub(crate) fn read_player_config(&mut self) {
-        self.options.phase = OptionPhase::Environment;
+        self.options.options.phase = OptionPhase::Environment;
         let (variable, options) = ["NETHACKOPTIONS", "HACKOPTIONS"]
             .into_iter()
             .find_map(|name| {
@@ -933,20 +936,21 @@ impl Game {
         let is_file_name = options
             .as_deref()
             .is_some_and(|options| options.starts_with(['/', '\\', '@']));
-        let (source, mut file, extra) = if let Some(file) = self.config.command_line_file.clone() {
-            (
-                "command line",
-                Some(file),
-                options.filter(|_| !is_file_name),
-            )
-        } else if is_file_name {
-            let name = options.unwrap_or_default();
-            let name = name.strip_prefix('@').unwrap_or(&name).to_owned();
-            (variable, Some(name), None)
-        } else {
-            ("", None, options)
-        };
-        self.options.phase = OptionPhase::ConfigFile;
+        let (source, mut file, extra) =
+            if let Some(file) = self.options.config.command_line_file.clone() {
+                (
+                    "command line",
+                    Some(file),
+                    options.filter(|_| !is_file_name),
+                )
+            } else if is_file_name {
+                let name = options.unwrap_or_default();
+                let name = name.strip_prefix('@').unwrap_or(&name).to_owned();
+                (variable, Some(name), None)
+            } else {
+                ("", None, options)
+            };
+        self.options.options.phase = OptionPhase::ConfigFile;
         if let Some(name) = file.take_if(|name| name.len() >= BUFSZ / 2) {
             self.begin_config_errors(true, source, false);
             self.config_error(&format!(
@@ -966,13 +970,13 @@ impl Game {
         if let Some(options) = extra {
             self.read_environment_options(variable, &options);
         }
-        self.config.command_line_file = None;
+        self.options.config.command_line_file = None;
     }
 
     /// Reads `bytes`, the contents of the usual configuration file.
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_default_config(&mut self, bytes: &[u8]) {
-        self.options.phase = OptionPhase::ConfigFile;
+        self.options.options.phase = OptionPhase::ConfigFile;
         self.begin_config_errors(true, "", false);
         self.read_config_text(&decode_text(bytes), ChangedBy::InConfig);
         self.end_config_errors();
@@ -981,7 +985,7 @@ impl Game {
     /// Reads `options`, the value of environment variable `variable`.
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_environment_options(&mut self, variable: &str, options: &str) {
-        self.options.phase = OptionPhase::Environment;
+        self.options.options.phase = OptionPhase::Environment;
         self.begin_config_errors(false, variable, false);
         self.parse_options(options, true, false);
         self.end_config_errors();
@@ -992,7 +996,7 @@ impl Game {
     /// C: cfgfiles.c:do_write_config_file()
     pub(crate) fn save_options_command(&mut self) -> i32 {
         use crate::program::version::FIRST_SAVED_OPTIONS_VERSION;
-        if self.config.file_name.is_empty() {
+        if self.options.config.file_name.is_empty() {
             self.print_message("Strange, could not figure out config file name.");
             return ECMD_OK;
         }
@@ -1006,7 +1010,7 @@ impl Game {
                 self.window.wait_synch();
             }
         }
-        let name = self.config.file_name.clone();
+        let name = self.options.config.file_name.clone();
         let shown = &name[..name.floor_char_boundary(BUFSZ - 29)];
         if !self.ask_carefully(true, &format!("Overwrite config file {shown}?")) {
             return ECMD_OK;

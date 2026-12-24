@@ -9,7 +9,7 @@
 //! C: sys.c
 
 /// The settings of `sysconf`. A few others are with what they change:
-/// `Game::live_log_kinds`, `Game::bones_pools` and `Game::dump_log_format`.
+/// `Options::live_log_kinds`, `Options::bones_pools` and `Options::dump_log_format`.
 /// C: struct sysopt_s
 #[derive(Clone, Debug)]
 pub(crate) struct SystemOptions {

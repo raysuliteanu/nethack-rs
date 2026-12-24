@@ -525,7 +525,7 @@ impl Game {
                 |g| g.hallucination_color(Some("amber")),
             );
             self.print_message(&format!("{what} {color}."));
-            self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+            self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
             let known = !self.hallucination();
             self.objects.get_mut(object).buc_known = known;
         }
@@ -1421,7 +1421,7 @@ impl Game {
                     }
                     if !self.blind() {
                         self.object_glows(object, "amber", "");
-                        self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+                        self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
                         self.objects.get_mut(object).buc_known = true;
                         any = true;
                     }
@@ -1469,14 +1469,14 @@ impl Game {
                 self.you_feel(&format!("the {what} of {god} over {name}."));
             } else if cursed {
                 self.object_glows(weapon, "amber", &repair);
-                self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+                self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
             } else {
                 let (what, color) = self.in_call_order(
                     |g| g.your_object_with_verb_capitalized(weapon, Some("softly glow")),
                     |g| an(g.hallucination_color(Some("light blue"))),
                 );
                 self.print_message(&format!("{what} with {color} aura{repair}."));
-                self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+                self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
             }
             if cursed {
                 self.uncurse(weapon);
@@ -1735,7 +1735,7 @@ impl Game {
         if !self.hero_can_pray(true) {
             return ECMD_OK;
         }
-        if self.wizard_mode
+        if self.options.wizard_mode
             && !matches!(
                 self.loop_state.prayer.kind,
                 PrayerKind::ToMoloch | PrayerKind::ByUndead
@@ -2328,7 +2328,7 @@ impl Game {
             return false;
         }
         // The chance goes down as the number of artifacts goes up.
-        let gives = if self.wizard_mode {
+        let gives = if self.options.wizard_mode {
             self.ask_yes_or_no("Gift an artifact?") == b'y'
         } else {
             self.rng.below(6 + 2 * self.hero.gifts * count) == 0

@@ -455,7 +455,7 @@ impl Game {
                 spot = self.hero.position;
             }
         }
-        if !self.wizard_mode {
+        if !self.options.wizard_mode {
             return None;
         }
         let name = self.monster_name_never_it(monster);
@@ -515,7 +515,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let here = m.position;
-        if self.instance_flags.monster_teleport_control
+        if self.options.instance_flags.monster_teleport_control
             && here.x != 0
             && let Some(to) = self.ask_monster_destination(monster, here, None)
         {

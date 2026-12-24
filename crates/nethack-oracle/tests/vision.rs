@@ -64,7 +64,7 @@ unsafe fn reset_c_game(game: &Game) {
         flags.dark_room = game.flags.dark_room.into();
         flags.lit_corridor = game.flags.lit_corridor.into();
         flags.showrace = game.flags.showrace.into();
-        (*(&raw mut g::iflags)).wc_color = game.instance_flags.wc_color.into();
+        (*(&raw mut g::iflags)).wc_color = game.options.instance_flags.wc_color.into();
         // The in-process oracle has no strong seed; the Rust side is told
         // the same (no reseeding in mklev()).
         g::has_strong_rngseed = 0;

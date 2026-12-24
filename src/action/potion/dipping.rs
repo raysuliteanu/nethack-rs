@@ -59,7 +59,7 @@ impl Game {
             _ if at_pool => "pool",
             _ => "",
         };
-        let at_here = !self.instance_flags.menu_requested && !into.is_empty();
+        let at_here = !self.options.instance_flags.menu_requested && !into.is_empty();
         let what_ok = if at_here { dip_hands_ok } else { dip_ok };
         let Some(chosen) = self.get_object("dip", what_ok, false, true) else {
             return ECMD_CANCEL;

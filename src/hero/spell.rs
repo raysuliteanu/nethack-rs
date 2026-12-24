@@ -1448,7 +1448,7 @@ impl Game {
     fn spell_menu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        let has_tabs = self.instance_flags.menu_tab_sep;
+        let has_tabs = self.options.instance_flags.menu_tab_sep;
         let separator = if has_tabs { '\t' } else { ' ' };
         // Where a letter would go.
         let indent = if what == SpellMenu::Dump { "" } else { "    " };
@@ -1459,7 +1459,7 @@ impl Game {
         if has_tabs {
             heading = "Name\tLevel\tCategory\tFail\tRetention".to_owned();
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             heading.push_str(&format!("{separator}{:>6}", "turns"));
         }
         self.add_menu_heading(win, &heading);
@@ -1479,7 +1479,7 @@ impl Game {
             } else {
                 format!("{name:<20}  {spell_level:2}   {mnemonic:<12} {fails:3}% {retention:>9}")
             };
-            if self.wizard_mode {
+            if self.options.wizard_mode {
                 // UB-064, bug-compatible with C: in sorted order, these are the
                 // turns of another spell.
                 let turns = self.spellbook[position].retention;

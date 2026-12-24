@@ -362,11 +362,11 @@ impl Game {
                 self.monsters.get_mut(monster).undetected = false;
                 self.update_location(to.0, to.1);
             }
-            self.instance_flags.last_msg = NO_MESSAGE;
+            self.options.instance_flags.last_msg = NO_MESSAGE;
             if self.trigger_monster_trap(monster, 0) == TrapResult::Killed {
                 self.change_luck(-1);
             }
-            if self.instance_flags.last_msg != NO_MESSAGE {
+            if self.options.instance_flags.last_msg != NO_MESSAGE {
                 trapped += 1;
                 continue;
             }

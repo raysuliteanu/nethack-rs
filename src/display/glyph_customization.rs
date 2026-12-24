@@ -433,19 +433,19 @@ impl Game {
     ) {
         let customizations = &self.display.symbols.customizations[set as usize];
         let is_unicode = self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
-        if self.instance_flags.customsymbols && characters && is_unicode {
+        if self.options.instance_flags.customsymbols && characters && is_unicode {
             for &(glyph, code) in &customizations.characters.1 {
                 self.display.glyph_map[glyph as usize].character = char::from_u32(code);
             }
         }
-        if self.instance_flags.customcolors && colors {
+        if self.options.instance_flags.customcolors && colors {
             for &(glyph, color) in &customizations.colors.1 {
                 let entry = &mut self.display.glyph_map[glyph as usize];
                 entry.custom_color = color;
                 entry.terminal_color = crate::interface::colors::closest_terminal_color(color);
             }
         }
-        self.instance_flags.pending_customizations =
+        self.options.instance_flags.pending_customizations =
             !customizations.characters.1.is_empty() || !customizations.colors.1.is_empty();
     }
 
@@ -454,7 +454,7 @@ impl Game {
     /// C: glyphs.c:maybe_shuffle_customizations()
     /// C: glyphs.c:shuffle_customizations()
     pub(crate) fn shuffle_customizations(&mut self) {
-        if !std::mem::take(&mut self.instance_flags.pending_customizations) {
+        if !std::mem::take(&mut self.options.instance_flags.pending_customizations) {
             return;
         }
         let appearances: Vec<usize> = (self.object_types.description_index.iter())

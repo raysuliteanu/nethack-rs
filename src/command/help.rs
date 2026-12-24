@@ -152,8 +152,8 @@ impl Game {
         let mut topics = Vec::new();
         for (topic, text) in HELP_MENU {
             let text = match topic {
-                HelpTopic::File(WIZARD_HELP) if !self.wizard_mode => continue,
-                HelpTopic::File(USAGE_HELP) if self.system_options.hides_usage => continue,
+                HelpTopic::File(WIZARD_HELP) if !self.options.wizard_mode => continue,
+                HelpTopic::File(USAGE_HELP) if self.options.system_options.hides_usage => continue,
                 HelpTopic::File(OPTION_MENU_HELP) => text.replace("%s", &self.option_keys()),
                 _ => text.to_owned(),
             };
@@ -206,6 +206,7 @@ impl Game {
     fn option_keys(&self) -> String {
         let keys = |name: &str| {
             let key = self
+                .options
                 .key_bindings
                 .command_by_function(command_function(name));
             (key != 0).then(|| visible_control(key))
@@ -227,7 +228,7 @@ impl Game {
     /// C: pager.c:docontact()
     fn show_contact(&mut self) {
         let window = self.window.create_window(WindowKind::Text);
-        let system = &self.system_options;
+        let system = &self.options.system_options;
         let local = match (&system.support, system.formatted_wizards.clone()) {
             (Some(support), _) => Some(support.clone()),
             (None, Some(wizards)) => Some(format!("contact {wizards}.")),
@@ -323,7 +324,7 @@ impl Game {
     pub(super) fn put_direction_keys(&mut self, window: WindowId, center: char, straight: bool) {
         let [h, y, k, u, l, n, j, b]: [String; 8] = std::array::from_fn(|direction| {
             let walk = command_function(MOVE_CMDS[direction][MV_WALK]);
-            visible_control(self.key_bindings.command_by_function(walk))
+            visible_control(self.options.key_bindings.command_by_function(walk))
         });
         let lines = if straight {
             [
@@ -411,13 +412,13 @@ impl Game {
                 break;
             }
         }
-        if !self.key_bindings.num_pad {
+        if !self.options.key_bindings.num_pad {
             if key.is_ascii_digit() {
                 return Some("start of, or continuation of, a count".to_owned());
             }
         } else {
             let is_meta = key & 0x80 != 0;
-            let compatible = self.key_bindings.hack_compatible;
+            let compatible = self.options.key_bindings.hack_compatible;
             match key & 0x7f {
                 b'5' => {
                     let how = if compatible != is_meta { "run" } else { "rush" };
@@ -430,12 +431,12 @@ impl Game {
         let special = self.miscellaneous_keys();
         if let Some((_, what)) = special
             .iter()
-            .find(|(it, _)| self.key_bindings.special_key(*it) == key)
+            .find(|(it, _)| self.options.key_bindings.special_key(*it) == key)
         {
             return Some((*what).to_owned());
         }
-        let bound = self.key_bindings.get(key)?;
-        let command = command_info(self.key_bindings.bindings[bound].command?);
+        let bound = self.options.key_bindings.get(key)?;
+        let command = command_info(self.options.key_bindings.bindings[bound].command?);
         let mut text = command.description.unwrap_or("(null)").to_owned();
         if command.name == "reqmenu" {
             text = text.replacen(
@@ -457,7 +458,7 @@ impl Game {
     /// C: misc_keys[]
     fn miscellaneous_keys(&self) -> Vec<(SpecialKey, &'static str)> {
         let mut keys = vec![(SpecialKey::Escape, ESCAPE_HELP)];
-        if self.instance_flags.num_pad {
+        if self.options.instance_flags.num_pad {
             keys.push((SpecialKey::Count, COUNT_HELP));
         }
         keys
@@ -471,7 +472,7 @@ impl Game {
         // Two of the keys may be the same, or not be set.
         let (mut shown, mut missing) = (Vec::new(), Vec::new());
         for (special, text) in self.miscellaneous_keys() {
-            let key = self.key_bindings.special_key(special);
+            let key = self.options.key_bindings.special_key(special);
             if key != 0 && !used[usize::from(key)] {
                 used[usize::from(key)] = true;
                 shown.push((key, text));
@@ -491,7 +492,7 @@ impl Game {
         put(self, "Directional keys:");
         self.put_direction_keys(window, '.', false);
         put(self, "");
-        let shift = if self.instance_flags.num_pad {
+        let shift = if self.options.instance_flags.num_pad {
             "Meta"
         } else {
             put(
@@ -527,7 +528,7 @@ impl Game {
             ("General commands:", GENERALCMD, ignored),
             ("Game commands:", 0, GENERALCMD | ignored),
         ];
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             sections.push(("Debug mode commands:", WIZMODECMD, INTERNALCMD));
         }
         for (heading, wanted, excluded) in sections {
@@ -559,9 +560,10 @@ impl Game {
                 continue;
             }
             let bound = self
+                .options
                 .key_bindings
                 .get(key)
-                .and_then(|b| self.key_bindings.bindings[b].command);
+                .and_then(|b| self.options.key_bindings.bindings[b].command);
             let Some(command) = bound.map(command_info).filter(|c| listed(c)) else {
                 continue;
             };
@@ -585,7 +587,8 @@ impl Game {
     /// Whether a key that is not in `skipped` is bound to command `command`.
     /// C: cmd.c:keylist_func_has_key()
     fn command_has_key(&self, command: usize, skipped: &[bool; 256]) -> bool {
-        self.key_bindings
+        self.options
+            .key_bindings
             .bindings
             .iter()
             .any(|b| b.command == Some(command) && !skipped[usize::from(b.key)])
@@ -637,7 +640,7 @@ impl Game {
                 }
                 (b's', b':', text, Choice::EndSearch)
             });
-            if self.wizard_mode {
+            if self.options.wizard_mode {
                 let text = if one_list {
                     "Switch to showing debugging commands in separate section"
                 } else {
@@ -664,22 +667,25 @@ impl Game {
                 (false, "Extended commands"),
                 (true, "Debugging Extended Commands"),
             ] {
-                if debugging && (one_list || !self.wizard_mode) {
+                if debugging && (one_list || !self.options.wizard_mode) {
                     break;
                 }
                 let mut headed = false;
                 for (at, command) in EXTCMDLIST.iter().enumerate() {
-                    let completes = self.key_bindings.completes(at);
+                    let completes = self.options.key_bindings.completes(at);
                     let for_wizards = command.flags & WIZMODECMD != 0;
                     if command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) != 0
                         || (only_autocompleted && !completes)
-                        || (for_wizards && !self.wizard_mode)
+                        || (for_wizards && !self.options.wizard_mode)
                         || (!one_list && debugging != for_wizards)
                     {
                         continue;
                     }
                     let mut text = command.description.unwrap_or("(null)").to_owned();
-                    if !self.wizard_mode && !self.flags.explore && command.flags & GENERALCMD != 0 {
+                    if !self.options.wizard_mode
+                        && !self.flags.explore
+                        && command.flags & GENERALCMD != 0
+                    {
                         text = text.replacen(
                             " been genocided or become extinct",
                             " been genocided",
@@ -715,7 +721,7 @@ impl Game {
             } else {
                 self.add_menu_text(window, "[A] Command autocompletes");
                 let request = command_function("reqmenu");
-                let key = visible_control(self.key_bindings.command_by_function(request));
+                let key = visible_control(self.options.key_bindings.command_by_function(request));
                 self.add_menu_text(window, &format!("[m] Command accepts '{key}' prefix"));
             }
             self.window.end_menu(window, None);

@@ -634,7 +634,7 @@ impl Game {
                 return Ok(None);
             }
             let original = self.hero.original_species;
-            if self.wizard_mode
+            if self.options.wizard_mode
                 && self.hero_polymorphed()
                 && (species == original
                     || (original == PM_CLERIC

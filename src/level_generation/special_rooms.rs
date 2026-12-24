@@ -94,7 +94,8 @@ impl Game {
     /// C: mkroom.c:mkshop()
     fn make_shop(&mut self) {
         // Wizard mode can pick the type.
-        let wish = crate::options::environment_variable("SHOPTYPE").filter(|_| self.wizard_mode);
+        let wish =
+            crate::options::environment_variable("SHOPTYPE").filter(|_| self.options.wizard_mode);
         let mut wanted = None;
         if let Some(wish) = &wish {
             let letter = wish.chars().next().unwrap_or_default();
@@ -254,7 +255,7 @@ impl Game {
             if eligible
                 && (self.level.rooms[index].door_count == 1
                     || self.rng.below(5) == 0
-                    || self.wizard_mode)
+                    || self.options.wizard_mode)
             {
                 return Some(index);
             }

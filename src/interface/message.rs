@@ -119,7 +119,7 @@ impl Game {
     /// Sends a message to the message window.
     /// C: pline.c:putmesg()
     fn put_message(&mut self, line: &str) {
-        if self.instance_flags.debug_prevent_messages {
+        if self.options.instance_flags.debug_prevent_messages {
             return;
         }
         let mut attribute = TextAttribute::NONE.0;
@@ -142,7 +142,7 @@ impl Game {
             && !line.is_empty()
             && crate::dungeon::level::is_on_map(at.x, at.y)
         {
-            let mode = match self.instance_flags.position_coordinates as u8 {
+            let mode = match self.options.instance_flags.position_coordinates as u8 {
                 crate::interface::pick_position::GPCOORDS_NONE => {
                     crate::interface::pick_position::GPCOORDS_COMFULL
                 }
@@ -164,9 +164,11 @@ impl Game {
         if self.interface.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplog_message(&line);
         }
-        if self.interface.message_state.showing_message || !self.instance_flags.window_initialized {
+        if self.interface.message_state.showing_message
+            || !self.options.instance_flags.window_initialized
+        {
             self.window.raw_print(&line);
-            self.instance_flags.last_msg = PLNMSG_UNKNOWN;
+            self.options.instance_flags.last_msg = PLNMSG_UNKNOWN;
             return;
         }
         self.interface.message_state.showing_message = true;
@@ -195,7 +197,7 @@ impl Game {
         self.put_message(&line);
 
         self.exec_message_handler(&line);
-        self.instance_flags.last_msg = PLNMSG_UNKNOWN;
+        self.options.instance_flags.last_msg = PLNMSG_UNKNOWN;
         self.interface.message_state.previous_message = line;
         if message_type == MSGTYP_STOP {
             let win = self.interface.windows.message;
@@ -298,7 +300,7 @@ impl Game {
         }
         self.print_message(&explanation);
         self.print_message("Please report these messages to devteam@nethack.org.");
-        if let Some(support) = self.system_options.support.clone() {
+        if let Some(support) = self.options.system_options.support.clone() {
             let text = format!("Alternatively, contact local support: {support}");
             self.print_message(&text);
         }
@@ -338,7 +340,7 @@ impl Game {
     /// Runs the program that the system configuration names with the message.
     /// C: pline.c:execplinehandler()
     fn exec_message_handler(&self, line: &str) {
-        let Some(handler) = &self.system_options.message_handler else {
+        let Some(handler) = &self.options.system_options.message_handler else {
             return;
         };
         let mut command = std::process::Command::new(handler);
@@ -455,14 +457,14 @@ impl Game {
     pub fn init_windows(&mut self) {
         self.tell_port_settings();
         self.window.init_window_port();
-        self.instance_flags.color_count = self.window.color_count() as u32;
+        self.options.instance_flags.color_count = self.window.color_count() as u32;
         // The tty game lets the status lines change in the game.
         let (_, more) = self.window.capabilities();
         if self.window.asks_itself() && more & crate::options::capabilities::STATUS_LINES != 0 {
             let changed_by = crate::options::ChangedBy::InGame;
             self.set_option_changed_by("statuslines", changed_by);
         }
-        self.instance_flags.window_initialized = true;
+        self.options.instance_flags.window_initialized = true;
     }
 }
 

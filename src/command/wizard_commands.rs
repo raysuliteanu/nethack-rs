@@ -283,11 +283,12 @@ impl Game {
     pub(super) fn identify_command(&mut self) -> i32 {
         const CONTROL_I: i32 = 0x09;
         let key = self
+            .options
             .key_bindings
             .command_by_function(crate::command::command_function("wizidentify"));
-        self.instance_flags.override_id = if key != 0 { i32::from(key) } else { CONTROL_I };
+        self.options.instance_flags.override_id = if key != 0 { i32::from(key) } else { CONTROL_I };
         self.display_inventory(b"", false);
-        self.instance_flags.override_id = 0;
+        self.options.instance_flags.override_id = 0;
         ECMD_OK
     }
 
@@ -303,9 +304,9 @@ impl Game {
         for engraving in 0..self.level.engravings.len() {
             self.map_engraving(engraving, true);
         }
-        self.accessibility.notices_blocked += 1;
+        self.options.accessibility.notices_blocked += 1;
         self.map_level();
-        self.accessibility.notices_blocked -= 1;
+        self.options.accessibility.notices_blocked -= 1;
         self.hero.properties[CONFUSION].intrinsic = confusion;
         self.hero.properties[HALLUC].intrinsic = hallucination;
         ECMD_OK
@@ -314,9 +315,9 @@ impl Game {
     /// The `#wizgenesis` command.
     /// C: wizcmds.c:wiz_genesis()
     pub(super) fn genesis_command(&mut self) -> i32 {
-        let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
+        let off = std::mem::replace(&mut self.options.instance_flags.debug_mongen, false);
         self.create_chosen_monster();
-        self.instance_flags.debug_mongen = off;
+        self.options.instance_flags.debug_mongen = off;
         ECMD_OK
     }
 
@@ -565,10 +566,10 @@ impl Game {
             self.print_message(prompt);
             prompt = "Next monster:";
             let verbose = std::mem::replace(&mut self.flags.verbose, false);
-            let describe = std::mem::replace(&mut self.instance_flags.autodescribe, true);
+            let describe = std::mem::replace(&mut self.options.instance_flags.autodescribe, true);
             let answer = self.get_position(&mut at, true, Some("a monster"));
             self.flags.verbose = verbose;
-            self.instance_flags.autodescribe = describe;
+            self.options.instance_flags.autodescribe = describe;
             if answer < 0 || at.x < 1 {
                 break;
             }
@@ -647,7 +648,7 @@ impl Game {
         };
         let name = self.monster_name_with(monster, article, adjective, suppress, false);
         let nonliving = self.monster_type_of(monster).nonliving();
-        if !self.instance_flags.menu_requested {
+        if !self.options.instance_flags.menu_requested {
             // Normal case: hero is credited/blamed.
             let verb = if nonliving { "destroy" } else { "kill" };
             self.you(&format!("{verb} {name}!"));
@@ -668,7 +669,7 @@ impl Game {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
-        if self.instance_flags.cmdassist {
+        if self.options.instance_flags.cmdassist {
             self.add_menu_text(
                 win,
                 &format!(
@@ -873,7 +874,7 @@ impl Game {
             }
         }
         // Decide whether a valid monster was chosen.
-        if self.wizard_mode && matches!(name, "*" | "random") {
+        if self.options.wizard_mode && matches!(name, "*" | "random") {
             request.random = true;
             return Some(request);
         }
@@ -1037,7 +1038,7 @@ impl Game {
         // Less than none stands for those that are here already.
         let wanted = nethack_data::support::util::leading_integer(&answer);
         let most = ((COLNO - 1) * ROWNO) as u32;
-        let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
+        let off = std::mem::replace(&mut self.options.instance_flags.debug_mongen, false);
         for _ in 0..wanted.unsigned_abs().min(most) {
             let monster = if wanted > 0 {
                 let species = self.random_species();
@@ -1049,7 +1050,7 @@ impl Game {
                 self.migrate_to_level(monster, next, MIGR_RANDOM);
             }
         }
-        self.instance_flags.debug_mongen = off;
+        self.options.instance_flags.debug_mongen = off;
         ECMD_OK
     }
 
@@ -1185,7 +1186,7 @@ impl Game {
         if self.action_context.digging.level == here {
             self.action_context.digging = crate::action_context::DigInfo::default();
         }
-        self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
+        self.options.instance_flags.travel_destination = Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         self.free_hero_from_trap(false);
         self.check_special_room(true);
@@ -1314,7 +1315,7 @@ impl Game {
             let hero = g.hero.position;
             g.in_wizards_tower(hero)
         };
-        self.instance_flags.lua_testing = true;
+        self.options.instance_flags.lua_testing = true;
         self.discard_level();
         self.level_generation.making_level = true;
         self.init_level_objects();
@@ -1328,7 +1329,7 @@ impl Game {
         self.finish_scripted_level()
             .unwrap_or_else(|e| panic!("fixing up the level: {e:?}"));
         self.arrive_on_remade_level(in_tower);
-        self.instance_flags.lua_testing = false;
+        self.options.instance_flags.lua_testing = false;
         ECMD_OK
     }
 

@@ -558,7 +558,7 @@ impl Game {
                     format!("lead {}", self.poor_steed_name(steed))
                 };
                 self.you(&format!("{how} into {whose} pit!"));
-            } else if self.instance_flags.menu_requested && known {
+            } else if self.options.instance_flags.menu_requested && known {
                 let how = self.hero_locomotion("lower yourself");
                 self.you(&format!("carefully {how} into the pit."));
                 deliberate = true;

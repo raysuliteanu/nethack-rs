@@ -390,7 +390,7 @@ impl Game {
             self.add_to_bill(object, false, false, tipping);
         }
         // Its price is not to be part of its name in the next message.
-        self.instance_flags.suppress_price += 1;
+        self.options.instance_flags.suppress_price += 1;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if !tipping {
             let hero_level = self.hero.level;
@@ -430,7 +430,7 @@ impl Game {
             }
             self.drop_free(object, false);
         }
-        self.instance_flags.suppress_price -= 1;
+        self.options.instance_flags.suppress_price -= 1;
         if description_known {
             self.make_known(HORN_OF_PLENTY);
         }

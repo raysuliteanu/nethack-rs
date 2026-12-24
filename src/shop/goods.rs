@@ -1620,9 +1620,9 @@ impl Game {
             o.contents_known = false;
         }
         // Suppress invent-style price; caller will add billing-style price.
-        self.instance_flags.suppress_price += 1;
+        self.options.instance_flags.suppress_price += 1;
         let mut name = self.full_object_name(object);
-        self.instance_flags.suppress_price -= 1;
+        self.options.instance_flags.suppress_price -= 1;
         let o = self.objects.get_mut(object);
         if has_contents {
             // Buy_container() sets no_charge for a container that has just

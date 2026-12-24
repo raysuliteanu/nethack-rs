@@ -138,7 +138,7 @@ impl Game {
                     self.hero.dx = i32::from(travel_x - here_x);
                     self.hero.dy = i32::from(travel_y - here_y);
                     self.set_multi_turn(0);
-                    self.instance_flags.travel_destination =
+                    self.options.instance_flags.travel_destination =
                         nethack_data::support::coord::Coord { x: 0, y: 0 };
                 }
                 return true;
@@ -239,7 +239,7 @@ impl Game {
                                         if visited {
                                             self.you("stop, unsure which way to go.");
                                         } else {
-                                            self.instance_flags.travel_destination =
+                                            self.options.instance_flags.travel_destination =
                                                 nethack_data::support::coord::Coord { x: 0, y: 0 };
                                         }
                                     }

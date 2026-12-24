@@ -122,7 +122,7 @@ impl Game {
         if !self.is_pool(hero.x, hero.y) {
             if water_plane {
                 self.you("pop into an air bubble.");
-                self.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
+                self.options.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
             } else if self.is_lava(hero.x, hero.y) {
                 let water = self.hallucination_liquid("water");
                 self.you(&format!("leave the {water}...")); // Oops!
@@ -184,7 +184,7 @@ impl Game {
             "Back"
         };
         self.print_message(&format!("{back} {preposition} {what}."));
-        self.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
+        self.options.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
     }
 
     /// Life-saving has taken the hero from where they died of `how`.
@@ -231,12 +231,12 @@ impl Game {
         if !told {
             self.back_on_ground(true);
         }
-        self.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND; // For describe_decor().
+        self.options.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND; // For describe_decor().
         // Feedback just disclosed this.
         self.update_last_seen_terrain(hero);
         let seen =
             self.level.memory[crate::dungeon::level::cell_index(hero.x, hero.y)].last_seen_terrain;
-        self.instance_flags.previous_decor = seen as i8;
+        self.options.instance_flags.previous_decor = seen as i8;
     }
 
     /// A random good position next to the hero, for them.
@@ -514,7 +514,7 @@ impl Game {
     /// C: trap.c:lava_effects()
     pub(crate) fn lava_burns_hero(&mut self) -> bool {
         let damage = self.rng.dice(6, 6); // Only applicable for water walking.
-        if self.instance_flags.in_lava_effects != 0 {
+        if self.options.instance_flags.in_lava_effects != 0 {
             return false;
         }
         let hero = self.hero.position;
@@ -540,12 +540,12 @@ impl Game {
             let what = self.your_object_with_verb_capitalized(boots, Some("burst"));
             self.print_message(&format!("{what} into flame!"));
             told += 1;
-            self.instance_flags.in_lava_effects += 1; // (See above.)
+            self.options.instance_flags.in_lava_effects += 1; // (See above.)
             self.armor_off(crate::action::wear::ArmorSlot::Boots);
             if self.objects.get(boots).id != protected {
                 self.use_up(boots);
             }
-            self.instance_flags.in_lava_effects -= 1;
+            self.options.instance_flags.in_lava_effects -= 1;
             burnt += 1;
         }
         if !resists(self) {
@@ -627,9 +627,10 @@ impl Game {
     /// The hero dies in lava, and gets out of it if their life is saved.
     /// C: trap.c:lava_effects()
     fn hero_burns_up(&mut self, damage: i32, protected: u32, burnt: i32, told: i32) -> bool {
-        let survives = self.has_property(LIFESAVED) || self.flags.explore || self.wizard_mode;
+        let survives =
+            self.has_property(LIFESAVED) || self.flags.explore || self.options.wizard_mode;
         let (mut burnt, mut told) = (burnt, told);
-        self.instance_flags.in_lava_effects += 1; // (See above.)
+        self.options.instance_flags.in_lava_effects += 1; // (See above.)
         for object in self.objects.object_chain(self.inventory) {
             if !self.objects.contains(object) {
                 continue;
@@ -698,7 +699,7 @@ impl Game {
             // Nowhere safe to land; repeat burning loop.
             self.print_message("You're still burning.");
         }
-        self.instance_flags.in_lava_effects -= 1;
+        self.options.instance_flags.in_lava_effects -= 1;
         if !lands {
             // Nowhere safe to go.
             if !self.has_property(FIRE_RES) {

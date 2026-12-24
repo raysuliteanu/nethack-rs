@@ -93,7 +93,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             let verb = verb_tense(None, verb);
             self.print_message(&format!("{name} {verb}!"));
-            self.instance_flags.last_msg = PLNMSG_GROWL;
+            self.options.instance_flags.last_msg = PLNMSG_GROWL;
             if self.action_context.run_mode != 0 {
                 self.set_multi_turn(0);
             }

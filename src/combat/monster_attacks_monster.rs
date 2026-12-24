@@ -451,7 +451,7 @@ impl Game {
         let t = self.creature_type(aggressor);
         let mut a = t.attacks[index];
         let mut substituted = false;
-        if !self.system_options.seduce {
+        if !self.options.system_options.seduce {
             // All attacks of an incubus change, but of others only that one.
             if t.attacks[0].damage_type == AD_SSEX {
                 a = ATTACKS_INSTEAD_OF_SEDUCTION[index];
@@ -731,7 +731,7 @@ impl Game {
             return;
         }
         let was_hider = self.monsters.get(monster).id == self.loop_state.last_hider_id;
-        if was_hider && self.instance_flags.last_msg == PLNMSG_HIDE_UNDER {
+        if was_hider && self.options.instance_flags.last_msg == PLNMSG_HIDE_UNDER {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} emerges from hiding."));
         } else if was_hider {
@@ -1957,7 +1957,7 @@ impl Game {
             None if t.has_damage_type(AD_SEDU) => AD_SEDU,
             None => AD_PHYS,
         };
-        let damage_type = if damage_type == AD_SSEX && !self.system_options.seduce {
+        let damage_type = if damage_type == AD_SSEX && !self.options.system_options.seduce {
             AD_SEDU
         } else {
             damage_type

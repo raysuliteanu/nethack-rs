@@ -85,7 +85,7 @@ impl Game {
     pub(crate) fn notice_monster(&mut self, monster: MonsterId) {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
         use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
-        let state = self.accessibility;
+        let state = self.options.accessibility;
         if !state.monster_notices || state.notices_blocked != 0 {
             return;
         }
@@ -138,7 +138,7 @@ impl Game {
     /// C: hack.c:notice_all_mons()
     /// C: hack.c:notice_mons_cmp()
     pub(crate) fn notice_all_monsters(&mut self, resets: bool) {
-        let state = self.accessibility;
+        let state = self.options.accessibility;
         if !state.monster_notices || state.notices_blocked != 0 {
             return;
         }
@@ -173,7 +173,7 @@ impl Game {
     /// C: monmove.c:msg_mon_movement()
     pub(crate) fn report_monster_movement(&mut self, monster: MonsterId, old_x: i16, old_y: i16) {
         use nethack_data::tables::ids::BOLT_LIM;
-        if !self.accessibility.monster_movement
+        if !self.options.accessibility.monster_movement
             || !self.can_spot_monster(monster)
             || !self.monsters.get(monster).spotted
         {
@@ -800,7 +800,7 @@ impl Game {
                 told = self.hero_enters_water();
             }
             let hero = self.hero.position;
-            if self.is_lava(hero.x, hero.y) && self.instance_flags.in_lava_effects == 0 {
+            if self.is_lava(hero.x, hero.y) && self.options.instance_flags.in_lava_effects == 0 {
                 self.lava_burns_hero();
                 told = true;
             }

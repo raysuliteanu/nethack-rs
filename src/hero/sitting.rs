@@ -80,7 +80,7 @@ impl Game {
         let special = self.topology.in_v_tower(self.hero.level);
         if self.rng.roll(6) > 4 {
             let mut effect = self.rng.roll(13);
-            if self.wizard_mode {
+            if self.options.wizard_mode {
                 let answer = self.ask_line("Throne sit effect (1..13) [0=random]");
                 if answer.starts_with('\x1b') {
                     self.print_message("Never mind.");
@@ -105,7 +105,7 @@ impl Game {
         }
         if !special
             && self.rng.below(3) == 0
-            && (!self.wizard_mode || self.ask_yes_or_no("Analyze throne?") == b'y')
+            && (!self.options.wizard_mode || self.ask_yes_or_no("Analyze throne?") == b'y')
         {
             // May have teleported.
             self.throne_disappears(x, y);

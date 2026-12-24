@@ -504,7 +504,7 @@ impl Game {
     /// C: mon.c:mondead()
     pub(crate) fn kill_monster(&mut self, monster: MonsterId) {
         // Potential pet message; always clear global flag.
-        let be_sad = std::mem::replace(&mut self.instance_flags.sad_feeling, false);
+        let be_sad = std::mem::replace(&mut self.options.instance_flags.sad_feeling, false);
         self.monsters.get_mut(monster).hit_points = 0;
         self.save_monster_life(monster);
         if !self.monsters.get(monster).is_dead() {
@@ -818,7 +818,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} is {verb}{believed_y}!"));
         } else {
             // Sad feeling is deferred until after potential life saving.
-            self.instance_flags.sad_feeling = self.monsters.get(monster).tameness != 0;
+            self.options.instance_flags.sad_feeling = self.monsters.get(monster).tameness != 0;
         }
         // No corpse if digested, disintegrated or flammable golem burnt up;
         // negative adtyp means "disintegration" rather than real damage.
@@ -906,7 +906,7 @@ impl Game {
             self.impossible("m_detach: monster is already detached?");
         } else {
             self.monsters.get_mut(monster).state |= MON_DETACH;
-            self.instance_flags.monsters_to_purge += 1;
+            self.options.instance_flags.monsters_to_purge += 1;
         }
         // Hero is thrown from his steed when it disappears.
         if self.hero.steed == Some(monster) {
@@ -994,7 +994,7 @@ impl Game {
         let no_message = flags & XKILL_NOMSG != 0;
         let mut no_corpse = flags & XKILL_NOCORPSE != 0;
         // Potential pet message; always clear global flag.
-        let be_sad = std::mem::replace(&mut self.instance_flags.sad_feeling, false);
+        let be_sad = std::mem::replace(&mut self.options.instance_flags.sad_feeling, false);
         self.monsters.get_mut(monster).hit_points = 0; // Caller may not have.
         // KMH, conduct.
         if flags & XKILL_NOCONDUCT == 0 && self.first_breach(|c| &mut c.kills) {

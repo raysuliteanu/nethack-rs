@@ -267,7 +267,7 @@ impl Game {
     }
 
     fn put_discovery_heading(&mut self, window: WindowId, text: &str) {
-        let attribute = TextAttribute(self.instance_flags.menu_headings.attribute);
+        let attribute = TextAttribute(self.options.instance_flags.menu_headings.attribute);
         self.window.put_string(window, attribute, text);
     }
 
@@ -322,7 +322,7 @@ impl Game {
     /// C: o_init.c:dodiscovered()
     pub(crate) fn discoveries_command(&mut self) -> i32 {
         self.discoveries_order();
-        if self.instance_flags.menu_requested && !self.choose_discoveries_order(false) {
+        if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(false) {
             return ECMD_OK;
         }
         let order = self.discoveries_order();
@@ -469,7 +469,7 @@ impl Game {
     /// C: o_init.c:doclassdisco()
     pub(crate) fn class_discoveries_command(&mut self) -> i32 {
         self.discoveries_order();
-        if self.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
+        if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
             return ECMD_OK;
         }
         let order = self.discoveries_order();
@@ -492,7 +492,7 @@ impl Game {
                 }
             }
             Choice::Artifacts => {
-                if self.wizard_mode
+                if self.options.wizard_mode
                     && self.ask_yes_or_no("Dump information about all artifacts?") == b'y'
                 {
                     self.list_all_artifacts(window);

@@ -1470,13 +1470,13 @@ impl Game {
         add(self, reroll, no, "reroll another character", true);
         add(self, 0, no, "", false);
         // Identify what there is, without discovering it.
-        self.instance_flags.override_id += 1;
+        self.options.instance_flags.override_id += 1;
         for object in self.objects.object_chain(self.inventory) {
             let glyph = self.object_to_glyph(object);
             let name = self.distant_name(object, Self::full_object_name);
             add(self, 0, glyph, &name, false);
         }
-        self.instance_flags.override_id -= 1;
+        self.options.instance_flags.override_id -= 1;
         add(self, 0, no, "", false);
         let attributes = self.attribute_summary();
         add(self, 0, no, &attributes, false);

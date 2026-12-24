@@ -1038,7 +1038,7 @@ impl Game {
         self.extract_from_monster_inventory(monster, scroll, false);
         // 'last_msg' will be changed to PLNMSG_UNKNOWN if any messages are
         // given.
-        self.instance_flags.last_msg = PLNMSG_NONE;
+        self.options.instance_flags.last_msg = PLNMSG_NONE;
         self.report_reading(monster, scroll);
         if cursed || self.monsters.get(monster).confused {
             let here = self.hero.level;
@@ -1066,7 +1066,8 @@ impl Game {
             self.monster_teleports(monster, seen, object_seen, Some(SCR_TELEPORTATION));
         }
         // M_tele() handles makeknown().
-        if self.objects.get(scroll).description_known && self.instance_flags.last_msg != PLNMSG_NONE
+        if self.objects.get(scroll).description_known
+            && self.options.instance_flags.last_msg != PLNMSG_NONE
         {
             self.try_call(scroll);
         }

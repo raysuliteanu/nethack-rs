@@ -60,7 +60,7 @@ impl Game {
     fn ask_what_to_genocide(&mut self, question: &str, what: &str, attempt: i32) -> String {
         let hint = if attempt == 0 {
             String::new()
-        } else if self.instance_flags.cmdassist {
+        } else if self.options.instance_flags.cmdassist {
             format!(" [enter {what}, or '?']")
         } else {
             " [enter '?' to see previous genocides]".to_owned()
@@ -132,7 +132,7 @@ impl Game {
                     self.print_message("All such monsters are already nonexistent.");
                 } else if !members.is_empty() || class == Some(S_invisible) {
                     self.you("aren't permitted to genocide such monsters.");
-                } else if self.wizard_mode && answer.starts_with('*') {
+                } else if self.options.wizard_mode && answer.starts_with('*') {
                     let monsters: Vec<_> = self
                         .monsters
                         .monster_chain(self.level.monsters)

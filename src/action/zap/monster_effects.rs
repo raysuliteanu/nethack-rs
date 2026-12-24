@@ -666,7 +666,7 @@ impl Game {
             }
         };
         add(m.tameness != 0, "tame");
-        if m.tameness != 0 && self.wizard_mode {
+        if m.tameness != 0 && self.options.wizard_mode {
             let pet = m.extensions.as_ref().and_then(|x| x.pet.as_ref());
             let wants = pet
                 .filter(|_| !m.is_minion)

@@ -419,7 +419,7 @@ impl Game {
     /// C: dungeon.c:save_exclusions()
     pub(super) fn save_level(&mut self, writer: &mut SaveWriter, ledger: i32, free: bool) {
         // Purge any dead monsters and deleted objects.
-        if self.instance_flags.monsters_to_purge != 0 {
+        if self.options.instance_flags.monsters_to_purge != 0 {
             self.free_dead_monsters();
         }
         self.free_dead_objects();
@@ -767,7 +767,7 @@ impl Game {
         context.seer_turn -= turn;
         context.digging.last_dig_time -= turn;
         writer.structure(&mut context);
-        self.flags.debug = self.wizard_mode;
+        self.flags.debug = self.options.wizard_mode;
         writer.structure(&mut self.flags);
         let started = self.clock.play_time.counted_until;
         self.clock.play_time.total += self.clock.now - started;
@@ -952,25 +952,25 @@ impl Game {
     /// C: files.c:open_savefile()
     pub fn save_game(&mut self) -> bool {
         self.program.state.saving = true;
-        self.accessibility.notices_blocked += 1;
+        self.options.accessibility.notices_blocked += 1;
         let saved = self.write_save_file();
-        self.accessibility.notices_blocked -= 1;
+        self.options.accessibility.notices_blocked -= 1;
         self.program.state.saving = false;
         saved
     }
 
     fn write_save_file(&mut self) -> bool {
         self.hero.invulnerable = false;
-        self.hero.swallowed |= std::mem::take(&mut self.instance_flags.saved_swallowed);
-        self.hero.underwater |= std::mem::take(&mut self.instance_flags.saved_underwater);
-        self.hero.buried |= std::mem::take(&mut self.instance_flags.saved_buried);
+        self.hero.swallowed |= std::mem::take(&mut self.options.instance_flags.saved_swallowed);
+        self.hero.underwater |= std::mem::take(&mut self.options.instance_flags.saved_underwater);
+        self.hero.buried |= std::mem::take(&mut self.options.instance_flags.saved_buried);
         self.place_objects_in_limbo();
         if !self.program.state.something_worth_saving {
             return false;
         }
         let name = self.save_file_name();
         let messages = self.interface.windows.message;
-        if self.instance_flags.window_initialized && !self.program.state.hung_up {
+        if self.options.instance_flags.window_initialized && !self.program.state.hung_up {
             self.uncompress_file(&name);
             if self.program.playground.read(&name).is_ok() {
                 self.clear_window(messages);
@@ -995,7 +995,7 @@ impl Game {
         if self.flags.friday_13th {
             self.change_luck(1);
         }
-        if self.instance_flags.window_initialized {
+        if self.options.instance_flags.window_initialized {
             self.clear_window(messages);
         }
         let mut writer = SaveWriter::default();

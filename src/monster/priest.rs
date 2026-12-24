@@ -697,7 +697,7 @@ impl Game {
             suggested * count * 2
         );
         let name = self.monster_name_upper(priest);
-        let base = if self.wizard_mode {
+        let base = if self.options.wizard_mode {
             format!(" (base {suggested})")
         } else {
             String::new()

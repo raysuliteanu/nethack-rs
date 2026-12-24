@@ -158,7 +158,7 @@ impl Game {
         self.action_context.multi_turn_move = false;
         self.move_attempt = 0;
         self.multi_turn = 0;
-        self.instance_flags.menu_requested = false;
+        self.options.instance_flags.menu_requested = false;
         self.action_context.travel = false;
         self.action_context.travel_first_step = false;
         self.loop_state.travel_map = None;
@@ -175,7 +175,7 @@ impl Game {
         if !self.core_allows_command(command.name) {
             return false;
         }
-        if !self.wizard_mode && command.flags & WIZMODECMD != 0 {
+        if !self.options.wizard_mode && command.flags & WIZMODECMD != 0 {
             self.print_message(&format!("Unavailable command '{}'.", command.name));
             return false;
         }
@@ -195,7 +195,7 @@ impl Game {
         let mut key = key;
         let mut prefix_seen: Option<usize> = None;
         let mut was_m_prefix = false;
-        self.instance_flags.menu_requested = false;
+        self.options.instance_flags.menu_requested = false;
         self.action_context.no_pickup = false;
         loop {
             // got_prefix_input:
@@ -214,10 +214,11 @@ impl Game {
                 }
             }
             // Nothing to do but reset.
-            let escape = self.key_bindings.special_key(SpecialKey::Escape);
+            let escape = self.options.key_bindings.special_key(SpecialKey::Escape);
             if queued_command.is_none() && (key == 0 || key == 0xff || key == escape) {
                 if key == escape {
-                    self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
+                    self.options.instance_flags.sanity_no_check =
+                        self.options.instance_flags.sanity_check;
                 } else {
                     self.window.ring_bell();
                 }
@@ -230,8 +231,8 @@ impl Game {
                 self.action_context.travel_first_step = false;
             }
             let bound = queued_command.or_else(|| {
-                let binding = self.key_bindings.get(key);
-                let binding = binding.map(|at| &self.key_bindings.bindings[at]);
+                let binding = self.options.key_bindings.get(key);
+                let binding = binding.map(|at| &self.options.key_bindings.bindings[at]);
                 self.loop_state.command_parameter =
                     binding.and_then(|binding| binding.parameter.clone());
                 binding.and_then(|binding| binding.command)
@@ -243,7 +244,8 @@ impl Game {
                 );
                 self.loop_state.canned_queue.clear();
                 self.loop_state.repeat_queue.clear();
-                self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
+                self.options.instance_flags.sanity_no_check =
+                    self.options.instance_flags.sanity_check;
                 self.action_context.hero_moved = false;
                 self.multi_turn = 0;
                 return;
@@ -265,6 +267,7 @@ impl Game {
             {
                 // A prefix before a command that takes none.
                 let prefix_index = self
+                    .options
                     .key_bindings
                     .command_by_function(command_info(prefix).function);
                 let which = if prefix_index != 0 {
@@ -316,7 +319,8 @@ impl Game {
                     self.loop_state.repeat_queue.clear();
                 }
                 if flags & CMD_INSANE != 0 {
-                    self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
+                    self.options.instance_flags.sanity_no_check =
+                        self.options.instance_flags.sanity_check;
                 }
                 self.loop_state.extended_command = None;
                 let r = self.run_extended_command(prefix_text);
@@ -357,7 +361,7 @@ impl Game {
                     }
                     self.move_hero();
                     self.action_context.force_fight = false;
-                    self.instance_flags.menu_requested = false;
+                    self.options.instance_flags.menu_requested = false;
                     return;
                 } else if self.move_attempt & DOMOVE_RUSH != 0 {
                     if first_time {
@@ -370,7 +374,7 @@ impl Game {
                     }
                     self.action_context.multi_turn_move = true;
                     self.move_hero();
-                    self.instance_flags.menu_requested = false;
+                    self.options.instance_flags.menu_requested = false;
                     return;
                 }
                 result = r;
@@ -413,7 +417,7 @@ impl Game {
         self.hero.dx = i32::from(XDIR[direction]);
         self.hero.dy = i32::from(YDIR[direction]);
         // The m prefix disables autopickup while moving.
-        if self.instance_flags.menu_requested {
+        if self.options.instance_flags.menu_requested {
             self.action_context.no_pickup = true;
         }
         self.action_context.travel = false;
@@ -443,15 +447,15 @@ impl Game {
     /// The `_` command: travel to a spot picked with the cursor.
     /// C: cmd.c:dotravel()
     fn travel_command(&mut self) -> i32 {
-        let mut destination = self.instance_flags.travel_destination;
+        let mut destination = self.options.instance_flags.travel_destination;
         if destination.x == 0 && destination.y == 0 {
             // No cached destination: start from the hero's spot.
             destination = self.hero.position;
         }
-        self.instance_flags.location_travel_mode = true;
-        if self.instance_flags.menu_requested {
+        self.options.instance_flags.location_travel_mode = true;
+        if self.options.instance_flags.menu_requested {
             let Some(picked) = self.pick_interesting_position() else {
-                self.instance_flags.location_travel_mode = false;
+                self.options.instance_flags.location_travel_mode = false;
                 return ECMD_OK;
             };
             destination = picked;
@@ -459,11 +463,11 @@ impl Game {
             self.print_message("Where do you want to travel to?");
             if self.get_position(&mut destination, true, Some("the desired destination")) < 0 {
                 // ESC.
-                self.instance_flags.location_travel_mode = false;
+                self.options.instance_flags.location_travel_mode = false;
                 return ECMD_CANCEL;
             }
         }
-        self.instance_flags.travel_destination = destination;
+        self.options.instance_flags.travel_destination = destination;
         self.hero.travel_goal.x = destination.x;
         self.hero.travel_goal.y = destination.y;
         self.travel_target()
@@ -472,18 +476,18 @@ impl Game {
     /// Travels to `iflags.travelcc`.
     /// C: cmd.c:dotravel_target()
     fn travel_target(&mut self) -> i32 {
-        let destination = self.instance_flags.travel_destination;
+        let destination = self.options.instance_flags.travel_destination;
         if !crate::dungeon::level::is_on_map(destination.x, destination.y) {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
         } else if self.hero_at(destination.x, destination.y) {
             self.you("are already here.");
-            self.instance_flags.travel_destination =
+            self.options.instance_flags.travel_destination =
                 nethack_data::support::coord::Coord { x: 0, y: 0 };
             return ECMD_OK;
         }
-        self.instance_flags.location_travel_mode = false;
+        self.options.instance_flags.location_travel_mode = false;
         self.action_context.travel = true;
         self.action_context.travel_first_step = true;
         self.action_context.run_mode = 8;
@@ -502,16 +506,17 @@ impl Game {
     /// picks nothing up.
     /// C: cmd.c:do_reqmenu()
     fn request_menu_prefix(&mut self) -> i32 {
-        if self.instance_flags.menu_requested {
+        if self.options.instance_flags.menu_requested {
             let key = visible_control(
-                self.key_bindings
+                self.options
+                    .key_bindings
                     .command_by_function(command_function("reqmenu")),
             );
             self.message_no_repeat(&format!("Double {key} prefix, canceled."));
-            self.instance_flags.menu_requested = false;
+            self.options.instance_flags.menu_requested = false;
             return ECMD_CANCEL;
         }
-        self.instance_flags.menu_requested = true;
+        self.options.instance_flags.menu_requested = true;
         ECMD_OK
     }
 
@@ -541,7 +546,7 @@ impl Game {
         self.run_command(0);
         self.loop_state.repeating_command = false;
         self.loop_state.repeat_queue = copy;
-        self.instance_flags.menu_requested = false;
+        self.options.instance_flags.menu_requested = false;
         if self.action_context.hero_moved {
             ECMD_TIME
         } else {
@@ -560,7 +565,9 @@ impl Game {
             let Some(index) = found else {
                 if let Some(name) = name.filter(|_| self.window.asks_itself()) {
                     let key = visible_control(
-                        self.key_bindings.command_by_function(command_function("#")),
+                        self.options
+                            .key_bindings
+                            .command_by_function(command_function("#")),
                     );
                     let name = &name[..name.floor_char_boundary(60)];
                     self.print_message(&format!("{key}{name}: unknown extended command."));
@@ -571,16 +578,17 @@ impl Game {
                 return ECMD_OK;
             }
             let flags = command_info(index).flags;
-            if self.instance_flags.menu_requested && flags & CMD_M_PREFIX == 0 {
+            if self.options.instance_flags.menu_requested && flags & CMD_M_PREFIX == 0 {
                 let key = visible_control(
-                    self.key_bindings
+                    self.options
+                        .key_bindings
                         .command_by_function(command_function("reqmenu")),
                 );
                 self.print_message(&format!(
                     "'{key}' prefix has no effect for the {} command.",
                     command_info(index).name
                 ));
-                self.instance_flags.menu_requested = false;
+                self.options.instance_flags.menu_requested = false;
             }
             self.loop_state.extended_command = Some(index);
             let result = self.run_extended_command(index);
@@ -639,13 +647,14 @@ impl Game {
     pub(crate) fn get_direction(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.pop_queued_command() {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
-                self.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
+                self.options.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
                 // Upstream bug UB-067 (docs/upstream-bugs.md): a spot further
                 // away is no direction, and C reads before the start of the
                 // direction keys; not reproduced, since it is undefined.
-                direction_from_delta(i32::from(dx), i32::from(dy))
-                    .map_or(0, |direction| self.key_bindings.direction_keys[direction])
+                direction_from_delta(i32::from(dx), i32::from(dy)).map_or(0, |direction| {
+                    self.options.key_bindings.direction_keys[direction]
+                })
             }),
             Some(QueuedCommand::Key(key)) => Some(key),
             Some(_) => {
@@ -678,7 +687,7 @@ impl Game {
                     symbol
                 }
             };
-            let is = |key| symbol == self.key_bindings.special_key(key);
+            let is = |key| symbol == self.options.key_bindings.special_key(key);
             let is_help = is(SpecialKey::DirectionHelp);
             match symbol {
                 _ if is(SpecialKey::DirectionSelf) || is(SpecialKey::DirectionSelfToo) => {
@@ -698,7 +707,7 @@ impl Game {
                             return false;
                         }
                         let help = is_help;
-                        if help || self.instance_flags.cmdassist {
+                        if help || self.options.instance_flags.cmdassist {
                             let typed = prompt.filter(|p| p.starts_with('^')).map(|_| symbol);
                             let error = (!help).then_some("Invalid direction key!");
                             self.direction_help(typed, error);
@@ -730,7 +739,7 @@ impl Game {
         let goal = "desired location, then type ',' for left click, '.' for right";
         let way = self.get_position(&mut at, true, Some(goal));
         (self.hero.dx, self.hero.dy, self.hero.dz) = (0, 0, 0);
-        let clicks = &mut self.instance_flags.get_direction_click;
+        let clicks = &mut self.options.instance_flags.get_direction_click;
         if way < 0 {
             *clicks = 0;
             return false;
@@ -772,7 +781,7 @@ impl Game {
             && let Some(explanation) = self.key_help(symbol - b'@')
         {
             let for_wizards = WIZARD_ONLY.contains(&symbol);
-            if !for_wizards || self.wizard_mode {
+            if !for_wizards || self.options.wizard_mode {
                 let symbol = char::from(symbol);
                 let source = if for_wizards {
                     ""
@@ -803,12 +812,12 @@ impl Game {
         put(self, "");
         put(self, "          <  up");
         put(self, "          >  down");
-        let hero_key = if self.key_bindings.num_pad {
+        let hero_key = if self.options.key_bindings.num_pad {
             SpecialKey::DirectionSelfToo
         } else {
             SpecialKey::DirectionSelf
         };
-        let hero_key = visible_control(self.key_bindings.special_key(hero_key));
+        let hero_key = visible_control(self.options.key_bindings.special_key(hero_key));
         put(self, &format!("       {hero_key:>4}  direct at yourself"));
         if msg.is_some() {
             put(self, "");
@@ -1018,7 +1027,7 @@ impl Game {
     /// Reads a command key, after any count.
     /// C: cmd.c:parse()
     fn parse(&mut self) -> u8 {
-        self.instance_flags.in_parse = true;
+        self.options.instance_flags.in_parse = true;
         self.command_count = 0;
         // Assume the next command takes game time.
         self.action_context.hero_moved = true;
@@ -1027,9 +1036,9 @@ impl Game {
         self.program.state.input_state = InputState::Command;
         let mut key = 0;
         // With number_pad, only a key of its own starts a count.
-        let counts = !self.key_bindings.num_pad || {
+        let counts = !self.options.key_bindings.num_pad || {
             key = self.read_command_char();
-            key == self.key_bindings.special_key(SpecialKey::Count)
+            key == self.options.key_bindings.special_key(SpecialKey::Count)
         };
         if counts {
             self.program.state.input_state = InputState::Command;
@@ -1037,10 +1046,11 @@ impl Game {
         }
         self.last_command_count = self.command_count;
         let repeatish = self
+            .options
             .key_bindings
             .command_of(key)
             .is_some_and(|c| matches!(command_info(c).name, "repeat" | "prevmsg" | "#"));
-        if key == self.key_bindings.special_key(SpecialKey::Escape) {
+        if key == self.options.key_bindings.special_key(SpecialKey::Escape) {
             // ESC cancels the count.
             let win = self.interface.windows.message;
             self.clear_window(win);
@@ -1056,7 +1066,7 @@ impl Game {
         self.command_key = key;
         let win = self.interface.windows.message;
         self.clear_window(win);
-        self.instance_flags.in_parse = false;
+        self.options.instance_flags.in_parse = false;
         self.command_key
     }
 
@@ -1110,7 +1120,7 @@ impl Game {
                 show_zero = false;
                 number /= 10;
                 backspaced = true;
-            } else if key == self.key_bindings.special_key(SpecialKey::Escape) {
+            } else if key == self.options.key_bindings.special_key(SpecialKey::Escape) {
                 break key;
             } else if allowed_keys.is_none_or(|a| a.contains(&key)) {
                 count = number as i32;
@@ -1223,10 +1233,10 @@ impl Game {
     pub(crate) fn known_extended_commands(&self) -> Vec<(&'static str, bool)> {
         let commands = EXTCMDLIST.iter().enumerate().filter(|(_, command)| {
             command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
-                && (self.wizard_mode || command.flags & WIZMODECMD == 0)
+                && (self.options.wizard_mode || command.flags & WIZMODECMD == 0)
         });
         commands
-            .map(|(at, command)| (command.name, self.key_bindings.completes(at)))
+            .map(|(at, command)| (command.name, self.options.key_bindings.completes(at)))
             .collect()
     }
 
@@ -1242,8 +1252,8 @@ impl Game {
                 .enumerate()
                 .filter(|&(at, command)| {
                     command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
-                        && self.key_bindings.completes(at)
-                        && (self.wizard_mode || command.flags & WIZMODECMD == 0)
+                        && self.options.key_bindings.completes(at)
+                        && (self.options.wizard_mode || command.flags & WIZMODECMD == 0)
                         && command.name.starts_with(&typed)
                 })
                 .map(|(_, command)| command)
@@ -1341,7 +1351,10 @@ impl Game {
             self.poll_key()
         };
         let state = std::mem::take(&mut self.program.state.input_state);
-        if input == Input::Key(ESC) && self.instance_flags.altmeta && state != InputState::Other {
+        if input == Input::Key(ESC)
+            && self.options.instance_flags.altmeta
+            && state != InputState::Other
+        {
             // "ESC c" means M-c.
             input = match self.read_raw_key() {
                 0 | ESC => Input::Key(ESC),
@@ -1364,7 +1377,7 @@ impl Game {
     /// C: cmd.c:click_to_cmd()
     fn click_to_command(&mut self, at: Coord, button: usize) {
         self.loop_state.click_position = at;
-        if let Some(command) = self.key_bindings.mouse_buttons[button - 1] {
+        if let Some(command) = self.options.key_bindings.mouse_buttons[button - 1] {
             self.queue_command(command_info(command).name);
         }
     }
@@ -1407,7 +1420,7 @@ impl Game {
             return ECMD_OK;
         }
         if x.abs() > 1 || y.abs() > 1 {
-            self.instance_flags.travel_destination = click;
+            self.options.instance_flags.travel_destination = click;
             self.hero.travel_goal = Coord {
                 x: click.x,
                 y: click.y,
@@ -1547,6 +1560,7 @@ impl Game {
     /// C: cmd.c:movecmd()
     pub(crate) fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
         let c_function = self
+            .options
             .key_bindings
             .command_of(symbol)
             .map(|c| command_info(c).function);

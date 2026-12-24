@@ -131,7 +131,7 @@ impl Game {
             self.hero.previous_position.y = y;
             self.map_location(x, y, false);
             // No terrain type.
-            self.instance_flags.terrain_type = 37;
+            self.options.instance_flags.terrain_type = 37;
         } else if !self.blind() && !self.hallucination() && !self.hero.swallowed {
             // Close enough to generic objects to see what they are.
             self.see_nearby_objects();

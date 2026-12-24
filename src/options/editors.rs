@@ -78,7 +78,7 @@ impl Game {
                     GraphicsSet::Rogue
                 };
                 let changed = self.choose_symbol_set(set);
-                self.options.needs_redraw = true;
+                self.options.options.needs_redraw = true;
                 return if changed {
                     OptionResult::Ok
                 } else {
@@ -102,7 +102,7 @@ impl Game {
             O::MessageTypes => self.edit_message_types(),
             O::StatusCond => {
                 if self.edit_conditions() {
-                    self.options.status[O::CondPrefix as usize].set_by_player = true;
+                    self.options.options.status[O::CondPrefix as usize].set_by_player = true;
                 }
             }
             O::StatusHilites => {
@@ -126,7 +126,7 @@ impl Game {
 
     /// The character between the columns of a menu.
     fn menu_separator(&self) -> char {
-        if self.instance_flags.menu_tab_sep {
+        if self.options.instance_flags.menu_tab_sep {
             '\t'
         } else {
             ' '
@@ -185,14 +185,14 @@ impl Game {
             ));
             return;
         }
-        let old = self.instance_flags.previous_message_window;
+        let old = self.options.instance_flags.previous_message_window;
         let initials = PREVIOUS_MESSAGE_STYLES.map(|[name, ..]| name.as_bytes()[0] as i8);
         let selected = initials.iter().position(|&c| c == old).unwrap_or(0);
         let prompt = "Select message history display type:";
         if let Some(style) = self.choose_style(&PREVIOUS_MESSAGE_STYLES, selected, prompt) {
-            self.instance_flags.previous_message_window = initials[style];
+            self.options.instance_flags.previous_message_window = initials[style];
         }
-        let changed = self.instance_flags.previous_message_window != old;
+        let changed = self.options.instance_flags.previous_message_window != old;
         if changed || self.flags.verbose {
             let name = self.option_text(OptionId::MsgWindow, false);
             let state = changed_or_still(changed);
@@ -210,9 +210,9 @@ impl Game {
         let picks = self.choose_from_menu(&choices, &prompt, PICK_ONE);
         if let Some(&line) = picks.as_deref().and_then(<[usize]>::first) {
             if is_message {
-                self.instance_flags.wc_align_message = sides[line].0;
+                self.options.instance_flags.wc_align_message = sides[line].0;
             } else {
-                self.instance_flags.wc_align_status = sides[line].0;
+                self.options.instance_flags.wc_align_status = sides[line].0;
             }
         }
     }
@@ -234,7 +234,7 @@ impl Game {
             self.flags.autounlock = picks.iter().fold(0, |ways, &bit| ways | 1 << bit);
         }
         let changed = self.flags.autounlock != old;
-        if (changed || self.flags.verbose) && self.options.tells_changes {
+        if (changed || self.flags.verbose) && self.options.options.tells_changes {
             let ways = self.option_text(OptionId::Autounlock, false);
             let state = changed_or_still(changed);
             self.print_message(&format!("'autounlock' {state} '{ways}'."));
@@ -306,10 +306,10 @@ impl Game {
 
     /// C: options.c:handler_menu_headings()
     fn edit_menu_headings(&mut self) {
-        let old = self.instance_flags.menu_headings.clone();
+        let old = self.options.instance_flags.menu_headings.clone();
         if let Some(style) = self.ask_style(&old, "How to highlight menu headings:") {
-            self.instance_flags.menu_headings = style;
-            if self.instance_flags.perm_invent {
+            self.options.instance_flags.menu_headings = style;
+            if self.options.instance_flags.perm_invent {
                 self.update_inventory();
             }
         }
@@ -319,7 +319,7 @@ impl Game {
     /// C: options.c:handler_menu_objsyms()
     fn edit_object_symbols(&mut self) {
         let separator = self.menu_separator();
-        let now = self.instance_flags.menu_object_symbols as usize;
+        let now = self.options.instance_flags.menu_object_symbols as usize;
         let lines = OBJECT_SYMBOL_CHOICES
             .map(|(name, description)| format!("{name:<12.12}{separator}{description}"));
         let choices: Vec<MenuChoice> = (lines.iter().zip(b'0'..).enumerate())
@@ -356,7 +356,7 @@ impl Game {
         if let Some(&line) = picks.as_deref().and_then(<[usize]>::first) {
             self.set_number_pad_mode(if line == 5 { -1 } else { line as i32 });
             self.reset_commands(false);
-            let on = self.instance_flags.num_pad;
+            let on = self.options.instance_flags.num_pad;
             self.window.use_number_pad(i32::from(on));
         }
     }
@@ -365,7 +365,7 @@ impl Game {
     fn edit_precautions(&mut self) {
         // The key for the "m" prefix might be another one, or none.
         let prefix = crate::command::command_function("reqmenu");
-        let prefix_key = match self.key_bindings.command_by_function(prefix) {
+        let prefix_key = match self.options.key_bindings.command_by_function(prefix) {
             b'm' => None,
             0 => Some("'#reqmenu'".to_owned()),
             key => Some(format!("'{}'", crate::command::visible_control(key))),
@@ -373,7 +373,7 @@ impl Game {
         let offered: Vec<(ParanoidConfirmations, u8, String)> = PRECAUTIONS
             .iter()
             .take_while(|known| !known.bit.is_empty())
-            .filter(|known| known.bit != PARANOID_BONES || self.wizard_mode)
+            .filter(|known| known.bit != PARANOID_BONES || self.options.wizard_mode)
             .map(|known| {
                 let explanation = match &prefix_key {
                     Some(key) => known.explanation.replacen("'m'", key, 1),
@@ -400,10 +400,10 @@ impl Game {
 
     /// C: options.c:handler_perminv_mode()
     fn edit_inventory_mode(&mut self) {
-        let was_on = self.instance_flags.perm_invent;
-        let old = self.instance_flags.perminv_mode;
+        let was_on = self.options.instance_flags.perm_invent;
+        let old = self.options.instance_flags.perminv_mode;
         let widest = if self.window.name() == "tty" { 11 } else { 8 };
-        let tabs = self.instance_flags.menu_tab_sep;
+        let tabs = self.options.instance_flags.menu_tab_sep;
         let modes: Vec<(u8, &str, String)> = (0u8..)
             .zip(&INVENTORY_MODES)
             .filter_map(|(number, mode)| mode.map(|mode| (number, mode)))
@@ -432,17 +432,17 @@ impl Game {
             Some(line) => (modes[line].0, modes[line].1),
             None => (old, modes[selected.unwrap_or(0)].1),
         };
-        self.instance_flags.perminv_mode = new;
+        self.options.instance_flags.perminv_mode = new;
         let description = self.inventory_mode_text(false, false);
         let state = changed_or_still(new != old);
         self.print_message(&format!("'perminv_mode' {state} '{name}' ({description})."));
         if new != INVENTORY_NONE && !was_on {
-            self.instance_flags.perm_invent = self.can_show_permanent_inventory();
+            self.options.instance_flags.perm_invent = self.can_show_permanent_inventory();
         } else if new == INVENTORY_NONE && was_on {
-            self.instance_flags.perm_invent = false;
+            self.options.instance_flags.perm_invent = false;
         }
-        if new != old || self.instance_flags.perm_invent != was_on {
-            self.options.needs_redraw = true;
+        if new != old || self.options.instance_flags.perm_invent != was_on {
+            self.options.options.needs_redraw = true;
         }
     }
 
@@ -468,12 +468,12 @@ impl Game {
 
     /// C: options.c:handler_petattr()
     fn edit_pet_attribute(&mut self) {
-        let now = self.instance_flags.wc2_petattr;
+        let now = self.options.instance_flags.wc2_petattr;
         if let Some(attribute) = self.ask_attribute(Some("Select pet highlight attribute"), now) {
-            self.instance_flags.wc2_petattr = attribute;
-            self.instance_flags.wc_hilite_pet = attribute != TextAttribute::NONE.0;
-            if !self.options.initial {
-                self.options.needs_redraw = true;
+            self.options.instance_flags.wc2_petattr = attribute;
+            self.options.instance_flags.wc_hilite_pet = attribute != TextAttribute::NONE.0;
+            if !self.options.options.initial {
+                self.options.options.needs_redraw = true;
             }
         }
     }
@@ -490,7 +490,7 @@ impl Game {
         let selected = initials.iter().position(|&c| c as i8 == now);
         if let Some(sort) = new_pick(&picks.unwrap_or_default(), selected) {
             self.flags.sortloot = initials[sort] as i8;
-            if self.instance_flags.perm_invent {
+            if self.options.instance_flags.perm_invent {
                 self.update_inventory();
             }
         }
@@ -518,7 +518,7 @@ impl Game {
             (b's', "screen [row,column]"),
             (b'n', "none (no coordinates displayed)"),
         ];
-        let now = self.instance_flags.position_coordinates;
+        let now = self.options.instance_flags.position_coordinates;
         let (map_note, screen_note) = if self.flags.verbose {
             (
                 "; column 0 unused, off left edge",
@@ -546,13 +546,13 @@ impl Game {
         let picks = self.choose_from_menu(&choices, prompt, PICK_ONE);
         let selected = WAYS.iter().position(|&(key, _)| i32::from(key) == now);
         if let Some(way) = new_pick(&picks.unwrap_or_default(), selected) {
-            self.instance_flags.position_coordinates = i32::from(WAYS[way].0);
+            self.options.instance_flags.position_coordinates = i32::from(WAYS[way].0);
         }
     }
 
     /// C: options.c:handler_whatis_filter()
     fn edit_location_filter(&mut self) {
-        let now = self.instance_flags.location_filter as usize;
+        let now = self.options.instance_flags.location_filter as usize;
         let mut choices = [
             MenuChoice::new(b'n', "no filtering"),
             MenuChoice::new(b'v', "in view only"),
@@ -564,7 +564,7 @@ impl Game {
         let prompt = "Select location filtering when going for next/previous map position:";
         let picks = self.choose_from_menu(&choices, prompt, PICK_ONE);
         if let Some(filter) = new_pick(&picks.unwrap_or_default(), Some(now)) {
-            self.instance_flags.location_filter = filter as i32;
+            self.options.instance_flags.location_filter = filter as i32;
         }
     }
 
@@ -600,8 +600,8 @@ impl Game {
         };
         let now = self.flags.versinfo;
         self.print_message(&format!("'versinfo' {state} {now}."));
-        if now != old && !self.options.initial {
-            self.options.needs_redraw = true;
+        if now != old && !self.options.options.initial {
+            self.options.options.needs_redraw = true;
         }
     }
 
@@ -622,7 +622,7 @@ impl Game {
             .collect();
         let picks = self.choose_from_menu(&choices, "Select window borders mode:", PICK_ONE);
         if let Some(&mode) = picks.as_deref().and_then(<[usize]>::first) {
-            self.instance_flags.wc2_windowborders = mode as i32;
+            self.options.instance_flags.wc2_windowborders = mode as i32;
         }
     }
 
@@ -684,7 +684,7 @@ impl Game {
     fn edit_autopickup_exceptions(&mut self) {
         while let Some(action) = self.ask_list_action(
             "autopickup exception",
-            self.options.autopickup_exceptions.len(),
+            self.options.options.autopickup_exceptions.len(),
         ) {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new autopickup exception pattern?");
@@ -698,7 +698,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.autopickup_exceptions.iter())
+            let lines: Vec<String> = (self.options.options.autopickup_exceptions.iter())
                 .map(|exception| {
                     let sign = if exception.pick_up { '<' } else { '>' };
                     format!("\"{sign}{}\"", exception.pattern.text)
@@ -711,7 +711,7 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.autopickup_exceptions.remove(at);
+                self.options.options.autopickup_exceptions.remove(at);
             }
         }
     }
@@ -721,7 +721,7 @@ impl Game {
     /// C: coloratt.c:count_menucolors()
     fn edit_menu_colors(&mut self) {
         while let Some(action) =
-            self.ask_list_action("menucolor", self.options.menu_color_rules.len())
+            self.ask_list_action("menucolor", self.options.options.menu_color_rules.len())
         {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new menucolor pattern?");
@@ -739,7 +739,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.menu_color_rules.iter())
+            let lines: Vec<String> = (self.options.options.menu_color_rules.iter())
                 .map(|rule| {
                     let style = rule_style_text(&rule.style);
                     let room = BUFSZ - 1 - (style.len() + 3);
@@ -752,10 +752,10 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.menu_color_rules.remove(at);
+                self.options.options.menu_color_rules.remove(at);
             }
         }
-        if self.instance_flags.use_menu_color && self.instance_flags.perm_invent {
+        if self.options.instance_flags.use_menu_color && self.options.instance_flags.perm_invent {
             self.update_inventory();
         }
     }
@@ -765,7 +765,7 @@ impl Game {
     /// C: options.c:msgtype_count()
     fn edit_message_types(&mut self) {
         while let Some(action) =
-            self.ask_list_action("message type", self.options.message_rules.len())
+            self.ask_list_action("message type", self.options.options.message_rules.len())
         {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new message pattern?");
@@ -782,7 +782,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.message_rules.iter())
+            let lines: Vec<String> = (self.options.options.message_rules.iter())
                 .map(|rule| {
                     let start = format!("{:<5} \"", message_type_name(rule.message_type));
                     let room = BUFSZ - start.len() - 2;
@@ -794,7 +794,7 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.message_rules.remove(at);
+                self.options.options.message_rules.remove(at);
             }
         }
     }

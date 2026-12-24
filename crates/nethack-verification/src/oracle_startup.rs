@@ -56,9 +56,9 @@ pub struct OracleOptions {
     pub wizard: bool,
     /// The directory for the game's files; in memory if there is none.
     pub playground: Option<std::path::PathBuf>,
-    /// See [`Game::dump_log_format`].
+    /// See [`Options::dump_log_format`](nethack_rs::game::Options::dump_log_format).
     pub dump_log_format: Option<String>,
-    /// See [`Game::live_log_kinds`].
+    /// See [`Options::live_log_kinds`](nethack_rs::game::Options::live_log_kinds).
     pub live_log_kinds: i64,
 }
 

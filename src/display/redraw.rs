@@ -272,7 +272,7 @@ impl Game {
                 } else if glyph == self.map_symbol_glyph(S_litcorr) && !can_see {
                     glyph = self.map_symbol_glyph(S_corr);
                 }
-                if !self.flags.dark_room || !self.instance_flags.wc_color || rogue {
+                if !self.flags.dark_room || !self.options.instance_flags.wc_color || rogue {
                     if glyph == self.map_symbol_glyph(S_darkroom) {
                         glyph = if was_lit {
                             self.map_symbol_glyph(S_room)
@@ -295,7 +295,7 @@ impl Game {
             }
         }
         let s = &mut self.display.symbols.shown_symbols;
-        s[S_darkroom as usize] = if self.flags.dark_room && self.instance_flags.wc_color {
+        s[S_darkroom as usize] = if self.flags.dark_room && self.options.instance_flags.wc_color {
             s[S_room as usize]
         } else {
             s[SYM_NOTHING + SYM_OFF_X]
@@ -448,7 +448,7 @@ impl Game {
     fn background_glyph_and_frame_color(&self, x: i16, y: i16) -> (i32, u8) {
         let mut temporary_background = GLYPH_UNEXPLORED;
         let position = Coord { x, y };
-        if self.instance_flags.use_background_glyph
+        if self.options.instance_flags.use_background_glyph
             && self.level.seen_angles_at(position) != 0
             && self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
                 != GLYPH_UNEXPLORED
@@ -484,7 +484,7 @@ impl Game {
                 if terrain == Terrain::Corridor && index == S_litcorr {
                     index = S_corr;
                 } else if index == S_room {
-                    index = if self.flags.dark_room && self.instance_flags.wc_color {
+                    index = if self.flags.dark_room && self.options.instance_flags.wc_color {
                         self.dark_room_symbol()
                     } else {
                         S_stone
@@ -499,7 +499,7 @@ impl Game {
             .interface
             .position_picker
             .map_frame_color
-            .filter(|_| self.instance_flags.bgcolors && self.map_position_valid(x, y));
+            .filter(|_| self.options.instance_flags.bgcolors && self.map_position_valid(x, y));
         (temporary_background, frame_color.unwrap_or(NO_COLOR))
     }
 
@@ -521,10 +521,10 @@ impl Game {
         if !self.program.state.in_move_loop || self.suppress_map_output() {
             return;
         }
-        let save_suppress_price = self.instance_flags.suppress_price;
-        self.instance_flags.suppress_price = 0;
+        let save_suppress_price = self.options.instance_flags.suppress_price;
+        self.options.instance_flags.suppress_price = 0;
         self.window.update_inventory();
-        self.instance_flags.suppress_price = save_suppress_price;
+        self.options.instance_flags.suppress_price = save_suppress_price;
     }
 }
 

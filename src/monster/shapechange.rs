@@ -311,7 +311,7 @@ impl Game {
             }
             _ => {}
         }
-        if self.wizard_mode && self.instance_flags.monster_polymorph_control {
+        if self.options.wizard_mode && self.options.instance_flags.monster_polymorph_control {
             species = self.ask_new_form(monster);
         }
         if species == NON_PM {
@@ -382,7 +382,7 @@ impl Game {
         let name = self.monster_name_never_it(monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let mode = match self.instance_flags.position_coordinates as u8 {
+        let mode = match self.options.instance_flags.position_coordinates as u8 {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
         };

@@ -153,7 +153,7 @@ impl Game {
                 if game_over {
                     flags.intersects(MAJOR_EVENTS)
                 } else {
-                    self.wizard_mode || !flags.contains(LOG_SPOILER)
+                    self.options.wizard_mode || !flags.contains(LOG_SPOILER)
                 }
             })
             .map(|(_, turn, text)| format!("{turn:5}: {text}"))

@@ -457,12 +457,12 @@ impl Game {
             self.print_message("Unfortunately you are still genocided...");
         }
         // Explore and wizard modes offer the player to keep playing.
-        if (self.wizard_mode || self.flags.explore)
+        if (self.options.wizard_mode || self.flags.explore)
             && !self.ask_if(crate::flags::PARANOID_DIE, "Die?")
         {
             let how_not = if how == Death::Choked { "choke" } else { "die" };
             self.print_message(&format!("OK, so you don't {how_not}."));
-            self.instance_flags.last_msg = PLNMSG_OK_DONT_DIE;
+            self.options.instance_flags.last_msg = PLNMSG_OK_DONT_DIE;
             self.save_life(how);
             return;
         }
@@ -515,7 +515,7 @@ impl Game {
             }
             return crate::command::ECMD_OK;
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             match self.ask_yes_no("Dump core?", "ynq", b'q', true) {
                 b'y' => {
                     self.window.exit_windows(None);
@@ -739,7 +739,8 @@ impl Game {
         }
 
         if leaves_bones
-            && (!self.wizard_mode || self.ask_if(crate::flags::PARANOID_BONES, "Save bones?"))
+            && (!self.options.wizard_mode
+                || self.ask_if(crate::flags::PARANOID_BONES, "Save bones?"))
         {
             self.leave_bones(how, killer, corpse);
         }
@@ -839,7 +840,7 @@ impl Game {
         if !why.is_empty() {
             self.log_trouble("trickery", why);
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             self.you("are a very tricky wizard, it seems.");
             return;
         }
@@ -875,7 +876,7 @@ impl Game {
             self.place_ball_and_chain_for(None);
         }
         // Disclosure uses an ordinary window.
-        if std::mem::take(&mut self.instance_flags.perm_invent) {
+        if std::mem::take(&mut self.options.instance_flags.perm_invent) {
             self.close_permanent_inventory();
         }
     }
@@ -925,7 +926,7 @@ impl Game {
         // Fewer ghosts on low levels.
         let depth = self.topology.depth(here);
         depth > 0
-            && (self.rng.below(1 + (depth >> 2)) != 0 || self.wizard_mode)
+            && (self.rng.below(1 + (depth >> 2)) != 0 || self.options.wizard_mode)
             && !self.flags.explore
     }
 
@@ -959,7 +960,7 @@ impl Game {
             };
             match self.ask_to_disclose(ask, query, default) {
                 b'y' => {
-                    self.instance_flags.force_invmenu = false;
+                    self.options.instance_flags.force_invmenu = false;
                     self.display_inventory(&[], true);
                     let carried = self.objects.object_chain(self.inventory);
                     self.show_contents(&carried, true);
@@ -1061,7 +1062,7 @@ impl Game {
     fn show_tombstone(&mut self, window: WindowId, how: Death, killer: Killer, gold: i64) {
         let story = self.story_of_death(how, killer, false, BUFSZ - 1);
         let now = LocalTime::from_epoch(self.clock.now);
-        let dumping = self.instance_flags.in_dumplog;
+        let dumping = self.options.instance_flags.in_dumplog;
         let mut stone: Vec<Vec<char>> = TOMBSTONE
             .iter()
             .map(|line| line.chars().collect())

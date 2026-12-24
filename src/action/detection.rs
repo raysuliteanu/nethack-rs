@@ -82,12 +82,12 @@ impl Game {
     /// C: detect.c:browse_map()
     fn browse_map(&mut self, shown: u32, goal: &str) {
         let mut cursor = self.hero.position; // Starting spot.
-        let describes = self.instance_flags.autodescribe;
-        self.instance_flags.autodescribe = true;
-        self.instance_flags.terrain_mode = shown;
+        let describes = self.options.instance_flags.autodescribe;
+        self.options.instance_flags.autodescribe = true;
+        self.options.instance_flags.terrain_mode = shown;
         self.get_position(&mut cursor, false, Some(goal));
-        self.instance_flags.terrain_mode = 0;
-        self.instance_flags.autodescribe = describes;
+        self.options.instance_flags.terrain_mode = 0;
+        self.options.instance_flags.autodescribe = describes;
     }
 
     /// Takes the hero out of the water, the ground or an engulfer, so that the
@@ -95,7 +95,7 @@ impl Game {
     /// C: detect.c:unconstrain_map()
     fn unconstrain_map(&mut self) -> bool {
         let hero = &mut self.hero;
-        let flags = &mut self.instance_flags;
+        let flags = &mut self.options.instance_flags;
         let constrained = hero.underwater || hero.buried || hero.swallowed;
         // Bypass set_uinwater().
         flags.saved_underwater = std::mem::take(&mut hero.underwater);
@@ -108,7 +108,7 @@ impl Game {
     /// C: detect.c:reconstrain_map()
     fn reconstrain_map(&mut self) {
         let hero = &mut self.hero;
-        let flags = &mut self.instance_flags;
+        let flags = &mut self.options.instance_flags;
         hero.underwater = std::mem::take(&mut flags.saved_underwater);
         hero.buried = std::mem::take(&mut flags.saved_buried);
         hero.swallowed = std::mem::take(&mut flags.saved_swallowed);
@@ -1787,9 +1787,9 @@ impl Game {
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 1; // To screw up map.
         }
-        self.accessibility.notices_blocked += 1;
+        self.options.accessibility.notices_blocked += 1;
         self.map_level();
-        self.accessibility.notices_blocked -= 1;
+        self.options.accessibility.notices_blocked -= 1;
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");

@@ -256,7 +256,7 @@ pub(crate) fn distance_description(dx: i16, dy: i16, full_direction: bool) -> St
 }
 
 fn special_key(game: &Game, key: SpecialKey) -> u8 {
-    game.key_bindings.special_key(key)
+    game.options.key_bindings.special_key(key)
 }
 
 /// How the key for `key` is shown.
@@ -283,7 +283,7 @@ impl Game {
                 }
                 TIP_SWIM => {
                     let prefix = crate::command::command_function("reqmenu");
-                    let key = self.key_bindings.command_by_function(prefix);
+                    let key = self.options.key_bindings.command_by_function(prefix);
                     let key = crate::command::visible_control(key);
                     self.print_message(&format!(
                         "(Tip: use '{key}' prefix to step in if you really want to.)"
@@ -310,11 +310,12 @@ impl Game {
     ) {
         let old_test = self.interface.position_picker.valid_position_test;
         let old_frame = self.interface.position_picker.map_frame_color;
-        self.interface.position_picker.default_highlight_state = if self.instance_flags.bgcolors {
-            HighlightState::Background
-        } else {
-            HighlightState::NormalMap
-        };
+        self.interface.position_picker.default_highlight_state =
+            if self.options.instance_flags.bgcolors {
+                HighlightState::Background
+            } else {
+                HighlightState::NormalMap
+            };
         let same = match (is_valid, old_test) {
             (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
             (None, None) => true,
@@ -371,7 +372,11 @@ impl Game {
         if self.interface.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
-        let n = if self.instance_flags.bgcolors { 3 } else { 2 };
+        let n = if self.options.instance_flags.bgcolors {
+            3
+        } else {
+            2
+        };
         self.interface.position_picker.highlight_state =
             match (self.interface.position_picker.highlight_state as i32 + 1) % n {
                 0 => HighlightState::NormalMap,
@@ -408,19 +413,19 @@ impl Game {
     ) {
         let mut move_cursor_to = "move the cursor to ";
         let mut filter_text =
-            GLOC_FILTERTXT[self.instance_flags.location_filter as usize].to_owned();
+            GLOC_FILTERTXT[self.options.instance_flags.location_filter as usize].to_owned();
         if location_kind == GLOC_EXPLORE {
             move_cursor_to = "move the cursor next to an ";
-            if self.instance_flags.location_use_menu {
+            if self.options.instance_flags.location_use_menu {
                 filter_text = filter_text.replacen("this area", "area", 1);
             }
         }
-        let use_menu = usize::from(self.instance_flags.location_use_menu);
+        let use_menu = usize::from(self.options.instance_flags.location_use_menu);
         let summary = format!(
             "Use '{}'/'{}' to {}{}{filter_text}.",
             visible_control(next_key),
             visible_control(previous_key),
-            if self.instance_flags.location_use_menu {
+            if self.options.instance_flags.location_use_menu {
                 "get a menu of "
             } else {
                 move_cursor_to
@@ -438,7 +443,11 @@ impl Game {
         use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let window = self.window.create_window(WindowKind::Menu);
         let key = |g: &Game, name: &str| {
-            visible_control(g.key_bindings.command_by_function(command_function(name)))
+            visible_control(
+                g.options
+                    .key_bindings
+                    .command_by_function(command_function(name)),
+            )
         };
         let put = |g: &mut Game, s: &str| g.window.put_string(window, TextAttribute::NONE, s);
         let s = format!(
@@ -455,7 +464,7 @@ impl Game {
             key(self, "runsouth"),
             key(self, "runnorth"),
             key(self, "runeast"),
-            FASTMOVEMODE[usize::from(self.instance_flags.location_move_skip)]
+            FASTMOVEMODE[usize::from(self.options.instance_flags.location_move_skip)]
         );
         put(self, &s);
         let s = format!(
@@ -470,7 +479,7 @@ impl Game {
             special_key_text(self, SpecialKey::PositionSelf)
         );
         put(self, &s);
-        let mode = self.instance_flags.terrain_mode;
+        let mode = self.options.instance_flags.terrain_mode;
         if mode == 0 || mode & TER_MON != 0 {
             self.position_key_help(
                 window,
@@ -514,7 +523,7 @@ impl Game {
             let s = format!(
                 "Use '{}' to change fast-move mode to {}.",
                 special_key_text(self, SpecialKey::ToggleSkipping),
-                FASTMOVEMODE[usize::from(!self.instance_flags.location_move_skip)]
+                FASTMOVEMODE[usize::from(!self.options.instance_flags.location_move_skip)]
             );
             put(self, &s);
             if mode == 0 || mode & TER_DETECT == 0 {
@@ -641,7 +650,7 @@ impl Game {
     /// C: getpos.c:gloc_filter_floodfill_matcharea()
     /// C: getpos.c:gloc_filter_done()
     fn init_location_filter(&mut self) -> Option<Vec<Vec<bool>>> {
-        if self.instance_flags.location_filter != GFILTER_AREA {
+        if self.options.instance_flags.location_filter != GFILTER_AREA {
             return None;
         }
         let mut map = vec![vec![false; ROWNO]; COLNO];
@@ -709,12 +718,12 @@ impl Game {
         location_kind: usize,
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
-        if self.instance_flags.location_filter == GFILTER_VIEW
+        if self.options.instance_flags.location_filter == GFILTER_VIEW
             && !self.display.vision.can_see_location(x, y)
         {
             return false;
         }
-        if self.instance_flags.location_filter == GFILTER_AREA {
+        if self.options.instance_flags.location_filter == GFILTER_AREA {
             let same = |x: i16, y: i16| {
                 crate::dungeon::level::is_on_map(x, y)
                     && area.is_some_and(|a| a[x as usize][y as usize])
@@ -848,12 +857,12 @@ impl Game {
                     x: cursor_x,
                     y: cursor_y,
                 },
-                self.instance_flags.position_coordinates as u8,
+                self.options.instance_flags.position_coordinates as u8,
             );
-            let invalid = self.instance_flags.autodescribe
+            let invalid = self.options.instance_flags.autodescribe
                 && self.interface.position_picker.valid_position_test.is_some()
                 && !self.map_position_valid(cursor_x, cursor_y);
-            let no_path = self.instance_flags.location_travel_mode
+            let no_path = self.options.instance_flags.location_travel_mode
                 && !self.is_valid_travel_point(cursor_x, cursor_y);
             self.custom_message(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
@@ -873,9 +882,12 @@ impl Game {
     /// Asks with a menu for one of the interesting spots in view.
     /// C: cmd.c:dotravel()
     pub(crate) fn pick_interesting_position(&mut self) -> Option<Coord> {
-        let filter = std::mem::replace(&mut self.instance_flags.location_filter, GFILTER_VIEW);
+        let filter = std::mem::replace(
+            &mut self.options.instance_flags.location_filter,
+            GFILTER_VIEW,
+        );
         let picked = self.position_menu(GLOC_INTERESTING);
-        self.instance_flags.location_filter = filter;
+        self.options.instance_flags.location_filter = filter;
         picked
     }
 
@@ -884,7 +896,7 @@ impl Game {
     fn position_menu(&mut self, location_kind: usize) -> Option<Coord> {
         let all_locations = self.gather_locations(location_kind);
         if all_locations.len() < 2 {
-            let verb = if self.instance_flags.location_filter == GFILTER_VIEW {
+            let verb = if self.options.instance_flags.location_filter == GFILTER_VIEW {
                 "see"
             } else {
                 "detect"
@@ -898,8 +910,10 @@ impl Game {
         for c in &all_locations[1..] {
             let (found, _out, first_match, _species) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let symbol_text =
-                    self.coordinate_description(*c, self.instance_flags.position_coordinates as u8);
+                let symbol_text = self.coordinate_description(
+                    *c,
+                    self.options.instance_flags.position_coordinates as u8,
+                );
                 let full = format!(
                     "{first_match}{}{symbol_text}",
                     if symbol_text.is_empty() { "" } else { " " }
@@ -921,8 +935,8 @@ impl Game {
         let prompt = format!(
             "Pick {}{}{}",
             crate::object::names::grammar::an(GLOC_DESCR[location_kind][1]),
-            GLOC_FILTERTXT[self.instance_flags.location_filter as usize],
-            if self.instance_flags.location_travel_mode {
+            GLOC_FILTERTXT[self.options.instance_flags.location_filter as usize],
+            if self.options.instance_flags.location_travel_mode {
                 " for travel destination"
             } else {
                 ""
@@ -1019,7 +1033,7 @@ impl Game {
                     let index = crate::dungeon::level::cell_index(map_x, map_y);
                     let found = matches(self.glyph_at(map_x, map_y))
                         || (self.level.hero_memory
-                            && self.instance_flags.terrain_mode == 0
+                            && self.options.instance_flags.terrain_mode == 0
                             && matches(self.level.memory[index].glyph))
                         || (c == b'~' && self.known_vibrating_square_at(map_x, map_y))
                         || (self.level.seen_angles_at(Coord { x: map_x, y: map_y }) != 0
@@ -1066,7 +1080,7 @@ impl Game {
             self.loop_state.canned_queue.clear();
             return -1;
         }
-        let special = |key| self.key_bindings.special_key(key);
+        let special = |key| self.options.key_bindings.special_key(key);
         let pick_keys = [
             (special(SpecialKey::Pick), LOOK_TRADITIONAL),
             (special(SpecialKey::PickQuickly), LOOK_QUICK),
@@ -1114,11 +1128,13 @@ impl Game {
         self.window.set_cursor(win_map, cursor_x, cursor_y);
         self.flush_screen(false);
         // Clicks pick a position here instead of running commands.
-        let mouse_buttons = std::mem::take(&mut self.key_bindings.mouse_buttons);
+        let mouse_buttons = std::mem::take(&mut self.options.key_bindings.mouse_buttons);
         let run_key = self
+            .options
             .key_bindings
             .command_by_function(command_function("run"));
         let rush_key = self
+            .options
             .key_bindings
             .command_by_function(command_function("rush"));
         loop {
@@ -1127,7 +1143,7 @@ impl Game {
                 self.window.set_cursor(win_map, cursor_x, cursor_y);
                 self.flush_screen(false);
                 show_goal_msg = false;
-            } else if self.instance_flags.autodescribe && !msg_given {
+            } else if self.options.instance_flags.autodescribe && !msg_given {
                 self.auto_describe(cursor_x, cursor_y);
             }
             let mut rush_or_run = false;
@@ -1147,14 +1163,16 @@ impl Game {
                             0
                         }
                     };
-                    if self.instance_flags.remember_getpos && !self.loop_state.repeating_command {
+                    if self.options.instance_flags.remember_getpos
+                        && !self.loop_state.repeating_command
+                    {
                         let key = crate::command::QueuedCommand::Key(key);
                         self.loop_state.repeat_queue.push_back(key);
                     }
                     key
                 }
             };
-            if self.instance_flags.autodescribe {
+            if self.options.instance_flags.autodescribe {
                 msg_given = false;
             }
             if c == special_key(self, SpecialKey::Escape) {
@@ -1196,7 +1214,7 @@ impl Game {
                 || self.movement_command(c, MV_RUN)
             {
                 let (saved_dx, saved_dy) = (self.hero.dx as i16, self.hero.dy as i16);
-                let (dx, dy) = if self.instance_flags.location_move_skip {
+                let (dx, dy) = if self.options.instance_flags.location_move_skip {
                     let glyph = self.glyph_at(cursor_x, cursor_y);
                     let (mut dx, mut dy) = (saved_dx, saved_dy);
                     while crate::dungeon::level::is_on_map(cursor_x + dx, cursor_y + dy)
@@ -1236,7 +1254,8 @@ impl Game {
                 }
                 show_goal_msg = true;
             } else if c == special_key(self, SpecialKey::ToggleDescription) {
-                self.instance_flags.autodescribe = !self.instance_flags.autodescribe;
+                self.options.instance_flags.autodescribe =
+                    !self.options.instance_flags.autodescribe;
                 self.print_message(&format!(
                     "Automatic description {}is {}.",
                     if self.flags.verbose {
@@ -1244,13 +1263,13 @@ impl Game {
                     } else {
                         ""
                     },
-                    if self.instance_flags.autodescribe {
+                    if self.options.instance_flags.autodescribe {
                         "on"
                     } else {
                         "off"
                     }
                 ));
-                if !self.instance_flags.autodescribe {
+                if !self.options.instance_flags.autodescribe {
                     show_goal_msg = true;
                 }
                 msg_given = true;
@@ -1260,25 +1279,26 @@ impl Game {
                     "Limiting targets to those in sight",
                     "Limiting targets to those in same area",
                 ];
-                self.instance_flags.location_filter =
-                    (self.instance_flags.location_filter + 1) % NUM_GFILTER;
+                self.options.instance_flags.location_filter =
+                    (self.options.instance_flags.location_filter + 1) % NUM_GFILTER;
                 all_locations = Default::default();
                 cursor_index = [0; NUM_GLOCS];
                 self.print_message(&format!(
                     "{}.",
-                    VIEW_FILTERS[self.instance_flags.location_filter as usize]
+                    VIEW_FILTERS[self.options.instance_flags.location_filter as usize]
                 ));
                 msg_given = true;
             } else if c == special_key(self, SpecialKey::ToggleMenu) {
-                self.instance_flags.location_use_menu = !self.instance_flags.location_use_menu;
+                self.options.instance_flags.location_use_menu =
+                    !self.options.instance_flags.location_use_menu;
                 self.print_message(&format!(
                     "{} a menu to show possible targets{}.",
-                    if self.instance_flags.location_use_menu {
+                    if self.options.instance_flags.location_use_menu {
                         "Using"
                     } else {
                         "Not using"
                     },
-                    if self.instance_flags.location_use_menu {
+                    if self.options.instance_flags.location_use_menu {
                         " for 'm|M', 'o|O', 'd|D', and 'x|X'"
                     } else {
                         ""
@@ -1290,10 +1310,11 @@ impl Game {
                 cursor_x = self.hero.position.x;
                 cursor_y = self.hero.position.y;
             } else if c == special_key(self, SpecialKey::ToggleSkipping) {
-                self.instance_flags.location_move_skip = !self.instance_flags.location_move_skip;
+                self.options.instance_flags.location_move_skip =
+                    !self.options.instance_flags.location_move_skip;
                 self.print_message(&format!(
                     "{}kipping over similar terrain when fastmoving the cursor.",
-                    if self.instance_flags.location_move_skip {
+                    if self.options.instance_flags.location_move_skip {
                         "S"
                     } else {
                         "Not s"
@@ -1302,7 +1323,7 @@ impl Game {
                 msg_given = true;
             } else if let Some(key_index) = jump_keys.iter().position(|&k| k == c) {
                 let location_kind = key_index >> 1;
-                if self.instance_flags.location_use_menu {
+                if self.options.instance_flags.location_use_menu {
                     if let Some(picked_spot) = self.position_menu(location_kind) {
                         cursor_x = picked_spot.x;
                         cursor_y = picked_spot.y;
@@ -1336,7 +1357,9 @@ impl Game {
                             } else {
                                 let key = |g: &Game, name: &str| {
                                     visible_control(
-                                        g.key_bindings.command_by_function(command_function(name)),
+                                        g.options
+                                            .key_bindings
+                                            .command_by_function(command_function(name)),
                                     )
                                 };
                                 format!(
@@ -1380,7 +1403,7 @@ impl Game {
         self.interface.position_picker.cursor.x = 0;
         self.interface.position_picker.cursor.y = 0;
         self.set_position_highlight(None, None);
-        self.key_bindings.mouse_buttons = mouse_buttons;
+        self.options.key_bindings.mouse_buttons = mouse_buttons;
         self.hero.dx = hero_dx;
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;

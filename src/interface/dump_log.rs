@@ -303,7 +303,7 @@ impl Game {
     /// Starts the dumplog, if there is to be one and its file can be written.
     /// C: windows.c:dump_open_log()
     pub(crate) fn open_dump_log(&mut self) {
-        let Some(format) = &self.dump_log_format else {
+        let Some(format) = &self.options.dump_log_format else {
             return;
         };
         // C runs in the playground, so that is where a relative name leads.
@@ -339,10 +339,10 @@ impl Game {
         };
         let redirected = log.redirected.clone();
         redirected.set(true);
-        self.instance_flags.in_dumplog = true;
+        self.options.instance_flags.in_dumplog = true;
         show(self);
         redirected.set(false);
-        self.instance_flags.in_dumplog = false;
+        self.options.instance_flags.in_dumplog = false;
     }
 
     /// Writes `line` to the dumplog, if there is one.

@@ -151,7 +151,7 @@ impl Game {
             self.print_message(&format!(
                 "Persistent inventory display is not supported by '{name}'."
             ));
-        } else if !self.instance_flags.perm_invent {
+        } else if !self.options.instance_flags.perm_invent {
             self.print_message(
                 "Persistent inventory ('perm_invent' option) is not presently enabled.",
             );
@@ -358,9 +358,9 @@ impl Game {
         {
             x.name = None;
         }
-        let saved_debug = std::mem::take(&mut self.wizard_mode);
+        let saved_debug = std::mem::take(&mut self.options.wizard_mode);
         let mut result = self.object_name_with_corpse_singular(object);
-        self.wizard_mode = saved_debug;
+        self.options.wizard_mode = saved_debug;
         let o = self.objects.get_mut(object);
         o.erosion = saved.erosion;
         o.blessed = saved.blessed;
@@ -621,12 +621,12 @@ impl Game {
         want_reply: bool,
     ) -> (u8, i64) {
         let extra_choice = extra_choice.filter(|_| allow_extra);
-        let identifies = self.wizard_mode && self.instance_flags.override_id != 0;
+        let identifies = self.options.wizard_mode && self.options.instance_flags.override_id != 0;
         assert!(
             want_reply || identifies || !lets.is_empty(),
             "the permanent inventory window is not ported yet"
         );
-        let dumping = self.instance_flags.in_dumplog;
+        let dumping = self.options.instance_flags.in_dumplog;
         if self.interface.cached_pick_inventory_window == WindowId::ERROR && !dumping {
             self.interface.cached_pick_inventory_window = self
                 .window
@@ -651,7 +651,10 @@ impl Game {
             self.reassign_inventory_letters();
         }
 
-        if n == 1 && !self.instance_flags.force_invmenu && !self.instance_flags.menu_requested {
+        if n == 1
+            && !self.options.instance_flags.force_invmenu
+            && !self.options.instance_flags.menu_requested
+        {
             // A single choice is a message, which the port may let the
             // player pick.
             let result = if let Some(extra) = extra_choice {
@@ -741,7 +744,8 @@ impl Game {
                     continue;
                 }
                 if self.flags.sortpack && class_count == 0 {
-                    let shows_symbol = want_reply && self.instance_flags.menu_heading_object_symbol;
+                    let shows_symbol =
+                        want_reply && self.options.instance_flags.menu_heading_object_symbol;
                     let class = class.expect("sortpack");
                     let header = self.class_heading_text(class, false, shows_symbol);
                     self.add_menu_heading(win, &header);
@@ -771,7 +775,7 @@ impl Game {
                 things.push(Some(object));
             }
         }
-        if self.instance_flags.force_invmenu && want_reply {
+        if self.options.instance_flags.force_invmenu && want_reply {
             let is_partial = (allow_extra && extra_choice.is_none())
                 || (!lets.is_empty() && lets.len() < self.inventory_count(true));
             let choice = if is_partial {
@@ -828,7 +832,7 @@ impl Game {
             win,
             &format!("Debug Identify -- unidentified or partially identified item{s}"),
         );
-        let key = self.instance_flags.override_id as u8;
+        let key = self.options.instance_flags.override_id as u8;
         let text = if unknown == 1 {
             "select it to permanently identify".to_owned()
         } else {
@@ -859,7 +863,7 @@ impl Game {
             return 0x1b;
         };
         if !picks.is_empty() {
-            self.instance_flags.override_id = 0;
+            self.options.instance_flags.override_id = 0;
         }
         for pick in picks {
             match things[pick.line] {
@@ -903,8 +907,8 @@ impl Game {
         in_use: bool,
         label: Option<&'static str>,
     ) -> i32 {
-        let menu_mode = lets.len() != 1 || self.instance_flags.menu_requested;
-        let saved_force_menu = std::mem::take(&mut self.instance_flags.force_invmenu);
+        let menu_mode = lets.len() != 1 || self.options.instance_flags.menu_requested;
+        let saved_force_menu = std::mem::take(&mut self.options.instance_flags.force_invmenu);
         let saved_sort_order = self.flags.sortloot;
         if in_use {
             self.flags.sortloot = b'i' as i8;
@@ -913,7 +917,7 @@ impl Game {
         let c = self.display_inventory(lets, menu_mode);
         self.flags.sortloot = saved_sort_order;
         self.loop_state.in_use_label = None;
-        self.instance_flags.force_invmenu = saved_force_menu;
+        self.options.instance_flags.force_invmenu = saved_force_menu;
         if c != 0 && c != 0x1b {
             let found = self.inventory_object_at(c);
             if let Some(object) = found {
@@ -1057,7 +1061,7 @@ impl Game {
             self.you("have no money.");
         }
         self.report_shop_finances();
-        if hero_money != 0 && self.instance_flags.menu_requested {
+        if hero_money != 0 && self.options.instance_flags.menu_requested {
             self.display_inventory_with_action(b"$", false, None);
         }
         ECMD_OK
@@ -1076,7 +1080,7 @@ impl Game {
             .iter()
             .flatten()
             .any(|&r| self.objects.get(r).class != RING_CLASS);
-        let in_use = odd || lets.len() > 1 || self.instance_flags.menu_requested;
+        let in_use = odd || lets.len() > 1 || self.options.instance_flags.menu_requested;
         let label = if lets.len() == 1 { "Ring" } else { "Rings" };
         self.display_inventory_with_action(&lets, in_use, Some(label))
     }
@@ -1109,7 +1113,7 @@ impl Game {
             self.you(&format!("are {how}."));
             return ECMD_OK;
         };
-        if !self.instance_flags.menu_requested {
+        if !self.options.instance_flags.menu_requested {
             self.print_inventory_item("", weapon, 0);
             if let Some(swap) = w[1].filter(|_| self.hero.two_weapon) {
                 self.print_inventory_item("", swap, 0);
@@ -1922,7 +1926,7 @@ impl Game {
                 // Using describe_decor() to handle ice is simpler than
                 // replicating it in the conditional message construction.
                 let is_told = self.flags.mention_decor
-                    && self.instance_flags.previous_decor != Terrain::Ice as i8;
+                    && self.options.instance_flags.previous_decor != Terrain::Ice as i8;
                 if !is_told {
                     self.force_decor(false);
                 }
@@ -2046,7 +2050,7 @@ impl Game {
             self.read_engraving_at(hero_x, hero_y);
             let name = self.full_object_name_with_price(object);
             self.you(&format!("{verb} here {name}."));
-            self.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
+            self.options.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
             self.feel_cockatrice(object);
         } else {
             let message_window = self.interface.windows.message;
@@ -2132,9 +2136,9 @@ impl Game {
         // So that a weapon is "in claw" and the like.
         let own = std::mem::replace(&mut self.hero.current_species, species);
         // In a shop, without prices.
-        self.instance_flags.suppress_price += 1;
+        self.options.instance_flags.suppress_price += 1;
         self.query_object_list(&title, &objects, flags, PICK_NONE);
-        self.instance_flags.suppress_price -= 1;
+        self.options.instance_flags.suppress_price -= 1;
         self.hero.current_species = own;
     }
 
@@ -2163,14 +2167,14 @@ impl Game {
             // C names the engulfer again for a title that it does not use.
             self.monster_name_never_it_upper(engulfer);
             // In a shop, without prices.
-            self.instance_flags.suppress_price += 1;
+            self.options.instance_flags.suppress_price += 1;
             let flags = crate::object::pickup::ObjectListFlags {
                 in_inventory_order: true,
                 include_hero: Some(self.hero.current_species),
                 ..Default::default()
             };
             self.query_object_list(&title, &objects, flags, PICK_NONE);
-            self.instance_flags.suppress_price -= 1;
+            self.options.instance_flags.suppress_price -= 1;
         } else {
             self.you(&format!("{verb} no objects here."));
         }
@@ -2362,7 +2366,7 @@ impl Game {
             };
             letter = if self.loop_state.repeating_command {
                 self.read_command_char()
-            } else if self.instance_flags.force_invmenu {
+            } else if self.options.instance_flags.force_invmenu {
                 if forced {
                     letter
                 } else {
@@ -2418,6 +2422,7 @@ impl Game {
                 .then(|| self.get_object_hands_text(word));
                 let allowed = allowed.to_vec();
                 let query = self
+                    .options
                     .instance_flags
                     .force_invmenu
                     .then(|| format!("What do you want to {word}?"));

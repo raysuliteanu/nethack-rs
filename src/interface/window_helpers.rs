@@ -190,7 +190,7 @@ impl Game {
         }
         let set = self.display.symbols.current_graphics;
         let flags = &self.flags;
-        let session = &self.instance_flags;
+        let session = &self.options.instance_flags;
         let settings = PortSettings {
             standout: flags.standout,
             cbreak: true,
@@ -210,10 +210,10 @@ impl Game {
             highlights_pets: session.wc_hilite_pet,
             pet_attribute: session.wc2_petattr,
             highlights_piles: session.hilite_pile,
-            marks_females: self.wizard_mode && session.wizmgender,
+            marks_females: self.options.wizard_mode && session.wizmgender,
             eight_bit: session.wc_eight_bit_input,
             handling: self.display.symbols.sets[set as usize].handling,
-            num_pad: self.key_bindings.num_pad,
+            num_pad: self.options.key_bindings.num_pad,
             highlights_status: session.highlight_delta != 0,
             shows_hit_point_bar: session.wc2_hitpointbar,
             is_hero_dying: self.hit_points_are_critical(true),
@@ -225,7 +225,8 @@ impl Game {
             hero_position: (self.hero.position.x != 0)
                 .then_some((self.hero.position.x, self.hero.position.y)),
             command_prompt: key_text(
-                self.key_bindings
+                self.options
+                    .key_bindings
                     .command_by_function(crate::command::command_function("#")),
             ),
             data_directory: self.program.data_dir.clone(),
@@ -297,13 +298,14 @@ impl Game {
     /// C macro: winprocs.h:get_ext_cmd()
     /// C: cmd.c:extcmd_initiator()
     pub(crate) fn ask_extended_command(&mut self) -> Option<String> {
-        if self.window.asks_itself() && self.instance_flags.extmenu {
+        if self.window.asks_itself() && self.options.instance_flags.extmenu {
             return self.extended_command_menu();
         }
         if self.window.asks_itself() {
             let commands = self.known_extended_commands();
             self.window.set_extended_commands(commands);
             let key = self
+                .options
                 .key_bindings
                 .command_by_function(crate::command::command_function("#"));
             self.show_prompt(&format!("{} ", key_text(key)));
@@ -315,8 +317,8 @@ impl Game {
     /// C: windows.c:add_menu_heading()
     pub(crate) fn add_menu_heading(&mut self, win: WindowId, text: &str) {
         let (mut attribute, mut color) = (
-            self.instance_flags.menu_headings.attribute,
-            self.instance_flags.menu_headings.color,
+            self.options.instance_flags.menu_headings.attribute,
+            self.options.instance_flags.menu_headings.color,
         );
         if self.program.state.game_over {
             attribute = TextAttribute::NONE.0;
@@ -439,7 +441,7 @@ impl Game {
         item_flags: u32,
         selectable: bool,
     ) {
-        if self.instance_flags.use_menu_color
+        if self.options.instance_flags.use_menu_color
             && item_flags & MENU_ITEMFLAGS_SKIPMENUCOLORS == 0
             && let Some(style) = self.menu_line_style(text)
         {
@@ -524,7 +526,9 @@ impl Game {
     /// C: cmd.c:yn_func_menu_opt()
     /// C: cmd.c:yn_menuable_resp()
     fn ask_with_menu(&mut self, query: &str, choices: &str, default: u8) -> Option<u8> {
-        if !self.instance_flags.query_menu || !self.instance_flags.window_initialized {
+        if !self.options.instance_flags.query_menu
+            || !self.options.instance_flags.window_initialized
+        {
             return None;
         }
         let answers: &[(u8, &str)] = match choices {
@@ -643,7 +647,7 @@ impl Game {
         queue_answer: bool,
         may_use_menu: bool,
     ) -> u8 {
-        self.instance_flags.last_msg = crate::interface::message::PLNMSG_UNKNOWN;
+        self.options.instance_flags.last_msg = crate::interface::message::PLNMSG_UNKNOWN;
         let index = self.interface.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
             self.log_trouble("Query truncated: ", query);
@@ -753,7 +757,7 @@ impl Game {
         if item_flags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
             return true;
         }
-        match self.instance_flags.menuinvertmode {
+        match self.options.instance_flags.menuinvertmode {
             2 => false,
             1 => is_selected,
             _ => true,
@@ -853,7 +857,7 @@ mod tests {
     fn ask_yes_no_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);
         game.window = Box::new(crate::interface::window::HeadlessWindowPort::new());
-        game.instance_flags.window_initialized = true;
+        game.options.instance_flags.window_initialized = true;
         assert_eq!(game.ask_yes_no("Really quit?", "yn", b'n', false), b'n');
         assert_eq!(
             game.interface.message_state.saved_messages[0].as_deref(),

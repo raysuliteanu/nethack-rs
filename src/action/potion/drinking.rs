@@ -59,7 +59,7 @@ impl Game {
             return ECMD_OK;
         }
         self.loop_state.allow_other_choice = false;
-        if !self.instance_flags.menu_requested {
+        if !self.options.instance_flags.menu_requested {
             let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
             // Is there a fountain to drink from here? Or a kitchen sink? Not as
             // low as floor level but similar restrictions apply.

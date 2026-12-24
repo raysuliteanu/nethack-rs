@@ -113,7 +113,7 @@ impl Game {
         let hero = self.hero.position;
         let looked_at = self.loop_state.click_position;
         // Allow a "far" click.
-        self.instance_flags.get_direction_click = CLICK_1 | CLICK_2;
+        self.options.instance_flags.get_direction_click = CLICK_1 | CLICK_2;
         if is_on_map(looked_at.x, looked_at.y) {
             let result = if looked_at == hero {
                 self.here_menu_command()
@@ -122,11 +122,11 @@ impl Game {
                 ECMD_OK
             };
             self.loop_state.click_position = Coord { x: -1, y: -1 };
-            self.instance_flags.get_direction_click = 0;
+            self.options.instance_flags.get_direction_click = 0;
             return result;
         }
         let given = self.get_direction(None);
-        let click = std::mem::take(&mut self.instance_flags.get_direction_click);
+        let click = std::mem::take(&mut self.options.instance_flags.get_direction_click);
         let (x, y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
         if !given || !is_on_map(x, y) {
             return ECMD_CANCEL;
@@ -382,7 +382,7 @@ impl Game {
                     x: hero.x + far_x,
                     y: hero.y + far_y,
                 };
-                self.instance_flags.travel_destination = destination;
+                self.options.instance_flags.travel_destination = destination;
                 self.hero.travel_goal.x = destination.x;
                 self.hero.travel_goal.y = destination.y;
                 ("retravel", Answer::Nothing)
@@ -503,7 +503,7 @@ impl Game {
         use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
         use nethack_data::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
         let hero = self.hero.position;
-        let old_filter = self.instance_flags.location_filter;
+        let old_filter = self.options.instance_flags.location_filter;
         let old_locations = self.interface.message_state.tells_locations;
         self.interface.message_state.tells_locations = true;
         let terrain = self.terrain_at(hero.x, hero.y);
@@ -521,7 +521,7 @@ impl Game {
         } else if terrain != Terrain::Corridor {
             self.describe_known_room(hero);
         }
-        self.instance_flags.location_filter = GFILTER_VIEW;
+        self.options.instance_flags.location_filter = GFILTER_VIEW;
         for y in 0..ROWNO as i16 {
             for x in 1..COLNO as i16 {
                 let glyph = self.glyph_at(x, y);
@@ -537,7 +537,7 @@ impl Game {
                 }
             }
         }
-        self.instance_flags.location_filter = old_filter;
+        self.options.instance_flags.location_filter = old_filter;
         self.interface.message_state.tells_locations = old_locations;
         ECMD_OK
     }
@@ -620,13 +620,13 @@ impl Game {
             self.you("are already in explore mode.");
             return ECMD_OK;
         }
-        let old_mode = if self.wizard_mode {
+        let old_mode = if self.options.wizard_mode {
             "debug mode"
         } else {
             "normal game"
         };
         if !self.may_use_explore_mode() {
-            if !self.wizard_mode {
+            if !self.options.wizard_mode {
                 self.you("cannot access explore mode.");
                 return ECMD_OK;
             }
@@ -642,7 +642,7 @@ impl Game {
         let window = self.interface.windows.message;
         if enter {
             self.flags.explore = true;
-            self.wizard_mode = false;
+            self.options.wizard_mode = false;
             self.clear_window(window);
             self.you("are now in non-scoring explore mode.");
         } else {

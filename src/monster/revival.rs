@@ -203,7 +203,7 @@ impl Game {
         // Most cancelled monsters return to normal, but some need to stay
         // cancelled.
         if !t.has_damage_type(AD_SEDU)
-            && (!self.system_options.seduce || !t.has_damage_type(AD_SSEX))
+            && (!self.options.system_options.seduce || !t.has_damage_type(AD_SSEX))
         {
             old.cancelled = false;
         }
@@ -426,7 +426,7 @@ impl Game {
             let one = if one_of { "one of " } else { "" };
             let what = capitalized(format!("{one}{whose}{name}"));
             self.print_message(&format!("{what} glows iridescently."));
-            self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+            self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
         } else if shopkeeper.is_some() {
             // Need some prior description of the corpse since stolen_value()
             // will refer to the object as "it".
@@ -943,7 +943,7 @@ impl Game {
             };
             revived += 1;
             let t = self.monster_type_of(risen);
-            if self.instance_flags.last_msg == PLNMSG_OBJ_GLOWS {
+            if self.options.instance_flags.last_msg == PLNMSG_OBJ_GLOWS {
                 name = "It".to_owned();
                 owner.clear();
             }

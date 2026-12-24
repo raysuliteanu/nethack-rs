@@ -63,7 +63,7 @@ impl Game {
         ));
         put("a randomly chosen item will be granted.");
         put("");
-        if self.instance_flags.cmdassist {
+        if self.options.instance_flags.cmdassist {
             put("(Suppress this assistance with !cmdassist in your config file.)");
         }
         self.window.display_window(window, true);
@@ -73,7 +73,7 @@ impl Game {
     /// A wizard-mode player can repeat wish `text` later.
     /// C: zap.c:wish_history_add()
     pub(crate) fn remember_wish(&mut self, text: &str) {
-        if !self.wizard_mode {
+        if !self.options.wizard_mode {
             return;
         }
         let history = &mut self.loop_state.wish_history;
@@ -129,12 +129,12 @@ impl Game {
         }
         let mut tries = 0;
         let (object, text) = loop {
-            let hint = if self.instance_flags.cmdassist && tries > 0 {
+            let hint = if self.options.instance_flags.cmdassist && tries > 0 {
                 " (enter 'help' for assistance)"
             } else {
                 ""
             };
-            let from_menu = self.instance_flags.menu_requested
+            let from_menu = self.options.instance_flags.menu_requested
                 && tries == 0
                 && !self.loop_state.wish_history.is_empty();
             let answer = if from_menu {

@@ -775,7 +775,7 @@ impl Game {
                 None
             };
             if let Some(why) = why {
-                if self.wizard_mode {
+                if self.options.wizard_mode {
                     self.print_message(&why);
                 }
                 self.report_trickery(&why);
@@ -1072,7 +1072,7 @@ impl Game {
             let converted = std::mem::take(&mut self.program.converted_save_loaded);
             if !converted {
                 self.print_message("Saved game was not yours.");
-                if !self.wizard_mode {
+                if !self.options.wizard_mode {
                     return Ok(false);
                 }
             }
@@ -1101,12 +1101,12 @@ impl Game {
             return Err(SaveError::Invalid("option"));
         }
         // The player can ask for another mode than the saved one.
-        self.instance_flags.deferred_x = new_flags.explore && !self.flags.explore;
-        if self.wizard_mode {
+        self.options.instance_flags.deferred_x = new_flags.explore && !self.flags.explore;
+        if self.options.wizard_mode {
             (self.flags.debug, self.flags.explore) = (true, false);
-            self.instance_flags.deferred_x = false;
+            self.options.instance_flags.deferred_x = false;
         } else if self.flags.debug {
-            self.wizard_mode = true;
+            self.options.wizard_mode = true;
             self.player_name = "wizard".to_owned();
         }
         // C takes the gods of a role that has none (a Priest's) from the
@@ -1190,7 +1190,7 @@ impl Game {
                 },
                 ..Hero::default()
             };
-            self.instance_flags.deferred_x = false;
+            self.options.instance_flags.deferred_x = false;
             self.flags = new_flags;
             self.action_context = new_context;
             return Ok(false);
@@ -1559,7 +1559,7 @@ impl Game {
         if self.flags.explore {
             self.you("are in non-scoring explore/discovery mode.");
         }
-        if self.flags.explore || self.wizard_mode {
+        if self.flags.explore || self.options.wizard_mode {
             if self.ask_yes_no("Do you want to keep the save file?", "yn", b'n', true) == b'n' {
                 self.delete_save_file();
             } else {
@@ -1619,7 +1619,7 @@ impl Game {
         self.program.state.restoring = Restoring::CurrentLevel;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         self.program.state.something_worth_saving = true;
-        if !self.wizard_mode && !self.flags.explore {
+        if !self.options.wizard_mode && !self.flags.explore {
             self.delete_save_file();
         }
         if self.topology.is_named(self.hero.level, "rogue") {

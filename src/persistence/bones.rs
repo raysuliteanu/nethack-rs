@@ -283,7 +283,7 @@ impl Game {
         if self.program.playground.read(&file).is_ok() {
             let query = "Bones file already exists.  Replace it?";
             let mut replaces = false;
-            if self.wizard_mode && self.ask_yes_no(query, "yn", b'n', true) == b'y' {
+            if self.options.wizard_mode && self.ask_yes_no(query, "yn", b'n', true) == b'y' {
                 replaces = self.program.playground.remove(&file).is_ok();
                 if !replaces {
                     self.print_message("Cannot unlink old bones.");
@@ -493,7 +493,7 @@ impl Game {
         };
         // The most recent comes first.
         self.level.dead_heroes.insert(0, dead);
-        self.level.wizard_bones |= self.wizard_mode;
+        self.level.wizard_bones |= self.options.wizard_mode;
 
         let here = self.hero.level;
         let (file, id) = self.bones_file_name(here);
@@ -512,7 +512,7 @@ impl Game {
         if let Err(error) = self.program.playground.write(&draft, &contents) {
             let number = error.raw_os_error().unwrap_or(0);
             let why = format!("Cannot create bones \"{draft}\", id {id} (errno {number}).");
-            if self.wizard_mode {
+            if self.options.wizard_mode {
                 self.print_message(&why);
             }
             self.log_trouble("savebones", &why);
@@ -521,7 +521,7 @@ impl Game {
         if let Some(hook) = self.interface.saved_file_hook.as_mut() {
             hook(description);
         }
-        if self.program.playground.rename(&draft, &file).is_err() && self.wizard_mode {
+        if self.program.playground.rename(&draft, &file).is_err() && self.options.wizard_mode {
             self.print_message(&format!("couldn't rename {draft} to {file}."));
         }
         self.compress_file(&file);
@@ -537,7 +537,7 @@ impl Game {
             return false;
         }
         // Only once in three times do we find bones.
-        if self.rng.below(3) != 0 && !self.wizard_mode {
+        if self.rng.below(3) != 0 && !self.options.wizard_mode {
             return false;
         }
         let here = self.hero.level;
@@ -552,11 +552,11 @@ impl Game {
         let mut reader = SaveReader::new(contents);
         let mut usable = matches!(self.check_header(&mut reader, Some(&file)), Ok(Ok(())));
         if !usable {
-            if !self.wizard_mode {
+            if !self.options.wizard_mode {
                 self.print_message("Discarding unusable bones; no need to panic...");
             }
         } else {
-            if self.wizard_mode && self.ask_yes_no("Get bones?", "yn", b'n', true) == b'n' {
+            if self.options.wizard_mode && self.ask_yes_no("Get bones?", "yn", b'n', true) == b'n' {
                 self.compress_file(&file);
                 return false;
             }
@@ -571,7 +571,7 @@ impl Game {
                 }
                 Ok(Some(found)) => {
                     let why = format!("This is bones level '{found}', not '{id}'!");
-                    if self.wizard_mode {
+                    if self.options.wizard_mode {
                         self.print_message(&why);
                         usable = false; // Won't die of trickery.
                     }
@@ -587,7 +587,7 @@ impl Game {
             engraving.actual = crate::object::names::sanitized(&engraving.actual);
         }
         self.hero.roleplay.bones_count += 1;
-        if self.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
+        if self.options.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
             self.compress_file(&file);
             return usable;
         }

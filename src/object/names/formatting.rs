@@ -180,7 +180,7 @@ impl Game {
         if o.artifact == 0 || o.given_name().is_none() {
             return false;
         }
-        if !self.program.state.game_over && self.instance_flags.override_id == 0 {
+        if !self.program.state.game_over && self.options.instance_flags.override_id == 0 {
             return !self.not_fully_identified(object);
         }
         true
@@ -236,7 +236,8 @@ impl Game {
             self.objects.get_mut(object).buc_known = true;
         }
         let o = self.objects.get(object).clone();
-        let (known, description_known, buc_known) = if self.instance_flags.override_id != 0 {
+        let (known, description_known, buc_known) = if self.options.instance_flags.override_id != 0
+        {
             name_known = true;
             (true, true, true)
         } else {
@@ -288,7 +289,7 @@ impl Game {
                 if object_type == FIGURINE && species != i32::from(NON_PM.0) {
                     let monster_name = self.object_monster_name(object);
                     buf.push_str(&format!(" of {}{monster_name}", just_an(monster_name)));
-                } else if wet_towel && self.wizard_mode {
+                } else if wet_towel && self.options.wizard_mode {
                     buf.push_str(&format!(" ({})", o.special));
                 }
             }
@@ -335,7 +336,7 @@ impl Game {
                         }
                     }
                 } else {
-                    if self.instance_flags.partly_eaten_hack && o.nutrition_left != 0 {
+                    if self.options.instance_flags.partly_eaten_hack && o.nutrition_left != 0 {
                         buf.push_str("partly eaten ");
                     }
                     if o.globby {
@@ -605,7 +606,7 @@ impl Game {
             *buf = "empty tin".to_owned();
         } else {
             let o = self.objects.get(object);
-            if (o.contents_known || self.instance_flags.override_id != 0) && o.special < 0 {
+            if (o.contents_known || self.options.instance_flags.override_id != 0) && o.special < 0 {
                 if r == ROTTEN_TIN || r == HOMEMADE_TIN {
                     *buf = format!("{} {buf} of ", TINTXTS[r as usize]);
                 } else {
@@ -628,8 +629,8 @@ impl Game {
     /// C: objnam.c:the_unique_obj()
     pub(crate) fn the_unique_object(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let known = o.known || self.instance_flags.override_id != 0;
-        if !o.description_known && self.instance_flags.override_id == 0 {
+        let known = o.known || self.options.instance_flags.override_id != 0;
+        if !o.description_known && self.options.instance_flags.override_id == 0 {
             false
         } else if o.kind == FAKE_AMULET_OF_YENDOR && !known {
             true // lie
@@ -643,7 +644,7 @@ impl Game {
     fn add_erosion_words(&self, object: ObjectId, prefix: &mut String) {
         let o = self.objects.get(object);
         let is_crysknife = o.kind == CRYSKNIFE;
-        let rust_known = if self.instance_flags.override_id == 0 {
+        let rust_known = if self.options.instance_flags.override_id == 0 {
             o.erosion_proof_known
         } else {
             true
@@ -719,7 +720,7 @@ impl Game {
         let mut base = self.object_name(object);
         let o = self.objects.get(object).clone();
         let (known, description_known, contents_known, buc_known, lock_known) =
-            if self.instance_flags.override_id != 0 {
+            if self.options.instance_flags.override_id != 0 {
                 (true, true, true, true, true)
             } else {
                 (
@@ -995,8 +996,8 @@ impl Game {
         }
 
         if matches!(o.kind, STATUE | CORPSE | FIGURINE)
-            && self.wizard_mode
-            && self.instance_flags.wizmgender
+            && self.options.wizard_mode
+            && self.options.instance_flags.wizmgender
         {
             let gender = match o.special & CORPSTAT_GENDER {
                 0 => "unspecified gender",
@@ -1101,9 +1102,9 @@ impl Game {
             });
         }
 
-        if self.instance_flags.suppress_price == 0 {
+        if self.options.instance_flags.suppress_price == 0 {
             base.push_str(&self.price_suffix(object, with_price));
-            if self.instance_flags.price_quotes {
+            if self.options.instance_flags.price_quotes {
                 let kind = self.objects.get(object).kind;
                 base.push_str(&self.price_quote(kind));
             }
@@ -1114,7 +1115,7 @@ impl Game {
             let article = just_an(if rest.is_empty() { &base } else { &rest });
             prefix = format!("{article}{rest}");
         }
-        if self.wizard_mode && self.instance_flags.wizweight {
+        if self.options.wizard_mode && self.options.instance_flags.wizweight {
             // C means arbitrary units of measure.
             let weight = o.weight;
             match base.strip_suffix(')').filter(|_| with_price) {
@@ -1457,7 +1458,7 @@ impl Game {
         let object_type = o.kind;
         let saved_name_known = self.object_types.types[object_type.index()].name_known;
         let save_un = self.object_types.called_names[object_type.index()].take();
-        if self.instance_flags.override_id != 0 {
+        if self.options.instance_flags.override_id != 0 {
             self.object_types.types[object_type.index()].name_known = true;
         } else if !o.description_known {
             self.object_types.types[object_type.index()].name_known = false;
@@ -1465,7 +1466,7 @@ impl Game {
         let mut bare = crate::object::Object {
             kind: object_type,
             class: o.class,
-            description_known: o.description_known || self.instance_flags.override_id != 0,
+            description_known: o.description_known || self.options.instance_flags.override_id != 0,
             known: if o.class == AMULET_CLASS {
                 o.known
             } else {
@@ -1572,9 +1573,9 @@ impl Game {
     /// The actual name of `object`'s type, discovered or not.
     /// C: objnam.c:actualoname()
     pub(crate) fn actual_object_name(&mut self, object: ObjectId) -> String {
-        self.instance_flags.override_id = 1;
+        self.options.instance_flags.override_id = 1;
         let result = self.minimal_object_name(object);
-        self.instance_flags.override_id = 0;
+        self.options.instance_flags.override_id = 0;
         result
     }
 

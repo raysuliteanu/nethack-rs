@@ -772,14 +772,14 @@ impl crate::game::Game {
                 previous = Some(id);
             }
         }
-        let pending = self.instance_flags.monsters_to_purge;
+        let pending = self.options.instance_flags.monsters_to_purge;
         if count != pending {
             let place = self.level_description(self.hero.level, true);
             self.impossible(&format!(
                 "dmonsfree: {count} removed doesn't match {pending} pending on {place}"
             ));
         }
-        self.instance_flags.monsters_to_purge = 0;
+        self.options.instance_flags.monsters_to_purge = 0;
     }
 
     pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
@@ -808,7 +808,7 @@ mod tests {
             ..Monster::default()
         });
         game.level.monsters = Some(MonsterId(2));
-        game.instance_flags.monsters_to_purge = 1;
+        game.options.instance_flags.monsters_to_purge = 1;
         let square = crate::dungeon::level::cell_index(18, 15);
         game.level.monster_at[square] = Some(MonsterId(2));
         game.free_dead_monsters();
@@ -831,13 +831,13 @@ mod tests {
             next = Some(MonsterId(m_id));
         }
         game.level.monsters = next;
-        game.instance_flags.monsters_to_purge = 2;
+        game.options.instance_flags.monsters_to_purge = 2;
         game.free_dead_monsters();
         assert_eq!(
             game.monsters.monster_chain(game.level.monsters),
             [MonsterId(4), MonsterId(3)]
         );
         assert_eq!(game.monsters.len(), 2);
-        assert_eq!(game.instance_flags.monsters_to_purge, 0);
+        assert_eq!(game.options.instance_flags.monsters_to_purge, 0);
     }
 }

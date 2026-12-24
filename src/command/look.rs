@@ -285,7 +285,7 @@ impl Game {
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
-            && self.instance_flags.terrain_mode == 0
+            && self.options.instance_flags.terrain_mode == 0
         {
             self.observe_object(object);
         }
@@ -448,7 +448,7 @@ impl Game {
         let mut text = format!("{tail}{mood}{name}");
         let t = self.monster_type_of(monster);
         if self.hero.stuck_to == Some(monster) {
-            text += if self.hero.swallowed || self.instance_flags.saved_swallowed {
+            text += if self.hero.swallowed || self.options.instance_flags.saved_swallowed {
                 if t.digests() {
                     ", swallowing you"
                 } else {
@@ -579,10 +579,10 @@ impl Game {
         let glyph = self.glyph_at(x, y);
         let mut species = None;
         let mut seen_how = String::new();
-        let mode = self.instance_flags.terrain_mode;
+        let mode = self.options.instance_flags.terrain_mode;
         let shows_self = self.hero_at(x, y)
             && self.can_spot_self()
-            && !(self.instance_flags.saved_swallowed
+            && !(self.options.instance_flags.saved_swallowed
                 && self
                     .hero
                     .stuck_to
@@ -603,7 +603,7 @@ impl Game {
             if (unseen || self.hero.undetected)
                 && !self.blind()
                 && !self.hero.swallowed
-                && !self.instance_flags.saved_swallowed
+                && !self.options.instance_flags.saved_swallowed
             {
                 let ways: Vec<&str> = [
                     (self.has_property(INFRAVISION), "infravision"),
@@ -741,7 +741,7 @@ impl Game {
         } else {
             (NO_GLYPH, symbol, format!("{}        ", char::from(symbol)))
         };
-        let mode = self.instance_flags.terrain_mode;
+        let mode = self.options.instance_flags.terrain_mode;
         let submerged = self.is_submerged();
         let hallucinating = self.hallucination() && !self.program.state.game_over;
         let mut out_str = String::new();
@@ -1235,7 +1235,7 @@ impl Game {
             2
         };
         let near_distance = (r * r) * 2 - r;
-        self.instance_flags.ice_rating = -1;
+        self.options.instance_flags.ice_rating = -1;
         if self.surface_at(x, y) != Terrain::Ice {
             return format!(
                 "[ice:{}?]",
@@ -1258,7 +1258,7 @@ impl Game {
             15.. => (4, "thin"),
             _ => (5, "slushy"),
         };
-        self.instance_flags.ice_rating = rating;
+        self.options.instance_flags.ice_rating = rating;
         let what = self.water_body_name(x, y);
         format!("{how} {what}")
     }

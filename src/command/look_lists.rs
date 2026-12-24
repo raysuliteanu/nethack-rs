@@ -50,7 +50,7 @@ impl Game {
 
     /// How the lists tell of places.
     fn list_coordinates(&self) -> u8 {
-        match self.instance_flags.position_coordinates as u8 {
+        match self.options.instance_flags.position_coordinates as u8 {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
         }
@@ -330,10 +330,10 @@ impl Game {
             "known map without monsters and objects",
             "known map without monsters",
         ];
-        if self.flags.explore || self.wizard_mode {
+        if self.flags.explore || self.options.wizard_mode {
             choices.push("full map without monsters, objects, and traps");
         }
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             choices.push("internal levl[][].typ codes in base-36");
             choices.push("legend of base-36 levl[][].typ codes");
         }

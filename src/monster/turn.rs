@@ -236,10 +236,10 @@ impl Game {
     /// C: mon.c:minliquid()
     pub(crate) fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
         // The hero's pet may drown out of sight.
-        self.instance_flags.sad_feeling =
+        self.options.instance_flags.sad_feeling =
             self.monsters.get(monster).tameness != 0 && !self.can_see_monster(monster);
         let died = self.monster_in_liquid_core(monster);
-        self.instance_flags.sad_feeling = false;
+        self.options.instance_flags.sad_feeling = false;
         died
     }
 

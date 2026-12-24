@@ -419,7 +419,7 @@ impl Game {
             return self.topology.in_endgame(level);
         }
         seen.features.are_interesting()
-            || (!seen.dead_heroes.is_empty() && (seen.known_bones || self.wizard_mode))
+            || (!seen.dead_heroes.is_empty() && (seen.known_bones || self.options.wizard_mode))
             || seen.annotation.is_some()
             || seen.branch.is_some()
             || level.level == self.topology.dungeon(level).deepest_reached
@@ -428,7 +428,7 @@ impl Game {
     /// The `#overview` command.
     /// C: dungeon.c:dooverview()
     pub(crate) fn overview_command(&mut self) -> i32 {
-        let picks = std::mem::take(&mut self.instance_flags.menu_requested);
+        let picks = std::mem::take(&mut self.options.instance_flags.menu_requested);
         self.list_seen_levels(None, picks);
         crate::command::ECMD_OK
     }
@@ -436,7 +436,7 @@ impl Game {
     /// The `#annotate` command.
     /// C: dungeon.c:donamelevel()
     pub(crate) fn annotate_command(&mut self) -> i32 {
-        if self.instance_flags.menu_requested {
+        if self.options.instance_flags.menu_requested {
             return self.overview_command();
         }
         self.ask_for_annotation(self.hero.level);
@@ -620,7 +620,7 @@ impl Game {
         } else {
             format!("{tab}Level {number}:")
         };
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             // The name in dungeon.lua, for clarity.
             let special = self.topology.special_levels.iter();
             if let Some(special) = special.clone().find(|s| s.address == level) {
@@ -786,7 +786,7 @@ impl Game {
         let dead: Vec<_> = seen
             .dead_heroes
             .iter()
-            .filter(|dead| dead.known || self.wizard_mode || death.is_some())
+            .filter(|dead| dead.known || self.options.wizard_mode || death.is_some())
             .map(|dead| format!("{}, {}", dead.who, dead.how))
             .collect();
         let died_here = death.filter(|(how, _)| here && how.hero_died());

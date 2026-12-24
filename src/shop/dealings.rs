@@ -589,7 +589,7 @@ impl Game {
         if paid {
             self.update_inventory();
         }
-        self.instance_flags.menu_requested = false;
+        self.options.instance_flags.menu_requested = false;
         if paid { ECMD_TIME } else { ECMD_OK }
     }
 
@@ -801,7 +801,7 @@ impl Game {
         }
         // The prefix for a menu asks for the other way.
         let traditional = self.flags.menu_style == crate::flags::MENU_TRADITIONAL;
-        let mut via_menu = traditional == self.instance_flags.menu_requested;
+        let mut via_menu = traditional == self.options.instance_flags.menu_requested;
         let mut chosen = false;
         let mut itemize = false;
         loop {
@@ -945,7 +945,7 @@ impl Game {
         };
         let price = entry.price * quantity;
         self.objects.get_mut(object).quantity = quantity; // To be used by doname().
-        self.instance_flags.suppress_price += 1; // Affects containers.
+        self.options.instance_flags.suppress_price += 1; // Affects containers.
         let mut result = Payment::Bought;
         if itemize {
             let zorkmids = self.currency(price);
@@ -989,7 +989,7 @@ impl Game {
         }
         self.objects.get_mut(object).quantity = own; // Restore original count.
         // Quantity is set to 0 for used up objects on the bill; they're freed.
-        self.instance_flags.suppress_price -= 1;
+        self.options.instance_flags.suppress_price -= 1;
         result
     }
 
@@ -1786,7 +1786,7 @@ impl Game {
     /// C: invent.c:xprname(), with a cost
     fn bill_line(&mut self, letter: char, text: &str, cost: i64) -> String {
         let zorkmids = self.currency(cost);
-        if self.instance_flags.menu_tab_sep {
+        if self.options.instance_flags.menu_tab_sep {
             format!("{letter} - {text}\t{cost:>6} {zorkmids}")
         } else {
             format!("{letter} - {text:<45} {cost:>6} {zorkmids}")
@@ -1825,11 +1825,11 @@ impl Game {
             };
             let cost = entry.price * used;
             total += cost;
-            self.instance_flags.suppress_price += 1;
+            self.options.instance_flags.suppress_price += 1;
             self.objects.get_mut(object).quantity = used;
             let name = self.full_object_name(object);
             self.objects.get_mut(object).quantity = own;
-            self.instance_flags.suppress_price -= 1;
+            self.options.instance_flags.suppress_price -= 1;
             let line = self.bill_line('x', &name, cost);
             put(self, &line);
         }
@@ -1876,9 +1876,9 @@ impl Game {
     /// The name of `object` on a bill, and its price.
     fn unpaid_name_and_price(&mut self, object: ObjectId) -> (String, i64) {
         let price = self.unpaid_price(object, UnpaidPrice::Stack);
-        self.instance_flags.suppress_price += 1;
+        self.options.instance_flags.suppress_price += 1;
         let name = self.distant_name(object, Game::full_object_name);
-        self.instance_flags.suppress_price -= 1;
+        self.options.instance_flags.suppress_price -= 1;
         (name, price)
     }
 
@@ -1945,11 +1945,11 @@ impl Game {
                     total += price;
                     price_inside += price;
                     if known {
-                        self.instance_flags.suppress_price += 1;
+                        self.options.instance_flags.suppress_price += 1;
                         let name = self.distant_name(object, Game::full_object_name);
                         let line = self.bill_line('>', &name, price);
                         put(self, &line);
-                        self.instance_flags.suppress_price -= 1;
+                        self.options.instance_flags.suppress_price -= 1;
                     }
                 }
                 if !known {

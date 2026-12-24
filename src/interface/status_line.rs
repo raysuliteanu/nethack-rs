@@ -445,7 +445,7 @@ impl Game {
         }
         let polymorphed = self.hero_polymorphed();
         for info in &STATUS_FIELDS {
-            let format = if info.field == BL_TITLE && self.instance_flags.wc2_hitpointbar {
+            let format = if info.field == BL_TITLE && self.options.instance_flags.wc2_hitpointbar {
                 "%-30.30s"
             } else {
                 info.format
@@ -484,7 +484,7 @@ impl Game {
             return;
         }
         if self.hero.hit_points != -1
-            && self.instance_flags.status_updates
+            && self.options.instance_flags.status_updates
             && !self.suppress_map_output()
         {
             self.update_status_via_window_port();
@@ -683,12 +683,13 @@ impl Game {
         let money = self.money_count().max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
-        let gold_symbol =
-            if self.instance_flags.in_dumplog || self.instance_flags.invisible_gold_symbol {
-                "$".to_owned()
-            } else {
-                self.encode_glyph(GOLD_PIECE.0 as i32 + GLYPH_OBJ_OFF)
-            };
+        let gold_symbol = if self.options.instance_flags.in_dumplog
+            || self.options.instance_flags.invisible_gold_symbol
+        {
+            "$".to_owned()
+        } else {
+            self.encode_glyph(GOLD_PIECE.0 as i32 + GLYPH_OBJ_OFF)
+        };
         stats[BL_GOLD].text = format!("{gold_symbol}:{}", stats[BL_GOLD].value);
         stats[BL_ENE].raw_value = i64::from(self.hero.energy);
         stats[BL_ENE].value = i64::from(self.hero.energy.min(9999));
@@ -726,10 +727,10 @@ impl Game {
         }
         stats[BL_TERRAIN].value = i64::from(UNKNOWN_TERRAIN);
         if self.flags.terrainstatus {
-            if self.instance_flags.terrain_type == UNKNOWN_TERRAIN {
+            if self.options.instance_flags.terrain_type == UNKNOWN_TERRAIN {
                 self.classify_terrain();
             }
-            let terrain = self.instance_flags.terrain_type;
+            let terrain = self.options.instance_flags.terrain_type;
             stats[BL_TERRAIN].value = i64::from(terrain);
             stats[BL_TERRAIN].text = TERRAIN_NAMES[terrain as usize].to_owned();
         }
@@ -853,7 +854,7 @@ impl Game {
     /// line shows "$" instead.
     /// C: botl.c:check_gold_symbol()
     pub(crate) fn check_gold_symbol(&mut self) {
-        self.instance_flags.invisible_gold_symbol = self.gold_symbol() <= b' ';
+        self.options.instance_flags.invisible_gold_symbol = self.gold_symbol() <= b' ';
     }
 
     /// The hero's rank title.
@@ -932,7 +933,10 @@ impl Game {
         if self.interface.status_lines.disabled {
             return;
         }
-        if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
+        if self.flags.time
+            && self.options.instance_flags.status_updates
+            && !self.suppress_map_output()
+        {
             self.status_update_time();
         }
         self.display.state.update_status_time = false;
@@ -1018,7 +1022,7 @@ impl Game {
         if ((change != 0 || lines.update_all || field == BL_XP)
             && whole.is_some()
             && !lines.rules[field].is_empty())
-            || (field == BL_HP && self.instance_flags.wc2_hitpointbar)
+            || (field == BL_HP && self.options.instance_flags.wc2_hitpointbar)
         {
             let fields = &lines.fields[index];
             percent = match whole {

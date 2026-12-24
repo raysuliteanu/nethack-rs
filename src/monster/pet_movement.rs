@@ -306,7 +306,7 @@ impl Game {
         }
         // If unpaid, then thrown or kicked by hero.
         let unpaid = self.objects.get(object).unpaid;
-        self.instance_flags.suppress_price += i32::from(unpaid);
+        self.options.instance_flags.suppress_price += i32::from(unpaid);
         if !(self.is_pool(monster_x, monster_y) && !self.underwater()) {
             let sees_object = self.display.vision.can_see_location(monster_x, monster_y);
             let saw_pet =
@@ -331,7 +331,7 @@ impl Game {
             }
         }
         let name = if unpaid {
-            self.instance_flags.suppress_price -= 1;
+            self.options.instance_flags.suppress_price -= 1;
             self.object_name(object)
         } else {
             String::new()

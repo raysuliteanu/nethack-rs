@@ -495,7 +495,7 @@ impl Game {
             self.window.wait_synch();
             self.fail_to_start("");
         };
-        let most = self.system_options.max_players.clamp(0, 25) as u8;
+        let most = self.options.system_options.max_players.clamp(0, 25) as u8;
         if most != 0 {
             let is_free = |letter| {
                 self.program.numbered_lock = Some(format!("{}lock", char::from(letter)));
@@ -637,8 +637,9 @@ impl Game {
     /// level's number or letter.
     /// C: files.c:set_bonesfile_name()
     pub fn bones_file_name(&self, level: LevelAddress) -> (String, String) {
-        let pool = if self.bones_pools > 1 {
-            (self.clock.birthday as u32 as i64 % self.bones_pools.min(MAX_BONES_POOLS)).to_string()
+        let pool = if self.options.bones_pools > 1 {
+            (self.clock.birthday as u32 as i64 % self.options.bones_pools.min(MAX_BONES_POOLS))
+                .to_string()
         } else {
             String::new()
         };
@@ -718,7 +719,7 @@ impl Game {
 
     /// `D` for wizard mode, `X` for explore mode, `-` for a normal game.
     pub(crate) fn play_mode_letter(&self) -> char {
-        if self.wizard_mode {
+        if self.options.wizard_mode {
             'D'
         } else if self.flags.explore {
             'X'

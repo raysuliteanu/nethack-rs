@@ -32,7 +32,7 @@ impl Game {
     /// hunger, conflict, a heavy load, rings and amulets.
     /// C: eat.c:gethungry()
     pub(crate) fn get_hungry(&mut self) {
-        if self.hero.invulnerable || self.instance_flags.debug_hunger {
+        if self.hero.invulnerable || self.options.instance_flags.debug_hunger {
             return;
         }
         let monster_type = &self.monster_types[self.hero.current_species.index()];
@@ -1302,7 +1302,7 @@ impl Game {
             && (self.water_walking()
                 || t.is_clinger()
                 || (self.flying() && !self.hero_breathless()));
-        if !self.instance_flags.menu_requested
+        if !self.options.instance_flags.menu_requested
             && self.can_reach_floor(true)
             && !(feeding && self.hero.steed.is_some())
             && !over_liquid

@@ -413,7 +413,7 @@ impl Game {
             "    glyph  glyph identifier                             \
              sym   clr customcolor unicode utf8",
         );
-        let colors = self.instance_flags.color_count;
+        let colors = self.options.instance_flags.color_count;
         let set = &self.display.symbols.sets[GraphicsSet::Primary as usize];
         let mut title = format!(
             "#wizcustom: colorcount={colors} {}",
@@ -555,7 +555,7 @@ impl Game {
                 "vapor".to_owned()
             };
             let b = &region.bounding_box;
-            let separator = if self.instance_flags.menu_tab_sep {
+            let separator = if self.options.instance_flags.menu_tab_sep {
                 "\t"
             } else {
                 "  "

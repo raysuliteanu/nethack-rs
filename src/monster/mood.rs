@@ -287,8 +287,8 @@ impl Game {
                 if self.rng.below(4) == 0 {
                     self.monster_growls(id);
                     // Waking others may have said something since.
-                    exclaimed =
-                        self.instance_flags.last_msg == crate::monster::sounds::PLNMSG_GROWL;
+                    exclaimed = self.options.instance_flags.last_msg
+                        == crate::monster::sounds::PLNMSG_GROWL;
                 }
                 if self.rng.below(6) != 0 {
                     let already_fleeing = m.fleeing || m.flee_timeout != 0;

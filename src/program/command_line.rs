@@ -388,10 +388,10 @@ impl Game {
     /// C: earlyarg.c:scores_only()
     fn list_scores_and_end(&mut self, choices: &EarlyChoices, arguments: &[String]) -> ! {
         self.change_to_playground(choices.directory.as_deref(), false);
-        self.instance_flags.init_options_no_terminate = true;
+        self.options.instance_flags.init_options_no_terminate = true;
         self.init_options();
         self.finish_options();
-        self.instance_flags.init_options_no_terminate = false;
+        self.options.instance_flags.init_options_no_terminate = false;
         self.name_hero_after_user();
         // With no game, the dungeons are loaded for their names, which the
         // list gives.
@@ -455,7 +455,7 @@ impl Game {
         }
         self.program.playground = playground;
         self.program.data_dir = PathBuf::from(".");
-        self.system_config_file = Some(PathBuf::from(SYSTEM_CONFIG));
+        self.options.system_config_file = Some(PathBuf::from(SYSTEM_CONFIG));
         if writes {
             let record = self.program.playground.path("record").expect("a directory");
             let opened = std::fs::OpenOptions::new()
@@ -518,7 +518,7 @@ impl Game {
         let in_data = place(crate::program::playground::FileKind::Data);
         println!("Basic data files{in_data} are collected inside:");
         println!("    \"nhdat\"");
-        match self.dump_log_format.clone() {
+        match self.options.dump_log_format.clone() {
             // macOS's hints file leaves DUMPLOG out, and with it this part.
             _ if !cfg!(target_os = "linux") => {}
             Some(format) if !format.is_empty() && !is_missing => {
@@ -600,8 +600,8 @@ impl Game {
                 }
                 Some(b'X') => (self.flags.explore, self.flags.debug) = (true, false),
                 Some(b'n') => match argument {
-                    "-n" | "-no-news" => self.instance_flags.news = false,
-                    "-news" => self.instance_flags.news = true,
+                    "-n" | "-no-news" => self.options.instance_flags.news = false,
+                    "-news" => self.options.instance_flags.news = true,
                     _ => {}
                 },
                 Some(b'u') => {
@@ -717,20 +717,20 @@ impl Game {
                 break;
             }
             let needs_lock = self.player_name.is_empty();
-            let renamed = self.instance_flags.rename_in_progress;
-            if !renamed || self.instance_flags.defer_player_name || needs_lock {
+            let renamed = self.options.instance_flags.rename_in_progress;
+            if !renamed || self.options.instance_flags.defer_player_name || needs_lock {
                 if !std::mem::replace(&mut has_chosen, true) && !self.choose_hero() {
                     self.quit_before_game("");
                 }
                 if needs_lock && !self.player_name.is_empty() {
                     continue;
                 }
-                if self.instance_flags.rename_in_progress {
+                if self.options.instance_flags.rename_in_progress {
                     if self.program.numbered_lock.is_none() {
                         self.delete_level_file(0);
                         self.start_level_files();
                     }
-                    self.instance_flags.rename_in_progress = false;
+                    self.options.instance_flags.rename_in_progress = false;
                     continue;
                 }
             }
@@ -739,7 +739,7 @@ impl Game {
                 self.program.game_id = new_game_id();
             }
             let data_dir = self.program.data_dir.clone();
-            let wizard = self.wizard_mode;
+            let wizard = self.options.wizard_mode;
             if let Err(error) = self.new_game(&data_dir, wizard, Some(0)) {
                 panic!("{error}");
             }
@@ -846,12 +846,12 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     let choices = game.early_options(&mut arguments, directory);
     game.change_to_playground(choices.directory.as_deref(), true);
     if choices.shows_paths {
-        game.instance_flags.init_options_no_terminate = true;
+        game.options.instance_flags.init_options_no_terminate = true;
         game.init_options();
         game.reveal_paths();
     }
-    game.options.command_line_window_type = choices.window_type;
-    game.config.command_line_file = choices.options_file;
+    game.options.options.command_line_window_type = choices.window_type;
+    game.options.config.command_line_file = choices.options_file;
     // The random numbers are seeded first: options can use them.
     game.rng.uses_system_seeds = true;
     game.rng.init_random(
@@ -877,9 +877,9 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.set_play_mode();
     let length = game.user_name_length;
     game.player_name_suffix_after(length);
-    if game.wizard_mode {
+    if game.options.wizard_mode {
         // Files are named after the hero, not by letter.
-        game.system_options.max_players = 0;
+        game.options.system_options.max_players = 0;
     }
     game.init_sound_display_windows();
     // A failure of the port ends the game as C's panic() does. Rust's own
@@ -926,11 +926,11 @@ impl Game {
             std::process::abort();
         }
         self.interface.status_lines.disabled = true;
-        if self.instance_flags.window_initialized {
+        if self.options.instance_flags.window_initialized {
             self.window.raw_print("\r\nOops...");
             self.window.wait_synch();
             self.window.exit_windows(None);
-            self.instance_flags.window_initialized = false;
+            self.options.instance_flags.window_initialized = false;
         }
         let state = &self.program.state;
         println!(
@@ -943,24 +943,26 @@ impl Game {
                 "Suddenly, the dungeon collapses."
             }
         );
-        if !self.wizard_mode {
+        if !self.options.wizard_mode {
             let rebuild = if self.program.state.something_worth_saving {
                 "\nand it may be possible to rebuild."
             } else {
                 "."
             };
-            if let Some(support) = &self.system_options.support {
+            if let Some(support) = &self.options.system_options.support {
                 println!("To report this error, {support}{rebuild}");
-            } else if let Some(wizards) = self.system_options.formatted_wizards.clone() {
+            } else if let Some(wizards) = self.options.system_options.formatted_wizards.clone() {
                 println!("To report this error, contact {wizards}{rebuild}");
             } else {
                 println!("Report error to \"wizard\"{rebuild}");
             }
         }
-        if self.program.state.something_worth_saving && self.instance_flags.debug_fuzzer == 0 {
+        if self.program.state.something_worth_saving
+            && self.options.instance_flags.debug_fuzzer == 0
+        {
             self.program.state.error_save = true;
             if self.save_game()
-                && let Some(recover) = self.system_options.recover.clone()
+                && let Some(recover) = self.options.system_options.recover.clone()
             {
                 println!("{recover}");
             }

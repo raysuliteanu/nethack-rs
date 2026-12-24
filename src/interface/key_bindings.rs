@@ -472,9 +472,9 @@ impl Game {
     /// then the movement keys, which depend on the number_pad options.
     /// C: cmd.c:reset_commands()
     pub(crate) fn reset_commands(&mut self, initial: bool) {
-        let num_pad = self.instance_flags.num_pad;
-        let mode = self.instance_flags.num_pad_mode;
-        let keys = &mut self.key_bindings;
+        let num_pad = self.options.instance_flags.num_pad;
+        let mode = self.options.instance_flags.num_pad_mode;
+        let keys = &mut self.options.key_bindings;
         if initial {
             (keys.num_pad, keys.swap_yz) = (false, false);
             (keys.phone_layout, keys.hack_compatible) = (false, false);
@@ -549,7 +549,7 @@ impl Game {
     /// was before.
     /// C: cmd.c:update_rest_on_space()
     pub(crate) fn update_rest_on_space(&mut self) {
-        let keys = &mut self.key_bindings;
+        let keys = &mut self.options.key_bindings;
         if let Some(at) = keys.get(b' ')
             && keys.bindings[at].command != Some(REST_ON_SPACE_INDEX)
         {
@@ -568,7 +568,7 @@ impl Game {
     /// C: cmd.c:bind_key()
     pub(crate) fn bind_key(&mut self, key: u8, text: &str, by_player: bool) -> bool {
         if text.eq_ignore_ascii_case("nothing") {
-            self.key_bindings.remove(key);
+            self.options.key_bindings.remove(key);
             return true;
         }
         let parentheses = text
@@ -581,7 +581,7 @@ impl Game {
         let Some(at) = find_command(|command| command.name.eq_ignore_ascii_case(name)) else {
             return false;
         };
-        self.key_bindings.add(key, Some(at), by_player);
+        self.options.key_bindings.add(key, Some(at), by_player);
         if command_info(at).flags & TAKES_PARAMETER == 0 {
             if parameter.is_some_and(|parameter| !parameter.is_empty()) {
                 self.config_error(&format!("'{name}' does not take a parameter"));
@@ -593,9 +593,9 @@ impl Game {
             Some("") => self.config_error("Required parameter cannot be empty"),
             Some(parameter) => {
                 let most = parameter.floor_char_boundary(30);
-                if let Some(bound) = self.key_bindings.get(key) {
+                if let Some(bound) = self.options.key_bindings.get(key) {
                     let parameter = parameter[..most].to_owned();
-                    self.key_bindings.bindings[bound].parameter = Some(parameter);
+                    self.options.key_bindings.bindings[bound].parameter = Some(parameter);
                 }
             }
         }
@@ -606,14 +606,14 @@ impl Game {
     /// C: cmd.c:bind_mousebtn()
     pub(crate) fn bind_mouse_button(&mut self, button: usize, name: &str) -> bool {
         if name.eq_ignore_ascii_case("nothing") {
-            self.key_bindings.mouse_buttons[button - 1] = None;
+            self.options.key_bindings.mouse_buttons[button - 1] = None;
             return true;
         }
         let found = EXTCMDLIST.iter().position(|command| {
             command.name.eq_ignore_ascii_case(name) && command.flags & FOR_MOUSE != 0
         });
         if found.is_some() {
-            self.key_bindings.mouse_buttons[button - 1] = found;
+            self.options.key_bindings.mouse_buttons[button - 1] = found;
         }
         found.is_some()
     }
@@ -622,7 +622,7 @@ impl Game {
     /// a configuration file.
     /// C: cmd.c:get_changed_key_binds()
     pub(crate) fn changed_key_bindings(&self) -> String {
-        let lines = self.key_bindings.changes().into_iter();
+        let lines = self.options.key_bindings.changes().into_iter();
         lines.map(|line| line + "\n").collect()
     }
 
@@ -634,7 +634,7 @@ impl Game {
                 MenuChoice::new(0, "bind key to a command"),
                 MenuChoice::new(0, "bind command to a key"),
             ];
-            if self.key_bindings.bound_by_player() != 0 {
+            if self.options.key_bindings.bound_by_player() != 0 {
                 choices.push(MenuChoice::new(0, "view changed key binds"));
             }
             let picks = self.choose_from_menu(&choices, "Do what?", PICK_ONE);
@@ -643,7 +643,7 @@ impl Game {
                 Some([1, ..]) => self.add_key_binding(false),
                 Some([_, ..]) => {
                     let window = self.window.create_window(WindowKind::Text);
-                    for line in self.key_bindings.changes() {
+                    for line in self.options.key_bindings.changes() {
                         self.window.put_string(window, TextAttribute::NONE, &line);
                     }
                     self.window.display_window(window, true);
@@ -675,7 +675,7 @@ impl Game {
         }
         let bound = key.map(|key| {
             let name = key_text(key);
-            match self.key_bindings.command_of(key) {
+            match self.options.key_bindings.command_of(key) {
                 Some(at) => {
                     let command = command_info(at).name;
                     format!("Key '{name}' is currently bound to \"{command}\".")
@@ -729,8 +729,8 @@ impl Game {
             return;
         };
         let name = key_text(key);
-        let before = self.key_bindings.get(key);
-        let before = before.map(|at| self.key_bindings.bindings[at].command);
+        let before = self.options.key_bindings.get(key);
+        let before = before.map(|at| self.options.key_bindings.bindings[at].command);
         if !self.bind_key(key, &text, true) {
             self.print_message("Key binding failed?!");
             return;
@@ -769,7 +769,7 @@ impl Game {
             None => (name, completes),
         };
         match EXTCMDLIST.iter().position(|command| command.name == name) {
-            Some(at) => self.key_bindings.set_completion(at, completes),
+            Some(at) => self.options.key_bindings.set_completion(at, completes),
             None => {
                 self.raw_print_message(&format!(
                     "Bad autocomplete: invalid extended command '{name}'."
@@ -792,7 +792,7 @@ impl Game {
             .iter()
             .map(|&at| {
                 let command = &EXTCMDLIST[at];
-                let mark = if self.key_bindings.completion_changed(at) {
+                let mark = if self.options.key_bindings.completion_changed(at) {
                     '*'
                 } else {
                     ' '
@@ -805,7 +805,7 @@ impl Game {
             .iter()
             .zip(&texts)
             .map(|(&at, text)| MenuChoice {
-                selected: self.key_bindings.completes(at),
+                selected: self.options.key_bindings.completes(at),
                 ..MenuChoice::new(0, text)
             })
             .collect();
@@ -813,7 +813,9 @@ impl Game {
             self.open_choice_menu(&choices, "Which commands autocomplete?", PICK_ANY);
         if let Some(picks) = picks {
             for (line, &at) in commands.iter().enumerate() {
-                self.key_bindings.set_completion(at, picks.contains(&line));
+                self.options
+                    .key_bindings
+                    .set_completion(at, picks.contains(&line));
             }
         }
         self.destroy_window(window);
@@ -821,7 +823,7 @@ impl Game {
 
     /// C: cmd.c:count_autocompletions()
     pub(crate) fn changed_completion_count(&self) -> usize {
-        let keys = &self.key_bindings;
+        let keys = &self.options.key_bindings;
         keys.completions.iter().filter(|c| c.changed).count()
     }
 
@@ -831,8 +833,8 @@ impl Game {
     pub(crate) fn completion_settings(&self) -> String {
         let mut text = String::new();
         for (at, command) in EXTCMDLIST.iter().enumerate() {
-            if self.key_bindings.completion_changed(at) {
-                let not = if self.key_bindings.completes(at) {
+            if self.options.key_bindings.completion_changed(at) {
+                let not = if self.options.key_bindings.completes(at) {
                     ""
                 } else {
                     "!"
@@ -851,7 +853,11 @@ impl Game {
         let Some(command) = EXTCMDLIST.iter().find(|e| e.name == command_name) else {
             return String::new();
         };
-        match self.key_bindings.command_by_function(command.function) {
+        match self
+            .options
+            .key_bindings
+            .command_by_function(command.function)
+        {
             0 => format!("#{command_name}"),
             key => visible_control(key),
         }
@@ -879,7 +885,8 @@ mod tests {
     }
 
     fn command(game: &Game, key: u8) -> Option<&'static str> {
-        game.key_bindings
+        game.options
+            .key_bindings
             .command_of(key)
             .map(|at| command_info(at).name)
     }
@@ -889,12 +896,12 @@ mod tests {
         let mut game = game();
         assert_eq!(command(&game, b'k'), Some("movenorth"));
         assert_eq!(command(&game, meta(b'2')), Some("twoweapon"));
-        game.instance_flags.num_pad = true;
+        game.options.instance_flags.num_pad = true;
         game.reset_commands(false);
         assert_eq!(command(&game, b'k'), Some("kick"));
         assert_eq!(command(&game, b'8'), Some("movenorth"));
         assert_eq!(command(&game, meta(b'8')), Some("runnorth"));
-        game.instance_flags.num_pad = false;
+        game.options.instance_flags.num_pad = false;
         game.reset_commands(false);
         assert_eq!(command(&game, b'k'), Some("movenorth"));
         // UB-095: the second look at the key found no command.

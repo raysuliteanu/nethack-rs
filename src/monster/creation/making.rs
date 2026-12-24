@@ -457,7 +457,7 @@ impl Game {
             let verb = verb.unwrap_or_else(|| monster_type.locomotion("hide"));
             self.set_message_location(x, y);
             self.you_see(&format!("{name} {verb} under {place}."));
-            self.instance_flags.last_msg =
+            self.options.instance_flags.last_msg =
                 crate::combat::monster_attacks_monster::PLNMSG_HIDE_UNDER;
             self.loop_state.last_hider_id = m.id;
         }
@@ -615,7 +615,7 @@ impl Game {
         let mut allow_inventory = !creation_flags.contains(NO_MINVENT);
         let count_birth = !creation_flags.contains(MM_NOCOUNTBIRTH);
         let flags = (creation_flags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
-        if self.instance_flags.debug_mongen
+        if self.options.instance_flags.debug_mongen
             || (!self.level.random_monster_generation && monster_type.is_none())
         {
             return None;

@@ -214,7 +214,8 @@ impl Game {
         if !is_on_map(x, y) {
             return ECMD_CANCEL;
         }
-        let force = self.wizard_mode && self.ask_yes_or_no("Force the mount to succeed?") == b'y';
+        let force =
+            self.options.wizard_mode && self.ask_yes_or_no("Force the mount to succeed?") == b'y';
         let monster = self.monster_at_position(x, y);
         if self.mount_steed(monster, force) {
             ECMD_TIME
@@ -251,7 +252,7 @@ impl Game {
         // potential for abuse is reduced.
         if self.has_property(WOUNDED_LEGS) {
             self.legs_in_no_shape("riding", false);
-            if !(force && self.wizard_mode) {
+            if !(force && self.options.wizard_mode) {
                 return false;
             }
             // C looks for the sides in the wrong word (UB-050, bug-compatible

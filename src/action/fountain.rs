@@ -72,7 +72,7 @@ impl Game {
             }
             return;
         }
-        if by_hero && self.wizard_mode && self.ask_yes_or_no("Dry up fountain?") == b'n' {
+        if by_hero && self.options.wizard_mode && self.ask_yes_or_no("Dry up fountain?") == b'n' {
             return;
         }
         if self.display.vision.can_see_location(x, y) {

@@ -687,7 +687,7 @@ impl Game {
             self.move_monster_next_to_with(monster, RLOC_NOMSG);
         }
         let at = self.hero.position;
-        if self.wizard_mode && self.monster_at_position(at.x, at.y).is_some() {
+        if self.options.wizard_mode && self.monster_at_position(at.x, at.y).is_some() {
             self.print_message("(monster in hero's way)");
         }
         if let Some(monster) = self.monster_at_position(at.x, at.y)
@@ -717,7 +717,7 @@ impl Game {
         match self.nearby_position(hero, species) {
             Some(c) if is_on_map(c.x, c.y) => {
                 let mut to = c;
-                if self.instance_flags.monster_teleport_control
+                if self.options.instance_flags.monster_teleport_control
                     && let Some(chosen) = self.ask_monster_destination(monster, c, Some(flags))
                 {
                     to = chosen;

@@ -2373,7 +2373,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        if !defender.is_hero() || !self.system_options.seduce {
+        if !defender.is_hero() || !self.options.system_options.seduce {
             return self.attack_steals(aggressor, defender, attack, result);
         }
         if self.could_seduce(Creature::Monster(aggressor), defender, Some(attack)) == 1

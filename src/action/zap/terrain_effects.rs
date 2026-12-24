@@ -293,8 +293,8 @@ impl Game {
         if !water_level {
             let size = self.rng.roll(5);
             self.create_gas_cloud(x, y, size, 0); // No damage.
-            enveloped =
-                self.instance_flags.last_msg == crate::dungeon::region::PLNMSG_ENVELOPED_IN_GAS;
+            enveloped = self.options.instance_flags.last_msg
+                == crate::dungeon::region::PLNMSG_ENVELOPED_IN_GAS;
         }
         let pool = self.terrain_at(x, y) == Terrain::Pool;
         let mut trap = None;
