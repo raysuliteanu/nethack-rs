@@ -170,7 +170,8 @@ impl Game {
         let mut any = false;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            if m.is_dead() || !m.temporarily_lit {
+            // A vault guard parked at <0,0> is left alone.
+            if m.is_dead() || (m.is_guard && m.position.x == 0) || !m.temporarily_lit {
                 continue;
             }
             let (x, y) = (m.position.x, m.position.y);
