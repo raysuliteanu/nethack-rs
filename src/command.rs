@@ -994,6 +994,7 @@ impl Game {
             "wizseenv" => self.show_seen_angles_command(),
             "wizsmell" => self.smell_command(),
             "wiztelekinesis" => self.telekinesis_command(),
+            "wizthrowranges" => self.show_throw_ranges_command(),
             "wizwhere" => self.show_dungeon_command(),
             "wizwish" => self.wish_command(),
             "wmode" => self.show_wall_modes_command(),

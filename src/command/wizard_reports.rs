@@ -401,6 +401,102 @@ impl Game {
         crate::command::ECMD_OK
     }
 
+    /// The `#wizthrowranges` command: how far the hero would throw one of
+    /// each kind of object, and how far they would recoil.
+    /// C: wizcmds.c:wiz_throwranges()
+    pub(super) fn show_throw_ranges_command(&mut self) -> i32 {
+        use crate::combat::hero_throwing::Toss;
+        let recoils = self.is_air_plane(self.hero.level) || self.levitation();
+        let mut lines = vec![
+            "throw/hurtle range calculations:".to_owned(),
+            format!(
+                "{:<35} {:<4} {:<1} {:<10} {:<7} {:<6}  {:<5}",
+                "name",
+                "owt",
+                if recoils { "^" } else { " " },
+                "wielded",
+                "t-units",
+                "urange",
+                "range"
+            ),
+            String::new(),
+        ];
+        let weapon = self.hero_extras.worn.weapon;
+        for kind in 1..self.catalog.object_types.types.len() {
+            let kind = nethack_data::tables::ObjectTypeId(kind as i16);
+            // C fills in a zeroed object on its stack (o_id 0, on no list),
+            // weighing it before it has a class.
+            let object = self.objects.insert(crate::object::Object {
+                kind,
+                quantity: 1,
+                ..crate::object::Object::default()
+            });
+            let weight = self.weight(object);
+            let class = self.catalog.object_types.types[kind.index()].class;
+            {
+                let o = self.objects.get_mut(object);
+                o.weight = weight as _;
+                o.class = class;
+            }
+            if kind == SLIME_MOLD || class == ILLOBJ_CLASS {
+                self.objects.remove(object);
+                continue;
+            }
+            let toss = self.toss_kind(object);
+            let crossbow =
+                toss == Toss::LauncherFiredAmmo && self.weapon_type(weapon) == P_CROSSBOW;
+            // Crossbow range is independent of strength.
+            let mut units = if crossbow {
+                18
+            } else {
+                i32::from(self.condensed_strength())
+            } / 2;
+            if toss == Toss::LauncherFiredAmmo {
+                if crossbow {
+                    units = BOLT_LIM;
+                } else {
+                    units += 1;
+                }
+            } else if toss == Toss::HandTossedAmmo && class != GEM_CLASS {
+                // UB-110, bug-compatible with C: rounded up, where the
+                // range is figured from units rounded down.
+                units = (units + 1) / 2;
+            }
+            let throw_units = if kind == BOULDER { 20 } else { units };
+            // The hero's weapon is never counted as worn here, so nothing is
+            // tethered.
+            let (range, recoil) = self.throwing_ranges(object, toss, None);
+            let name = self.object_name(object);
+            // Naming the launcher makes an object of id 0 of its own.
+            self.objects.remove(object);
+            let wielded = match weapon {
+                Some(weapon) if toss == Toss::LauncherFiredAmmo => self.simple_object_names(weapon),
+                _ => String::new(),
+            };
+            let short = range < throw_units - 1;
+            let note = if range > throw_units && kind == BOULDER {
+                " ok (boulder special case)"
+            } else if short && weight >= 100 {
+                " ok (heavy)"
+            } else if short && weight >= 60 {
+                " ok (medium-heavy)"
+            } else if short && weight >= 20 {
+                " ok (slightly-heavy)"
+            } else if short && recoil - range > 1 {
+                " <-"
+            } else {
+                ""
+            };
+            // UB-110, bug-compatible with C: no line marks recoiling.
+            lines.push(format!(
+                "{name:<35} {weight:4} {:<1} {wielded:<10} {throw_units:4}  {recoil:4}   {range:4} {note:<15}",
+                " "
+            ));
+        }
+        self.show_report(WindowKind::Text, &lines, true);
+        crate::command::ECMD_OK
+    }
+
     /// The `#wizcustom` command: the glyphs with symbols of the player's own.
     /// C: wizcmds.c:wiz_custom()
     /// C: wizcmds.c:wizcustom_callback()

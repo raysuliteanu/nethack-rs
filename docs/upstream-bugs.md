@@ -758,6 +758,22 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   on the floor.
 - **Port:** bug-compatible: `Game::mark_puzzling_corpses()`.
 
+### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
+
+- **Where:** `src/wizcmds.c`, `wiz_throwranges()` (5.0.1, `08eef34d8`).
+- **Bug:** the command works out the "t-units" column itself instead of
+  taking it from `calc_othrow_ranges()`, and for ammunition thrown by hand
+  (not gems) it rounds up, `(urange + 1) / 2`, where `calc_othrow_ranges()`
+  rounds down; the notes at the end of each line compare the range with
+  that column. The heading marks the third column `^` when the hero levitates
+  or is on the Plane of Air, but every line puts a space there.
+- **Reproduction:** in wizard mode, with an odd strength such as 15 and no
+  launcher wielded, use `#wizthrowranges` and read the line for "arrow".
+- **Symptom:** t-units 4 where the arrow's throw is figured from 3.
+- **Fix:** have `calc_othrow_ranges()` return the throw units, and print
+  the marker on each line.
+- **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
+
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
