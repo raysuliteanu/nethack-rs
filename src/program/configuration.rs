@@ -215,10 +215,8 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
             game.number_in(count, 0..=25, "MAXPLAYERS (maximum is 25)", 5);
         true
     }),
-    // Checked as C checks it; nothing reads it until newgame()'s limit on
-    // rerolls is ported.
     ("MAX_REROLL_RATE", 10, true, |game, value| {
-        game.number_in(
+        game.options.system.max_reroll_rate = game.number_in(
             leading_integer(value),
             0..=255,
             "MAX_REROLL_RATE (maximum is 255)",

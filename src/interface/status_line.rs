@@ -480,7 +480,7 @@ impl Game {
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
     pub(crate) fn update_status_lines(&mut self) {
-        if self.interface.status_lines.disabled {
+        if self.interface.status_lines.disabled || !self.program.state.something_worth_saving {
             return;
         }
         if self.hero.hit_points != -1

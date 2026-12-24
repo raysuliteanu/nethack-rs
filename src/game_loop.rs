@@ -72,14 +72,40 @@ impl Game {
     /// C has no `reroll` or wizard-mode kit here unless the options ask.
     /// C: allmain.c:newgame()
     pub(crate) fn new_game_after_pet(&mut self, data_dir: &Path) -> Result<(), NewGameError> {
+        let mut last_reroll_time = None;
+        let mut rerolls_this_second = 0;
         loop {
             self.hero_init_inventory_attributes();
             self.redraw_screen();
             self.flush_screen(true);
             self.update_status_lines();
+            last_reroll_time.get_or_insert(self.clock.now);
             if !self.hero.roleplay.reroll || !self.asks_for_reroll() {
                 break;
             }
+            // Too many rerolls in a second ask whether to go on.
+            if self.options.system.max_reroll_rate > 0 {
+                let mut stops = false;
+                loop {
+                    if last_reroll_time != Some(self.clock.now) {
+                        last_reroll_time = Some(self.clock.now);
+                        rerolls_this_second = 1;
+                    } else if rerolls_this_second >= self.options.system.max_reroll_rate {
+                        if !self.ask_carefully(true, "Continue rerolling?") {
+                            stops = true;
+                            break;
+                        }
+                        continue;
+                    } else {
+                        rerolls_this_second += 1;
+                    }
+                    break;
+                }
+                if stops {
+                    break;
+                }
+            }
+            self.hero.roleplay.reroll_count += 1;
         }
         self.hero_init_skills_discoveries();
         if self.options.wizard_mode {
@@ -94,8 +120,8 @@ impl Game {
             };
             self.show_quest_text(data_dir, message_id)?;
         }
-        self.save_current_state();
         self.program.state.something_worth_saving = true;
+        self.save_current_state();
         self.welcome(true);
         self.options.accessibility.notices_blocked -= 1; // Now monsters can be noticed.
         if self.options.accessibility.map_changes {

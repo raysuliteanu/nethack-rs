@@ -541,7 +541,7 @@ impl Game {
     /// C: role.c:genl_player_setup()
     fn choose_hero_aspects(&mut self) -> bool {
         let is_open = |game: &Self| game.hero_choices().contains(&ROLE_NONE);
-        let asks = is_open(self);
+        let mut asks = is_open(self);
         if self.flags.random_all != 0 && asks {
             for aspect in ASPECTS {
                 if self.hero_choices()[aspect] == ROLE_NONE {
@@ -549,8 +549,9 @@ impl Game {
                 }
             }
         }
-        // Do not ask for what a role or race forces.
+        // Do not ask for what a role or race forces, nor confirm it.
         self.rigid_role_checks();
+        asks = is_open(self);
         let mut answer = b'n';
         if is_open(self) {
             let prompt = self.hero_prompt();

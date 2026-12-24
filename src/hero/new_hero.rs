@@ -1154,16 +1154,15 @@ impl Game {
             .any(|&(skill, _)| skill == this_skill)
     }
 
-    /// A random object of class `class` that is neither too powerful nor
-    /// useless for a new hero.
+    /// A random type of object of class `class` that is neither too
+    /// powerful nor useless for a new hero.
     /// C: u_init.c:ini_inv_mkobj_filter()
-    fn initial_inventory_make_object_filter(
+    fn initial_inventory_object_type_filter(
         &mut self,
         class: i8,
         got_level1_spellbook: bool,
-    ) -> ObjectId {
-        let mut object = self.make_random_object(class, false);
-        let mut object_type = self.objects.get(object).kind;
+    ) -> ObjectTypeId {
+        let mut object_type = self.random_object_type(class);
         let mut tries = 0;
         while object_type == WAN_WISHING
             || self.hero_extras.no_create_types.contains(&object_type)
@@ -1180,22 +1179,20 @@ impl Game {
             || (object_type == RIN_POISON_RESISTANCE && self.hero_extras.race.species == PM_ORC)
             || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
-            || (self.objects.get(object).class == SPBOOK_CLASS
+            || (self.catalog.object_types.types[object_type.index()].class == SPBOOK_CLASS
                 && (i32::from(self.catalog.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
                     || self.restricted_spell_discipline(object_type)))
             || object_type == SPE_NOVEL
         {
-            self.free_object(object);
             tries += 1;
             if tries > 1000 {
-                object = self.make_object(PANCAKE, true, false);
+                object_type = PANCAKE;
                 break;
             }
-            object = self.make_random_object(class, false);
-            object_type = self.objects.get(object).kind;
+            object_type = self.random_object_type(class);
         }
-        object
+        object_type
     }
 
     /// Substitutes the race's version of a starting object.
@@ -1342,12 +1339,10 @@ impl Game {
         let mut i = 0;
         let mut quantity = items.first().map_or(1, |t| self.starting_quantity(t));
         while let Some(item) = items.get(i) {
-            let object = if item.object_type != UNDEF_TYP {
-                self.make_object(item.object_type, true, false)
-            } else {
-                let object =
-                    self.initial_inventory_make_object_filter(item.class, got_level1_spell);
-                let object_type = self.objects.get(object).kind;
+            let mut object_type = item.object_type;
+            if object_type == UNDEF_TYP {
+                object_type =
+                    self.initial_inventory_object_type_filter(item.class, got_level1_spell);
                 match object_type {
                     WAN_POLYMORPH | RIN_POLYMORPH | POT_POLYMORPH => {
                         self.hero_extras.no_create_types[0] = RIN_POLYMORPH_CONTROL;
@@ -1359,19 +1354,21 @@ impl Game {
                     }
                     _ => {}
                 }
-                let class = self.objects.get(object).class;
+                let class = self.catalog.object_types.types[object_type.index()].class;
                 if class == RING_CLASS || class == SPBOOK_CLASS {
                     self.hero_extras.no_create_types[3] = object_type;
                 }
-                object
-            };
-            self.initial_inventory_substitution(object);
-            if self.hero.roleplay.nudist && self.objects.get(object).class == ARMOR_CLASS {
-                self.free_object(object);
+            }
+            // A nudist gets no armor.
+            if self.hero.roleplay.nudist
+                && self.catalog.object_types.types[object_type.index()].class == ARMOR_CLASS
+            {
                 i += 1;
-                // C goes on without drawing a new quantity.
+                quantity = items.get(i).map_or(1, |t| self.starting_quantity(t));
                 continue;
             }
+            let object = self.make_object(object_type, true, false);
+            self.initial_inventory_substitution(object);
             if self.initial_inventory_adjust_object(item, object) {
                 quantity = 1;
             }
@@ -1493,9 +1490,6 @@ impl Game {
             None => self.ask_yes_or_no("Reroll this character?") == b'y',
         };
         self.destroy_window(window);
-        if rerolls {
-            self.hero.roleplay.reroll_count += 1;
-        }
         rerolls
     }
 

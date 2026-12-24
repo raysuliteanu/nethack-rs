@@ -38,6 +38,10 @@ pub(crate) struct SystemOptions {
     /// How many games can run at once; 0 for any number.
     /// C: maxplayers
     pub(crate) max_players: i32,
+    /// How many characters a new game rerolls in a second before it asks
+    /// whether to go on; 0 for no limit.
+    /// C: maxrerollrate
+    pub(crate) max_reroll_rate: i32,
     /// Only the user who saved a game can restore it.
     /// C: check_save_uid
     pub(crate) checks_save_owner: bool,
@@ -81,6 +85,7 @@ impl Default for SystemOptions {
             message_handler: None,
             crash_report_url: None,
             max_players: 0,
+            max_reroll_rate: 0,
             checks_save_owner: true,
             checks_player_name: false,
             hides_usage: false,
