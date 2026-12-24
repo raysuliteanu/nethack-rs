@@ -189,7 +189,15 @@ impl Game {
             if let Some(shopkeeper) = self.shopkeeper_of(room) {
                 let name = self.shopkeeper_name(shopkeeper);
                 let what = self.object_name(new_weapon);
-                self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
+                // A shopkeeper who could not say it looks it.
+                if !self.deaf() && self.monster_type_of(shopkeeper).sound > MS_ANIMAL {
+                    self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
+                } else {
+                    let his = self.monster_his(shopkeeper);
+                    self.print_message(&format!(
+                        "{name} looks apprehensive about your wielding {his} {what}."
+                    ));
+                }
             }
         }
         ECMD_TIME
