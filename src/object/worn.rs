@@ -642,6 +642,7 @@ impl Game {
             delay += delay_of(self, best);
             let m = self.monsters.get_mut(monster);
             m.frozen_timeout = delay as _;
+            m.timed_sleep = false;
             if delay != 0 {
                 m.can_move = false;
             }
