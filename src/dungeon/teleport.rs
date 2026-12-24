@@ -641,6 +641,7 @@ impl Game {
         // on the hero.
         let goods = self.monsters.get(monster).inventory;
         if let Some(first) = goods
+            && !self.level_generation.making_level
             && !self.is_costly_spot(x, y)
         {
             let shopkeeper = self.owner_of(first, old_x, old_y);
