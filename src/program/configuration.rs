@@ -150,24 +150,23 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("WIZARDS", 7, true, |game, value| {
-        game.options.system_options.wizards = Some(value.to_owned());
+        game.options.system.wizards = Some(value.to_owned());
         // A later "*" keeps the list of an earlier line, as in C.
         if !value.is_empty() && value != "*" {
-            game.options.system_options.formatted_wizards =
-                Some(crate::program::unix::alternatives(value));
+            game.options.system.formatted_wizards = Some(crate::program::unix::alternatives(value));
         }
         true
     }),
     ("SHELLERS", 8, true, |game, value| {
-        game.options.system_options.shell_users = Some(value.to_owned());
+        game.options.system.shell_users = Some(value.to_owned());
         true
     }),
     ("MSGHANDLER", 9, true, |game, value| {
-        game.options.system_options.message_handler = Some(value.to_owned());
+        game.options.system.message_handler = Some(value.to_owned());
         true
     }),
     ("EXPLORERS", 7, true, |game, value| {
-        game.options.system_options.explorers = Some(value.to_owned());
+        game.options.system.explorers = Some(value.to_owned());
         true
     }),
     // For C's debugging builds.
@@ -180,7 +179,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("GENERICUSERS", 12, true, |game, value| {
-        game.options.system_options.generic_users = Some(value.to_owned());
+        game.options.system.generic_users = Some(value.to_owned());
         true
     }),
     ("BONES_POOLS", 10, true, |game, value| {
@@ -188,62 +187,62 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("SUPPORT", 7, true, |game, value| {
-        game.options.system_options.support = Some(value.to_owned());
+        game.options.system.support = Some(value.to_owned());
         true
     }),
     ("RECOVER", 7, true, |game, value| {
-        game.options.system_options.recover = Some(value.to_owned());
+        game.options.system.recover = Some(value.to_owned());
         true
     }),
     ("CHECK_SAVE_UID", 14, true, |game, value| {
-        game.options.system_options.checks_save_owner = leading_integer(value) != 0;
+        game.options.system.checks_save_owner = leading_integer(value) != 0;
         true
     }),
     ("CHECK_PLNAME", 12, true, |game, value| {
-        game.options.system_options.checks_player_name = leading_integer(value) != 0;
+        game.options.system.checks_player_name = leading_integer(value) != 0;
         true
     }),
     ("SEDUCE", 6, true, |game, value| {
-        game.options.system_options.seduce = leading_integer(value) != 0;
+        game.options.system.seduce = leading_integer(value) != 0;
         true
     }),
     ("HIDEUSAGE", 9, true, |game, value| {
-        game.options.system_options.hides_usage = leading_integer(value) != 0;
+        game.options.system.hides_usage = leading_integer(value) != 0;
         true
     }),
     ("MAXPLAYERS", 10, true, |game, value| {
         let count = leading_integer(value);
-        game.options.system_options.max_players =
+        game.options.system.max_players =
             game.number_in(count, 0..=25, "MAXPLAYERS (maximum is 25)", 5);
         true
     }),
     ("PERSMAX", 7, true, |game, value| {
         let count = leading_integer(value);
-        game.options.system_options.entries_per_player =
+        game.options.system.entries_per_player =
             game.number_in(count, 1..=i32::MAX, "PERSMAX (minimum is 1)", 0);
         true
     }),
     ("PERS_IS_UID", 11, true, |game, value| {
         let number = leading_integer(value);
-        game.options.system_options.player_is_user =
+        game.options.system.player_is_user =
             game.number_in(number, 0..=1, "PERS_IS_UID (must be 0 or 1)", 0) != 0;
         true
     }),
     ("ENTRYMAX", 8, true, |game, value| {
         let count = leading_integer(value);
-        game.options.system_options.most_entries =
+        game.options.system.most_entries =
             game.number_in(count, 10..=i32::MAX, "ENTRYMAX (minimum is 10)", 10);
         true
     }),
     ("POINTSMIN", 9, true, |game, value| {
         let points = leading_integer(value);
-        game.options.system_options.least_points =
+        game.options.system.least_points =
             game.number_in(points, 1..=i32::MAX, "POINTSMIN (minimum is 1)", 100);
         true
     }),
     ("MAX_STATUENAME_RANK", 10, true, |game, value| {
         let rank = leading_integer(value);
-        game.options.system_options.ranks_for_names =
+        game.options.system.ranks_for_names =
             game.number_in(rank, 1..=i32::MAX, "MAX_STATUENAME_RANK (minimum is 1)", 10);
         true
     }),
@@ -276,7 +275,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("CRASHREPORTURL", 13, true, |game, value| {
-        game.options.system_options.crash_report_url = Some(value.to_owned());
+        game.options.system.crash_report_url = Some(value.to_owned());
         true
     }),
     ("GDBPATH", 7, true, |game, value| {
@@ -287,7 +286,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     }),
     ("ACCESSIBILITY", 13, true, |game, value| {
         let number = leading_integer(value);
-        game.options.system_options.accessibility =
+        game.options.system.accessibility =
             game.number_in(number, 0..=1, "ACCESSIBILITY (not 0,1)", 0) != 0;
         true
     }),
@@ -331,7 +330,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         good
     }),
     ("WIZKIT", 6, false, |game, value| {
-        game.options.options.wizard_kit = limited(value, 128);
+        game.options.state.wizard_kit = limited(value, 128);
         true
     }),
     ("QT_TILEWIDTH", 12, false, ignored),
@@ -840,7 +839,7 @@ impl Game {
         };
         let name = path.display().to_string();
         self.begin_config_errors(true, &name, false);
-        self.options.options.phase = OptionPhase::SystemConfig;
+        self.options.state.phase = OptionPhase::SystemConfig;
         self.options.config.file_name = name;
         let good = self.read_config_text(&decode_text(&bytes), ChangedBy::InSystemConfig);
         if self.end_config_errors() != 0
@@ -924,7 +923,7 @@ impl Game {
     /// environment names, or the usual one, and then from the environment.
     /// C: cfgfiles.c:rcfile()
     pub(crate) fn read_player_config(&mut self) {
-        self.options.options.phase = OptionPhase::Environment;
+        self.options.state.phase = OptionPhase::Environment;
         let (variable, options) = ["NETHACKOPTIONS", "HACKOPTIONS"]
             .into_iter()
             .find_map(|name| {
@@ -950,7 +949,7 @@ impl Game {
             } else {
                 ("", None, options)
             };
-        self.options.options.phase = OptionPhase::ConfigFile;
+        self.options.state.phase = OptionPhase::ConfigFile;
         if let Some(name) = file.take_if(|name| name.len() >= BUFSZ / 2) {
             self.begin_config_errors(true, source, false);
             self.config_error(&format!(
@@ -976,7 +975,7 @@ impl Game {
     /// Reads `bytes`, the contents of the usual configuration file.
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_default_config(&mut self, bytes: &[u8]) {
-        self.options.options.phase = OptionPhase::ConfigFile;
+        self.options.state.phase = OptionPhase::ConfigFile;
         self.begin_config_errors(true, "", false);
         self.read_config_text(&decode_text(bytes), ChangedBy::InConfig);
         self.end_config_errors();
@@ -985,7 +984,7 @@ impl Game {
     /// Reads `options`, the value of environment variable `variable`.
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_environment_options(&mut self, variable: &str, options: &str) {
-        self.options.options.phase = OptionPhase::Environment;
+        self.options.state.phase = OptionPhase::Environment;
         self.begin_config_errors(false, variable, false);
         self.parse_options(options, true, false);
         self.end_config_errors();

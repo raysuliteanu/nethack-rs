@@ -153,7 +153,7 @@ impl Game {
         for (topic, text) in HELP_MENU {
             let text = match topic {
                 HelpTopic::File(WIZARD_HELP) if !self.options.wizard_mode => continue,
-                HelpTopic::File(USAGE_HELP) if self.options.system_options.hides_usage => continue,
+                HelpTopic::File(USAGE_HELP) if self.options.system.hides_usage => continue,
                 HelpTopic::File(OPTION_MENU_HELP) => text.replace("%s", &self.option_keys()),
                 _ => text.to_owned(),
             };
@@ -228,7 +228,7 @@ impl Game {
     /// C: pager.c:docontact()
     fn show_contact(&mut self) {
         let window = self.window.create_window(WindowKind::Text);
-        let system = &self.options.system_options;
+        let system = &self.options.system;
         let local = match (&system.support, system.formatted_wizards.clone()) {
             (Some(support), _) => Some(support.clone()),
             (None, Some(wizards)) => Some(format!("contact {wizards}.")),

@@ -139,9 +139,9 @@ impl Game {
     fn wizard_kit_text(&mut self) -> Option<String> {
         let wanted = crate::options::environment_variable("WIZKIT");
         if let Some(name) = wanted.filter(|name| !name.is_empty()) {
-            self.options.options.wizard_kit = name;
+            self.options.state.wizard_kit = name;
         }
-        let name = self.options.options.wizard_kit.clone();
+        let name = self.options.state.wizard_kit.clone();
         if name.is_empty() {
             return None;
         }

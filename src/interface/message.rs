@@ -300,7 +300,7 @@ impl Game {
         }
         self.print_message(&explanation);
         self.print_message("Please report these messages to devteam@nethack.org.");
-        if let Some(support) = self.options.system_options.support.clone() {
+        if let Some(support) = self.options.system.support.clone() {
             let text = format!("Alternatively, contact local support: {support}");
             self.print_message(&text);
         }
@@ -340,7 +340,7 @@ impl Game {
     /// Runs the program that the system configuration names with the message.
     /// C: pline.c:execplinehandler()
     fn exec_message_handler(&self, line: &str) {
-        let Some(handler) = &self.options.system_options.message_handler else {
+        let Some(handler) = &self.options.system.message_handler else {
             return;
         };
         let mut command = std::process::Command::new(handler);

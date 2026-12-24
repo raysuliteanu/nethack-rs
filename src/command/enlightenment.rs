@@ -857,7 +857,7 @@ impl Game {
             if self.flags.pickup_thrown && !types.is_empty() {
                 text.push_str(" plus thrown");
             }
-            if !self.options.options.autopickup_exceptions.is_empty() {
+            if !self.options.state.autopickup_exceptions.is_empty() {
                 text.push_str(", with exceptions");
             }
             &text.clone()

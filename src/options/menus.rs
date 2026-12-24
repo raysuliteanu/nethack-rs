@@ -23,7 +23,7 @@ impl Game {
     fn longest_option_name(&self, first: ChangedBy, last: ChangedBy) -> usize {
         // C looks at all of them in its second pass, so that its first does not
         // matter.
-        (OPTIONS.iter().zip(&self.options.options.status))
+        (OPTIONS.iter().zip(&self.options.state.status))
             .filter(|(info, status)| {
                 (first..=last).contains(&status.changed_by) && !self.is_unsupported(info.name)
             })
@@ -62,7 +62,7 @@ impl Game {
             self.parse_options(&format!("{not}{}", info.name), false, false);
         } else if info.has_editor {
             if self.edit_option(id) == super::OptionResult::Ok && id != OptionId::CondPrefix {
-                self.options.options.status[id as usize].set_by_player = true;
+                self.options.state.status[id as usize].set_by_player = true;
             }
         } else {
             let answer = self.ask_line(&format!("Set {} to what?", info.name));
@@ -84,7 +84,7 @@ impl Game {
         let width = self.longest_option_name(ChangedBy::ShownInGame, ChangedBy::InGame);
         let tabs = self.options.instance_flags.menu_tab_sep;
         loop {
-            let help = self.options.options.simple_menu_help;
+            let help = self.options.state.simple_menu_help;
             // Each line, and the option it changes; none for "?" and text.
             let mut lines: Vec<(String, Option<OptionId>, bool)> = Vec::new();
             for (section, title) in [
@@ -160,7 +160,7 @@ impl Game {
                 return false;
             };
             if line == help_line {
-                self.options.options.simple_menu_help = !help;
+                self.options.state.simple_menu_help = !help;
                 self.destroy_window(window);
                 continue;
             }
@@ -179,11 +179,11 @@ impl Game {
             self.options.instance_flags.menu_requested = false;
             return self.all_options_command();
         }
-        self.options.options.phase = OptionPhase::Play;
-        self.options.options.tells_changes = false;
+        self.options.state.phase = OptionPhase::Play;
+        self.options.state.tells_changes = false;
         loop {
             let picked = self.simple_options_menu();
-            let flush = self.options.options.needs_redraw;
+            let flush = self.options.state.needs_redraw;
             self.reset_needed_visuals();
             if flush {
                 self.flush_screen(true);
@@ -192,7 +192,7 @@ impl Game {
                 break;
             }
         }
-        self.options.options.tells_changes = true;
+        self.options.state.tells_changes = true;
         ECMD_OK
     }
 
@@ -216,7 +216,7 @@ impl Game {
             self.options.instance_flags.menu_requested = false;
             return self.options_command();
         }
-        self.options.options.phase = OptionPhase::Play;
+        self.options.state.phase = OptionPhase::Play;
         let mut skip_help = !self.options.instance_flags.cmdassist;
         loop {
             let (picked_help, count) = self.all_options_menu(skip_help);
@@ -250,7 +250,7 @@ impl Game {
         // Those that can't be changed come first.
         for can_change in [false, true] {
             for (at, info) in OPTIONS.iter().enumerate() {
-                let changed_by = self.options.options.status[at].changed_by;
+                let changed_by = self.options.state.status[at].changed_by;
                 if info.kind != OptionKind::Boolean
                     || (changed_by >= ChangedBy::InGame) != can_change
                     || info.id == OptionId::Female
@@ -292,7 +292,7 @@ impl Game {
                 }
                 for (at, info) in OPTIONS.iter().enumerate() {
                     if info.kind != kind
-                        || self.options.options.status[at].changed_by != group
+                        || self.options.state.status[at].changed_by != group
                         || self.is_unsupported(info.name)
                     {
                         continue;
@@ -351,8 +351,8 @@ impl Game {
             }
         }));
         let (window, picks) = self.open_choice_menu(&choices, "Set what options?", PICK_ANY);
-        self.options.options.needs_redraw = false;
-        self.options.options.needs_glyph_reset = false;
+        self.options.state.needs_redraw = false;
+        self.options.state.needs_glyph_reset = false;
         let picks = picks.unwrap_or_default();
         let mut picked_help = false;
         for &line in &picks {
@@ -371,7 +371,7 @@ impl Game {
     }
 
     fn forget_needed_visuals(&mut self) {
-        let options = &mut self.options.options;
+        let options = &mut self.options.state;
         options.needs_redraw = false;
         options.needs_glyph_reset = false;
         options.reset_custom_colors = false;
@@ -381,24 +381,24 @@ impl Game {
     /// Redoes what the options changed since the last time need.
     /// C: options.c:reset_needed_visuals()
     fn reset_needed_visuals(&mut self) {
-        if self.options.options.needs_glyph_reset {
+        if self.options.state.needs_glyph_reset {
             self.reset_glyph_map(crate::display::GlyphMapTrigger::OptionChange);
         }
-        let options = &self.options.options;
+        let options = &self.options.state;
         if options.reset_custom_colors || options.reset_custom_symbols || options.needs_redraw {
             if options.reset_custom_colors {
                 self.reset_custom_colors();
             }
-            if self.options.options.reset_custom_symbols {
+            if self.options.state.reset_custom_symbols {
                 self.reset_custom_symbols();
             }
-            if self.options.options.needs_redraw {
+            if self.options.state.needs_redraw {
                 self.check_gold_symbol();
                 self.reglyph_dark_room();
             }
             self.redraw_screen();
         }
-        if self.options.options.needs_prompt_style {
+        if self.options.state.needs_prompt_style {
             self.adjust_menu_prompt_style();
         }
         if self.display.state.update_status || self.display.state.redraw_status {
@@ -415,7 +415,7 @@ impl Game {
         for (at, info) in OPTIONS.iter().enumerate() {
             if super::abbreviates(name, info.name)
                 && info.kind == OptionKind::Boolean
-                && self.options.options.status[at].changed_by == ChangedBy::InGame
+                && self.options.state.status[at].changed_by == ChangedBy::InGame
                 && let Some(on) = self.is_on(info.id)
             {
                 let not = if on { "!" } else { "" };

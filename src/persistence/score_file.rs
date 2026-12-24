@@ -259,7 +259,7 @@ impl Game {
             return;
         };
         self.window.raw_print("");
-        let least_points = i64::from(self.options.system_options.least_points);
+        let least_points = i64::from(self.options.system.least_points);
         if score.points < least_points {
             score.points = 0;
         }
@@ -282,7 +282,7 @@ impl Game {
                     format!(
                         "You reached the {rank}{} place on the top {} list.",
                         nethack_data::support::util::ordinal_suffix(rank as i32),
-                        self.options.system_options.most_entries
+                        self.options.system.most_entries
                     )
                 };
                 self.window.raw_print(&place);
@@ -297,8 +297,8 @@ impl Game {
     /// the best few for a role.
     /// C: topten.c:topten()
     fn rank_score(&mut self, score: &Score, old: Vec<Score>) -> Ranking {
-        let most_entries = self.options.system_options.most_entries as usize;
-        let mut left = self.options.system_options.entries_per_player;
+        let most_entries = self.options.system.most_entries as usize;
+        let mut left = self.options.system.entries_per_player;
         let mut ranking = Ranking {
             scores: Vec::new(),
             reached: None,
@@ -347,7 +347,7 @@ impl Game {
 
     /// Whether two scores are of one player, told by user id or else by name.
     fn is_same_player(&self, one: &Score, other: &Score) -> bool {
-        if self.options.system_options.player_is_user {
+        if self.options.system.player_is_user {
             one.user == other.user
         } else {
             one.name == other.name
@@ -406,7 +406,7 @@ impl Game {
             arguments = &arguments[1..];
         }
         let mut wanted = arguments.to_vec();
-        if wanted.is_empty() && !self.options.system_options.player_is_user {
+        if wanted.is_empty() && !self.options.system.player_is_user {
             wanted.push(if self.player_name.is_empty() {
                 "all".to_owned()
             } else {
@@ -470,7 +470,7 @@ impl Game {
     /// C: topten.c:score_wanted()
     fn score_is_wanted(&self, rank: i32, score: &Score, wanted: &[String]) -> bool {
         if wanted.is_empty() {
-            return self.options.system_options.player_is_user && score.user == user_id() as i32;
+            return self.options.system.player_is_user && score.user == user_id() as i32;
         }
         let is_name = |name: &str| name == "all" || cut(name, NAME_LENGTH) == score.name;
         let mut wanted = wanted.iter().map(String::as_str).peekable();
@@ -832,7 +832,7 @@ impl Game {
             self.impossible("Cannot open record file!");
             return None;
         };
-        let rank = self.rng.roll(self.options.system_options.ranks_for_names) as usize;
+        let rank = self.rng.roll(self.options.system.ranks_for_names) as usize;
         // Here, C does not care how few points an entry has.
         let mut scores = read_scores(&contents, 1);
         if scores.is_empty() {

@@ -726,13 +726,13 @@ pub struct Options {
     pub(crate) bones_pools: i64,
     /// What `sysconf` says.
     /// C: sysopt
-    pub(crate) system_options: crate::program::system_options::SystemOptions,
+    pub(crate) system: crate::program::system_options::SystemOptions,
     /// The system's configuration file, `sysconf`; none in a game set up
     /// without the program.
     /// C: SYSCF_FILE
     pub(crate) system_config_file: Option<std::path::PathBuf>,
     /// What the options modules keep.
-    pub(crate) options: crate::options::OptionState,
+    pub(crate) state: crate::options::OptionState,
     /// What reading configuration files keeps.
     pub(crate) config: crate::program::configuration::ConfigState,
     /// Extra messages for players who cannot see the map.
@@ -749,9 +749,9 @@ impl Default for Options {
             wizard_mode: false,
             live_log_kinds: 0,
             bones_pools: 0,
-            system_options: Default::default(),
+            system: Default::default(),
             system_config_file: None,
-            options: Default::default(),
+            state: Default::default(),
             config: Default::default(),
             accessibility: Accessibility::default(),
         }

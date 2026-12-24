@@ -548,7 +548,7 @@ impl Game {
         let picks = self.choose_from_menu(&choices, prompt.unwrap_or("Pick a color"), PICK_ONE);
         (
             self.options.instance_flags.use_menu_color,
-            self.options.options.menu_color_rules,
+            self.options.state.menu_color_rules,
         ) = saved;
         let picks = picks?;
         let picked = |at: usize| COLOR_NAMES[picks[at]].1;
@@ -582,7 +582,7 @@ impl Game {
             .collect();
         (
             std::mem::replace(&mut self.options.instance_flags.use_menu_color, true),
-            std::mem::replace(&mut self.options.options.menu_color_rules, rules),
+            std::mem::replace(&mut self.options.state.menu_color_rules, rules),
         )
     }
 
@@ -594,7 +594,7 @@ impl Game {
             Ok(pattern) => {
                 let pattern = Rc::new(pattern);
                 self.options
-                    .options
+                    .state
                     .menu_color_rules
                     .insert(0, MenuColorRule { pattern, style });
                 self.options.instance_flags.use_menu_color = true;
@@ -646,7 +646,7 @@ impl Game {
     /// C: windows.c:get_menu_coloring()
     pub(super) fn menu_line_style(&self, text: &str) -> Option<ColorAttr> {
         self.options
-            .options
+            .state
             .menu_color_rules
             .iter()
             .find(|rule| rule.pattern.matches(text))

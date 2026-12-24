@@ -253,7 +253,7 @@ impl Game {
         if users.starts_with('*') {
             return true;
         }
-        let name = if self.options.system_options.checks_player_name {
+        let name = if self.options.system.checks_player_name {
             Some(self.player_name.clone())
         } else {
             account_name()
@@ -266,14 +266,14 @@ impl Game {
 
     /// C: unixmain.c:authorize_wizard_mode()
     pub(crate) fn may_use_wizard_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.options.system_options.wizards.as_deref());
+        let allowed = self.is_user_in(self.options.system.wizards.as_deref());
         self.options.instance_flags.wiz_error_flag |= !allowed;
         allowed
     }
 
     /// C: unixmain.c:authorize_explore_mode()
     pub(crate) fn may_use_explore_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.options.system_options.explorers.as_deref());
+        let allowed = self.is_user_in(self.options.system.explorers.as_deref());
         self.options.instance_flags.explore_error_flag |= !allowed;
         allowed
     }
@@ -282,12 +282,7 @@ impl Game {
     /// C: unixmain.c:wd_message()
     pub(super) fn announce_play_mode(&mut self) {
         if self.options.instance_flags.wiz_error_flag {
-            let wizards = self
-                .options
-                .system_options
-                .wizards
-                .clone()
-                .unwrap_or_default();
+            let wizards = self.options.system.wizards.clone().unwrap_or_default();
             if wizards.is_empty() {
                 self.you("cannot access debug (wizard) mode.");
             } else {
@@ -315,7 +310,7 @@ impl Game {
     /// C: cmd.c:dosh_core()
     /// C: unixunix.c:dosh()
     pub(crate) fn shell_command(&mut self) -> i32 {
-        if !self.is_user_in(self.options.system_options.shell_users.as_deref()) {
+        if !self.is_user_in(self.options.system.shell_users.as_deref()) {
             self.message_no_repeat("Unavailable command '!'.");
             return ECMD_OK;
         }
@@ -383,7 +378,7 @@ impl Game {
             self.message_no_repeat("'#suspend' command not available.");
             return ECMD_OK;
         }
-        if !self.is_user_in(self.options.system_options.shell_users.as_deref()) {
+        if !self.is_user_in(self.options.system.shell_users.as_deref()) {
             self.message_no_repeat("Suspend command not available.");
             return ECMD_OK;
         }
@@ -427,14 +422,14 @@ mod tests {
     #[test]
     fn only_listed_users_may_use_wizard_mode() {
         let mut game = Game::new(1, 1);
-        game.options.system_options.checks_player_name = true;
+        game.options.system.checks_player_name = true;
         game.player_name = "bob".to_owned();
         assert!(!game.may_use_wizard_mode());
-        game.options.system_options.wizards = Some("ann bobby".to_owned());
+        game.options.system.wizards = Some("ann bobby".to_owned());
         assert!(!game.may_use_wizard_mode());
-        game.options.system_options.wizards = Some("ann bob".to_owned());
+        game.options.system.wizards = Some("ann bob".to_owned());
         assert!(game.may_use_wizard_mode());
-        game.options.system_options.wizards = Some("*".to_owned());
+        game.options.system.wizards = Some("*".to_owned());
         assert!(game.may_use_wizard_mode());
     }
 }

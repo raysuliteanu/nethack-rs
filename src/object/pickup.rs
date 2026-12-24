@@ -177,7 +177,7 @@ impl Game {
                 .map(|&c| char::from(DEF_OC_SYMS[c as usize].symbol as u8))
                 .collect();
             let types = if types.is_empty() { "all" } else { &types };
-            let exceptions = match self.options.options.autopickup_exceptions.len() {
+            let exceptions = match self.options.state.autopickup_exceptions.len() {
                 0 => "",
                 1 => ", with one exception",
                 _ => ", with some exceptions",
@@ -728,13 +728,13 @@ impl Game {
     /// whether to pick it up.
     /// C: pickup.c:check_autopickup_exceptions()
     fn autopickup_exception(&mut self, object: ObjectId) -> Option<bool> {
-        if self.options.options.autopickup_exceptions.is_empty() {
+        if self.options.state.autopickup_exceptions.is_empty() {
             return None;
         }
         let name = self.full_object_name(object);
         let name = crate::object::names::grammar::make_singular(name.as_bytes());
         let name = String::from_utf8_lossy(&name);
-        let mut exceptions = self.options.options.autopickup_exceptions.iter();
+        let mut exceptions = self.options.state.autopickup_exceptions.iter();
         let matching = exceptions.find(|exception| exception.pattern.matches(&name))?;
         Some(matching.pick_up)
     }

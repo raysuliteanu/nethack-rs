@@ -654,10 +654,10 @@ impl Game {
     /// the player sets one in the game, it can have commas in its value.
     /// C: options.c:parseoptions()
     pub(crate) fn parse_options(&mut self, text: &str, initial: bool, from_file: bool) -> bool {
-        self.options.options.is_duplicate = false;
-        self.options.options.alias_used = false;
-        self.options.options.initial = initial;
-        self.options.options.from_file = from_file;
+        self.options.state.is_duplicate = false;
+        self.options.state.alias_used = false;
+        self.options.state.initial = initial;
+        self.options.state.from_file = from_file;
         let mut all_good = true;
         let mut text = text;
         if initial && let Some((first, rest)) = text.split_once(',') {
@@ -688,20 +688,20 @@ impl Game {
             return self.parse_symbol_option(text, all_good);
         };
         if by_alias {
-            self.options.options.alias_used = true;
+            self.options.state.alias_used = true;
         }
         let info = id.info();
-        let status = self.options.options.status[id as usize];
+        let status = self.options.state.status[id as usize];
         if !info.is_prefix && !by_alias && name_length(text) < status.shortest_match {
             // A prefix of several names: C gives up without another word. This
             // cannot happen, since find_option() has checked the length.
             return false;
         }
-        if self.options.options.initial && self.options.options.from_file {
-            self.options.options.is_duplicate = status.times_seen != 0;
-            self.options.options.status[id as usize].times_seen += 1;
+        if self.options.state.initial && self.options.state.from_file {
+            self.options.state.is_duplicate = status.times_seen != 0;
+            self.options.state.status[id as usize].times_seen += 1;
         }
-        if self.options.options.is_duplicate && !info.duplicates_allowed {
+        if self.options.state.is_duplicate && !info.duplicates_allowed {
             self.complain_about_duplicate(id);
         }
         if negated && !info.can_negate {
@@ -710,7 +710,7 @@ impl Game {
         }
         match self.set_option(id, negated, text) {
             OptionResult::Ok => {
-                self.options.options.status[id as usize].set_by_player = true;
+                self.options.state.status[id as usize].set_by_player = true;
                 all_good
             }
             OptionResult::Error if info.is_prefix => {
@@ -727,7 +727,7 @@ impl Game {
     fn find_option(&self, text: &str) -> Option<(OptionId, bool)> {
         let by_name = OPTIONS
             .iter()
-            .zip(&self.options.options.status)
+            .zip(&self.options.state.status)
             .find(|(info, status)| {
                 (info.is_prefix && has_prefix(text, info.name))
                     || matches_name(text, info.name, status.shortest_match, true)
@@ -776,7 +776,7 @@ impl Game {
         text: &'t str,
         optional: bool,
     ) -> Option<&'t str> {
-        if !self.options.options.initial {
+        if !self.options.state.initial {
             let file = self.options.config.file_name.clone();
             self.print_message(&format!(
                 "{name} can be set only from NETHACKOPTIONS or {file}."
@@ -800,7 +800,7 @@ impl Game {
     fn complain_about_duplicate(&mut self, id: OptionId) {
         let info = id.info();
         let alias = match info.alias {
-            Some(alias) if self.options.options.alias_used => format!(" (via alias: {alias})"),
+            Some(alias) if self.options.state.alias_used => format!(" (via alias: {alias})"),
             _ => String::new(),
         };
         let kind = if info.kind == OptionKind::Compound {
@@ -818,7 +818,7 @@ impl Game {
     /// C: options.c:reset_duplicate_opt_detection()
     /// C: options.c:duplicate_opt_detection()
     pub(crate) fn forget_options_seen(&mut self) {
-        for status in &mut self.options.options.status {
+        for status in &mut self.options.state.status {
             status.times_seen = 0;
         }
     }
@@ -828,7 +828,7 @@ impl Game {
     /// C: options.c:allopt_array_init()
     /// C: options.c:determine_ambiguities()
     fn init_option_table(&mut self) {
-        if self.options.options.initialized {
+        if self.options.state.initialized {
             return;
         }
         for (i, info) in OPTIONS.iter().enumerate() {
@@ -840,7 +840,7 @@ impl Game {
             };
             let others = OPTIONS.iter().enumerate().filter(|&(j, _)| j != i);
             let needed = others.map(|(_, other)| common(other) + 1).max();
-            self.options.options.status[i].shortest_match =
+            self.options.state.status[i].shortest_match =
                 needed.unwrap_or(0).max(3).min(info.name.len().max(3));
         }
         self.set_boolean_defaults();
@@ -848,9 +848,9 @@ impl Game {
         self.set_menu_object_symbols(4);
         self.flags.discoveries_sort = b'o' as i8;
         self.flags.vanquished_sort_mode = 0;
-        self.options.options.window_colors_set = [0; 4];
+        self.options.state.window_colors_set = [0; 4];
         self.reset_condition_choices();
-        self.options.options.initialized = true;
+        self.options.state.initialized = true;
     }
 
     fn set_boolean_defaults(&mut self) {
@@ -865,10 +865,10 @@ impl Game {
     /// program must have seeded the random numbers.
     /// C: options.c:initoptions_init()
     pub(crate) fn init_options(&mut self) {
-        self.options.options.phase = OptionPhase::BuiltIn;
+        self.options.state.phase = OptionPhase::BuiltIn;
         self.init_option_table();
-        if let Some(name) = self.options.options.command_line_window_type.take() {
-            self.options.options.chosen_window_type = name_up_to_comma(&name, WINDOW_TYPE_SIZE);
+        if let Some(name) = self.options.state.command_line_window_type.take() {
+            self.options.state.chosen_window_type = name_up_to_comma(&name, WINDOW_TYPE_SIZE);
             self.begin_config_errors(false, "command line", false);
             self.choose_window_port(&name);
             self.end_config_errors();
@@ -885,7 +885,7 @@ impl Game {
     /// The defaults of the options that are not just on or off.
     /// C: options.c:initoptions_init()
     fn set_option_defaults(&mut self) {
-        self.options.options.phase = OptionPhase::BuiltIn;
+        self.options.state.phase = OptionPhase::BuiltIn;
         self.set_boolean_defaults();
         // The other fields have their defaults since the game was made
         // (option_defaults.rs).
@@ -970,7 +970,7 @@ impl Game {
         }
         let current = self.display.symbols.current_graphics;
         self.apply_customizations(current, true, true);
-        self.options.options.initial = false;
+        self.options.state.initial = false;
     }
 
     /// The hero is on the Rogue level, if there is a dungeon yet.
@@ -1054,7 +1054,7 @@ impl Game {
             return;
         }
         if version > current_feature_version() {
-            if self.options.options.initial {
+            if self.options.state.initial {
                 self.config_error(&format!(
                     "suppress_alert={text} Invalid reference to a future version ignored"
                 ));
@@ -1064,7 +1064,7 @@ impl Game {
             return;
         }
         self.flags.suppress_alert = version;
-        if !self.options.options.initial {
+        if !self.options.state.initial {
             self.print_message(&format!(
                 "Feature change alerts disabled for NetHack {} features and prior.",
                 feature_version_text(version)
@@ -1172,7 +1172,7 @@ impl Game {
                     pattern: Rc::new(pattern),
                     message_type,
                 };
-                self.options.options.message_rules.insert(0, rule);
+                self.options.state.message_rules.insert(0, rule);
                 true
             }
             Err(why) => {
@@ -1188,7 +1188,7 @@ impl Game {
     pub(crate) fn message_type(&self, text: &str, no_repeat: bool) -> i32 {
         let rule = self
             .options
-            .options
+            .state
             .message_rules
             .iter()
             .find(|rule| rule.pattern.matches(text));
@@ -1202,7 +1202,7 @@ impl Game {
     /// Turns the rules for messages whose types are in `mask` off, or on again.
     /// C: options.c:hide_unhide_msgtypes()
     pub(crate) fn suspend_message_rules(&mut self, suspend: bool, mask: u32) {
-        for rule in &mut self.options.options.message_rules {
+        for rule in &mut self.options.state.message_rules {
             let message_type = if suspend {
                 rule.message_type
             } else {
@@ -1254,7 +1254,7 @@ impl Game {
                     pick_up,
                 };
                 self.options
-                    .options
+                    .state
                     .autopickup_exceptions
                     .insert(0, exception);
                 true
@@ -1271,15 +1271,15 @@ impl Game {
     /// C: options.c:getoptstr()
     /// C: options.c:opt2roleopt()
     fn saved_role_value(&self, id: OptionId, phase: OptionPhase) -> Option<&str> {
-        self.options.options.role_values[role_option_index(id)][phase as usize].as_deref()
+        self.options.state.role_values[role_option_index(id)][phase as usize].as_deref()
     }
 
     /// C: options.c:saveoptstr()
     fn save_role_value(&mut self, id: OptionId, value: &str) {
-        let phase = self.options.options.phase as usize;
+        let phase = self.options.state.phase as usize;
         // Without the option's name, if the value has one.
         let value = value_start(value).map_or(value, |at| &value[at..]);
-        self.options.options.role_values[role_option_index(id)][phase] = Some(value.to_owned());
+        self.options.state.role_values[role_option_index(id)][phase] = Some(value.to_owned());
     }
 
     /// The role, race, gender or alignment for a new configuration file: what
@@ -1328,7 +1328,7 @@ impl Game {
             }
             previous = Some(excluded);
 
-            let phase = self.options.options.phase;
+            let phase = self.options.state.phase;
             let was_excluded = self
                 .saved_role_value(id, phase)
                 .is_some_and(|value| value.starts_with('!'));
@@ -1345,7 +1345,7 @@ impl Game {
                 self.save_role_value(id, &all);
                 choice = RoleChoice::Excluded;
             } else {
-                if self.options.options.is_duplicate && was_excluded {
+                if self.options.state.is_duplicate && was_excluded {
                     self.complain_about_duplicate(id);
                     return None;
                 }
@@ -1380,18 +1380,18 @@ impl Game {
     /// Makes `key` do in menus what `standard` does.
     /// C: options.c:add_menu_cmd_alias()
     fn add_menu_key(&mut self, key: u8, standard: u8) {
-        if self.options.options.menu_keys.len() >= MAX_MENU_KEYS {
+        if self.options.state.menu_keys.len() >= MAX_MENU_KEYS {
             self.print_message("out of menu map space.");
         } else {
-            self.options.options.menu_keys.push((key, standard));
+            self.options.state.menu_keys.push((key, standard));
         }
-        self.window.set_menu_keys(&self.options.options.menu_keys);
+        self.window.set_menu_keys(&self.options.state.menu_keys);
     }
 
     /// The key that does in menus what `standard` does by default.
     /// C: options.c:get_menu_cmd_key()
     pub(crate) fn menu_key_for(&self, standard: u8) -> u8 {
-        let mut keys = self.options.options.menu_keys.iter();
+        let mut keys = self.options.state.menu_keys.iter();
         keys.find(|&&(_, command)| command == standard)
             .map_or(standard, |&(key, _)| key)
     }
@@ -1468,7 +1468,7 @@ impl Game {
     /// C: options.c:set_option_mod_status()
     pub(crate) fn set_option_changed_by(&mut self, name: &str, changed_by: ChangedBy) {
         if let Some(at) = OPTIONS.iter().position(|info| abbreviates(name, info.name)) {
-            self.options.options.status[at].changed_by = changed_by;
+            self.options.state.status[at].changed_by = changed_by;
         }
     }
 
@@ -1518,7 +1518,7 @@ impl Game {
         let style = self.options.instance_flags.menu_headings.clone();
         self.window.set_prompt_style(&style);
         self.window.ctrl_window(self.interface.windows.inventory);
-        self.options.options.needs_prompt_style = false;
+        self.options.state.needs_prompt_style = false;
     }
 
     /// Asks which of the object classes with symbols `classes` to take; those
@@ -1606,7 +1606,7 @@ impl Game {
     /// C: options.c:ask_do_tutorial()
     pub(crate) fn ask_for_tutorial(&mut self) -> bool {
         use crate::interface::window_helpers::{MenuChoice, PICK_ONE};
-        if self.options.options.status[OptionId::Tutorial as usize].set_by_player {
+        if self.options.state.status[OptionId::Tutorial as usize].set_by_player {
             return self.flags.tutorial;
         }
         let file = &self.options.config.file_name;

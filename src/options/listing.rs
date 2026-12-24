@@ -20,7 +20,7 @@ use crate::interface::window::{TextAttribute, WindowKind};
 impl Game {
     /// Whether the help lists option `info`.
     fn is_listed(&self, info: &OptionInfo) -> bool {
-        let changed_by = self.options.options.status[info.id as usize].changed_by;
+        let changed_by = self.options.state.status[info.id as usize].changed_by;
         let for_wizards = [ChangedBy::WizardOnly, ChangedBy::WizardOnlyNoFuzzer];
         (self.options.wizard_mode || !for_wizards.contains(&changed_by))
             && !self.is_unsupported(info.name)
@@ -99,7 +99,7 @@ impl Game {
             nethack_data::support::calendar::yyyymmddhhmmss(&now)
         );
         for info in &OPTIONS {
-            let status = self.options.options.status[info.id as usize];
+            let status = self.options.state.status[info.id as usize];
             if !status.set_by_player {
                 continue;
             }
@@ -129,30 +129,30 @@ impl Game {
                 _ => {}
             }
         }
-        if self.options.options.status[OptionId::CondPrefix as usize].set_by_player {
+        if self.options.state.status[OptionId::CondPrefix as usize].set_by_player {
             file.push_str(&self.condition_options());
         }
         file.push_str(&self.changed_key_bindings());
         file.push_str(&self.symbol_settings());
         // The oldest come first, so that reading them gives the same order;
         // C does that for no other list (UB-085, bug-compatible with C).
-        for rule in self.options.options.menu_color_rules.iter().rev() {
+        for rule in self.options.state.menu_color_rules.iter().rev() {
             let style = rule_style_text(&rule.style);
             let _ = writeln!(file, "MENUCOLOR=\"{}\"={style}", rule.pattern.text);
         }
-        for rule in &self.options.options.message_rules {
+        for rule in &self.options.state.message_rules {
             let name = message_type_name(rule.message_type);
             let _ = writeln!(file, "MSGTYPE={name} \"{}\"", rule.pattern.text);
         }
-        for exception in &self.options.options.autopickup_exceptions {
+        for exception in &self.options.state.autopickup_exceptions {
             let sign = if exception.pick_up { '<' } else { '>' };
             let pattern = &exception.pattern.text;
             let _ = writeln!(file, "autopickup_exception=\"{sign}{pattern}\"");
         }
         file.push_str(&self.completion_settings());
         file.push_str(&self.status_highlight_settings());
-        if !self.options.options.wizard_kit.is_empty() {
-            let _ = writeln!(file, "WIZKIT={}", self.options.options.wizard_kit);
+        if !self.options.state.wizard_kit.is_empty() {
+            let _ = writeln!(file, "WIZKIT={}", self.options.state.wizard_kit);
         }
         file
     }

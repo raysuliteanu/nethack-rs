@@ -451,7 +451,7 @@ impl Game {
         let t = self.creature_type(aggressor);
         let mut a = t.attacks[index];
         let mut substituted = false;
-        if !self.options.system_options.seduce {
+        if !self.options.system.seduce {
             // All attacks of an incubus change, but of others only that one.
             if t.attacks[0].damage_type == AD_SSEX {
                 a = ATTACKS_INSTEAD_OF_SEDUCTION[index];
@@ -1957,7 +1957,7 @@ impl Game {
             None if t.has_damage_type(AD_SEDU) => AD_SEDU,
             None => AD_PHYS,
         };
-        let damage_type = if damage_type == AD_SSEX && !self.options.system_options.seduce {
+        let damage_type = if damage_type == AD_SSEX && !self.options.system.seduce {
             AD_SEDU
         } else {
             damage_type

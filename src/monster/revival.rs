@@ -203,7 +203,7 @@ impl Game {
         // Most cancelled monsters return to normal, but some need to stay
         // cancelled.
         if !t.has_damage_type(AD_SEDU)
-            && (!self.options.system_options.seduce || !t.has_damage_type(AD_SSEX))
+            && (!self.options.system.seduce || !t.has_damage_type(AD_SSEX))
         {
             old.cancelled = false;
         }

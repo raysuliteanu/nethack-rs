@@ -45,7 +45,7 @@ impl Game {
                 mapping.color = HI_DOMESTIC;
             }
             // A symbol for the hero that screen readers know.
-            if self.options.system_options.accessibility && glyph_flags & MG_FLAG_NOOVERRIDE == 0 {
+            if self.options.system.accessibility && glyph_flags & MG_FLAG_NOOVERRIDE == 0 {
                 let symbol = SYM_HERO_OVERRIDE + SYM_OFF_X;
                 if self.level_symbol_overrides()[symbol] != 0 {
                     mapping.symbol_index = symbol as u16;
@@ -53,7 +53,7 @@ impl Game {
             }
             mapping.glyph_flags |= MG_HERO;
         }
-        if self.options.system_options.accessibility
+        if self.options.system.accessibility
             && glyph_flags & MG_FLAG_NOOVERRIDE != 0
             && (GLYPH_PET_OFF..GLYPH_INVIS_OFF).contains(&glyph)
             && let Some(species) = glyph_species(glyph)
@@ -106,8 +106,8 @@ impl Game {
         // What screen readers know pets by. C looks up the symbol's value as if
         // it were a place in the table (UB-094, bug-compatible with C).
         let pet_override = self.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
-        let overrides_pets = self.options.system_options.accessibility
-            && shown_symbols[pet_override as usize] != b' ';
+        let overrides_pets =
+            self.options.system.accessibility && shown_symbols[pet_override as usize] != b' ';
         let mut map = std::mem::take(&mut self.display.glyph_map);
         map.resize(MAX_GLYPH as usize, GlyphMap::default());
         for glyph in 0..MAX_GLYPH {

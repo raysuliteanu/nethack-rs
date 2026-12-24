@@ -495,7 +495,7 @@ impl Game {
             self.window.wait_synch();
             self.fail_to_start("");
         };
-        let most = self.options.system_options.max_players.clamp(0, 25) as u8;
+        let most = self.options.system.max_players.clamp(0, 25) as u8;
         if most != 0 {
             let is_free = |letter| {
                 self.program.numbered_lock = Some(format!("{}lock", char::from(letter)));

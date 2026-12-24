@@ -78,7 +78,7 @@ impl Game {
                     GraphicsSet::Rogue
                 };
                 let changed = self.choose_symbol_set(set);
-                self.options.options.needs_redraw = true;
+                self.options.state.needs_redraw = true;
                 return if changed {
                     OptionResult::Ok
                 } else {
@@ -102,7 +102,7 @@ impl Game {
             O::MessageTypes => self.edit_message_types(),
             O::StatusCond => {
                 if self.edit_conditions() {
-                    self.options.options.status[O::CondPrefix as usize].set_by_player = true;
+                    self.options.state.status[O::CondPrefix as usize].set_by_player = true;
                 }
             }
             O::StatusHilites => {
@@ -234,7 +234,7 @@ impl Game {
             self.flags.autounlock = picks.iter().fold(0, |ways, &bit| ways | 1 << bit);
         }
         let changed = self.flags.autounlock != old;
-        if (changed || self.flags.verbose) && self.options.options.tells_changes {
+        if (changed || self.flags.verbose) && self.options.state.tells_changes {
             let ways = self.option_text(OptionId::Autounlock, false);
             let state = changed_or_still(changed);
             self.print_message(&format!("'autounlock' {state} '{ways}'."));
@@ -442,7 +442,7 @@ impl Game {
             self.options.instance_flags.perm_invent = false;
         }
         if new != old || self.options.instance_flags.perm_invent != was_on {
-            self.options.options.needs_redraw = true;
+            self.options.state.needs_redraw = true;
         }
     }
 
@@ -472,8 +472,8 @@ impl Game {
         if let Some(attribute) = self.ask_attribute(Some("Select pet highlight attribute"), now) {
             self.options.instance_flags.wc2_petattr = attribute;
             self.options.instance_flags.wc_hilite_pet = attribute != TextAttribute::NONE.0;
-            if !self.options.options.initial {
-                self.options.options.needs_redraw = true;
+            if !self.options.state.initial {
+                self.options.state.needs_redraw = true;
             }
         }
     }
@@ -600,8 +600,8 @@ impl Game {
         };
         let now = self.flags.versinfo;
         self.print_message(&format!("'versinfo' {state} {now}."));
-        if now != old && !self.options.options.initial {
-            self.options.options.needs_redraw = true;
+        if now != old && !self.options.state.initial {
+            self.options.state.needs_redraw = true;
         }
     }
 
@@ -684,7 +684,7 @@ impl Game {
     fn edit_autopickup_exceptions(&mut self) {
         while let Some(action) = self.ask_list_action(
             "autopickup exception",
-            self.options.options.autopickup_exceptions.len(),
+            self.options.state.autopickup_exceptions.len(),
         ) {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new autopickup exception pattern?");
@@ -698,7 +698,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.options.autopickup_exceptions.iter())
+            let lines: Vec<String> = (self.options.state.autopickup_exceptions.iter())
                 .map(|exception| {
                     let sign = if exception.pick_up { '<' } else { '>' };
                     format!("\"{sign}{}\"", exception.pattern.text)
@@ -711,7 +711,7 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.options.autopickup_exceptions.remove(at);
+                self.options.state.autopickup_exceptions.remove(at);
             }
         }
     }
@@ -721,7 +721,7 @@ impl Game {
     /// C: coloratt.c:count_menucolors()
     fn edit_menu_colors(&mut self) {
         while let Some(action) =
-            self.ask_list_action("menucolor", self.options.options.menu_color_rules.len())
+            self.ask_list_action("menucolor", self.options.state.menu_color_rules.len())
         {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new menucolor pattern?");
@@ -739,7 +739,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.options.menu_color_rules.iter())
+            let lines: Vec<String> = (self.options.state.menu_color_rules.iter())
                 .map(|rule| {
                     let style = rule_style_text(&rule.style);
                     let room = BUFSZ - 1 - (style.len() + 3);
@@ -752,7 +752,7 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.options.menu_color_rules.remove(at);
+                self.options.state.menu_color_rules.remove(at);
             }
         }
         if self.options.instance_flags.use_menu_color && self.options.instance_flags.perm_invent {
@@ -765,7 +765,7 @@ impl Game {
     /// C: options.c:msgtype_count()
     fn edit_message_types(&mut self) {
         while let Some(action) =
-            self.ask_list_action("message type", self.options.options.message_rules.len())
+            self.ask_list_action("message type", self.options.state.message_rules.len())
         {
             if let ListAction::Add = action {
                 let pattern = self.ask_line("What new message pattern?");
@@ -782,7 +782,7 @@ impl Game {
                 }
                 continue;
             }
-            let lines: Vec<String> = (self.options.options.message_rules.iter())
+            let lines: Vec<String> = (self.options.state.message_rules.iter())
                 .map(|rule| {
                     let start = format!("{:<5} \"", message_type_name(rule.message_type));
                     let room = BUFSZ - start.len() - 2;
@@ -794,7 +794,7 @@ impl Game {
                 return;
             };
             for at in picks.into_iter().rev() {
-                self.options.options.message_rules.remove(at);
+                self.options.state.message_rules.remove(at);
             }
         }
     }

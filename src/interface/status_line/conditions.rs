@@ -289,8 +289,8 @@ impl Game {
             Some(Some(at)) => {
                 self.interface.status_lines.conditions.enabled[at] = !negated;
                 self.interface.status_lines.conditions.helpless[at] = false;
-                self.options.options.status[OptionId::CondPrefix as usize].set_by_player = true;
-                self.options.options.needs_redraw = true;
+                self.options.state.status[OptionId::CondPrefix as usize].set_by_player = true;
+                self.options.state.needs_redraw = true;
                 return OptionResult::Ok;
             }
             Some(None) => 1,

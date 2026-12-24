@@ -567,7 +567,7 @@ impl Game {
                         _ => 1,
                     },
                 };
-                if !self.options.options.from_file {
+                if !self.options.state.from_file {
                     self.reset_status_highlights();
                 }
             }
@@ -652,7 +652,7 @@ impl Game {
                         return Error;
                     };
                     let chosen = name_up_to_comma(value, WINDOW_TYPE_SIZE);
-                    self.options.options.chosen_window_type.clone_from(&chosen);
+                    self.options.state.chosen_window_type.clone_from(&chosen);
                     if !self.options.instance_flags.windowtype_deferred {
                         self.choose_window_port(&chosen);
                     }
@@ -845,7 +845,7 @@ impl Game {
             let at = SYM_BOULDER + SYM_OFF_X;
             self.display.symbols.override_primary_symbols[at] = symbol;
             self.display.symbols.override_rogue_symbols[at] = symbol;
-            if !self.options.options.initial {
+            if !self.options.state.initial {
                 let set = if self.hero_on_rogue_level() {
                     GraphicsSet::Rogue
                 } else {
@@ -855,7 +855,7 @@ impl Game {
                 if shown != 0 {
                     self.display.symbols.shown_symbols[at] = shown;
                 }
-                self.options.options.needs_redraw = true;
+                self.options.state.needs_redraw = true;
             }
         }
         OptionResult::Ok
@@ -887,8 +887,8 @@ impl Game {
             return OptionResult::Error;
         };
         match id {
-            OptionId::CrashEmail => self.options.options.crash_email = Some(value.to_owned()),
-            OptionId::CrashName => self.options.options.crash_name = Some(value.to_owned()),
+            OptionId::CrashEmail => self.options.state.crash_email = Some(value.to_owned()),
+            OptionId::CrashName => self.options.state.crash_name = Some(value.to_owned()),
             _ => {
                 let length = leading_integer(value);
                 if length < 75 {
@@ -897,7 +897,7 @@ impl Game {
                     ));
                     return OptionResult::Error;
                 }
-                self.options.options.crash_url_length = length;
+                self.options.state.crash_url_length = length;
             }
         }
         OptionResult::Ok
@@ -938,9 +938,7 @@ impl Game {
             return OptionResult::Error;
         }
         self.switch_symbols(true);
-        if id == OptionId::IbmGraphics
-            && !self.options.options.initial
-            && self.hero_on_rogue_level()
+        if id == OptionId::IbmGraphics && !self.options.state.initial && self.hero_on_rogue_level()
         {
             self.assign_graphics(GraphicsSet::Rogue);
         }
@@ -1003,7 +1001,7 @@ impl Game {
         }
         if let Some(size) = self.font_size(id) {
             let _ = size;
-            if self.options.options.is_duplicate {
+            if self.options.state.is_duplicate {
                 self.complain_about_duplicate(id);
             }
             if !negated && let Some(value) = self.option_value_in(text, false) {
@@ -1044,7 +1042,7 @@ impl Game {
 
     /// C: options.c:optfn_fruit()
     fn set_fruit(&mut self, negated: bool, text: &str) -> OptionResult {
-        let value = self.option_value_in(text, negated || !self.options.options.initial);
+        let value = self.option_value_in(text, negated || !self.options.state.initial);
         let mut replaced = None;
         let name = match (negated, value) {
             (true, Some(_)) => return self.negated_with_value("fruit"),
@@ -1052,7 +1050,7 @@ impl Game {
             (false, None) => return OptionResult::Error,
             (false, Some(value)) => {
                 let name = collapsed(value);
-                if !self.options.options.initial
+                if !self.options.state.initial
                     && let Err(highest) = self.fruit_from_name(name.as_bytes(), false)
                 {
                     if !self.flags.made_fruit {
@@ -1072,10 +1070,10 @@ impl Game {
         if self.player_fruit.is_empty() {
             self.player_fruit = "slime mold".to_owned();
         }
-        if !self.options.options.initial {
+        if !self.options.state.initial {
             let name = self.player_fruit.clone();
             self.set_player_fruit(&name, replaced);
-            if self.options.options.tells_changes {
+            if self.options.state.tells_changes {
                 self.print_message(&format!("Fruit is now \"{}\".", self.player_fruit));
             }
         }
@@ -1106,7 +1104,7 @@ impl Game {
                 return OptionResult::Error;
             }
             Some(value) => {
-                if !self.parse_status_highlight(value, self.options.options.from_file) {
+                if !self.parse_status_highlight(value, self.options.state.from_file) {
                     return OptionResult::Error;
                 }
             }
@@ -1268,9 +1266,9 @@ impl Game {
     /// C: options.c:optfn_mouse_support()
     fn set_mouse_support(&mut self, negated: bool, text: &str) -> OptionResult {
         let is_old_form = text.len() <= 13;
-        match self.option_value_in(text, is_old_form || !self.options.options.initial) {
+        match self.option_value_in(text, is_old_form || !self.options.state.initial) {
             None => {
-                if is_old_form || negated || self.options.options.initial {
+                if is_old_form || negated || self.options.state.initial {
                     self.options.instance_flags.wc_mouse_support = i32::from(!negated);
                 }
             }
@@ -1305,9 +1303,9 @@ impl Game {
     fn set_number_pad(&mut self, negated: bool, text: &str) -> OptionResult {
         let name = OptionId::NumberPad.name();
         let is_old_form = text.len() <= 10;
-        match self.option_value_in(text, is_old_form || !self.options.options.initial) {
+        match self.option_value_in(text, is_old_form || !self.options.state.initial) {
             None => {
-                if is_old_form || negated || self.options.options.initial {
+                if is_old_form || negated || self.options.state.initial {
                     self.options.instance_flags.num_pad = !negated;
                     self.options.instance_flags.num_pad_mode = 0;
                 }
@@ -1459,8 +1457,8 @@ impl Game {
             self.options.instance_flags.perm_invent,
             self.options.instance_flags.perminv_mode,
         );
-        if !self.options.options.initial && after != before {
-            self.options.options.needs_redraw = true;
+        if !self.options.state.initial && after != before {
+            self.options.state.needs_redraw = true;
         }
         result
     }
@@ -1479,8 +1477,8 @@ impl Game {
         }
         self.options.instance_flags.wc_hilite_pet =
             self.options.instance_flags.wc2_petattr != TextAttribute::NONE.0;
-        if !self.options.options.initial {
-            self.options.options.needs_redraw = true;
+        if !self.options.state.initial {
+            self.options.state.needs_redraw = true;
         }
         OptionResult::Ok
     }
@@ -1532,10 +1530,10 @@ impl Game {
         let before = class_symbols(&self.flags.pickup_types);
         self.flags.pickup_types[0] = 0;
         let mut value = self
-            .option_value_in(text, is_old_form || !self.options.options.initial)
+            .option_value_in(text, is_old_form || !self.options.state.initial)
             .map(str::to_owned);
         if value.is_none() {
-            if is_old_form || negated || self.options.options.initial {
+            if is_old_form || negated || self.options.state.initial {
                 self.flags.autopickup = !negated;
                 return OptionResult::Ok;
             }
@@ -1595,7 +1593,7 @@ impl Game {
 
     /// C: options.c:optfn_playmode()
     fn set_play_mode_option(&mut self, negated: bool, value: Option<&str>) -> OptionResult {
-        let Some(value) = value.filter(|_| !negated && !self.options.options.is_duplicate) else {
+        let Some(value) = value.filter(|_| !negated && !self.options.state.is_duplicate) else {
             return OptionResult::Error;
         };
         // Six characters are enough for most.
@@ -1637,12 +1635,12 @@ impl Game {
         if set == GraphicsSet::Primary {
             let has_name = self.display.symbols.sets[set as usize].name.is_some();
             self.switch_symbols(has_name);
-        } else if !self.options.options.initial && self.hero_on_rogue_level() {
+        } else if !self.options.state.initial && self.hero_on_rogue_level() {
             self.assign_graphics(set);
         }
-        self.options.options.needs_redraw = true;
-        self.options.options.needs_glyph_reset = true;
-        self.options.options.symbol_set_changed = true;
+        self.options.state.needs_redraw = true;
+        self.options.state.needs_glyph_reset = true;
+        self.options.state.symbol_set_changed = true;
         OptionResult::Ok
     }
 
@@ -1741,8 +1739,8 @@ impl Game {
             return OptionResult::SilentError;
         }
         self.options.instance_flags.wc2_statuslines = count;
-        if !self.options.options.initial {
-            self.options.options.needs_redraw = true;
+        if !self.options.state.initial {
+            self.options.state.needs_redraw = true;
         }
         result
     }
@@ -1772,8 +1770,8 @@ impl Game {
             ));
             return OptionResult::SilentError;
         }
-        if self.flags.versinfo != parts as u32 && !self.options.options.initial {
-            self.options.options.needs_redraw = true;
+        if self.flags.versinfo != parts as u32 && !self.options.state.initial {
+            self.options.state.needs_redraw = true;
         }
         self.flags.versinfo = parts as u32;
         OptionResult::Ok
@@ -1834,13 +1832,13 @@ impl Game {
                 colors.foreground = Some(color(foreground));
             }
             colors.background = Some(color(background));
-            if self.options.options.window_colors_set[at] != 0 {
+            if self.options.state.window_colors_set[at] != 0 {
                 self.config_error(&format!(
                     "windowcolors for {} windows specified multiple times",
                     WINDOW_NAMES[at].0
                 ));
             }
-            self.options.options.window_colors_set[at] += 1;
+            self.options.state.window_colors_set[at] += 1;
         }
         true
     }
@@ -1854,9 +1852,9 @@ impl Game {
         let Some(flag) = info.flag else {
             return OptionResult::Ok; // The game does not have it.
         };
-        let changed_by = self.options.options.status[id as usize].changed_by;
-        if (!self.options.options.initial && changed_by == ChangedBy::InConfig)
-            || (self.options.options.initial && changed_by == ChangedBy::WizardOnlyNoFuzzer)
+        let changed_by = self.options.state.status[id as usize].changed_by;
+        if (!self.options.state.initial && changed_by == ChangedBy::InConfig)
+            || (self.options.state.initial && changed_by == ChangedBy::WizardOnlyNoFuzzer)
         {
             return OptionResult::Error;
         }
@@ -1894,7 +1892,7 @@ impl Game {
         }
         if id == O::PermInvent
             && on
-            && !self.options.options.initial
+            && !self.options.state.initial
             && !self.can_show_permanent_inventory()
         {
             return OptionResult::SilentError;
@@ -1913,22 +1911,22 @@ impl Game {
                 {
                     self.options.instance_flags.wc2_petattr = TextAttribute::INVERSE.0;
                 }
-                self.options.options.needs_redraw = true;
+                self.options.state.needs_redraw = true;
             }
             O::Idlecheckpoint => {
                 self.print_message(
                     "There is no underlying support for 'idlecheckpoint' compiled in.",
                 );
                 self.options.instance_flags.idlecheckpoint = false;
-                self.options.options.tells_changes = false;
+                self.options.state.tells_changes = false;
             }
             _ => {}
         }
-        if self.options.options.initial {
+        if self.options.state.initial {
             return OptionResult::Ok;
         }
         self.after_boolean_change(id);
-        if self.options.options.tells_changes {
+        if self.options.state.tells_changes {
             let state = if on { "on" } else { "off" };
             self.print_message(&format!("'{}' option toggled {state}.", info.name));
         }
@@ -1951,7 +1949,7 @@ impl Game {
             self.flags.female = on;
             return OptionResult::Ok;
         }
-        if !self.options.options.initial && self.flags.female != female {
+        if !self.options.state.initial && self.flags.female != female {
             self.config_error(&format!("'{text}' is not anatomically possible."));
             return OptionResult::SilentError;
         }
@@ -1991,7 +1989,7 @@ impl Game {
                 self.recalculate_vision(2);
                 self.display.vision.full_recalc = true;
                 if self.options.instance_flags.wc_color {
-                    self.options.options.needs_redraw = true;
+                    self.options.state.needs_redraw = true;
                 }
             }
             O::Wizmgender
@@ -2002,18 +2000,18 @@ impl Game {
             | O::AsciiMap
             | O::TiledMap
             | O::Color => {
-                self.options.options.needs_redraw = true;
-                self.options.options.needs_glyph_reset = true;
+                self.options.state.needs_redraw = true;
+                self.options.state.needs_glyph_reset = true;
             }
             O::Hitpointbar => {
                 self.status_initialize(true);
-                self.options.options.needs_redraw = true;
+                self.options.state.needs_redraw = true;
             }
-            O::Customcolors => self.options.options.reset_custom_colors = true,
-            O::Customsymbols => self.options.options.reset_custom_symbols = true,
+            O::Customcolors => self.options.state.reset_custom_colors = true,
+            O::Customsymbols => self.options.state.reset_custom_symbols = true,
             O::Menucolors | O::Guicolor => {
                 self.update_inventory();
-                self.options.options.needs_prompt_style = true;
+                self.options.state.needs_prompt_style = true;
             }
             O::MentionDecor => self.options.instance_flags.previous_decor = 0,
             O::RestOnSpace => self.update_rest_on_space(),
@@ -2094,17 +2092,12 @@ impl Game {
             }
             O::CrashEmail => self
                 .options
-                .options
+                .state
                 .crash_email
                 .as_deref()
                 .unwrap_or_default(),
-            O::CrashName => self
-                .options
-                .options
-                .crash_name
-                .as_deref()
-                .unwrap_or_default(),
-            O::CrashUrlmax => return self.options.options.crash_url_length.to_string(),
+            O::CrashName => self.options.state.crash_name.as_deref().unwrap_or_default(),
+            O::CrashUrlmax => return self.options.state.crash_url_length.to_string(),
             O::Disclose => {
                 let parts = DISCLOSURES.iter().zip(&flags.end_disclose);
                 return parts
@@ -2354,12 +2347,12 @@ impl Game {
             }
             O::Windowtype => self.window.name(),
             O::AutopickupExceptions => {
-                return currently_set(self.options.options.autopickup_exceptions.len());
+                return currently_set(self.options.state.autopickup_exceptions.len());
             }
             O::Autocomplete => return currently_set(self.changed_completion_count()),
             O::BindKeys => return currently_set(self.options.key_bindings.bound_by_player()),
-            O::MenuColors => return currently_set(self.options.options.menu_color_rules.len()),
-            O::MessageTypes => return currently_set(self.options.options.message_rules.len()),
+            O::MenuColors => return currently_set(self.options.state.menu_color_rules.len()),
+            O::MessageTypes => return currently_set(self.options.state.message_rules.len()),
             O::StatusCond if for_file => "",
             O::StatusCond => return currently_set(self.enabled_condition_count()),
             O::StatusHilites => return currently_set(self.status_highlight_count()),

@@ -630,7 +630,7 @@ impl Game {
             },
             MS_BOAST | MS_HUMANOID => self.humanoid_talk(monster),
             MS_SEDUCE => {
-                let seduces = self.options.system_options.seduce;
+                let seduces = self.options.system.seduce;
                 if seduces
                     && t.symbol != S_NYMPH
                     && self.could_seduce(Creature::Monster(monster), Creature::Hero, None) == 1

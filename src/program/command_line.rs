@@ -850,7 +850,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         game.init_options();
         game.reveal_paths();
     }
-    game.options.options.command_line_window_type = choices.window_type;
+    game.options.state.command_line_window_type = choices.window_type;
     game.options.config.command_line_file = choices.options_file;
     // The random numbers are seeded first: options can use them.
     game.rng.uses_system_seeds = true;
@@ -879,7 +879,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.player_name_suffix_after(length);
     if game.options.wizard_mode {
         // Files are named after the hero, not by letter.
-        game.options.system_options.max_players = 0;
+        game.options.system.max_players = 0;
     }
     game.init_sound_display_windows();
     // A failure of the port ends the game as C's panic() does. Rust's own
@@ -949,9 +949,9 @@ impl Game {
             } else {
                 "."
             };
-            if let Some(support) = &self.options.system_options.support {
+            if let Some(support) = &self.options.system.support {
                 println!("To report this error, {support}{rebuild}");
-            } else if let Some(wizards) = self.options.system_options.formatted_wizards.clone() {
+            } else if let Some(wizards) = self.options.system.formatted_wizards.clone() {
                 println!("To report this error, contact {wizards}{rebuild}");
             } else {
                 println!("Report error to \"wizard\"{rebuild}");
@@ -962,7 +962,7 @@ impl Game {
         {
             self.program.state.error_save = true;
             if self.save_game()
-                && let Some(recover) = self.options.system_options.recover.clone()
+                && let Some(recover) = self.options.system.recover.clone()
             {
                 println!("{recover}");
             }
