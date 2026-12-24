@@ -95,15 +95,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-06 | [UB-057](day-06/UB-057.md) | "more info" about a marauding orc cannot be asked for directly | 2026-12-23, [#1871](https://github.com/NetHack/NetHack/issues/1871) |
 | day-06 | [UB-059](day-06/UB-059.md) | Looking up a fruit garbles its name | 2026-12-23, [#1872](https://github.com/NetHack/NetHack/issues/1872) |
 | day-06 | [UB-062](day-06/UB-062.md) | The Staff of Aesculapius says "You feel better." twice | 2026-12-23, [#1873](https://github.com/NetHack/NetHack/issues/1873) |
-| day-07 | [UB-072](day-07/UB-072.md) | cinv_ansimpleoname() tests strncmp() backwards | |
-| day-07 | [UB-074](day-07/UB-074.md) | A lone thing in use has no heading | |
-| day-07 | [UB-023](day-07/UB-023.md) | A checkpoint brings back an engraving's worn-off start | |
-| day-07 | [UB-015](day-07/UB-015.md) | The fruit option can name the fruit after a real food | |
-| day-07 | [UB-080](day-07/UB-080.md) | The time a game began shifts by an hour | |
-| day-07 | [UB-083](day-07/UB-083.md) | DECgraphics is never turned on for a terminal that has it | |
-| day-07 | [UB-084](day-07/UB-084.md) | A bad pickup_types is reported without the bad part | |
-| day-07 | [UB-085](day-07/UB-085.md) | #saveoptions reverses some lists | |
-| day-07 | [UB-087](day-07/UB-087.md) | A saved roguesymset can't be read back | |
+| day-07 | [UB-072](day-07/UB-072.md) | cinv_ansimpleoname() tests strncmp() backwards | 2026-12-24, [#1874](https://github.com/NetHack/NetHack/issues/1874) |
+| day-07 | [UB-074](day-07/UB-074.md) | A lone thing in use has no heading | 2026-12-24, [#1875](https://github.com/NetHack/NetHack/issues/1875) |
+| day-07 | [UB-023](day-07/UB-023.md) | A checkpoint brings back an engraving's worn-off start | 2026-12-24, [#1876](https://github.com/NetHack/NetHack/issues/1876) |
+| day-07 | [UB-015](day-07/UB-015.md) | The fruit option can name the fruit after a real food | 2026-12-24, [#1877](https://github.com/NetHack/NetHack/issues/1877) |
+| day-07 | [UB-080](day-07/UB-080.md) | The time a game began shifts by an hour | 2026-12-24, [#1878](https://github.com/NetHack/NetHack/issues/1878) |
+| day-07 | [UB-083](day-07/UB-083.md) | DECgraphics is never turned on for a terminal that has it | 2026-12-24, [#1879](https://github.com/NetHack/NetHack/issues/1879) |
+| day-07 | [UB-084](day-07/UB-084.md) | A bad pickup_types is reported without the bad part | 2026-12-24, [#1880](https://github.com/NetHack/NetHack/issues/1880) |
+| day-07 | [UB-085](day-07/UB-085.md) | #saveoptions reverses some lists | 2026-12-24, [#1881](https://github.com/NetHack/NetHack/issues/1881) |
+| day-07 | [UB-087](day-07/UB-087.md) | A saved roguesymset can't be read back | 2026-12-24, [#1882](https://github.com/NetHack/NetHack/issues/1882) |
 | day-08 | [UB-086](day-08/UB-086.md) | A symbol line can read past its comma | 2026-12-24, [#1890](https://github.com/NetHack/NetHack/issues/1890) |
 | day-08 | [UB-089](day-08/UB-089.md) | A class of objects customizes one object | 2026-12-24, [#1891](https://github.com/NetHack/NetHack/issues/1891) |
 | day-08 | [UB-088](day-08/UB-088.md) | The glyph of water is called "flask of nwater" | 2026-12-24, [#1892](https://github.com/NetHack/NetHack/issues/1892) |

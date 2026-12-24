@@ -116,26 +116,6 @@ Withdrawn: not a bug. `veggy_item()` does let corpses into `shkveg()`'s
 list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
 `objects.h`, so the pick never lands on one.
 
-### UB-015: the fruit option can name the fruit after a real food
-
-- **Where:** `src/options.c`, `fruitadd()`, called from
-  `initoptions_finish()`.
-- **Bug:** for the player's fruit, `fruitadd()` looks for a food object
-  with the same name, starting at `svb.bases[FOOD_CLASS]`, to prefix such
-  names with "candied ". At startup `init_objects()` has not run yet
-  (`unixmain.c` calls `initoptions()` before `newgame()`), so
-  `svb.bases[FOOD_CLASS]` is 0, `objects[0]` is not food, and the loop
-  checks nothing.
-- **Reproduction:** start a game with `OPTIONS=fruit:apple`; the fruit is
-  named "apple", not "candied apple", and its slime molds look like real
-  apples. The oracle shows it: after `initoptions_init()`,
-  `fruitadd("apple")` keeps the name while the food base is 0.
-- **Fix:** do the food-name check after `init_objects()`, or search the
-  food objects by class rather than from `svb.bases[]`.
-- **Port:** the port does not read the fruit option yet and starts with
-  the default fruit, "slime mold", which the check would not change
-  either. Reading the option must keep the name as is.
-
 ### ~~UB-019: the first Baalzebub's lair of a game misses a wall fix-up~~
 
 Withdrawn: not a bug. `decl.c` initializes `gb.bughack` to
@@ -198,25 +178,6 @@ fix-up working.
   colors and liquids draw from the display stream, and pronouns,
   currencies and shopkeepers' names from the core stream, so only two of
   the same stream matter.
-
-### UB-023: a checkpoint brings back an engraving's worn-off start
-
-- **Where:** `src/engrave.c`, `save_engravings()`.
-- **Bug:** when wear leaves spaces at the start of an engraving,
-  `wipe_engr_at()` moves `engr_txt[actual_text]` past them. Before
-  writing, `save_engravings()` resets the three text pointers to the start
-  of their buffers, and does not move them back. A level being left is
-  freed next, and reading it skips the spaces again, but the checkpoint
-  `save_currentstate()` makes on starting a game or arriving on a level
-  leaves the engraving in play with its leading spaces back.
-- **Reproduction:** seed 268 (the oracle's monster-free replay), keys
-  `lkks:`. The worn "ad aerarium" reads `" d ae? rium"`, with a leading
-  space, although `wipe_engr_at()` had skipped it.
-- **Symptom:** the text shows leading spaces, and later wear draws
-  `rn2()` of a longer length, so the RNG sequence changes.
-- **Fix:** keep the pointers in locals while writing.
-- **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
-  back where C saves the current level.
 
 ### UB-029: a pyrolisk egg eaten by a monster never explodes
 
@@ -342,48 +303,6 @@ fix-up working.
   after `set_uasmon()` in `polyman()` and `polymon()`); the port does the
   same.
 
-### UB-072: probing a trapped box calls it "trapped trapped"
-
-- **Where:** `src/invent.c`, `cinv_doname()`, `cinv_ansimpleoname()`.
-- **Bug:** `cinv_doname()` adds "trapped" to the name of a trapped box, though
-  `doname()` does so since `tknown` exists, and probing sets that first.
-  `cinv_ansimpleoname()` tests `strncmp()` the wrong way round, so it never adds
-  the word.
-- **Reproduction:** zap a wand of probing down at a trapped box with something
-  in it.
-- **Symptom:** "Contents of a trapped trapped locked chest:".
-- **Fix:** use `doname()` and `ansimpleoname()`.
-- **Upstream:** half fixed on the `NetHack-5.0` branch: `9d18b45ff`
-  (2026-10-19, "Fix duplicated trapped in \"Contents\" title") fixed
-  `cinv_doname()`. The backwards `strncmp()` tests in `cinv_ansimpleoname()`
-  remain; report only those.
-- **Port:** bug-compatible: `Game::probed_container_name()`.
-- Fixed in NetHack 5.0.1 for `cinv_doname()`, which adds "trapped" only when
-  `doname()` cannot have said it: the port does the same. The backwards tests
-  in `cinv_ansimpleoname()` remain.
-
-### UB-074: a lone thing in use has no heading
-
-- **Where:** `src/invent.c`, `display_pickinv()` and `sortloot()`.
-- **Bug:** `sortloot()` classifies things when it compares them, so a list of
-  one thing is never classified; its `orderclass` stays 0, which
-  `display_pickinv()` takes for "same heading as before".
-- **Reproduction:** wield something, wear nothing, and use `*`.
-- **Symptom:** "Inventory in use" without "Wielded/Readied Weapons" below it.
-- **Fix:** classify the only element too.
-- **Port:** bug-compatible: `Game::add_in_use()`.
-
-### UB-080: the time a game began shifts by an hour
-
-- **Where:** `src/calendar.c`, `time_from_yyyymmddhhmmss()`.
-- **Bug:** it fills in today's `struct tm`, so `tm_isdst` says whether it is
-  summer time now and not on the date that it converts.
-- **Reproduction:** save a game in winter and restore it in summer, where the
-  clocks change.
-- **Symptom:** `ubirthday`, and so `starttime` in `xlogfile`, is an hour off.
-- **Fix:** set `tm_isdst` to -1.
-- **Port:** bug-compatible: `time_from_digits()`.
-
 ### UB-081: restoring a game overwrites the role's name
 
 - **Where:** `src/restore.c`, `get_plname_from_file()`, as `dorecover()` calls
@@ -403,55 +322,6 @@ fix-up working.
   a local buffer and copies no more than its caller's buffer holds, and
   `restgamestate()` gives an empty `svp.pl_character` the role's name); the
   port does the same.
-
-### UB-083: DECgraphics is never turned on for a terminal that has it
-
-- **Where:** `src/options.c`, `initoptions_init()`.
-- **Bug:** on a `vt*` terminal it looks at what the terminal does to switch to
-  line-drawing characters (`AS`), but options are read before the terminal is
-  set up, so `AS` is always null.
-- **Reproduction:** start with `TERM=vt100` and no options.
-- **Symptom:** walls are `|` and `-`.
-- **Fix:** look after `term_startup()`.
-- **Port:** bug-compatible: `Game::use_terminal_symbols()`.
-
-### UB-084: a bad `pickup_types` is reported without the bad part
-
-- **Where:** `src/options.c`, `optfn_pickup_types()`.
-- **Bug:** the message shows what is left of the value, but by then all of it has
-  been read.
-- **Reproduction:** `OPTIONS=pickup_types:$x`.
-- **Symptom:** the message names the option, then shows an empty value.
-- **Fix:** keep the start of the value.
-- **Port:** bug-compatible: `Game::set_option()`'s part for that option.
-
-### UB-085: `#saveoptions` reverses some lists
-
-- **Where:** `src/options.c`, `all_options_strbuf()`.
-- **Bug:** message types and autopickup exceptions are written newest first, but
-  reading them puts each in front of the last. Menu colors are written in the
-  right order.
-- **Reproduction:** two `MSGTYPE` lines that match one message; `#saveoptions`
-  and restart.
-- **Symptom:** the other line now applies.
-- **Fix:** write them oldest first, like the menu colors.
-- **Port:** bug-compatible: `Game::options_file()`.
-- Still there in NetHack 5.0.1, but `all_options_strbuf()` is called only by
-  `#saveoptions`, which 5.0.1 builds only with `SAVECONFIG`, off by default;
-  so the game cannot show it. The port keeps `Game::options_file()` unused.
-
-### UB-087: a saved `roguesymset` can't be read back
-
-- **Where:** `src/options.c`, `optfn_roguesymset()`.
-- **Bug:** it adds ", active" to the name even for the configuration file.
-- **Reproduction:** set `roguesymset`, and use `#saveoptions` on the Rogue level.
-- **Symptom:** the next start complains of the unknown option `active`.
-- **Fix:** add it for the menu only, as `optfn_symset()` does.
-- **Port:** bug-compatible: `Game::symbol_set_text()`.
-- Still there in NetHack 5.0.1, but the value for a configuration file
-  (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
-  `#saveoptions`, which needs `SAVECONFIG` (UB-085); so the game cannot show
-  it.
 
 ### ~~UB-090: files for macOS are looked for on every Unix~~
 
@@ -765,6 +635,145 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-072: probing a trapped box calls it "trapped trapped"
+
+- **Where:** `src/invent.c`, `cinv_doname()`, `cinv_ansimpleoname()`.
+- **Bug:** `cinv_doname()` adds "trapped" to the name of a trapped box, though
+  `doname()` does so since `tknown` exists, and probing sets that first.
+  `cinv_ansimpleoname()` tests `strncmp()` the wrong way round, so it never adds
+  the word.
+- **Reproduction:** zap a wand of probing down at a trapped box with something
+  in it.
+- **Symptom:** "Contents of a trapped trapped locked chest:".
+- **Fix:** use `doname()` and `ansimpleoname()`.
+- **Upstream:** half fixed on the `NetHack-5.0` branch: `9d18b45ff`
+  (2026-10-19, "Fix duplicated trapped in \"Contents\" title") fixed
+  `cinv_doname()`. The backwards `strncmp()` tests in `cinv_ansimpleoname()`
+  remain; report only those.
+- **Reported:** 2026-12-24, [NetHack#1874](https://github.com/NetHack/NetHack/issues/1874).
+- **Port:** bug-compatible: `Game::probed_container_name()`.
+- Fixed in NetHack 5.0.1 for `cinv_doname()`, which adds "trapped" only when
+  `doname()` cannot have said it: the port does the same. The backwards tests
+  in `cinv_ansimpleoname()` remain.
+
+### UB-074: a lone thing in use has no heading
+
+- **Where:** `src/invent.c`, `display_pickinv()` and `sortloot()`.
+- **Bug:** `sortloot()` classifies things when it compares them, so a list of
+  one thing is never classified; its `orderclass` stays 0, which
+  `display_pickinv()` takes for "same heading as before".
+- **Reproduction:** wield something, wear nothing, and use `*`.
+- **Symptom:** "Inventory in use" without "Wielded/Readied Weapons" below it.
+- **Fix:** classify the only element too.
+- **Reported:** 2026-12-24, [NetHack#1875](https://github.com/NetHack/NetHack/issues/1875).
+- **Port:** bug-compatible: `Game::add_in_use()`.
+
+### UB-023: a checkpoint brings back an engraving's worn-off start
+
+- **Where:** `src/engrave.c`, `save_engravings()`.
+- **Bug:** when wear leaves spaces at the start of an engraving,
+  `wipe_engr_at()` moves `engr_txt[actual_text]` past them. Before
+  writing, `save_engravings()` resets the three text pointers to the start
+  of their buffers, and does not move them back. A level being left is
+  freed next, and reading it skips the spaces again, but the checkpoint
+  `save_currentstate()` makes on starting a game or arriving on a level
+  leaves the engraving in play with its leading spaces back.
+- **Reproduction:** seed 268 (the oracle's monster-free replay), keys
+  `lkks:`. The worn "ad aerarium" reads `" d ae? rium"`, with a leading
+  space, although `wipe_engr_at()` had skipped it.
+- **Symptom:** the text shows leading spaces, and later wear draws
+  `rn2()` of a longer length, so the RNG sequence changes.
+- **Fix:** keep the pointers in locals while writing.
+- **Reported:** 2026-12-24, [NetHack#1876](https://github.com/NetHack/NetHack/issues/1876).
+- **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
+  back where C saves the current level.
+
+### UB-015: the fruit option can name the fruit after a real food
+
+- **Where:** `src/options.c`, `fruitadd()`, called from
+  `initoptions_finish()`.
+- **Bug:** for the player's fruit, `fruitadd()` looks for a food object
+  with the same name, starting at `svb.bases[FOOD_CLASS]`, to prefix such
+  names with "candied ". At startup `init_objects()` has not run yet
+  (`unixmain.c` calls `initoptions()` before `newgame()`), so
+  `svb.bases[FOOD_CLASS]` is 0, `objects[0]` is not food, and the loop
+  checks nothing.
+- **Reproduction:** start a game with `OPTIONS=fruit:apple`; the fruit is
+  named "apple", not "candied apple", and its slime molds look like real
+  apples. The oracle shows it: after `initoptions_init()`,
+  `fruitadd("apple")` keeps the name while the food base is 0.
+- **Fix:** do the food-name check after `init_objects()`, or search the
+  food objects by class rather than from `svb.bases[]`.
+- **Reported:** 2026-12-24, [NetHack#1877](https://github.com/NetHack/NetHack/issues/1877).
+- **Port:** the port does not read the fruit option yet and starts with
+  the default fruit, "slime mold", which the check would not change
+  either. Reading the option must keep the name as is.
+
+### UB-080: the time a game began shifts by an hour
+
+- **Where:** `src/calendar.c`, `time_from_yyyymmddhhmmss()`.
+- **Bug:** it fills in today's `struct tm`, so `tm_isdst` says whether it is
+  summer time now and not on the date that it converts.
+- **Reproduction:** save a game in winter and restore it in summer, where the
+  clocks change.
+- **Symptom:** `ubirthday`, and so `starttime` in `xlogfile`, is an hour off.
+- **Fix:** set `tm_isdst` to -1.
+- **Reported:** 2026-12-24, [NetHack#1878](https://github.com/NetHack/NetHack/issues/1878).
+- **Port:** bug-compatible: `time_from_digits()`.
+
+### UB-083: DECgraphics is never turned on for a terminal that has it
+
+- **Where:** `src/options.c`, `initoptions_init()`.
+- **Bug:** on a `vt*` terminal it looks at what the terminal does to switch to
+  line-drawing characters (`AS`), but options are read before the terminal is
+  set up, so `AS` is always null.
+- **Reproduction:** start with `TERM=vt100` and no options.
+- **Symptom:** walls are `|` and `-`.
+- **Fix:** look after `term_startup()`.
+- **Reported:** 2026-12-24, [NetHack#1879](https://github.com/NetHack/NetHack/issues/1879).
+- **Port:** bug-compatible: `Game::use_terminal_symbols()`.
+
+### UB-084: a bad `pickup_types` is reported without the bad part
+
+- **Where:** `src/options.c`, `optfn_pickup_types()`.
+- **Bug:** the message shows what is left of the value, but by then all of it has
+  been read.
+- **Reproduction:** `OPTIONS=pickup_types:$x`.
+- **Symptom:** the message names the option, then shows an empty value.
+- **Fix:** keep the start of the value.
+- **Reported:** 2026-12-24, [NetHack#1880](https://github.com/NetHack/NetHack/issues/1880).
+- **Port:** bug-compatible: `Game::set_option()`'s part for that option.
+
+### UB-085: `#saveoptions` reverses some lists
+
+- **Where:** `src/options.c`, `all_options_strbuf()`.
+- **Bug:** message types and autopickup exceptions are written newest first, but
+  reading them puts each in front of the last. Menu colors are written in the
+  right order.
+- **Reproduction:** two `MSGTYPE` lines that match one message; `#saveoptions`
+  and restart.
+- **Symptom:** the other line now applies.
+- **Fix:** write them oldest first, like the menu colors.
+- **Reported:** 2026-12-24, [NetHack#1881](https://github.com/NetHack/NetHack/issues/1881).
+- **Port:** bug-compatible: `Game::options_file()`.
+- Still there in NetHack 5.0.1, but `all_options_strbuf()` is called only by
+  `#saveoptions`, which 5.0.1 builds only with `SAVECONFIG`, off by default;
+  so the game cannot show it. The port keeps `Game::options_file()` unused.
+
+### UB-087: a saved `roguesymset` can't be read back
+
+- **Where:** `src/options.c`, `optfn_roguesymset()`.
+- **Bug:** it adds ", active" to the name even for the configuration file.
+- **Reproduction:** set `roguesymset`, and use `#saveoptions` on the Rogue level.
+- **Symptom:** the next start complains of the unknown option `active`.
+- **Fix:** add it for the menu only, as `optfn_symset()` does.
+- **Reported:** 2026-12-24, [NetHack#1882](https://github.com/NetHack/NetHack/issues/1882).
+- **Port:** bug-compatible: `Game::symbol_set_text()`.
+- Still there in NetHack 5.0.1, but the value for a configuration file
+  (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
+  `#saveoptions`, which needs `SAVECONFIG` (UB-085); so the game cannot show
+  it.
 
 ### UB-086: a symbol line can read past its comma
 
