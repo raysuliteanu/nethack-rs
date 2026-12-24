@@ -132,8 +132,9 @@ o_init.c: shuffle_tiles
 
 # Compiled, but only other systems and window ports call them: the tty game has
 # its own player selection, and only Windows reads the configuration file
-# twice
+# twice; only curses, Qt and Windows save a checkpoint when the player is idle
 role.c: genl_player_selection role_selection_prolog
+do.c: do_idlecheckpoint
 files.c: fname_decode fname_encode recover_savefile validate_prefix_locations
 version.c: get_critical_size_count
 cfgfiles.c: clear_ignore_errors_on_unmatched config_unmatched_ignored disregard_all_config_statements disregard_this_config_statement heed_all_config_statements heed_this_config_statement rcfile_interface_options set_ignore_errors_on_unmatched
