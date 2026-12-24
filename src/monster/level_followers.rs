@@ -754,18 +754,18 @@ impl Game {
         let here = self.hero.level;
         let m = self.monsters.get(monster);
         let extensions = m.extensions.as_ref();
-        m.is_wizard
-            || (m.is_shopkeeper
-                && extensions
-                    .and_then(|x| x.shopkeeper.as_ref())
-                    .is_some_and(|s| s.shop_level != here))
-            || (m.is_priest
-                && extensions
-                    .and_then(|x| x.priest.as_ref())
-                    .is_some_and(|p| p.shrine_level != here))
-            || (m.is_guard
-                && extensions
-                    .and_then(|x| x.guard.as_ref())
-                    .is_some_and(|g| g.level != here))
+        let shopkeeper_away = m.is_shopkeeper
+            && extensions
+                .and_then(|x| x.shopkeeper.as_ref())
+                .is_some_and(|s| s.shop_level != here);
+        let priest_away = m.is_priest
+            && extensions
+                .and_then(|x| x.priest.as_ref())
+                .is_some_and(|p| p.shrine_level != here);
+        let guard_away = m.is_guard
+            && extensions
+                .and_then(|x| x.guard.as_ref())
+                .is_some_and(|g| g.level != here);
+        m.is_wizard || shopkeeper_away || priest_away || guard_away
     }
 }
