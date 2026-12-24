@@ -712,6 +712,20 @@ impl Game {
         self.full_object_name_base(object, DONAME_WITH_PRICE)
     }
 
+    /// [`Game::full_object_name`] with the gender of a corpse that
+    /// [`Game::mark_puzzling_corpses`] marked.
+    /// C: objnam.c:doname_with_cgender()
+    pub fn full_object_name_with_gender(&mut self, object: ObjectId) -> String {
+        self.full_object_name_base(object, DONAME_FORCE_GENDER)
+    }
+
+    /// [`Game::full_object_name_with_price`] with the gender of a corpse
+    /// that [`Game::mark_puzzling_corpses`] marked.
+    /// C: objnam.c:doname_with_price_and_cgender()
+    pub fn full_object_name_with_price_and_gender(&mut self, object: ObjectId) -> String {
+        self.full_object_name_base(object, DONAME_WITH_PRICE | DONAME_FORCE_GENDER)
+    }
+
     /// [`Game::full_object_name`] with "some" for a count the hero has not seen.
     /// C: objnam.c:doname_vague_quan()
     pub(crate) fn full_object_name_vague_quantity(&mut self, object: ObjectId) -> String {
@@ -722,6 +736,7 @@ impl Game {
     fn full_object_name_base(&mut self, object: ObjectId, name_flags: u32) -> String {
         let with_price = name_flags & DONAME_WITH_PRICE != 0;
         let vague_quan = name_flags & DONAME_VAGUE_QUAN != 0;
+        let with_corpse_genders = name_flags & DONAME_FORCE_GENDER != 0;
         let mut base = self.object_name(object);
         let o = self.objects.get(object).clone();
         let (known, description_known, contents_known, buc_known, lock_known) =
@@ -947,8 +962,15 @@ impl Game {
                     prefix.push_str("partly eaten ");
                 }
                 if o.kind == CORPSE {
-                    let corpse_name_flags =
+                    let mut corpse_name_flags =
                         (if o.quantity != 1 { 0 } else { CXN_ARTICLE }) | CXN_NOCORPSE;
+                    // A letter outside a-z and A-Z is never marked.
+                    if with_corpse_genders
+                        && inventory_letter_index(o.inventory_letter)
+                            .is_some_and(|i| self.context.loop_state.puzzling_letters & 1 << i != 0)
+                    {
+                        corpse_name_flags |= CXN_ADDGNDR;
+                    }
                     let corpse_text = self.corpse_name(object, Some(&prefix), corpse_name_flags);
                     prefix = format!("{corpse_text} ");
                 } else if o.kind == EGG {
@@ -1291,6 +1313,7 @@ impl Game {
         let mut the_prefix = name_flags & CXN_PFX_THE != 0;
         let mut any_prefix = name_flags & CXN_ARTICLE != 0;
         let omit_corpse = name_flags & CXN_NOCORPSE != 0;
+        let gender_prefix = name_flags & CXN_ADDGNDR != 0;
         let glob = o.kind != CORPSE && o.globby;
         let mut possessive = false;
         let monster_name = if glob {
@@ -1327,13 +1350,20 @@ impl Game {
         if the_prefix {
             name_text.push_str("the ");
         }
+        let gender = if gender_prefix && o.special & CORPSTAT_MALE != 0 {
+            "male "
+        } else if gender_prefix && o.special & CORPSTAT_FEMALE != 0 {
+            "female "
+        } else {
+            ""
+        };
         match adjective.filter(|a| !a.is_empty()) {
-            None => name_text.push_str(&monster_name),
+            None => name_text.push_str(&format!("{gender}{monster_name}")),
             Some(adj) => {
                 if possessive {
-                    name_text.push_str(&format!("{monster_name} {adj}"));
+                    name_text.push_str(&format!("{monster_name} {gender}{adj}"));
                 } else {
-                    name_text.push_str(&format!("{adj} {monster_name}"));
+                    name_text.push_str(&format!("{adj} {gender}{monster_name}"));
                 }
                 name_text = String::from_utf8_lossy(&nethack_data::support::util::collapse_spaces(
                     name_text.as_bytes(),
@@ -2039,6 +2069,17 @@ pub(crate) const CXN_NO_PFX: u32 = 2;
 pub(crate) const CXN_PFX_THE: u32 = 4;
 pub(crate) const CXN_ARTICLE: u32 = 8;
 const CXN_NOCORPSE: u32 = 16;
+const CXN_ADDGNDR: u32 = 32;
+
+/// Where inventory letter `letter` sits in the list of the 52 letters
+/// (A to Z, then a to z), if it is one of them.
+pub(crate) fn inventory_letter_index(letter: i8) -> Option<usize> {
+    match letter as u8 {
+        letter @ b'A'..=b'Z' => Some(usize::from(letter - b'A')),
+        letter @ b'a'..=b'z' => Some(usize::from(letter - b'a') + 26),
+        _ => None,
+    }
+}
 
 /// Whether monster type `monster_type` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
@@ -2058,9 +2099,10 @@ pub(crate) fn the_unique_monster(monster_type: &nethack_data::tables::MonsterTyp
 }
 
 /// Flags of `full_object_name()`.
-/// C: DONAME_WITH_PRICE, DONAME_VAGUE_QUAN, DONAME_FOR_MENU
+/// C: DONAME_WITH_PRICE, DONAME_VAGUE_QUAN, DONAME_FOR_MENU, DONAME_FORCE_GENDER
 const DONAME_WITH_PRICE: u32 = 1;
 const DONAME_VAGUE_QUAN: u32 = 2;
+const DONAME_FORCE_GENDER: u32 = 8;
 
 /// The hero recognizes this monster's eggs.
 /// C: MV_KNOWS_EGG

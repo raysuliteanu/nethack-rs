@@ -281,7 +281,11 @@ fn object_names_match_c() {
             rng_trace::start(&mut rust.rng);
             let r_obj = rust.make_object(object_type, true, false);
             assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
-            for variant in ["as made", "identified", "stacked"] {
+            // A letter, for telling corpses apart by gender.
+            // SAFETY: as below.
+            unsafe { (*c_obj).invlet = b'a' as _ };
+            rust.objects.get_mut(r_obj).inventory_letter = b'a' as i8;
+            for variant in ["as made", "identified", "stacked", "male giant ant"] {
                 let ctx = format!("{context} {variant}");
                 // SAFETY: as above; the object stays alive.
                 let co = unsafe { &mut *c_obj };
@@ -307,6 +311,16 @@ fn object_names_match_c() {
                         co.quan = 3;
                         rust.objects.get_mut(r_obj).quantity = 3;
                     }
+                    // Species 0, which the check for corpses that differ
+                    // only by gender takes for every empty letter.
+                    "male giant ant" if object_type == nethack_data::tables::ids::CORPSE => {
+                        co.corpsenm = 0;
+                        co.spe = nethack_data::tables::ids::CORPSTAT_MALE;
+                        let o = rust.objects.get_mut(r_obj);
+                        o.corpse_species = 0;
+                        o.special = nethack_data::tables::ids::CORPSTAT_MALE;
+                    }
+                    "male giant ant" => continue,
                     _ => {}
                 }
                 let names = |rust: &mut nethack_rs::game::Game| {
@@ -329,6 +343,12 @@ fn object_names_match_c() {
                             let x = rust.object_name(r_obj);
                             rust.the(&x)
                         },
+                        rust.my_your_name(r_obj),
+                        {
+                            rust.mark_puzzling_corpses(Some(r_obj));
+                            rust.full_object_name_with_gender(r_obj)
+                        },
+                        rust.full_object_name_with_price_and_gender(r_obj),
                     ]
                 };
                 // SAFETY: the C object is alive; the verb is a literal.
@@ -349,6 +369,12 @@ fn object_names_match_c() {
                         c_str(c::Doname2(c_obj)),
                         c_str(c::Tobjnam(c_obj, c"bump".as_ptr())),
                         c_str(c::the(c::xname(c_obj))),
+                        c_str(c::my_your_name(c_obj)),
+                        {
+                            c::check_for_puzzling_nonmerge(c_obj);
+                            c_str(c::doname_with_cgender(c_obj))
+                        },
+                        c_str(c::doname_with_price_and_cgender(c_obj)),
                     ]
                 });
                 let r_names = names(&mut rust);

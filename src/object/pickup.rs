@@ -758,6 +758,23 @@ impl Game {
         objects.iter().map(quantity).collect()
     }
 
+    /// The first object of the list that `object` is on: C's `olist`, which
+    /// every caller of `query_objlist()` passes whole.
+    fn list_head(&self, object: ObjectId) -> Option<ObjectId> {
+        let o = self.objects.get(object);
+        match o.location {
+            crate::object::OBJ_INVENT => self.hero_extras.inventory,
+            crate::object::OBJ_FLOOR => {
+                let (x, y) = (o.position.x as usize, o.position.y as usize);
+                self.level.objects_at[x * crate::dungeon::level::ROWNO + y]
+            }
+            crate::object::OBJ_CONTAINED => o.container.and_then(|c| self.objects.get(c).contents),
+            crate::object::OBJ_MINVENT => o.carrier.and_then(|m| self.monsters.get(m).inventory),
+            crate::object::OBJ_BURIED => self.level.buried_objects,
+            _ => Some(object),
+        }
+    }
+
     /// Asks with a menu which of `objects` (those a callback allows) to act
     /// on: the choices with their counts, or `None` if it was cancelled.
     /// C: pickup.c:query_objlist()
@@ -780,6 +797,8 @@ impl Game {
         {
             return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
+        let head = objects.first().and_then(|&o| self.list_head(o));
+        let puzzling = self.mark_puzzling_corpses(head) != 0;
         let sorted = self.sort_loot_for_menu(objects, flags.use_inventory_letters);
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -825,7 +844,11 @@ impl Game {
                 } else {
                     0
                 };
-                let name = self.full_object_name_with_price(object);
+                let name = if puzzling {
+                    self.full_object_name_with_price_and_gender(object)
+                } else {
+                    self.full_object_name_with_price(object)
+                };
                 self.add_menu(
                     win,
                     glyph,

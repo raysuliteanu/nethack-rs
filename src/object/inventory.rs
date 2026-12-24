@@ -611,6 +611,51 @@ impl Game {
         format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
     }
 
+    /// Marks the letters of corpses in the list from `head` on (by `next`,
+    /// even for a pile on the floor) that are of one species but did not
+    /// stack, because their genders differ, so that their names can tell
+    /// them apart. Returns how many pairs there are.
+    /// C: invent.c:check_for_puzzling_nonmerge()
+    pub fn mark_puzzling_corpses(&mut self, head: Option<ObjectId>) -> i32 {
+        const LETTERS: usize = INVLET_BASIC as usize;
+        // Upstream bug UB-109 (docs/upstream-bugs.md): bug-compatible with
+        // C, where a letter with no corpse counts as a giant ant (species 0)
+        // of gender 0, which differs from any corpse's: a giant ant corpse
+        // is always puzzling.
+        let mut species = [0; LETTERS + 1];
+        let mut genders = [0; LETTERS + 1];
+        let mut count = 0;
+        self.context.loop_state.puzzling_letters = 0;
+        let mut at_least_one = false;
+        for object in self.objects.object_chain(head) {
+            let o = self.objects.get(object);
+            if o.kind == CORPSE
+                && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+                && let Some(index) =
+                    crate::object::names::formatting::inventory_letter_index(o.inventory_letter)
+            {
+                species[index] = o.corpse_species;
+                genders[index] = if o.special & CORPSTAT_MALE != 0 {
+                    CORPSTAT_MALE
+                } else {
+                    CORPSTAT_FEMALE
+                };
+                at_least_one = true;
+            }
+        }
+        if at_least_one {
+            for i in 0..LETTERS {
+                for k in i + 1..LETTERS {
+                    if species[k] == species[i] && genders[k] != genders[i] {
+                        count += 1;
+                        self.context.loop_state.puzzling_letters |= 1 << i | 1 << k;
+                    }
+                }
+            }
+        }
+        count
+    }
+
     /// Shows the inventory, or only `lets` of it (and `extra_choice`, for
     /// bare hands, if `allow_extra`), as a menu to pick from. Returns the
     /// letter picked, 0 for none or ESC when dismissed, and the count
@@ -702,6 +747,7 @@ impl Game {
             self.sort_loot(&invent, sort_flags)
         };
 
+        let puzzling = self.mark_puzzling_corpses(self.hero_extras.inventory) != 0;
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The letter each menu line picks.
         let mut lines: Vec<u8> = Vec::new();
@@ -730,7 +776,7 @@ impl Game {
             lines.push(b'-');
         }
         if in_use {
-            self.add_in_use(win, lets, &mut lines);
+            self.add_in_use(win, lets, &mut lines, puzzling);
         }
         // With sortpack, one pass per class in inv_order, then venom; else
         // one pass over everything.
@@ -763,7 +809,11 @@ impl Game {
                     class_count += 1;
                 }
                 let object_glyph = self.object_to_glyph(object);
-                let object_text = self.full_object_name(object);
+                let object_text = if puzzling {
+                    self.full_object_name_with_gender(object)
+                } else {
+                    self.full_object_name(object)
+                };
                 let group = if identifies {
                     nethack_data::tables::DEF_OC_SYMS[object_class as usize].symbol as u8
                 } else {
@@ -1227,7 +1277,7 @@ impl Game {
 
     /// Adds what the hero is using (of `lets`) to menu `win`, recording
     /// the letter each line picks; whether there was anything.
-    fn add_in_use(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>) {
+    fn add_in_use(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>, puzzling: bool) {
         // Bare hands take the place of a weapon: rating 12, "Weapons".
         let mut used: Vec<(Option<ObjectId>, usize, usize)> = Vec::new();
         if self.hero_extras.worn.weapon.is_none() {
@@ -1277,7 +1327,12 @@ impl Game {
             let (glyph, name) = match object {
                 Some(object) => {
                     let glyph = self.object_to_glyph(object);
-                    (glyph, self.full_object_name(object))
+                    let text = if puzzling {
+                        self.full_object_name_with_gender(object)
+                    } else {
+                        self.full_object_name(object)
+                    };
+                    (glyph, text)
                 }
                 None => {
                     let bare = if self.hero_extras.worn.gloves.is_some() {
@@ -1928,6 +1983,7 @@ impl Game {
 
         let object =
             self.level.objects_at[hero_x as usize * crate::dungeon::level::ROWNO + hero_y as usize];
+        let puzzling = self.mark_puzzling_corpses(object) != 0;
         let underwater = self.underwater();
         let dungeon_feature = self
             .feature_at(hero_x, hero_y)
@@ -2109,7 +2165,12 @@ impl Game {
             while let Some(item) = o {
                 if self.will_feel_cockatrice(item) {
                     felt = Some(item);
-                    let name = format!("{}...", self.full_object_name(item));
+                    let name = if puzzling {
+                        self.full_object_name_with_gender(item)
+                    } else {
+                        self.full_object_name(item)
+                    };
+                    let name = format!("{name}...");
                     self.window.put_string(
                         text_window,
                         crate::interface::window::TextAttribute::NONE,
@@ -2117,7 +2178,11 @@ impl Game {
                     );
                     break;
                 }
-                let name = self.full_object_name_with_price(item);
+                let name = if puzzling {
+                    self.full_object_name_with_price_and_gender(item)
+                } else {
+                    self.full_object_name_with_price(item)
+                };
                 self.window.put_string(
                     text_window,
                     crate::interface::window::TextAttribute::NONE,

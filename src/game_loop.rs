@@ -1216,6 +1216,11 @@ pub(crate) struct LoopState {
     pub(crate) current_container: Option<crate::game::ObjectId>,
     /// C: ga.abort_looting
     pub(crate) abort_looting: bool,
+    /// The inventory letters, one bit each by `inventory_letter_index()`,
+    /// of corpses that look alike in the list being shown but did not
+    /// stack, because their genders differ.
+    /// C: gp.puzzling_ilets, gp.puzzling_criteria
+    pub(crate) puzzling_letters: u64,
     /// What accessories are called in a list of things in use, when that
     /// was changed.
     /// C: inuse_headers[4]

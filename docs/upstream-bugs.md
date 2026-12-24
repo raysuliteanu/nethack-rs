@@ -736,6 +736,25 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** shows the whole prompt; no Rust code is affected beyond a comment
   in `Game::get_object()`.
 
+### UB-109: a giant ant corpse is always "puzzling"
+
+- **Where:** `src/invent.c`, `check_for_puzzling_nonmerge()` (5.0.1,
+  `08eef34d8`).
+- **Bug:** the function compares each pair of the 52 inventory letters, by the
+  species and gender of the corpse with that letter, to find corpses that did
+  not stack because their genders differ. A letter with no corpse keeps
+  species 0 (`PM_GIANT_ANT`) and gender 0, which no corpse has, so any giant
+  ant corpse differs from it. The function also follows `nobj` from the first
+  object of a floor pile, so it looks at objects all over the level, by the
+  letters they had when last carried, rather than at the pile (`nexthere`).
+- **Reproduction:** kill a giant ant, pick up its corpse, and look at the
+  inventory.
+- **Symptom:** "a female giant ant corpse" (or "male") where there is no other
+  giant ant corpse to tell it from.
+- **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
+  on the floor.
+- **Port:** bug-compatible: `Game::mark_puzzling_corpses()`.
+
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
