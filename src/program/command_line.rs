@@ -50,7 +50,7 @@ const EARLY_OPTIONS: [(&str, usize, bool); 8] = [
     ("version", 4, true),
     ("showpaths", 8, false),
     ("dumpenums", 9, false),
-    ("dumpglyphids", 12, false),
+    ("dumpglyphnames", 12, false),
     ("dumpmongen", 10, false),
     ("dumpweights", 11, false),
     ("bidshow", 7, false),
@@ -270,7 +270,7 @@ impl Game {
         let matches = |name: &str, length| {
             extra.is_some_and(|extra| crate::options::matches_name(extra, name, length, false))
         };
-        let copies = matches("paste", 5) || matches("copy", 4);
+        let copies = matches("copy", 4);
         if matches("dump", 4) {
             let name = &self.program.name;
             let name = &name[name.len().saturating_sub(33)..];
@@ -499,6 +499,9 @@ impl Game {
                 String::new()
             }
         };
+        if let Some(hash) = crate::program::version::GIT_HASH {
+            println!("NetHack Git Secure Hash: {hash}");
+        }
         if prefixes_in_use {
             println!("Variable playground locations:");
             let prefixes = self.program.playground.prefixes();
@@ -570,8 +573,10 @@ impl Game {
     fn command_line_options(&mut self, arguments: &[String]) {
         self.begin_config_errors(false, "command line", false);
         let mut at = 1;
+        let mut last_option = None;
         while at < arguments.len() && arguments[at].starts_with('-') {
             let original = arguments[at].clone();
+            last_option = Some(original.clone());
             let mut argument = original.as_str();
             let bytes = argument.as_bytes();
             // A second dash is allowed for names of two or more letters.
@@ -673,13 +678,13 @@ impl Game {
             }
             at += 1;
         }
-        if let Some(rest) = arguments.get(at) {
-            let players = nethack_data::support::util::leading_integer(rest);
-            if players > 0 {
-                self.config_error("MAXPLAYERS are set in sysconf file");
-            } else {
-                self.config_error(&format!("Expected MAXPLAYERS, found \"{rest}\""));
-            }
+        // Upstream bug UB-108 (docs/upstream-bugs.md): bug-compatible with C,
+        // which names the last option before the argument left over, not the
+        // argument, and says nothing if there was none.
+        if at < arguments.len()
+            && let Some(last_option) = last_option
+        {
+            self.config_error(&format!("Unknown option: {last_option:.60}"));
         }
         self.end_config_errors();
     }

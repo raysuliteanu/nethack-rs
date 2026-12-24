@@ -686,6 +686,19 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `libnhlua.a` to `lib/lua/liblua.a` first, then deletes the member as for
   UB-100.
 
+### UB-108: a stray command-line argument is blamed on the option before it
+
+- **Where:** `sys/unix/unixmain.c` (5.0.1, `08eef34d8`), `process_options()`:
+  `if (argc > 1 && origarg) config_error_add("Unknown option: %.60s",
+  origarg);`, from commit `d44b6385d` ("Don't complain about MAXPLAYERS with
+  unknown command line param").
+- **Bug:** `origarg` is the last option that the loop read, not the argument
+  left over that stopped it; with no option before it, nothing is said.
+- **Reproduction:** `nethack -u bob extra`, or `nethack -D extra`.
+- **Symptom:** "Unknown option: -u" (or "-D"); `nethack extra` says nothing.
+- **Fix:** name `argv[1]`.
+- **Port:** bug-compatible: `Game::command_line_options()`.
+
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
