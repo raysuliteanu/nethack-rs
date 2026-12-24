@@ -68,6 +68,25 @@ pub(crate) struct StoredGame {
     spellbook: Vec<KnownSpell>,
 }
 
+/// The core Lua script, `nhcore.lua`: the state the game keeps for it, which
+/// of its callbacks are worth calling, and the game it puts away while the
+/// hero is in the tutorial.
+#[derive(Default)]
+pub struct CoreScript {
+    /// The core Lua state, kept from `new_game()` until
+    /// the game ends; `core_callbacks_available` (`nhlua.c`) marks the
+    /// `nhcore` callbacks still worth looking up.
+    /// C: gl.luacore
+    pub(crate) lua_core: Option<LuaCore>,
+    /// C: nhcore_call_available
+    pub core_callbacks_available: [bool; NUM_NHCORE_CALLS],
+    /// The game that the tutorial interrupts.
+    pub(crate) stored_game: Option<Box<StoredGame>>,
+    /// How many callbacks Lua registered for each `NHCB_*` event.
+    /// C: nhcb_counts
+    pub core_callback_counts: [i32; NUM_NHCB],
+}
+
 /// The core Lua state the game keeps (C `gl.luacore`). Like a kept
 /// themed-room state, its callbacks act on no game between uses.
 pub(crate) struct LuaCore(LuaState);
@@ -86,9 +105,9 @@ impl Game {
                 Err(_) => None,
             }
         };
-        self.lua_core = state.map(LuaCore);
-        if self.lua_core.is_some() {
-            self.core_callbacks_available = [true; NUM_NHCORE_CALLS];
+        self.core_script.lua_core = state.map(LuaCore);
+        if self.core_script.lua_core.is_some() {
+            self.core_script.core_callbacks_available = [true; NUM_NHCORE_CALLS];
         }
         Ok(())
     }
@@ -96,7 +115,7 @@ impl Game {
     /// Closes the core Lua state.
     /// C: nhlua.c:l_nhcore_done()
     pub(crate) fn core_done(&mut self) {
-        self.lua_core = None;
+        self.core_script.lua_core = None;
     }
 
     /// Calls `nhcore[name]` for core callback `callback_index`; one that is not a
@@ -106,10 +125,12 @@ impl Game {
     /// state's stack.
     /// C: nhlua.c:l_nhcore_call()
     pub fn core_call(&mut self, callback_index: usize) {
-        if callback_index >= NUM_NHCORE_CALLS || !self.core_callbacks_available[callback_index] {
+        if callback_index >= NUM_NHCORE_CALLS
+            || !self.core_script.core_callbacks_available[callback_index]
+        {
             return;
         }
-        let Some(core) = &self.lua_core else {
+        let Some(core) = &self.core_script.lua_core else {
             return;
         };
         let state = core.0.pointer;
@@ -124,14 +145,14 @@ impl Game {
             ffi::lua_getglobal(state, c"nhcore".as_ptr());
             if ffi::lua_type(state, -1) != LUA_TTABLE {
                 (*cell).set(std::ptr::null_mut());
-                (*game).lua_core = None;
+                (*game).core_script.lua_core = None;
                 return;
             }
             ffi::lua_getfield(state, -1, NHCORE_CALL_NAMES[callback_index].as_ptr());
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
                 protected_call_or_panic(state, 0, 1, "l_nhcore_call");
             } else {
-                (*game).core_callbacks_available[callback_index] = false;
+                (*game).core_script.core_callbacks_available[callback_index] = false;
             }
             (*cell).set(std::ptr::null_mut());
         }
@@ -141,7 +162,11 @@ impl Game {
     /// them again.
     /// C: nhlua.c:get_nh_lua_variables()
     pub(crate) fn core_variables(&mut self) -> Vec<u8> {
-        let core = self.lua_core.as_ref().expect("nh luacore not inited");
+        let core = self
+            .core_script
+            .lua_core
+            .as_ref()
+            .expect("nh luacore not inited");
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
@@ -168,12 +193,16 @@ impl Game {
         script: &[u8],
     ) -> Result<(), crate::persistence::save_layout::SaveError> {
         let invalid = crate::persistence::save_layout::SaveError::Invalid("script of variables");
-        if self.lua_core.is_none() {
+        if self.core_script.lua_core.is_none() {
             let data_dir = self.data_dir.clone();
             self.core_init(&data_dir).map_err(|_| invalid.clone())?;
         }
         let script = std::ffi::CString::new(script).map_err(|_| invalid)?;
-        let core = self.lua_core.as_ref().expect("nh luacore not inited");
+        let core = self
+            .core_script
+            .lua_core
+            .as_ref()
+            .expect("nh luacore not inited");
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
@@ -195,8 +224,8 @@ impl Game {
             self.core_call(NHCORE_ENTER_TUTORIAL);
         } else {
             self.core_call(NHCORE_LEAVE_TUTORIAL);
-            self.core_callbacks_available[NHCORE_ENTER_TUTORIAL] = false;
-            self.core_callbacks_available[NHCORE_LEAVE_TUTORIAL] = false;
+            self.core_script.core_callbacks_available[NHCORE_ENTER_TUTORIAL] = false;
+            self.core_script.core_callbacks_available[NHCORE_LEAVE_TUTORIAL] = false;
         }
     }
 
@@ -211,7 +240,7 @@ impl Game {
             inventory.push((object, worn));
         }
         self.last_inventory_letter = 51; // The next is 'a'.
-        self.stored_game = Some(Box::new(StoredGame {
+        self.core_script.stored_game = Some(Box::new(StoredGame {
             moves: self.moves,
             inventory,
             hero: self.hero,
@@ -255,10 +284,10 @@ impl Game {
     /// Whether the core Lua state allows the command named `command`.
     /// C: cmd.c:can_do_extcmd()
     pub(crate) fn core_allows_command(&mut self, command: &str) -> bool {
-        if self.core_callback_counts[NHCB_CMD_BEFORE] == 0 {
+        if self.core_script.core_callback_counts[NHCB_CMD_BEFORE] == 0 {
             return true;
         }
-        let Some(core) = &self.lua_core else {
+        let Some(core) = &self.core_script.lua_core else {
             return true;
         };
         let state = core.0.pointer;
@@ -283,10 +312,10 @@ impl Game {
     /// Runs the core's `nh_callback_run(name)` for event `callback`, if any
     /// callbacks are registered for it.
     pub(crate) fn run_core_callbacks(&mut self, callback: usize, caller: &str) {
-        if self.core_callback_counts[callback] == 0 {
+        if self.core_script.core_callback_counts[callback] == 0 {
             return;
         }
-        let Some(core) = &self.lua_core else {
+        let Some(core) = &self.core_script.lua_core else {
             return;
         };
         let state = core.0.pointer;
@@ -312,7 +341,7 @@ pub(super) unsafe extern "C" fn game_state_callback(state: *mut ffi::lua_State) 
     super::guard(state, || unsafe {
         let restores = ffi::lua_gettop(state) > 0 && ffi::lua_toboolean(state, -1) != 0;
         let game = &mut *upvalue_game(state);
-        match game.stored_game.take() {
+        match game.core_script.stored_game.take() {
             Some(stored) if restores => game.restore_stored_game(*stored),
             None if !restores => game.store_game(),
             stored => {
@@ -321,7 +350,7 @@ pub(super) unsafe extern "C" fn game_state_callback(state: *mut ffi::lua_State) 
                 } else {
                     ("save", "already stored")
                 };
-                game.stored_game = stored;
+                game.core_script.stored_game = stored;
                 game.impossible(&format!(
                     "nhl_gamestate: inconsistent state ({what} vs {how})"
                 ));
@@ -370,7 +399,7 @@ unsafe fn lua_core_of(state: *mut ffi::lua_State) -> *mut ffi::lua_State {
     // SAFETY: as the caller promises.
     unsafe {
         let game = upvalue_game(state);
-        match &(*game).lua_core {
+        match &(*game).core_script.lua_core {
             Some(core) => core.0.pointer,
             None => panic!("nh luacore not inited"),
         }
@@ -499,13 +528,13 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
         };
         let game = upvalue_game(state);
         if rm {
-            (*game).core_callback_counts[i] -= 1;
+            (*game).core_script.core_callback_counts[i] -= 1;
             assert!(
-                (*game).core_callback_counts[i] >= 0,
+                (*game).core_script.core_callback_counts[i] >= 0,
                 "nh.callback counts are wrong"
             );
         } else {
-            (*game).core_callback_counts[i] += 1;
+            (*game).core_script.core_callback_counts[i] += 1;
         }
         let setter = if rm {
             c"nh_callback_rm"

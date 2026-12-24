@@ -792,22 +792,13 @@ pub struct Game {
     /// from the first level that loads it.
     /// C: gl.luathemes[]
     pub(crate) lua_themes: Vec<Option<crate::lua::LuaThemes>>,
-    /// The core Lua state, kept from `new_game()` until
-    /// the game ends; `core_callbacks_available` (`nhlua.c`) marks the
-    /// `nhcore` callbacks still worth looking up.
-    /// C: gl.luacore
-    pub(crate) lua_core: Option<crate::lua::core_state::LuaCore>,
-    /// C: nhcore_call_available
-    pub core_callbacks_available: [bool; crate::lua::core_state::NUM_NHCORE_CALLS],
+    /// The core Lua script's state and callbacks, and the game the tutorial
+    /// interrupts.
+    pub core_script: crate::lua::core_state::CoreScript,
     /// The start of this game's level file names, if the number of games is
     /// limited: "alock" for the first of them.
     /// C: gl.lock, if gl.locknum
     pub(crate) numbered_lock: Option<String>,
-    /// The game that the tutorial interrupts.
-    pub(crate) stored_game: Option<Box<crate::lua::core_state::StoredGame>>,
-    /// How many callbacks Lua registered for each `NHCB_*` event.
-    /// C: nhcb_counts
-    pub core_callback_counts: [i32; crate::lua::core_state::NUM_NHCB],
     /// The key bindings.
     /// C: gc.Cmd
     pub(crate) key_bindings: crate::command::KeyBindings,
@@ -1138,11 +1129,8 @@ impl Game {
             timers: Vec::new(),
             next_timer_id: 1,
             lua_themes: Vec::new(),
-            lua_core: None,
-            core_callbacks_available: [false; crate::lua::core_state::NUM_NHCORE_CALLS],
-            stored_game: None,
+            core_script: Default::default(),
             numbered_lock: None,
-            core_callback_counts: [0; crate::lua::core_state::NUM_NHCB],
             key_bindings: crate::command::KeyBindings::default(),
             artifacts: crate::object::artifact::Artifacts::default(),
             making_level: false,

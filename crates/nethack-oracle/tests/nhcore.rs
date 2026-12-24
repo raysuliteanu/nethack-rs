@@ -109,7 +109,10 @@ fn core_state_matches_c() {
         );
         // SAFETY: as above.
         assert!(!unsafe { (*(&raw const g::gl)).luacore }.is_null());
-        assert_eq!(game.core_callbacks_available, [true; NUM_NHCORE_CALLS]);
+        assert_eq!(
+            game.core_script.core_callbacks_available,
+            [true; NUM_NHCORE_CALLS]
+        );
 
         // The callbacks nhcore.lua leaves unset, twice: the first call
         // marks each one unavailable. The others (getpos_tip and the
@@ -130,7 +133,7 @@ fn core_state_matches_c() {
             }
         }
         assert_eq!(
-            game.core_callbacks_available,
+            game.core_script.core_callbacks_available,
             [false, false, false, false, true, true, true]
         );
 
@@ -152,7 +155,7 @@ fn core_state_matches_c() {
         assert_eq!(c_result, rust_result, "{context}: nh.variable results");
         assert_eq!(
             c_nhcb_counts(),
-            game.core_callback_counts,
+            game.core_script.core_callback_counts,
             "{context}: callback counts"
         );
     }
