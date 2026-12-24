@@ -52,20 +52,6 @@ impl Game {
             || self.level.terrain_on_map(x, y) != Terrain::Stone)
     }
 
-    /// A random starting point for maze generation.
-    /// C: mkmaze.c:maze0xy()
-    fn maze_start_position(&mut self) -> Coord {
-        let x = 3 + 2 * self
-            .rng
-            .below(i32::from(self.level_generation.maze_max_x >> 1) - 1)
-            as i16;
-        let y = 3 + 2 * self
-            .rng
-            .below(i32::from(self.level_generation.maze_max_y >> 1) - 1)
-            as i16;
-        Coord { x, y }
-    }
-
     /// Opens a wall at random next to dead ends.
     /// C: mkmaze.c:maze_remove_deadends()
     fn maze_remove_dead_ends(&mut self, terrain: Terrain) {
@@ -154,7 +140,7 @@ impl Game {
         // Bounds for maze0xy() and walkfrom().
         self.level_generation.maze_max_x = width_step;
         self.level_generation.maze_max_y = height_step;
-        let start = self.maze_start_position();
+        let start = self.level_generation.maze_start_position(&mut self.rng);
         self.walk_from(start.x, start.y, None);
         if remove_dead_ends {
             self.maze_remove_dead_ends(if self.level.corridor_maze {
@@ -399,6 +385,14 @@ impl LevelGeneration {
             && x < self.maze_max_x
             && y < self.maze_max_y
             && crate::dungeon::level::is_on_map(x, y)
+    }
+
+    /// A random starting point for maze generation.
+    /// C: mkmaze.c:maze0xy()
+    fn maze_start_position(&self, rng: &mut GameRng) -> Coord {
+        let x = 3 + 2 * rng.below(i32::from(self.maze_max_x >> 1) - 1) as i16;
+        let y = 3 + 2 * rng.below(i32::from(self.maze_max_y >> 1) - 1) as i16;
+        Coord { x, y }
     }
 }
 
