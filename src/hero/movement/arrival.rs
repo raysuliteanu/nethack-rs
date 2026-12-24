@@ -79,9 +79,9 @@ impl Game {
     /// C: do_wear.c:reset_remarm()
     /// C: apply.c:reset_trapset()
     pub(crate) fn reset_occupations(&mut self) {
-        self.context.action_context.takeoff.what = WornSlots::empty();
-        self.context.action_context.takeoff.mask = WornSlots::empty();
-        self.context.action_context.takeoff.disrobing[0] = 0;
+        self.context.action.takeoff.what = WornSlots::empty();
+        self.context.action.takeoff.mask = WornSlots::empty();
+        self.context.action.takeoff.disrobing[0] = 0;
         self.context.loop_state.trap_setting.object = None;
         self.reset_lock_work();
     }
@@ -444,7 +444,7 @@ impl Game {
         };
         if kind != self.options.instance_flags.terrain_type {
             self.options.instance_flags.terrain_type = kind;
-            if self.flags.terrainstatus && self.context.action_context.run_mode == 0 {
+            if self.flags.terrainstatus && self.context.action.run_mode == 0 {
                 self.display.state.update_status = true;
             }
         }

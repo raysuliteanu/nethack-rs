@@ -87,8 +87,8 @@ impl Game {
     /// Stops running, and with `and_travel` traveling.
     /// C: hack.c:end_running()
     pub(crate) fn end_running(&mut self, and_travel: bool) {
-        if self.context.action_context.run_mode != 0 {
-            self.context.action_context.run_mode = 0;
+        if self.context.action.run_mode != 0 {
+            self.context.action.run_mode = 0;
             if self.flags.time {
                 self.display.state.update_status_time = true;
             }
@@ -100,9 +100,9 @@ impl Game {
             }
         }
         if and_travel {
-            self.context.action_context.travel = false;
-            self.context.action_context.travel_first_step = false;
-            self.context.action_context.multi_turn_move = false;
+            self.context.action.travel = false;
+            self.context.action.travel_first_step = false;
+            self.context.action.multi_turn_move = false;
         }
         self.context.loop_state.travel_map = None;
         if self.context.multi_turn > 0 {
@@ -114,7 +114,7 @@ impl Game {
     /// C: hack.c:runmode_delay_output()
     pub(crate) fn run_mode_delay_output(&mut self) {
         use crate::game_loop::{RUN_CRAWL, RUN_LEAP, RUN_TPORT};
-        if (self.context.action_context.run_mode != 0 || self.context.multi_turn != 0)
+        if (self.context.action.run_mode != 0 || self.context.multi_turn != 0)
             && self.flags.runmode != RUN_TPORT
         {
             // Leap mode updates every 7th step; walk and crawl every step.
@@ -219,7 +219,7 @@ impl Game {
     ) -> bool {
         let x = hero_x + dx;
         let y = hero_y + dy;
-        self.context.action_context.door_opened = false;
+        self.context.action.door_opened = false;
         if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
@@ -261,8 +261,8 @@ impl Game {
                     return false;
                 }
             } else if self.flags.autodig
-                && self.context.action_context.run_mode == 0
-                && !self.context.action_context.no_pickup
+                && self.context.action.run_mode == 0
+                && !self.context.action.no_pickup
                 && self.worn.weapon.is_some_and(|w| {
                     let object_type = self.objects.get(w).kind;
                     object_type == nethack_data::tables::ids::PICK_AXE
@@ -341,7 +341,7 @@ impl Game {
                             );
                         }
                         if self.flags.autoopen
-                            && self.context.action_context.run_mode == 0
+                            && self.context.action.run_mode == 0
                             && !self.confusion()
                             && !self.stunned()
                             && !self.fumbling()
@@ -352,9 +352,8 @@ impl Game {
                             // as opened.
                             let will_kick =
                                 result == crate::command::ECMD_OK && self.is_command_queued("kick");
-                            self.context.action_context.door_opened =
-                                will_kick || !self.closed_door(x, y);
-                            self.context.action_context.hero_moved =
+                            self.context.action.door_opened = will_kick || !self.closed_door(x, y);
+                            self.context.action.hero_moved =
                                 hero_x != self.hero.position.x || hero_y != self.hero.position.y;
                         } else if x == hero_x || y == hero_y {
                             if self.blind()
@@ -372,8 +371,8 @@ impl Game {
                                     self.exercise(nethack_data::tables::ids::A_DEX, false);
                                 }
                                 // Use this move; running stops by hand.
-                                self.context.action_context.door_opened = true;
-                                self.context.action_context.hero_moved = true;
+                                self.context.action.door_opened = true;
+                                self.context.action.hero_moved = true;
                                 self.set_multi_turn(0);
                             } else {
                                 self.print_message("That door is closed.");
@@ -440,7 +439,7 @@ impl Game {
             return false;
         }
         // A travel path that crosses no known trap and no water or lava.
-        if self.context.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
+        if self.context.action.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
             let at = nethack_data::support::coord::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
@@ -487,7 +486,7 @@ impl Game {
             && (sokoban || !self.hero_passes_walls())
         {
             if mode != TEST_TRAV
-                && self.context.action_context.run_mode >= 2
+                && self.context.action.run_mode >= 2
                 && !(self.blind() || self.hallucination())
                 && !self.could_move_onto_boulder(x, y)
             {

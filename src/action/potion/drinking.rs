@@ -713,7 +713,7 @@ impl Game {
         let name = self
             .fruits
             .iter()
-            .find(|f| f.id == self.context.action_context.current_fruit)
+            .find(|f| f.id == self.context.action.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.name);
         let of = nethack_data::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);

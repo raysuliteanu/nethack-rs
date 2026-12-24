@@ -698,7 +698,7 @@ impl Game {
                 }
                 glob = merged;
             }
-        } else if self.context.action_context.monster_moving
+        } else if self.context.action.monster_moving
             && self.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
             && self.display.vision.can_see_location(x, y)
         {
@@ -788,7 +788,7 @@ impl Game {
         if t.passes_walls() || t.throws_rocks() {
             return;
         }
-        if !self.context.action_context.monster_moving {
+        if !self.context.action.monster_moving {
             // The trapped target is a sitting duck.
             self.hero_hits_monster(
                 monster,
@@ -1186,8 +1186,7 @@ impl Game {
             return;
         }
         if self.objects.get(object).class != COIN_CLASS {
-            if !self.context.action_context.monster_moving && self.first_breach(|c| &mut c.gnostic)
-            {
+            if !self.context.action.monster_moving && self.first_breach(|c| &mut c.gnostic) {
                 let what = self.full_object_name(object);
                 let text = format!("eschewed atheism, by dropping {what} on an altar");
                 self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);

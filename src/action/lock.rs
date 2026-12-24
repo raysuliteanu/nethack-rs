@@ -520,7 +520,7 @@ impl Game {
                 Err(learned) => return learned,
             }
         };
-        self.context.action_context.hero_moved = false;
+        self.context.action.hero_moved = false;
         let finds_traps = finds_traps(self);
         let work = &mut self.context.loop_state.lock_work;
         work.chance = chance;

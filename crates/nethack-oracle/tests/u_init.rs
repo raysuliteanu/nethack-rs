@@ -115,10 +115,7 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             "{context}: lastinvnr"
         );
         let ident = (*(&raw const g::svc)).context.ident;
-        assert_eq!(
-            ident, game.context.action_context.next_id,
-            "{context}: ident"
-        );
+        assert_eq!(ident, game.context.action.next_id, "{context}: ident");
         assert_eq!(
             (*(&raw const g::gm)).mrank_sz,
             game.max_rank_title_length,

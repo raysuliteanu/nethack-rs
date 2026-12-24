@@ -1707,7 +1707,7 @@ impl Game {
             self.you_were_by(report, "warned", WARNING);
         }
         if has(self, WARN_OF_MON) {
-            let warned = self.context.action_context.warning_type.clone();
+            let warned = self.context.action.warning_type.clone();
             if !warned.object.is_empty() {
                 let whom = if warned.object.intersects(M2_ORC) {
                     "orcs"

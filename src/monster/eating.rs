@@ -30,7 +30,7 @@ impl Game {
     /// C macro: obj.h:is_soko_prize()
     pub(super) fn is_branch_prize(&self, object: ObjectId) -> bool {
         let id = self.objects.get(object).id;
-        let prizes = &self.context.action_context.achievements;
+        let prizes = &self.context.action.achievements;
         id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
     }
 

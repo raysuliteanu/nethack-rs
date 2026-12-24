@@ -289,7 +289,7 @@ impl Game {
         let mut object = object?;
         // If polymorph or undead turning has killed this monster, prevent
         // the same attack beam from hitting its corpse.
-        if self.context.action_context.bypasses {
+        if self.context.action.bypasses {
             self.bypass_object(object);
         }
         if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
@@ -936,9 +936,9 @@ impl Game {
         // when killed.
         if self.nemesis_stinks() {
             // The hero is not responsible for the cloud.
-            let moving = std::mem::replace(&mut self.context.action_context.monster_moving, true);
+            let moving = std::mem::replace(&mut self.context.action.monster_moving, true);
             self.create_gas_cloud(x, y, 5, 8);
-            self.context.action_context.monster_moving = moving;
+            self.context.action.monster_moving = moving;
         }
     }
 
@@ -1220,7 +1220,7 @@ impl Game {
                 ""
             };
             self.print_message(&format!("That was {probably}a bad idea..."));
-            if !self.context.action_context.monster_moving {
+            if !self.context.action.monster_moving {
                 self.anger_quest_guardians();
             }
         } else if t.sound == MS_NEMESIS {

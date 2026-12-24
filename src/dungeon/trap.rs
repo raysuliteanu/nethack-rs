@@ -467,7 +467,7 @@ impl Game {
                     && (is_hole(terrain) || door_or_wall)
                 {
                     // Schedule the repair.
-                    let cost = if door_or_wall && !self.context.action_context.monster_moving {
+                    let cost = if door_or_wall && !self.context.action.monster_moving {
                         SHOP_HOLE_COST
                     } else {
                         0
@@ -1267,8 +1267,8 @@ impl Game {
         self.update_location(from.x, from.y);
         // In case you're using a pick-axe to chop the boulder that's being
         // launched.
-        if self.context.action_context.digging.position == from {
-            self.context.action_context.digging = crate::option_defaults::context().digging;
+        if self.context.action.digging.position == from {
+            self.context.action.digging = crate::option_defaults::context().digging;
         }
         let mut distance = nethack_data::support::util::chebyshev_distance(from, to);
         let (dx, dy) = ((to.x - from.x).signum(), (to.y - from.y).signum());

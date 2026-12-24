@@ -261,7 +261,7 @@ impl Game {
         // The rest only happens on entering; C checks `u.ushops_entered` here.
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.level.has_town
-            && !self.context.action_context.achievements.minetown_reached
+            && !self.context.action.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
             && self.level.in_town(nethack_data::support::coord::Coord {
                 x: hero_x,
@@ -270,7 +270,7 @@ impl Game {
         {
             const ACH_TOWN: i8 = 16;
             self.record_achievement(ACH_TOWN);
-            self.context.action_context.achievements.minetown_reached = true;
+            self.context.action.achievements.minetown_reached = true;
         }
         let entered = self.hero.entered_rooms;
         if room_chars(&entered).is_empty() && room_chars(&self.hero.entered_shops).is_empty() {

@@ -332,7 +332,7 @@ impl Game {
     /// Throws `object`, or some of the stack, at most `limit` unless that is 0.
     /// C: dothrow.c:throw_obj()
     fn throw_volley(&mut self, object: ObjectId, limit: i32) -> i32 {
-        let split = self.context.action_context.object_split.clone();
+        let split = self.context.action.object_split.clone();
         let result = if self.get_direction(None) {
             match self.start_throwing(object, limit) {
                 Ok(()) => return ECMD_TIME,
@@ -344,7 +344,7 @@ impl Game {
         // Put a split-off part back.
         let id = self.objects.get(object).id;
         if self.worn.quiver != Some(object) && (id == split.parent_id || id == split.child_id) {
-            self.context.action_context.object_split = split;
+            self.context.action.object_split = split;
             self.unsplit_object(object);
         }
         result
@@ -573,7 +573,7 @@ impl Game {
     /// C: dothrow.c:return_throw_to_inv()
     fn take_thrown_back(&mut self, object: ObjectId, from: ThrownFrom) -> ObjectId {
         let mut object = object;
-        let split = &self.context.action_context.object_split;
+        let split = &self.context.action.object_split;
         let id = self.objects.get(object).id;
         let mut merged = false;
         // If obj is from a stack split, we can put it back by undoing split so
@@ -1610,7 +1610,7 @@ impl Game {
         if volley.index >= volley.count {
             return;
         }
-        if verbose && !self.context.action_context.monster_moving {
+        if verbose && !self.context.action.monster_moving {
             let (doing, what) = if volley.shot {
                 ("firing", "shot")
             } else {

@@ -771,14 +771,13 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let mut result = if self.context.loop_state.hero_sequence
-            == self.context.action_context.stethoscope_sequence
-        {
-            ECMD_TIME
-        } else {
-            ECMD_OK
-        };
-        self.context.action_context.stethoscope_sequence = self.context.loop_state.hero_sequence;
+        let mut result =
+            if self.context.loop_state.hero_sequence == self.context.action.stethoscope_sequence {
+                ECMD_TIME
+            } else {
+                ECMD_OK
+            };
+        self.context.action.stethoscope_sequence = self.context.loop_state.hero_sequence;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
         // Tentative, reset below.
@@ -1349,7 +1348,7 @@ impl Game {
             }
         }
         if !self.get_direction(None) {
-            self.context.action_context.hero_moved = false;
+            self.context.action.hero_moved = false;
             self.context.multi_turn = 0;
             return ECMD_CANCEL;
         }

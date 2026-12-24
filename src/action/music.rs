@@ -450,16 +450,14 @@ impl Game {
     /// C: music.c:improvised_notes()
     fn improvise_notes(&mut self) -> bool {
         // You can change your tune, usually.
-        if self.has_property(UNCHANGING) && self.context.action_context.jingle[0] != 0 {
+        if self.has_property(UNCHANGING) && self.context.action.jingle[0] != 0 {
             return true;
         }
-        let count = self
-            .rng
-            .roll(self.context.action_context.jingle.len() as i32 - 1) as usize;
+        let count = self.rng.roll(self.context.action.jingle.len() as i32 - 1) as usize;
         for note in 0..count {
-            self.context.action_context.jingle[note] = b'A' as i8 + self.rng.below(7) as i8;
+            self.context.action.jingle[note] = b'A' as i8 + self.rng.below(7) as i8;
         }
-        self.context.action_context.jingle[count] = 0;
+        self.context.action.jingle[count] = 0;
         false
     }
 

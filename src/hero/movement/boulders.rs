@@ -86,7 +86,7 @@ impl Game {
             let beyond_x = self.hero.position.x + 2 * self.hero.dx as i16;
             let beyond_y = self.hero.position.y + 2 * self.hero.dy as i16;
             self.set_multi_turn(0);
-            if self.context.action_context.no_pickup {
+            if self.context.action.no_pickup {
                 let old_glyph = self.glyph_at(boulder_x, boulder_y);
                 self.feel_location(boulder_x, boulder_y);
                 if self.monster_types[self.hero.current_species.index()].throws_rocks() {
@@ -104,8 +104,8 @@ impl Game {
                 self.print_message("There is a boulder in your way.");
                 if self.glyph_at(boulder_x, boulder_y) != old_glyph {
                     // Learning something takes the move.
-                    self.context.action_context.door_opened = true;
-                    self.context.action_context.hero_moved = true;
+                    self.context.action.door_opened = true;
+                    self.context.action.hero_moved = true;
                 }
                 return -1;
             }
@@ -536,7 +536,7 @@ impl Game {
                     || self.carrying(nethack_data::tables::ids::BOULDER).is_none());
             let will_pick_up = can_pick_up
                 && self.flags.autopickup
-                && !self.context.action_context.no_pickup
+                && !self.context.action.no_pickup
                 && self.autopickup_test_object(object);
             if let Some(steed) = self.hero.steed
                 && self.hero.weapon_skills[nethack_data::tables::ids::P_RIDING.index()].skill

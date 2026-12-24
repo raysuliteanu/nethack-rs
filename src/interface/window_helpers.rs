@@ -92,7 +92,7 @@ impl Game {
     pub(crate) fn encode_glyph(&self, glyph: i32) -> String {
         format!(
             "\\G{:04X}{:04X}",
-            self.context.action_context.random_encoding, glyph
+            self.context.action.random_encoding, glyph
         )
     }
 
@@ -110,7 +110,7 @@ impl Game {
             random_check = random_check * 16 + d;
             i += 1;
         }
-        if random_check != self.context.action_context.random_encoding {
+        if random_check != self.context.action.random_encoding {
             return (0, 0);
         }
         let mut glyph = 0;
@@ -874,7 +874,7 @@ mod tests {
     fn mixed_text_starts_with_a_glyph_or_not() {
         let mut game = Game::new(1, 1);
         game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
-        game.context.action_context.random_encoding = 7;
+        game.context.action.random_encoding = 7;
         let encoded = format!(
             "{}:42",
             game.encode_glyph(nethack_data::tables::ids::GLYPH_MON_OFF)
@@ -889,7 +889,7 @@ mod tests {
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
         game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
-        game.context.action_context.random_encoding = 0x1234;
+        game.context.action.random_encoding = 0x1234;
         let hero = nethack_data::tables::ids::GLYPH_MON_OFF; // a giant ant
         let encoded = game.encode_glyph(hero);
         assert_eq!(game.decode_mixed(&format!("{encoded}  x")), "a  x");

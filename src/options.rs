@@ -1461,7 +1461,7 @@ impl Game {
                 }
             }
         };
-        self.context.action_context.current_fruit = id as _;
+        self.context.action.current_fruit = id as _;
     }
 
     /// Changes where option `name` can be set.

@@ -1089,7 +1089,7 @@ impl Game {
     /// C: polyself.c:polysense()
     pub(super) fn polymorph_senses(&mut self) {
         let mut warned_species = NON_PM;
-        let warning_type = &mut self.context.action_context.warning_type;
+        let warning_type = &mut self.context.action.warning_type;
         warning_type.species_index = NON_PM;
         warning_type.species = None;
         warning_type.polymorphed = MonsterFlags2::empty();
@@ -1097,15 +1097,15 @@ impl Game {
         match self.hero.current_species {
             PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warned_species = PM_SHRIEKER,
             PM_VAMPIRE | PM_VAMPIRE_LEADER => {
-                self.context.action_context.warning_type.polymorphed = M2_HUMAN | M2_ELF;
+                self.context.action.warning_type.polymorphed = M2_HUMAN | M2_ELF;
                 self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
                 return;
             }
             _ => {}
         }
         if warned_species >= LOW_PM {
-            self.context.action_context.warning_type.species_index = warned_species;
-            self.context.action_context.warning_type.species = Some(warned_species.index());
+            self.context.action.warning_type.species_index = warned_species;
+            self.context.action.warning_type.species = Some(warned_species.index());
             self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
         }
     }

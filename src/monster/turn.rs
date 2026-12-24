@@ -49,7 +49,7 @@ impl Game {
             self.display.vision.full_recalc = true;
         }
         // Reset object bypasses after the last monster moved.
-        if self.context.action_context.bypasses {
+        if self.context.action.bypasses {
             self.clear_bypasses();
         }
         self.clear_split_objects();
@@ -95,7 +95,7 @@ impl Game {
             self.recalculate_vision(0);
         }
         // Reset object bypasses before the monster's action.
-        if self.context.action_context.bypasses {
+        if self.context.action.bypasses {
             self.clear_bypasses();
         }
         self.clear_split_objects();
@@ -319,7 +319,7 @@ impl Game {
                 // Unlike fire -> melt ice -> pool, there's no way for the hero
                 // to create lava beneath a monster, so the !mon_moving case
                 // is not expected to happen.
-                if self.context.action_context.monster_moving {
+                if self.context.action.monster_moving {
                     self.kill_monster(monster);
                 } else {
                     self.hero_kills_monster(monster, XKILL_NOMSG);
@@ -367,7 +367,7 @@ impl Game {
                 return false;
             }
             if self.display.vision.can_see_location(x, y) {
-                if self.context.action_context.monster_moving {
+                if self.context.action.monster_moving {
                     let name = self.monster_name_upper(monster);
                     self.print_monster_message(Some(monster), &format!("{name} drowns."));
                 } else {
@@ -387,7 +387,7 @@ impl Game {
                     "{name} sinks as {water} rushes in and flushes you out."
                 ));
             }
-            if self.context.action_context.monster_moving {
+            if self.context.action.monster_moving {
                 self.monster_dies(monster);
             } else {
                 self.hero_kills_monster(monster, XKILL_NOMSG);
@@ -541,7 +541,7 @@ impl Game {
         }
         if self.hero.steed == Some(monster)
             && self.hero.gallop_turns != 0
-            && self.context.action_context.multi_turn_move
+            && self.context.action.multi_turn_move
         {
             // 1.5 times, with more variance.
             movement = (if self.rng.below(2) != 0 { 4 } else { 5 }) * movement / 3;

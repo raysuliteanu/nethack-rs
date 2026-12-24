@@ -331,7 +331,7 @@ impl Game {
                     // with an explosion attack, leave them (and their gear)
                     // unharmed, to avoid punishing them from using such
                     // polyforms creatively.
-                    if !self.context.action_context.monster_moving && source == BlastSource::Hero {
+                    if !self.context.action.monster_moving && source == BlastSource::Hero {
                         caught = None;
                     }
                 } else if inside_engulfer {
@@ -340,7 +340,7 @@ impl Game {
                 }
                 // Affect the floor unless the player caused the explosion from
                 // inside their engulfer.
-                if !self.hero.swallowed || self.context.action_context.monster_moving {
+                if !self.hero.swallowed || self.context.action.monster_moving {
                     self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
                 }
                 let Some(monster) = self.monster_in_blast(at) else {
@@ -605,7 +605,7 @@ impl Game {
             }
             self.monsters.get_mut(monster).hit_points -= loss + item_damage;
         }
-        let hero_did_it = !self.context.action_context.monster_moving;
+        let hero_did_it = !self.context.action.monster_moving;
         if !self.monsters.get(monster).is_dead() {
             if hero_did_it {
                 self.make_monster_angry(monster, true);

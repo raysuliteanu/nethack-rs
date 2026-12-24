@@ -115,15 +115,15 @@ impl Game {
         let (acidic, stone) = (monster_type.acidic(), monster_type.flesh_petrifies());
         if stone && !self.resists_stoning(Creature::Hero) && !self.stone_makes_golem() {
             // If food was a tin, use it up early to keep it out of bones.
-            if let Some(tin) = self.context.action_context.tin.tin {
+            if let Some(tin) = self.context.action.tin.tin {
                 self.use_up_tin(tin);
             }
             let name = self.monster_types[species.index()].names[2].expect("a name");
             self.you("turn to stone.");
             let cause = format!("tasting {name} meat");
             self.hero_dies(Death::Petrified, Killer::By(&cause));
-            if self.context.action_context.meal.piece.is_some() {
-                self.context.action_context.meal.eating = false;
+            if self.context.action.meal.piece.is_some() {
+                self.context.action.meal.eating = false;
             }
             return; // Life-saved.
         }
@@ -148,7 +148,7 @@ impl Game {
                 // Life-saving needed to reach here.
                 self.exercise(A_WIS, false);
                 // Revive an actual corpse; can't do that if it was a tin.
-                if let Some(piece) = self.context.action_context.meal.piece
+                if let Some(piece) = self.context.action.meal.piece
                     && self.objects.get(piece).kind == CORPSE
                     && self.revive_corpse(piece)
                 {
@@ -452,7 +452,7 @@ impl Game {
                 } else {
                     // Polymorphing is potentially fatal; if food is a tin, use
                     // it up early to keep it out of bones.
-                    if let Some(tin) = self.context.action_context.tin.tin {
+                    if let Some(tin) = self.context.action.tin.tin {
                         self.use_up_tin(tin);
                         // Most tin effects end up being skipped.
                         let eats_metal =
@@ -665,7 +665,7 @@ impl Game {
         } else {
             weight
         };
-        self.context.action_context.meal.required_time = 3 + (weight >> 6) as i32;
+        self.context.action.meal.required_time = 3 + (weight >> 6) as i32;
         let mut return_code = 0;
         if !told && !nonrotting && (self.objects.get(object).erosion != 0 || self.rng.below(7) == 0)
         {

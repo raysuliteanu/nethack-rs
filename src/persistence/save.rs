@@ -279,7 +279,7 @@ impl Game {
     /// on by its id.
     /// C: save.c:saveobjchn(), with release_data()
     fn drop_saved_object(&mut self, id: ObjectId) {
-        let context = &mut self.context.action_context;
+        let context = &mut self.context.action;
         for (object, saved_id) in [
             (&mut context.meal.piece, &mut context.meal.piece_id),
             (&mut context.tin.tin, &mut context.tin.tin_id),
@@ -329,7 +329,7 @@ impl Game {
     /// A monster leaves memory with its level or game.
     /// C: save.c:savemonchn(), with release_data()
     fn drop_saved_monster(&mut self, id: MonsterId) {
-        let polearm = &mut self.context.action_context.polearm;
+        let polearm = &mut self.context.action.polearm;
         if polearm.hit_monster == Some(id) {
             polearm.hit_monster = None;
             polearm.monster_id = id.0;
@@ -763,7 +763,7 @@ impl Game {
         writer.text(GAME_ID_SIZE, &self.program.game_id);
         writer.i64(self.clock.moves);
         let turn = self.clock.moves;
-        let mut context = self.context.action_context.clone();
+        let mut context = self.context.action.clone();
         context.seer_turn -= turn;
         context.digging.last_dig_time -= turn;
         writer.structure(&mut context);

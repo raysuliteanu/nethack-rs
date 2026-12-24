@@ -110,7 +110,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         if self.is_safe_monster(monster)
-            && !self.context.action_context.force_fight
+            && !self.context.action.force_fight
             && !self.wields_artifact(ART_STORMBRINGER)
         {
             // There are some additional considerations: this won't work if in a
@@ -136,8 +136,8 @@ impl Game {
             let m = self.monsters.get(monster);
             if refuses {
                 if m.is_shopkeeper
-                    && !self.context.action_context.travel
-                    && self.context.action_context.run_mode == 0
+                    && !self.context.action.travel
+                    && self.context.action.run_mode == 0
                     && self.can_spot_monster(monster)
                 {
                     self.pay_command();
@@ -232,7 +232,7 @@ impl Game {
             self.hero.position.x + self.hero.dx as i16,
             self.hero.position.y + self.hero.dy as i16,
         );
-        if self.context.action_context.force_fight
+        if self.context.action.force_fight
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
             && crate::dungeon::level::is_on_map(x, y)
@@ -297,7 +297,7 @@ impl Game {
         if self.is_engulfing_hero(monster) {
             return false;
         }
-        if self.context.action_context.force_fight {
+        if self.context.action.force_fight {
             // Do this in the caller, after we checked that the monster didn't
             // die from the blow.
             return false;
@@ -394,7 +394,7 @@ impl Game {
                 let name = self.monster_name(monster);
                 let question = format!("Really attack {name}?");
                 if !self.ask_if(crate::flags::PARANOID_HIT, &question) {
-                    self.context.action_context.hero_moved = false;
+                    self.context.action.hero_moved = false;
                     return true;
                 }
             }

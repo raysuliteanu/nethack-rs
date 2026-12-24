@@ -115,7 +115,7 @@ impl Game {
             return 0;
         }
         if self.objects.get(object).bypass {
-            if self.context.action_context.bypasses {
+            if self.context.action.bypasses {
                 return 0;
             }
             self.objects.get_mut(object).bypass = false;
@@ -208,7 +208,7 @@ impl Game {
                         self.print_message_the("statue shatters.");
                     }
                 } else {
-                    let by_hero = !self.context.action_context.monster_moving;
+                    let by_hero = !self.context.action.monster_moving;
                     let mut broke = self.break_test(object);
                     if broke {
                         let in_view = !self.blind() && self.display.vision.can_see_location(x, y);
@@ -377,7 +377,7 @@ impl Game {
     /// C: zap.c:fracture_rock()
     /// C: trap.c:sokoban_guilt()
     pub(crate) fn fracture_rock(&mut self, object: ObjectId) {
-        if !self.context.action_context.monster_moving
+        if !self.context.action.monster_moving
             && let Some((x, y)) = self.object_location(object)
             && self.is_costly_spot(x, y)
             && let room = self.shop_room_at(x, y)
@@ -390,7 +390,7 @@ impl Game {
             self.charge_for_broken_object(object, x, y, crate::action::drop::Breaker::Hero);
         }
         if self.objects.get(object).kind == BOULDER
-            && !self.context.action_context.monster_moving
+            && !self.context.action.monster_moving
             && self.topology.in_sokoban(self.hero.level)
         {
             self.hero.conduct.sokoban_cheats += 1;
@@ -442,7 +442,7 @@ impl Game {
             self.extract_object(item);
             self.place_object(item, x, y);
         }
-        if !self.context.action_context.monster_moving
+        if !self.context.action.monster_moving
             && self.role.species == PM_ARCHEOLOGIST
             && special & CORPSTAT_HISTORIC != 0
         {
@@ -621,7 +621,7 @@ impl Game {
     /// C: zap.c:obj_shudders()
     fn object_shudders(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        if self.context.action_context.bypasses && o.bypass {
+        if self.context.action.bypasses && o.bypass {
             return false;
         }
         let mut odds = if o.class == WAND_CLASS || o.cursed {
@@ -688,7 +688,7 @@ impl Game {
     /// C: zap.c:polyuse()
     fn create_polymorph_monster(&mut self, index: usize, material: u8) {
         let pile = self.objects.next_here_chain(self.level.objects_at[index]);
-        let bypasses = self.context.action_context.bypasses;
+        let bypasses = self.context.action.bypasses;
         let pile: Vec<ObjectId> = pile
             .into_iter()
             .skip_while(|&o| bypasses && self.objects.get(o).bypass)
@@ -1204,7 +1204,7 @@ impl Game {
         for item in self.objects.object_chain(self.objects.get(object).contents) {
             // Make stone-to-flesh miss it.
             self.objects.get_mut(item).bypass = true;
-            self.context.action_context.bypasses = true;
+            self.context.action.bypasses = true;
             self.extract_object(item);
             self.place_object(item, x, y);
         }

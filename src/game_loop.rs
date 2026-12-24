@@ -307,7 +307,7 @@ impl Game {
 
         if !resuming {
             self.program.state.beyond_savefile_load = true;
-            self.context.action_context.random_encoding = self.rng.roll(9000);
+            self.context.action.random_encoding = self.rng.roll(9000);
             self.set_wear_all();
             // Nothing carried counts as just picked up any more.
             let mut object = self.inventory;
@@ -316,7 +316,7 @@ impl Game {
                 object = self.objects.get(o).next;
             }
             self.pickup(1);
-            self.context.action_context.seer_turn = i64::from(self.rng.roll(30));
+            self.context.action.seer_turn = i64::from(self.rng.roll(30));
             self.hero.movement = NORMAL_SPEED as i16;
             self.init_hero_track();
         }
@@ -331,7 +331,7 @@ impl Game {
             self.see_monsters();
         }
         self.hero.previous_level.level = self.hero.level.level;
-        self.context.action_context.hero_moved = false;
+        self.context.action.hero_moved = false;
         self.program.state.in_move_loop = true;
         if self.options.instance_flags.perm_invent {
             self.update_inventory();
@@ -371,22 +371,22 @@ impl Game {
         self.window.get_event();
         self.shuffle_customizations();
         self.free_dead_objects();
-        if self.context.action_context.bypasses {
+        if self.context.action.bypasses {
             self.clear_bypasses();
         }
         // C's sanity_check() runs only with the sanity_check option or
         // the fuzzer.
-        if self.context.action_context.resume_wish {
+        if self.context.action.resume_wish {
             self.make_wish(); // Player resumed game after dropping connection.
         }
 
-        if self.context.action_context.hero_moved {
+        if self.context.action.hero_moved {
             // Actual time passed.
             self.hero.movement -= NORMAL_SPEED as i16;
             loop {
                 // The hero can't move this turn.
                 self.encumbrance_message();
-                self.context.action_context.monster_moving = true;
+                self.context.action.monster_moving = true;
                 let mut monsters_can_move;
                 loop {
                     monsters_can_move = self.move_monsters();
@@ -397,7 +397,7 @@ impl Game {
                         break;
                     }
                 }
-                self.context.action_context.monster_moving = false;
+                self.context.action.monster_moving = false;
                 // After the monsters' moves, which may change the load.
                 self.context.loop_state.encumbrance = self.near_capacity();
 
@@ -415,7 +415,7 @@ impl Game {
             if self.options.instance_flags.highlight_delta != 0 {
                 self.end_highlights();
             }
-            if self.clock.moves >= self.context.action_context.seer_turn {
+            if self.clock.moves >= self.context.action.seer_turn {
                 if (self.hero.special_items.amulet || self.clairvoyant())
                     && !self.topology.in_endgame(self.hero.level)
                     && !self.clairvoyance_blocked()
@@ -423,7 +423,7 @@ impl Game {
                     self.map_vicinity(None);
                 }
                 // On average again 30 turns from now.
-                self.context.action_context.seer_turn =
+                self.context.action.seer_turn =
                     self.clock.moves + i64::from(self.rng.range(31, 15));
             }
             if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
@@ -441,8 +441,8 @@ impl Game {
         }
 
         // Once per input.
-        self.context.action_context.object_split.parent_id = 0;
-        self.context.action_context.object_split.child_id = 0;
+        self.context.action.object_split.parent_id = 0;
+        self.context.action.object_split.child_id = 0;
         // The Amulet of Yendor gives a wish when initially picked up.
         if self.hero.special_items.amulet && !self.hero.events.amulet_wish {
             self.hero.events.amulet_wish = true;
@@ -452,7 +452,7 @@ impl Game {
             self.make_wish();
         }
         self.find_armor_class();
-        if !self.context.action_context.multi_turn_move || self.blind() {
+        if !self.context.action.multi_turn_move || self.blind() {
             if self.hallucination() {
                 // Everything looks different again.
                 self.see_monsters();
@@ -480,7 +480,7 @@ impl Game {
             self.cursor_on_hero();
         }
         self.monster_every_turn_effect(crate::monster::traits::Creature::Hero);
-        self.context.action_context.hero_moved = true;
+        self.context.action.hero_moved = true;
 
         if self.context.multi_turn >= 0 && self.context.loop_state.occupation.is_some() {
             let occupation = self.context.loop_state.occupation.expect("checked above");
@@ -501,10 +501,10 @@ impl Game {
             self.run_mode_delay_output();
             if self.context.multi_turn == 0 {
                 // lookaround() may clear multi.
-                self.context.action_context.hero_moved = false;
+                self.context.action.hero_moved = false;
                 return;
             }
-            if self.context.action_context.multi_turn_move {
+            if self.context.action.multi_turn_move {
                 if self.context.multi_turn < crate::dungeon::level::COLNO as i32 {
                     self.context.multi_turn -= 1;
                     if self.context.multi_turn == 0 {
@@ -534,15 +534,15 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.clip_around(x, y);
         // When running in non-tport mode, domove() does this.
-        if (self.context.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
+        if (self.context.action.run_mode == 0 || self.flags.runmode == RUN_TPORT)
             && self.context.multi_turn != 0
-            && (if !self.context.action_context.travel {
+            && (if !self.context.action.travel {
                 self.context.multi_turn % 7 == 0
             } else {
                 self.clock.moves % 7 == 0
             })
         {
-            if self.flags.time && self.context.action_context.run_mode != 0 {
+            if self.flags.time && self.context.action.run_mode != 0 {
                 self.display.state.update_status = true;
             }
             let map = self.interface.windows.map;
@@ -580,7 +580,7 @@ impl Game {
             self.end_game_alive(crate::end_of_game::Death::Escaped);
         }
         self.context.loop_state.hero_sequence = self.clock.moves << 3;
-        if self.flags.time && self.context.action_context.run_mode == 0 {
+        if self.flags.time && self.context.action.run_mode == 0 {
             self.display.state.update_status_time = true;
         }
 
@@ -882,8 +882,8 @@ impl Game {
     /// C: allmain.c:interrupt_multi()
     fn interrupt_multi_turn(&mut self, msg: &str) {
         if self.context.multi_turn > 0
-            && !self.context.action_context.travel
-            && self.context.action_context.run_mode == 0
+            && !self.context.action.travel
+            && self.context.action.run_mode == 0
         {
             self.set_multi_turn(0);
             if self.flags.verbose {

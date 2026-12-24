@@ -272,8 +272,8 @@ impl Game {
         if !self.flags.tips {
             return false;
         }
-        if tip < NUM_TIPS && self.context.action_context.tips & (1 << tip) == 0 {
-            self.context.action_context.tips |= 1 << tip;
+        if tip < NUM_TIPS && self.context.action.tips & (1 << tip) == 0 {
+            self.context.action.tips |= 1 << tip;
             match tip {
                 TIP_GETPOS => {
                     self.core_call(crate::lua::core_state::NHCORE_GETPOS_TIP);

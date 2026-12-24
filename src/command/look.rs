@@ -330,7 +330,7 @@ impl Game {
         if class == COIN_CLASS {
             self.objects.get_mut(object).quantity = 2; // To force pluralization.
         } else if kind == SLIME_MOLD {
-            self.objects.get_mut(object).special = self.context.action_context.current_fruit as i8;
+            self.objects.get_mut(object).special = self.context.action.current_fruit as i8;
         }
         let shown = mimic
             .and_then(|m| self.monsters.get(m).extensions.as_ref())
@@ -530,7 +530,7 @@ impl Game {
             ways.push(if self.hallucination() {
                 "paranoid delusion".to_owned()
             } else {
-                let warned = &self.context.action_context.warning_type;
+                let warned = &self.context.action.warning_type;
                 let t = self.monster_type_of(monster);
                 let kinds = (warned.object | warned.polymorphed) & t.flags2;
                 let whom = if kinds.intersects(M2_HUMAN) {

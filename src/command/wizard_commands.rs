@@ -654,11 +654,11 @@ impl Game {
             self.you(&format!("{verb} {name}!"));
             self.hero_kills_monster(monster, crate::monster::death::XKILL_NOMSG);
         } else {
-            self.context.action_context.monster_moving = true;
+            self.context.action.monster_moving = true;
             let how = if nonliving { "destroyed" } else { "killed" };
             self.print_message(&format!("{} is {how}.", capitalized(name)));
             self.monster_killed(monster, None, i32::from(AD_PHYS.0));
-            self.context.action_context.monster_moving = false;
+            self.context.action.monster_moving = false;
         }
     }
 
@@ -761,7 +761,7 @@ impl Game {
             }
             _ => {
                 if property == WARN_OF_MON && !self.has_property(WARN_OF_MON) {
-                    let warning = &mut self.context.action_context.warning_type;
+                    let warning = &mut self.context.action.warning_type;
                     warning.species_index = PM_GRID_BUG;
                     warning.species = Some(PM_GRID_BUG.index());
                 }
@@ -1169,12 +1169,12 @@ impl Game {
             if self.remove_achievement(MINES_PRIZE) {
                 self.print_message("Mine's-end achievement revoked.");
             }
-            self.context.action_context.achievements.mines_prize_id = 0;
+            self.context.action.achievements.mines_prize_id = 0;
         } else if self.topology.is_named(here, "soko1") {
             if self.remove_achievement(SOKOBAN_PRIZE) {
                 self.print_message("Soko-prize achievement revoked.");
             }
-            self.context.action_context.achievements.sokoban_prize_id = 0;
+            self.context.action.achievements.sokoban_prize_id = 0;
         }
         if self.worn.ball.is_some() {
             self.release_ball(false);
@@ -1183,11 +1183,11 @@ impl Game {
         // Reset lock picking unless it's for a carried container, and digging
         // if it was taking place on this level.
         self.abandon_lock_of(None);
-        if self.context.action_context.digging.level == here {
-            self.context.action_context.digging = crate::action_context::DigInfo::default();
+        if self.context.action.digging.level == here {
+            self.context.action.digging = crate::action_context::DigInfo::default();
         }
         self.options.instance_flags.travel_destination = Coord { x: 0, y: 0 };
-        self.context.action_context.polearm.hit_monster = None;
+        self.context.action.polearm.hit_monster = None;
         self.free_hero_from_trap(false);
         self.check_special_room(true);
         self.level_extras.up_destination = Default::default();

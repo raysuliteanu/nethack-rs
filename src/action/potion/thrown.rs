@@ -137,7 +137,7 @@ impl Game {
             match self.shopkeeper_of(self.hero.shops[0]) {
                 None => self.objects.get_mut(potion).unpaid = false,
                 // Thrown by a monster.
-                Some(shopkeeper) if self.context.action_context.monster_moving => {
+                Some(shopkeeper) if self.context.action.monster_moving => {
                     self.take_off_bill(potion, shopkeeper);
                 }
                 Some(shopkeeper) => {

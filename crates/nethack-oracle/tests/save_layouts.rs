@@ -153,7 +153,7 @@ fn field_lists_match_the_c_headers() {
         },
         dgn_topology: NamedPlaces(&mut DungeonTopology::default()),
         you: Hero::default(),
-        context_info: nethack_rs::game::Game::new(1, 1).context.action_context,
+        context_info: nethack_rs::game::Game::new(1, 1).context.action,
         flag: nethack_rs::game::Game::new(1, 1).flags,
     }
     // These have only bit-fields.

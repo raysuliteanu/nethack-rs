@@ -1177,7 +1177,7 @@ impl Game {
         if first_level && matches!(way, Defense::Upstairs | Defense::BranchStairs) {
             // Monster upstairs escapes the dungeon.
             if self.monster_has_special_item(monster)
-                || (m.is_wizard && self.context.action_context.wizard_count < 2)
+                || (m.is_wizard && self.context.action.wizard_count < 2)
             {
                 return false;
             }

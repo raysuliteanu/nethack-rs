@@ -941,7 +941,7 @@ impl Game {
                 o.weight = weight;
                 o.special = 0;
                 // Give experience points for releasing live cat.
-                if !self.context.action_context.monster_moving {
+                if !self.context.action.monster_moving {
                     self.more_experienced(10, 20);
                     self.check_new_experience_level();
                 }
@@ -961,7 +961,7 @@ impl Game {
             self.objects.get_mut(cat).age = self.clock.moves;
             self.set_corpse_species(cat, i32::from(PM_HOUSECAT.0));
             self.name_object(cat, "Schroedinger's Cat", 0);
-            if !self.context.action_context.monster_moving {
+            if !self.context.action.monster_moving {
                 self.more_experienced(20, 10);
                 self.check_new_experience_level();
             }

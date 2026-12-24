@@ -213,7 +213,7 @@ impl Game {
             self.rng.below(4) == 0
         };
         if blessed {
-            let survives = if self.context.action_context.monster_moving {
+            let survives = if self.context.action.monster_moving {
                 self.rng.below(3) == 0
             } else {
                 let luck = self.luck();
@@ -664,7 +664,7 @@ impl Game {
         if !self.monsters.get(monster).is_dead() {
             self.missile_blinds_monster(monster, object, visible);
         }
-        if !self.monsters.get(monster).is_dead() && !self.context.action_context.monster_moving {
+        if !self.monsters.get(monster).is_dead() && !self.context.action.monster_moving {
             self.make_monster_angry(monster, true);
         }
         let at = self.context.projectile_position;
@@ -696,9 +696,7 @@ impl Game {
         }
         // Don't blame hero for unknown rolling boulder trap.
         let o = self.objects.get(object);
-        if !self.context.action_context.monster_moving
-            && (o.kind != BOULDER || range >= 0 || o.trapped)
-        {
+        if !self.context.action.monster_moving && (o.kind != BOULDER || range >= 0 || o.trapped) {
             self.hero_kills_monster(monster, XKILL_NOMSG);
         } else {
             self.monster_dies(monster);

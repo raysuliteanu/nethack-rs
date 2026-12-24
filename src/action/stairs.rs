@@ -205,7 +205,7 @@ impl Game {
             // C goes on for a known hole that can be fallen through, but the
             // hero has escaped that one above.
             if self.flags.autodig
-                && !self.context.action_context.no_pickup
+                && !self.context.action.no_pickup
                 && let Some(tool) = self.worn.weapon.filter(|&w| self.is_pick(w))
             {
                 return self.use_digging_tool(tool);
@@ -474,10 +474,7 @@ impl Game {
             && !new_dungeon
             && !portal
             && hero_level.level < self.topology.dungeon(hero_level).level_count - 3
-            && self
-                .rng
-                .below(4 + self.context.action_context.mysterious_force)
-                == 0
+            && self.rng.below(4 + self.context.action.mysterious_force) == 0
         {
             match self.mysterious_force_moves_hero(was_in_tower) {
                 Some(elsewhere) => new_level = elsewhere,
@@ -509,7 +506,7 @@ impl Game {
         self.context.loop_state.trap_setting.object = None;
         self.options.instance_flags.travel_destination =
             nethack_data::support::coord::Coord { x: 0, y: 0 };
-        self.context.action_context.polearm.hit_monster = None;
+        self.context.action.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.
             let hero = self.hero.position;
@@ -943,7 +940,7 @@ impl Game {
         self.print_message("A mysterious force momentarily surrounds you...");
         // Each time it kicks in, the chance of doing so again may drop; that
         // drops faster, on average, when it moves the hero further.
-        self.context.action_context.mysterious_force += self.rng.below(deeper + 2);
+        self.context.action.mysterious_force += self.rng.below(deeper + 2);
         if to == here {
             self.teleport_hero_safely(0);
             self.leashed_pet_is_away();

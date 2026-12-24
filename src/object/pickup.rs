@@ -405,7 +405,7 @@ impl Game {
         let object_here = self.level.objects_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
-            && (self.context.action_context.no_pickup
+            && (self.context.action.no_pickup
                 || !object_here
                 || (self.is_pool(hero_x, hero_y) && !self.underwater())
                 || self.is_lava(hero_x, hero_y))
@@ -424,7 +424,7 @@ impl Game {
             t.is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             self.describe_decor();
-            if (self.context.multi_turn != 0 && self.context.action_context.run_mode == 0)
+            if (self.context.multi_turn != 0 && self.context.action.run_mode == 0)
                 || (autopickup && !self.flags.autopickup)
                 || t.is_some_and(|t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
             {
@@ -434,7 +434,7 @@ impl Game {
         }
         // In the middle of some other action, or not picking up.
         let cannot_take = self.monster_types[self.hero.current_species.index()].cant_pick_up();
-        if (self.context.multi_turn != 0 && self.context.action_context.run_mode == 0)
+        if (self.context.multi_turn != 0 && self.context.action.run_mode == 0)
             || (autopickup && !self.flags.autopickup)
             || cannot_take
         {
@@ -446,9 +446,9 @@ impl Game {
         }
         // Anything here stops running.
         if object_here
-            && self.context.action_context.run_mode != 0
-            && self.context.action_context.run_mode != 8
-            && !self.context.action_context.no_pickup
+            && self.context.action.run_mode != 0
+            && self.context.action.run_mode != 8
+            && !self.context.action.no_pickup
         {
             self.set_multi_turn(0);
         }
@@ -675,7 +675,7 @@ impl Game {
             .filter(|&o| Some(o) != self.worn.chain)
             .count() as i32;
         if count != 0 {
-            if self.context.action_context.run_mode != 0 {
+            if self.context.action.run_mode != 0 {
                 self.set_multi_turn(0);
             }
             self.flush_screen(true);

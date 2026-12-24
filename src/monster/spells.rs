@@ -207,7 +207,7 @@ impl Game {
                 (self.has_property(ANTIMAGIC) || self.hallucination()) && self.rng.below(2) == 0
             }
             Spell::Geyser => self.rng.below(5) == 0,
-            Spell::CloneWizard => !m.is_wizard || self.context.action_context.wizard_count > 1,
+            Spell::CloneWizard => !m.is_wizard || self.context.action.wizard_count > 1,
             // Aggravation (global wakeup) when everyone is already active.
             // If nothing needs to be awakened then this spell is useless but
             // caster might not realize that [chance to pick it then must be
@@ -529,9 +529,7 @@ impl Game {
                 }
             }
             Spell::CloneWizard => {
-                if self.monsters.get(monster).is_wizard
-                    && self.context.action_context.wizard_count == 1
-                {
+                if self.monsters.get(monster).is_wizard && self.context.action.wizard_count == 1 {
                     self.print_message("Double Trouble...");
                     self.clone_wizard();
                 } else {

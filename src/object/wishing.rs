@@ -123,7 +123,7 @@ impl Game {
     pub(crate) fn make_wish(&mut self) {
         use crate::command::chronicle::{ChronicleEvents, LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
         let artifact_wishes = self.hero.conduct.artifact_wishes;
-        self.context.action_context.resume_wish = false;
+        self.context.action.resume_wish = false;
         if self.flags.verbose {
             self.you("may wish for an object.");
         }

@@ -110,7 +110,7 @@ impl Game {
         let (travel_x, travel_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
-            && self.context.action_context.travel_first_step
+            && self.context.action.travel_first_step
             && nethack_data::support::util::distance_squared(
                 Coord {
                     x: here_x,
@@ -144,7 +144,7 @@ impl Game {
                 return true;
             }
             if mode == TRAVP_TRAVEL {
-                self.context.action_context.run_mode = 8;
+                self.context.action.run_mode = 8;
             }
         }
         if travel_x == here_x && travel_y == here_y {
@@ -236,7 +236,7 @@ impl Game {
                                         self.set_multi_turn(0);
                                         // Reset run so domove's run checks
                                         // work.
-                                        self.context.action_context.run_mode = 8;
+                                        self.context.action.run_mode = 8;
                                         if visited {
                                             self.you("stop, unsure which way to go.");
                                         } else {

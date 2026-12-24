@@ -1581,7 +1581,7 @@ impl Game {
                 if t.is_undead() || self.monsters.get(target).is_vampire_shapeshifter() {
                     wake = true;
                     reveals = true;
-                    self.context.action_context.bypasses = true; // For make_corpse().
+                    self.context.action.bypasses = true; // For make_corpse().
                     let damage = self.rng.roll(8);
                     self.monster_resists(target, WAND_CLASS, damage, false);
                 }

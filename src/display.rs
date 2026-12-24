@@ -820,7 +820,7 @@ impl Game {
         }
         let data = self.monsters.get(monster).species;
         let flags2 = self.monster_types[data.index()].flags2;
-        let w = &self.context.action_context.warning_type;
+        let w = &self.context.action.warning_type;
         w.object.intersects(flags2)
             || w.polymorphed.intersects(flags2)
             || w.species == Some(data.index())
@@ -901,7 +901,7 @@ impl Game {
         (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && !m.peaceful
             && self.distance_to_hero(m.position.x, m.position.y) < 100
-            && i32::from(m.level) / 4 >= self.context.action_context.warning_level
+            && i32::from(m.level) / 4 >= self.context.action.warning_level
     }
 
     /// Resets the glyph buffer to C's `nul_gbuf` (unexplored, drawn as a

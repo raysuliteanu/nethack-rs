@@ -186,7 +186,7 @@ impl Game {
                 self.print_message(&format!("{feels} {how}"));
             }
         }
-        if self.context.action_context.wizard_count == 0 {
+        if self.context.action.wizard_count == 0 {
             return;
         }
         // Find the Wizard, and wake him if necessary.
@@ -305,7 +305,7 @@ impl Game {
             3 => Strategy::None,
             _ => return Strategy::Heal, // Panic time: almost snuffed.
         };
-        if self.context.action_context.made_amulet
+        if self.context.action.made_amulet
             && let Some(strategy) = self.go_after_prize(monster, Prize::Amulet)
         {
             return strategy;
@@ -498,7 +498,7 @@ impl Game {
     /// The Wizard returns, for some unexpected fun.
     /// C: wizard.c:resurrect()
     pub(crate) fn resurrect_wizard(&mut self) {
-        let (verb, wizard) = if self.context.action_context.wizard_count == 0 {
+        let (verb, wizard) = if self.context.action.wizard_count == 0 {
             // Make a new Wizard.
             let hero = self.hero.position;
             let wizard = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero, MM_NOWAIT);
@@ -593,7 +593,7 @@ impl Game {
     /// dungeon.
     /// C: wizard.c:wizdeadorgone()
     pub(super) fn wizard_dead_or_gone(&mut self) {
-        self.context.action_context.wizard_count -= 1;
+        self.context.action.wizard_count -= 1;
         if !self.hero.events.demigod {
             self.hero.events.demigod = true;
             self.hero.intervention_countdown = self.rng.range(250, 50) as u32;

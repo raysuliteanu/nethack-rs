@@ -637,7 +637,7 @@ impl Game {
         self.monster_may_unwield(monster, by_polymorph);
         self.monster_breaks_armor(monster, by_polymorph);
         if !self.monsters.get(monster).worn_mask.contains(W_ARMG) {
-            let by_hero = !self.context.action_context.monster_moving;
+            let by_hero = !self.context.action.monster_moving;
             self.monster_self_touch(monster, Some("No longer petrify-resistant, "), by_hero);
         }
         self.check_gear_next_turn(monster);
@@ -649,7 +649,7 @@ impl Game {
         }
         // Give it a new chance to pinpoint hero's location.
         let m = self.monsters.get(monster);
-        if self.context.action_context.monster_moving
+        if self.context.action.monster_moving
             && !self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             self.set_believed_hero_position(monster);
@@ -862,7 +862,7 @@ impl Game {
     /// C: mon.c:newcham()
     /// C: were.c:new_were()
     pub(super) fn flee_if_scared_after_change(&mut self, monster: MonsterId) {
-        if !self.context.action_context.monster_moving {
+        if !self.context.action.monster_moving {
             return;
         }
         let m = self.monsters.get(monster);

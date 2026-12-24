@@ -254,8 +254,7 @@ impl Game {
         }
         let extrinsic = self.hero.properties[p].extrinsic;
         let bits = worn & extrinsic;
-        let warned =
-            p != WARN_OF_MON || !self.context.action_context.warning_type.object.is_empty();
+        let warned = p != WARN_OF_MON || !self.context.action.warning_type.object.is_empty();
         self.objects
             .object_chain(self.inventory)
             .into_iter()

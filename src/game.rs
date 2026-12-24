@@ -764,7 +764,7 @@ impl Default for Options {
 /// an attack, a death or the making of a corpse.
 pub struct Context {
     /// C: svc.context
-    pub action_context: crate::action_context::ActionContext,
+    pub action: crate::action_context::ActionContext,
     /// C: gl.loot_reset_justpicked
     pub(crate) loot_reset_just_picked: bool,
     /// Where a thrown, zapped or kicked thing is now.
@@ -812,7 +812,7 @@ pub struct Context {
 impl Default for Context {
     fn default() -> Self {
         Self {
-            action_context: crate::option_defaults::context(),
+            action: crate::option_defaults::context(),
             loot_reset_just_picked: false,
             projectile_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
             not_on_head: false,
@@ -1087,10 +1087,10 @@ impl Game {
     /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
     /// C: mkobj.c:next_ident()
     pub fn next_id(&mut self) -> u32 {
-        let id = self.context.action_context.next_id;
-        self.context.action_context.next_id = id.wrapping_add(self.rng.roll(2) as u32);
-        if self.context.action_context.next_id == 0 {
-            self.context.action_context.next_id = self.rng.roll(2) as u32 + 1;
+        let id = self.context.action.next_id;
+        self.context.action.next_id = id.wrapping_add(self.rng.roll(2) as u32);
+        if self.context.action.next_id == 0 {
+            self.context.action.next_id = self.rng.roll(2) as u32 + 1;
         }
         id
     }
@@ -1144,11 +1144,11 @@ impl Game {
         self.rng.report_phase(GamePhase::NewGameBegins);
         self.options.wizard_mode = wizard;
         self.program.data_dir = data_dir.to_path_buf();
-        self.context.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
-        self.context.action_context.warning_level = 1;
-        self.context.action_context.next_attribute_check = 600;
-        self.context.action_context.tribute.enabled = true;
-        self.context.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
+        self.context.action.next_id = 2; // id 1 is the hero's (C gy.youmonst)
+        self.context.action.warning_level = 1;
+        self.context.action.next_attribute_check = 600;
+        self.context.action.tribute.enabled = true;
+        self.context.action.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
         for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
             vitals.flags = if monster.generation_flags.intersects(G_NOCORPSE) {

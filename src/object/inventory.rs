@@ -1690,8 +1690,8 @@ impl Game {
             self.print_inventory_item("Moving:", b, 0);
         }
         if splitting.is_some() {
-            self.context.action_context.object_split.parent_id = 0;
-            self.context.action_context.object_split.child_id = 0;
+            self.context.action.object_split.parent_id = 0;
+            self.context.action.object_split.child_id = 0;
         }
         self.update_inventory();
         ECMD_OK
@@ -2672,7 +2672,7 @@ impl Game {
         };
         let o = self.objects.get(object);
         let (x, y) = (o.position.x, o.position.y);
-        if !self.context.action_context.monster_moving && self.is_costly_spot(x, y) {
+        if !self.context.action.monster_moving && self.is_costly_spot(x, y) {
             let room = self.level.in_rooms(x, y, None).first().copied();
             if room.is_some_and(|room| self.hero.rooms.contains(&room)) {
                 self.add_to_bill(object, false, false, false);
@@ -2830,9 +2830,9 @@ impl Game {
                 crate::timer::TimerArg::Object(object),
             );
         }
-        if self.context.action_context.tin.tin == Some(object) {
-            self.context.action_context.tin.tin = None;
-            self.context.action_context.tin.tin_id = 0;
+        if self.context.action.tin.tin == Some(object) {
+            self.context.action.tin.tin = None;
+            self.context.action.tin.tin_id = 0;
         }
     }
 
@@ -2947,7 +2947,7 @@ impl Game {
             _ => {}
         }
         // "Special achievements".
-        let prizes = &mut self.context.action_context.achievements;
+        let prizes = &mut self.context.action.achievements;
         let achievement = if id == prizes.mines_prize_id {
             prizes.mines_prize_id = 0;
             Some(MINES_PRIZE)

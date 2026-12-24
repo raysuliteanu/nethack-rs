@@ -58,7 +58,7 @@ impl Game {
             if (p.intrinsic != 0 || !p.extrinsic.is_empty())
                 && self
                     .context
-                    .action_context
+                    .action
                     .warning_type
                     .object
                     .intersects(self.monster_types[data.index()].flags2)

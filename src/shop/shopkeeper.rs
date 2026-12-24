@@ -776,7 +776,7 @@ impl Game {
     /// C: dig.c:holetime()
     fn time_to_dig_hole(&self) -> Option<i32> {
         (self.is_digging() && self.hero.shops[0] != 0)
-            .then(|| (250 - self.context.action_context.digging.effort) / 20)
+            .then(|| (250 - self.context.action.digging.effort) / 20)
     }
 
     /// The shopkeeper notices that the hero digs in their floor, or falls

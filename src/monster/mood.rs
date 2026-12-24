@@ -51,8 +51,8 @@ impl Game {
             if m.appearance_kind() != APPEARANCE_MONSTER {
                 self.reveal_mimic(monster);
             }
-        } else if self.context.action_context.force_fight
-            && !self.context.action_context.monster_moving
+        } else if self.context.action.force_fight
+            && !self.context.action.monster_moving
             && m.undetected
         {
             m.undetected = false;
@@ -118,7 +118,7 @@ impl Game {
             if !unique {
                 m.strategy &= !STRAT_WAITMASK; // Wake "meditation".
             }
-            if self.context.action_context.monster_moving || !pet_call {
+            if self.context.action.monster_moving || !pet_call {
                 continue;
             }
             if self.monsters.get(id).tameness != 0 {
@@ -205,7 +205,7 @@ impl Game {
             self.quest_guardians_respond();
         }
         // Make other peaceful monsters react.
-        if !self.context.action_context.monster_moving {
+        if !self.context.action.monster_moving {
             self.peacefuls_respond(monster);
         }
     }

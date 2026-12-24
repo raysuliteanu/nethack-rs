@@ -1436,7 +1436,7 @@ impl Game {
             return false;
         }
         self.set_multi_turn(0);
-        self.context.action_context.hero_moved = false;
+        self.context.action.hero_moved = false;
         true
     }
 

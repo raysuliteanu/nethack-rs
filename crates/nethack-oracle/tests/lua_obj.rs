@@ -228,10 +228,7 @@ fn assert_same_things(game: &Game, context: &str) {
     );
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(
-        ident, game.context.action_context.next_id,
-        "{context}: ident"
-    );
+    assert_eq!(ident, game.context.action.next_id, "{context}: ident");
 }
 
 #[test]

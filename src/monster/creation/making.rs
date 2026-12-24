@@ -352,7 +352,7 @@ impl Game {
             }
             self.new_corpse_species(monster).corpse_species = species;
         } else if appearance_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
-            let fruit = self.context.action_context.current_fruit;
+            let fruit = self.context.action.current_fruit;
             self.new_corpse_species(monster).corpse_species = fruit;
             self.flags.made_fruit = true;
         } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
@@ -879,9 +879,8 @@ impl Game {
             }
         } else if species_index == PM_WIZARD_OF_YENDOR {
             self.monster_mut(monster).is_wizard = true;
-            self.context.action_context.wizard_count += 1;
-            if self.context.action_context.wizard_count == 1
-                && self.topology.is_named(hero_level, "earth")
+            self.context.action.wizard_count += 1;
+            if self.context.action.wizard_count == 1 && self.topology.is_named(hero_level, "earth")
             {
                 item_type = SPE_DIG;
             }

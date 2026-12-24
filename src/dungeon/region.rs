@@ -338,7 +338,7 @@ impl Game {
     /// C: region.c:make_gas_cloud()
     /// C macro: region.h:set_heros_fault()
     fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
-        if !self.level_generation.making_level && !self.context.action_context.monster_moving {
+        if !self.level_generation.making_level && !self.context.action.monster_moving {
             cloud.player_flags &= !REG_NOT_HEROS;
         }
         cloud.inside_callback = INSIDE_GAS_CLOUD;
@@ -364,7 +364,7 @@ impl Game {
     pub(crate) fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.context.action_context.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
+        if !self.context.action.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
             let unharmed = self.poison_gas_effect(crate::monster::traits::Creature::Hero)
                 == crate::monster::positions::PoisonGasEffect::None;
             inside_cloud |= damage == 0 || unharmed;

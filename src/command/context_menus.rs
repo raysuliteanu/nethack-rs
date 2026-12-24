@@ -493,7 +493,7 @@ impl Game {
     pub(super) fn look_at_click_command(&mut self) -> i32 {
         let Coord { x, y } = self.context.loop_state.click_position;
         if is_on_map(x, y) {
-            self.context.action_context.hero_moved = false;
+            self.context.action.hero_moved = false;
             self.auto_describe(x, y);
         }
         ECMD_OK

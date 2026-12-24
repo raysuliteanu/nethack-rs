@@ -551,7 +551,7 @@ impl Game {
         }
         self.context.loop_state.can_move_message =
             Some("You survived that attempt on your life.".to_owned());
-        self.context.action_context.hero_moved = false;
+        self.context.action.hero_moved = false;
         self.context.multi_turn = -1; // Can't move again during the current turn.
         let doing = if self.role.species == PM_TOURIST {
             "being toyed with by Fate"
@@ -566,7 +566,7 @@ impl Game {
         self.hero.rises_as = NON_PM.0;
         self.hero.properties[UNCHANGING].intrinsic = 0;
         self.cursor_on_hero();
-        if !self.context.action_context.monster_moving {
+        if !self.context.action.monster_moving {
             // As C's `endmultishot()`: the current shot is the last.
             let volley = &mut self.context.fight_state.volley;
             volley.count = volley.count.min(volley.index);

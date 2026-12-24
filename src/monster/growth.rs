@@ -301,7 +301,7 @@ impl Game {
             self.name_monster(clone, &name);
         }
         // Not all clones caused by player are tame or peaceful.
-        if !self.context.action_context.monster_moving && original.peaceful {
+        if !self.context.action.monster_moving && original.peaceful {
             let luck = i32::from(self.hero.luck);
             let keeps = self.rng.below((2 + luck).max(2)) != 0;
             let c = self.monsters.get_mut(clone);

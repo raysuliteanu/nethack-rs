@@ -477,7 +477,7 @@ fn create_object(
     if o.achievement {
         let hero_level = game.hero.level;
         let (o_id, object_type) = (game.objects.get(object).id, game.objects.get(object).kind);
-        let achievements = &mut game.context.action_context.achievements;
+        let achievements = &mut game.context.action.achievements;
         // C reports a second prize, or one elsewhere, with impossible().
         if game.topology.is_named(hero_level, "minend") {
             if achievements.mines_prize_id == 0 {

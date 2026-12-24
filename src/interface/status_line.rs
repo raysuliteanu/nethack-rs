@@ -1036,13 +1036,12 @@ impl Game {
             self.interface.status_lines.fields[index][field].percent = percent;
         }
         if field == BL_GOLD
-            && (self.context.action_context.random_encoding
+            && (self.context.action.random_encoding
                 != self.interface.status_lines.old_random_encoding
                 || self.interface.status_lines.old_gold_symbol != self.gold_symbol())
         {
             self.interface.status_lines.update_all = true;
-            self.interface.status_lines.old_random_encoding =
-                self.context.action_context.random_encoding;
+            self.interface.status_lines.old_random_encoding = self.context.action.random_encoding;
             self.interface.status_lines.old_gold_symbol = self.gold_symbol();
         }
         let mut highlight_ended = false;

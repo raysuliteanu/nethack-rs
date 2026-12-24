@@ -732,7 +732,7 @@ impl Game {
                         self.bless_or_curse(object, 10);
                     }
                     SLIME_MOLD => {
-                        let fruit = self.context.action_context.current_fruit;
+                        let fruit = self.context.action.current_fruit;
                         self.object_mut(object).special = fruit as i8;
                         self.flags.made_fruit = true;
                     }
@@ -778,7 +778,7 @@ impl Game {
             TOOL_CLASS => self.make_object_init_tool(object, object_type),
             AMULET_CLASS => {
                 if object_type == AMULET_OF_YENDOR {
-                    self.context.action_context.made_amulet = true;
+                    self.context.action.made_amulet = true;
                 }
                 if self.rng.below(10) != 0
                     && (object_type == AMULET_OF_STRANGULATION
@@ -1719,7 +1719,7 @@ impl Game {
             && (!self.object(object).erosion_proof || self.rng.below(10) == 0)
         {
             // If monsters aren't moving, assume player is responsible.
-            if !self.context.action_context.monster_moving {
+            if !self.context.action.monster_moving {
                 self.pay_for_alteration(object, crate::shop::goods::Alteration::Degrade);
             }
             let o = self.object_mut(object);
@@ -2260,7 +2260,7 @@ impl Game {
         for held in [
             &mut self.context.loop_state.thrown_object,
             &mut self.context.loop_state.kicked_object,
-            &mut self.context.action_context.tin.tin,
+            &mut self.context.action.tin.tin,
         ] {
             held.take_if(|o| *o == object);
         }
@@ -2269,7 +2269,7 @@ impl Game {
             o.corpse_species = 0; // C `next_boulder`
         }
         let object_id = o.id;
-        let split = &mut self.context.action_context.object_split;
+        let split = &mut self.context.action.object_split;
         if object_id == split.parent_id || object_id == split.child_id {
             split.parent_id = 0;
             split.child_id = 0;
@@ -2460,8 +2460,8 @@ impl Game {
         self.object_mut(item).quantity -= count;
         self.object_mut(item).weight = self.weight(item) as u32;
         self.object_mut(object).weight = self.weight(object) as u32;
-        self.context.action_context.object_split.parent_id = o.id;
-        self.context.action_context.object_split.child_id = object_id;
+        self.context.action.object_split.parent_id = o.id;
+        self.context.action.object_split.child_id = object_id;
         self.object_mut(item).next = Some(object);
         if o.location == OBJ_FLOOR {
             self.object_mut(item).next_here = Some(object);
@@ -2492,7 +2492,7 @@ impl Game {
             OBJ_CONTAINED => self.object(o.container.expect("a container")).contents,
             _ => return None,
         };
-        let split = &self.context.action_context.object_split;
+        let split = &self.context.action.object_split;
         let (parent_id, child_id) = (split.parent_id, split.child_id);
         if o.id != child_id && o.id != parent_id {
             return None;
@@ -2512,7 +2512,7 @@ impl Game {
     /// C: mkobj.c:nextoid()
     fn next_object_id(&mut self, old_object: ObjectId, new_object: &Object) -> u32 {
         let mut tries_left = 256;
-        let mut object_id = self.context.action_context.next_id.wrapping_sub(1);
+        let mut object_id = self.context.action.next_id.wrapping_sub(1);
         let old = self.object(old_object);
         let old_adjustment = self.object_id_price_adjustment(old, old.id);
         loop {
@@ -2526,7 +2526,7 @@ impl Game {
                 break;
             }
         }
-        self.context.action_context.next_id = object_id;
+        self.context.action.next_id = object_id;
         self.next_id();
         object_id
     }

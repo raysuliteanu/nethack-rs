@@ -200,7 +200,7 @@ impl Game {
                     if kind == SPE_TURN_UNDEAD {
                         damage = self.spell_damage_with_bonus(damage);
                     }
-                    self.context.action_context.bypasses = true; // For make_corpse().
+                    self.context.action.bypasses = true; // For make_corpse().
                     if !self.monster_resists(monster, class, damage, false)
                         && !self.monsters.get(monster).is_dead()
                     {
@@ -441,7 +441,7 @@ impl Game {
         if !m.is_dead() && m.species == PM_LONG_WORM {
             m.extensions.get_or_insert_default().corpse_species = i32::from(PM_LONG_WORM.0);
             // The cleanup of bypassed objects also clears this.
-            self.context.action_context.bypasses = true;
+            self.context.action.bypasses = true;
         }
         learns
     }
@@ -1160,7 +1160,7 @@ impl Game {
                     self.light_burns_gremlin(monster, damage);
                 }
                 if !self.monsters.get(monster).is_dead() {
-                    if !self.context.action_context.monster_moving {
+                    if !self.context.action.monster_moving {
                         self.make_monster_angry(monster, true);
                     }
                     if distance < 9
@@ -1229,7 +1229,7 @@ impl Game {
         self.monsters.get_mut(monster).hit_points -= damage;
         self.wake_monsters_near(x, y, 30);
         if self.monsters.get(monster).is_dead() {
-            if self.context.action_context.monster_moving {
+            if self.context.action.monster_moving {
                 self.monster_killed(monster, None, i32::from(AD_BLND.0));
             } else {
                 self.hero_killed(monster);

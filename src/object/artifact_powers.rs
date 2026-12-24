@@ -127,7 +127,7 @@ impl Game {
         if effects.contains(SPFX_WARN) {
             if artifact.target != 0 {
                 set(self, WARN_OF_MON);
-                let warned = &mut self.context.action_context.warning_type.object;
+                let warned = &mut self.context.action.warning_type.object;
                 if on {
                     *warned |= MonsterFlags2::from_bits_retain(artifact.target);
                 } else {

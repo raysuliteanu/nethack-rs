@@ -307,13 +307,13 @@ impl Game {
     /// The hero attacks `monster` without being asked whether to.
     /// C: uhitm.c:force_attack()
     fn force_attack(&mut self, monster: MonsterId) -> bool {
-        let saved = self.context.action_context.force_fight;
+        let saved = self.context.action.force_fight;
         // Always for hostiles and peacefuls, not for pets.
         if self.monsters.get(monster).tameness == 0 {
-            self.context.action_context.force_fight = true;
+            self.context.action.force_fight = true;
         }
         let attacked = self.hero_attacks(monster);
-        self.context.action_context.force_fight = saved;
+        self.context.action.force_fight = saved;
         attacked
     }
 
@@ -566,20 +566,16 @@ impl Game {
     /// The monster last hit with a polearm, if it can be hit again.
     fn last_polearm_victim(&self) -> Option<MonsterId> {
         let (min_range, max_range) = self.context.loop_state.polearm_range;
-        self.context
-            .action_context
-            .polearm
-            .hit_monster
-            .filter(|&m| {
-                self.monsters.contains(m)
-                    && !self.monsters.get(m).is_dead()
-                    && self.senses_monster(m)
-                    && {
-                        let m = self.monsters.get(m);
-                        (min_range..=max_range)
-                            .contains(&self.distance_to_hero(m.position.x, m.position.y))
-                    }
-            })
+        self.context.action.polearm.hit_monster.filter(|&m| {
+            self.monsters.contains(m)
+                && !self.monsters.get(m).is_dead()
+                && self.senses_monster(m)
+                && {
+                    let m = self.monsters.get(m);
+                    (min_range..=max_range)
+                        .contains(&self.distance_to_hero(m.position.x, m.position.y))
+                }
+        })
     }
 
     /// Whether there is someone to hit with the wielded polearm.
@@ -676,12 +672,12 @@ impl Game {
             self.you(CANT_REACH);
             return ECMD_FAIL;
         }
-        self.context.action_context.polearm.hit_monster = None;
+        self.context.action.polearm.hit_monster = None;
         self.context.projectile_position = spot;
         let mut free_hit = false;
         if let Some(monster) = self.monster_at_position(x, y) {
             if self.attack_is_stopped(monster, self.worn.weapon) {
-                return if self.context.action_context.hero_moved {
+                return if self.context.action.hero_moved {
                     ECMD_TIME
                 } else {
                     ECMD_OK
@@ -690,9 +686,9 @@ impl Game {
             if self.overexertion() {
                 return ECMD_TIME; // Burn nutrition; maybe pass out.
             }
-            self.context.action_context.polearm.hit_monster = Some(monster);
+            self.context.action.polearm.hit_monster = Some(monster);
             let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
-            if snickersnee && self.context.action_context.snickersnee_turn == self.clock.moves {
+            if snickersnee && self.context.action.snickersnee_turn == self.clock.moves {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;
             }
@@ -702,7 +698,7 @@ impl Game {
             // Snickersnee allows one free hit from a distance per turn.
             if snickersnee {
                 free_hit = true;
-                self.context.action_context.snickersnee_turn = self.clock.moves;
+                self.context.action.snickersnee_turn = self.clock.moves;
                 if !self.deaf() {
                     self.print_message("Shkinng!");
                 }

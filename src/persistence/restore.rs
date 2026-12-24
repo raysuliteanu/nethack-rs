@@ -259,7 +259,7 @@ impl Game {
                 }
             }
             if source == LevelSource::Game {
-                let context = &mut self.context.action_context;
+                let context = &mut self.context.action;
                 if id.0 == context.meal.piece_id {
                     context.meal.piece = Some(id);
                 }
@@ -386,9 +386,8 @@ impl Game {
                     priest.shrine_level = here;
                 }
             }
-            if source == LevelSource::Game && id.0 == self.context.action_context.polearm.monster_id
-            {
-                self.context.action_context.polearm.hit_monster = Some(id);
+            if source == LevelSource::Game && id.0 == self.context.action.polearm.monster_id {
+                self.context.action.polearm.hit_monster = Some(id);
             }
         }
         Ok(first)
@@ -1078,10 +1077,10 @@ impl Game {
                 }
             }
         }
-        let new_context = self.context.action_context.clone();
-        self.context.action_context = reader.structure(self.context.action_context.clone())?;
+        let new_context = self.context.action.clone();
+        self.context.action = reader.structure(self.context.action.clone())?;
         // C's longs wrap, for a file with impossible turns.
-        let context = &mut self.context.action_context;
+        let context = &mut self.context.action;
         context.seer_turn = context.seer_turn.wrapping_add(self.clock.moves);
         context.digging.last_dig_time =
             context.digging.last_dig_time.wrapping_add(self.clock.moves);
@@ -1193,7 +1192,7 @@ impl Game {
             };
             self.options.instance_flags.deferred_x = false;
             self.flags = new_flags;
-            self.context.action_context = new_context;
+            self.context.action = new_context;
             return Ok(false);
         }
         self.hero.previous_level = self.hero.level;

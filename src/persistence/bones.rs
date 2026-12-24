@@ -771,7 +771,7 @@ impl Game {
     /// C: bones.c:resetobjs()
     fn make_ordinary(&mut self, object: ObjectId) {
         self.keep_fruit(object);
-        let prizes = &self.context.action_context.achievements;
+        let prizes = &self.context.action.achievements;
         let is_prize = [prizes.mines_prize_id, prizes.sokoban_prize_id].contains(&object.0);
         let o = self.objects.get_mut(object);
         match o.kind {

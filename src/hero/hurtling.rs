@@ -262,7 +262,7 @@ impl Game {
     /// Monster `monster` is sent `range` squares in direction (`dx`, `dy`).
     /// C: dothrow.c:mhurtle()
     pub(crate) fn monster_hurtles(&mut self, monster: MonsterId, dx: i32, dy: i32, range: i32) {
-        self.wake_up(monster, !self.context.action_context.monster_moving);
+        self.wake_up(monster, !self.context.action.monster_moving);
         // At the very least, debilitate the monster.
         let m = self.monsters.get_mut(monster);
         m.movement = 0;
@@ -357,7 +357,7 @@ impl Game {
                 .iter()
                 .all(|&mask| g.which_armor(m, mask).is_none())
         };
-        let by_hero = !self.context.action_context.monster_moving;
+        let by_hero = !self.context.action.monster_moving;
         if let Some(other) = self.monster_at_position(x, y).filter(|&m| m != monster) {
             if self.can_see_monster(monster) || self.can_see_monster(other) {
                 let (name, whom) = self.in_call_order(

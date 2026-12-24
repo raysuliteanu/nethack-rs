@@ -151,16 +151,16 @@ impl Game {
     /// Clears the state of the command being run.
     /// C: cmd.c:reset_cmd_vars()
     fn reset_command_state(&mut self, reset_queue: bool) {
-        self.context.action_context.run_mode = 0;
-        self.context.action_context.no_pickup = false;
-        self.context.action_context.force_fight = false;
-        self.context.action_context.hero_moved = false;
-        self.context.action_context.multi_turn_move = false;
+        self.context.action.run_mode = 0;
+        self.context.action.no_pickup = false;
+        self.context.action.force_fight = false;
+        self.context.action.hero_moved = false;
+        self.context.action.multi_turn_move = false;
         self.context.move_attempt = 0;
         self.context.multi_turn = 0;
         self.options.instance_flags.menu_requested = false;
-        self.context.action_context.travel = false;
-        self.context.action_context.travel_first_step = false;
+        self.context.action.travel = false;
+        self.context.action.travel_first_step = false;
         self.context.loop_state.travel_map = None;
         if reset_queue {
             self.context.loop_state.canned_queue.clear();
@@ -196,7 +196,7 @@ impl Game {
         let mut prefix_seen: Option<usize> = None;
         let mut was_m_prefix = false;
         self.options.instance_flags.menu_requested = false;
-        self.context.action_context.no_pickup = false;
+        self.context.action.no_pickup = false;
         loop {
             // got_prefix_input:
             let mut queued_command = None;
@@ -227,8 +227,8 @@ impl Game {
             }
             // Most movement commands.
             if queued_command.is_none() {
-                self.context.action_context.travel = false;
-                self.context.action_context.travel_first_step = false;
+                self.context.action.travel = false;
+                self.context.action.travel_first_step = false;
             }
             let bound = queued_command.or_else(|| {
                 let binding = self.options.key_bindings.get(key);
@@ -246,7 +246,7 @@ impl Game {
                 self.context.loop_state.repeat_queue.clear();
                 self.options.instance_flags.sanity_no_check =
                     self.options.instance_flags.sanity_check;
-                self.context.action_context.hero_moved = false;
+                self.context.action.hero_moved = false;
                 self.context.multi_turn = 0;
                 return;
             };
@@ -350,7 +350,7 @@ impl Game {
                 } else if flags & MOVEMENTCMD == 0 && self.context.move_attempt != 0 {
                     // Not a movement command after a movement prefix.
                 } else if self.context.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK) != 0
-                    && !self.context.action_context.travel
+                    && !self.context.action.travel
                     && !self.direction_allows_move()
                 {
                     // A grid bug moving diagonally.
@@ -359,10 +359,10 @@ impl Game {
                     return;
                 } else if self.context.move_attempt & DOMOVE_WALK != 0 {
                     if self.context.multi_turn != 0 {
-                        self.context.action_context.multi_turn_move = true;
+                        self.context.action.multi_turn_move = true;
                     }
                     self.move_hero();
-                    self.context.action_context.force_fight = false;
+                    self.context.action.force_fight = false;
                     self.options.instance_flags.menu_requested = false;
                     return;
                 } else if self.context.move_attempt & DOMOVE_RUSH != 0 {
@@ -374,7 +374,7 @@ impl Game {
                         }
                         self.hero.running_turn = 0;
                     }
-                    self.context.action_context.multi_turn_move = true;
+                    self.context.action.multi_turn_move = true;
                     self.move_hero();
                     self.options.instance_flags.menu_requested = false;
                     return;
@@ -389,7 +389,7 @@ impl Game {
             }
             // reset_cmd_vars() clears context.move.
             if result & ECMD_TIME != 0 {
-                self.context.action_context.hero_moved = true;
+                self.context.action.hero_moved = true;
                 if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
                     self.context.loop_state.kicked_location =
@@ -420,12 +420,12 @@ impl Game {
         self.hero.dy = i32::from(YDIR[direction]);
         // The m prefix disables autopickup while moving.
         if self.options.instance_flags.menu_requested {
-            self.context.action_context.no_pickup = true;
+            self.context.action.no_pickup = true;
         }
-        self.context.action_context.travel = false;
-        self.context.action_context.travel_first_step = false;
+        self.context.action.travel = false;
+        self.context.action.travel_first_step = false;
         if self.context.move_attempt == 0 && self.hero.dz == 0 {
-            self.context.action_context.run_mode = run;
+            self.context.action.run_mode = run;
             self.context.move_attempt |= if run == 0 { DOMOVE_WALK } else { DOMOVE_RUSH };
         }
     }
@@ -490,17 +490,17 @@ impl Game {
             return ECMD_OK;
         }
         self.options.instance_flags.location_travel_mode = false;
-        self.context.action_context.travel = true;
-        self.context.action_context.travel_first_step = true;
-        self.context.action_context.run_mode = 8;
-        self.context.action_context.no_pickup = true;
+        self.context.action.travel = true;
+        self.context.action.travel_first_step = true;
+        self.context.action.run_mode = 8;
+        self.context.action.no_pickup = true;
         self.context.move_attempt |= DOMOVE_RUSH;
         if self.context.multi_turn == 0 {
             self.context.multi_turn =
                 crate::dungeon::level::COLNO.max(crate::dungeon::level::ROWNO) as i32;
         }
         self.hero.running_turn = 0;
-        self.context.action_context.multi_turn_move = true;
+        self.context.action.multi_turn_move = true;
         self.move_hero();
         ECMD_TIME
     }
@@ -550,7 +550,7 @@ impl Game {
         self.context.loop_state.repeating_command = false;
         self.context.loop_state.repeat_queue = copy;
         self.options.instance_flags.menu_requested = false;
-        if self.context.action_context.hero_moved {
+        if self.context.action.hero_moved {
             ECMD_TIME
         } else {
             ECMD_OK
@@ -606,11 +606,11 @@ impl Game {
     fn do_rush(&mut self) -> i32 {
         if self.context.move_attempt & DOMOVE_RUSH != 0 {
             self.message_no_repeat("Double rush prefix, canceled.");
-            self.context.action_context.run_mode = 0;
+            self.context.action.run_mode = 0;
             self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.context.action_context.run_mode = 2;
+        self.context.action.run_mode = 2;
         self.context.move_attempt |= DOMOVE_RUSH;
         ECMD_OK
     }
@@ -620,11 +620,11 @@ impl Game {
     fn do_run(&mut self) -> i32 {
         if self.context.move_attempt & DOMOVE_RUSH != 0 {
             self.message_no_repeat("Double run prefix, canceled.");
-            self.context.action_context.run_mode = 0;
+            self.context.action.run_mode = 0;
             self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.context.action_context.run_mode = 3;
+        self.context.action.run_mode = 3;
         self.context.move_attempt |= DOMOVE_RUSH;
         ECMD_OK
     }
@@ -632,13 +632,13 @@ impl Game {
     /// The fight prefix.
     /// C: cmd.c:do_fight()
     fn do_fight(&mut self) -> i32 {
-        if self.context.action_context.force_fight {
+        if self.context.action.force_fight {
             self.message_no_repeat("Double fight prefix, canceled.");
-            self.context.action_context.force_fight = false;
+            self.context.action.force_fight = false;
             self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.context.action_context.force_fight = true;
+        self.context.action.force_fight = true;
         self.context.move_attempt |= DOMOVE_WALK;
         ECMD_OK
     }
@@ -1034,7 +1034,7 @@ impl Game {
         self.options.instance_flags.in_parse = true;
         self.context.command_count = 0;
         // Assume the next command takes game time.
-        self.context.action_context.hero_moved = true;
+        self.context.action.hero_moved = true;
         self.flush_screen(true);
         // ESC can start a meta key here, with option `altmeta`.
         self.program.state.input_state = InputState::Command;

@@ -805,7 +805,7 @@ impl Game {
             }
             WARN_OF_MON => {
                 if !self.has_property(WARN_OF_MON) {
-                    let warning = &mut self.context.action_context.warning_type;
+                    let warning = &mut self.context.action.warning_type;
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
@@ -1071,7 +1071,7 @@ impl Game {
         {
             return false;
         }
-        let tin = self.context.action_context.tin.tin.expect("a tin");
+        let tin = self.context.action.tin.tin.expect("a tin");
         // Make sure hero still has access to tin.
         if !(self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
             return false;
@@ -1192,7 +1192,7 @@ impl Game {
         use crate::game_loop::OccupationAction;
         use nethack_data::tables::ids::*;
         let eating = matches!(&self.context.loop_state.occupation, Some(o) if o.action == OccupationAction::Eat);
-        let Some(food) = self.context.action_context.meal.piece.filter(|_| eating) else {
+        let Some(food) = self.context.action.meal.piece.filter(|_| eating) else {
             return false;
         };
         let o = self.objects.get(food);
@@ -1242,7 +1242,7 @@ impl Game {
         }
         // When on ice, only shrink every third try, and not at all when buried
         // under it or while the hero eats the glob.
-        let eaten = self.eating_now() && self.context.action_context.meal.piece == Some(object);
+        let eaten = self.eating_now() && self.context.action.meal.piece == Some(object);
         if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.clock.moves % 3 == 1)
         {
             self.start_glob_timeout(object, 0);

@@ -200,7 +200,7 @@ impl Game {
         if let Some(monster) = monster {
             shown = self.glyph_at(x, y);
             if !self.may_kick_monster(monster, Coord { x, y }) {
-                return if self.context.action_context.hero_moved {
+                return if self.context.action.hero_moved {
                     ECMD_TIME
                 } else {
                     ECMD_OK
@@ -255,16 +255,16 @@ impl Game {
     /// Whether the hero goes on to kick `monster` at `at`.
     /// C: dokick.c:maybe_kick_monster()
     fn may_kick_monster(&mut self, monster: MonsterId, at: Coord) -> bool {
-        let forced = self.context.action_context.force_fight;
+        let forced = self.context.action.force_fight;
         self.context.projectile_position = at;
         if !self.monsters.get(monster).peaceful || !self.can_spot_monster(monster) {
-            self.context.action_context.force_fight = true; // Attack even if invisible.
+            self.context.action.force_fight = true; // Attack even if invisible.
         }
         // Kicking might be halted by discovery of hidden monster, by player
         // declining to attack peaceful monster, or by passing out due to
         // encumbrance.
         let stopped = self.attack_is_stopped(monster, None) || self.overexertion();
-        self.context.action_context.force_fight = forced;
+        self.context.action.force_fight = forced;
         !stopped
     }
 
@@ -295,7 +295,7 @@ impl Game {
         }
         // Recoil if floating.
         if (self.is_air_plane(self.hero.level) || self.levitation())
-            && self.context.action_context.hero_moved
+            && self.context.action.hero_moved
         {
             let own = self.creature_type(Creature::Hero).corpse_weight as i32
                 + self.weight_cap()

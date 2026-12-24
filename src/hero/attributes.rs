@@ -1120,7 +1120,7 @@ impl Game {
     /// C: attrib.c:exerchk()
     pub(crate) fn check_exercise(&mut self) {
         self.periodic_exercise();
-        if self.clock.moves >= self.context.action_context.next_attribute_check
+        if self.clock.moves >= self.context.action.next_attribute_check
             && self.context.multi_turn == 0
         {
             for i in 0..A_MAX {
@@ -1161,7 +1161,7 @@ impl Game {
                 // negative values.
                 self.hero.attribute_exercise.values[i] = ((exercised.abs() / 2) * change) as i8;
             }
-            self.context.action_context.next_attribute_check += i64::from(self.rng.range(200, 800));
+            self.context.action.next_attribute_check += i64::from(self.rng.range(200, 800));
         }
     }
 }

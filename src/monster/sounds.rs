@@ -62,7 +62,7 @@ impl Game {
     }
 
     fn wake_others_with_noise(&mut self, monster: MonsterId, reach: i32) {
-        if self.context.action_context.run_mode != 0 {
+        if self.context.action.run_mode != 0 {
             self.set_multi_turn(0);
         }
         self.wake_monsters_around(monster, reach);
@@ -94,7 +94,7 @@ impl Game {
             let verb = verb_tense(None, verb);
             self.print_message(&format!("{name} {verb}!"));
             self.options.instance_flags.last_msg = PLNMSG_GROWL;
-            if self.context.action_context.run_mode != 0 {
+            if self.context.action.run_mode != 0 {
                 self.set_multi_turn(0);
             }
         }
