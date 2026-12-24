@@ -282,6 +282,7 @@ pub fn c_monst(m: &c::monst) -> Monster {
         spotted: m.mspotted() != 0,
         wand_experienced: m.mwandexp() != 0,
         made_by_level_generation: m.mgenmklev() != 0,
+        timed_sleep: m.mtimed_sleep() != 0,
         strategy: MonsterStrategy::from_bits_retain(m.mstrategy),
         goal: coord(m.mgoal),
         traps_seen: m.mtrapseen,

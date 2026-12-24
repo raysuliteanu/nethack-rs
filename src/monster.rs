@@ -76,6 +76,12 @@ pub(crate) const MON_MIGRATING: i64 = 0x04;
 pub(crate) const MON_LIMBO: i64 = 0x08;
 const MON_ENDGAME_FREE: i64 = 0x20;
 pub(crate) const MON_ENDGAME_MIGRATING: i64 = 0x40;
+/// A vault guard waiting at 0,0 for its corridor to go.
+/// C: MON_PARKED
+pub const MON_PARKED: i64 = 0x200;
+/// The terrain effects still to come, C's `enum pending_terrain_effects`.
+/// C: TERRAIN_FALLOUT_MASK
+pub const TERRAIN_FALLOUT_MASK: i64 = 0x7000_0000;
 
 /// A minion's extension.
 /// C: struct emin
@@ -442,6 +448,10 @@ pub struct Monster {
     pub wand_experienced: bool,
     /// C: mgenmklev
     pub made_by_level_generation: bool,
+    /// The monster's freeze is a timed sleep; meaningful only while
+    /// `frozen_timeout` is non-zero and `can_move` is clear.
+    /// C: mtimed_sleep
+    pub timed_sleep: bool,
     /// C: mstrategy
     pub strategy: MonsterStrategy,
     /// C: mgoal
