@@ -428,6 +428,10 @@ changelog version:
     fi
     git-cliff --unreleased --tag "v{{version}}" --prepend CHANGELOG.md
 
+# List docs/upstream-bugs.md by the state of each entry's GitHub issue (needs gh).
+upstream-status:
+    ./scripts/upstream-status.py
+
 # Count C engine functions with a Rust counterpart and validate the markers.
 port-coverage:
     ./scripts/port-coverage.sh
