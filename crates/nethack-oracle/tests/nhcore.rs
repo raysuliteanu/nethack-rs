@@ -18,9 +18,14 @@ use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 unsafe extern "C" {
+    // C's Lua has the names of oracle patch 0006: `nhrs_` and the Lua name.
+    #[link_name = "nhrs_luaL_loadstring"]
     fn luaL_loadstring(state: *mut c::lua_State, source: *const c_char) -> c_int;
+    #[link_name = "nhrs_lua_getglobal"]
     fn lua_getglobal(state: *mut c::lua_State, name: *const c_char) -> c_int;
+    #[link_name = "nhrs_lua_tolstring"]
     fn lua_tolstring(state: *mut c::lua_State, index: c_int, len: *mut usize) -> *const c_char;
+    #[link_name = "nhrs_lua_settop"]
     fn lua_settop(state: *mut c::lua_State, index: c_int);
 }
 

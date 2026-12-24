@@ -492,7 +492,7 @@ give_supplies(void)
         } else {
             struct obj *otmp = readobjnam(name, (struct obj *) 0);
 
-            if (otmp && otmp != &hands_obj)
+            if (otmp && !Is_pseudoobj(otmp))
                 (void) hold_another_object(otmp, "You drop %s.",
                                            doname(otmp), (const char *) 0);
         }

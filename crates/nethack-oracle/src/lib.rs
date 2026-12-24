@@ -427,7 +427,8 @@ impl Oracle {
         u.uconduct.reserved1 = hero.conduct.reserved1 as _;
         u.uconduct.reserved2 = hero.conduct.reserved2 as _;
         u.uconduct.reserved3 = hero.conduct.reserved3 as _;
-        u.uconduct.reserved4 = hero.conduct.reserved4 as _;
+        // 5.0.1 calls the spare `failed_wishes`; the port has not caught up.
+        u.uconduct.failed_wishes = hero.conduct.reserved4 as _;
         // SAFETY: as above.
         unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.shapeshifter_species.0 };
     }
@@ -643,7 +644,7 @@ impl Oracle {
                     reserved1: c.reserved1,
                     reserved2: c.reserved2,
                     reserved3: c.reserved3,
-                    reserved4: c.reserved4,
+                    reserved4: c.failed_wishes,
                 }
             },
         }

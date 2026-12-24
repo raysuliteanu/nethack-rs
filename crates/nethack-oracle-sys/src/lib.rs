@@ -1,4 +1,4 @@
-//! Test-only link to the patched NetHack 5.0.0 engine (`libnh.a`) built by
+//! Test-only link to the patched NetHack 5.0.1 engine (`libnh.a`) built by
 //! `scripts/build-shim-oracle.sh`. Only tests may depend on this crate: the
 //! shipped binary must never link the C engine (ADR 0001).
 //!

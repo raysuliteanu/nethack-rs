@@ -26,6 +26,8 @@ unsafe extern "C" {
     fn nhl_init(sbi: *mut SandboxInfo) -> *mut c_void;
     fn nhl_done(state: *mut c_void);
     fn nhl_pcall(state: *mut c_void, nargs: c_int, nresults: c_int, name: *const c_char) -> c_int;
+    // C's Lua has the names of oracle patch 0006: `nhrs_` and the Lua name.
+    #[link_name = "nhrs_luaL_loadbufferx"]
     fn luaL_loadbufferx(
         state: *mut c_void,
         buffer: *const c_char,
@@ -33,6 +35,7 @@ unsafe extern "C" {
         name: *const c_char,
         mode: *const c_char,
     ) -> c_int;
+    #[link_name = "nhrs_lua_tolstring"]
     fn lua_tolstring(state: *mut c_void, index: c_int, len: *mut usize) -> *const c_char;
 }
 
