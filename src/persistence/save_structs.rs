@@ -179,7 +179,7 @@ impl SavedLayout for Monster {
         f.small_bits(5, &mut self.worm_number);
         list!(f, self;
             bit: temporarily_lit, ever_seen, spotted, wand_experienced,
-                made_by_level_generation;
+                made_by_level_generation, timed_sleep;
         );
         let mut strategy = self.strategy.bits();
         f.u64(&mut strategy);
