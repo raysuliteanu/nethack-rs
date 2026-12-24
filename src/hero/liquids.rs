@@ -528,7 +528,7 @@ impl Game {
         // A check for items which will be destroyed, set before taking any
         // off: that may drop the hero into lava again.
         let protected = if survives {
-            0
+            Vec::new()
         } else {
             self.mark_things_lava_burns()
         };
@@ -542,7 +542,7 @@ impl Game {
             told += 1;
             self.options.instance_flags.in_lava_effects += 1; // (See above.)
             self.armor_off(crate::action::wear::ArmorSlot::Boots);
-            if self.objects.get(boots).id != protected {
+            if !protected.contains(&self.objects.get(boots).id) {
                 self.use_up(boots);
             }
             self.options.instance_flags.in_lava_effects -= 1;
@@ -561,7 +561,7 @@ impl Game {
                 let lava = self.water_body_name(hero.x, hero.y);
                 self.you(&format!("fall into the {lava}!"));
             }
-            return self.hero_burns_up(damage, protected, burnt, told);
+            return self.hero_burns_up(damage, &protected, burnt, told);
         }
         if !self.water_walking() && (self.hero.trap_turns == 0 || self.hero.trap_type != TT_LAVA) {
             // The hero is fire resistant here, unless taking off the boots
@@ -589,22 +589,27 @@ impl Game {
     }
 
     /// Marks what the hero carries that lava destroys with `in_use`; gives the
-    /// id of the thing that was marked before, which is to be kept, or 0.
+    /// ids of the things that were marked before, which are to be kept: a
+    /// caller still expects to hold each (the scroll being read and the boots
+    /// it destroys, say).
     /// C: trap.c:lava_effects()
-    fn mark_things_lava_burns(&mut self) -> u32 {
-        let mut protected = 0;
+    fn mark_things_lava_burns(&mut self) -> Vec<u32> {
+        /// C: SIZE(protect_oid)
+        const MOST_PROTECTED: usize = 4;
+        let mut protected = Vec::new();
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
             let id = o.id;
             if o.in_use {
                 // Taking something off sets it.
-                if protected == 0 {
-                    protected = id;
+                if protected.len() < MOST_PROTECTED {
+                    protected.push(id);
                     self.objects.get_mut(object).in_use = false;
                 } else {
                     let name = self.simple_object_names(object);
+                    let others = protected.len();
                     self.impossible(&format!(
-                        "lava_effects: '{name}' (#{id}) is already in use; so is #{protected}."
+                        "lava_effects: '{name}' (#{id}) is in use; so are {others} others."
                     ));
                 }
                 continue;
@@ -626,17 +631,16 @@ impl Game {
 
     /// The hero dies in lava, and gets out of it if their life is saved.
     /// C: trap.c:lava_effects()
-    fn hero_burns_up(&mut self, damage: i32, protected: u32, burnt: i32, told: i32) -> bool {
+    fn hero_burns_up(&mut self, damage: i32, protected: &[u32], burnt: i32, told: i32) -> bool {
         let survives =
             self.has_property(LIFESAVED) || self.flags.explore || self.options.wizard_mode;
         let (mut burnt, mut told) = (burnt, told);
         self.options.instance_flags.in_lava_effects += 1; // (See above.)
-        for object in self.objects.object_chain(self.hero_extras.inventory) {
-            if !self.objects.contains(object) {
-                continue;
-            }
+        let mut next = self.hero_extras.inventory;
+        while let Some(object) = next {
             let o = self.objects.get(object);
-            if o.id == protected {
+            next = o.next;
+            if protected.contains(&o.id) {
                 // Skip protected item; caller expects to retain access.
                 self.objects.get_mut(object).in_use = true;
             } else if o.kind == SPE_BOOK_OF_THE_DEAD {
@@ -659,6 +663,18 @@ impl Game {
                 }
                 self.use_up_all(object);
                 burnt += 1;
+                // Taking off burning gloves while wielding a cockatrice corpse
+                // turns the hero to stone, and life-saving then uses up the
+                // amulet, which might be the next item: if so, start over;
+                // whatever was already burned is gone.
+                if next.is_some_and(|next| {
+                    !self
+                        .objects
+                        .object_chain(self.hero_extras.inventory)
+                        .contains(&next)
+                }) {
+                    next = self.hero_extras.inventory;
+                }
             }
         }
         let untold = burnt - told;
