@@ -579,6 +579,10 @@ impl Game {
         if natural != NON_PM {
             let cancelled = m.cancelled;
             self.change_shape(monster, Some(natural), true, false);
+            // Reverting might have killed it.
+            if self.monsters.get(monster).is_dead() {
+                return;
+            }
             let m = self.monsters.get_mut(monster);
             m.shapeshifter_species = NON_PM;
             m.cancelled |= cancelled; // Newcham() may uncancel it.
