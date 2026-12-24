@@ -4,6 +4,7 @@
 - Date: 2026-11-29
 - Deciders: project maintainer
 - Supersedes: none
+- Superseded in part by: [0016](0016-stage-2-frees-structure.md)
 
 ## Context
 

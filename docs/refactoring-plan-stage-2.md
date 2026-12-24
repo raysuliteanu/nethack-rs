@@ -1,6 +1,6 @@
 # Refactoring plan, stage 2
 
-Status: proposed, not approved. Nothing here is started.
+Status: approved on 2026-12-23. Nothing here is started.
 
 [Stage 1](refactoring-plan.md) reorganised the code and kept every function
 in line with the C function it ports
@@ -55,8 +55,11 @@ The dependency graph was rebuilt at the end of stage 1 (the method of
 
 ## Decisions to make first
 
-Each is an ADR, and each is the owner's to make. My recommendation is
-given with each.
+All four were decided as recommended, on 2026-12-23, and are ADRs
+[0016](adr/0016-stage-2-frees-structure.md),
+[0017](adr/0017-c-markers-many-to-many.md),
+[0018](adr/0018-c-widths-stay-in-stage-2.md) and
+[0019](adr/0019-three-crates.md).
 
 1. **What stage 2 frees.** An ADR that supersedes the parts of
    [0004](adr/0004-game-state-model.md) that make `Game` one struct, and
