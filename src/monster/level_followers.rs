@@ -676,6 +676,11 @@ impl Game {
             }
             self.set_malign(monster);
         } else if turns > 0 {
+            // Its hunger was read relative to now; it went on while away.
+            let extensions = self.monsters.get_mut(monster).extensions.as_mut();
+            if let Some(pet) = extensions.and_then(|x| x.pet.as_mut()) {
+                pet.hungry_time = pet.hungry_time.wrapping_sub(turns);
+            }
             // Regenerate monsters while on another level.
             self.monster_catches_up(monster, turns);
         }

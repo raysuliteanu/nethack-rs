@@ -754,7 +754,9 @@ impl Game {
     /// C: restore.c:restdamage()
     /// C: restore.c:find_lev_obj()
     /// C: restore.c:rest_adjust_levelflags()
+    /// C: restore.c:bones_time_adjust()
     /// C: restore.c:clear_id_mapping()
+    /// C: decl.c:level_status_init()
     /// C: dungeon.c:load_exclusions()
     /// C: track.c:rest_track()
     pub(super) fn restore_level(
@@ -833,7 +835,11 @@ impl Game {
         self.level_extras.up_destination = reader.structure(Default::default())?;
         self.level_extras.down_destination = reader.structure(Default::default())?;
         reader.structure(FlagsOfLevel(&mut self.level))?;
+        // Kept relative to the level's time, or for bones to the dead hero's.
         self.level.stasis_until = self.level.stasis_until.wrapping_add(self.clock.moves);
+        if source != LevelSource::Bones {
+            self.level.stasis_until = self.level.stasis_until.wrapping_sub(elapsed);
+        }
         let door_room = reader.count()?;
         let doors = (0..door_room).map(|_| reader.coord());
         self.level.doors = doors.collect::<Result<_, _>>()?;

@@ -449,7 +449,14 @@ impl Game {
                 writer.i8(self.level.memory[cell_index(x, y)].last_seen_terrain as i8);
             }
         }
-        let turn = self.clock.moves;
+        // A level copied between files keeps the time it was left, as
+        // `restore_level()` leaves it.
+        let turn =
+            if self.hero.level.level == 0 || self.program.state.restoring == Restoring::Levels {
+                self.clock.level_left_at
+            } else {
+                self.clock.moves
+            };
         writer.i64(turn);
         // Levels of the same dungeon are kept relative to this one, as it may
         // come back in another game's dungeon.
