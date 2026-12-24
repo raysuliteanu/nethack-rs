@@ -291,7 +291,9 @@ impl Game {
                 let text = if self.hero.current_species == PM_GOLD_GOLEM {
                     let currency = self.hero.currency(&mut self.rng, 2);
                     format!("You feel like a million {currency}!")
-                } else if self.money_count() != 0 || self.hidden_gold(true) != 0 {
+                } else if self.hero_extras.money_count(&self.objects) != 0
+                    || self.hero_extras.hidden_gold(&self.objects, true) != 0
+                {
                     "You feel worried about your future financial situation.".to_owned()
                 } else if let Some(steed) = self.hero.steed.filter(|_| steed_has_gold) {
                     let article = if self.monsters.get(steed).tameness != 0 {
@@ -1010,7 +1012,7 @@ impl Game {
         let o = self.objects.get(ball);
         let (charged, cancelled) = (o.special > 0, o.special < 0);
         let (blessed, cursed, artifact) = (o.blessed, o.cursed, o.artifact != 0);
-        let difficulty = if self.is_quest_artifact(ball) {
+        let difficulty = if self.objects.is_quest_artifact(&self.hero_extras, ball) {
             8
         } else if blessed {
             16

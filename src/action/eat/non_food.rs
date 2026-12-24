@@ -12,8 +12,11 @@
 //! C: eat.c
 
 use crate::command::ECMD_TIME;
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::object::ObjectStore;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::WornSlots;
@@ -296,12 +299,24 @@ impl Game {
             RIN_INCREASE_ACCURACY => {
                 self.accessory_has_effect(object);
                 let bonus = i32::from(self.hero.to_hit_bonus);
-                self.hero.to_hit_bonus = self.bounded_increase(bonus, special, kind) as i8;
+                self.hero.to_hit_bonus = self.hero_extras.bounded_increase(
+                    &self.objects,
+                    &mut self.rng,
+                    bonus,
+                    special,
+                    kind,
+                ) as i8;
             }
             RIN_INCREASE_DAMAGE => {
                 self.accessory_has_effect(object);
                 let bonus = i32::from(self.hero.damage_bonus);
-                self.hero.damage_bonus = self.bounded_increase(bonus, special, kind) as i8;
+                self.hero.damage_bonus = self.hero_extras.bounded_increase(
+                    &self.objects,
+                    &mut self.rng,
+                    bonus,
+                    special,
+                    kind,
+                ) as i8;
             }
             RIN_PROTECTION | AMULET_OF_GUARDING => {
                 self.accessory_has_effect(object);
@@ -309,7 +324,13 @@ impl Game {
                 // Fixed amount for amulet.
                 let more = if kind == RIN_PROTECTION { special } else { 2 };
                 let blessed = self.hero.divine_protection;
-                self.hero.divine_protection = self.bounded_increase(blessed, more, kind);
+                self.hero.divine_protection = self.hero_extras.bounded_increase(
+                    &self.objects,
+                    &mut self.rng,
+                    blessed,
+                    more,
+                    kind,
+                );
                 self.display.state.update_status = true;
             }
             RIN_FREE_ACTION => {
@@ -431,35 +452,41 @@ impl Game {
             _ => {}
         }
     }
+}
 
+impl HeroExtras {
     /// Bonus `old` after eating a ring of type `kind` that is good for
     /// `increase`: the higher it is, the less it grows.
     /// C: eat.c:bounded_increase()
-    fn bounded_increase(&mut self, old: i32, increase: i32, kind: ObjectTypeId) -> i32 {
+    fn bounded_increase(
+        &self,
+        objects: &ObjectStore,
+        rng: &mut GameRng,
+        old: i32,
+        increase: i32,
+        kind: ObjectTypeId,
+    ) -> i32 {
         // Don't include any amount coming from worn rings (except for
         // protection, which is kept elsewhere).
-        let worn: i32 = [
-            self.hero_extras.worn.right_ring,
-            self.hero_extras.worn.left_ring,
-        ]
-        .into_iter()
-        .flatten()
-        .map(|r| self.objects.get(r))
-        .filter(|r| r.kind == kind && kind != RIN_PROTECTION)
-        .map(|r| i32::from(r.special))
-        .sum();
+        let worn: i32 = [self.worn.right_ring, self.worn.left_ring]
+            .into_iter()
+            .flatten()
+            .map(|r| objects.get(r))
+            .filter(|r| r.kind == kind && kind != RIN_PROTECTION)
+            .map(|r| i32::from(r.special))
+            .sum();
         let own = old - worn;
         let (size, more) = (own.abs(), increase.abs());
         let sign = increase.signum();
         let increase = if more == 0 || own.signum() != sign || size + more < 10 {
             increase
         } else if size + more < 20 {
-            let more = self.rng.roll(more);
+            let more = rng.roll(more);
             sign * if size + more < 10 { 10 - size } else { more }
         } else if size + more < 40 {
-            let more = i32::from(self.rng.below(more) != 0);
+            let more = i32::from(rng.below(more) != 0);
             sign * if size + more < 20 {
-                self.rng.roll(20 - size)
+                rng.roll(20 - size)
             } else {
                 more
             }

@@ -13,6 +13,7 @@
 //! C: weapon.c
 
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
@@ -535,7 +536,9 @@ impl Game {
             let (x, y) = (m.position.x, m.position.y);
             if self.can_see_monster(monster) {
                 let what = self.the_object_with_verb(object, Some("shine"));
-                let how = self.artifact_light_description(object);
+                let how = self
+                    .objects
+                    .artifact_light_description(&self.hero_extras, object);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monster_body_part(monster, HAND);
                 self.print_message(&format!("{what} {how} in {name} {hand}!"));
@@ -550,35 +553,6 @@ impl Game {
         }
         self.objects.get_mut(object).worn_mask = W_WEP;
         true
-    }
-
-    /// How brightly lit artifact `object` shines.
-    /// C: light.c:arti_light_description()
-    pub(crate) fn artifact_light_description(&self, object: ObjectId) -> &'static str {
-        let radius = self.artifact_light_radius(object) as usize;
-        ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
-    }
-
-    /// How far lit artifact `object` shines.
-    /// C: light.c:arti_light_radius()
-    pub(crate) fn artifact_light_radius(&self, object: ObjectId) -> i16 {
-        let o = self.objects.get(object);
-        if !o.lit || !self.objects.artifact_light(object) {
-            return 0;
-        }
-        let mut radius = if o.blessed {
-            3
-        } else if !o.cursed {
-            2
-        } else {
-            1
-        };
-        if self.hero_extras.worn.skin == Some(object) {
-            radius = 1;
-        } else if o.kind == GOLD_DRAGON_SCALE_MAIL {
-            radius += 1; // DSM but not scales.
-        }
-        radius
     }
 
     /// The hand or hands that monster `monster` holds `object` in.
@@ -629,6 +603,41 @@ impl Game {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
         }
+    }
+}
+
+impl ObjectStore {
+    /// How brightly lit artifact `object` shines.
+    /// C: light.c:arti_light_description()
+    pub(crate) fn artifact_light_description(
+        &self,
+        hero_extras: &HeroExtras,
+        object: ObjectId,
+    ) -> &'static str {
+        let radius = self.artifact_light_radius(hero_extras, object) as usize;
+        ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
+    }
+
+    /// How far lit artifact `object` shines.
+    /// C: light.c:arti_light_radius()
+    pub(crate) fn artifact_light_radius(&self, hero_extras: &HeroExtras, object: ObjectId) -> i16 {
+        let o = self.get(object);
+        if !o.lit || !self.artifact_light(object) {
+            return 0;
+        }
+        let mut radius = if o.blessed {
+            3
+        } else if !o.cursed {
+            2
+        } else {
+            1
+        };
+        if hero_extras.worn.skin == Some(object) {
+            radius = 1;
+        } else if o.kind == GOLD_DRAGON_SCALE_MAIL {
+            radius += 1; // DSM but not scales.
+        }
+        radius
     }
 }
 

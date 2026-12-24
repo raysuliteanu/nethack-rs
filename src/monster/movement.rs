@@ -1886,7 +1886,7 @@ impl Game {
             // Hostiles with ranged weapon or attack try to stay away.
             (approach, range_min, range_max) = self.balks_at_approaching(approach, monster);
             if !should_see
-                && self.can_track(&t)
+                && self.hero_extras.can_track(&self.objects, &t)
                 && let Some(spot) = self
                     .hero_extras
                     .hero_trail_near(Coord { x: old_x, y: old_y })
@@ -2503,7 +2503,8 @@ impl Game {
         } else if unseen {
             // Xorns can smell quantities of valuable metal like that in solid
             // gold coins, treat as seen.
-            let smells = t.index == i32::from(PM_XORN.0) && self.money_count() != 0;
+            let smells =
+                t.index == i32::from(PM_XORN.0) && self.hero_extras.money_count(&self.objects) != 0;
             i32::from(!smells)
         } else if displaced {
             if self.display.vision.could_see(old_x, old_y) {

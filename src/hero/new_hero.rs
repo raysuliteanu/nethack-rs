@@ -1149,20 +1149,6 @@ impl Game {
         object_type
     }
 
-    /// Substitutes the race's version of a starting object.
-    /// C: u_init.c:ini_inv_obj_substitution()
-    fn initial_inventory_substitution(&mut self, object: ObjectId) -> ObjectTypeId {
-        if self.hero_extras.race.species != PM_HUMAN {
-            let object_type = self.objects.get(object).kind;
-            if let Some(&(_, _, substitute)) = INV_SUBS.iter().find(|&&(race, item, _)| {
-                race == self.hero_extras.race.species && item == object_type
-            }) {
-                self.objects.get_mut(object).kind = substitute;
-            }
-        }
-        self.objects.get(object).kind
-    }
-
     /// Makes a starting object known and sets its quantity, enchantment
     /// and blessing; true to stop making more like it.
     /// C: u_init.c:ini_inv_adjust_obj()
@@ -1331,7 +1317,8 @@ impl Game {
                 continue;
             }
             let object = self.make_object(object_type, true, false);
-            self.initial_inventory_substitution(object);
+            self.objects
+                .initial_inventory_substitution(&self.hero_extras, object);
             if self.initial_inventory_adjust_object(item, object) {
                 quantity = 1;
             }
@@ -1370,7 +1357,7 @@ impl Game {
         if self.hero.starting_gold != 0 {
             self.initial_inventory(&INI_MONEY);
         }
-        self.hero.starting_gold += self.hidden_gold(true);
+        self.hero.starting_gold += self.hero_extras.hidden_gold(&self.objects, true);
         self.init_attributes(75);
         self.vary_initial_attributes();
         self.hero_init_carry_attribute_boost();
@@ -1501,7 +1488,7 @@ impl Game {
         let o = self.objects.get_mut(item);
         let was_thrown = o.how_lost == LOST_THROWN;
         if std::mem::take(&mut self.context.loot_reset_just_picked) {
-            self.reset_just_picked();
+            self.objects.reset_just_picked(&self.hero_extras);
         }
         self.note_special_item_gained(item);
 
@@ -1536,7 +1523,8 @@ impl Game {
                 previous = Some(o);
                 object = self.objects.get(o).next;
             }
-            self.assign_inventory_letter(item);
+            self.objects
+                .assign_inventory_letter(&mut self.hero_extras, item);
             match previous {
                 Some(p) if !self.flags.invlet_constant => {
                     self.objects.get_mut(p).next = Some(item);
@@ -1546,7 +1534,7 @@ impl Game {
                     self.objects.get_mut(item).next = self.hero_extras.inventory;
                     self.hero_extras.inventory = Some(item);
                     if self.flags.invlet_constant {
-                        self.reorder_inventory();
+                        self.hero_extras.reorder_inventory(&mut self.objects);
                     }
                 }
             }
@@ -1579,7 +1567,12 @@ impl Game {
     pub(crate) fn set_luck_bonus(&mut self) {
         const LUCKADD: i8 = 3;
         let luck_bonus = self.stone_luck(true);
-        self.hero.luck_bonus = if luck_bonus == 0 && self.carrying(LUCKSTONE).is_none() {
+        self.hero.luck_bonus = if luck_bonus == 0
+            && self
+                .hero_extras
+                .carrying(&self.objects, LUCKSTONE)
+                .is_none()
+        {
             0
         } else if luck_bonus >= 0 {
             LUCKADD
@@ -1744,6 +1737,27 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+impl ObjectStore {
+    /// Substitutes the race's version of a starting object.
+    /// C: u_init.c:ini_inv_obj_substitution()
+    fn initial_inventory_substitution(
+        &mut self,
+        hero_extras: &HeroExtras,
+        object: ObjectId,
+    ) -> ObjectTypeId {
+        if hero_extras.race.species != PM_HUMAN {
+            let object_type = self.get(object).kind;
+            if let Some(&(_, _, substitute)) = INV_SUBS
+                .iter()
+                .find(|&&(race, item, _)| race == hero_extras.race.species && item == object_type)
+            {
+                self.get_mut(object).kind = substitute;
+            }
+        }
+        self.get(object).kind
+    }
 }
 
 /// The quantity of a starting object.

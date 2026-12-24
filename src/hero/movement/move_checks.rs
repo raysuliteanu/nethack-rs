@@ -523,12 +523,17 @@ impl Game {
                     && !self.could_move_onto_boulder(hero_x, hero_y)
                     && !(self.catalog.monster_types[you.index()].tunnels()
                         && !self.catalog.monster_types[you.index()].needs_pick())
-                    && self.carrying(nethack_data::tables::ids::PICK_AXE).is_none()
                     && self
-                        .carrying(nethack_data::tables::ids::DWARVISH_MATTOCK)
+                        .hero_extras
+                        .carrying(&self.objects, nethack_data::tables::ids::PICK_AXE)
+                        .is_none()
+                    && self
+                        .hero_extras
+                        .carrying(&self.objects, nethack_data::tables::ids::DWARVISH_MATTOCK)
                         .is_none()
                     && !self
-                        .carrying(nethack_data::tables::ids::WAN_DIGGING)
+                        .hero_extras
+                        .carrying(&self.objects, nethack_data::tables::ids::WAN_DIGGING)
                         .is_some_and(|o| {
                             !self.catalog.object_types.types[self.objects.get(o).kind.index()]
                                 .name_known

@@ -637,7 +637,7 @@ impl Game {
     fn brings_digging_tool(&self) -> bool {
         let hero = self.hero.position;
         [PICK_AXE, DWARVISH_MATTOCK].into_iter().any(|tool| {
-            self.carrying(tool).is_some()
+            self.hero_extras.carrying(&self.objects, tool).is_some()
                 || (self.hero.fast() && self.object_kind_at(tool, hero.x, hero.y))
         })
     }
@@ -1267,8 +1267,11 @@ impl Game {
             || m.is_helpless()
             || !(x == post.x - 1 || x == post.x + 1 || y == post.y - 1 || y == post.y + 1)
             || !(self.hero.invisible()
-                || self.carrying(PICK_AXE).is_some()
-                || self.carrying(DWARVISH_MATTOCK).is_some()
+                || self.hero_extras.carrying(&self.objects, PICK_AXE).is_some()
+                || self
+                    .hero_extras
+                    .carrying(&self.objects, DWARVISH_MATTOCK)
+                    .is_some()
                 || self.hero.steed.is_some())
         {
             return false;
@@ -1517,7 +1520,8 @@ impl Game {
         };
         if !self.hero.swallowed
             && (self.hero_extras.worn.chain.is_some_and(lies_here)
-                || (self.ball_is_on_floor() && self.hero_extras.worn.ball.is_some_and(lies_here)))
+                || (self.hero_extras.ball_is_on_floor(&self.objects)
+                    && self.hero_extras.worn.ball.is_some_and(lies_here)))
         {
             // Either the ball or chain is in the repair location. Take the
             // easy way out and put ball&chain under hero.
@@ -1737,7 +1741,8 @@ impl Game {
             }
             self.move_monster_to(shopkeeper, at, RLOC_MSG);
         }
-        let funds = self.money_count() + self.monsters.shop_of(shopkeeper).credit;
+        let funds =
+            self.hero_extras.money_count(&self.objects) + self.monsters.shop_of(shopkeeper).credit;
         if (!self.hero.is_within_hero_distance(at, 1) && !in_shop)
             || cannot_mollify
             || funds < cost

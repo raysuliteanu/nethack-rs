@@ -18,12 +18,14 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
@@ -992,7 +994,7 @@ impl Game {
                     .hero_extras
                     .worn
                     .helmet
-                    .is_some_and(|h| self.is_quest_artifact(h))
+                    .is_some_and(|h| self.objects.is_quest_artifact(&self.hero_extras, h))
                 && self.hates_blessings(Creature::Monster(monster));
             result.damage = if mitre {
                 (result.damage + 1) / 2
@@ -1340,7 +1342,7 @@ impl Game {
             } else {
                 self.rng.range(10, 6)
             };
-            if (blast || reason == "gas cloud") && self.wears_wet_towel() {
+            if (blast || reason == "gas cloud") && self.hero_extras.wears_wet_towel(&self.objects) {
                 loss = (loss + 1) / 2; // Worn towel.
             }
             self.lose_hit_points(loss, killer);
@@ -1360,14 +1362,6 @@ impl Game {
         self.encumbrance_message();
     }
 
-    /// C macro: youprop.h:Half_gas_damage()
-    pub(crate) fn wears_wet_towel(&self) -> bool {
-        self.hero_extras.worn.blindfold.is_some_and(|b| {
-            let b = self.objects.get(b);
-            b.kind == TOWEL && b.special > 0
-        })
-    }
-
     /// Kills monster `monster` after it has lost `damage` hit points to the
     /// hero's passive attack.
     /// C: mhitu.c:assess_dmg()
@@ -1385,5 +1379,15 @@ impl Game {
         } else {
             ATTACK_HIT
         }
+    }
+}
+
+impl HeroExtras {
+    /// C macro: youprop.h:Half_gas_damage()
+    pub(crate) fn wears_wet_towel(&self, objects: &ObjectStore) -> bool {
+        self.worn.blindfold.is_some_and(|b| {
+            let b = objects.get(b);
+            b.kind == TOWEL && b.special > 0
+        })
     }
 }

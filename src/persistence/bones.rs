@@ -99,7 +99,7 @@ impl Game {
         // Normally done by savebones(), but that's too late in this case.
         self.unleash_all();
         if let Some(shopkeeper) = shopkeeper {
-            let money = self.money_count();
+            let money = self.hero_extras.money_count(&self.objects);
             if money != 0 {
                 self.pay_monster(shopkeeper, money);
             }
@@ -654,7 +654,9 @@ impl Game {
             }
             let name = o.given_name().unwrap_or_default().to_owned();
             if o.artifact != 0 {
-                if self.catalog.exist_artifact(o.kind, &name) || self.is_quest_artifact(object) {
+                if self.catalog.exist_artifact(o.kind, &name)
+                    || self.objects.is_quest_artifact(&self.hero_extras, object)
+                {
                     // Prevent duplicate--revert to ordinary object.
                     let o = self.objects.get_mut(object);
                     o.artifact = 0;

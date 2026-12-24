@@ -20,6 +20,7 @@ use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::{Death, Killer};
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{ARM, FACE, FOOT, HAND, HEAD};
 use crate::monster::traits::Creature;
@@ -90,7 +91,10 @@ fn throw_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Downplay;
     }
     let slinging = game.is_slinging();
-    let returns = game.comes_back(object, o.worn_mask) && game.can_throw_hammer(object);
+    let returns = game
+        .objects
+        .comes_back(&game.hero_extras, object, o.worn_mask)
+        && game.can_throw_hammer(object);
     let suggested = if returns {
         true
     } else if o.quantity == 1
@@ -122,15 +126,6 @@ impl Game {
             .worn
             .weapon
             .is_some_and(|w| self.objects.object_skill(&self.catalog, w) == P_SLING.0)
-    }
-
-    /// Whether `object`, thrown when worn as `worn_mask` says, comes back.
-    /// C macro: dothrow.c:AutoReturn()
-    fn comes_back(&self, object: ObjectId, worn_mask: WornSlots) -> bool {
-        let o = self.objects.get(object);
-        let hammer = ArtifactNumber(i16::from(o.artifact)) == ART_MJOLLNIR
-            && self.hero_extras.role.species == PM_VALKYRIE;
-        o.kind == BOOMERANG || (worn_mask.contains(W_WEP) && (o.kind == AKLYS || hammer))
     }
 
     /// Whether the hero is strong enough to throw `object`, if it is Mjollnir.
@@ -273,7 +268,9 @@ impl Game {
         // Wielding an aklys (or Mjollnir that will return), with nothing in the
         // quiver but ammunition: throw what is wielded.
         let returning = wielded.filter(|&w| {
-            self.comes_back(w, self.objects.get(w).worn_mask) && self.can_throw_hammer(w)
+            self.objects
+                .comes_back(&self.hero_extras, w, self.objects.get(w).worn_mask)
+                && self.can_throw_hammer(w)
         });
         if returning.is_some() && object.is_none_or(|o| self.objects.is_ammo(&self.catalog, o)) {
             object = returning;
@@ -555,7 +552,9 @@ impl Game {
             };
             count += i32::from(racial);
             // Those who have the quest artifact launcher.
-            if shoots && launcher.is_some_and(|w| self.is_quest_artifact(w)) {
+            if shoots
+                && launcher.is_some_and(|w| self.objects.is_quest_artifact(&self.hero_extras, w))
+            {
                 count += 1;
             }
         }
@@ -723,8 +722,10 @@ impl Game {
 
         self.context.loop_state.thrown_object = Some(object);
         self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_THROWN;
-        self.context.loop_state.returning_missile =
-            self.comes_back(object, from.worn_mask).then_some(object);
+        self.context.loop_state.returning_missile = self
+            .objects
+            .comes_back(&self.hero_extras, object, from.worn_mask)
+            .then_some(object);
         // Note: not applicable to the hero's direction of 0, 0, 0.
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         let hero = self.hero.position;
@@ -1328,6 +1329,17 @@ impl Game {
         self.stack_object(gold);
         self.update_location(x, y);
         Ok(())
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object`, thrown when worn as `worn_mask` says, comes back.
+    /// C macro: dothrow.c:AutoReturn()
+    fn comes_back(&self, hero_extras: &HeroExtras, object: ObjectId, worn_mask: WornSlots) -> bool {
+        let o = self.get(object);
+        let hammer = ArtifactNumber(i16::from(o.artifact)) == ART_MJOLLNIR
+            && hero_extras.role.species == PM_VALKYRIE;
+        o.kind == BOOMERANG || (worn_mask.contains(W_WEP) && (o.kind == AKLYS || hammer))
     }
 }
 
@@ -2342,7 +2354,7 @@ impl Game {
     /// C macro: dothrow.c:special_obj_hits_leader()
     fn is_thing_for_leader(&self, object: ObjectId, monster: MonsterId) -> bool {
         let o = self.objects.get(object);
-        (self.is_quest_artifact(object)
+        (self.objects.is_quest_artifact(&self.hero_extras, object)
             || self.catalog.object_types.types[o.kind.index()].unique
             || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known))
             && self.monsters.get(monster).id == self.hero_extras.quest_status.leader_id

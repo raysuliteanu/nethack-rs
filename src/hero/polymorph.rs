@@ -744,7 +744,7 @@ impl Game {
         // Allow extinct.
         if !self.catalog.genocided(species) {
             let lit = self.objects.get(armor).lit;
-            let light = self.artifact_light_radius(armor);
+            let light = self.objects.artifact_light_radius(&self.hero_extras, armor);
             let kind = self.objects.get(armor).kind;
             if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&kind) {
                 // Dragon scales remain intact as skin.
@@ -1572,7 +1572,7 @@ impl Game {
         let Some(skin) = self.hero_extras.worn.skin else {
             return;
         };
-        let light = self.artifact_light_radius(skin);
+        let light = self.objects.artifact_light_radius(&self.hero_extras, skin);
         if !silently {
             self.your("skin returns to its original form.");
         }

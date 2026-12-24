@@ -47,7 +47,9 @@ impl Game {
         if !self.hero_can_invoke() {
             return;
         }
-        let candelabrum = self.carrying(CANDELABRUM_OF_INVOCATION);
+        let candelabrum = self
+            .hero_extras
+            .carrying(&self.objects, CANDELABRUM_OF_INVOCATION);
         self.set_multi_turn(0); // Stop running or travelling.
         let place = if let Some(steed) = self.hero.steed {
             format!("beneath {}", self.monster_name_your(steed))

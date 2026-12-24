@@ -118,7 +118,7 @@ impl Game {
                 .objects
                 .object_chain(self.hero_extras.inventory)
                 .into_iter()
-                .find(|&o| self.is_quest_artifact(o));
+                .find(|&o| self.objects.is_quest_artifact(&self.hero_extras, o));
             self.finish_quest(object);
         } else if self.hero_extras.quest_status.got_quest {
             self.show_role_text("encourage");
@@ -237,7 +237,9 @@ impl Game {
     /// hero threw, or sees the hero's Amulet.
     /// C: quest.c:finish_quest()
     pub(crate) fn finish_quest(&mut self, object: Option<ObjectId>) {
-        if let Some(object) = object.filter(|&o| !self.is_quest_artifact(o)) {
+        if let Some(object) =
+            object.filter(|&o| !self.objects.is_quest_artifact(&self.hero_extras, o))
+        {
             if self.hero.deaf() {
                 return; // Optional, unlike quest completion.
             }
@@ -260,7 +262,7 @@ impl Game {
             // stopped in on the way back up.
             self.show_role_text("hasamulet");
             // Leader identifies the real amulet but ignores any fakes.
-            if let Some(amulet) = self.carrying(AMULET_OF_YENDOR) {
+            if let Some(amulet) = self.hero_extras.carrying(&self.objects, AMULET_OF_YENDOR) {
                 self.fully_identify_object(amulet);
                 self.update_inventory();
             }
@@ -273,7 +275,11 @@ impl Game {
             });
             // Should have obtained bell during quest; if not, suggest
             // returning for it now.
-            if self.carrying(BELL_OF_OPENING).is_none() {
+            if self
+                .hero_extras
+                .carrying(&self.objects, BELL_OF_OPENING)
+                .is_none()
+            {
                 self.show_common_text("quest_complete_no_bell");
             }
         }
@@ -402,10 +408,10 @@ impl Game {
     /// C: questpgr.c:find_qarti()
     fn quest_artifact_is_here(&self) -> bool {
         fn among(g: &Game, first: Option<ObjectId>) -> bool {
-            g.objects
-                .object_chain(first)
-                .into_iter()
-                .any(|o| g.is_quest_artifact(o) || among(g, g.objects.get(o).contents))
+            g.objects.object_chain(first).into_iter().any(|o| {
+                g.objects.is_quest_artifact(&g.hero_extras, o)
+                    || among(g, g.objects.get(o).contents)
+            })
         }
         among(self, self.level.floor_objects)
             || among(self, self.level.buried_objects)

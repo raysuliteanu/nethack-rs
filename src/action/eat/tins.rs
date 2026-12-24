@@ -371,7 +371,7 @@ impl Game {
     /// Opens a tin with tin opener `object`.
     /// C: eat.c:use_tin_opener()
     pub(in crate::action) fn use_tin_opener(&mut self, object: ObjectId) -> i32 {
-        if self.carrying(TIN).is_none() {
+        if self.hero_extras.carrying(&self.objects, TIN).is_none() {
             self.you("have no tin to open.");
             return ECMD_OK;
         }

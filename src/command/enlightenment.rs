@@ -412,7 +412,7 @@ impl Game {
                 let has_eyes = self.creature_type(Creature::Hero).has_eyes();
                 let left =
                     self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
-                if creamed < left || self.hero_blindfolded() || !has_eyes {
+                if creamed < left || self.hero_extras.hero_blindfolded(&self.objects) || !has_eyes {
                     info.push_str(", cover");
                 }
                 info.push_str("ed by sticky goop");
@@ -804,8 +804,8 @@ impl Game {
         self.report_fact(report, "Your armor class ", "is ", "was ", &text);
 
         // Gold; similar to doprgold (#showgold) but without shop billing info.
-        let money = self.money_count();
-        let hidden = self.hidden_gold(over);
+        let money = self.hero_extras.money_count(&self.objects);
+        let hidden = self.hero_extras.hidden_gold(&self.objects, over);
         let mut text = if money == 0 {
             format!(" Your wallet {} empty", if over { "was" } else { "is" })
         } else {
@@ -889,7 +889,8 @@ impl Game {
         hidden |= match index {
             A_STR => cursed(self, worn.gloves, GAUNTLETS_OF_POWER),
             A_CON => {
-                self.wields_artifact(ART_OGRESMASHER)
+                self.hero_extras
+                    .wields_artifact(&self.objects, ART_OGRESMASHER)
                     && worn.weapon.is_some_and(|w| self.objects.get(w).cursed)
             }
             A_INT | A_WIS => cursed(self, worn.helmet, DUNCE_CAP),
@@ -2020,7 +2021,7 @@ impl Game {
                 self.report_fact(report, "You ", "take", "took", &text);
             }
         }
-        if self.wears_wet_towel() {
+        if self.hero_extras.wears_wet_towel(&self.objects) {
             let text = " reduced poison gas damage";
             self.report_fact(report, "You ", "take", "took", text);
         }
@@ -2174,7 +2175,12 @@ impl Game {
             0 => {}
             _ => self.you_had(report, "reduced luck"),
         }
-        if self.carrying(LUCKSTONE).is_some() || self.stone_luck(true) != 0 {
+        if self
+            .hero_extras
+            .carrying(&self.objects, LUCKSTONE)
+            .is_some()
+            || self.stone_luck(true) != 0
+        {
             let bonus = self.stone_luck(false);
             let text = " not time out for you";
             if bonus <= 0 {

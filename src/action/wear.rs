@@ -898,7 +898,11 @@ impl Game {
                 low = high;
             }
         }
-        if which == A_CON && self.wields_artifact(nethack_data::tables::ids::ART_OGRESMASHER) {
+        if which == A_CON
+            && self
+                .hero_extras
+                .wields_artifact(&self.objects, nethack_data::tables::ids::ART_OGRESMASHER)
+        {
             low = high;
         }
         if (which == A_INT || which == A_WIS) && wears(self.hero_extras.worn.helmet, DUNCE_CAP) {
@@ -2421,27 +2425,6 @@ impl Game {
         }
     }
 
-    /// Whether worn `object` is covered by something else worn (known to be
-    /// cursed, if `only_if_known_cursed`).
-    /// C: do_wear.c:inaccessible_equipment()
-    pub(super) fn inaccessible_equipment(
-        &self,
-        object: ObjectId,
-        only_if_known_cursed: bool,
-    ) -> bool {
-        let w = &self.hero_extras.worn;
-        let blocks = |cover: Option<ObjectId>| {
-            cover.is_some_and(|c| {
-                let c = self.objects.get(c);
-                !only_if_known_cursed || (c.cursed && c.buc_known)
-            })
-        };
-        let is = |slot: Option<ObjectId>| slot == Some(object);
-        (is(w.body_armor) && blocks(w.cloak))
-            || (is(w.shirt) && (blocks(w.body_armor) || blocks(w.cloak)))
-            || ((is(w.left_ring) || is(w.right_ring)) && blocks(w.gloves))
-    }
-
     /// How suitable `object` is to wear or (`removing`) take off.
     /// C: do_wear.c:equip_ok()
     fn equip_ok(
@@ -2471,7 +2454,9 @@ impl Game {
         }
         if removing
             && !self.context.loop_state.item_action_in_progress
-            && self.inaccessible_equipment(object, o.class == RING_CLASS)
+            && self
+                .hero_extras
+                .inaccessible_equipment(&self.objects, object, o.class == RING_CLASS)
         {
             return ObjectSuitability::ExcludeInaccess;
         }
@@ -2520,6 +2505,30 @@ impl Game {
             self.hero.armor_class = armor_class as i8;
             self.display.state.update_status = true;
         }
+    }
+}
+
+impl HeroExtras {
+    /// Whether worn `object` is covered by something else worn (known to be
+    /// cursed, if `only_if_known_cursed`).
+    /// C: do_wear.c:inaccessible_equipment()
+    pub(super) fn inaccessible_equipment(
+        &self,
+        objects: &ObjectStore,
+        object: ObjectId,
+        only_if_known_cursed: bool,
+    ) -> bool {
+        let w = &self.worn;
+        let blocks = |cover: Option<ObjectId>| {
+            cover.is_some_and(|c| {
+                let c = objects.get(c);
+                !only_if_known_cursed || (c.cursed && c.buc_known)
+            })
+        };
+        let is = |slot: Option<ObjectId>| slot == Some(object);
+        (is(w.body_armor) && blocks(w.cloak))
+            || (is(w.shirt) && (blocks(w.body_armor) || blocks(w.cloak)))
+            || ((is(w.left_ring) || is(w.right_ring)) && blocks(w.gloves))
     }
 }
 

@@ -1098,7 +1098,10 @@ impl Game {
                 damage += self.rng.roll(4);
             }
             // Give Magicbane wielder dose of own medicine.
-            if self.wields_artifact(ART_MAGICBANE) {
+            if self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_MAGICBANE)
+            {
                 damage += self.rng.roll(4);
             }
             // Having an artifact--other than own quest one--which confers
@@ -1110,7 +1113,7 @@ impl Game {
                 .into_iter()
                 .any(|o| {
                     self.objects.get(o).artifact != 0
-                        && !self.is_quest_artifact(o)
+                        && !self.objects.is_quest_artifact(&self.hero_extras, o)
                         && self.objects.defends_when_carried(&self.catalog, AD_MAGM, o)
                 });
             if carries {
@@ -1184,7 +1187,7 @@ impl Game {
                 self.climb_out_of_pit();
             }
             TT_WEB => {
-                if self.wields_artifact(ART_STING) {
+                if self.hero_extras.wields_artifact(&self.objects, ART_STING) {
                     // Escape trap but don't move and don't destroy it.
                     self.hero.trap_turns = 0; // Caller will call reset_utrap().
                     self.print_message("Sting cuts through the web!");

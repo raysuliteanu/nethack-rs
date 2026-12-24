@@ -532,7 +532,7 @@ impl Game {
             self.objects.get_mut(object).nutrition_left = nut;
         }
         if self.objects.carried(object) {
-            if self.inventory_count(false) > 52 {
+            if self.hero_extras.inventory_count(&self.objects, false) > 52 {
                 self.remove_from_inventory(object);
                 self.context
                     .set_sell_mode(crate::shop::dealings::SellMode::DontSell);

@@ -805,7 +805,7 @@ impl Game {
                 || self
                     .objects
                     .object_resists(&self.catalog, &mut self.rng, object, 5, 50)
-                || self.is_quest_artifact(object)
+                || self.objects.is_quest_artifact(&self.hero_extras, object)
                 || amulet == Some(object);
             if !resists {
                 self.extract_from_monster_inventory(monster, object, true);

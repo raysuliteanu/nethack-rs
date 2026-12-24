@@ -14,6 +14,7 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
 use crate::monster::body_parts::{ARM, FINGER, HAND};
@@ -52,24 +53,6 @@ impl Attempt {
 }
 
 impl Game {
-    /// Whether the hero carries the Master Key of Thievery in a state that
-    /// disarms traps.
-    /// C: artifact.c:has_magic_key(), for the hero
-    pub(super) fn hero_has_magic_key(&self) -> bool {
-        self.objects
-            .object_chain(self.hero_extras.inventory)
-            .into_iter()
-            .any(|o| {
-                let o = self.objects.get(o);
-                ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
-                    && if self.hero_extras.role.species == PM_ROGUE {
-                        !o.cursed
-                    } else {
-                        o.blessed
-                    }
-            })
-    }
-
     /// The `#untrap` command.
     /// C: trap.c:dountrap()
     pub(crate) fn untrap_command(&mut self) -> i32 {
@@ -140,7 +123,7 @@ impl Game {
             if let Some(blade) =
                 blade.filter(|_| self.level.monster_at_position(at.x, at.y).is_none())
             {
-                if self.wields_artifact(ART_STING)
+                if self.hero_extras.wields_artifact(&self.objects, ART_STING)
                     || self.objects.attacks_with_fire(&self.catalog, blade)
                 {
                     chance = 1;
@@ -365,7 +348,7 @@ impl Game {
             self.trap_becomes_object(trap, BEARTRAP, 1, false);
         } else {
             let blade = self.web_cutting_blade();
-            let sting = self.wields_artifact(ART_STING);
+            let sting = self.hero_extras.wields_artifact(&self.objects, ART_STING);
             if let Some(blade) = blade
                 && self.objects.get(blade).artifact != 0
                 && (sting || self.objects.attacks_with_fire(&self.catalog, blade))
@@ -662,7 +645,7 @@ impl Game {
     /// whether it took time. `sure` is not to fail.
     /// C: trap.c:untrap()
     pub(crate) fn untrap(&mut self, sure: bool) -> bool {
-        let sure = sure || self.hero_has_magic_key();
+        let sure = sure || self.hero_extras.hero_has_magic_key(&self.objects);
         let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
         if !self.get_direction(None) {
             return false;
@@ -934,6 +917,23 @@ impl Game {
             self.check_new_experience_level();
         }
         true
+    }
+}
+
+impl HeroExtras {
+    /// Whether the hero carries the Master Key of Thievery in a state that
+    /// disarms traps.
+    /// C: artifact.c:has_magic_key(), for the hero
+    pub(super) fn hero_has_magic_key(&self, objects: &ObjectStore) -> bool {
+        objects.object_chain(self.inventory).into_iter().any(|o| {
+            let o = objects.get(o);
+            ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
+                && if self.role.species == PM_ROGUE {
+                    !o.cursed
+                } else {
+                    o.blessed
+                }
+        })
     }
 }
 

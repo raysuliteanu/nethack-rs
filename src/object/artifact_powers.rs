@@ -396,7 +396,9 @@ impl Game {
             } else {
                 self.the_object_with_verb(object, Some("begin"))
             };
-            let how = self.artifact_light_description(object);
+            let how = self
+                .objects
+                .artifact_light_description(&self.hero_extras, object);
             self.print_message(&format!("{begins} to shine {how}!"));
         }
     }
@@ -425,7 +427,9 @@ impl Game {
     /// C: mkobj.c:maybe_adjust_light()
     /// C: light.c:obj_adjust_light_radius()
     pub(crate) fn adjust_artifact_light(&mut self, object: ObjectId, old: i16) {
-        let new = self.artifact_light_radius(object);
+        let new = self
+            .objects
+            .artifact_light_radius(&self.hero_extras, object);
         let delta = new - old;
         if delta == 0 {
             return;

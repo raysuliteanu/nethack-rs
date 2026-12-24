@@ -2608,7 +2608,7 @@ impl Game {
                 .any(|o| self.objects.get(o).kind == LOADSTONE)
             || (creature.monster().is_some()
                 && creature.monster() == self.hero.steed
-                && self.carrying(LOADSTONE).is_some())
+                && self.hero_extras.carrying(&self.objects, LOADSTONE).is_some())
     }
 
     /// A quantum mechanic's touch teleports the hero, but never kills.

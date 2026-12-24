@@ -709,7 +709,8 @@ impl Game {
 
         // Calculate score.
         let deepest = i64::from(self.topology.deepest_level_reached(false));
-        let gold = self.money_count() + self.hidden_gold(true);
+        let gold = self.hero_extras.money_count(&self.objects)
+            + self.hero_extras.hidden_gold(&self.objects, true);
         let mut gain = (gold - self.hero.starting_gold).max(0);
         if how.hero_died() {
             gain -= gain / 10;
@@ -793,7 +794,11 @@ impl Game {
             if self.topology.is_named(self.hero.level, "astral") {
                 // Offered the Amulet to the wrong god.
                 name.push_str(" (in celestial disgrace)");
-            } else if self.carrying(FAKE_AMULET_OF_YENDOR).is_some() {
+            } else if self
+                .hero_extras
+                .carrying(&self.objects, FAKE_AMULET_OF_YENDOR)
+                .is_some()
+            {
                 name.push_str(" (with a fake Amulet)");
             }
         }
@@ -879,7 +884,7 @@ impl Game {
                 self.stack_object(object);
             }
         }
-        if self.chain_is_free() {
+        if self.hero_extras.chain_is_free(&self.objects) {
             self.place_ball_and_chain_for(None);
         }
         // Disclosure uses an ordinary window.

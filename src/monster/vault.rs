@@ -17,11 +17,13 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{D_NODOOR, Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
+use crate::game::HeroExtras;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
 use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::{an, capitalized};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -332,7 +334,8 @@ impl Game {
         }
         let (x, y) = (m.position.x, m.position.y);
         // Arriving with gold anywhere but next to the guard sets it loose.
-        if (self.money_count() != 0 || self.hidden_gold(true) != 0)
+        if (self.hero_extras.money_count(&self.objects) != 0
+            || self.hero_extras.hidden_gold(&self.objects, true) != 0)
             && self.hero.hero_is_farther_than(x, y, 1)
         {
             if self.monsters.get(guard).peaceful {
@@ -647,8 +650,8 @@ impl Game {
         } else {
             self.verbalize("I don't know you.");
         }
-        let money = self.money_count();
-        if money == 0 && self.hidden_gold(true) == 0 {
+        let money = self.hero_extras.money_count(&self.objects);
+        if money == 0 && self.hero_extras.hidden_gold(&self.objects, true) == 0 {
             if deaf {
                 let name = self.monster_name_never_it_upper(guard);
                 let beckons = if blind { "" } else { " and beckons" };
@@ -1034,8 +1037,8 @@ impl Game {
             self.monsters.get_mut(guard).peaceful = false;
             return SpecialMove::Ordinary;
         }
-        let money = self.money_count();
-        let carries_gold = money > 0 || self.hidden_gold(true) > 0;
+        let money = self.hero_extras.money_count(&self.objects);
+        let carries_gold = money > 0 || self.hero_extras.hidden_gold(&self.objects, true) > 0;
         if self.monsters.guard_info(guard).corridor.len() == 1
             && let Some(result) = self.guard_waits(guard, hero_in_vault, money, carries_gold)
         {
@@ -1315,7 +1318,7 @@ impl Game {
     /// C: vault.c:paygd()
     pub(crate) fn pay_vault_guard(&mut self) {
         let guard = self.find_vault_guard();
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let Some(guard) = guard.filter(|_| money != 0) else {
             return;
         };
@@ -1379,16 +1382,18 @@ impl Game {
             self.monsters.guard_info_mut(guard).witness = Some(crime);
         }
     }
+}
 
+impl HeroExtras {
     /// The gold inside the containers the hero carries.
     /// C: vault.c:hidden_gold()
-    pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
+    pub(crate) fn hidden_gold(&self, objects: &ObjectStore, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut object = self.hero_extras.inventory;
+        let mut object = self.inventory;
         while let Some(o) = object {
-            let item = self.objects.get(o);
+            let item = objects.get(o);
             if item.contents.is_some() && (item.contents_known || even_if_unknown) {
-                value += self.objects.contained_gold(o, even_if_unknown);
+                value += objects.contained_gold(o, even_if_unknown);
             }
             object = item.next;
         }

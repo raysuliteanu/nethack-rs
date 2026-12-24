@@ -575,7 +575,7 @@ impl Game {
             self.monsters.get_mut(priest).peaceful = false;
             return;
         }
-        if self.money_count() != 0 {
+        if self.hero_extras.money_count(&self.objects) != 0 {
             self.priest_asks_for_money(priest, coaligned, strayed);
             return;
         }
@@ -624,7 +624,7 @@ impl Game {
             .map_or(0, |p| p.cheapskate_count as i32);
         let level = self.hero.peak_experience_level.max(1);
         let suggested = i64::from(level * self.rng.range(101, 150 + cheapskate * 40));
-        let count = (self.money_count() / (suggested * 3)).max(1);
+        let count = (self.hero_extras.money_count(&self.objects) / (suggested * 3)).max(1);
         let question = format!(
             "How much will you offer (suggested: {} or {})?",
             suggested * count,
@@ -647,7 +647,7 @@ impl Game {
             }
             self.monsters.priest_meets_cheapskate(priest);
         } else if offer < suggested * count {
-            if self.money_count() > offer * 2 {
+            if self.hero_extras.money_count(&self.objects) > offer * 2 {
                 self.verbalize("Cheapskate.");
                 self.monsters.priest_meets_cheapskate(priest);
             } else {
@@ -658,7 +658,10 @@ impl Game {
         } else if offer < suggested * count * 2 {
             self.verbalize("Thou art indeed a pious individual.");
             // -4 and below is having sinned.
-            if self.money_count() < offer * 2 && coaligned && self.hero.alignment.record <= -4 {
+            if self.hero_extras.money_count(&self.objects) < offer * 2
+                && coaligned
+                && self.hero.alignment.record <= -4
+            {
                 self.adjust_alignment(1);
             }
             self.verbalize("I bestow upon thee a blessing.");
@@ -670,7 +673,7 @@ impl Game {
             self.priest_grants_protection(offer, suggested);
         } else {
             self.verbalize("Thy selfless generosity is deeply appreciated.");
-            if self.money_count() < offer * 2 && coaligned {
+            if self.hero_extras.money_count(&self.objects) < offer * 2 && coaligned {
                 if strayed && self.clock.moves - self.hero.cleansed_at > 5000 {
                     self.hero.alignment.record = 0; // Cleanse thee.
                     self.hero.cleansed_at = self.clock.moves;

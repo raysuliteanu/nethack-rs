@@ -15,6 +15,7 @@
 //!
 //! C: shk.c
 
+use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::monster::{BILLSZ, BillEntry, BillState, MonsterStore};
@@ -288,13 +289,6 @@ impl Game {
                 && self.hero_extras.worn.cloak.is_none())
     }
 
-    fn wears_dunce_cap(&self) -> bool {
-        self.hero_extras
-            .worn
-            .helmet
-            .is_some_and(|helmet| self.objects.get(helmet).kind == DUNCE_CAP)
-    }
-
     /// What one of `object` costs the hero.
     /// C: shk.c:get_cost()
     pub(super) fn selling_price(&self, object: ObjectId, shopkeeper: Option<MonsterId>) -> i64 {
@@ -333,7 +327,7 @@ impl Game {
                 divisor *= 3;
             }
         }
-        if self.wears_dunce_cap() || self.looks_gullible() {
+        if self.hero_extras.wears_dunce_cap(&self.objects) || self.looks_gullible() {
             multiplier *= 4;
             divisor *= 3;
         }
@@ -364,7 +358,7 @@ impl Game {
         let mut price =
             self.objects.pricing_units(&self.catalog, object) * self.base_price(object, true);
         let (mut multiplier, mut divisor) = (1, 1);
-        if self.wears_dunce_cap() || self.looks_gullible() {
+        if self.hero_extras.wears_dunce_cap(&self.objects) || self.looks_gullible() {
             divisor *= 3;
         } else {
             divisor *= 2;
@@ -1710,6 +1704,14 @@ impl Game {
         self.monsters.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.monsters.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl HeroExtras {
+    fn wears_dunce_cap(&self, objects: &ObjectStore) -> bool {
+        self.worn
+            .helmet
+            .is_some_and(|helmet| objects.get(helmet).kind == DUNCE_CAP)
     }
 }
 

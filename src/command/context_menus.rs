@@ -295,9 +295,21 @@ impl Game {
         if terrain == Terrain::Door {
             if door & (D_CLOSED | D_LOCKED) != 0 {
                 add(SpotAction::OpenDoor, "Open the door");
-                if self.carrying(SKELETON_KEY).is_some() || self.carrying(LOCK_PICK).is_some() {
+                if self
+                    .hero_extras
+                    .carrying(&self.objects, SKELETON_KEY)
+                    .is_some()
+                    || self
+                        .hero_extras
+                        .carrying(&self.objects, LOCK_PICK)
+                        .is_some()
+                {
                     add(SpotAction::LockDoor, "Lock or unlock the door");
-                } else if self.carrying(CREDIT_CARD).is_some() {
+                } else if self
+                    .hero_extras
+                    .carrying(&self.objects, CREDIT_CARD)
+                    .is_some()
+                {
                     add(SpotAction::LockDoor, "Unlock the door");
                 }
                 add(SpotAction::UntrapDoor, "Search the door for a trap");
@@ -342,7 +354,9 @@ impl Game {
                     SpotAction::RemoveSaddle,
                     &format!("Remove saddle from {name}"),
                 );
-            } else if self.can_saddle(monster) && self.carrying(SADDLE).is_some() {
+            } else if self.can_saddle(monster)
+                && self.hero_extras.carrying(&self.objects, SADDLE).is_some()
+            {
                 let name = self.monster_name(monster);
                 add(SpotAction::ApplySaddle, &format!("Put saddle on {name}"));
             }
@@ -421,7 +435,7 @@ impl Game {
             SpotAction::LockDoor => {
                 let tool = [SKELETON_KEY, LOCK_PICK, CREDIT_CARD]
                     .into_iter()
-                    .find_map(|kind| self.carrying(kind));
+                    .find_map(|kind| self.hero_extras.carrying(&self.objects, kind));
                 if let Some(tool) = tool {
                     self.context.queue_extended_command("apply");
                     self.context
@@ -432,7 +446,7 @@ impl Game {
                 return;
             }
             SpotAction::ApplySaddle => {
-                if let Some(saddle) = self.carrying(SADDLE) {
+                if let Some(saddle) = self.hero_extras.carrying(&self.objects, SADDLE) {
                     self.context.queue_extended_command("apply");
                     self.context
                         .queue_key(self.objects.get(saddle).inventory_letter as u8);

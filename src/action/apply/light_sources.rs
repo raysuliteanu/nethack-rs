@@ -188,7 +188,8 @@ impl Game {
             return;
         }
         let holder = self
-            .carrying(CANDELABRUM_OF_INVOCATION)
+            .hero_extras
+            .carrying(&self.objects, CANDELABRUM_OF_INVOCATION)
             .filter(|&c| self.objects.get(c).special != 7);
         let Some(holder) = holder else {
             self.use_lamp(object);

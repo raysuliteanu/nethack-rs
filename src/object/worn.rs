@@ -85,26 +85,6 @@ pub(crate) fn resistance_to_monster_resistance(r: u8) -> u16 {
 }
 
 impl Game {
-    /// The property `object` blocks when worn in `mask`.
-    /// C macro: worn.c:w_blocks()
-    pub(crate) fn worn_blocks(&self, object: ObjectId, mask: WornSlots) -> u8 {
-        let o = self.objects.get(object);
-        if o.kind == MUMMY_WRAPPING && mask.contains(W_ARMC) {
-            INVIS
-        } else if o.kind == CORNUTHAUM
-            && mask.contains(W_ARMH)
-            && self.hero_extras.role.species != PM_WIZARD
-        {
-            CLAIRVOYANT
-        } else if ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
-            && mask.contains(W_TOOL)
-        {
-            BLINDED
-        } else {
-            0
-        }
-    }
-
     /// Sets monster `monster`'s speed after a change of `adjust` (-4 to 2),
     /// counting worn speed boots.
     pub(crate) fn monster_adjust_speed(&mut self, monster: MonsterId, adjust: i32) {
@@ -386,7 +366,11 @@ impl Game {
                 break;
             }
         }
-        if self.worn_blocks(object, WornSlots::all()) == INVIS {
+        if self
+            .objects
+            .worn_blocks(&self.hero_extras, object, WornSlots::all())
+            == INVIS
+        {
             let m = self.monsters.get_mut(monster);
             m.invisibility_blocked = on;
             m.invisible = if on { false } else { m.permanently_invisible };
@@ -543,7 +527,7 @@ impl Game {
                         continue;
                     }
                     if m.invisible
-                        && self.worn_blocks(object, W_ARMC) == INVIS
+                        && self.objects.worn_blocks(&self.hero_extras, object, W_ARMC) == INVIS
                         && !sees_invisible
                         && !creation
                     {
@@ -663,7 +647,9 @@ impl Game {
                     .vision
                     .can_see_location(m.position.x, m.position.y)
             {
-                let how = self.artifact_light_description(best);
+                let how = self
+                    .objects
+                    .artifact_light_description(&self.hero_extras, best);
                 let line = if saw_monster {
                     // Could already see monster.
                     let what = self.your_object_name_capitalized(best);
@@ -768,7 +754,7 @@ impl Game {
             if artifact != 0 {
                 self.set_artifact_powers(o, false, worn_mask);
             }
-            let p = self.worn_blocks(o, worn_mask);
+            let p = self.objects.worn_blocks(&self.hero_extras, o, worn_mask);
             if p != 0 {
                 self.hero.properties[p].blocked &= !worn_mask;
             }
@@ -817,7 +803,9 @@ impl Game {
                     self.monsters_forget_resistance(
                         crate::monster::monster_type::property_seen_resistance(p),
                     );
-                    let p = self.worn_blocks(old_object, mask);
+                    let p = self
+                        .objects
+                        .worn_blocks(&self.hero_extras, old_object, mask);
                     if p != 0 {
                         self.hero.properties[p].blocked &= !slot_mask;
                     }
@@ -838,7 +826,7 @@ impl Game {
                     {
                         let p = self.catalog.object_types.types[item.kind.index()].property;
                         self.hero.properties[p].extrinsic |= slot_mask;
-                        let p = self.worn_blocks(o, mask);
+                        let p = self.objects.worn_blocks(&self.hero_extras, o, mask);
                         if p != 0 {
                             self.hero.properties[p].blocked |= slot_mask;
                         }
@@ -982,6 +970,33 @@ impl Game {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
+    }
+}
+
+impl ObjectStore {
+    /// The property `object` blocks when worn in `mask`.
+    /// C macro: worn.c:w_blocks()
+    pub(crate) fn worn_blocks(
+        &self,
+        hero_extras: &HeroExtras,
+        object: ObjectId,
+        mask: WornSlots,
+    ) -> u8 {
+        let o = self.get(object);
+        if o.kind == MUMMY_WRAPPING && mask.contains(W_ARMC) {
+            INVIS
+        } else if o.kind == CORNUTHAUM
+            && mask.contains(W_ARMH)
+            && hero_extras.role.species != PM_WIZARD
+        {
+            CLAIRVOYANT
+        } else if ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
+            && mask.contains(W_TOOL)
+        {
+            BLINDED
+        } else {
+            0
+        }
     }
 }
 

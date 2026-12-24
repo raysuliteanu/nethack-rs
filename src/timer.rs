@@ -304,7 +304,11 @@ impl Game {
             // Cursed luckstones stop bad luck from timing out, blessed
             // ones good luck, others both.
             let time_luck = self.stone_luck(false);
-            let no_luckstone = self.carrying(LUCKSTONE).is_none() && self.stone_luck(true) == 0;
+            let no_luckstone = self
+                .hero_extras
+                .carrying(&self.objects, LUCKSTONE)
+                .is_none()
+                && self.stone_luck(true) == 0;
             if self.hero.luck > base_luck && (no_luckstone || time_luck < 0) {
                 self.hero.luck -= 1;
             } else if self.hero.luck < base_luck && (no_luckstone || time_luck > 0) {
@@ -1618,7 +1622,11 @@ impl Game {
             _ if self.objects.artifact_light(object) => {
                 // Its radius depends on its being lit.
                 self.objects.get_mut(object).lit = true;
-                (None, self.artifact_light_radius(object))
+                (
+                    None,
+                    self.objects
+                        .artifact_light_radius(&self.hero_extras, object),
+                )
             }
             kind => panic!("begin burn: unexpected {}", kind.0),
         };

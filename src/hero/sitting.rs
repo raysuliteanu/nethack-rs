@@ -510,7 +510,7 @@ impl Game {
         let (kind, class, quantity, species) = (o.kind, o.class, o.quantity, o.corpse_species);
         let t = self.creature_type(Creature::Hero);
         if t.symbol == S_DRAGON && class == COIN_CLASS {
-            let wealth = quantity + self.money_count();
+            let wealth = quantity + self.hero_extras.money_count(&self.objects);
             let meager = if wealth < i64::from(self.hero.experience_level) * 1000 {
                 "meager "
             } else {

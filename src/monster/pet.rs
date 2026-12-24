@@ -101,7 +101,10 @@ impl Game {
             let m = self.monsters.get(monster);
             self.context.projectile_position = m.position;
             self.context.not_on_head = false;
-            let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
+            let photo = self
+                .hero_extras
+                .carrying(&self.objects, EXPENSIVE_CAMERA)
+                .is_some();
             self.see_monster_close_up(monster, photo);
         } else {
             panic!("makedog() when startingpet_mid is already non-zero?");

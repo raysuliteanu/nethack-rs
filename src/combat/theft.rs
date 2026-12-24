@@ -11,10 +11,12 @@
 //! C: steal.c
 
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::game::HeroExtras;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ids::*;
@@ -87,7 +89,7 @@ impl Game {
             }
         } else if let Some(mut gold) = carried {
             let price = i64::from(self.catalog.object_types.types[GOLD_PIECE.index()].cost);
-            let money = self.money_count();
+            let money = self.hero_extras.money_count(&self.objects);
             let amount = (some_gold(&mut self.rng, money) + price - 1) / price;
             let quantity = self.objects.get(gold).quantity;
             if amount < quantity {
@@ -305,7 +307,9 @@ impl Game {
         // Nymphs might target uchain if hero has no other items.
         if self.hero.blind() {
             self.print_message("Somebody tries to rob you, but finds nothing to steal.");
-        } else if self.inventory_count(true) > self.inventory_count(false) {
+        } else if self.hero_extras.inventory_count(&self.objects, true)
+            > self.hero_extras.inventory_count(&self.objects, false)
+        {
             self.print_message(&format!(
                 "{name} tries to rob you, but isn't interested in gold."
             ));
@@ -330,66 +334,12 @@ impl Game {
         self.print_message(&format!("{name} tries to {how} {what} but gives up."));
         // The fewer items you have, the less likely the thief is going to
         // stick around to try again (0) instead of running away (1).
-        let count = self.inventory_count(false) as i32;
+        let count = self.hero_extras.inventory_count(&self.objects, false) as i32;
         if self.rng.below(count / 5 + 2) == 0 {
             Theft::Leaves(None)
         } else {
             Theft::Stays
         }
-    }
-
-    /// What monster thieves go for, by weight, if anything.
-    /// C: steal.c:steal()
-    fn choose_loot(&mut self) -> Option<ObjectId> {
-        let worn = self.hero_extras.worn;
-        let candidates: Vec<(ObjectId, i32)> = self
-            .objects
-            .object_chain(self.hero_extras.inventory)
-            .into_iter()
-            .filter(|&o| {
-                (worn.body_armor.is_none() || Some(o) != worn.cloak)
-                    && self.objects.get(o).class != COIN_CLASS
-            })
-            .map(|o| {
-                let mask = self.objects.get(o).worn_mask;
-                let weight = if mask.intersects(W_ARMOR | W_ACCESSORY) {
-                    5
-                } else {
-                    1
-                };
-                (o, weight)
-            })
-            .collect();
-        let total: i32 = candidates.iter().map(|c| c.1).sum();
-        if total == 0 {
-            return None;
-        }
-        let mut pick = self.rng.below(total);
-        let mut loot = candidates
-            .into_iter()
-            .find(|&(_, weight)| {
-                pick -= weight;
-                pick < 0
-            })
-            .map(|(o, _)| o)?;
-        // Can't steal ring(s) while wearing gloves.
-        if worn.gloves.is_some() && (Some(loot) == worn.left_ring || Some(loot) == worn.right_ring)
-        {
-            loot = worn.gloves?;
-        }
-        // Can't steal gloves while wielding - so steal the wielded item.
-        // Can't steal armor while wearing cloak - so steal the cloak.
-        // Can't steal shirt while wearing cloak or suit.
-        loot = if Some(loot) == worn.gloves {
-            worn.weapon.unwrap_or(loot)
-        } else if Some(loot) == worn.body_armor {
-            worn.cloak.unwrap_or(loot)
-        } else if Some(loot) == worn.shirt {
-            worn.cloak.or(worn.body_armor).unwrap_or(loot)
-        } else {
-            loot
-        };
-        Some(loot)
     }
 
     /// Whether `object` is stuck to the hero, for a monkey.
@@ -441,7 +391,7 @@ impl Game {
         if self.context.loop_state.occupation.is_some() {
             self.maybe_finished_meal(false);
         }
-        let count = self.inventory_count(false);
+        let count = self.hero_extras.inventory_count(&self.objects, false);
         if count == 0 || (count == 1 && self.hero_extras.worn.skin.is_some()) {
             return self.nothing_to_steal(monster, monkey, &name);
         }
@@ -458,7 +408,10 @@ impl Game {
             None
         };
         let object = loop {
-            let Some(loot) = object.take().or_else(|| self.choose_loot()) else {
+            let Some(loot) = object
+                .take()
+                .or_else(|| self.hero_extras.choose_loot(&self.objects, &mut self.rng))
+            else {
                 return self.nothing_to_steal(monster, monkey, &name);
             };
             // Animals can't overcome curse stickiness nor unlock chains.
@@ -775,6 +728,61 @@ impl Game {
             );
         }
         self.monster_flees(monster, 0, false, false);
+    }
+}
+
+impl HeroExtras {
+    /// What monster thieves go for, by weight, if anything.
+    /// C: steal.c:steal()
+    fn choose_loot(&self, objects: &ObjectStore, rng: &mut GameRng) -> Option<ObjectId> {
+        let worn = self.worn;
+        let candidates: Vec<(ObjectId, i32)> = objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .filter(|&o| {
+                (worn.body_armor.is_none() || Some(o) != worn.cloak)
+                    && objects.get(o).class != COIN_CLASS
+            })
+            .map(|o| {
+                let mask = objects.get(o).worn_mask;
+                let weight = if mask.intersects(W_ARMOR | W_ACCESSORY) {
+                    5
+                } else {
+                    1
+                };
+                (o, weight)
+            })
+            .collect();
+        let total: i32 = candidates.iter().map(|c| c.1).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut pick = rng.below(total);
+        let mut loot = candidates
+            .into_iter()
+            .find(|&(_, weight)| {
+                pick -= weight;
+                pick < 0
+            })
+            .map(|(o, _)| o)?;
+        // Can't steal ring(s) while wearing gloves.
+        if worn.gloves.is_some() && (Some(loot) == worn.left_ring || Some(loot) == worn.right_ring)
+        {
+            loot = worn.gloves?;
+        }
+        // Can't steal gloves while wielding - so steal the wielded item.
+        // Can't steal armor while wearing cloak - so steal the cloak.
+        // Can't steal shirt while wearing cloak or suit.
+        loot = if Some(loot) == worn.gloves {
+            worn.weapon.unwrap_or(loot)
+        } else if Some(loot) == worn.body_armor {
+            worn.cloak.unwrap_or(loot)
+        } else if Some(loot) == worn.shirt {
+            worn.cloak.or(worn.body_armor).unwrap_or(loot)
+        } else {
+            loot
+        };
+        Some(loot)
     }
 }
 

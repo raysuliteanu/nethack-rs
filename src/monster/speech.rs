@@ -699,7 +699,9 @@ impl Game {
                 self.chat_with_quest_monster(monster);
                 Speech::Nothing
             }
-            MS_GUARD if self.money_count() != 0 => says("Please drop that gold and follow me."),
+            MS_GUARD if self.hero_extras.money_count(&self.objects) != 0 => {
+                says("Please drop that gold and follow me.")
+            }
             MS_GUARD => says("Please follow me."),
             MS_SOLDIER => {
                 const FOE: [&str; 3] = ["Resistance is useless!", "You're dog meat!", "Surrender!"];
@@ -752,7 +754,8 @@ impl Game {
     fn rider_talk(&mut self, rider: MonsterId) -> Speech {
         let death = self.monsters.get(rider).species == PM_DEATH;
         let novel = self
-            .carrying(SPE_NOVEL)
+            .hero_extras
+            .carrying(&self.objects, SPE_NOVEL)
             .filter(|_| death && !self.context.action.tribute.death_notice);
         if let Some(book) = novel {
             let title = self.objects.title_of_novel(&mut self.rng, book);

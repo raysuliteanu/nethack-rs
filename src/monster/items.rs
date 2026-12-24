@@ -1531,7 +1531,9 @@ impl Game {
             consider!(
                 WAN_UNDEAD_TURNING,
                 Offense::UndeadTurning,
-                charged && (self.carrying(CORPSE).is_some() || self.corpse_in_line(monster))
+                charged
+                    && (self.hero_extras.carrying(&self.objects, CORPSE).is_some()
+                        || self.corpse_in_line(monster))
             );
             consider!(
                 WAN_STRIKING,

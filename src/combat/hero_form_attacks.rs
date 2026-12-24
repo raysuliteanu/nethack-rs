@@ -702,7 +702,9 @@ impl Game {
         // Troll killed by Trollsbane won't auto-revive.
         if matches!(attack.kind, AT_WEAP | AT_CLAW) {
             self.context.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
-                && self.wields_artifact(ART_TROLLSBANE);
+                && self
+                    .hero_extras
+                    .wields_artifact(&self.objects, ART_TROLLSBANE);
         }
         // Dead without damage means already killed.
         if tame && !self.display.vision.can_see_location(x, y) {
@@ -1360,7 +1362,9 @@ impl Game {
         // [Coins might not be merged into a single stack.]
         if let Some(gold) = self.objects.gold_in(self.monsters.get(monster).inventory) {
             self.extract_object(gold);
-            if self.merge_choice(gold).is_some() || self.inventory_count(false) < 52 {
+            if self.merge_choice(gold).is_some()
+                || self.hero_extras.inventory_count(&self.objects, false) < 52
+            {
                 self.add_to_inventory(gold);
                 self.your("purse feels heavier.");
             } else {

@@ -71,7 +71,11 @@ impl Game {
         let (t, alignment, lawful_minion) = match summoner {
             Some(monster) => {
                 let t = self.monster_type_of(monster);
-                if self.hero_wields_artifact(ART_DEMONBANE) && t.is_demon() {
+                if self
+                    .hero_extras
+                    .hero_wields_artifact(&self.objects, ART_DEMONBANE)
+                    && t.is_demon()
+                {
                     if self.can_see_monster(monster) {
                         let name = self.monster_name_upper(monster);
                         self.print_message(&format!("{name} looks puzzled for a moment."));
@@ -271,7 +275,13 @@ impl Game {
     /// won't attack.
     /// C: minion.c:demon_talk()
     pub(super) fn demon_talks(&mut self, demon: MonsterId) -> bool {
-        if self.hero_wields_artifact(ART_EXCALIBUR) || self.hero_wields_artifact(ART_DEMONBANE) {
+        if self
+            .hero_extras
+            .hero_wields_artifact(&self.objects, ART_EXCALIBUR)
+            || self
+                .hero_extras
+                .hero_wields_artifact(&self.objects, ART_DEMONBANE)
+        {
             if self.can_spot_monster(demon) {
                 let name = self.a_monster_name_upper(demon);
                 self.print_message(&format!("{name} looks very angry."));
@@ -330,7 +340,7 @@ impl Game {
             }
             return true;
         }
-        let cash = self.money_count();
+        let cash = self.hero_extras.money_count(&self.objects);
         let at_home = self.topology.in_hell(self.hero.level)
             && self.monsters.get(demon).shapeshifter_species == NON_PM;
         let share = i64::from(self.rng.roll(80)) + if at_home { 20 } else { 0 };
@@ -391,7 +401,7 @@ impl Game {
     /// The hero offers `monster` gold: how much they give.
     /// C: minion.c:bribe()
     pub(super) fn bribe_monster(&mut self, monster: MonsterId, prompt: &str) -> i64 {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let answer = self.ask_line(prompt);
         let mut offer = leading_number(&answer);
         if offer < 0 {

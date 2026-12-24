@@ -45,7 +45,7 @@ impl Game {
         if o.poisoned() && !self.resists_poison(creature) {
             return POISON;
         }
-        if self.is_quest_artifact(object)
+        if self.objects.is_quest_artifact(&self.hero_extras, object)
             || self
                 .objects
                 .object_resists(&self.catalog, &mut self.rng, object, 0, 95)

@@ -1381,7 +1381,7 @@ impl Game {
         }
         // More wishing abuse: don't allow wishing for certain artifacts and
         // make them pay; charge them for the wish anyway!
-        let denied = self.is_quest_artifact(object)
+        let denied = self.objects.is_quest_artifact(&self.hero_extras, object)
             || (self.objects.get(object).artifact != 0 && {
                 let count = self.catalog.artifact_count();
                 self.rng.below(count) > 1

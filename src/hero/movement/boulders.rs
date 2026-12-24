@@ -534,8 +534,11 @@ impl Game {
         if self.catalog.monster_types[self.hero.current_species.index()].throws_rocks() {
             // Similar exception as when lifting one.
             let can_pick_up = !self.topology.in_sokoban(self.hero.level)
-                && (self.inventory_count(false) < 52
-                    || self.carrying(nethack_data::tables::ids::BOULDER).is_none());
+                && (self.hero_extras.inventory_count(&self.objects, false) < 52
+                    || self
+                        .hero_extras
+                        .carrying(&self.objects, nethack_data::tables::ids::BOULDER)
+                        .is_none());
             let will_pick_up = can_pick_up
                 && self.flags.autopickup
                 && !self.context.action.no_pickup

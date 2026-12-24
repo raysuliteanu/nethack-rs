@@ -1003,14 +1003,24 @@ impl Game {
         let artifact_in_hand = weapon.is_some_and(|weapon| self.objects.get(weapon).artifact != 0);
         // Wizards and Monks get a spellbook.
         let book = if self.hero_extras.role.species == PM_WIZARD
-            && !self.wields_artifact(ART_VORPAL_BLADE)
-            && !self.wields_artifact(ART_STORMBRINGER)
-            && self.carrying(SPE_FINGER_OF_DEATH).is_none()
+            && !self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_VORPAL_BLADE)
+            && !self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_STORMBRINGER)
+            && self
+                .hero_extras
+                .carrying(&self.objects, SPE_FINGER_OF_DEATH)
+                .is_none()
         {
             Some(SPE_FINGER_OF_DEATH)
         } else if self.hero_extras.role.species == PM_MONK
             && !artifact_in_hand
-            && self.carrying(SPE_RESTORE_ABILITY).is_none()
+            && self
+                .hero_extras
+                .carrying(&self.objects, SPE_RESTORE_ABILITY)
+                .is_none()
         {
             // Monks rarely wield a weapon.
             Some(SPE_RESTORE_ABILITY)
@@ -1033,7 +1043,8 @@ impl Game {
             &self.catalog.artifacts.list,
             i32::from(sword.0),
         );
-        let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
+        let in_hand =
+            alignment != A_LAWFUL && self.hero_extras.wields_artifact(&self.objects, sword);
         let exists = alignment != A_LAWFUL && self.catalog.exist_artifact(sword_kind, sword_name);
         use crate::command::chronicle::{
             ChronicleEvents, LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER,
@@ -1184,7 +1195,10 @@ impl Game {
                 // Blank paper is acceptable if not discovered yet or if hero
                 // has a magic marker to write something on it.
                 !self.catalog.object_types.types[kind.index()].name_known
-                    || self.carrying(MAGIC_MARKER).is_some()
+                    || self
+                        .hero_extras
+                        .carrying(&self.objects, MAGIC_MARKER)
+                        .is_some()
             } else {
                 let skill = self.catalog.spell_skill_type(kind);
                 matches!(

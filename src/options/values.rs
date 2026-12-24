@@ -1923,7 +1923,8 @@ impl Game {
             }
             O::Fixinv | O::PriceQuotes | O::Sortpack | O::ImplicitUncursed | O::Wizweight => {
                 if !self.flags.invlet_constant {
-                    self.reassign_inventory_letters();
+                    self.hero_extras
+                        .reassign_inventory_letters(&mut self.objects);
                 }
                 self.update_inventory();
             }

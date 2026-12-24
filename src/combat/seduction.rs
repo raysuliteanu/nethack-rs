@@ -532,7 +532,7 @@ impl Game {
             );
             return;
         }
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let most = if money > LARGEST_INT - 10 {
             i32::MAX
         } else {

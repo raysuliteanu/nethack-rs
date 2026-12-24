@@ -172,7 +172,8 @@ impl Game {
                     ("these", "them")
                 };
                 let room = self
-                    .carrying(CANDELABRUM_OF_INVOCATION)
+                    .hero_extras
+                    .carrying(&self.objects, CANDELABRUM_OF_INVOCATION)
                     .is_some_and(|c| self.objects.get(c).special < 7);
                 return Some((
                     "apply",

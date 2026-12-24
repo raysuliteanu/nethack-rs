@@ -20,6 +20,7 @@
 //! C: mon.c
 
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::monster_type::NATTK;
 use crate::monster::{Monster, MonsterStore};
@@ -448,7 +449,7 @@ impl Game {
             .and_then(Creature::monster)
             .is_some_and(|m| self.monsters.get(m).cancelled);
         let hero_engulfed_attack = attacker == Some(Creature::Hero) && self.hero.swallowed;
-        let blindfolded = self.hero_blindfolded();
+        let blindfolded = self.hero_extras.hero_blindfolded(&self.objects);
         let mut check_visor = false;
         match attack_type {
             AT_EXPL | AT_BOOM | AT_GAZE | AT_MAGC | AT_BREA => {
@@ -522,15 +523,6 @@ impl Game {
         true
     }
 
-    /// The hero wears something that covers the eyes.
-    /// C macro: youprop.h:Blindfolded
-    pub(crate) fn hero_blindfolded(&self) -> bool {
-        self.hero_extras
-            .worn
-            .blindfold
-            .is_some_and(|b| self.objects.get(b).kind != LENSES)
-    }
-
     /// Whether creature `creature` can blow a horn or whistle.
     /// C: mondata.c:can_blow()
     pub(crate) fn can_blow(&self, creature: Creature) -> bool {
@@ -571,21 +563,6 @@ impl Game {
             }
         };
         !t.mindless() || !breathless
-    }
-
-    /// Whether monsters of type `monster_type` can follow the hero's trail.
-    /// C: mondata.c:can_track()
-    pub(super) fn can_track(&self, monster_type: &MonsterType) -> bool {
-        self.hero_wields_artifact(ART_EXCALIBUR) || monster_type.has_eyes()
-    }
-
-    /// Whether the hero wields artifact `artifact`.
-    /// C macro: obj.h:u_wield_art()
-    pub(super) fn hero_wields_artifact(&self, artifact: ArtifactNumber) -> bool {
-        self.hero_extras
-            .worn
-            .weapon
-            .is_some_and(|w| ArtifactNumber(i16::from(self.objects.get(w).artifact)) == artifact)
     }
 
     /// The most damage `attacker` could take back from attacking `defender`.
@@ -795,6 +772,34 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl HeroExtras {
+    /// The hero wears something that covers the eyes.
+    /// C macro: youprop.h:Blindfolded
+    pub(crate) fn hero_blindfolded(&self, objects: &ObjectStore) -> bool {
+        self.worn
+            .blindfold
+            .is_some_and(|b| objects.get(b).kind != LENSES)
+    }
+
+    /// Whether monsters of type `monster_type` can follow the hero's trail.
+    /// C: mondata.c:can_track()
+    pub(super) fn can_track(&self, objects: &ObjectStore, monster_type: &MonsterType) -> bool {
+        self.hero_wields_artifact(objects, ART_EXCALIBUR) || monster_type.has_eyes()
+    }
+
+    /// Whether the hero wields artifact `artifact`.
+    /// C macro: obj.h:u_wield_art()
+    pub(super) fn hero_wields_artifact(
+        &self,
+        objects: &ObjectStore,
+        artifact: ArtifactNumber,
+    ) -> bool {
+        self.worn
+            .weapon
+            .is_some_and(|w| ArtifactNumber(i16::from(objects.get(w).artifact)) == artifact)
     }
 }
 

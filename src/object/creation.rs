@@ -22,6 +22,7 @@
 
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
+use crate::object::ObjectStore;
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::rng::GameRng;
@@ -1129,16 +1130,6 @@ impl Game {
         Some((index as i32, NOVELS.get(index)?))
     }
 
-    /// How far `object` shines, which depends on its blessing if it is a lit
-    /// artifact.
-    fn light_before_blessing(&self, object: ObjectId) -> i16 {
-        if self.object(object).lit {
-            self.artifact_light_radius(object)
-        } else {
-            0
-        }
-    }
-
     /// What follows a change to whether `object`, which shone as far as
     /// `old_light`, is blessed or cursed.
     /// C: mkobj.c:bless()
@@ -1160,7 +1151,9 @@ impl Game {
         if self.object(object).class == COIN_CLASS {
             return;
         }
-        let old_light = self.light_before_blessing(object);
+        let old_light = self
+            .objects
+            .light_before_blessing(&self.hero_extras, object);
         let o = self.object_mut(object);
         o.cursed = false;
         o.blessed = true;
@@ -1175,7 +1168,9 @@ impl Game {
         if self.object(object).class == COIN_CLASS {
             return;
         }
-        let old_light = self.light_before_blessing(object);
+        let old_light = self
+            .objects
+            .light_before_blessing(&self.hero_extras, object);
         let o = self.object_mut(object);
         let already_cursed = o.cursed;
         o.blessed = false;
@@ -1204,14 +1199,18 @@ impl Game {
 
     /// C: mkobj.c:unbless()
     pub(crate) fn unbless(&mut self, object: ObjectId) {
-        let old_light = self.light_before_blessing(object);
+        let old_light = self
+            .objects
+            .light_before_blessing(&self.hero_extras, object);
         self.object_mut(object).blessed = false;
         self.blessing_changed(object, old_light);
     }
 
     /// C: mkobj.c:uncurse()
     pub(crate) fn uncurse(&mut self, object: ObjectId) {
-        let old_light = self.light_before_blessing(object);
+        let old_light = self
+            .objects
+            .light_before_blessing(&self.hero_extras, object);
         self.object_mut(object).cursed = false;
         self.blessing_changed(object, old_light);
         let o = self.object(object);
@@ -2341,6 +2340,18 @@ impl Game {
         while let Some(content) = self.objects.get(object).contents {
             self.extract_object(content);
             self.free_object_tree(content);
+        }
+    }
+}
+
+impl ObjectStore {
+    /// How far `object` shines, which depends on its blessing if it is a lit
+    /// artifact.
+    fn light_before_blessing(&self, hero_extras: &HeroExtras, object: ObjectId) -> i16 {
+        if self.get(object).lit {
+            self.artifact_light_radius(hero_extras, object)
+        } else {
+            0
         }
     }
 }

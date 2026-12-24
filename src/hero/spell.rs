@@ -169,7 +169,11 @@ impl Game {
     /// Curses some of the hero's things.
     /// C: sit.c:rndcurse()
     pub(crate) fn random_curse(&mut self) {
-        if self.wields_artifact(ART_MAGICBANE) && self.rng.below(20) != 0 {
+        if self
+            .hero_extras
+            .wields_artifact(&self.objects, ART_MAGICBANE)
+            && self.rng.below(20) != 0
+        {
             self.you("feel a malignant aura surround the magic-absorbing blade.");
             return;
         }

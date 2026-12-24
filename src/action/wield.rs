@@ -210,7 +210,7 @@ impl Game {
     /// Whether a stack of `object` can be split, with a letter free.
     fn can_split_off(&mut self, object: ObjectId) -> bool {
         self.objects.get(object).quantity > 1
-            && self.inventory_count(false) < INVLET_BASIC
+            && self.hero_extras.inventory_count(&self.objects, false) < INVLET_BASIC
             && self.splittable(object)
     }
 

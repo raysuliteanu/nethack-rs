@@ -15,6 +15,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE};
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -44,16 +45,6 @@ fn how_many(count: i32) -> &'static str {
 }
 
 impl Game {
-    /// The leashes that the hero has in use.
-    /// C: apply.c:number_leashed()
-    pub(crate) fn leashes_in_use(&self) -> Vec<ObjectId> {
-        self.objects
-            .object_chain(self.hero_extras.inventory)
-            .into_iter()
-            .filter(|&o| self.objects.get(o).kind == LEASH && self.objects.leash_in_use(o))
-            .collect()
-    }
-
     /// Takes leash `leash` off the pet it is on.
     /// C: apply.c:o_unleash()
     pub(crate) fn release_leash(&mut self, leash: ObjectId) {
@@ -73,7 +64,7 @@ impl Game {
     /// The hero's leashes come off, with a message, as when swallowed.
     /// C: mhitu.c:gulpmu()
     pub(crate) fn leashes_snap_loose(&mut self) {
-        let count = self.leashes_in_use().len();
+        let count = self.hero_extras.leashes_in_use(&self.objects).len();
         if count > 0 {
             self.print_message_the(if count > 1 {
                 "leashes snap loose."
@@ -101,7 +92,8 @@ impl Game {
             let (x, y, id) = (m.position.x, m.position.y, m.id);
             if self.hero.distance_to_hero(x, y) > 2 {
                 let leash = self
-                    .leashes_in_use()
+                    .hero_extras
+                    .leashes_in_use(&self.objects)
                     .into_iter()
                     .find(|&o| self.objects.get(o).corpse_species as u32 == id);
                 if leash.is_some_and(|o| self.objects.get(o).cursed) {
@@ -112,11 +104,13 @@ impl Game {
                     self.objects.get_mut(leash).corpse_species = 0;
                     self.update_inventory();
                 }
-                self.you_feel(if self.leashes_in_use().len() > 1 {
-                    "a leash go slack."
-                } else {
-                    "the leash go slack."
-                });
+                self.you_feel(
+                    if self.hero_extras.leashes_in_use(&self.objects).len() > 1 {
+                        "a leash go slack."
+                    } else {
+                        "the leash go slack."
+                    },
+                );
             }
         }
         // No pack mules for the Amulet.
@@ -129,7 +123,7 @@ impl Game {
     /// C: apply.c:check_leash()
     pub(crate) fn pull_on_leashes(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        for leash in self.leashes_in_use() {
+        for leash in self.hero_extras.leashes_in_use(&self.objects) {
             let id = self.objects.get(leash).corpse_species as u32;
             let pet = self
                 .monsters
@@ -215,7 +209,9 @@ impl Game {
             });
             return ECMD_OK;
         }
-        if !self.objects.leash_in_use(leash) && self.leashes_in_use().len() >= MOST_LEASHED {
+        if !self.objects.leash_in_use(leash)
+            && self.hero_extras.leashes_in_use(&self.objects).len() >= MOST_LEASHED
+        {
             self.you("cannot leash any more pets.");
             return ECMD_OK;
         }
@@ -730,6 +726,18 @@ impl Game {
             }
         }
         self.transient_light_cleanup();
+    }
+}
+
+impl HeroExtras {
+    /// The leashes that the hero has in use.
+    /// C: apply.c:number_leashed()
+    pub(crate) fn leashes_in_use(&self, objects: &ObjectStore) -> Vec<ObjectId> {
+        objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .filter(|&o| objects.get(o).kind == LEASH && objects.leash_in_use(o))
+            .collect()
     }
 }
 

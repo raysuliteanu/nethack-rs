@@ -16,6 +16,7 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::flags::Flags;
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
@@ -522,7 +523,7 @@ impl Game {
             }
         };
         if !picks.is_empty() {
-            self.reset_just_picked();
+            self.objects.reset_just_picked(&self.hero_extras);
         }
         let mut n_picked = 0;
         for &(object, count) in &picks {
@@ -544,7 +545,7 @@ impl Game {
             && count != 0
         {
             let count = count.min(self.objects.get(only).quantity);
-            self.reset_just_picked();
+            self.objects.reset_just_picked(&self.hero_extras);
             let picked = i32::from(self.pickup_object(only, count, false) > 0);
             return ByClass::Picked {
                 tried: true,
@@ -616,7 +617,7 @@ impl Game {
                 }
             }
             if !tried {
-                self.reset_just_picked();
+                self.objects.reset_just_picked(&self.hero_extras);
             }
             tried = true;
             let result = self.pickup_object(object, count, false);
@@ -685,14 +686,6 @@ impl Game {
             self.look_here(count, look_flags);
         } else {
             self.read_engraving_at(hero_x, hero_y);
-        }
-    }
-
-    /// Nothing carried counts as just picked up any more.
-    /// C: pickup.c:reset_justpicked()
-    pub(crate) fn reset_just_picked(&mut self) {
-        for o in self.objects.object_chain(self.hero_extras.inventory) {
-            self.objects.get_mut(o).previously_picked_up = false;
         }
     }
 
@@ -1362,10 +1355,16 @@ impl Game {
             self.you(&format!("cannot get your {hand} around this boulder."));
             return -1;
         }
-        let room = self.inventory_count(false) < INVLET_BASIC;
+        let room = self.hero_extras.inventory_count(&self.objects, false) < INVLET_BASIC;
         let giant = self.catalog.monster_types[self.hero.current_species.index()].throws_rocks();
         if object_type == LOADSTONE || (object_type == BOULDER && giant) {
-            if room || self.carrying(object_type).is_none() || self.merge_choice(object).is_some() {
+            if room
+                || self
+                    .hero_extras
+                    .carrying(&self.objects, object_type)
+                    .is_none()
+                || self.merge_choice(object).is_some()
+            {
                 // Lifted regardless.
                 return 1;
             }
@@ -1467,7 +1466,7 @@ impl Game {
             self.objects.get(object).quantity,
             self.objects.get(object).weight,
         );
-        let hero_money = self.money_count();
+        let hero_money = self.hero_extras.money_count(&self.objects);
         let mut weight_over = self.inventory_weight() - 2 * self.hero_extras.weight_capacity;
         let before = weight_over;
         if count != saved_quantity {
@@ -1599,6 +1598,16 @@ impl Game {
             .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.mergeable(o, object))
+    }
+}
+
+impl ObjectStore {
+    /// Nothing carried counts as just picked up any more.
+    /// C: pickup.c:reset_justpicked()
+    pub(crate) fn reset_just_picked(&mut self, hero_extras: &HeroExtras) {
+        for o in self.object_chain(hero_extras.inventory) {
+            self.get_mut(o).previously_picked_up = false;
+        }
     }
 }
 

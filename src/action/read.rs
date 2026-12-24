@@ -1511,10 +1511,10 @@ impl Game {
             // Don't let blessing it adjust its light, which grows as a whole
             // below.
             let was_lit = self.objects.get(object).lit;
-            let old_light = self
-                .objects
-                .artifact_light(object)
-                .then(|| self.artifact_light_radius(object));
+            let old_light = self.objects.artifact_light(object).then(|| {
+                self.objects
+                    .artifact_light_radius(&self.hero_extras, object)
+            });
             self.set_worn(None, W_ARM);
             let o = self.objects.get_mut(object);
             o.kind.0 += GRAY_DRAGON_SCALE_MAIL.0 - GRAY_DRAGON_SCALES.0;
@@ -2017,7 +2017,11 @@ impl Game {
         // Enchantment has an additional adverse reaction on Magicbane whose
         // effects depend on its enchantment. Give an obscure clue here.
         let now = self.objects.get(object).special;
-        if self.wields_artifact(ART_MAGICBANE) && now >= 0 {
+        if self
+            .hero_extras
+            .wields_artifact(&self.objects, ART_MAGICBANE)
+            && now >= 0
+        {
             let hand = self.body_part(HAND);
             let how = if amount > 1 && now > 1 { "flin" } else { "it" };
             self.your(&format!("right {hand} {how}ches!"));

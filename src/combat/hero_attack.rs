@@ -113,7 +113,9 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         if self.is_safe_monster(monster)
             && !self.context.action.force_fight
-            && !self.wields_artifact(ART_STORMBRINGER)
+            && !self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_STORMBRINGER)
         {
             // There are some additional considerations: this won't work if in a
             // shop or Punished or you miss a random roll or if you can walk
@@ -797,7 +799,7 @@ impl Game {
         // Cleaver attacks three spots, 'mon' and one on either side of 'mon';
         // it can't be part of dual-wielding but we guard against that anyway;
         // cleave return value reflects status of primary target ('mon').
-        if self.wields_artifact(ART_CLEAVER)
+        if self.hero_extras.wields_artifact(&self.objects, ART_CLEAVER)
             && !self.hero.two_weapon
             && !self.hero.swallowed
             && self.hero.stuck_to.is_none()

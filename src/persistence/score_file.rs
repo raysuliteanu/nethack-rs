@@ -683,7 +683,9 @@ impl Game {
             ("flags", format!("{flags:#x}")),
             (
                 "gold",
-                (self.money_count() + self.hidden_gold(true)).to_string(),
+                (self.hero_extras.money_count(&self.objects)
+                    + self.hero_extras.hidden_gold(&self.objects, true))
+                .to_string(),
             ),
             ("wish_cnt", hero.conduct.wishes.to_string()),
             ("arti_wish_cnt", hero.conduct.artifact_wishes.to_string()),

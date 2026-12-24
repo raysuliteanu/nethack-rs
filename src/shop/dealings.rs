@@ -146,7 +146,9 @@ impl Game {
             gold = self.split_object(gold, amount);
         }
         self.extract_object(gold);
-        if self.merge_choice(gold).is_none() && self.inventory_count(false) >= 52 {
+        if self.merge_choice(gold).is_none()
+            && self.hero_extras.inventory_count(&self.objects, false) >= 52
+        {
             self.you("have no room for the gold!");
             self.drop_free(gold, false);
         } else {
@@ -535,7 +537,7 @@ impl Game {
             self.print_message(&format!("{name} {how}."));
             return ECMD_OK;
         }
-        let stashed_gold = self.hidden_gold(true) > 0;
+        let stashed_gold = self.hero_extras.hidden_gold(&self.objects, true) > 0;
         if Some(shopkeeper) != resident && !self.monsters.is_angry(shopkeeper) {
             self.pay_off_robbery(shopkeeper, robbed, stashed_gold);
             return ECMD_TIME;
@@ -594,7 +596,7 @@ impl Game {
     /// Pays a calm shopkeeper whose shop the hero isn't in.
     /// C: shk.c:dopay()
     fn pay_off_robbery(&mut self, shopkeeper: MonsterId, robbed: i64, stashed_gold: bool) {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         if robbed == 0 {
             let name = self.shopkeeper_name(shopkeeper);
             self.you(&format!("do not owe {name} anything."));
@@ -650,7 +652,7 @@ impl Game {
     /// Pays a shopkeeper with no bill, who may be angry.
     /// C: shk.c:dopay()
     fn pay_without_bill(&mut self, shopkeeper: MonsterId, robbed: i64, stashed_gold: bool) {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         if robbed == 0 && !self.monsters.is_angry(shopkeeper) {
             let name = self.shopkeeper_name(shopkeeper);
             self.you(&format!("do not owe {name} anything."));
@@ -721,7 +723,7 @@ impl Game {
     fn pay_debt(&mut self, shopkeeper: MonsterId, stashed_gold: bool) -> bool {
         let shop = self.monsters.shop_of(shopkeeper);
         let (debt, loan, credit) = (shop.debit, shop.loan, shop.credit);
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let (name, zorkmids) = self.in_call_order(
             |g| g.shopkeeper_name(shopkeeper),
             |g| g.hero.currency(&mut g.rng, debt),
@@ -769,7 +771,7 @@ impl Game {
         stashed_gold: bool,
         paid: &mut bool,
     ) -> bool {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let credit = self.monsters.shop_of(shopkeeper).credit;
         if money == 0 && credit == 0 {
             let seem = if stashed_gold { "seem to " } else { "" };
@@ -1122,10 +1124,10 @@ impl Game {
     /// nothing at all; says so.
     /// C: shk.c:insufficient_funds()
     fn lacks_funds(&mut self, shopkeeper: MonsterId, item: ObjectId, cost: i64) -> bool {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         let credit = self.monsters.shop_of(shopkeeper).credit;
         if cost == 0 && money + credit == 0 {
-            let seem = if self.hidden_gold(true) > 0 {
+            let seem = if self.hero_extras.hidden_gold(&self.objects, true) > 0 {
                 "seem to "
             } else {
                 ""
@@ -1134,7 +1136,7 @@ impl Game {
             return true;
         }
         if cost != 0 && money + credit < cost {
-            let seem = if self.hidden_gold(true) > 0 {
+            let seem = if self.hero_extras.hidden_gold(&self.objects, true) > 0 {
                 " seem to"
             } else {
                 ""
@@ -1276,7 +1278,7 @@ impl Game {
             if self.hero_extras.inventory.is_none() {
                 break 'skip;
             }
-            let money = self.money_count();
+            let money = self.hero_extras.money_count(&self.objects);
             let mut takes = String::new();
             if helpless {
                 takes.push_str("wakes up and ");
@@ -1889,7 +1891,8 @@ impl Game {
             g.window.put_string(window, TextAttribute::NONE, line);
         };
         if !self.flags.invlet_constant {
-            self.reassign_inventory_letters();
+            self.hero_extras
+                .reassign_inventory_letters(&mut self.objects);
         }
         let inventory = self.objects.object_chain(self.hero_extras.inventory);
         let mut total = 0;

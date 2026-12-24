@@ -19,10 +19,12 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level};
 use crate::dungeon::level::{LA_DOWN, Terrain};
 use crate::end_of_game::Killer;
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, LEG};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an_upper;
 use nethack_data::support::coord::Coord;
@@ -60,14 +62,7 @@ impl Game {
     fn kicks_martially(&self) -> bool {
         matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
             || self.creature_type(Creature::Hero).index == i32::from(PM_SASQUATCH.0)
-            || self.wears_kicking_boots()
-    }
-
-    fn wears_kicking_boots(&self) -> bool {
-        self.hero_extras
-            .worn
-            .boots
-            .is_some_and(|boots| self.objects.get(boots).kind == KICKING_BOOTS)
+            || self.hero_extras.wears_kicking_boots(&self.objects)
     }
 
     /// The hero's kick adds up strength, dexterity and constitution.
@@ -151,7 +146,7 @@ impl Game {
         let (x, y) = (hero.x + dx, hero.y + dy);
         self.context.loop_state.kicked_location = Coord { x, y };
         // KMH -- Kicking boots always succeed.
-        let power = if self.wears_kicking_boots() {
+        let power = if self.hero_extras.wears_kicking_boots(&self.objects) {
             99
         } else {
             self.kicking_attributes() / 3
@@ -543,7 +538,7 @@ impl Game {
     /// C: dokick.c:kickdmg()
     fn kick_damages(&mut self, monster: MonsterId, clumsy: bool) {
         let mut damage = self.kicking_attributes() / 15;
-        if self.wears_kicking_boots() {
+        if self.hero_extras.wears_kicking_boots(&self.objects) {
             damage += 5;
         }
         // Excessive weight affects dexterity, so it affects damage.
@@ -723,9 +718,9 @@ impl Game {
                 "Thanks, scum!"
             });
         } else if m.is_guard {
-            let words = if self.money_count() != 0 {
+            let words = if self.hero_extras.money_count(&self.objects) != 0 {
                 "Drop the rest and follow me."
-            } else if self.hidden_gold(true) != 0 {
+            } else if self.hero_extras.hidden_gold(&self.objects, true) != 0 {
                 "You still have hidden gold.  Drop it now."
             } else if peaceful {
                 "I'll take care of that; please move along."
@@ -742,7 +737,7 @@ impl Game {
                 _ => 0,
             };
             if price != 0 && self.rng.below(3) != 0 {
-                let money = self.money_count();
+                let money = self.hero_extras.money_count(&self.objects);
                 let more = self.hero.experience_level * self.rng.below(5);
                 let charisma = i64::from(self.current_attribute(A_CHA));
                 if value > price + (money + i64::from(more)) / charisma {
@@ -1625,6 +1620,14 @@ impl Game {
         } else {
             self.kick_hurts(x, y, "");
         }
+    }
+}
+
+impl HeroExtras {
+    fn wears_kicking_boots(&self, objects: &ObjectStore) -> bool {
+        self.worn
+            .boots
+            .is_some_and(|boots| objects.get(boots).kind == KICKING_BOOTS)
     }
 }
 

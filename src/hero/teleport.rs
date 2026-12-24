@@ -1098,7 +1098,7 @@ impl Game {
         // While the hero is changing levels, that also changed these.
         let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.fill_pit(x0, y0);
-        if ball_active && self.chain_is_free() {
+        if ball_active && self.hero_extras.chain_is_free(&self.objects) {
             self.place_ball_and_chain(); // Put it back if it was taken off map.
         }
         self.update_hero_regions();

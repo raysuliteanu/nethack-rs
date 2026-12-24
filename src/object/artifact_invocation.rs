@@ -620,7 +620,9 @@ impl Game {
         ];
         let mut traps = 0i32;
         if self.hero_extras.worn.gloves.is_none()
-            && self.wields_artifact(ART_MASTER_KEY_OF_THIEVERY)
+            && self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_MASTER_KEY_OF_THIEVERY)
         {
             let here = self.hero.position;
             for x in here.x - 1..=here.x + 1 {

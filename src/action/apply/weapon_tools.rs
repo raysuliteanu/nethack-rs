@@ -687,7 +687,9 @@ impl Game {
                 return ECMD_TIME; // Burn nutrition; maybe pass out.
             }
             self.context.action.polearm.hit_monster = Some(monster);
-            let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
+            let snickersnee = self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_SNICKERSNEE);
             if snickersnee && self.context.action.snickersnee_turn == self.clock.moves {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;

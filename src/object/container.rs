@@ -18,6 +18,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Level, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::{ClassAnswer, Task};
 use crate::interface::message::PLNMSG_OBJNAM_ONLY;
@@ -215,7 +216,7 @@ impl Game {
     /// C: invent.c:g_at()
     fn reverse_loot(&mut self) -> bool {
         if self.rng.below(3) == 0 {
-            let mut n = self.inventory_count(true) as i32;
+            let mut n = self.hero_extras.inventory_count(&self.objects, true) as i32;
             for object in self.objects.object_chain(self.hero_extras.inventory) {
                 if self.rng.below(n + 1) == 0 {
                     self.print_inventory_item("You find old loot:", object, 0);
@@ -528,7 +529,7 @@ impl Game {
                 self.hero.dz = 0;
                 let unlocks = |how| self.flags.autounlock & how != 0;
                 let tool = unlocks(AUTOUNLOCK_APPLY_KEY)
-                    .then(|| self.lock_tool(true))
+                    .then(|| self.hero_extras.lock_tool(&self.objects, true))
                     .flatten();
                 if tool.is_some() || unlocks(AUTOUNLOCK_UNTRAP) {
                     let hero = self.hero.position;
@@ -969,13 +970,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero carries something besides `container`.
-    fn carries_besides(&self, container: ObjectId) -> bool {
-        self.hero_extras
-            .inventory
-            .is_some_and(|o| o != container || self.objects.get(o).next.is_some())
-    }
-
     /// Uses container `object`, `held` or on the floor.
     /// C: pickup.c:use_container()
     pub(crate) fn use_container(
@@ -1031,7 +1025,7 @@ impl Game {
                 self.objects.get_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
             }
         }
-        let mut may_put_in = self.carries_besides(item);
+        let mut may_put_in = self.hero_extras.carries_besides(&self.objects, item);
         let can_take_out = self.objects.get(item).contents.is_some();
         let mut empty_message = String::new();
         if !can_take_out {
@@ -1099,7 +1093,7 @@ impl Game {
             let mut stash_one = c == b's';
             if loot_out && c != b'r' {
                 used |= self.loot_out(item, &empty_message);
-                may_put_in = self.carries_besides(item);
+                may_put_in = self.hero_extras.carries_besides(&self.objects, item);
             }
             if (loot_in || stash_one) && !may_put_in {
                 let else_ = if self.hero_extras.inventory.is_some() {
@@ -2193,6 +2187,14 @@ impl Game {
         }
         self.end_burn(object, true);
         true
+    }
+}
+
+impl HeroExtras {
+    /// Whether the hero carries something besides `container`.
+    fn carries_besides(&self, objects: &ObjectStore, container: ObjectId) -> bool {
+        self.inventory
+            .is_some_and(|o| o != container || objects.get(o).next.is_some())
     }
 }
 

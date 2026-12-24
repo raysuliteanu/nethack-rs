@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from lock.c, trap.c, artifact.c, objnam.c,
-// cmd.c, pickup.c and potion.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from lock.c, trap.c, objnam.c, cmd.c,
+// pickup.c, artifact.c and potion.c. The Git history records each change and
+// its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -21,12 +21,14 @@ use crate::dungeon::level::{
 };
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::Hero;
+use crate::game::HeroExtras;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
 use nethack_data::rng::GameRng;
@@ -377,73 +379,15 @@ impl Game {
         }
     }
 
-    /// What the hero would use on a lock: a key, a lock pick or, if `opening`,
-    /// a credit card.
-    /// C: lock.c:autokey()
-    pub(crate) fn lock_tool(&self, opening: bool) -> Option<ObjectId> {
-        // Mundane item or own role's quest artifact, and others' artifacts.
-        let mut own: [Option<ObjectId>; 3] = [None; 3];
-        let mut others: [Option<ObjectId>; 3] = [None; 3];
-        for object in self.objects.object_chain(self.hero_extras.inventory) {
-            let o = self.objects.get(object);
-            let kind = match o.kind {
-                SKELETON_KEY => 0,
-                LOCK_PICK => 1,
-                CREDIT_CARD => 2,
-                _ => continue,
-            };
-            let others_artifact = ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
-                && !self.is_quest_artifact(object);
-            let slot = if others_artifact {
-                &mut others[kind]
-            } else {
-                &mut own[kind]
-            };
-            // Magic key is preferred over skeleton key.
-            if slot.is_none() || (!others_artifact && kind == 0 && self.is_magic_key(object)) {
-                *slot = Some(object);
-            }
-        }
-        let [mut key, mut pick, mut card] = own;
-        let [other_key, other_pick, mut other_card] = others;
-        if !opening {
-            card = None;
-            other_card = None;
-        }
-        // Only resort to other role's quest artifact if no other choice.
-        if key.is_none() && pick.is_none() && card.is_none() {
-            key = other_key;
-        }
-        if pick.is_none() && card.is_none() {
-            pick = other_pick;
-        }
-        if card.is_none() {
-            card = other_card;
-        }
-        key.or(pick).or(card)
-    }
-
     /// Tells a lock being picked with artifact `object` whether it finds
     /// traps, now that `object` may have been blessed or cursed.
     /// C: lock.c:maybe_reset_magic_key()
     pub(crate) fn maybe_reset_magic_key(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.artifact != 0 && self.context.loop_state.lock_work.tool == o.kind.0 {
-            self.context.loop_state.lock_work.finds_traps = self.is_magic_key(object);
+            self.context.loop_state.lock_work.finds_traps =
+                self.objects.is_magic_key(&self.hero_extras, object);
         }
-    }
-
-    /// Whether `object` is the Master Key of Thievery, fit to work for the
-    /// hero.
-    /// C: artifact.c:is_magic_key()
-    fn is_magic_key(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
-            && if self.hero_extras.role.species == PM_ROGUE {
-                !o.cursed // A rogue; non-cursed suffices for magic.
-            } else {
-                o.blessed // Not a rogue; key must be blessed to behave as such.
-            }
     }
 
     /// Whether the hero's form has no hands.
@@ -463,7 +407,9 @@ impl Game {
     ) -> bool {
         // Without a tool, a trap is looked for.
         let kind = tool.map_or(STRANGE_OBJECT, |tool| self.objects.get(tool).kind);
-        let finds_traps = |game: &Self| tool.is_some_and(|tool| game.is_magic_key(tool));
+        let finds_traps = |game: &Self| {
+            tool.is_some_and(|tool| game.objects.is_magic_key(&game.hero_extras, tool))
+        };
         // Check whether we're resuming an interrupted previous attempt.
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && kind.0 == work.tool {
@@ -608,7 +554,7 @@ impl Game {
                     b'n' => {}
                     b'q' => return Err(false),
                     _ => {
-                        let sure = self.hero_has_magic_key();
+                        let sure = self.hero_extras.hero_has_magic_key(&self.objects);
                         let confused =
                             self.hero.has_property(CONFUSION) || self.hero.hallucination();
                         self.untrap_box(object, sure, confused);
@@ -749,7 +695,7 @@ impl Game {
                 b'n' => {}
                 b'q' => return Err(false),
                 _ => {
-                    let sure = self.hero_has_magic_key();
+                    let sure = self.hero_extras.hero_has_magic_key(&self.objects);
                     let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
                     self.untrap_door(at, sure, confused);
                     return Err(true); // Even if no trap found.
@@ -1069,7 +1015,7 @@ impl Game {
                 self.hero.dz = 0; // Should already be 0 since hero moved toward door.
                 let unlocks = |how| self.flags.autounlock & how != 0;
                 let tool = unlocks(AUTOUNLOCK_APPLY_KEY)
-                    .then(|| self.lock_tool(true))
+                    .then(|| self.hero_extras.lock_tool(&self.objects, true))
                     .flatten();
                 if tool.is_some() {
                     return if self.pick_lock(tool, Some(spot), None) {
@@ -1477,7 +1423,8 @@ impl Game {
             o.position == (Coord { x, y })
         };
         if self.hero_extras.worn.chain.is_some_and(lies_here)
-            || (self.ball_is_on_floor() && self.hero_extras.worn.ball.is_some_and(lies_here))
+            || (self.hero_extras.ball_is_on_floor(&self.objects)
+                && self.hero_extras.worn.ball.is_some_and(lies_here))
         {
             self.unpunish();
         }
@@ -1525,6 +1472,71 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl HeroExtras {
+    /// What the hero would use on a lock: a key, a lock pick or, if `opening`,
+    /// a credit card.
+    /// C: lock.c:autokey()
+    pub(crate) fn lock_tool(&self, objects: &ObjectStore, opening: bool) -> Option<ObjectId> {
+        // Mundane item or own role's quest artifact, and others' artifacts.
+        let mut own: [Option<ObjectId>; 3] = [None; 3];
+        let mut others: [Option<ObjectId>; 3] = [None; 3];
+        for object in objects.object_chain(self.inventory) {
+            let o = objects.get(object);
+            let kind = match o.kind {
+                SKELETON_KEY => 0,
+                LOCK_PICK => 1,
+                CREDIT_CARD => 2,
+                _ => continue,
+            };
+            let others_artifact = ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
+                && !objects.is_quest_artifact(self, object);
+            let slot = if others_artifact {
+                &mut others[kind]
+            } else {
+                &mut own[kind]
+            };
+            // Magic key is preferred over skeleton key.
+            if slot.is_none()
+                || (!others_artifact && kind == 0 && objects.is_magic_key(self, object))
+            {
+                *slot = Some(object);
+            }
+        }
+        let [mut key, mut pick, mut card] = own;
+        let [other_key, other_pick, mut other_card] = others;
+        if !opening {
+            card = None;
+            other_card = None;
+        }
+        // Only resort to other role's quest artifact if no other choice.
+        if key.is_none() && pick.is_none() && card.is_none() {
+            key = other_key;
+        }
+        if pick.is_none() && card.is_none() {
+            pick = other_pick;
+        }
+        if card.is_none() {
+            card = other_card;
+        }
+        key.or(pick).or(card)
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is the Master Key of Thievery, fit to work for the
+    /// hero.
+    /// C: artifact.c:is_magic_key()
+    fn is_magic_key(&self, hero_extras: &HeroExtras, object: ObjectId) -> bool {
+        let o = self.get(object);
+        ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
+            && if hero_extras.role.species == PM_ROGUE {
+                !o.cursed // A rogue; non-cursed suffices for magic.
+            } else {
+                o.blessed // Not a rogue; key must be blessed to behave as such.
+            }
     }
 }
 

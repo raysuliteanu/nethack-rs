@@ -499,7 +499,12 @@ impl Game {
             self.catalog.object_types.called_names[object_type.index()] = Some(buf);
             self.discover_object(object_type, false, true, true);
         }
-        if self.objects.carried(object) || self.carrying(object_type).is_some() {
+        if self.objects.carried(object)
+            || self
+                .hero_extras
+                .carrying(&self.objects, object_type)
+                .is_some()
+        {
             self.update_inventory();
         }
     }

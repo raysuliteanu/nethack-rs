@@ -641,7 +641,7 @@ impl Game {
 
     /// C: fountain.c:dipfountain()
     fn lose_gold_in_fountain(&mut self) {
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         if money <= 10 {
             return;
         }

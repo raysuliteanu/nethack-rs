@@ -464,7 +464,9 @@ impl Game {
         let place = format!(
             "{}$:{:<2}",
             self.describe_level(),
-            self.money_count().clamp(0, 999_999)
+            self.hero_extras
+                .money_count(&self.objects)
+                .clamp(0, 999_999)
         );
         let most = if polymorphed {
             self.hero.polymorph_max_hit_points
@@ -588,7 +590,7 @@ impl Game {
         stats[BL_HPMAX].raw_value = i64::from(most);
         stats[BL_HPMAX].value = i64::from(most.min(9999));
         stats[BL_LEVELDESC].text = self.describe_level();
-        let money = self.money_count().max(0);
+        let money = self.hero_extras.money_count(&self.objects).max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
         let gold_symbol = if self.options.instance_flags.in_dumplog

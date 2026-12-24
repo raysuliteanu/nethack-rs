@@ -16,6 +16,7 @@
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::Hero;
+use crate::game::HeroExtras;
 use crate::game::{A_NONE, Catalog, Game, ObjectId};
 use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
@@ -997,22 +998,25 @@ impl Game {
             self.print_message(&format!("{name} stops {was}ing."));
         }
     }
+}
 
+impl HeroExtras {
     /// C macro: obj.h:u_wield_art()
     /// C: artifact.c:is_art()
-    pub(crate) fn wields_artifact(&self, artifact: ArtifactNumber) -> bool {
-        self.hero_extras
-            .worn
+    pub(crate) fn wields_artifact(&self, objects: &ObjectStore, artifact: ArtifactNumber) -> bool {
+        self.worn
             .weapon
-            .is_some_and(|w| ArtifactNumber(self.objects.get(w).artifact as i16) == artifact)
+            .is_some_and(|w| ArtifactNumber(objects.get(w).artifact as i16) == artifact)
     }
+}
 
+impl ObjectStore {
     /// Whether `object` is any role's quest artifact.
     /// C: questpgr.c:is_quest_artifact()
-    pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
-        let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
+    pub(crate) fn is_quest_artifact(&self, hero_extras: &HeroExtras, object: ObjectId) -> bool {
+        let artifact = ArtifactNumber(self.get(object).artifact as i16);
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
-            && artifact == self.hero_extras.role.quest_artifact
+            && artifact == hero_extras.role.quest_artifact
     }
 }
 

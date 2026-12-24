@@ -866,7 +866,9 @@ impl Game {
                         base.push_str("; slippery)");
                     }
                     if !self.hero.blind() && o.lit && self.objects.artifact_light(object) {
-                        let how = self.artifact_light_description(object);
+                        let how = self
+                            .objects
+                            .artifact_light_description(&self.hero_extras, object);
                         base.pop();
                         base.push_str(&format!(", {how} lit)"));
                     }
@@ -1076,7 +1078,11 @@ impl Game {
                 {
                     Some(self.warning_glow(ArtifactNumber(o.artifact.into())))
                 } else if o.lit && self.objects.artifact_light(object) {
-                    Some(format!("{} lit", self.artifact_light_description(object)))
+                    Some(format!(
+                        "{} lit",
+                        self.objects
+                            .artifact_light_description(&self.hero_extras, object)
+                    ))
                 } else {
                     None
                 };

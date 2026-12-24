@@ -283,7 +283,7 @@ impl Game {
         if wading {
             return false;
         }
-        match self.leashes_in_use().len() {
+        match self.hero_extras.leashes_in_use(&self.objects).len() {
             0 => {}
             count => {
                 self.print_message_the(if count > 1 {
@@ -426,7 +426,7 @@ impl Game {
     /// they are, and whether they dropped anything.
     /// C: trap.c:emergency_disrobe()
     fn emergency_disrobe(&mut self) -> (bool, bool) {
-        let mut count = self.inventory_count(true) as i32;
+        let mut count = self.hero_extras.inventory_count(&self.objects, true) as i32;
         let mut lost = false;
         loop {
             let most = if self.hero_extras.worn.ball.is_some() {

@@ -211,7 +211,10 @@ impl Game {
             self.objects.get_mut(object).buc_known = true;
         }
         let is_gold = self.objects.get(object).class == COIN_CLASS;
-        if !is_gold && self.inventory_count(false) >= 52 && self.merge_choice(object).is_none() {
+        if !is_gold
+            && self.hero_extras.inventory_count(&self.objects, false) >= 52
+            && self.merge_choice(object).is_none()
+        {
             self.add_to_migration(object);
             let o = self.objects.get_mut(object);
             o.position = Coord { x: 0, y: 1 }; // The first level.

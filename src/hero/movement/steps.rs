@@ -651,7 +651,7 @@ impl Game {
         } else {
             45 - 5 * skill_bonus
         });
-        let sting = self.wields_artifact(ART_STING);
+        let sting = self.hero_extras.wields_artifact(&self.objects, ART_STING);
         let burns = weapon.is_some_and(|w| {
             self.objects
                 .artifact_of(&self.catalog, w)

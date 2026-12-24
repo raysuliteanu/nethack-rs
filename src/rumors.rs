@@ -372,7 +372,7 @@ impl Game {
         const MINOR_COST: i64 = 50;
         let major_cost = 500 + 50 * i64::from(self.hero.experience_level);
         self.context.multi_turn = 0;
-        let money = self.money_count();
+        let money = self.hero_extras.money_count(&self.objects);
         if !self.monsters.get(oracle).peaceful {
             let name = self.monster_name_upper(oracle);
             self.print_message(&format!("{name} is in no mood for consultations."));

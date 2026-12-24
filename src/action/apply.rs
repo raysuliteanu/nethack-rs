@@ -96,7 +96,13 @@ fn jelly_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 fn grease_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
         Some(o) if game.objects.get(o).class == COIN_CLASS => ObjectSuitability::Exclude,
-        Some(o) if game.inaccessible_equipment(o, false) => ObjectSuitability::ExcludeInaccess,
+        Some(o)
+            if game
+                .hero_extras
+                .inaccessible_equipment(&game.objects, o, false) =>
+        {
+            ObjectSuitability::ExcludeInaccess
+        }
         _ => ObjectSuitability::Suggest,
     }
 }

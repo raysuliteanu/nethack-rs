@@ -68,14 +68,6 @@ fn squared(a: Coord, b: Coord) -> i32 {
 }
 
 impl Game {
-    /// Whether the hero's chain is off the map.
-    pub(crate) fn chain_is_free(&self) -> bool {
-        self.hero_extras
-            .worn
-            .chain
-            .is_some_and(|chain| self.objects.get(chain).location == OBJ_FREE)
-    }
-
     /// The iron ball falls on the hero, or they drop it.
     /// C: ball.c:ballfall()
     pub(crate) fn ball_falls(&mut self) {
@@ -141,7 +133,7 @@ impl Game {
         if self.context.loop_state.ball_restriction != 0 {
             return;
         }
-        if self.hero_extras.worn.chain.is_some() && !self.chain_is_free() {
+        if self.hero_extras.worn.chain.is_some() && !self.hero_extras.chain_is_free(&self.objects) {
             self.impossible("bc already placed?");
             return;
         }
@@ -241,7 +233,7 @@ impl Game {
         if restriction != 0 && holder.is_some_and(|holder| holder != restriction) {
             return;
         }
-        if self.hero_extras.worn.chain.is_some() && !self.chain_is_free() {
+        if self.hero_extras.worn.chain.is_some() && !self.hero_extras.chain_is_free(&self.objects) {
             self.impossible("bc already placed?");
             return;
         }
@@ -1022,13 +1014,21 @@ impl Game {
             self.update_location(at.x, at.y);
         }
     }
+}
+
+impl HeroExtras {
+    /// Whether the hero's chain is off the map.
+    pub(crate) fn chain_is_free(&self, objects: &ObjectStore) -> bool {
+        self.worn
+            .chain
+            .is_some_and(|chain| objects.get(chain).location == OBJ_FREE)
+    }
 
     /// Whether the punished hero's ball lies on the floor.
-    pub(crate) fn ball_is_on_floor(&self) -> bool {
-        self.hero_extras
-            .worn
+    pub(crate) fn ball_is_on_floor(&self, objects: &ObjectStore) -> bool {
+        self.worn
             .ball
-            .is_some_and(|ball| self.objects.get(ball).location == OBJ_FLOOR)
+            .is_some_and(|ball| objects.get(ball).location == OBJ_FLOOR)
     }
 }
 

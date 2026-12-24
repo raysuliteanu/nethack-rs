@@ -33,7 +33,13 @@ fn dip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
         None => ObjectSuitability::Downplay,
         Some(o) if game.objects.get(o).class == COIN_CLASS => ObjectSuitability::Exclude,
-        Some(o) if game.inaccessible_equipment(o, false) => ObjectSuitability::ExcludeInaccess,
+        Some(o)
+            if game
+                .hero_extras
+                .inaccessible_equipment(&game.objects, o, false) =>
+        {
+            ObjectSuitability::ExcludeInaccess
+        }
         Some(_) => ObjectSuitability::Suggest,
     }
 }
@@ -199,7 +205,10 @@ impl Game {
     /// keeps the hero from doing `verb` to it.
     /// C: do_wear.c:inaccessible_equipment()
     pub(in crate::action) fn refuse_inaccessible(&mut self, object: ObjectId, verb: &str) -> bool {
-        if !self.inaccessible_equipment(object, false) {
+        if !self
+            .hero_extras
+            .inaccessible_equipment(&self.objects, object, false)
+        {
             return false;
         }
         let w = &self.hero_extras.worn;
