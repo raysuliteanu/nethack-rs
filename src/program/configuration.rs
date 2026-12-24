@@ -25,6 +25,7 @@ use crate::options::{
 };
 use crate::program::Program;
 use crate::program::playground::FileKind;
+use nethack_data::rng::GameRng;
 use nethack_data::support::util::leading_integer;
 
 /// The longest line of a configuration file, with C's newline and NUL.
@@ -691,19 +692,6 @@ impl Game {
             && self.options.config.current_section != self.options.config.chosen_section
     }
 
-    /// Takes one of the sections that `text` lists, at random.
-    /// C: cfgfiles.c:choose_random_part()
-    fn choose_config_section(&mut self, text: &str) {
-        let count = text.matches(',').count() as i32 + 1;
-        let chosen = self.rng.below(count) as usize;
-        let section = text
-            .split(',')
-            .nth(chosen)
-            .filter(|section| !section.is_empty())
-            .map(str::to_owned);
-        self.options.config.chosen_section = section;
-    }
-
     /// Reads the lines of `text`, and calls `read_line` for each that says
     /// something: not for comments, and once for lines that a backslash joins.
     /// False if anything is wrong.
@@ -790,7 +778,7 @@ impl Game {
                     reader.all_good = false;
                 }
                 Some((_, sections)) => {
-                    self.choose_config_section(sections);
+                    self.options.choose_config_section(&mut self.rng, sections);
                     if self.options.config.chosen_section.is_none() {
                         self.config_error("No config section to choose");
                         reader.all_good = false;
@@ -1043,6 +1031,19 @@ impl Options {
     /// C: cfgfiles.c:set_configfile_name()
     pub(super) fn set_config_file_name(&mut self, name: &str) {
         self.config.file_name = limited(name, BUFSZ);
+    }
+
+    /// Takes one of the sections that `text` lists, at random.
+    /// C: cfgfiles.c:choose_random_part()
+    fn choose_config_section(&mut self, rng: &mut GameRng, text: &str) {
+        let count = text.matches(',').count() as i32 + 1;
+        let chosen = rng.below(count) as usize;
+        let section = text
+            .split(',')
+            .nth(chosen)
+            .filter(|section| !section.is_empty())
+            .map(str::to_owned);
+        self.config.chosen_section = section;
     }
 }
 

@@ -16,6 +16,7 @@
 use super::grammar::{make_plural, make_singular};
 use super::{BUFSZ, JAPANESE_ITEMS};
 use crate::game::Catalog;
+use crate::game::Options;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
@@ -490,7 +491,10 @@ impl Game {
                 }
                 d.write_string_at(BP_BUF, text);
                 d.write_string_at(FRUITBUF, text);
-                if self.read_object_name_preparse(&mut d) {
+                if self
+                    .options
+                    .read_object_name_preparse(&mut self.rng, &mut d)
+                {
                     Next::Any
                 } else {
                     if d.count == 0 {
@@ -565,185 +569,6 @@ impl Game {
             };
         }
         self.read_object_name_type_found(&mut d)
-    }
-
-    /// C: objnam.c:readobjnam_preparse()
-    fn read_object_name_preparse(&mut self, d: &mut ObjectNameParse) -> bool {
-        let mut saved_base = None;
-        let mut result = true;
-        loop {
-            let base = d.s(d.cursor).to_vec();
-            if base.is_empty() {
-                break;
-            }
-            result = false;
-            let is = |w: &[u8]| starts_with_ignore_case(&base, w);
-            // C sets `l` to the length of the word it matched.
-            let l = std::cell::Cell::new(0);
-            let pick = |words: &[&[u8]]| {
-                words
-                    .iter()
-                    .find(|w| is(w))
-                    .map(|w| l.set(w.len()))
-                    .is_some()
-            };
-            if pick(&[b"an ", b"a "]) {
-                d.count = 1;
-            } else if pick(&[b"the "]) {
-            } else if d.count == 0 && digit(base[0]) && base != b"0" {
-                d.count = d.number_at(d.cursor);
-                while digit(d.mem[d.cursor]) {
-                    d.cursor += 1;
-                }
-                while d.mem[d.cursor] == b' ' {
-                    d.cursor += 1;
-                }
-                l.set(0);
-            } else if base[0] == b'+' || base[0] == b'-' {
-                d.enchantment_sign = if base[0] == b'+' { 1 } else { -1 };
-                d.cursor += 1;
-                d.enchantment = d.number_at(d.cursor);
-                while digit(d.mem[d.cursor]) {
-                    d.cursor += 1;
-                }
-                while d.mem[d.cursor] == b' ' {
-                    d.cursor += 1;
-                }
-                l.set(0);
-            } else if pick(&[b"blessed ", b"holy "]) {
-                (d.blessed, d.uncursed, d.cursed) = (true, false, false);
-            } else if pick(&[b"cursed ", b"unholy "]) {
-                (d.cursed, d.blessed, d.uncursed) = (true, false, false);
-            } else if pick(&[b"uncursed "]) {
-                (d.uncursed, d.blessed, d.cursed) = (true, false, false);
-            } else if pick(&[
-                b"rustproof ",
-                b"erodeproof ",
-                b"corrodeproof ",
-                b"fixed ",
-                b"fireproof ",
-                b"rotproof ",
-                b"tempered ",
-                b"crackproof ",
-            ]) {
-                d.erosion_proof = true;
-            } else if pick(&[b"lit ", b"burning "]) {
-                d.lit = true;
-            } else if pick(&[b"unlit ", b"extinguished "]) {
-                d.lit = false;
-            } else if pick(&[b"moist ", b"wet "]) {
-                // Only towels can be wet.
-                d.wetness = if is(b"wet ") {
-                    3 + self.rng.below(3)
-                } else {
-                    self.rng.roll(2)
-                };
-            } else if pick(&[b"unlabeled ", b"unlabelled ", b"blank "]) {
-                d.unlabeled = true;
-            } else if pick(&[b"poisoned "]) {
-                d.poisoned = true;
-            } else if pick(&[b"trapped "]) {
-                // Honored only in wizard mode.
-                d.trapped = i32::from(self.options.wizard_mode);
-            } else if pick(&[b"untrapped "]) {
-                d.trapped = 2;
-            } else if pick(&[b"locked "]) {
-                (d.locked, d.unlocked, d.broken) = (true, false, false);
-                (d.open, d.doorless) = (false, false);
-            } else if pick(&[b"unlocked "]) {
-                (d.unlocked, d.locked, d.broken) = (true, false, false);
-                (d.open, d.doorless) = (false, false);
-            } else if pick(&[b"broken "]) {
-                (d.broken, d.locked, d.unlocked) = (true, false, false);
-                (d.open, d.doorless) = (false, false);
-            } else if pick(&[b"open ", b"closed "]) {
-                // Wizard-mode door states; both clear the lock states.
-                (d.locked, d.broken, d.doorless) = (false, false, false);
-                d.open = is(b"open ");
-            } else if pick(&[b"doorless "]) {
-                (d.locked, d.unlocked, d.broken) = (false, false, false);
-                (d.open, d.doorless) = (false, true);
-            } else if pick(&[b"looted ", b"disturbed "]) {
-                d.looted = true; // Wizard-mode furniture only.
-            } else if pick(&[b"greased "]) {
-                d.greased = true;
-            } else if pick(&[b"zombifying "]) {
-                d.zombify = true;
-            } else if pick(&[b"very "]) {
-                d.very = 1;
-            } else if pick(&[b"thoroughly "]) {
-                d.very = 2;
-            } else if pick(&[b"rusty ", b"rusted ", b"burnt ", b"burned ", b"cracked "]) {
-                d.erosion = 1 + d.very;
-                d.very = 0;
-            } else if pick(&[b"corroded ", b"rotted "]) {
-                d.corrosion = 1 + d.very;
-                d.very = 0;
-            } else if pick(&[b"partly eaten ", b"partially eaten "]) {
-                d.half_eaten = true;
-            } else if pick(&[b"historic "]) {
-                d.historic = true;
-            } else if pick(&[b"diluted "]) {
-                d.diluted = true;
-            } else if pick(&[b"empty "]) {
-                d.contents = TIN_EMPTY;
-            } else if pick(&[b"small "]) {
-                // Part of a monster name unless it is about a glob.
-                if !starts_with_ignore_case(&base[l.get()..], b"glob")
-                    && find_substring_ignore_case(&base[l.get()..], b" glob").is_none()
-                {
-                    break;
-                }
-                d.glob_size = 1;
-            } else if pick(&[b"medium "]) {
-                d.glob_size = 2;
-            } else if pick(&[b"large "]) {
-                if !starts_with_ignore_case(&base[l.get()..], b"glob")
-                    && find_substring_ignore_case(&base[l.get()..], b" glob").is_none()
-                {
-                    break;
-                }
-                d.glob_size = if d.very != 1 { 3 } else { 4 };
-            } else if pick(&[b"real "]) {
-                d.real = true;
-            } else if pick(&[b"fake "]) {
-                (d.fake, d.real) = (true, false);
-            } else if pick(&[b"female ", b"male ", b"neuter "]) {
-                d.monster_gender = if is(b"female ") {
-                    FEMALE
-                } else if is(b"male ") {
-                    MALE
-                } else {
-                    NEUTRAL
-                };
-                if saved_base.is_some() {
-                    // Remove it from after "corpse/statue/figurine of".
-                    let word = &base[..l.get()];
-                    let rest = nethack_data::support::util::substitute(&base, word, b"");
-                    d.write_string_at(d.cursor, &rest);
-                    l.set(0);
-                }
-            } else if (pick(&[b"corpse ", b"statue "]) || pick(&[b"figurine "]))
-                && starts_with_ignore_case(&base[l.get()..], b"of ")
-            {
-                // Skip "statue of [a ]" to read gender words after it.
-                saved_base = Some(d.cursor);
-                l.set(l.get() + 3);
-                for article in [&b"a "[..], b"an ", b"the "] {
-                    if starts_with_ignore_case(&base[l.get()..], article) {
-                        l.set(l.get() + article.len());
-                        break;
-                    }
-                }
-            } else {
-                break;
-            }
-            d.cursor += l.get();
-        }
-        if let Some(saved_base) = saved_base {
-            d.cursor = saved_base;
-        }
-        result
     }
 
     /// C: objnam.c:readobjnam_postparse1()
@@ -1591,6 +1416,187 @@ impl Game {
             o.weight += WT_IRON_BALL_INCR;
         }
         Ok(Wish::Object(object))
+    }
+}
+
+impl Options {
+    /// C: objnam.c:readobjnam_preparse()
+    fn read_object_name_preparse(&self, rng: &mut GameRng, d: &mut ObjectNameParse) -> bool {
+        let mut saved_base = None;
+        let mut result = true;
+        loop {
+            let base = d.s(d.cursor).to_vec();
+            if base.is_empty() {
+                break;
+            }
+            result = false;
+            let is = |w: &[u8]| starts_with_ignore_case(&base, w);
+            // C sets `l` to the length of the word it matched.
+            let l = std::cell::Cell::new(0);
+            let pick = |words: &[&[u8]]| {
+                words
+                    .iter()
+                    .find(|w| is(w))
+                    .map(|w| l.set(w.len()))
+                    .is_some()
+            };
+            if pick(&[b"an ", b"a "]) {
+                d.count = 1;
+            } else if pick(&[b"the "]) {
+            } else if d.count == 0 && digit(base[0]) && base != b"0" {
+                d.count = d.number_at(d.cursor);
+                while digit(d.mem[d.cursor]) {
+                    d.cursor += 1;
+                }
+                while d.mem[d.cursor] == b' ' {
+                    d.cursor += 1;
+                }
+                l.set(0);
+            } else if base[0] == b'+' || base[0] == b'-' {
+                d.enchantment_sign = if base[0] == b'+' { 1 } else { -1 };
+                d.cursor += 1;
+                d.enchantment = d.number_at(d.cursor);
+                while digit(d.mem[d.cursor]) {
+                    d.cursor += 1;
+                }
+                while d.mem[d.cursor] == b' ' {
+                    d.cursor += 1;
+                }
+                l.set(0);
+            } else if pick(&[b"blessed ", b"holy "]) {
+                (d.blessed, d.uncursed, d.cursed) = (true, false, false);
+            } else if pick(&[b"cursed ", b"unholy "]) {
+                (d.cursed, d.blessed, d.uncursed) = (true, false, false);
+            } else if pick(&[b"uncursed "]) {
+                (d.uncursed, d.blessed, d.cursed) = (true, false, false);
+            } else if pick(&[
+                b"rustproof ",
+                b"erodeproof ",
+                b"corrodeproof ",
+                b"fixed ",
+                b"fireproof ",
+                b"rotproof ",
+                b"tempered ",
+                b"crackproof ",
+            ]) {
+                d.erosion_proof = true;
+            } else if pick(&[b"lit ", b"burning "]) {
+                d.lit = true;
+            } else if pick(&[b"unlit ", b"extinguished "]) {
+                d.lit = false;
+            } else if pick(&[b"moist ", b"wet "]) {
+                // Only towels can be wet.
+                d.wetness = if is(b"wet ") {
+                    3 + rng.below(3)
+                } else {
+                    rng.roll(2)
+                };
+            } else if pick(&[b"unlabeled ", b"unlabelled ", b"blank "]) {
+                d.unlabeled = true;
+            } else if pick(&[b"poisoned "]) {
+                d.poisoned = true;
+            } else if pick(&[b"trapped "]) {
+                // Honored only in wizard mode.
+                d.trapped = i32::from(self.wizard_mode);
+            } else if pick(&[b"untrapped "]) {
+                d.trapped = 2;
+            } else if pick(&[b"locked "]) {
+                (d.locked, d.unlocked, d.broken) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
+            } else if pick(&[b"unlocked "]) {
+                (d.unlocked, d.locked, d.broken) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
+            } else if pick(&[b"broken "]) {
+                (d.broken, d.locked, d.unlocked) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
+            } else if pick(&[b"open ", b"closed "]) {
+                // Wizard-mode door states; both clear the lock states.
+                (d.locked, d.broken, d.doorless) = (false, false, false);
+                d.open = is(b"open ");
+            } else if pick(&[b"doorless "]) {
+                (d.locked, d.unlocked, d.broken) = (false, false, false);
+                (d.open, d.doorless) = (false, true);
+            } else if pick(&[b"looted ", b"disturbed "]) {
+                d.looted = true; // Wizard-mode furniture only.
+            } else if pick(&[b"greased "]) {
+                d.greased = true;
+            } else if pick(&[b"zombifying "]) {
+                d.zombify = true;
+            } else if pick(&[b"very "]) {
+                d.very = 1;
+            } else if pick(&[b"thoroughly "]) {
+                d.very = 2;
+            } else if pick(&[b"rusty ", b"rusted ", b"burnt ", b"burned ", b"cracked "]) {
+                d.erosion = 1 + d.very;
+                d.very = 0;
+            } else if pick(&[b"corroded ", b"rotted "]) {
+                d.corrosion = 1 + d.very;
+                d.very = 0;
+            } else if pick(&[b"partly eaten ", b"partially eaten "]) {
+                d.half_eaten = true;
+            } else if pick(&[b"historic "]) {
+                d.historic = true;
+            } else if pick(&[b"diluted "]) {
+                d.diluted = true;
+            } else if pick(&[b"empty "]) {
+                d.contents = TIN_EMPTY;
+            } else if pick(&[b"small "]) {
+                // Part of a monster name unless it is about a glob.
+                if !starts_with_ignore_case(&base[l.get()..], b"glob")
+                    && find_substring_ignore_case(&base[l.get()..], b" glob").is_none()
+                {
+                    break;
+                }
+                d.glob_size = 1;
+            } else if pick(&[b"medium "]) {
+                d.glob_size = 2;
+            } else if pick(&[b"large "]) {
+                if !starts_with_ignore_case(&base[l.get()..], b"glob")
+                    && find_substring_ignore_case(&base[l.get()..], b" glob").is_none()
+                {
+                    break;
+                }
+                d.glob_size = if d.very != 1 { 3 } else { 4 };
+            } else if pick(&[b"real "]) {
+                d.real = true;
+            } else if pick(&[b"fake "]) {
+                (d.fake, d.real) = (true, false);
+            } else if pick(&[b"female ", b"male ", b"neuter "]) {
+                d.monster_gender = if is(b"female ") {
+                    FEMALE
+                } else if is(b"male ") {
+                    MALE
+                } else {
+                    NEUTRAL
+                };
+                if saved_base.is_some() {
+                    // Remove it from after "corpse/statue/figurine of".
+                    let word = &base[..l.get()];
+                    let rest = nethack_data::support::util::substitute(&base, word, b"");
+                    d.write_string_at(d.cursor, &rest);
+                    l.set(0);
+                }
+            } else if (pick(&[b"corpse ", b"statue "]) || pick(&[b"figurine "]))
+                && starts_with_ignore_case(&base[l.get()..], b"of ")
+            {
+                // Skip "statue of [a ]" to read gender words after it.
+                saved_base = Some(d.cursor);
+                l.set(l.get() + 3);
+                for article in [&b"a "[..], b"an ", b"the "] {
+                    if starts_with_ignore_case(&base[l.get()..], article) {
+                        l.set(l.get() + article.len());
+                        break;
+                    }
+                }
+            } else {
+                break;
+            }
+            d.cursor += l.get();
+        }
+        if let Some(saved_base) = saved_base {
+            d.cursor = saved_base;
+        }
+        result
     }
 }
 
