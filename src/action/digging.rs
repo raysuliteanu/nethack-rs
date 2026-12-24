@@ -927,7 +927,7 @@ impl Game {
             return; // Statue or boulder got taken.
         };
         if self.does_block(x, y) == 0 {
-            self.unblock_point(x, y); // Vision: can see through.
+            self.display.unblock_point(x, y); // Vision: can see through.
         }
         self.feel_or_update_location(x, y);
         if !self.context.action.digging.quiet && !text.is_empty() {
@@ -1046,7 +1046,7 @@ impl Game {
         } else if terrain == Terrain::Room {
             return;
         }
-        self.unblock_point(x, y); // Make sure vision knows this location is open.
+        self.display.unblock_point(x, y); // Make sure vision knows this location is open.
         // Fake out saved state.
         self.level.set_seen_angles(at, 0);
         if was_lit {
@@ -1247,7 +1247,7 @@ impl Game {
             // The location could still block because of more than one boulder,
             // or a boulder stuck in a wall, stone or door.
             if rock || self.closed_door(x, y) || self.boulder_at(x, y).is_some() {
-                self.block_point(x, y); // That will have unblocked the point.
+                self.display.block_point(x, y); // That will have unblocked the point.
                 self.forget_digging();
                 return true;
             }
@@ -2141,7 +2141,7 @@ impl Game {
         let terrain = self.terrain_at(x, y);
         if terrain == Terrain::SecretCorridor {
             dug(self, Terrain::Corridor, 0);
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
             self.update_location(x, y);
             self.feel_draft(false);
             return false;
@@ -2188,7 +2188,7 @@ impl Game {
         }
         self.update_location(x, y);
         if !self.object_kind_at(BOULDER, x, y) {
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
         }
         false
     }
@@ -2350,7 +2350,7 @@ impl Game {
                         shop_damage = shop_damage.or(Some("dig into"));
                     }
                     dug(self, new);
-                    self.unblock_point(x, y);
+                    self.display.unblock_point(x, y);
                 } else if !self.blind() {
                     self.print_message_the(safe);
                 }
@@ -2378,7 +2378,7 @@ impl Game {
                     dug(self, Terrain::Corridor);
                     dig_depth -= 1;
                 }
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
             }
             x += dx;
             y += dy;

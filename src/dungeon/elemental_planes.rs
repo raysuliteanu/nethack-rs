@@ -156,7 +156,7 @@ impl Game {
                 cargo.push((at, Carried::Trap(trap)));
             }
             self.reset_place(at, Terrain::Water, water, false);
-            self.block_point(x, y);
+            self.display.block_point(x, y);
         }
         cargo.reverse(); // C puts each in front of the last.
         cargo
@@ -249,7 +249,7 @@ impl Game {
                 let top_or_bottom = y < min_y || y > max_y;
                 if (side || top_or_bottom) && self.rng.below(if side { 3 } else { 5 }) == 0 {
                     self.level.cell_mut(at).expect("on the map").terrain = Terrain::Cloud;
-                    self.block_point(x, y);
+                    self.display.block_point(x, y);
                 }
             }
         }

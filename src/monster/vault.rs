@@ -793,7 +793,7 @@ impl Game {
         self.level_extras
             .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         self.set_vault_terrain(door, Terrain::Door, D_NODOOR);
-        self.unblock_point(x, y); // Empty doorway doesn't block light.
+        self.display.unblock_point(x, y); // Empty doorway doesn't block light.
     }
 
     /// Moves `gold` from the wall of vault `room` into it.
@@ -879,7 +879,7 @@ impl Game {
                 self.display.vision.set_could_see_bits_at(x, y, all);
                 self.update_location(x, y);
                 self.display.vision.set_could_see_bits_at(x, y, seen);
-                self.block_point(x, y);
+                self.display.block_point(x, y);
                 fixed = true;
             }
         }
@@ -1414,7 +1414,7 @@ impl Game {
     /// the guard is stuck where they are.
     /// C: vault.c:gd_move()
     fn guard_opens_spot(&mut self, guard: MonsterId, to: Coord, terrain: Terrain) -> bool {
-        self.unblock_point(to.x, to.y); // Doesn't block light.
+        self.display.unblock_point(to.x, to.y); // Doesn't block light.
         if self.display.vision.can_see_location(to.x, to.y) {
             self.update_location(to.x, to.y);
         }

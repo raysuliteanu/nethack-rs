@@ -921,7 +921,7 @@ impl Game {
             self.you("set it off!");
             self.body_part_trapped("door", true);
             self.set_door_flags(x, y, |_| D_NODOOR);
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
             self.update_location(x, y);
             // (Probably ought to charge for this damage...)
             if self.shop_room_at(x, y) != 0 {

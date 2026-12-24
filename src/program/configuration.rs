@@ -332,13 +332,13 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     }),
     ("WARNINGS", 5, false, |game, value| {
         let numbers = game.numbers_in(value, crate::display::symbols::WARNCOUNT, "WARNINGS");
-        game.assign_warning_symbols(&numbers);
+        game.display.assign_warning_symbols(&numbers);
         true
     }),
     ("ROGUESYMBOLS", 4, false, |game, value| {
         let good = game.parse_symbols(value, GraphicsSet::Rogue);
         if good {
-            game.switch_symbols(true);
+            game.display.switch_symbols(true);
         } else {
             game.config_error(&format!("Error in ROGUESYMBOLS definition '{value}'"));
         }
@@ -347,7 +347,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     ("SYMBOLS", 4, false, |game, value| {
         let good = game.parse_symbols(value, GraphicsSet::Primary);
         if good {
-            game.switch_symbols(true);
+            game.display.switch_symbols(true);
         } else {
             game.config_error(&format!("Error in SYMBOLS definition '{value}'"));
         }

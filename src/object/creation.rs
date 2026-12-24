@@ -1591,7 +1591,7 @@ impl Game {
         self.object_no_longer_held(object);
         let object_type = self.object(object).kind;
         if object_type == BOULDER && top.is_none_or(|t| self.object(t).kind != BOULDER) {
-            self.block_point(x, y);
+            self.display.block_point(x, y);
         }
         if let Some(t) = top
             && self.object(t).kind == BOULDER

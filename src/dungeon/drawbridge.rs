@@ -630,7 +630,7 @@ impl Game {
         self.clear_bridge(span, portcullis);
         self.update_location(x, y);
         self.update_location(x2, y2);
-        self.block_point(x2, y2); // Vision.
+        self.display.block_point(x2, y2); // Vision.
     }
 
     /// The drawbridge with span `at` is lowered.
@@ -662,7 +662,7 @@ impl Game {
         self.clear_bridge(span, portcullis);
         self.update_location(x, y);
         self.update_location(x2, y2);
-        self.unblock_point(x2, y2); // Vision.
+        self.display.unblock_point(x2, y2); // Vision.
         if self.topology.is_named(self.hero.level, "castle") {
             self.hero.events.opened_drawbridge = true;
         }
@@ -738,7 +738,7 @@ impl Game {
         self.update_location(x, y);
         self.update_location(x2, y2);
         if self.does_block(x2, y2) == 0 {
-            self.unblock_point(x2, y2); // Vision.
+            self.display.unblock_point(x2, y2); // Vision.
         }
         self.recalculate_vision(0);
         let castle = self.topology.is_named(self.hero.level, "castle");

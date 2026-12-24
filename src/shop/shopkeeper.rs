@@ -1547,7 +1547,7 @@ impl Game {
         if sees {
             self.update_location(x, y);
         }
-        self.block_point(x, y);
+        self.display.block_point(x, y);
         if catch_up {
             return true; // Repair occurred while off level so no messages.
         }

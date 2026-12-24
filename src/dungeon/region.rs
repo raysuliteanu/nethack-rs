@@ -245,7 +245,7 @@ impl Game {
                 let inside = region.contains(x, y);
                 if visible {
                     if inside {
-                        self.block_point(x, y);
+                        self.display.block_point(x, y);
                     }
                     if self.display.vision.can_see_location(x, y) {
                         self.update_location(x, y);
@@ -519,7 +519,7 @@ impl Game {
         // All its spots stop blocking sight before any is looked at.
         for &(x, y) in &spots {
             if self.does_block(x, y) == 0 {
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
             }
         }
         if !self.blind() && !self.hero.swallowed {
@@ -545,7 +545,7 @@ impl Game {
         let underwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
             if crate::dungeon::level::is_on_map(x, y) && self.does_block(x, y) == 0 {
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
             }
         }
         self.hero.underwater = underwater;

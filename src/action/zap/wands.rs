@@ -199,7 +199,7 @@ impl Game {
                 let glyph = g.map_symbol_glyph(S_corr);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
-                g.unblock_point(x, y);
+                g.display.unblock_point(x, y);
                 g.magic_map_background(x, y, false);
                 g.found_one(x, y, glyph);
                 found[1] += 1;
@@ -533,7 +533,7 @@ impl Game {
             }
             return false;
         }
-        self.block_point(x, y);
+        self.display.block_point(x, y);
         let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
         cell.terrain = Terrain::SecretDoor;
         cell.door_flags = D_NODOOR;
@@ -596,7 +596,7 @@ impl Game {
                 }
                 _ => result = false,
             }
-            self.block_point(x, y);
+            self.display.block_point(x, y);
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = D_LOCKED | (mask & D_TRAPPED);
             self.update_location(x, y);
@@ -620,7 +620,7 @@ impl Game {
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_BROKEN };
             if trapped {
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
                 self.update_location(x, y);
             } else {
                 self.recalculate_block_point(x, y);
@@ -1563,7 +1563,7 @@ impl Game {
                 }
             } else if surface == Terrain::SecretCorridor {
                 self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
                 self.update_location(x, y);
                 self.print_message("Probing exposes a secret corridor.");
                 learn_it = true;
@@ -1606,7 +1606,7 @@ impl Game {
         self.level.memory[index].seen_angles = 0xff;
         if self.terrain_at(x, y) == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
         }
         let old_glyph = self.glyph_at(x, y);
         if self.level.hero_memory {

@@ -569,7 +569,7 @@ impl Game {
                         (self.flags.debug, self.flags.explore) = (true, false);
                     } else if prefix_of("-DECgraphics") {
                         self.load_symbol_set("DECGraphics", GraphicsSet::Primary);
-                        self.switch_symbols(true);
+                        self.display.switch_symbols(true);
                     } else {
                         self.config_error(&unknown);
                     }
@@ -600,7 +600,7 @@ impl Game {
                     if prefix_of("-IBMgraphics") {
                         self.load_symbol_set("IBMGraphics", GraphicsSet::Primary);
                         self.load_symbol_set("RogueIBM", GraphicsSet::Rogue);
-                        self.switch_symbols(true);
+                        self.display.switch_symbols(true);
                     } else {
                         self.config_error(&unknown);
                     }

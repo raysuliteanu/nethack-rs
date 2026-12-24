@@ -20,6 +20,7 @@ mod values;
 
 use std::rc::Rc;
 
+use crate::display::Display;
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
 use crate::game::Game;
 use crate::interface::colors::{MenuColorRule, collapsed};
@@ -753,7 +754,7 @@ impl Game {
     fn parse_symbol_option(&mut self, text: &str, all_good: bool) -> bool {
         let is_symbol = text.starts_with("S_") && self.parse_symbols(text, GraphicsSet::Primary);
         if is_symbol {
-            self.switch_symbols(true);
+            self.display.switch_symbols(true);
             self.check_gold_symbol();
         }
         // While only some options are read, the rest count as unknown and say
@@ -959,7 +960,7 @@ impl Game {
         self.flags.inventory_order = defaults.inventory_order;
         self.options.instance_flags.previous_message_window = b's' as i8;
         self.display.symbols.init_symbols();
-        self.switch_symbols(false);
+        self.display.switch_symbols(false);
         self.display.symbols.init_rogue_symbols();
         self.catalog.player_fruit = "slime mold".to_owned();
     }
@@ -974,7 +975,7 @@ impl Game {
         if terminal.starts_with("AT") {
             self.load_symbol_set("IBMGraphics", GraphicsSet::Primary);
             self.load_symbol_set("RogueIBM", GraphicsSet::Rogue);
-            self.switch_symbols(true);
+            self.display.switch_symbols(true);
             self.options.instance_flags.wc_color = true;
         }
         // C also looks at what the terminal can do, but it has not started the
@@ -1094,18 +1095,9 @@ impl Game {
         let Some(value) = self.startup_value_in(name, text, false) else {
             return false;
         };
-        self.assign_warning_symbols(&expand_escapes(value.as_bytes()));
+        self.display
+            .assign_warning_symbols(&expand_escapes(value.as_bytes()));
         true
-    }
-
-    /// Shows the hero's warnings as `symbols`, where 0 is no change.
-    /// C: options.c:assign_warnings()
-    pub(crate) fn assign_warning_symbols(&mut self, symbols: &[u8]) {
-        for (shown, &symbol) in self.display.symbols.warning_symbols.iter_mut().zip(symbols) {
-            if symbol != 0 {
-                *shown = symbol;
-            }
-        }
     }
 
     /// Stops alerts about features new in versions up to the one in `text`.
@@ -1700,6 +1692,18 @@ impl Game {
                 None => return false,
                 Some(picks) if picks.is_empty() => again = true,
                 Some(picks) => return picks[0] == 0,
+            }
+        }
+    }
+}
+
+impl Display {
+    /// Shows the hero's warnings as `symbols`, where 0 is no change.
+    /// C: options.c:assign_warnings()
+    pub(crate) fn assign_warning_symbols(&mut self, symbols: &[u8]) {
+        for (shown, &symbol) in self.symbols.warning_symbols.iter_mut().zip(symbols) {
+            if symbol != 0 {
+                *shown = symbol;
             }
         }
     }

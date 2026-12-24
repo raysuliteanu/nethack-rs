@@ -93,7 +93,7 @@ impl Game {
                         continue;
                     }
                     self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
-                    self.unblock_point(x, y);
+                    self.display.unblock_point(x, y);
                     self.exercise(A_WIS, true);
                     self.set_multi_turn(0);
                     self.feel_or_update_location(x, y);

@@ -826,9 +826,10 @@ impl Game {
                         continue;
                     }
                     if water {
-                        self.unblock_point(b.top_left.x + i, b.top_left.y + j);
+                        self.display
+                            .unblock_point(b.top_left.x + i, b.top_left.y + j);
                     } else {
-                        self.block_point(b.top_left.x + i, b.top_left.y + j);
+                        self.display.block_point(b.top_left.x + i, b.top_left.y + j);
                     }
                 }
             }

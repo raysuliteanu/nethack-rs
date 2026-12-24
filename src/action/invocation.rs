@@ -454,7 +454,7 @@ impl Game {
             }
         }
         if self.does_block(x, y) == 0 {
-            self.unblock_point(x, y); // Make sure vision knows location is open.
+            self.display.unblock_point(x, y); // Make sure vision knows location is open.
         }
         // Display new value of position; could have a monster/object on it.
         self.update_location(x, y);

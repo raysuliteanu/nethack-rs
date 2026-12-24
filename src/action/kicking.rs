@@ -1340,7 +1340,7 @@ impl Game {
                     self.exercise(A_DEX, true);
                     self.level.set_terrain_at(x, y, Terrain::Corridor);
                     self.feel_or_update_location(x, y); // We know it's gone.
-                    self.unblock_point(x, y); // Vision.
+                    self.display.unblock_point(x, y); // Vision.
                 }
             }
             Terrain::Throne
@@ -1402,7 +1402,7 @@ impl Game {
         }
         self.feel_or_update_location(x, y); // We know it's gone.
         if matches!(self.door_flags_at(x, y), D_ISOPEN | D_NODOOR) {
-            self.unblock_point(x, y); // Vision.
+            self.display.unblock_point(x, y); // Vision.
         }
     }
 

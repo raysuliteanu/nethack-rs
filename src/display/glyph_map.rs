@@ -18,6 +18,7 @@ use super::{
     MG_PET, MG_RIDDEN, MG_STATUE, MG_UNEXPL, NO_COLOR, WALLCOLORS, ZAPCOLORS, glyph_is_monster,
     glyph_map_symbol, glyph_species,
 };
+use crate::display::Display;
 use crate::display::symbols::{
     GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
     SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
@@ -46,7 +47,7 @@ impl Game {
                 || glyph != self.hero_glyph()
             {
                 // No color tweak.
-            } else if self.has_rogue_colors() {
+            } else if self.display.has_rogue_colors() {
                 mapping.color = CLR_YELLOW;
             } else if self.flags.showrace {
                 mapping.color = HI_DOMESTIC;
@@ -54,7 +55,7 @@ impl Game {
             // A symbol for the hero that screen readers know.
             if self.options.system.accessibility && glyph_flags & MG_FLAG_NOOVERRIDE == 0 {
                 let symbol = SYM_HERO_OVERRIDE + SYM_OFF_X;
-                if self.level_symbol_overrides()[symbol] != 0 {
+                if self.display.level_symbol_overrides()[symbol] != 0 {
                     mapping.symbol_index = symbol as u16;
                 }
             }
@@ -75,28 +76,11 @@ impl Game {
         }
     }
 
-    /// Whether the Rogue level shows as on an IBM PC, in its colors.
-    /// C macro: display.c:HAS_ROGUE_IBM_GRAPHICS()
-    fn has_rogue_colors(&self) -> bool {
-        self.display.symbols.current_graphics == GraphicsSet::Rogue
-            && self.display.symbols.current_handling() == SymbolHandling::Ibm
-            && !self.display.symbols.sets[GraphicsSet::Rogue as usize].no_color
-    }
-
-    /// The player's own symbols for the hero's level.
-    fn level_symbol_overrides(&self) -> &[u8; SYM_MAX] {
-        if self.display.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 {
-            &self.display.symbols.override_rogue_symbols
-        } else {
-            &self.display.symbols.override_primary_symbols
-        }
-    }
-
     /// Recomputes how every glyph is drawn, after a level change or a
     /// change of symbols or options.
     /// C: display.c:reset_glyphmap()
     pub fn reset_glyph_map(&mut self, trigger: GlyphMapTrigger) {
-        let has_rogue_color = self.has_rogue_colors();
+        let has_rogue_color = self.display.has_rogue_colors();
         if trigger == GlyphMapTrigger::LevelChange {
             self.display.glyph_map_level_flags = 0;
         }
@@ -112,7 +96,7 @@ impl Game {
         let object_color = |i: i32| self.catalog.object_types.types[i as usize].color;
         // What screen readers know pets by. C looks up the symbol's value as if
         // it were a place in the table (UB-094, bug-compatible with C).
-        let pet_override = self.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
+        let pet_override = self.display.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
         let overrides_pets =
             self.options.system.accessibility && shown_symbols[pet_override as usize] != b' ';
         let mut map = std::mem::take(&mut self.display.glyph_map);
@@ -350,6 +334,25 @@ impl Game {
                 Some(map_symbol_rogue_color(glyph_map_symbol(glyph), no_color))
             }
             _ => None,
+        }
+    }
+}
+
+impl Display {
+    /// Whether the Rogue level shows as on an IBM PC, in its colors.
+    /// C macro: display.c:HAS_ROGUE_IBM_GRAPHICS()
+    fn has_rogue_colors(&self) -> bool {
+        self.symbols.current_graphics == GraphicsSet::Rogue
+            && self.symbols.current_handling() == SymbolHandling::Ibm
+            && !self.symbols.sets[GraphicsSet::Rogue as usize].no_color
+    }
+
+    /// The player's own symbols for the hero's level.
+    fn level_symbol_overrides(&self) -> &[u8; SYM_MAX] {
+        if self.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 {
+            &self.symbols.override_rogue_symbols
+        } else {
+            &self.symbols.override_primary_symbols
         }
     }
 }

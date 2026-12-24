@@ -17,6 +17,7 @@
 
 use std::fmt::Write as _;
 
+use crate::display::Display;
 use crate::game::Game;
 use nethack_data::tables::ids::{
     MAXMCLASSES, MAXOCLASSES, MAXPCHARS, ROCK_CLASS, S_dnstair, S_hodoor,
@@ -290,7 +291,7 @@ impl Symbols {
 
     /// Forgets what the symbol file said of set `which_set`, and its name if
     /// `name_too`. The glyph map keeps its custom colors until
-    /// [`Game::clear_symbol_set`].
+    /// [`Display::clear_symbol_set`].
     /// C: symbols.c:clear_symsetentry()
     /// C: glyphs.c:purge_custom_entries()
     fn clear_symset_entry(&mut self, which_set: GraphicsSet, name_too: bool) {
@@ -348,51 +349,16 @@ impl Game {
         self.reset_glyph_map(crate::display::GlyphMapTrigger::SymChange);
     }
 
-    /// Forgets what the symbol file said of set `set`, and its name if
-    /// `name_too`, and all custom colors and characters.
-    /// C: symbols.c:clear_symsetentry()
-    pub(crate) fn clear_symbol_set(&mut self, set: GraphicsSet, name_too: bool) {
-        let other = match set {
-            GraphicsSet::Primary => GraphicsSet::Rogue,
-            GraphicsSet::Rogue => GraphicsSet::Primary,
-        };
-        let was_unicode = self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
-        self.display.symbols.clear_symset_entry(set, name_too);
-        if was_unicode && self.display.symbols.sets[other as usize].handling != SymbolHandling::Utf8
-        {
-            self.clear_custom_characters();
-        }
-        self.clear_custom_colors();
-    }
-
-    /// Shows the symbols of the current level's set, or the defaults unless
-    /// `use_set`.
-    /// C: symbols.c:switch_symbols()
-    pub(crate) fn switch_symbols(&mut self, use_set: bool) {
-        let s = &mut self.display.symbols;
-        if use_set {
-            for i in 0..SYM_MAX {
-                s.shown_symbols[i] = match s.override_primary_symbols[i] {
-                    0 => s.primary_symbols[i],
-                    symbol => symbol,
-                };
-            }
-        } else {
-            s.init_primary_symbols();
-            s.init_shown_symbols();
-        }
-    }
-
     /// Reads symbol set `name` from the `symbols` file and shows it.
     /// C: symbols.c:load_symset()
     pub(crate) fn load_symbol_set(&mut self, name: &str, set: GraphicsSet) -> bool {
-        self.clear_symbol_set(set, true);
+        self.display.clear_symbol_set(set, true);
         self.display.symbols.sets[set as usize].name = Some(name.to_owned());
         if !self.read_symbol_set(set) {
-            self.clear_symbol_set(set, true);
+            self.display.clear_symbol_set(set, true);
             return false;
         }
-        self.switch_symbols(true);
+        self.display.switch_symbols(true);
         let current = self.display.symbols.current_graphics;
         self.apply_customizations(current, true, true);
         true
@@ -446,7 +412,7 @@ impl Game {
                     true,
                 ) || name.eq_ignore_ascii_case("default"))
             {
-                self.clear_symbol_set(set, true);
+                self.display.clear_symbol_set(set, true);
             }
             self.end_config_errors();
             return self.display.symbols.sets[set as usize]
@@ -507,12 +473,12 @@ impl Game {
         };
         if self.display.symbols.sets[set as usize].name.is_none() {
             if symbol.range == SYM_CONTROL {
-                self.list_symbol_set(symbol.index, value);
+                self.display.list_symbol_set(symbol.index, value);
             }
             return false;
         }
         if symbol.range == SYM_CONTROL {
-            self.control_symbol_file(set, symbol.index, value);
+            self.display.control_symbol_file(set, symbol.index, value);
         } else if started {
             if self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8 {
                 self.add_glyph_customization_to(&line, set);
@@ -526,94 +492,6 @@ impl Game {
             }
         }
         false
-    }
-
-    /// Notes what statement `statement` of the `symbols` file says of the set
-    /// that it describes, for a menu of all sets.
-    /// C: symbols.c:parse_sym_line()
-    fn list_symbol_set(&mut self, statement: i32, value: &str) {
-        let reader = self
-            .display
-            .symbols
-            .reader
-            .as_mut()
-            .expect("a file is being read");
-        if statement == SYMBOL_FILE_START {
-            reader.listed.push(SymbolSet {
-                name: Some(value.to_owned()),
-                ..SymbolSet::default()
-            });
-            return;
-        }
-        let Some(latest) = reader.listed.last_mut() else {
-            return;
-        };
-        match statement {
-            SYMBOL_FILE_HANDLING => {
-                if let Some(handling) = handling_from_name(value) {
-                    latest.handling = handling;
-                }
-            }
-            SYMBOL_FILE_DESCRIPTION if latest.description.is_none() => {
-                latest.description = Some(value.to_owned());
-            }
-            SYMBOL_FILE_RESTRICTIONS => restrict(latest, value),
-            _ => {}
-        }
-    }
-
-    /// Does what statement `statement` of the `symbols` file says, while
-    /// reading set `set`.
-    /// C: symbols.c:parse_sym_line()
-    /// C: symbols.c:set_symhandling()
-    fn control_symbol_file(&mut self, set: GraphicsSet, statement: i32, value: &str) {
-        let wanted = self.display.symbols.sets[set as usize].name.as_deref();
-        let reader = self
-            .display
-            .symbols
-            .reader
-            .as_mut()
-            .expect("a file is being read");
-        if statement == SYMBOL_FILE_START {
-            if wanted.is_some_and(|name| name.eq_ignore_ascii_case(value)) {
-                reader.started = true;
-                let was_unicode =
-                    self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
-                match set {
-                    GraphicsSet::Rogue => self.display.symbols.init_rogue_symbols(),
-                    GraphicsSet::Primary => self.display.symbols.init_primary_symbols(),
-                }
-                if was_unicode {
-                    self.clear_custom_characters();
-                }
-                self.clear_custom_colors();
-            }
-            return;
-        }
-        if !reader.started {
-            return;
-        }
-        let entry = &mut self.display.symbols.sets[set as usize];
-        match statement {
-            SYMBOL_FILE_FINISH => {
-                reader.ended = true;
-                reader.started = false;
-            }
-            SYMBOL_FILE_HANDLING => {
-                entry.handling = handling_from_name(value).unwrap_or_default();
-            }
-            SYMBOL_FILE_COLOR => {
-                let is =
-                    |words: [&str; 3]| words.iter().any(|word| value.eq_ignore_ascii_case(word));
-                if is(["true", "yes", "on"]) {
-                    entry.no_color = false;
-                } else if is(["false", "no", "off"]) {
-                    entry.no_color = true;
-                }
-            }
-            SYMBOL_FILE_RESTRICTIONS => restrict(entry, value),
-            _ => {}
-        }
     }
 
     /// Reads symbols that the player sets, `S_name:x`, separated by commas,
@@ -692,45 +570,6 @@ impl Game {
             None => saved.insert(0, SavedSymbol { name, value, set }),
         }
         true
-    }
-
-    /// The symbols that the player set, as statements of a configuration file.
-    /// C: symbols.c:savedsym_strbuf()
-    pub(crate) fn symbol_settings(&self) -> String {
-        let mut text = String::new();
-        for saved in &self.display.symbols.saved {
-            let rogue = match saved.set {
-                GraphicsSet::Primary => "",
-                GraphicsSet::Rogue => "ROGUE",
-            };
-            let _ = writeln!(text, "{rogue}SYMBOLS={}:{}", saved.name, saved.value);
-        }
-        text
-    }
-
-    /// What set `set` is, as the value of its option.
-    /// C: options.c:optfn_symset()
-    /// C: options.c:optfn_roguesymset()
-    pub(crate) fn symbol_set_text(&self, set: GraphicsSet, for_file: bool) -> String {
-        let entry = &self.display.symbols.sets[set as usize];
-        let mut text = entry.name.clone().unwrap_or("default".to_owned());
-        // C gives even a configuration file that the Rogue level's set is
-        // active (UB-087, bug-compatible with C).
-        if (set == GraphicsSet::Rogue || !for_file)
-            && self.display.symbols.current_graphics == set
-            && entry.name.is_some()
-        {
-            text.push_str(", active");
-        }
-        if set == GraphicsSet::Primary
-            && !for_file
-            && let Some((name, _)) = HANDLING_NAMES[1..]
-                .iter()
-                .find(|(_, handling)| *handling == entry.handling)
-        {
-            let _ = write!(text, ", handler={name}");
-        }
-        text
     }
 
     /// Asks for a symbol set from the `symbols` file, and shows it. True
@@ -829,7 +668,7 @@ impl Game {
         let Some(chosen) = chosen else {
             return true;
         };
-        self.clear_symbol_set(set, true);
+        self.display.clear_symbol_set(set, true);
         match set {
             GraphicsSet::Rogue => self.display.symbols.init_rogue_symbols(),
             GraphicsSet::Primary => self.display.symbols.init_primary_symbols(),
@@ -839,10 +678,10 @@ impl Game {
                 .name
                 .clone_from(&offered[chosen - 1].name);
             if !self.read_symbol_set(set) {
-                self.clear_symbol_set(set, true);
+                self.display.clear_symbol_set(set, true);
                 return true;
             }
-            self.switch_symbols(true);
+            self.display.switch_symbols(true);
         }
         if self.hero_on_rogue_level() == is_rogue {
             self.assign_graphics(set);
@@ -850,6 +689,158 @@ impl Game {
         self.apply_customizations(set, true, true);
         self.window.preference_changed("symset");
         true
+    }
+}
+
+impl Display {
+    /// Forgets what the symbol file said of set `set`, and its name if
+    /// `name_too`, and all custom colors and characters.
+    /// C: symbols.c:clear_symsetentry()
+    pub(crate) fn clear_symbol_set(&mut self, set: GraphicsSet, name_too: bool) {
+        let other = match set {
+            GraphicsSet::Primary => GraphicsSet::Rogue,
+            GraphicsSet::Rogue => GraphicsSet::Primary,
+        };
+        let was_unicode = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+        self.symbols.clear_symset_entry(set, name_too);
+        if was_unicode && self.symbols.sets[other as usize].handling != SymbolHandling::Utf8 {
+            self.clear_custom_characters();
+        }
+        self.clear_custom_colors();
+    }
+
+    /// Shows the symbols of the current level's set, or the defaults unless
+    /// `use_set`.
+    /// C: symbols.c:switch_symbols()
+    pub(crate) fn switch_symbols(&mut self, use_set: bool) {
+        let s = &mut self.symbols;
+        if use_set {
+            for i in 0..SYM_MAX {
+                s.shown_symbols[i] = match s.override_primary_symbols[i] {
+                    0 => s.primary_symbols[i],
+                    symbol => symbol,
+                };
+            }
+        } else {
+            s.init_primary_symbols();
+            s.init_shown_symbols();
+        }
+    }
+
+    /// Notes what statement `statement` of the `symbols` file says of the set
+    /// that it describes, for a menu of all sets.
+    /// C: symbols.c:parse_sym_line()
+    fn list_symbol_set(&mut self, statement: i32, value: &str) {
+        let reader = self.symbols.reader.as_mut().expect("a file is being read");
+        if statement == SYMBOL_FILE_START {
+            reader.listed.push(SymbolSet {
+                name: Some(value.to_owned()),
+                ..SymbolSet::default()
+            });
+            return;
+        }
+        let Some(latest) = reader.listed.last_mut() else {
+            return;
+        };
+        match statement {
+            SYMBOL_FILE_HANDLING => {
+                if let Some(handling) = handling_from_name(value) {
+                    latest.handling = handling;
+                }
+            }
+            SYMBOL_FILE_DESCRIPTION if latest.description.is_none() => {
+                latest.description = Some(value.to_owned());
+            }
+            SYMBOL_FILE_RESTRICTIONS => restrict(latest, value),
+            _ => {}
+        }
+    }
+
+    /// Does what statement `statement` of the `symbols` file says, while
+    /// reading set `set`.
+    /// C: symbols.c:parse_sym_line()
+    /// C: symbols.c:set_symhandling()
+    fn control_symbol_file(&mut self, set: GraphicsSet, statement: i32, value: &str) {
+        let wanted = self.symbols.sets[set as usize].name.as_deref();
+        let reader = self.symbols.reader.as_mut().expect("a file is being read");
+        if statement == SYMBOL_FILE_START {
+            if wanted.is_some_and(|name| name.eq_ignore_ascii_case(value)) {
+                reader.started = true;
+                let was_unicode = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+                match set {
+                    GraphicsSet::Rogue => self.symbols.init_rogue_symbols(),
+                    GraphicsSet::Primary => self.symbols.init_primary_symbols(),
+                }
+                if was_unicode {
+                    self.clear_custom_characters();
+                }
+                self.clear_custom_colors();
+            }
+            return;
+        }
+        if !reader.started {
+            return;
+        }
+        let entry = &mut self.symbols.sets[set as usize];
+        match statement {
+            SYMBOL_FILE_FINISH => {
+                reader.ended = true;
+                reader.started = false;
+            }
+            SYMBOL_FILE_HANDLING => {
+                entry.handling = handling_from_name(value).unwrap_or_default();
+            }
+            SYMBOL_FILE_COLOR => {
+                let is =
+                    |words: [&str; 3]| words.iter().any(|word| value.eq_ignore_ascii_case(word));
+                if is(["true", "yes", "on"]) {
+                    entry.no_color = false;
+                } else if is(["false", "no", "off"]) {
+                    entry.no_color = true;
+                }
+            }
+            SYMBOL_FILE_RESTRICTIONS => restrict(entry, value),
+            _ => {}
+        }
+    }
+
+    /// The symbols that the player set, as statements of a configuration file.
+    /// C: symbols.c:savedsym_strbuf()
+    pub(crate) fn symbol_settings(&self) -> String {
+        let mut text = String::new();
+        for saved in &self.symbols.saved {
+            let rogue = match saved.set {
+                GraphicsSet::Primary => "",
+                GraphicsSet::Rogue => "ROGUE",
+            };
+            let _ = writeln!(text, "{rogue}SYMBOLS={}:{}", saved.name, saved.value);
+        }
+        text
+    }
+
+    /// What set `set` is, as the value of its option.
+    /// C: options.c:optfn_symset()
+    /// C: options.c:optfn_roguesymset()
+    pub(crate) fn symbol_set_text(&self, set: GraphicsSet, for_file: bool) -> String {
+        let entry = &self.symbols.sets[set as usize];
+        let mut text = entry.name.clone().unwrap_or("default".to_owned());
+        // C gives even a configuration file that the Rogue level's set is
+        // active (UB-087, bug-compatible with C).
+        if (set == GraphicsSet::Rogue || !for_file)
+            && self.symbols.current_graphics == set
+            && entry.name.is_some()
+        {
+            text.push_str(", active");
+        }
+        if set == GraphicsSet::Primary
+            && !for_file
+            && let Some((name, _)) = HANDLING_NAMES[1..]
+                .iter()
+                .find(|(_, handling)| *handling == entry.handling)
+        {
+            let _ = write!(text, ", handler={name}");
+        }
+        text
     }
 }
 
@@ -938,14 +929,14 @@ mod tests {
     fn the_players_symbols_count_more_than_the_set() {
         let mut game = Game::new(1, 1);
         assert!(game.parse_symbols("S_pool:~,S_altar:\\x5f,S_sink:','", GraphicsSet::Primary));
-        game.switch_symbols(true);
+        game.display.switch_symbols(true);
         let shown = |symbol: u32| game.display.symbols.shown_symbols[symbol as usize];
         assert_eq!(shown(nethack_data::tables::ids::S_pool), b'~');
         assert_eq!(shown(nethack_data::tables::ids::S_altar), b'_');
         assert_eq!(shown(nethack_data::tables::ids::S_sink), b',');
         assert!(!game.parse_symbols("S_nowhere:x", GraphicsSet::Primary));
         assert_eq!(
-            game.symbol_settings().lines().next(),
+            game.display.symbol_settings().lines().next(),
             Some("SYMBOLS=S_pool:~")
         );
     }

@@ -903,13 +903,15 @@ impl Game {
             && self.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
     }
+}
 
+impl Display {
     /// Resets the glyph buffer to C's `nul_gbuf` (unexplored, drawn as a
     /// blank) everywhere, marked changed if the buffer's unused corner
     /// held something else.
     /// C: display.c:clear_glyph_buffer()
     pub fn clear_glyph_buffer(&mut self) {
-        let corner = self.display.glyph_buffer.borrow().rows[0][0];
+        let corner = self.glyph_buffer.borrow().rows[0][0];
         let has_changed = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
             || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
@@ -917,7 +919,7 @@ impl Game {
             changed: has_changed,
             ..NUL_GBUF
         };
-        let mut g = self.display.glyph_buffer.borrow_mut();
+        let mut g = self.glyph_buffer.borrow_mut();
         g.rows = [[entry; COLNO]; ROWNO];
         g.start = [1; ROWNO];
         g.stop = [COLNO as i16 - 1; ROWNO];

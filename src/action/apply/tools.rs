@@ -860,7 +860,7 @@ impl Game {
                 let cell = self.level.cell_mut(at).expect("on the map");
                 cell.terrain = Terrain::Corridor;
                 cell.door_flags = 0;
-                self.unblock_point(target_x, target_y);
+                self.display.unblock_point(target_x, target_y);
                 self.feel_or_update_location(target_x, target_y);
                 return result;
             }

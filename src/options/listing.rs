@@ -136,7 +136,7 @@ impl Game {
             file.push_str(&self.condition_options());
         }
         file.push_str(&self.changed_key_bindings());
-        file.push_str(&self.symbol_settings());
+        file.push_str(&self.display.symbol_settings());
         // The oldest come first, so that reading them gives the same order;
         // C does that for no other list (UB-085, bug-compatible with C).
         for rule in self.options.state.menu_color_rules.iter().rev() {

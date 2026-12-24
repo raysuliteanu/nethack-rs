@@ -19,6 +19,7 @@
 //! C: vision.c
 //! C: display.c
 
+use crate::display::Display;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use nethack_data::support::coord::Coord;
@@ -993,30 +994,12 @@ impl Game {
         v.full_recalc = true;
     }
 
-    /// Makes (`x`, `y`) block sight.
-    /// C: vision.c:block_point()
-    pub(crate) fn block_point(&mut self, x: i16, y: i16) {
-        self.display.vision.fill_point(y as usize, x as usize);
-        if self.display.vision.could_see_bits_at(x, y) != 0 {
-            self.display.vision.full_recalc = true;
-        }
-    }
-
-    /// Makes (`x`, `y`) transparent.
-    /// C: vision.c:unblock_point()
-    pub(crate) fn unblock_point(&mut self, x: i16, y: i16) {
-        self.display.vision.dig_point(y as usize, x as usize);
-        if self.display.vision.could_see_bits_at(x, y) != 0 {
-            self.display.vision.full_recalc = true;
-        }
-    }
-
     /// C: vision.c:recalc_block_point()
     pub fn recalculate_block_point(&mut self, x: i16, y: i16) {
         if self.does_block(x, y) != 0 {
-            self.block_point(x, y);
+            self.display.block_point(x, y);
         } else {
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
         }
     }
 
@@ -1541,6 +1524,26 @@ impl Game {
                 (m.position.x != 0).then_some((m.position.x, m.position.y))
             }
             _ => None,
+        }
+    }
+}
+
+impl Display {
+    /// Makes (`x`, `y`) block sight.
+    /// C: vision.c:block_point()
+    pub(crate) fn block_point(&mut self, x: i16, y: i16) {
+        self.vision.fill_point(y as usize, x as usize);
+        if self.vision.could_see_bits_at(x, y) != 0 {
+            self.vision.full_recalc = true;
+        }
+    }
+
+    /// Makes (`x`, `y`) transparent.
+    /// C: vision.c:unblock_point()
+    pub(crate) fn unblock_point(&mut self, x: i16, y: i16) {
+        self.vision.dig_point(y as usize, x as usize);
+        if self.vision.could_see_bits_at(x, y) != 0 {
+            self.vision.full_recalc = true;
         }
     }
 }

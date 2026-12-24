@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
-use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
+use crate::display::{Display, glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
 use crate::interface::pick_position::glyph_is_object;
 use nethack_data::tables::ObjectTypeId;
@@ -275,51 +275,6 @@ fn object_kind_of(glyph: i32) -> Option<i32> {
 }
 
 impl Game {
-    /// The glyphs that `id` names, a glyph's own name or a symbol's. Glyph
-    /// names are looked up in an index made the first time; where two glyphs
-    /// have one name, the first counts.
-    /// C: glyphs.c:parse_id()
-    /// C: glyphs.c:find_glyph_in_hashtable()
-    /// C: glyphs.c:populate_glyphname_hash_indices()
-    /// C: glyphs.c:cmp_glyphname_entry()
-    /// C: glyphs.c:glyph_hash()
-    fn named_glyphs(&mut self, id: &str) -> Option<NamedGlyphs> {
-        if id.starts_with("G_") {
-            let names = self.display.glyph_names.get_or_insert_with(|| {
-                let mut names = HashMap::new();
-                for glyph in 0..MAX_GLYPH {
-                    if let Some(name) = glyph_name(glyph) {
-                        names.entry(name.to_ascii_lowercase()).or_insert(glyph);
-                    }
-                }
-                names
-            });
-            return names
-                .get(&id.to_ascii_lowercase())
-                .map(|&glyph| NamedGlyphs::One(glyph));
-        }
-        let name = id.strip_prefix("S_")?;
-        let position = |range: i32| {
-            LOADSYMS
-                .iter()
-                .filter(|known| known.range == range)
-                .position(|known| {
-                    known
-                        .name
-                        .is_some_and(|known| known[2..].eq_ignore_ascii_case(name))
-                })
-        };
-        if let Some(symbol) = position(SYM_PCHAR) {
-            return Some(NamedGlyphs::MapSymbol(symbol as u32));
-        }
-        if let Some(class) = position(SYM_OC) {
-            // C compares the class's number with those of objects, so that a
-            // class names one object (UB-089, bug-compatible with C).
-            return Some(NamedGlyphs::Object(class as i32));
-        }
-        position(SYM_MON).map(|class| NamedGlyphs::MonsterClass(class as i8 + 1))
-    }
-
     /// As `add_glyph_customization_to()`, for the set whose file was read last.
     pub(crate) fn add_glyph_customization(&mut self, text: &str) -> bool {
         // C keeps the number of the last set read, which is the primary one
@@ -371,7 +326,7 @@ impl Game {
                     color
                 }
             });
-        let Some(named) = self.named_glyphs(name) else {
+        let Some(named) = self.display.named_glyphs(name) else {
             return false;
         };
         let glyphs: Vec<i32> = match named {
@@ -471,9 +426,68 @@ impl Game {
         }
     }
 
+    /// C: glyphs.c:reset_customcolors()
+    pub(crate) fn reset_custom_colors(&mut self) {
+        self.display.clear_custom_colors();
+        self.apply_customizations(self.display.symbols.current_graphics, false, true);
+    }
+
+    /// C: utf8map.c:reset_customsymbols()
+    pub(crate) fn reset_custom_symbols(&mut self) {
+        self.display.clear_custom_characters();
+        self.apply_customizations(self.display.symbols.current_graphics, true, false);
+    }
+}
+
+impl Display {
+    /// The glyphs that `id` names, a glyph's own name or a symbol's. Glyph
+    /// names are looked up in an index made the first time; where two glyphs
+    /// have one name, the first counts.
+    /// C: glyphs.c:parse_id()
+    /// C: glyphs.c:find_glyph_in_hashtable()
+    /// C: glyphs.c:populate_glyphname_hash_indices()
+    /// C: glyphs.c:cmp_glyphname_entry()
+    /// C: glyphs.c:glyph_hash()
+    fn named_glyphs(&mut self, id: &str) -> Option<NamedGlyphs> {
+        if id.starts_with("G_") {
+            let names = self.glyph_names.get_or_insert_with(|| {
+                let mut names = HashMap::new();
+                for glyph in 0..MAX_GLYPH {
+                    if let Some(name) = glyph_name(glyph) {
+                        names.entry(name.to_ascii_lowercase()).or_insert(glyph);
+                    }
+                }
+                names
+            });
+            return names
+                .get(&id.to_ascii_lowercase())
+                .map(|&glyph| NamedGlyphs::One(glyph));
+        }
+        let name = id.strip_prefix("S_")?;
+        let position = |range: i32| {
+            LOADSYMS
+                .iter()
+                .filter(|known| known.range == range)
+                .position(|known| {
+                    known
+                        .name
+                        .is_some_and(|known| known[2..].eq_ignore_ascii_case(name))
+                })
+        };
+        if let Some(symbol) = position(SYM_PCHAR) {
+            return Some(NamedGlyphs::MapSymbol(symbol as u32));
+        }
+        if let Some(class) = position(SYM_OC) {
+            // C compares the class's number with those of objects, so that a
+            // class names one object (UB-089, bug-compatible with C).
+            return Some(NamedGlyphs::Object(class as i32));
+        }
+        position(SYM_MON).map(|class| NamedGlyphs::MonsterClass(class as i8 + 1))
+    }
+
     /// C: glyphs.c:clear_all_glyphmap_colors()
     pub(super) fn clear_custom_colors(&mut self) {
-        for entry in &mut self.display.glyph_map {
+        for entry in &mut self.glyph_map {
             entry.custom_color = 0;
             entry.terminal_color = 0;
         }
@@ -481,31 +495,12 @@ impl Game {
 
     /// C: utf8map.c:free_all_glyphmap_u()
     pub(super) fn clear_custom_characters(&mut self) {
-        for entry in &mut self.display.glyph_map {
+        for entry in &mut self.glyph_map {
             entry.character = None;
         }
-        for entry in self
-            .display
-            .glyph_buffer
-            .borrow_mut()
-            .rows
-            .iter_mut()
-            .flatten()
-        {
+        for entry in self.glyph_buffer.borrow_mut().rows.iter_mut().flatten() {
             entry.glyph_map.character = None;
         }
-    }
-
-    /// C: glyphs.c:reset_customcolors()
-    pub(crate) fn reset_custom_colors(&mut self) {
-        self.clear_custom_colors();
-        self.apply_customizations(self.display.symbols.current_graphics, false, true);
-    }
-
-    /// C: utf8map.c:reset_customsymbols()
-    pub(crate) fn reset_custom_symbols(&mut self) {
-        self.clear_custom_characters();
-        self.apply_customizations(self.display.symbols.current_graphics, true, false);
     }
 }
 

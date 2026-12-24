@@ -17,6 +17,7 @@ use super::{
     APPEARANCE_FURNITURE, APPEARANCE_OBJECT, GLYPH_UNEXPLORED, GlyphInfo, NO_COLOR, NUL_GBUF,
     glyph_is_generic_object, glyph_is_trap,
 };
+use crate::display::Display;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, MonsterId};
 use nethack_data::support::coord::Coord;
@@ -95,9 +96,9 @@ impl Game {
         if m.invisible && blocker {
             let (x, y) = (m.position.x, m.position.y);
             if self.see_invisible() {
-                self.block_point(x, y);
+                self.display.block_point(x, y);
             } else {
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
             }
         }
     }
@@ -366,14 +367,14 @@ impl Game {
         self.display.state.redraw_status = true;
         let win_map = self.interface.windows.map;
         self.window.clear_window(win_map);
-        self.clear_glyph_buffer();
+        self.display.clear_glyph_buffer();
         self.display.statics.clearing_screen = false;
     }
 
     /// Sends the changed glyphs to the map window, row by row, then puts
     /// the cursor on the hero (with `cursor_on_u`), after redrawing the
     /// status lines if they changed. C's `-1` (toggling a delay of all
-    /// flushing) is [`Game::toggle_delay_flushing`].
+    /// flushing) is [`Display::toggle_delay_flushing`].
     /// C: display.c:flush_screen()
     /// C macro: display.c:reset_glyph_bbox()
     pub(crate) fn flush_screen(&mut self, cursor_on_u: bool) {
@@ -425,16 +426,10 @@ impl Game {
         if self.suppress_map_output() {
             return;
         }
-        self.toggle_delay_flushing();
+        self.display.toggle_delay_flushing();
         if !self.display.statics.delay_flushing {
             self.flush_screen(true);
         }
-    }
-
-    /// Toggles holding back all flushing.
-    /// C: display.c:flush_screen()
-    fn toggle_delay_flushing(&mut self) {
-        self.display.statics.delay_flushing = !self.display.statics.delay_flushing;
     }
 
     /// The glyph shown at (`x`, `y`).
@@ -529,6 +524,14 @@ impl Game {
         self.options.instance_flags.suppress_price = 0;
         self.window.update_inventory();
         self.options.instance_flags.suppress_price = save_suppress_price;
+    }
+}
+
+impl Display {
+    /// Toggles holding back all flushing.
+    /// C: display.c:flush_screen()
+    fn toggle_delay_flushing(&mut self) {
+        self.statics.delay_flushing = !self.statics.delay_flushing;
     }
 }
 

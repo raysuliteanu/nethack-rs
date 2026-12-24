@@ -1168,7 +1168,7 @@ impl Game {
             // Set rm.flags to 0.
             cell.terrain = Terrain::Corridor;
             cell.door_flags = 0;
-            self.unblock_point(spot.x, spot.y);
+            self.display.unblock_point(spot.x, spot.y);
         }
         if seen_place {
             self.see_trap(trap);

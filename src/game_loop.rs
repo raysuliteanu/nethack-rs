@@ -57,7 +57,7 @@ impl Game {
         self.window.end_menu(self.interface.windows.inventory, None);
         self.window
             .display_window(self.interface.windows.message, false);
-        self.clear_glyph_buffer();
+        self.display.clear_glyph_buffer();
         self.window
             .display_window(self.interface.windows.map, false);
     }

@@ -147,7 +147,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         // Discovered mimics don't block light.
         if blocked_light && self.does_block(x, y) == 0 {
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
         }
         self.update_location(x, y);
     }

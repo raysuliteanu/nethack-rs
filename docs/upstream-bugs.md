@@ -770,7 +770,7 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** the next start complains of the unknown option `active`.
 - **Fix:** add it for the menu only, as `optfn_symset()` does.
 - **Reported:** 2026-12-24, [NetHack#1882](https://github.com/NetHack/NetHack/issues/1882).
-- **Port:** bug-compatible: `Game::symbol_set_text()`.
+- **Port:** bug-compatible: `Display::symbol_set_text()`.
 - Still there in NetHack 5.0.1, but the value for a configuration file
   (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
   `#saveoptions`, which needs `SAVECONFIG` (UB-085); so the game cannot show
@@ -796,7 +796,7 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** one unrelated type of object changes.
 - **Fix:** compare with the object's class.
 - **Reported:** 2026-12-24, [NetHack#1891](https://github.com/NetHack/NetHack/issues/1891).
-- **Port:** bug-compatible: `Game::named_glyphs()`.
+- **Port:** bug-compatible: `Display::named_glyphs()`.
 
 ### UB-088: the glyph of water is called "flask of nwater"
 

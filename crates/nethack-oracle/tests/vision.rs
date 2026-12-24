@@ -172,7 +172,7 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
         game.vision_reset();
-        game.clear_glyph_buffer();
+        game.display.clear_glyph_buffer();
         assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
 
         let start = game.hero.position;
@@ -367,7 +367,7 @@ fn rogue_level_vision_matches() {
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
         game.vision_reset();
-        game.clear_glyph_buffer();
+        game.display.clear_glyph_buffer();
         assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert!(
             game.topology.is_named(game.hero.level, "rogue"),
@@ -453,7 +453,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
         game.vision_reset();
-        game.clear_glyph_buffer();
+        game.display.clear_glyph_buffer();
         assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };

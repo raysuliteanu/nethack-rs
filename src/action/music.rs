@@ -389,7 +389,7 @@ impl Game {
                     .cell_mut(Coord { x, y })
                     .expect("on the map")
                     .terrain = Terrain::Corridor;
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
                 if seen(self) {
                     self.print_message("A secret corridor is revealed.");
                 }

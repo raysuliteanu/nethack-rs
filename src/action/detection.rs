@@ -1445,12 +1445,12 @@ impl Game {
             }
             let cell = self.level.cell_mut(at).expect("on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_ISOPEN };
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
             self.update_location(x, y);
             *count += 1;
         } else if cell.terrain == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
-            self.unblock_point(x, y);
+            self.display.unblock_point(x, y);
             self.update_location(x, y);
             *count += 1;
         } else if let Some(trap) = self.trap_at(at) {
@@ -1777,7 +1777,7 @@ impl Game {
                         if self.terrain_at(x, y) == Terrain::SecretDoor {
                             self.secret_door_to_door(Coord { x, y });
                             if rogue {
-                                self.unblock_point(x, y);
+                                self.display.unblock_point(x, y);
                             }
                         }
                     }

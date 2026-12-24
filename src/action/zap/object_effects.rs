@@ -419,7 +419,7 @@ impl Game {
             self.extract_object(object);
             self.place_object(object, x, y);
             if self.does_block(x, y) == 0 {
-                self.unblock_point(x, y);
+                self.display.unblock_point(x, y);
                 self.recalculate_vision(0);
             }
             if self.display.vision.can_see_location(x, y) {
@@ -983,10 +983,10 @@ impl Game {
             let new_type = self.objects.get(new).kind;
             if o.kind == BOULDER && new_type != BOULDER {
                 if self.does_block(x, y) == 0 {
-                    self.unblock_point(x, y);
+                    self.display.unblock_point(x, y);
                 }
             } else if o.kind != BOULDER && new_type == BOULDER && self.does_block(x, y) != 0 {
-                self.block_point(x, y);
+                self.display.block_point(x, y);
             }
         }
         self.shopkeeper_resents_change(object, result);

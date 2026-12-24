@@ -18,6 +18,7 @@ mod highlights;
 
 use std::rc::Rc;
 
+use crate::display::Display;
 use crate::game::Game;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
@@ -843,17 +844,11 @@ impl Game {
         text
     }
 
-    /// The symbol shown for gold.
-    /// C: gs.showsyms[COIN_CLASS + SYM_OFF_O]
-    fn gold_symbol(&self) -> u8 {
-        self.display.symbols.shown_symbols[crate::display::symbols::SYM_OFF_O + COIN_CLASS as usize]
-    }
-
     /// Notes whether the gold symbol is a blank, in which case the status
     /// line shows "$" instead.
     /// C: botl.c:check_gold_symbol()
     pub(crate) fn check_gold_symbol(&mut self) {
-        self.options.instance_flags.invisible_gold_symbol = self.gold_symbol() <= b' ';
+        self.options.instance_flags.invisible_gold_symbol = self.display.gold_symbol() <= b' ';
     }
 
     /// The hero's rank title.
@@ -1041,11 +1036,11 @@ impl Game {
         if field == BL_GOLD
             && (self.context.action.random_encoding
                 != self.interface.status_lines.old_random_encoding
-                || self.interface.status_lines.old_gold_symbol != self.gold_symbol())
+                || self.interface.status_lines.old_gold_symbol != self.display.gold_symbol())
         {
             self.interface.status_lines.update_all = true;
             self.interface.status_lines.old_random_encoding = self.context.action.random_encoding;
-            self.interface.status_lines.old_gold_symbol = self.gold_symbol();
+            self.interface.status_lines.old_gold_symbol = self.display.gold_symbol();
         }
         let mut highlight_ended = false;
         if self.interface.status_lines.update_all {
@@ -1090,6 +1085,14 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Display {
+    /// The symbol shown for gold.
+    /// C: gs.showsyms[COIN_CLASS + SYM_OFF_O]
+    fn gold_symbol(&self) -> u8 {
+        self.symbols.shown_symbols[crate::display::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
 }
 

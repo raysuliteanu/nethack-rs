@@ -446,7 +446,7 @@ fn create_monster(
                 _ => {}
             }
             if game.does_block(x, y) != 0 {
-                game.block_point(x, y);
+                game.display.block_point(x, y);
             }
         }
     }

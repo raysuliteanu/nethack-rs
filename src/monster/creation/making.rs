@@ -373,7 +373,7 @@ impl Game {
         let m = self.monster(monster);
         let (x, y) = (m.position.x, m.position.y);
         if self.does_block(x, y) != 0 {
-            self.block_point(x, y);
+            self.display.block_point(x, y);
         }
     }
 

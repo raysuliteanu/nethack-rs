@@ -212,7 +212,7 @@ impl Game {
             if flags & D_TRAPPED != 0 {
                 self.body_part_trapped("door", true);
                 self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
-                self.unblock_point(door.x, door.y);
+                self.display.unblock_point(door.x, door.y);
                 if self.shop_room_at(door.x, door.y) != 0 {
                     self.add_damage(door.x, door.y, crate::action::digging::SHOP_DOOR_COST);
                 }
@@ -1259,7 +1259,7 @@ impl Game {
                 self.print_message_the("door closes.");
                 self.level.cell_mut(at).expect("on the map").door_flags = D_CLOSED;
                 self.feel_or_update_location(x, y); // The hero knows she closed it.
-                self.block_point(x, y); // Vision: no longer see there.
+                self.display.block_point(x, y); // Vision: no longer see there.
             } else {
                 self.exercise(A_STR, true);
                 self.print_message_the("door resists!");

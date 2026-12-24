@@ -933,7 +933,7 @@ impl Game {
             self.display.symbols.sets[set as usize].name = Some(name.to_owned());
             if !self.read_symbol_set(set) {
                 failed = Some(());
-                self.clear_symbol_set(set, true);
+                self.display.clear_symbol_set(set, true);
                 break;
             }
         }
@@ -941,7 +941,7 @@ impl Game {
             self.config_error(&format!("Failure to load symbol set {name}."));
             return OptionResult::Error;
         }
-        self.switch_symbols(true);
+        self.display.switch_symbols(true);
         if id == OptionId::IbmGraphics && !self.options.state.initial && self.hero_on_rogue_level()
         {
             self.assign_graphics(GraphicsSet::Rogue);
@@ -1630,7 +1630,7 @@ impl Game {
         };
         self.display.symbols.sets[set as usize].name = Some(value.to_owned());
         if !self.read_symbol_set(set) {
-            self.clear_symbol_set(set, true);
+            self.display.clear_symbol_set(set, true);
             self.config_error(&format!(
                 "Unable to load symbol set \"{value}\" from \"symbols\""
             ));
@@ -1638,7 +1638,7 @@ impl Game {
         }
         if set == GraphicsSet::Primary {
             let has_name = self.display.symbols.sets[set as usize].name.is_some();
-            self.switch_symbols(has_name);
+            self.display.switch_symbols(has_name);
         } else if !self.options.state.initial && self.hero_on_rogue_level() {
             self.assign_graphics(set);
         }
@@ -2236,7 +2236,7 @@ impl Game {
                 } else {
                     GraphicsSet::Rogue
                 };
-                return self.symbol_set_text(set, for_file);
+                return self.display.symbol_set_text(set, for_file);
             }
             O::Runmode => RUN_MODES[flags.runmode as usize],
             O::Scores => {
