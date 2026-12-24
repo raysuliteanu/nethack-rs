@@ -387,6 +387,12 @@ item-sweep:
         --require exercised,abused,exercise-told,gas-breathed,hunger \
         oracle/scripts/state
 
+# Name the scenarios of `directory` that reach `feature`, with the item
+# sweep's options: for choosing seeds that reach it on a lane.
+scenarios-reaching feature directory: oracle-lib
+    ./scripts/replay-scenarios.py --options pettype:none --no-monsters --prompts \
+        --which {{feature}} {{directory}}
+
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:
     ./scripts/linux-lane.sh arm64 {{recipe}}

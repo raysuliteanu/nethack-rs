@@ -319,6 +319,7 @@ def main():
     parser.add_argument("--prompts", action="store_true")
     parser.add_argument("--wizard", action="store_true")
     parser.add_argument("--require", default="", help="comma-separated features")
+    parser.add_argument("--which", default="", help="name the scenarios that reach this feature")
     parser.add_argument("dir", type=pathlib.Path)
     args = parser.parse_args()
     options = (["--options", args.options] if args.options else []) + (
@@ -342,6 +343,8 @@ def main():
                 print(f"{path.name} differs:\n{error}", file=sys.stderr)
             for feature in found or ():
                 seeds.setdefault(feature, set()).add(seed)
+            if args.which and args.which in (found or ()):
+                print(f"{args.which}: {path.name}")
     print(f"Identical replays for {len(paths) - failed} of {len(paths)} scenarios")
     for feature in sorted(seeds):
         print(f"  {feature:16} {len(seeds[feature])} maps")
