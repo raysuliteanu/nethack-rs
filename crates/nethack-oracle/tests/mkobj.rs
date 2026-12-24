@@ -32,7 +32,7 @@ fn start(oracle: &mut Oracle, options: &OracleOptions) -> Game {
         dungeon: 0,
         level: 1,
     };
-    game.making_level = true;
+    game.level_generation.making_level = true;
     oracle.load_hero(&game.hero);
     // SAFETY: the oracle owns the C globals.
     unsafe { (*(&raw mut g::gi)).in_mklev = 1 };
@@ -161,14 +161,14 @@ fn mkobj_matches_c_on_many_levels() {
         }
         for (step, level) in levels.into_iter().enumerate() {
             game.hero.level = level;
-            game.making_level = step % 2 == 0;
+            game.level_generation.making_level = step % 2 == 0;
             // Distinct turns in every game: C's align_shift() caches the
             // special-level lookup by turn in statics that outlive a game.
             game.moves = 1 + seed as i64 * 100_000 + step as i64 * 37;
             oracle.load_hero(&game.hero);
             // SAFETY: the oracle owns the C globals.
             unsafe {
-                (*(&raw mut g::gi)).in_mklev = game.making_level.into();
+                (*(&raw mut g::gi)).in_mklev = game.level_generation.making_level.into();
                 (*(&raw mut g::svm)).moves = game.moves;
             }
             for round in 0..40 {

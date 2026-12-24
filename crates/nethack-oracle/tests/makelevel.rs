@@ -108,7 +108,7 @@ fn assert_level_matches_c_as(
             level: 1,
         };
     }
-    rust.making_level = true;
+    rust.level_generation.making_level = true;
     // Distinct turns in every game, for every level of every dungeon: C's
     // align_shift() caches the special-level lookup by turn in statics
     // that outlive a game (UB-008).

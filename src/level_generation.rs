@@ -25,7 +25,7 @@ mod special_rooms;
 use std::path::Path;
 
 use crate::dungeon::level::{Coord, Level, LevelError};
-use crate::game::Game;
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::lua::LuaEngine;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
@@ -41,13 +41,99 @@ pub enum LevelGenerationError {
     Unsupported(&'static str),
 }
 
+/// The state of a level being made: whether one is, the maze's bounds, the
+/// map part a level script is placing and its origin, the room being filled,
+/// what Lua scripts refer to, and the kept themed-room states.
+pub struct LevelGeneration {
+    /// Each dungeon's themed-room Lua state, kept
+    /// from the first level that loads it.
+    /// C: gl.luathemes[]
+    pub(crate) lua_themes: Vec<Option<crate::lua::LuaThemes>>,
+    /// A level is being made.
+    /// C: gi.in_mklev
+    pub making_level: bool,
+    /// C: gi.in_mk_themerooms
+    pub(crate) making_themed_rooms: bool,
+    /// C: gt.themeroom_failed
+    pub(crate) themed_room_failed: bool,
+    /// The room whose contents callback is running.
+    /// C: gc.coder->croom
+    pub(crate) current_room: Option<crate::dungeon::level::RoomRef>,
+    /// The objects Lua scripts refer to: each `obj` userdata holds an index
+    /// here. `Some(id)` names a live object; `None` one freed while the
+    /// script held it or no object.
+    /// C: OBJ_LUAFREE
+    pub(crate) lua_object_slots: Vec<Option<Option<ObjectId>>>,
+    /// Selection userdata holds an index here, like `object` holds object ids.
+    pub(crate) lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
+    /// The containers that `des.object` contents functions are filling,
+    /// innermost last; `None` is one that was freed. The length is C's
+    /// `container_idx`.
+    /// C: container_obj
+    pub(crate) filling_containers: Vec<Option<ObjectId>>,
+    /// The monster whose custom inventory `des.object` is filling.
+    /// C: invent_carrying_monster
+    pub(crate) inventory_carrying_monster: Option<MonsterId>,
+    /// The state of the level script that is running, if any.
+    /// C: gc.coder
+    pub(crate) level_script: Option<crate::level_generation::special_level::LevelScriptState>,
+    /// The level regions a level script asked for.
+    /// C: gl.lregions
+    pub(crate) level_regions: Vec<crate::level_generation::special_level::LevelRegion>,
+    /// The origin of the map part a level script is placing, which script
+    /// coordinates are relative to.
+    /// C: gx.xstart
+    pub(crate) map_origin_x: i16,
+    /// C: gy.ystart
+    pub(crate) map_origin_y: i16,
+    /// Dimensions of the map part being placed.
+    /// C: gx.xsize
+    pub(crate) map_width: i16,
+    /// C: gy.ysize
+    pub(crate) map_height: i16,
+    /// A teleport trap destination a level script gave,
+    /// relative to the map being placed.
+    /// C: gl.launchplace
+    pub(crate) launch_place: crate::dungeon::level::Coord,
+    /// The maze area's far corner.
+    /// C: gx.x_maze_max
+    pub(crate) maze_max_x: i16,
+    /// C: gy.y_maze_max
+    pub(crate) maze_max_y: i16,
+}
+
+impl Default for LevelGeneration {
+    fn default() -> Self {
+        Self {
+            lua_themes: Vec::new(),
+            making_level: false,
+            making_themed_rooms: false,
+            themed_room_failed: false,
+            current_room: None,
+            lua_object_slots: Vec::new(),
+            lua_selection_slots: Vec::new(),
+            filling_containers: Vec::new(),
+            inventory_carrying_monster: None,
+            level_script: None,
+            level_regions: Vec::new(),
+            map_origin_x: 0,
+            map_origin_y: 0,
+            map_width: 0,
+            map_height: 0,
+            launch_place: crate::dungeon::level::Coord { x: 0, y: 0 },
+            maze_max_x: (crate::dungeon::level::COLNO as i16 - 1) & !1,
+            maze_max_y: (crate::dungeon::level::ROWNO as i16 - 1) & !1,
+        }
+    }
+}
+
 impl Game {
     /// C: sp_lev.c:reset_xystart_size()
     pub(crate) fn reset_map_origin_and_size(&mut self) {
-        self.map_origin_x = 1;
-        self.map_origin_y = 0;
-        self.map_width = crate::dungeon::level::COLNO as i16 - 1;
-        self.map_height = crate::dungeon::level::ROWNO as i16;
+        self.level_generation.map_origin_x = 1;
+        self.level_generation.map_origin_y = 0;
+        self.level_generation.map_width = crate::dungeon::level::COLNO as i16 - 1;
+        self.level_generation.map_height = crate::dungeon::level::ROWNO as i16;
     }
 
     /// Generates the rooms of an ordinary level, including the Lua-driven
@@ -82,6 +168,7 @@ impl Game {
         // The dungeon's themed-room state is made once and kept.
         let dungeon_number = self.hero.level.dungeon as usize;
         let mut engine = match self
+            .level_generation
             .lua_themes
             .get_mut(dungeon_number)
             .and_then(Option::take)
@@ -97,10 +184,10 @@ impl Game {
         // C clears des.coder's state here; the port's coder is made by
         // each des.* call.
         engine.game_mut().reset_map_origin_and_size();
-        engine.game_mut().making_themed_rooms = true;
-        engine.game_mut().themed_room_failed = false;
+        engine.game_mut().level_generation.making_themed_rooms = true;
+        engine.game_mut().level_generation.themed_room_failed = false;
         engine.call_global("pre_themerooms_generate")?;
-        engine.game_mut().making_themed_rooms = false;
+        engine.game_mut().level_generation.making_themed_rooms = false;
 
         let mut tried_vault = false;
         let mut themed_room_tries = 0;
@@ -127,12 +214,12 @@ impl Game {
                 continue;
             }
 
-            game.making_themed_rooms = true;
-            game.themed_room_failed = false;
+            game.level_generation.making_themed_rooms = true;
+            game.level_generation.themed_room_failed = false;
             engine.call_global("themerooms_generate")?;
             let game = engine.game_mut();
-            game.making_themed_rooms = false;
-            if game.themed_room_failed {
+            game.level_generation.making_themed_rooms = false;
+            if game.level_generation.themed_room_failed {
                 let previous_tries = themed_room_tries;
                 themed_room_tries += 1;
                 if previous_tries > 10
@@ -145,10 +232,10 @@ impl Game {
 
         let game = engine.game_mut();
         game.reset_map_origin_and_size();
-        game.making_themed_rooms = true;
-        game.themed_room_failed = false;
+        game.level_generation.making_themed_rooms = true;
+        game.level_generation.themed_room_failed = false;
         engine.call_global("post_themerooms_generate")?;
-        engine.game_mut().making_themed_rooms = false;
+        engine.game_mut().level_generation.making_themed_rooms = false;
         let themes = engine.into_themes();
         self.store_lua_themes(dungeon_number, themes);
         Ok(())
@@ -156,10 +243,12 @@ impl Game {
 
     /// Keeps dungeon `dungeon_number`'s themed-room state for its next level.
     fn store_lua_themes(&mut self, dungeon_number: usize, themes: crate::lua::LuaThemes) {
-        if self.lua_themes.len() <= dungeon_number {
-            self.lua_themes.resize_with(dungeon_number + 1, || None);
+        if self.level_generation.lua_themes.len() <= dungeon_number {
+            self.level_generation
+                .lua_themes
+                .resize_with(dungeon_number + 1, || None);
         }
-        self.lua_themes[dungeon_number] = Some(themes);
+        self.level_generation.lua_themes[dungeon_number] = Some(themes);
     }
 
     /// Closes the kept themed-room states of a group of dungeons:
@@ -169,7 +258,7 @@ impl Game {
     /// C: mklev.c:free_luathemes()
     pub(crate) fn free_lua_themes(&mut self, keep: Option<usize>, tutorial_only: bool) {
         let tutorial = self.topology.special_dungeons.tutorial as usize;
-        for (i, themes) in self.lua_themes.iter_mut().enumerate() {
+        for (i, themes) in self.level_generation.lua_themes.iter_mut().enumerate() {
             if (tutorial_only && i != tutorial) || keep == Some(i) {
                 continue;
             }
@@ -268,12 +357,12 @@ impl Game {
             return Err(LevelGenerationError::Unsupported("Gehennom mazes"));
         }
         if self.rng.below(5) != 0 && below_medusa {
-            self.making_level = true;
+            self.level_generation.making_level = true;
             self.make_random_maze();
             // A maze has no rooms to fill.
             return Ok(());
         }
-        self.making_level = true;
+        self.level_generation.making_level = true;
         if rogue_level {
             self.make_rogue_rooms();
             self.make_rogue_ghost();
@@ -440,6 +529,7 @@ impl Game {
         let dungeon_number = self.hero.level.dungeon as usize;
         // Only once makerooms() has loaded the dungeon's state.
         let Some(state) = self
+            .level_generation
             .lua_themes
             .get_mut(dungeon_number)
             .and_then(Option::take)
@@ -449,12 +539,12 @@ impl Game {
         let mut themes = LuaEngine::resume(state, self);
         let game = themes.game_mut();
         game.reset_map_origin_and_size();
-        game.making_themed_rooms = true;
-        game.themed_room_failed = false;
+        game.level_generation.making_themed_rooms = true;
+        game.level_generation.themed_room_failed = false;
         themes.call_global("post_level_generate")?;
         let game = themes.game_mut();
-        game.making_themed_rooms = false;
-        game.level_script = None;
+        game.level_generation.making_themed_rooms = false;
+        game.level_generation.level_script = None;
         game.level.wallify(
             1,
             0,
@@ -1154,10 +1244,10 @@ impl Game {
     pub fn level_finalize_topology(&mut self) {
         self.bound_digging();
         self.mineralize(-1, -1, -1, -1, false);
-        self.making_level = false;
+        self.level_generation.making_level = false;
         // xstart and ystart aren't saved with the level.
-        self.map_origin_x = 0;
-        self.map_origin_y = 0;
+        self.level_generation.map_origin_x = 0;
+        self.level_generation.map_origin_y = 0;
         // has_morgue is cleared once the morgue is entered; graveyard stays.
         if self.level.has_morgue {
             self.level.graveyard = true;
@@ -1218,8 +1308,8 @@ impl Game {
         // This kludge only works as long as Orcish Town is minetn-1.
         self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines
             && level_file == "minetn-1";
-        self.making_themed_rooms = false;
-        self.making_level = true;
+        self.level_generation.making_themed_rooms = false;
+        self.level_generation.making_level = true;
         self.load_special(data_dir, &format!("{level_file}.lua"))?;
         // Some levels can end up with dead monsters.
         self.free_dead_monsters();

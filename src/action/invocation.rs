@@ -383,7 +383,9 @@ impl Game {
     fn change_invocation_place(&mut self, at: Coord, distance: i16) {
         let Coord { x, y } = at;
         // Clip at existing map borders if necessary.
-        if !(2..=self.maze_max_x).contains(&x) || !(2..=self.maze_max_y).contains(&y) {
+        if !(2..=self.level_generation.maze_max_x).contains(&x)
+            || !(2..=self.level_generation.maze_max_y).contains(&y)
+        {
             // Outermost 2 columns and/or rows may be truncated due to edge.
             if distance < 7 - 2 {
                 self.impossible(&format!("mkinvpos: <{x},{y}> ({distance}) off map edge!"));

@@ -345,7 +345,7 @@ impl Game {
     /// Whether a new object may start eroded or erodeproof.
     /// C: mkobj.c:may_generate_eroded()
     fn may_generate_eroded(&self, object: ObjectId) -> bool {
-        if self.moves <= 1 && !self.making_level {
+        if self.moves <= 1 && !self.level_generation.making_level {
             return false;
         }
         let o = self.object(object);
@@ -516,7 +516,7 @@ impl Game {
                     3
                 }
             }
-            SACK | OILSKIN_SACK if self.moves <= 1 && !self.making_level => 0,
+            SACK | OILSKIN_SACK if self.moves <= 1 && !self.level_generation.making_level => 0,
             SACK | OILSKIN_SACK | BAG_OF_HOLDING => 1,
             _ => 0,
         };
@@ -1168,7 +1168,11 @@ impl Game {
             return;
         }
         let mut action = ROT_CORPSE;
-        let rot_adjust = if self.making_level { 25 } else { 10 };
+        let rot_adjust = if self.level_generation.making_level {
+            25
+        } else {
+            10
+        };
         let age = self.moves.max(1) - self.object(body).age;
         let mut when = if age > ROT_AGE {
             i64::from(rot_adjust)
@@ -2271,7 +2275,7 @@ impl Game {
         if self.object(object).lua_reference_count != 0 {
             // C keeps it as OBJ_LUAFREE for the script's references, which
             // then see no object; the port marks those references instead.
-            for slot in self.lua_object_slots.iter_mut().flatten() {
+            for slot in self.level_generation.lua_object_slots.iter_mut().flatten() {
                 if *slot == Some(object) {
                     *slot = None;
                 }
@@ -2362,7 +2366,7 @@ impl Game {
                 timer.argument = TimerArg::Object(new);
             }
         }
-        for slot in self.lua_object_slots.iter_mut().flatten() {
+        for slot in self.level_generation.lua_object_slots.iter_mut().flatten() {
             if *slot == Some(old) {
                 *slot = Some(new);
             }

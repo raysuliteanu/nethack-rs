@@ -44,16 +44,22 @@ impl Game {
         maze_move(&mut x, &mut y, direction);
         !(x < 3
             || y < 3
-            || x > self.maze_max_x
-            || y > self.maze_max_y
+            || x > self.level_generation.maze_max_x
+            || y > self.level_generation.maze_max_y
             || self.level.terrain_at(x, y) != Terrain::Stone)
     }
 
     /// A random starting point for maze generation.
     /// C: mkmaze.c:maze0xy()
     fn maze_start_position(&mut self) -> Coord {
-        let x = 3 + 2 * self.rng.below(i32::from(self.maze_max_x >> 1) - 1) as i16;
-        let y = 3 + 2 * self.rng.below(i32::from(self.maze_max_y >> 1) - 1) as i16;
+        let x = 3 + 2 * self
+            .rng
+            .below(i32::from(self.level_generation.maze_max_x >> 1) - 1)
+            as i16;
+        let y = 3 + 2 * self
+            .rng
+            .below(i32::from(self.level_generation.maze_max_y >> 1) - 1)
+            as i16;
         Coord { x, y }
     }
 
@@ -61,8 +67,8 @@ impl Game {
     fn maze_in_bounds(&self, x: i16, y: i16) -> bool {
         x >= 2
             && y >= 2
-            && x < self.maze_max_x
-            && y < self.maze_max_y
+            && x < self.level_generation.maze_max_x
+            && y < self.level_generation.maze_max_y
             && crate::dungeon::level::is_on_map(x, y)
     }
 
@@ -71,8 +77,8 @@ impl Game {
     fn maze_remove_dead_ends(&mut self, terrain: Terrain) {
         // C ACCESSIBLE()
         let accessible = |t: Terrain| t >= Terrain::Door;
-        for x in 2..self.maze_max_x {
-            for y in 2..self.maze_max_y {
+        for x in 2..self.level_generation.maze_max_x {
+            for y in 2..self.level_generation.maze_max_y {
                 if !(accessible(self.level.terrain_at(x, y)) && x % 2 != 0 && y % 2 != 0) {
                     continue;
                 }
@@ -119,8 +125,8 @@ impl Game {
         mut wall_thickness: i32,
         remove_dead_ends: bool,
     ) {
-        let saved_max_x = self.maze_max_x;
-        let saved_max_y = self.maze_max_y;
+        let saved_max_x = self.level_generation.maze_max_x;
+        let saved_max_y = self.level_generation.maze_max_y;
         if corridor_width == -1 {
             corridor_width = self.rng.roll(4);
         }
@@ -130,8 +136,8 @@ impl Game {
         wall_thickness = wall_thickness.clamp(1, 5);
         corridor_width = corridor_width.clamp(1, 5);
         let scale = corridor_width + wall_thickness;
-        let half_width = i32::from(self.maze_max_x) / scale;
-        let half_height = i32::from(self.maze_max_y) / scale;
+        let half_width = i32::from(self.level_generation.maze_max_x) / scale;
+        let half_height = i32::from(self.level_generation.maze_max_y) / scale;
         let (width_step, height_step) = ((half_width * 2) as i16, (half_height * 2) as i16);
         if self.level.corridor_maze {
             for x in 2..width_step {
@@ -152,8 +158,8 @@ impl Game {
             }
         }
         // Bounds for maze0xy() and walkfrom().
-        self.maze_max_x = width_step;
-        self.maze_max_y = height_step;
+        self.level_generation.maze_max_x = width_step;
+        self.level_generation.maze_max_y = height_step;
         let start = self.maze_start_position();
         self.walk_from(start.x, start.y, None);
         if remove_dead_ends {
@@ -163,21 +169,21 @@ impl Game {
                 Terrain::Room
             });
         }
-        self.maze_max_x = saved_max_x;
-        self.maze_max_y = saved_max_y;
+        self.level_generation.maze_max_x = saved_max_x;
+        self.level_generation.maze_max_y = saved_max_y;
         // Scale the maze up if needed.
         if scale > 2 {
             let mut open_map = vec![
                 vec![Terrain::Stone; crate::dungeon::level::ROWNO];
                 crate::dungeon::level::COLNO
             ];
-            for x in 1..self.maze_max_x {
-                for y in 1..self.maze_max_y {
+            for x in 1..self.level_generation.maze_max_x {
+                for y in 1..self.level_generation.maze_max_y {
                     open_map[x as usize][y as usize] = self.level.terrain_at(x, y);
                 }
             }
             let (mut cell_x, mut x) = (2, 2);
-            while cell_x < self.maze_max_x {
+            while cell_x < self.level_generation.maze_max_x {
                 let cell_width = if x % 2 != 0 {
                     corridor_width
                 } else if x == 2 || x == width_step {
@@ -186,7 +192,7 @@ impl Game {
                     wall_thickness
                 } as i16;
                 let (mut cell_y, mut y) = (2, 2);
-                while cell_y < self.maze_max_y {
+                while cell_y < self.level_generation.maze_max_y {
                     let cell_height = if y % 2 != 0 {
                         corridor_width
                     } else if y == 2 || y == height_step {
@@ -196,7 +202,9 @@ impl Game {
                     } as i16;
                     for dx in 0..cell_width {
                         for dy in 0..cell_height {
-                            if cell_x + dx >= self.maze_max_x || cell_y + dy >= self.maze_max_y {
+                            if cell_x + dx >= self.level_generation.maze_max_x
+                                || cell_y + dy >= self.level_generation.maze_max_y
+                            {
                                 break;
                             }
                             self.level.set_terrain_at(
@@ -253,15 +261,15 @@ impl Game {
             Terrain::Room
         };
         for _ in 0..100 {
-            let x = self.rng.roll(i32::from(self.maze_max_x)) as i16;
-            let y = self.rng.roll(i32::from(self.maze_max_y)) as i16;
+            let x = self.rng.roll(i32::from(self.level_generation.maze_max_x)) as i16;
+            let y = self.rng.roll(i32::from(self.level_generation.maze_max_y)) as i16;
             if self.level.terrain_at(x, y) == allowed_terrain {
                 return Coord { x, y };
             }
         }
         // 100 random attempts failed; try every spot.
-        for x in 1..=self.maze_max_x {
-            for y in 1..=self.maze_max_y {
+        for x in 1..=self.level_generation.maze_max_x {
+            for y in 1..=self.level_generation.maze_max_y {
                 if self.level.terrain_at(x, y) == allowed_terrain {
                     return Coord { x, y };
                 }
@@ -281,8 +289,10 @@ impl Game {
         const INVPOS_X_MARGIN: i32 = 6 - 2;
         const INVPOS_Y_MARGIN: i32 = 5 - 2;
         const INVPOS_DISTANCE: i32 = 11;
-        let x_range = i32::from(self.maze_max_x) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
-        let y_range = i32::from(self.maze_max_y) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
+        let x_range =
+            i32::from(self.level_generation.maze_max_x) - X_MAZE_MIN - 2 * INVPOS_X_MARGIN - 1;
+        let y_range =
+            i32::from(self.level_generation.maze_max_y) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
         // C reports a maze too small with debugpline.
         self.level.invocation_position = None;
         let mut tries = 0;
@@ -369,7 +379,12 @@ impl Game {
             self.create_maze(1, 1, false);
         }
         if !self.level.corridor_maze {
-            self.level.wallify(2, 2, self.maze_max_x, self.maze_max_y);
+            self.level.wallify(
+                2,
+                2,
+                self.level_generation.maze_max_x,
+                self.level_generation.maze_max_y,
+            );
         }
         let start = self.random_maze_position();
         self.place_stairs(start, true, false);
@@ -802,7 +817,7 @@ impl Game {
                     cell.terrain = if water { Terrain::Air } else { Terrain::Cloud };
                     cell.lit = true;
                     // Vision starts over once a level is made.
-                    if self.making_level {
+                    if self.level_generation.making_level {
                         continue;
                     }
                     if water {

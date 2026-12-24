@@ -455,7 +455,8 @@ impl Game {
             }
             if species == PM_ELVEN_MONARCH {
                 if self.rng.below(3) != 0
-                    || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
+                    || (self.level_generation.making_level
+                        && self.topology.is_named(self.hero.level, "earth"))
                 {
                     self.give_monster_object(monster, PICK_AXE);
                 }
@@ -738,7 +739,8 @@ impl Game {
             S_GIANT => {
                 if species == PM_MINOTAUR {
                     if self.rng.below(8) == 0
-                        || (self.making_level && self.topology.is_named(self.hero.level, "earth"))
+                        || (self.level_generation.making_level
+                            && self.topology.is_named(self.hero.level, "earth"))
                     {
                         self.give_monster_object(monster, WAN_DIGGING);
                     }
@@ -825,7 +827,9 @@ impl Game {
                 }
             }
             S_GNOME => {
-                let chance = if self.topology.in_mines(self.hero.level) && self.making_level {
+                let chance = if self.topology.in_mines(self.hero.level)
+                    && self.level_generation.making_level
+                {
                     20
                 } else {
                     60

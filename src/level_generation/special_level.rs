@@ -114,16 +114,16 @@ impl Game {
     /// C: sp_lev.c:create_des_coder()
     /// C: sp_lev.c:sp_level_coder_init()
     pub fn des_coder(&mut self) -> &mut LevelScriptState {
-        if self.level_script.is_none() {
-            self.current_room = None;
-            self.filling_containers.clear();
-            self.inventory_carrying_monster = None;
+        if self.level_generation.level_script.is_none() {
+            self.level_generation.current_room = None;
+            self.level_generation.filling_containers.clear();
+            self.level_generation.inventory_carrying_monster = None;
             self.level.is_maze = false;
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
             self.level.random_monster_generation = true;
             self.level.death_drops = true;
             self.reset_map_origin_and_size();
-            self.level_script = Some(LevelScriptState {
+            self.level_generation.level_script = Some(LevelScriptState {
                 premapped: false,
                 solidify: false,
                 check_inaccessibles: false,
@@ -135,7 +135,10 @@ impl Game {
                 stair_locations: false,
             });
         }
-        self.level_script.as_mut().expect("just made")
+        self.level_generation
+            .level_script
+            .as_mut()
+            .expect("just made")
     }
 
     /// Loads and runs level file `name` and finishes its level. C reports
@@ -173,7 +176,7 @@ impl Game {
         if self.des_coder().premapped {
             self.premap_detect();
         }
-        self.level_script = None;
+        self.level_generation.level_script = None;
         Ok(())
     }
 
@@ -199,8 +202,8 @@ impl Game {
     /// Fills the level with `filling`, lit or not.
     /// C: sp_lev.c:lvlfill_solid()
     pub(crate) fn fill_solid(&mut self, filling: i8, lit: i8) {
-        for x in 2..=self.maze_max_x {
-            for y in 0..=self.maze_max_y {
+        for x in 2..=self.level_generation.maze_max_x {
+            for y in 0..=self.level_generation.maze_max_y {
                 if !self.set_terrain_and_lit_if_allowed(x, y, filling, lit) {
                     continue;
                 }
@@ -240,9 +243,9 @@ impl Game {
             game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
         };
         let mut x = 2;
-        while x <= self.maze_max_x.min(COLNO as i16 - 2) {
+        while x <= self.level_generation.maze_max_x.min(COLNO as i16 - 2) {
             let mut y = 0;
-            while y <= self.maze_max_y.min(ROWNO as i16 - 2) {
+            while y <= self.level_generation.maze_max_y.min(ROWNO as i16 - 2) {
                 self.set_terrain_and_lit_if_allowed(x, y, foreground, lit);
                 let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
                     .iter()
@@ -267,8 +270,14 @@ impl Game {
     fn random_maze_spot(&mut self, humidity: i32) -> Coord {
         let mut tries = 2000;
         loop {
-            let x = self.rng.range(i32::from(self.maze_max_x) - 3, 3) as i16;
-            let y = self.rng.range(i32::from(self.maze_max_y) - 3, 3) as i16;
+            let x = self
+                .rng
+                .range(i32::from(self.level_generation.maze_max_x) - 3, 3)
+                as i16;
+            let y = self
+                .rng
+                .range(i32::from(self.level_generation.maze_max_y) - 3, 3)
+                as i16;
             tries -= 1;
             if tries < 0 {
                 return Coord { x, y };
@@ -290,10 +299,11 @@ impl Game {
     pub(crate) fn fill_empty_maze(&mut self) {
         use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
         const DRY: i32 = 0x01;
-        let mut map_count = (i32::from(self.maze_max_x) - 2) * (i32::from(self.maze_max_y) - 2);
+        let mut map_count = (i32::from(self.level_generation.maze_max_x) - 2)
+            * (i32::from(self.level_generation.maze_max_y) - 2);
         let map_count_max = map_count / 2;
-        for x in 2..self.maze_max_x {
-            for y in 0..self.maze_max_y {
+        for x in 2..self.level_generation.maze_max_x {
+            for y in 0..self.level_generation.maze_max_y {
                 if self.des_coder().script_set_locations[cell_index(x, y)] {
                     map_count -= 1;
                 }
@@ -388,8 +398,8 @@ impl Game {
         if !has_bounds {
             return;
         }
-        for x in 0..self.maze_max_x {
-            for y in 0..self.maze_max_y {
+        for x in 0..self.level_generation.maze_max_x {
+            for y in 0..self.level_generation.maze_max_y {
                 let marked = self.des_coder().script_set_locations[cell_index(x, y)];
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::CrossWall && marked {
@@ -733,7 +743,7 @@ impl Game {
             }
         }
         // Level (teleport) regions.
-        for r in &mut self.level_regions {
+        for r in &mut self.level_generation.level_regions {
             for area in [&mut r.area, &mut r.excluded_area] {
                 let [x1, y1, x2, y2] = area;
                 if flips_y {
@@ -1420,7 +1430,7 @@ impl Game {
             self.setup_water_level();
         }
         let mut added_branch = false;
-        for r in std::mem::take(&mut self.level_regions) {
+        for r in std::mem::take(&mut self.level_generation.level_regions) {
             match r.kind {
                 LR_BRANCH => {
                     added_branch = true;

@@ -788,10 +788,8 @@ pub struct Game {
     pub timers: Vec<crate::timer::Timer>,
     /// C: svt.timer_id
     pub next_timer_id: u64,
-    /// Each dungeon's themed-room Lua state, kept
-    /// from the first level that loads it.
-    /// C: gl.luathemes[]
-    pub(crate) lua_themes: Vec<Option<crate::lua::LuaThemes>>,
+    /// The state of the level being made, and of the level script making it.
+    pub level_generation: crate::level_generation::LevelGeneration,
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
@@ -804,19 +802,9 @@ pub struct Game {
     pub(crate) key_bindings: crate::command::KeyBindings,
     /// The artifacts of this game.
     pub artifacts: crate::object::artifact::Artifacts,
-    /// A level is being made.
-    /// C: gi.in_mklev
-    pub making_level: bool,
-    /// C: gi.in_mk_themerooms
-    pub(crate) making_themed_rooms: bool,
-    /// C: gt.themeroom_failed
-    pub(crate) themed_room_failed: bool,
     /// Wizard mode.
     /// C: wizard
     pub wizard_mode: bool,
-    /// The room whose contents callback is running.
-    /// C: gc.coder->croom
-    pub(crate) current_room: Option<crate::dungeon::level::RoomRef>,
     /// A corpse being made may rise as a zombie.
     /// C: gz.zombify
     pub(crate) zombify: bool,
@@ -830,27 +818,6 @@ pub struct Game {
     /// The light sources, first first.
     /// C: gl.light_base
     pub lights: Vec<crate::display::light::LightSource>,
-    /// The objects Lua scripts refer to: each `obj` userdata holds an index
-    /// here. `Some(id)` names a live object; `None` one freed while the
-    /// script held it or no object.
-    /// C: OBJ_LUAFREE
-    pub(crate) lua_object_slots: Vec<Option<Option<ObjectId>>>,
-    /// Selection userdata holds an index here, like `object` holds object ids.
-    pub(crate) lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
-    /// The containers that `des.object` contents functions are filling,
-    /// innermost last; `None` is one that was freed. The length is C's
-    /// `container_idx`.
-    /// C: container_obj
-    pub(crate) filling_containers: Vec<Option<ObjectId>>,
-    /// The monster whose custom inventory `des.object` is filling.
-    /// C: invent_carrying_monster
-    pub(crate) inventory_carrying_monster: Option<MonsterId>,
-    /// The state of the level script that is running, if any.
-    /// C: gc.coder
-    pub(crate) level_script: Option<crate::level_generation::special_level::LevelScriptState>,
-    /// The level regions a level script asked for.
-    /// C: gl.lregions
-    pub(crate) level_regions: Vec<crate::level_generation::special_level::LevelRegion>,
     /// Shown when the hero arrives on the level.
     /// C: gl.lev_message
     pub(crate) level_message: Option<String>,
@@ -865,17 +832,6 @@ pub struct Game {
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub(crate) fruits: Vec<crate::object::names::Fruit>,
-    /// The origin of the map part a level script is placing, which script
-    /// coordinates are relative to.
-    /// C: gx.xstart
-    pub(crate) map_origin_x: i16,
-    /// C: gy.ystart
-    pub(crate) map_origin_y: i16,
-    /// Dimensions of the map part being placed.
-    /// C: gx.xsize
-    pub(crate) map_width: i16,
-    /// C: gy.ysize
-    pub(crate) map_height: i16,
     /// When the game started, in seconds since the epoch.
     /// C: ubirthday
     pub birthday: i64,
@@ -891,19 +847,10 @@ pub struct Game {
     /// The level's branch stairs or portal exist.
     /// C: gm.made_branch
     pub(crate) made_branch: bool,
-    /// A teleport trap destination a level script gave,
-    /// relative to the map being placed.
-    /// C: gl.launchplace
-    pub(crate) launch_place: crate::dungeon::level::Coord,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
     pub(crate) oracle_offsets: Option<Vec<usize>>,
-    /// The maze area's far corner.
-    /// C: gx.x_maze_max
-    pub(crate) maze_max_x: i16,
-    /// C: gy.y_maze_max
-    pub(crate) maze_max_y: i16,
     /// The turn `align_shift()` last looked up whether the hero's level is
     /// special, and the special level it found. Like C, it is not refreshed
     /// when the hero changes level within a turn.
@@ -1128,45 +1075,28 @@ impl Game {
             following_pets: None,
             timers: Vec::new(),
             next_timer_id: 1,
-            lua_themes: Vec::new(),
+            level_generation: Default::default(),
             core_script: Default::default(),
             numbered_lock: None,
             key_bindings: crate::command::KeyBindings::default(),
             artifacts: crate::object::artifact::Artifacts::default(),
-            making_level: false,
-            making_themed_rooms: false,
-            themed_room_failed: false,
             wizard_mode: false,
-            current_room: None,
             zombify: false,
             death_state: Default::default(),
             fight_state: Default::default(),
             corpses_never_revive: false,
             lights: Vec::new(),
-            lua_object_slots: Vec::new(),
-            lua_selection_slots: Vec::new(),
-            filling_containers: Vec::new(),
-            inventory_carrying_monster: None,
             fruits: Vec::new(),
-            level_script: None,
-            level_regions: Vec::new(),
             ransacked: false,
             level_message: None,
             up_destination: Default::default(),
             down_destination: Default::default(),
-            map_origin_x: 0,
-            map_origin_y: 0,
-            map_width: 0,
-            map_height: 0,
             birthday: 0,
             live_log_kinds: 0,
             data_dir: std::path::PathBuf::from("."),
             data_files: std::collections::HashMap::new(),
             made_branch: false,
-            launch_place: crate::dungeon::level::Coord { x: 0, y: 0 },
             oracle_offsets: None,
-            maze_max_x: (crate::dungeon::level::COLNO as i16 - 1) & !1,
-            maze_max_y: (crate::dungeon::level::ROWNO as i16 - 1) & !1,
             align_shift_cache: None,
             multi_turn: 0,
             command_count: 0,

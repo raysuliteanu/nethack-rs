@@ -43,7 +43,7 @@ impl Game {
         if self.find_bones() {
             return Ok(());
         }
-        self.making_level = true;
+        self.level_generation.making_level = true;
         self.generate_level(data_dir)?;
         self.level_finalize_topology();
         self.rng.report_phase(GamePhase::LevelCreationEnds);

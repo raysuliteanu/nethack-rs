@@ -154,7 +154,7 @@ impl ScriptCoord {
 /// The room whose contents are being made, for a `get_location()` call.
 /// C: gc.coder->croom
 fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
-    game.current_room
+    game.level_generation.current_room
 }
 
 /// C: sp_lev.c:is_ok_location()
@@ -170,6 +170,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     }
     // C's is_ok_location_func, good_stair_loc(), while placing stairs.
     if game
+        .level_generation
         .level_script
         .as_ref()
         .is_some_and(|c| c.stair_locations)
@@ -215,10 +216,10 @@ fn get_location(
         )
     } else {
         (
-            game.map_origin_x,
-            game.map_origin_y,
-            game.map_width,
-            game.map_height,
+            game.level_generation.map_origin_x,
+            game.level_generation.map_origin_y,
+            game.level_generation.map_width,
+            game.level_generation.map_height,
         )
     };
     if *x >= 0 {
@@ -262,7 +263,10 @@ fn get_location(
     }
     if humidity & ANY_LOC == 0 && !crate::dungeon::level::is_on_map(*x, *y) {
         if humidity & NO_LOC_WARN == 0 {
-            (*x, *y) = (game.maze_max_x, game.maze_max_y);
+            (*x, *y) = (
+                game.level_generation.maze_max_x,
+                game.level_generation.maze_max_y,
+            );
         } else {
             (*x, *y) = (-1, -1);
         }
@@ -297,7 +301,7 @@ pub(super) fn location_coord(
 /// A script coordinate relative to the room or map being made.
 /// C: sp_lev.c:cvt_to_abscoord()
 pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::dungeon::level::Coord {
-    if let Some(room) = game.current_room {
+    if let Some(room) = game.level_generation.current_room {
         let room = game.level.room(room);
         crate::dungeon::level::Coord {
             x: x + room.low_x,
@@ -305,8 +309,8 @@ pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::dungeon::lev
         }
     } else {
         crate::dungeon::level::Coord {
-            x: x + game.map_origin_x,
-            y: y + game.map_origin_y,
+            x: x + game.level_generation.map_origin_x,
+            y: y + game.level_generation.map_origin_y,
         }
     }
 }

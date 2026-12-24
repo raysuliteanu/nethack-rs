@@ -12,7 +12,7 @@
 //! objects through `obj` userdata.
 //!
 //! A C userdata holds an object pointer. Here it holds an index into
-//! `Game::lua_object_slots`, which names the object by id (C changes an
+//! `LevelGeneration::lua_object_slots`, which names the object by id (C changes an
 //! object's id (C `o_id`) when a merge hands it over, and that slot follows), or
 //! records that the object was freed while the script held it (C's
 //! `OBJ_LUAFREE`). As in C, each reference counts in the object's
@@ -80,7 +80,7 @@ unsafe fn check_lua_object<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a 
 
 /// The object `low` refers to, if it is live (C `lobj_is_ok()`).
 fn lua_object(game: &Game, low: &LuaObject) -> Option<ObjectId> {
-    game.lua_object_slots[low.slot].flatten()
+    game.level_generation.lua_object_slots[low.slot].flatten()
 }
 
 /// Pushes a new reference to `object` (possibly none).
@@ -91,14 +91,19 @@ pub(super) unsafe fn push_lua_object(
     game: &mut Game,
     object: Option<ObjectId>,
 ) {
-    let slot = match game.lua_object_slots.iter().position(Option::is_none) {
+    let slot = match game
+        .level_generation
+        .lua_object_slots
+        .iter()
+        .position(Option::is_none)
+    {
         Some(free) => {
-            game.lua_object_slots[free] = Some(object);
+            game.level_generation.lua_object_slots[free] = Some(object);
             free
         }
         None => {
-            game.lua_object_slots.push(Some(object));
-            game.lua_object_slots.len() - 1
+            game.level_generation.lua_object_slots.push(Some(object));
+            game.level_generation.lua_object_slots.len() - 1
         }
     };
     if let Some(object) = object {
@@ -130,7 +135,7 @@ unsafe extern "C" fn obj_gc(state: *mut ffi::lua_State) -> c_int {
                     game.free_object(object);
                 }
             }
-            game.lua_object_slots[low.slot] = None;
+            game.level_generation.lua_object_slots[low.slot] = None;
         }
         0
     })
@@ -167,7 +172,7 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
             game.extract_object(item);
             let object = game.add_to_container(boxobj, item);
             if object != item {
-                game.lua_object_slots[low.slot] = Some(Some(object));
+                game.level_generation.lua_object_slots[low.slot] = Some(Some(object));
                 game.objects.get_mut(object).lua_reference_count += references;
             }
             let weight = game.weight(boxobj) as u32;
@@ -209,7 +214,8 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
                 LUA_TNUMBER => object_type = ffi::luaL_checkinteger(state, 1),
                 LUA_TUSERDATA => {
                     let low = check_lua_object(state, 1);
-                    if let Some(object) = game.lua_object_slots[low.slot].flatten() {
+                    if let Some(object) = game.level_generation.lua_object_slots[low.slot].flatten()
+                    {
                         object_type = i64::from(game.objects.get(object).kind.0);
                     }
                 }
@@ -506,12 +512,20 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
 /// or else to the map being placed, to map ones.
 /// C: sp_lev.c:cvt_to_abscoord()
 pub(super) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match game.level_script.as_ref().and(game.current_room) {
+    match game
+        .level_generation
+        .level_script
+        .as_ref()
+        .and(game.level_generation.current_room)
+    {
         Some(current_room) => {
             let room = game.level.room(current_room);
             (x + room.low_x, y + room.low_y)
         }
-        None => (x + game.map_origin_x, y + game.map_origin_y),
+        None => (
+            x + game.level_generation.map_origin_x,
+            y + game.level_generation.map_origin_y,
+        ),
     }
 }
 

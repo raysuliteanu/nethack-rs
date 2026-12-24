@@ -32,7 +32,7 @@ impl Game {
     /// No map output while a level is made or a game is saved or restored.
     /// C: display.c:suppress_map_output()
     pub(crate) fn suppress_map_output(&self) -> bool {
-        self.making_level
+        self.level_generation.making_level
             || self.program_state.saving
             || self.program_state.restoring != crate::game::Restoring::No
     }

@@ -262,7 +262,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                     return ffi::lua_error(state);
                 }
                 let game = self::game(state);
-                if let Some(monster) = game.inventory_carrying_monster.take() {
+                if let Some(monster) = game.level_generation.inventory_carrying_monster.take() {
                     game.monster_wear(monster, true);
                 }
             }
@@ -510,7 +510,7 @@ fn create_monster(
         game.discard_monster_inventory(monster, true);
     }
     if m.inventory_flags & CUSTOM_INVENT != 0 {
-        game.inventory_carrying_monster = Some(monster);
+        game.level_generation.inventory_carrying_monster = Some(monster);
     }
     Ok(())
 }

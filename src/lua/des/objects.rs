@@ -273,7 +273,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
 
             let merges = |game: &Game, id: ObjectTypeId| game.object_types.types[id.index()].merge;
             let mut quantity_left = if o.id > STRANGE_OBJECT { o.quantity } else { 0 };
-            if !game.filling_containers.is_empty() {
+            if !game.level_generation.filling_containers.is_empty() {
                 o.containment |= SP_OBJ_CONTENT;
             }
             if maybe_contents {
@@ -303,7 +303,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             }
             let game = self::game(state);
             if o.containment & SP_OBJ_CONTAINER != 0 {
-                game.filling_containers.pop();
+                game.level_generation.filling_containers.pop();
             }
             // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
             // which returns an object that merged into a monster's inventory;
@@ -414,8 +414,8 @@ fn create_object(
         game.objects.get_mut(object).weight = game.weight(object) as u32;
     }
     if o.containment & SP_OBJ_CONTENT == 0
-        && game.filling_containers.is_empty()
-        && let Some(carrier) = game.inventory_carrying_monster
+        && game.level_generation.filling_containers.is_empty()
+        && let Some(carrier) = game.level_generation.inventory_carrying_monster
     {
         // A monster's custom inventory.
         game.remove_object(object);
@@ -425,7 +425,7 @@ fn create_object(
             game.monster_pick_up(carrier, object);
         }
     } else if o.containment & SP_OBJ_CONTENT != 0
-        && let Some(&contained) = game.filling_containers.last()
+        && let Some(&contained) = game.level_generation.filling_containers.last()
     {
         game.remove_object(object);
         match contained {
@@ -453,8 +453,8 @@ fn create_object(
     if o.containment & SP_OBJ_CONTAINER != 0 {
         game.delete_contents(object);
         // C reports deeper nesting with impossible().
-        if game.filling_containers.len() < MAX_CONTAINMENT {
-            game.filling_containers.push(Some(object));
+        if game.level_generation.filling_containers.len() < MAX_CONTAINMENT {
+            game.level_generation.filling_containers.push(Some(object));
         }
     }
     if o.id == STATUE
@@ -490,7 +490,7 @@ fn create_object(
             game.begin_burn(object, false);
         }
         if o.buried && game.bury_an_object(object) {
-            if let Some(top) = game.filling_containers.last_mut() {
+            if let Some(top) = game.level_generation.filling_containers.last_mut() {
                 *top = None;
             }
             return Ok(None);

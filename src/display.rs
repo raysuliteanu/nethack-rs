@@ -591,7 +591,7 @@ impl Game {
     /// if it differs from what is there.
     /// C: display.c:show_glyph()
     pub(crate) fn show_glyph(&mut self, x: i16, y: i16, glyph: i32) {
-        if self.making_level {
+        if self.level_generation.making_level {
             return;
         }
         if !crate::dungeon::level::is_on_map(x, y) {

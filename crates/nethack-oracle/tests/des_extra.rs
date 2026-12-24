@@ -140,7 +140,7 @@ fn unused_des_functions_match_c() {
         };
         rust.hero.experience_level = 1;
         rust.hero.alignment.kind = 1;
-        rust.making_level = true;
+        rust.level_generation.making_level = true;
         rust.moves = 1 + seed as i64 * 10;
         rust.clear_level_structures();
         oracle.load_game(&rust);

@@ -1028,7 +1028,7 @@ impl Game {
     /// C: vision.c:new_angle()
     pub fn recalculate_vision(&mut self, control: i32) {
         self.vision.full_recalc = false;
-        if self.making_level || !self.vision.initialized {
+        if self.level_generation.making_level || !self.vision.initialized {
             return;
         }
         let next = self.vision.unused_could_see_table();

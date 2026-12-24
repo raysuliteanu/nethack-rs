@@ -338,7 +338,7 @@ impl Game {
     /// C: region.c:make_gas_cloud()
     /// C macro: region.h:set_heros_fault()
     fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
-        if !self.making_level && !self.action_context.monster_moving {
+        if !self.level_generation.making_level && !self.action_context.monster_moving {
             cloud.player_flags &= !REG_NOT_HEROS;
         }
         cloud.inside_callback = INSIDE_GAS_CLOUD;
@@ -351,7 +351,7 @@ impl Game {
             GLYPH_CLOUD
         };
         self.add_region(cloud);
-        if !self.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
+        if !self.level_generation.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
             let what = if damage != 0 { "noxious gas" } else { "steam" };
             self.you(&format!("are enveloped in a cloud of {what}!"));
             self.instance_flags.last_msg = PLNMSG_ENVELOPED_IN_GAS;

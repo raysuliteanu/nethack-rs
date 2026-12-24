@@ -398,7 +398,7 @@ impl Game {
         let m = self.monster(monster).clone();
         let monster_type = self.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
-        let seen = !self.making_level && self.can_see_monster(monster);
+        let seen = !self.level_generation.making_level && self.can_see_monster(monster);
         let mut undetected = false;
         let mut place = None;
         let mut verb = None;
@@ -535,7 +535,8 @@ impl Game {
         loop {
             near_x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
             near_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
-            let in_sight = !self.making_level && self.vision.can_see_location(near_x, near_y);
+            let in_sight =
+                !self.level_generation.making_level && self.vision.can_see_location(near_x, near_y);
             let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
             tries += 1;
             if good {
@@ -549,7 +550,7 @@ impl Game {
             }
         }
         let (offset_x, offset_y) = (i32::from(near_x), i32::from(near_y));
-        let first_side = if self.making_level || self.blind() {
+        let first_side = if self.level_generation.making_level || self.blind() {
             1
         } else {
             0
@@ -629,7 +630,7 @@ impl Game {
             let spot = self.random_good_position_for_monster(fake.as_ref(), flags)?;
             x = spot.x;
             y = spot.y;
-        } else if at_hero && !self.making_level {
+        } else if at_hero && !self.level_generation.making_level {
             let chosen_species = monster_type.unwrap_or(NON_PM);
             let spot = match self.nearby_position_core(
                 self.hero.position.x,
@@ -779,7 +780,7 @@ impl Game {
         }
 
         self.place_monster(monster, x, y);
-        let making_level = self.making_level;
+        let making_level = self.level_generation.making_level;
         let m = self.monster_mut(monster);
         m.can_see = true;
         m.can_move = true;
@@ -798,7 +799,7 @@ impl Game {
         match chosen_species.symbol {
             S_MIMIC => self.set_mimic_appearance(monster),
             S_SPIDER | S_SNAKE => {
-                if self.making_level {
+                if self.level_generation.making_level {
                     if x != 0 && y != 0 {
                         self.make_random_object_at(
                             crate::object::creation::RANDOM_CLASS,
@@ -818,7 +819,7 @@ impl Game {
                 }
             }
             S_EEL => {
-                if self.making_level {
+                if self.level_generation.making_level {
                     self.hide_under(monster);
                 }
             }
@@ -894,7 +895,7 @@ impl Game {
             self.give_monster_object(monster, item_type);
         }
 
-        if self.making_level {
+        if self.level_generation.making_level {
             if (chosen_species.is_ordinary_demon()
                 || species_index == PM_WUMPUS
                 || species_index == PM_LONG_WORM
@@ -1019,7 +1020,7 @@ impl Game {
             // In case of waiting items.
             self.deliver_object_to_monster(monster, false);
         }
-        if !self.making_level {
+        if !self.level_generation.making_level {
             let (monster_x, monster_y) = (
                 self.monster(monster).position.x,
                 self.monster(monster).position.y,

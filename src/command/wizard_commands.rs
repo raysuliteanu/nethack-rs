@@ -1310,12 +1310,12 @@ impl Game {
         };
         self.instance_flags.lua_testing = true;
         self.discard_level();
-        self.making_level = true;
+        self.level_generation.making_level = true;
         self.init_level_objects();
         self.clear_level_structures();
         let data_dir = self.data_dir.clone();
         if let Err(error) = self.load_special(&data_dir, &name) {
-            self.level_script = None;
+            self.level_generation.level_script = None;
             self.impossible(&format!("{error}"));
         }
         let in_tower = tower(self);

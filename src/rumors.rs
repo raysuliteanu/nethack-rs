@@ -582,7 +582,7 @@ impl Game {
         }
         // C reports 50 cookies with impossible(); outside level creation it
         // exercises wisdom.
-        if count < 50 && !self.making_level {
+        if count < 50 && !self.level_generation.making_level {
             use crate::tables::ids::A_WIS;
             self.exercise(A_WIS, adjusted_truth > 0);
         }

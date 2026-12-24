@@ -482,14 +482,21 @@ pub(super) unsafe fn check(state: *mut ffi::lua_State, index: c_int) -> usize {
 
 /// C: nhlsel.c:l_selection_push_copy()
 pub(super) unsafe fn push(state: *mut ffi::lua_State, game: &mut Game, selection: Selection) {
-    let slot = match game.lua_selection_slots.iter().position(Option::is_none) {
+    let slot = match game
+        .level_generation
+        .lua_selection_slots
+        .iter()
+        .position(Option::is_none)
+    {
         Some(slot) => {
-            game.lua_selection_slots[slot] = Some(selection);
+            game.level_generation.lua_selection_slots[slot] = Some(selection);
             slot
         }
         None => {
-            game.lua_selection_slots.push(Some(selection));
-            game.lua_selection_slots.len() - 1
+            game.level_generation
+                .lua_selection_slots
+                .push(Some(selection));
+            game.level_generation.lua_selection_slots.len() - 1
         }
     };
     unsafe {
@@ -502,14 +509,17 @@ pub(super) unsafe fn push(state: *mut ffi::lua_State, game: &mut Game, selection
 
 /// The selection in `slot`.
 fn selection_at(game: &mut Game, slot: usize) -> &mut Selection {
-    game.lua_selection_slots[slot]
+    game.level_generation.lua_selection_slots[slot]
         .as_mut()
         .expect("live selection")
 }
 
 /// C `gc.coder ? gc.coder->croom : NULL`.
 fn selection_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
-    game.level_script.as_ref().and(game.current_room)
+    game.level_generation
+        .level_script
+        .as_ref()
+        .and(game.level_generation.current_room)
 }
 
 /// A script coordinate made absolute, as C does with `ANY_LOC`.
@@ -530,7 +540,10 @@ fn to_relative_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
             let room = game.level.room(room);
             (x - room.low_x, y - room.low_y)
         }
-        None => (x - game.map_origin_x, y - game.map_origin_y),
+        None => (
+            x - game.level_generation.map_origin_x,
+            y - game.level_generation.map_origin_y,
+        ),
     }
 }
 
@@ -548,7 +561,7 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
                     current_room = Some(crate::dungeon::level::RoomRef::Room(i as usize));
                 }
             }
-            let current_room = current_room.or(game.current_room);
+            let current_room = current_room.or(game.level_generation.current_room);
             let mut selection = Selection::default();
             if let Some(room_index) = current_room {
                 let room = game.level.room(room_index);
@@ -959,7 +972,10 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
                     let room = game.level.room(room);
                     (x + room.low_x, y + room.low_y)
                 }
-                None => (x + game.map_origin_x, y + game.map_origin_y),
+                None => (
+                    x + game.level_generation.map_origin_x,
+                    y + game.level_generation.map_origin_y,
+                ),
             };
             let (x, y) = abs(game, x, y);
             let (mut x2, mut y2) = abs(game, x2, y2);
@@ -1314,7 +1330,7 @@ unsafe extern "C" fn selection_gc(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
-            game(state).lua_selection_slots[slot] = None;
+            game(state).level_generation.lua_selection_slots[slot] = None;
         }
         0
     })

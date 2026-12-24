@@ -108,10 +108,10 @@ unsafe fn call_room_contents(
 ) -> c_int {
     unsafe {
         let game = game(state);
-        let previous_room = game.current_room.replace(reference);
+        let previous_room = game.level_generation.current_room.replace(reference);
         push_room_table(state, game, reference);
         let status = crate::lua::protected_call(state, 1, 0);
-        self::game(state).current_room = previous_room;
+        self::game(state).level_generation.current_room = previous_room;
         if status != crate::lua::LUA_OK {
             return ffi::lua_error(state);
         }
@@ -127,7 +127,8 @@ pub(super) unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
         unsafe { game(state) }.des_coder();
         unsafe {
             let game = game(state);
-            if game.making_themed_rooms && game.themed_room_failed {
+            if game.level_generation.making_themed_rooms && game.level_generation.themed_room_failed
+            {
                 return 0;
             }
 
@@ -182,7 +183,11 @@ pub(super) unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
                 fill: table_int(
                     state,
                     c"filled",
-                    if game.making_themed_rooms { 0 } else { 1 },
+                    if game.level_generation.making_themed_rooms {
+                        0
+                    } else {
+                        1
+                    },
                 ) as i8,
                 joined: table_boolean(state, c"joined", true),
             };
@@ -193,13 +198,13 @@ pub(super) unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
                     &mut game.rng,
                     spec,
                     depth,
-                    game.making_themed_rooms,
-                    game.current_room,
+                    game.level_generation.making_themed_rooms,
+                    game.level_generation.current_room,
                 )
                 .expect("room creation keeps coordinates in bounds");
             let Some(room_index) = created else {
-                if game.making_themed_rooms {
-                    game.themed_room_failed = true;
+                if game.level_generation.making_themed_rooms {
+                    game.level_generation.themed_room_failed = true;
                 }
                 return 0;
             };
@@ -380,7 +385,9 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
         const T_OR_B2I: [i16; 5] = [TOP, SPLEV_CENTER, BOTTOM, -1, -1];
         unsafe {
             let argument_count = ffi::lua_gettop(state);
-            if game(state).making_themed_rooms && game(state).themed_room_failed {
+            if game(state).level_generation.making_themed_rooms
+                && game(state).level_generation.themed_room_failed
+            {
                 return 0;
             }
             let (left_right, top_bottom, mut x, mut y, text, lit, has_contents);
@@ -421,12 +428,12 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
             let (old_x, old_y) = (x, y);
             let mut tries = 0;
             'redo_maploc: loop {
-                game.map_width = map_fragment.width;
-                game.map_height = map_fragment.height;
+                game.level_generation.map_width = map_fragment.width;
+                game.level_generation.map_height = map_fragment.height;
                 if left_right == -1 && top_bottom == -1 {
-                    if game.making_themed_rooms && (old_x == -1 || old_y == -1) {
+                    if game.level_generation.making_themed_rooms && (old_x == -1 || old_y == -1) {
                         if old_x == -1 {
-                            x = if let Some(current_room) = game.current_room {
+                            x = if let Some(current_room) = game.level_generation.current_room {
                                 let room = game.level.room(current_room);
                                 let random_x = game.rng.range(
                                     i32::from(room.high_x - room.low_x + 1),
@@ -441,7 +448,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             };
                         }
                         if old_y == -1 {
-                            y = if let Some(current_room) = game.current_room {
+                            y = if let Some(current_room) = game.level_generation.current_room {
                                 let room = game.level.room(current_room);
                                 let random_y = game.rng.range(
                                     i32::from(room.high_y - room.low_y + 1),
@@ -461,73 +468,111 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             "Map requires either x,y or halign,valign params",
                         );
                     }
-                    if let Some(current_room) = game.current_room {
+                    if let Some(current_room) = game.level_generation.current_room {
                         let room = game.level.room(current_room);
-                        game.map_origin_x = x + room.low_x;
-                        game.map_origin_y = y + room.low_y;
-                        game.map_width = map_fragment.width.min(room.high_x - room.low_x);
-                        game.map_height = map_fragment.height.min(room.high_y - room.low_y);
+                        game.level_generation.map_origin_x = x + room.low_x;
+                        game.level_generation.map_origin_y = y + room.low_y;
+                        game.level_generation.map_width =
+                            map_fragment.width.min(room.high_x - room.low_x);
+                        game.level_generation.map_height =
+                            map_fragment.height.min(room.high_y - room.low_y);
                     } else {
-                        game.map_width = map_fragment.width;
-                        game.map_height = map_fragment.height;
-                        game.map_origin_x = x;
-                        game.map_origin_y = y;
+                        game.level_generation.map_width = map_fragment.width;
+                        game.level_generation.map_height = map_fragment.height;
+                        game.level_generation.map_origin_x = x;
+                        game.level_generation.map_origin_y = y;
                     }
                 } else {
                     // Place the map at halign, valign.
-                    let (max_x, max_y) = (game.maze_max_x, game.maze_max_y);
+                    let (max_x, max_y) = (
+                        game.level_generation.maze_max_x,
+                        game.level_generation.maze_max_y,
+                    );
                     match left_right {
                         SPLEV_LEFT => {
-                            let init_present =
-                                game.level_script.as_ref().is_some_and(|c| c.init_present);
-                            game.map_origin_x = if init_present { 1 } else { 3 };
+                            let init_present = game
+                                .level_generation
+                                .level_script
+                                .as_ref()
+                                .is_some_and(|c| c.init_present);
+                            game.level_generation.map_origin_x = if init_present { 1 } else { 3 };
                         }
-                        SPLEV_H_LEFT => game.map_origin_x = 2 + (max_x - 2 - game.map_width) / 4,
-                        SPLEV_CENTER => game.map_origin_x = 2 + (max_x - 2 - game.map_width) / 2,
+                        SPLEV_H_LEFT => {
+                            game.level_generation.map_origin_x =
+                                2 + (max_x - 2 - game.level_generation.map_width) / 4
+                        }
+                        SPLEV_CENTER => {
+                            game.level_generation.map_origin_x =
+                                2 + (max_x - 2 - game.level_generation.map_width) / 2
+                        }
                         SPLEV_H_RIGHT => {
-                            game.map_origin_x = 2 + (max_x - 2 - game.map_width) * 3 / 4
+                            game.level_generation.map_origin_x =
+                                2 + (max_x - 2 - game.level_generation.map_width) * 3 / 4
                         }
-                        SPLEV_RIGHT => game.map_origin_x = max_x - game.map_width - 1,
+                        SPLEV_RIGHT => {
+                            game.level_generation.map_origin_x =
+                                max_x - game.level_generation.map_width - 1
+                        }
                         _ => {}
                     }
                     match top_bottom {
-                        TOP => game.map_origin_y = 3,
-                        SPLEV_CENTER => game.map_origin_y = 2 + (max_y - 2 - game.map_height) / 2,
-                        BOTTOM => game.map_origin_y = max_y - game.map_height - 1,
+                        TOP => game.level_generation.map_origin_y = 3,
+                        SPLEV_CENTER => {
+                            game.level_generation.map_origin_y =
+                                2 + (max_y - 2 - game.level_generation.map_height) / 2
+                        }
+                        BOTTOM => {
+                            game.level_generation.map_origin_y =
+                                max_y - game.level_generation.map_height - 1
+                        }
                         _ => {}
                     }
-                    if game.map_origin_x % 2 == 0 {
-                        game.map_origin_x += 1;
+                    if game.level_generation.map_origin_x % 2 == 0 {
+                        game.level_generation.map_origin_x += 1;
                     }
-                    if game.map_origin_y % 2 == 0 {
-                        game.map_origin_y += 1;
+                    if game.level_generation.map_origin_y % 2 == 0 {
+                        game.level_generation.map_origin_y += 1;
                     }
                 }
 
-                if game.map_origin_y < 0 || game.map_origin_y + game.map_height > ROWNO as i16 {
-                    if game.making_themed_rooms {
-                        game.themed_room_failed = true;
+                if game.level_generation.map_origin_y < 0
+                    || game.level_generation.map_origin_y + game.level_generation.map_height
+                        > ROWNO as i16
+                {
+                    if game.level_generation.making_themed_rooms {
+                        game.level_generation.themed_room_failed = true;
                         break 'redo_maploc;
                     }
-                    game.map_origin_y += if game.map_origin_y > 0 { -2 } else { 2 };
-                    if game.map_height == ROWNO as i16 {
-                        game.map_origin_y = 0;
+                    game.level_generation.map_origin_y += if game.level_generation.map_origin_y > 0
+                    {
+                        -2
+                    } else {
+                        2
+                    };
+                    if game.level_generation.map_height == ROWNO as i16 {
+                        game.level_generation.map_origin_y = 0;
                     }
-                    if game.map_origin_y < 0 || game.map_origin_y + game.map_height > ROWNO as i16 {
-                        game.map_origin_y = 0;
+                    if game.level_generation.map_origin_y < 0
+                        || game.level_generation.map_origin_y + game.level_generation.map_height
+                            > ROWNO as i16
+                    {
+                        game.level_generation.map_origin_y = 0;
                     }
                 }
-                if game.map_width <= 1 && game.map_height <= 1 {
+                if game.level_generation.map_width <= 1 && game.level_generation.map_height <= 1 {
                     game.reset_map_origin_and_size();
                     break 'redo_maploc;
                 }
 
                 // Themed rooms should never overwrite anything.
-                if game.making_themed_rooms {
-                    let (start_x, start_y) = (game.map_origin_x, game.map_origin_y);
+                if game.level_generation.making_themed_rooms {
+                    let (start_x, start_y) = (
+                        game.level_generation.map_origin_x,
+                        game.level_generation.map_origin_y,
+                    );
                     let (end_x, end_y) = (
-                        (COLNO as i16).min(start_x + game.map_width),
-                        (ROWNO as i16).min(start_y + game.map_height),
+                        (COLNO as i16).min(start_x + game.level_generation.map_width),
+                        (ROWNO as i16).min(start_y + game.level_generation.map_height),
                     );
                     for yy in start_y - 1..end_y + 1 {
                         for xx in start_x - 1..end_x + 1 {
@@ -539,9 +584,9 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                                     .cell(crate::dungeon::level::Coord { x: xx, y: yy })
                                     .expect("isok");
                                 if yy < start_y
-                                    || yy >= start_y + game.map_height
+                                    || yy >= start_y + game.level_generation.map_height
                                     || xx < start_x
-                                    || xx >= start_x + game.map_width
+                                    || xx >= start_x + game.level_generation.map_width
                                 {
                                     cell.terrain == Terrain::Stone && cell.room_no == 0
                                 } else {
@@ -560,20 +605,26 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                                 if retry {
                                     continue 'redo_maploc;
                                 }
-                                game.themed_room_failed = true;
+                                game.level_generation.themed_room_failed = true;
                                 break 'redo_maploc;
                             }
                         }
                     }
                 }
 
-                for yy in game.map_origin_y..(ROWNO as i16).min(game.map_origin_y + game.map_height)
+                for yy in game.level_generation.map_origin_y
+                    ..(ROWNO as i16)
+                        .min(game.level_generation.map_origin_y + game.level_generation.map_height)
                 {
-                    for xx in
-                        game.map_origin_x..(COLNO as i16).min(game.map_origin_x + game.map_width)
+                    for xx in game.level_generation.map_origin_x
+                        ..(COLNO as i16).min(
+                            game.level_generation.map_origin_x + game.level_generation.map_width,
+                        )
                     {
-                        let map_terrain =
-                            map_fragment.get(xx - game.map_origin_x, yy - game.map_origin_y);
+                        let map_terrain = map_fragment.get(
+                            xx - game.level_generation.map_origin_x,
+                            yy - game.level_generation.map_origin_y,
+                        );
                         if map_terrain >= MAX_TYPE {
                             continue;
                         }
@@ -594,11 +645,16 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                 break;
             }
 
-            if game.making_themed_rooms && game.themed_room_failed {
+            if game.level_generation.making_themed_rooms && game.level_generation.themed_room_failed
+            {
                 // Trying to make a themed room moved xstart and ystart.
                 game.reset_map_origin_and_size();
             } else if has_contents {
-                push_size_table(state, game.map_width, game.map_height);
+                push_size_table(
+                    state,
+                    game.level_generation.map_width,
+                    game.level_generation.map_height,
+                );
                 let status = crate::lua::protected_call(state, 1, 0);
                 if status != crate::lua::LUA_OK {
                     return ffi::lua_error(state);
@@ -682,7 +738,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                 ffi::lua_getfield(state, 1, c"selection".as_ptr());
                 if ffi::lua_type(state, -1) != crate::lua::LUA_TNIL {
                     let slot = crate::lua::selection::check(state, -1);
-                    chosen = game.lua_selection_slots[slot].clone();
+                    chosen = game.level_generation.lua_selection_slots[slot].clone();
                 }
                 ffi::lua_settop(state, -2);
             }
@@ -788,7 +844,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                 let slot = crate::lua::selection::check(state, 1);
                 let lit = ffi::luaL_checkoption(state, 2, c"lit".as_ptr(), LITS.as_ptr()) != 0;
                 let game = game(state);
-                let mut chosen = game.lua_selection_slots[slot]
+                let mut chosen = game.level_generation.lua_selection_slots[slot]
                     .clone()
                     .expect("a live selection");
                 if lit {
@@ -826,7 +882,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
             let room_not_needed = region_type == RoomKind::Ordinary
                 && !irregular
                 && !do_arrival_room
-                && !game.making_themed_rooms;
+                && !game.level_generation.making_themed_rooms;
             if room_not_needed || game.level.rooms.len() >= crate::dungeon::level::MAX_ROOMS {
                 // C reports a full room list with impossible().
                 light_region(game, lit, dx1, dy1, dx2, dy2);

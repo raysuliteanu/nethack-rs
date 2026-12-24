@@ -370,7 +370,7 @@ impl Game {
         // On the shallowest levels a trap may already have killed someone;
         // see C for why these trap types are excluded.
         let trap = trap.map(|index| self.level.traps[index].clone());
-        if self.making_level
+        if self.level_generation.making_level
             && kind != NO_TRAP
             && flags & MKTRAP_NOVICTIM == 0
             && difficulty <= self.rng.roll(4)
@@ -506,12 +506,15 @@ impl Game {
                 self.recalculate_block_point(x, y);
             }
             TELEP_TRAP
-                if crate::dungeon::level::is_on_map(self.launch_place.x, self.launch_place.y) =>
+                if crate::dungeon::level::is_on_map(
+                    self.level_generation.launch_place.x,
+                    self.level_generation.launch_place.y,
+                ) =>
             {
                 // C `teledest` is `launch`.
                 trap.launch = crate::dungeon::level::Coord {
-                    x: self.map_origin_x + self.launch_place.x,
-                    y: self.map_origin_y + self.launch_place.y,
+                    x: self.level_generation.map_origin_x + self.level_generation.launch_place.x,
+                    y: self.level_generation.map_origin_y + self.level_generation.launch_place.y,
                 };
             }
             _ => {}
@@ -735,7 +738,7 @@ impl Game {
     /// lifted.
     /// C: trap.c:maybe_finish_sokoban()
     pub(crate) fn check_sokoban_finished(&mut self) {
-        if self.level.sokoban_rules && !self.making_level {
+        if self.level.sokoban_rules && !self.level_generation.making_level {
             let left = self.level.traps.iter().any(|t| {
                 !t.made_by_hero && matches!(i32::from(t.kind), crate::tables::ids::PIT | HOLE)
             });
@@ -836,8 +839,8 @@ impl Game {
         }
         // A launch point the level script gave.
         let boulder_at = Coord {
-            x: position.x + self.launch_place.x,
-            y: position.y + self.launch_place.y,
+            x: position.x + self.level_generation.launch_place.x,
+            y: position.y + self.level_generation.launch_place.y,
         };
         let given = crate::dungeon::level::is_on_map(boulder_at.x, boulder_at.y)
             && self

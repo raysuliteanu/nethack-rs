@@ -577,8 +577,9 @@ impl Game {
         }
         let in_shop = m.is_shopkeeper && self.in_own_shop(monster);
         let mut appears = m.strategy.intersects(STRAT_APPEARMSG);
-        let tells =
-            !self.making_level && (flags & RLOC_MSG != 0 || appears) && flags & RLOC_NOMSG == 0;
+        let tells = !self.level_generation.making_level
+            && (flags & RLOC_MSG != 0 || appears)
+            && flags & RLOC_NOMSG == 0;
         let mut reappears = false;
         if old_x != 0 {
             // "Pick up" monster.

@@ -31,7 +31,7 @@ fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game 
         dungeon: 0,
         level: 1,
     };
-    game.making_level = true;
+    game.level_generation.making_level = true;
     // C's u_init_misc() sets the turn to 1 right after init_artifacts().
     game.moves = 1;
     let mut rng = GameRng::new(level_seed, level_seed);

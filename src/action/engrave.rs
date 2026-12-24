@@ -247,7 +247,7 @@ impl Game {
         if s == "Elbereth" {
             // Made with the level, an old-style Elbereth that guards
             // objects; engraved by the hero, it exercises wisdom.
-            if self.making_level {
+            if self.level_generation.making_level {
                 engraving.guards_objects = true;
             } else {
                 self.exercise(A_WIS, true);

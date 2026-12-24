@@ -732,13 +732,13 @@ impl Game {
     fn hero_rises_above_the_clouds(&mut self, depth: i32) {
         if self.hero.previous_shops[0] != 0 {
             // Take unpaid inventory items off of shop bills.
-            self.making_level = true; // Suppress map update.
+            self.level_generation.making_level = true; // Suppress map update.
             let shops = self.hero.previous_shops;
             self.hero_left_shop(&shops, true);
             // You're now effectively out of the shop.
             self.hero.previous_shops[0] = 0;
             self.hero.shops[0] = 0;
-            self.making_level = false;
+            self.level_generation.making_level = false;
         }
         let mut killer = None;
         if depth <= -10 {

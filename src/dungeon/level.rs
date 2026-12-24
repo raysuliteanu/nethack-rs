@@ -1736,7 +1736,7 @@ impl crate::game::Game {
             Terrain::HorizontalWall | Terrain::IronBars => cell.horizontal = true,
             Terrain::Ice => {
                 // C `icedpool`, for levels with des.level_init().
-                if let Some(coder) = &self.level_script
+                if let Some(coder) = &self.level_generation.level_script
                     && coder.init_present
                 {
                     cell.door_flags = if coder.iced_pools { 8 } else { 16 };

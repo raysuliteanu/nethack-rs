@@ -172,7 +172,7 @@ impl Game {
         let immobile = m.frozen_timeout != 0 || m.sleeping;
         let petrifying = adjust == -3;
         if silently
-            || self.making_level
+            || self.level_generation.making_level
             || matches!(adjust, 2 | -2 | -4)
             || (speed == old_speed && !petrifying)
             || self.monster_type_of(monster).speed == 0

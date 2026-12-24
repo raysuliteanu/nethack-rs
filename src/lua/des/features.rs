@@ -416,13 +416,14 @@ unsafe fn add_level_region(
             get_location(game, &mut d1, &mut e1, ANY_LOC, None);
             get_location(game, &mut d2, &mut e2, ANY_LOC, None);
         }
-        game.level_regions
-            .push(crate::level_generation::special_level::LevelRegion {
+        game.level_generation.level_regions.push(
+            crate::level_generation::special_level::LevelRegion {
                 area: [x1, y1, x2, y2],
                 excluded_area: [d1, e1, d2, e2],
                 kind: region_type,
                 destination_name: region_name,
-            });
+            },
+        );
     }
 }
 
@@ -448,10 +449,10 @@ pub(super) unsafe extern "C" fn des_wallify(state: *mut ffi::lua_State) -> c_int
         }
         let game = game(state);
         let (start_x, start_y, size_x, size_y) = (
-            game.map_origin_x,
-            game.map_origin_y,
-            game.map_width,
-            game.map_height,
+            game.level_generation.map_origin_x,
+            game.level_generation.map_origin_y,
+            game.level_generation.map_width,
+            game.level_generation.map_height,
         );
         game.level.wallify_map(
             if dx1 < 0 { start_x - 1 } else { dx1 },
@@ -661,7 +662,7 @@ unsafe fn set_wall_property_in_selection(state: *mut ffi::lua_State, prop: u8) -
         game(state).des_coder();
         let chosen = if argument_count == 1 {
             let slot = crate::lua::selection::check(state, -1);
-            game(state).lua_selection_slots[slot]
+            game(state).level_generation.lua_selection_slots[slot]
                 .as_mut()
                 .expect("a live selection")
                 .iterate()
@@ -710,16 +711,16 @@ pub(super) unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) ->
             WPROP2I[table_option(state, c"property", c"nondiggable", &WPROPS) as usize];
         let game = game(state);
         if dx1 == -1 {
-            dx1 = game.map_origin_x - 1;
+            dx1 = game.level_generation.map_origin_x - 1;
         }
         if dy1 == -1 {
-            dy1 = game.map_origin_y - 1;
+            dy1 = game.level_generation.map_origin_y - 1;
         }
         if dx2 == -1 {
-            dx2 = game.map_origin_x + game.map_width + 1;
+            dx2 = game.level_generation.map_origin_x + game.level_generation.map_width + 1;
         }
         if dy2 == -1 {
-            dy2 = game.map_origin_y + game.map_height + 1;
+            dy2 = game.level_generation.map_origin_y + game.level_generation.map_height + 1;
         }
         get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
         get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
@@ -1100,7 +1101,10 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                     game.fill_solid(filling, lit as i8);
                 }
                 1 => {
-                    let (x2, y2) = (game.maze_max_x, game.maze_max_y);
+                    let (x2, y2) = (
+                        game.level_generation.maze_max_x,
+                        game.level_generation.maze_max_y,
+                    );
                     game.fill_maze_grid(
                         2,
                         0,
@@ -1162,7 +1166,11 @@ pub(super) unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c
                 let is = |w: &[u8]| crate::support::util::compare_ignore_case(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
-                let coder = game.level_script.as_mut().expect("made above");
+                let coder = game
+                    .level_generation
+                    .level_script
+                    .as_mut()
+                    .expect("made above");
                 if is(b"noteleport") {
                     level.no_teleport = true;
                 } else if is(b"hardfloor") {
@@ -1586,7 +1594,7 @@ pub(super) unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int
             }
             let game = game(state);
             if let Some(slot) = chosen {
-                let points = game.lua_selection_slots[slot]
+                let points = game.level_generation.lua_selection_slots[slot]
                     .as_mut()
                     .expect("live selection")
                     .iterate();
@@ -1688,7 +1696,7 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_getfield(state, -1, field.as_ptr());
                     if ffi::lua_type(state, -1) == LUA_TTABLE {
                         let (low_x, low_y) = table_coord_at(state, -1).unwrap_or((-1, -1));
-                        game(state).launch_place =
+                        game(state).level_generation.launch_place =
                             crate::dungeon::level::Coord { x: low_x, y: low_y };
                     }
                     ffi::lua_settop(state, -2);
@@ -1710,7 +1718,7 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 ScriptCoord::from_script(x, y),
                 room,
             );
-            game.launch_place = crate::dungeon::level::Coord { x: 0, y: 0 };
+            game.level_generation.launch_place = crate::dungeon::level::Coord { x: 0, y: 0 };
         }
         0
     })
@@ -1852,7 +1860,7 @@ pub(super) unsafe extern "C" fn des_gas_cloud(state: *mut ffi::lua_State) -> c_i
                 }
                 return 0;
             };
-            let chosen = game.lua_selection_slots[slot]
+            let chosen = game.level_generation.lua_selection_slots[slot]
                 .as_mut()
                 .expect("a live selection");
             // C's selection_getbounds() updates the script's selection.
