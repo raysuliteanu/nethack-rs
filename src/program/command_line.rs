@@ -469,8 +469,9 @@ impl Game {
                 .open(record);
             if opened.is_err() {
                 let name = self.program.playground.qualified_name("record");
+                // C still handles the early options here, so the tty port's
+                // wait_synch() does not wait.
                 println!("Warning: cannot write scoreboard file '{name}'");
-                self.window.wait_synch();
             }
         }
     }
