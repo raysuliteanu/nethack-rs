@@ -196,6 +196,10 @@ impl Game {
             if usize::try_from(kind.0).map_or(true, |k| k >= self.object_types.types.len()) {
                 return Err(SaveError::Invalid("object type"));
             }
+            // C indexes its classes of objects with this.
+            if !(0..MAXOCLASSES).contains(&object.class) {
+                return Err(SaveError::Invalid("class of object"));
+            }
             // C indexes the monster types with the species of these; an
             // empty tin and an egg of no kind have none. On other objects
             // the field means something else.
@@ -1887,5 +1891,15 @@ mod tests {
         assert_refused(&priest(100), |_| {});
         assert_refused(&priest(6), |_| {});
         assert_eq!(panic_from(&priest(0), |_| {}), None);
+    }
+
+    #[test]
+    fn impossible_classes_of_objects_are_refused() {
+        let save = damaged_save(|g| {
+            let sword = g.make_object(crate::tables::ids::LONG_SWORD, false, false);
+            g.objects.get_mut(sword).class = 100;
+            g.add_to_inventory(sword);
+        });
+        assert_refused(&save, name_inventory);
     }
 }
