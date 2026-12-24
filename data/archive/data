@@ -1591,7 +1591,7 @@ discworld novel*
 	shall come forth, and sever the wicked from among the just,
 	and shall cast them into the furnace of fire; there shall be
 	wailing and gnashing of teeth.
-		[ The Gospel According to Matthew, 13:37-42, 49-50 ]
+		[ The Gospel According to Matthew, 13:37-40, 49-50 ]
 	Cold wind blows.
 	The gods look down in anger on this poor child.
 
@@ -1626,7 +1626,7 @@ discworld novel*
 	Anu was the Babylonian god of the heavens, the monarch of
 	the north star.  He was the oldest of the Babylonian gods,
 	the father of all gods, and the ruler of heaven and destiny.
-	Anu features strongly in the _atiku_ festival in
+	Anu features strongly in the _akitu_ festival in
 	Babylon, Uruk and other cities.
 	The most highly evolved of all the primates, as shown by
 	all their anatomical characters and particularly the
