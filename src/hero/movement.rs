@@ -109,7 +109,7 @@ impl Game {
         let has_name = self.monster_has_given_name(monster);
         let is_tame = m.tameness != 0;
         let is_peaceful = m.peaceful && !is_tame;
-        let article = if is_tame {
+        let article = if is_tame && !self.hallucination() {
             Article::Your
         } else if !has_name && !species.type_is_proper_name() {
             Article::A

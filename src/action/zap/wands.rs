@@ -1615,6 +1615,12 @@ impl Game {
         } else {
             self.magic_map_background(x, y, true);
         }
+        if crate::display::glyph_is_invisible(old_glyph) && self.monster_at_position(x, y).is_none()
+        {
+            // A remembered, unseen monster that is not there goes; if the hero
+            // remembered an object here, that memory is gone too.
+            self.unmap_invisible(x, y);
+        }
         if !self.terrain_at(x, y).is_furniture() {
             let trap = self.trap_at(at).filter(|&t| self.level.traps[t].seen);
             if let Some(t) = trap {
