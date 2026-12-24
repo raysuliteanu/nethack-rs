@@ -433,6 +433,16 @@ impl Game {
         key.or(pick).or(card)
     }
 
+    /// Tells a lock being picked with artifact `object` whether it finds
+    /// traps, now that `object` may have been blessed or cursed.
+    /// C: lock.c:maybe_reset_magic_key()
+    pub(crate) fn maybe_reset_magic_key(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        if o.artifact != 0 && self.context.loop_state.lock_work.tool == o.kind.0 {
+            self.context.loop_state.lock_work.finds_traps = self.is_magic_key(object);
+        }
+    }
+
     /// Whether `object` is the Master Key of Thievery, fit to work for the
     /// hero.
     /// C: artifact.c:is_magic_key()

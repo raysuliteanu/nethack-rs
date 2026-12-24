@@ -1569,7 +1569,7 @@ impl Game {
         let what = if empty { -1 } else { self.rng.below(5) };
         match what {
             0 | 1 => {
-                const TAINT_AGE: i64 = 50;
+                const TAINT_AGE: i64 = 100;
                 self.you("unearth a corpse.");
                 let corpse = self.make_topten_object(CORPSE, x, y);
                 self.objects.get_mut(corpse).age -= TAINT_AGE + 1; // This is an *old* corpse.

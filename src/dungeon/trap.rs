@@ -1016,7 +1016,7 @@ impl Game {
         }
         let corpse =
             self.make_corpse_or_statue(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
-        self.objects.get_mut(corpse).age -= 51; // TAINT_AGE + 1
+        self.objects.get_mut(corpse).age -= 51; // INEDIBLE_AGE + 1
     }
 
     /// C: dothrow.c:breaktest()

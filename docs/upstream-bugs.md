@@ -1307,6 +1307,9 @@ Move an entry here with a link to its report once it is filed.
 - **Port:** bug-compatible in effect: `lspo_object()` pushes an object that
   no longer exists as one freed while the script held it (C `OBJ_LUAFREE`),
   so script methods on it see no object.
+- Fixed in NetHack 5.0.1 (`create_object()` returns null when `mpickobj()`
+  merged the object, and `lspo_object()` pushes no object); the port does the
+  same.
 
 ### UB-003: `split_rects()` reads removed rectangles
 

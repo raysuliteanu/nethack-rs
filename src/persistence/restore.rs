@@ -757,6 +757,7 @@ impl Game {
         ledger: Option<i32>,
         source: LevelSource,
     ) -> Result<(), SaveError> {
+        self.level_generation.shops_ready = false;
         self.program.bones_ids.clear();
         if source == LevelSource::Bones {
             self.catalog.bones_fruits = reader.fruits()?;
@@ -877,6 +878,7 @@ impl Game {
         self.off_level_lists.bill_objects = self.restore_objects(reader, source, false)?;
         self.restore_engravings(reader)?;
         self.restore_level_monsters(elapsed, source)?;
+        self.level_generation.shops_ready = true;
         for _ in 0..reader.count()? {
             let mut damage = reader.structure(crate::dungeon::level::Damage {
                 when: 0,

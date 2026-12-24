@@ -217,6 +217,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             if matches!(o.id, STATUE | EGG | CORPSE | TIN | FIGURINE) {
                 let mut species = None;
                 let mut not_species_object = false;
+                let mut level_flags = 0;
                 if let Some(wanted_species) = optional_table_string(state, c"montype") {
                     let is = |name: &[u8]| {
                         nethack_data::support::util::compare_ignore_case(&wanted_species, name) == 0
@@ -236,13 +237,22 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                             G_NOGEN | G_IGNORE,
                         );
                     } else {
-                        species = (LOW_PM.0..NUMMONS).map(Species).find(|&i| {
-                            game.catalog.monster_types[i.index()]
-                                .names
-                                .iter()
-                                .flatten()
-                                .any(|name| is(name.as_bytes()))
-                        });
+                        for i in (LOW_PM.0..NUMMONS).map(Species) {
+                            let [male, female, neutral] =
+                                game.catalog.monster_types[i.index()].names;
+                            let named = |name: Option<&str>| name.is_some_and(|n| is(n.as_bytes()));
+                            if named(neutral) {
+                                o.special = 0;
+                            } else if named(male) {
+                                level_flags |= CORPSTAT_MALE;
+                            } else if named(female) {
+                                level_flags |= CORPSTAT_FEMALE;
+                            } else {
+                                continue;
+                            }
+                            species = Some(i);
+                            break;
+                        }
                     }
                     match species {
                         Some(species) => o.corpse_species = i32::from(species.0),
@@ -252,8 +262,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                         None => {}
                     }
                 }
-                if o.id == STATUE || o.id == CORPSE {
-                    let mut level_flags = 0;
+                if o.id == STATUE || o.id == FIGURINE || o.id == CORPSE {
                     if table_boolean(state, c"historic", false) {
                         level_flags |= CORPSTAT_HISTORIC;
                     }
@@ -263,7 +272,9 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                     if table_boolean(state, c"female", false) {
                         level_flags |= CORPSTAT_FEMALE;
                     }
-                    o.special = i32::from(level_flags);
+                    if level_flags != 0 {
+                        o.special = i32::from(level_flags);
+                    }
                 } else if o.id == EGG {
                     o.special = i32::from(table_boolean(state, c"laid_by_you", false));
                 } else if !not_species_object {
@@ -306,11 +317,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             if o.containment & SP_OBJ_CONTAINER != 0 {
                 game.level_generation.filling_containers.pop();
             }
-            // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
-            // which returns an object that merged into a monster's inventory;
-            // it is pushed as one freed while the script held it.
-            let pushed = object.filter(|&object| game.objects.contains(object));
-            crate::lua::obj::push_lua_object(state, game, pushed);
+            crate::lua::obj::push_lua_object(state, game, object);
         }
         1
     })
@@ -426,8 +433,9 @@ fn create_object(
             && game.can_saddle(carrier)
         {
             game.put_saddle_on_monster(Some(object), carrier);
-        } else {
-            game.monster_pick_up(carrier, object);
+        } else if game.monster_pick_up(carrier, object) {
+            // It merged into a stack the monster has, and is gone.
+            return Ok(None);
         }
     } else if o.containment & SP_OBJ_CONTENT != 0
         && let Some(&contained) = game.level_generation.filling_containers.last()
@@ -495,7 +503,7 @@ fn create_object(
         }
     }
     if o.containment & SP_OBJ_CONTENT == 0 {
-        game.stack_object(object);
+        object = game.stack_object(object);
         if o.lit {
             game.begin_burn(object, false);
         }

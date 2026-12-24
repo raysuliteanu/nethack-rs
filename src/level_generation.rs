@@ -53,6 +53,10 @@ pub struct LevelGeneration {
     /// A level is being made.
     /// C: gi.in_mklev
     pub making_level: bool,
+    /// The level's shops are ready: the level has been made, or read, up to
+    /// its shopkeepers.
+    /// C: level_status.shkready
+    pub(crate) shops_ready: bool,
     /// C: gi.in_mk_themerooms
     pub(crate) making_themed_rooms: bool,
     /// C: gt.themeroom_failed
@@ -108,6 +112,7 @@ impl Default for LevelGeneration {
         Self {
             lua_themes: Vec::new(),
             making_level: false,
+            shops_ready: false,
             making_themed_rooms: false,
             themed_room_failed: false,
             current_room: None,
@@ -162,6 +167,9 @@ impl Game {
                 {
                     break;
                 }
+                let index = self.level.rooms.len() - 1;
+                self.level
+                    .topologize_by_reference(crate::dungeon::level::RoomRef::Room(index));
             }
             return Ok(());
         };
@@ -311,7 +319,9 @@ impl Game {
     /// Phase 4 items.
     /// C: mklev.c:makelevel()
     pub fn generate_level(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
+        self.level_generation.shops_ready = false;
         self.generate_level_by_kind(data_dir)?;
+        self.level_generation.shops_ready = true;
         // Every kind of level ends with the dungeon's themed-room hook, if
         // its state is loaded, then any level-entry callbacks Lua code
         // registered in the core state.

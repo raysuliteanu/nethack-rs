@@ -1235,7 +1235,18 @@ impl Game {
                 self.objects.get_mut(object).weight = 0;
                 self.shrunken_glob_gone(object);
             } else {
-                self.objects.get_mut(object).weight -= delta as u32;
+                let o = self.objects.get_mut(object);
+                let old_weight = o.weight;
+                o.weight -= delta as u32;
+                // Reduce what is left to eat by the same percentage.
+                if old_weight != 0 && o.nutrition_left != 0 {
+                    let percent_lost = 100 - (o.weight * 100) / old_weight;
+                    let nutrition_lost =
+                        percent_lost.wrapping_mul(o.nutrition_left).wrapping_add(50) / 100;
+                    if nutrition_lost <= o.nutrition_left {
+                        o.nutrition_left -= nutrition_lost;
+                    }
+                }
                 if let Some(container) = container {
                     self.container_weight(container);
                 }

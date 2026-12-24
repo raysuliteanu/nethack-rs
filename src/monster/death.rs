@@ -38,9 +38,9 @@ pub(crate) const XKILL_NOMSG: u32 = 1;
 pub(crate) const XKILL_NOCORPSE: u32 = 2;
 pub(crate) const XKILL_NOCONDUCT: u32 = 4;
 
-/// The age when corpses go bad.
+/// The age when a corpse becomes tainted.
 /// C: TAINT_AGE
-const TAINT_AGE: i64 = 50;
+const TAINT_AGE: i64 = 100;
 
 /// What killing monsters keeps in C globals for the length of a call.
 #[derive(Clone, Debug, Default)]

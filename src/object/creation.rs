@@ -32,7 +32,7 @@ use nethack_data::tables::ids::*;
 
 /// C: ROT_AGE, TAINT_AGE, TROLL_REVIVE_CHANCE
 const ROT_AGE: i64 = 250;
-const TAINT_AGE: i64 = 50;
+const TAINT_AGE: i64 = 100;
 const TROLL_REVIVE_CHANCE: i32 = 37;
 /// Kept at 16-bit `int`'s maximum, which caps a corpse stack's weight.
 /// C: LARGEST_INT
@@ -425,11 +425,20 @@ impl Game {
     /// A random object of class `class` (any class for `RANDOM_CLASS`,
     /// spellbooks other than the novel for [`SPBOOK_NO_NOVEL`]), possibly
     /// an artifact if `artifact`.
-    ///
-    /// C reports a class whose probabilities lead outside it with
-    /// impossible() and makes the class's first type.
     /// C: mkobj.c:mkobj()
     pub fn make_random_object(&mut self, class: i8, artifact: bool) -> ObjectId {
+        let object_type = self.random_object_type(class);
+        self.make_object(object_type, true, artifact)
+    }
+
+    /// A random type of object of class `class` (any class for
+    /// `RANDOM_CLASS`, spellbooks other than the novel for
+    /// [`SPBOOK_NO_NOVEL`]).
+    ///
+    /// C reports a class whose probabilities lead outside it with
+    /// impossible() and takes the class's first type.
+    /// C: mkobj.c:mkobj_otyp_from_oclass()
+    pub(crate) fn random_object_type(&mut self, class: i8) -> ObjectTypeId {
         let mut class = class;
         if class == RANDOM_CLASS {
             let hero_level = self.hero.level;
@@ -465,7 +474,7 @@ impl Game {
         if self.class_of_type(i).class != class || self.class_of_type(i).name.is_none() {
             i = ObjectTypeId(self.catalog.object_types.bases[class as usize] as i16);
         }
-        self.make_object(i, true, artifact)
+        i
     }
 
     /// C: mkobj.c:mkobj_at()
@@ -1028,7 +1037,15 @@ impl Game {
         if init {
             object = self.make_object_init(object, allow_artifact);
         }
+        self.mandatory_initializations(object)
+    }
 
+    /// What every new object needs, initialized by its type or not: a
+    /// monster type for corpses, statues and figurines, timers, a novel's
+    /// title, a unique object's artifact, and its weight.
+    /// C: mkobj.c:mandatory_initializations()
+    fn mandatory_initializations(&mut self, object: ObjectId) -> ObjectId {
+        let mut object = object;
         let o = self.object(object);
         let kind = if o.class == POTION_CLASS && o.kind != POT_OIL {
             POT_WATER
@@ -1088,7 +1105,8 @@ impl Game {
             _ => {}
         }
 
-        if self.class_of_type(object_type).unique && self.object(object).artifact == 0 {
+        if self.class_of_type(self.object(object).kind).unique && self.object(object).artifact == 0
+        {
             object = self.make_artifact(object, 99, false);
         }
         self.object_mut(object).weight = self.weight(object) as u32;
@@ -1148,13 +1166,13 @@ impl Game {
         let min_turn = if retry {
             3
         } else if self.object(object).corpse_species == i32::from(PM_DEATH.0) {
-            6
-        } else {
             12
+        } else {
+            18
         };
         let mut when = min_turn;
         while when < 67 {
-            if self.rng.below(3) == 0 {
+            if self.rng.below(4) == 0 {
                 break;
             }
             when += 1;
@@ -1411,6 +1429,7 @@ impl Game {
         if self.object(object).lit {
             self.adjust_artifact_light(object, old_light);
         }
+        self.maybe_reset_magic_key(object);
     }
 
     /// C: mkobj.c:bless()
@@ -1599,7 +1618,8 @@ impl Game {
         o.next = floor_object;
         self.level.floor_objects = Some(object);
         // If placed outside of shop, no_charge is no longer applicable.
-        if self.object(object).no_charge
+        if self.level_generation.shops_ready
+            && self.object(object).no_charge
             && !self.is_costly_spot(x, y)
             && !self
                 .owner_of(object, x, y)
@@ -2175,17 +2195,21 @@ impl Game {
         Some(object)
     }
 
-    /// Merges a floor object into a compatible stack at the same location.
+    /// Merges a floor object into a compatible stack at the same location,
+    /// and returns the object it is then (its id can change in a merge).
     /// C: invent.c:stackobj()
-    pub(crate) fn stack_object(&mut self, object: ObjectId) {
+    pub(crate) fn stack_object(&mut self, object: ObjectId) -> ObjectId {
         let position = self.object(object);
         let index = position.position.x as usize * crate::dungeon::level::ROWNO
             + position.position.y as usize;
         for other in self.objects.next_here_chain(self.level.objects_at[index]) {
-            if other != object && self.merged(object, other).is_some() {
-                break;
+            if other != object
+                && let Some(stack) = self.merged(object, other)
+            {
+                return stack;
             }
         }
+        object
     }
 
     /// Frees object `object`, which is on no list. When it was merged into
@@ -2265,6 +2289,7 @@ impl Game {
         for held in [
             &mut self.context.loop_state.thrown_object,
             &mut self.context.loop_state.kicked_object,
+            &mut self.context.loop_state.current_wand,
             &mut self.context.action.tin.tin,
         ] {
             held.take_if(|o| *o == object);
