@@ -1003,6 +1003,10 @@ impl Game {
         self.hero.underwater |= std::mem::take(&mut self.options.instance_flags.saved_underwater);
         self.hero.buried |= std::mem::take(&mut self.options.instance_flags.saved_buried);
         self.place_objects_in_limbo();
+        // Upstream bug UB-114 (docs/upstream-bugs.md): bug-compatible with
+        // C, which names the file again from the player's name here and so
+        // drops the `.e` of a panic save.
+        self.program.state.error_save = false;
         if !self.program.state.something_worth_saving {
             return false;
         }

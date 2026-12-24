@@ -813,6 +813,22 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   drop the line from the fixes list.
 - **Port:** bug-compatible: `Game::make_wish()` tallies them.
 
+### UB-114: a panic save is no longer marked as one
+
+- **Where:** `src/save.c` (5.0.1, `08eef34d8`), `dosave0()`, which now starts
+  with `set_savefile_name(TRUE)`; `src/end.c`, `panic()`, which calls
+  `set_error_savefile()` and then `dosave0()`.
+- **Bug:** `set_savefile_name()` makes the name again from the player's name,
+  which drops the `.e` that `set_error_savefile()` has just added.
+- **Reproduction:** in wizard mode, `#panic` and answer `yes`.
+- **Symptom:** the game is saved as `save/<uid><name>` (`501wizard.Z`), as an
+  ordinary save, which the next game restores; 5.0.0 wrote
+  `501wizard.e.Z`.
+- **Fix:** keep the `.e` when `program_state.panicking` is set, or call
+  `set_error_savefile()` after `set_savefile_name()`.
+- **Port:** bug-compatible: `Game::write_save_file()` forgets that the save
+  is a panic save.
+
 ### UB-115: a monster hidden under an object shows itself when its level is loaded
 
 - **Where:** `src/restore.c` (5.0.1, `08eef34d8`), `getlev()`: the monster
