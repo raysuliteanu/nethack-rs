@@ -400,19 +400,6 @@ impl Game {
         }
     }
 
-    /// Whether `aspect` is settled and goes with what was chosen before it.
-    fn is_aspect_valid(&self, aspect: usize) -> bool {
-        let choices = self.flags.hero_choices();
-        let [role, race, gender, alignment] = choices;
-        choices[aspect] >= 0
-            && match aspect {
-                ASPECT_ROLE => true,
-                ASPECT_RACE => valid_race(role, race),
-                ASPECT_GENDER => valid_gender(role, race, gender),
-                _ => valid_alignment(role, race, alignment),
-            }
-    }
-
     /// The choices that there are for `aspect`: those that go with the rest, or
     /// if there are none, those that go with what is chosen before it.
     fn hero_aspect_choices(&self, aspect: usize) -> Vec<i32> {
@@ -452,7 +439,7 @@ impl Game {
             aspect + 1
         };
         let mut next = unsettled(self).unwrap_or(usual);
-        if self.is_aspect_valid(aspect) {
+        if self.flags.is_aspect_valid(aspect) {
             return Some(next);
         }
         let chosen = self.flags.hero_choices()[aspect];
@@ -815,6 +802,21 @@ impl Game {
         self.delete_level_files();
         self.window.exit_windows((!why.is_empty()).then_some(why));
         self.end_program();
+    }
+}
+
+impl Flags {
+    /// Whether `aspect` is settled and goes with what was chosen before it.
+    fn is_aspect_valid(&self, aspect: usize) -> bool {
+        let choices = self.hero_choices();
+        let [role, race, gender, alignment] = choices;
+        choices[aspect] >= 0
+            && match aspect {
+                ASPECT_ROLE => true,
+                ASPECT_RACE => valid_race(role, race),
+                ASPECT_GENDER => valid_gender(role, race, gender),
+                _ => valid_alignment(role, race, alignment),
+            }
     }
 }
 

@@ -19,6 +19,7 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::display::Display;
+use crate::flags::Flags;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::Interface;
 use conditions::ConditionState;
@@ -408,31 +409,12 @@ impl Game {
             } else {
                 info.format
             };
-            let enabled = self.shows_status_field(info.field, polymorphed);
+            let enabled = self.flags.shows_status_field(info.field, polymorphed);
             self.window
                 .enable_status_field(info.field, info.name, format, enabled);
         }
         self.interface.status_lines.update_all = true;
         self.display.state.redraw_status = true;
-    }
-
-    /// Whether the options and the hero's form call for `field`.
-    /// C: botl.c:status_initialize()
-    /// C: botl.c:evaluate_and_notify_windowport()
-    fn shows_status_field(&self, field: usize, polymorphed: bool) -> bool {
-        let flags = &self.flags;
-        match field {
-            BL_SCORE => flags.showscore,
-            BL_TIME => flags.time,
-            BL_EXP => flags.showexp && !polymorphed,
-            BL_XP => !polymorphed,
-            BL_HD => polymorphed,
-            BL_VERS => flags.showvers,
-            BL_WEAPON => flags.weaponstatus,
-            BL_ARMOR => flags.armorstatus,
-            BL_TERRAIN => flags.terrainstatus,
-            _ => true,
-        }
     }
 
     /// Updates the status lines, if they can be shown now.
@@ -872,7 +854,7 @@ impl Game {
         let mut updated = 0;
         let polymorphed = self.hero.hero_polymorphed();
         for info in &STATUS_FIELDS {
-            if self.shows_status_field(info.field, polymorphed)
+            if self.flags.shows_status_field(info.field, polymorphed)
                 && self.evaluate_status_field(info.field, info.kind, index)
             {
                 updated += 1;
@@ -982,6 +964,26 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Flags {
+    /// Whether the options and the hero's form call for `field`.
+    /// C: botl.c:status_initialize()
+    /// C: botl.c:evaluate_and_notify_windowport()
+    fn shows_status_field(&self, field: usize, polymorphed: bool) -> bool {
+        match field {
+            BL_SCORE => self.showscore,
+            BL_TIME => self.time,
+            BL_EXP => self.showexp && !polymorphed,
+            BL_XP => !polymorphed,
+            BL_HD => polymorphed,
+            BL_VERS => self.showvers,
+            BL_WEAPON => self.weaponstatus,
+            BL_ARMOR => self.armorstatus,
+            BL_TERRAIN => self.terrainstatus,
+            _ => true,
+        }
     }
 }
 

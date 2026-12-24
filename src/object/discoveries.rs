@@ -158,16 +158,6 @@ impl Game {
             .collect()
     }
 
-    /// The classes of things that can be discovered, in inventory order.
-    fn classes_to_discover(&self) -> Vec<i8> {
-        let order = self.flags.inventory_order;
-        let mut classes: Vec<i8> = order.into_iter().take_while(|&c| c != 0).collect();
-        if !classes.contains(&VENOM_CLASS) {
-            classes.push(VENOM_CLASS);
-        }
-        classes
-    }
-
     /// Lists the discovered artifacts in `window`: how many there are.
     /// C: artifact.c:disp_artifact_discoveries()
     fn list_discovered_artifacts(&mut self, window: WindowId) -> usize {
@@ -279,7 +269,7 @@ impl Game {
         let mut count = unique.len() + self.list_discovered_artifacts(window);
         let special = count != 0;
         let mut sorted = Vec::new();
-        for class in self.classes_to_discover() {
+        for class in self.flags.classes_to_discover() {
             let found = self.discovered_types(class);
             count += found.len();
             if !found.is_empty() && !across_classes {
@@ -325,7 +315,7 @@ impl Game {
         if self.catalog.artifacts.discovered[0].is_some() {
             choices.push((Choice::Artifacts, 0, "artifacts".to_owned()));
         }
-        for class in self.classes_to_discover() {
+        for class in self.flags.classes_to_discover() {
             if !self.discovered_types(class).is_empty() {
                 let symbol = nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8;
                 let name = self.class_heading_text(class, false, false);
@@ -372,7 +362,7 @@ impl Game {
             }
         };
         let mut symbols: String = choices.iter().map(|choice| symbol_of(choice.0)).collect();
-        let classes = self.classes_to_discover();
+        let classes = self.flags.classes_to_discover();
         let others = classes.iter().map(|&class| symbol_of(Choice::Class(class)));
         let mut has_others = false;
         for symbol in others.chain(['a', 'u', 'r']) {
@@ -545,6 +535,18 @@ impl Game {
             }
         }
         self.destroy_window(window);
+    }
+}
+
+impl Flags {
+    /// The classes of things that can be discovered, in inventory order.
+    fn classes_to_discover(&self) -> Vec<i8> {
+        let order = self.inventory_order;
+        let mut classes: Vec<i8> = order.into_iter().take_while(|&c| c != 0).collect();
+        if !classes.contains(&VENOM_CLASS) {
+            classes.push(VENOM_CLASS);
+        }
+        classes
     }
 }
 
