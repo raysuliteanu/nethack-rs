@@ -144,6 +144,18 @@ gen-tables: oracle-lib
     ./scripts/source-notices.py --fix
     cargo fmt --all
 
+# Regenerate the table of C's enumeration names
+# (crates/nethack-data/src/tables/enum_names.rs) from the C game's
+# `--dumpenums`.
+gen-enum-names: reference-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source ./scripts/lane.sh
+    "reference/build/${lane}-NetHack-5.0.0/src/nethack" --dumpenums \
+        | ./scripts/gen-enum-names.py > crates/nethack-data/src/tables/enum_names.rs
+    ./scripts/source-notices.py --fix
+    cargo fmt --all
+
 # RNG trace from the start of newgame(), then the dungeon topology. With
 # `--role R` first, race, gender and alignment are left random.
 # Compare C and Rust new games through init_dungeons() for seeds, default 1.

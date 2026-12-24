@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes crates/nethack-data/src/tables/enum_names.rs from the output of C's
-`nethack --dumpenums`, read from standard input. Run it with
-`just gen-enum-names`, then scripts/source-notices.py --fix, which gives the
-file NetHack's notice."""
+`nethack --dumpenums`, read from standard input. `just gen-enum-names` runs
+it, then scripts/source-notices.py --fix, which gives the file NetHack's
+notice."""
 
 import re
 import sys
