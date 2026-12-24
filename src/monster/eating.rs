@@ -754,7 +754,12 @@ impl Game {
 
     /// Monster `monster` drops `object`, with a message if `verbosely`.
     /// C: steal.c:mdrop_obj()
-    pub(crate) fn monster_drops(&mut self, monster: MonsterId, object: ObjectId, verbosely: bool) {
+    pub(crate) fn monster_drops(
+        &mut self,
+        monster: MonsterId,
+        mut object: ObjectId,
+        verbosely: bool,
+    ) {
         let m = self.monsters.get(monster);
         let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         let worn = self.objects.get(object).worn_mask;
@@ -790,7 +795,7 @@ impl Game {
         }
         if !self.floor_effects_with(object, x, y, "fall") {
             self.place_object(object, x, y);
-            self.stack_object(object);
+            object = self.stack_object(object);
         }
         // Do this last, after placing obj on floor; removing steed's saddle
         // throws rider, possibly inflicting fatal damage and producing bones.

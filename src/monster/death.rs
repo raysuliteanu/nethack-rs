@@ -300,7 +300,7 @@ impl Game {
         if self.blind() && !self.senses_monster(monster) {
             self.clear_description_known(object);
         }
-        self.stack_object(object);
+        let object = self.stack_object(object);
         self.update_location(x, y);
         if let Some(o) = self
             .objects
@@ -769,10 +769,7 @@ impl Game {
         } else {
             self.make_object_at(ROCK, x, y, true, false)
         };
-        self.stack_object(remains);
-        remains = self
-            .object_kind_id_at(if makes_statue { STATUE } else { ROCK }, x, y)
-            .unwrap_or(remains);
+        remains = self.stack_object(remains);
         // Mondead() already does this, but we must do it before the newsym.
         let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         if crate::display::glyph_is_invisible(remembered) {

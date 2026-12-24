@@ -1147,7 +1147,7 @@ impl Game {
         if (self.hero.shops[0] != 0 || self.objects.get(object).unpaid) && !is_ball {
             self.check_shop_object(object, x, y, false);
         }
-        self.stack_object(object);
+        let object = self.stack_object(object);
         if is_ball {
             self.drop_ball(x, y);
         }

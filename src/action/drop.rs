@@ -314,7 +314,7 @@ impl Game {
         } else if self.level.has_shop {
             self.sell_object(object, x, y);
         }
-        self.stack_object(object);
+        let object = self.stack_object(object);
         if self.blind() && self.levitation() {
             self.map_object(object, false);
         }

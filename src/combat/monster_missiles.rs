@@ -1275,7 +1275,7 @@ impl Game {
 
     /// `missile`, thrown by monster `monster`, flies back to it.
     /// C: mthrowu.c:return_from_mtoss()
-    fn missile_returns(&mut self, monster: MonsterId, missile: ObjectId, tethered: bool) {
+    fn missile_returns(&mut self, monster: MonsterId, mut missile: ObjectId, tethered: bool) {
         assert!(tethered, "only tethered weapons return to monsters");
         let m = self.monsters.get(monster);
         let impaired = m.confused || m.stunned || m.blinded_timeout != 0;
@@ -1363,7 +1363,7 @@ impl Game {
                 return;
             }
             self.place_object(missile, x, y);
-            self.stack_object(missile);
+            missile = self.stack_object(missile);
         }
         if !self.deaf() && !self.underwater() && self.is_pool(x, y) {
             let heavy = self.weight(missile) > 9;
