@@ -172,6 +172,12 @@ impl Game {
             || self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
     }
 
+    /// How someone talks to the hero: a deaf hero sees signs.
+    /// C: shk.c:says()
+    pub(crate) fn says(&self) -> &'static str {
+        if self.deaf() { "signs" } else { "says" }
+    }
+
     /// What shopkeeper `shopkeeper` is called.
     /// C: shknam.c:shkname()
     pub(crate) fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
