@@ -155,6 +155,27 @@ impl Game {
         found
     }
 
+    /// The first shopkeeper (with a bill) on the level's monster list from
+    /// `from` on; if they are angry, prices go up now.
+    /// C: shk.c:next_shkp()
+    pub(super) fn next_shopkeeper(
+        &mut self,
+        from: Option<MonsterId>,
+        with_bill: bool,
+    ) -> Option<MonsterId> {
+        let found = std::iter::successors(from, |&id| self.monsters.get(id).next).find(|&id| {
+            let m = self.monsters.get(id);
+            !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
+        });
+        if let Some(shopkeeper) = found
+            && self.is_angry(shopkeeper)
+            && !self.shop_of(shopkeeper).surcharge
+        {
+            self.rile_shopkeeper(shopkeeper);
+        }
+        found
+    }
+
     /// C macro: shk.c:ANGRY()
     pub(crate) fn is_angry(&self, shopkeeper: MonsterId) -> bool {
         !self.monsters.get(shopkeeper).peaceful

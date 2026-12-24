@@ -1534,6 +1534,9 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-19, [NetHack#1802](https://github.com/NetHack/NetHack/issues/1802).
 - **Port:** `Game::alter_price()` goes on to the next shopkeeper. A hang gives
   no output or RNG calls to match.
+- Fixed in NetHack 5.0.1 (`alter_cost()` steps with `next_shkp(shkp->nmon,
+  TRUE)`); the port does the same, and like C riles only the shopkeepers it
+  looks at.
 
 ### UB-076: a potion breaking on the stairs can crash a punished hero's game
 

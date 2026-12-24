@@ -739,10 +739,10 @@ impl Game {
     /// with `price` is that.
     /// C: shk.c:alter_cost()
     pub(crate) fn alter_price(&mut self, object: ObjectId, price: Option<i64>) {
-        // C never gets past a shopkeeper who does not bill the object (UB-034);
-        // a hang has no behaviour to match.
-        for shopkeeper in self.shopkeepers(true) {
+        let mut next = self.next_shopkeeper(self.level.monsters, true);
+        while let Some(shopkeeper) = next {
             let Some(index) = self.bill_index(object, shopkeeper) else {
+                next = self.next_shopkeeper(self.monsters.get(shopkeeper).next, true);
                 continue;
             };
             let new = price.unwrap_or_else(|| self.selling_price(object, Some(shopkeeper)));
