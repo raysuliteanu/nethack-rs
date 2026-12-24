@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Checks that the port's copies of C 5.0.0's files are still what the pinned
-# C build has (docs/adr/0015-game-data-files.md): the archive that data/ makes
-# is the C build's nhdat byte for byte, license, symbols and sysconf are C's,
-# a new installation's sysconf is the one C's `make install` writes, and
-# vendor/lua is at the commit of C's Lua submodule. Without a C build of this
-# lane (just reference-build) there is nothing to compare with, and it says so.
+# Checks that the port's copies of C's files are still what the pinned C build
+# has (docs/adr/0015-game-data-files.md): the archive that data/ makes is the C
+# build's nhdat byte for byte, license, symbols and sysconf are C's, a new
+# installation's sysconf is the one C's `make install` writes, and vendor/lua is
+# the Lua version that C carries in nhlua/lua. Without a C build of this lane
+# (just reference-build) there is nothing to compare with, and it says so.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
@@ -47,10 +47,22 @@ if [[ $(uname -s) == Darwin ]]; then
     same "$work/sysconf" "$work/c-sysconf"
 fi
 
-c_lua="$(git -C "$c_source" rev-parse HEAD:submodules/lua)"
-port_lua="$(git -C "$root/vendor/lua" rev-parse HEAD)"
+# C 5.0.1 carries Lua in its tree, not as a submodule, so there is no commit
+# to compare: compare the version in lua.h. Lua 5.4 writes each part as a
+# string, 5.5 as a number (LUA_VERSION_MAJOR_N and so on).
+lua_version() {
+    local part number parts=()
+    for part in MAJOR MINOR RELEASE; do
+        number="$(sed -nE "s/^#define[[:space:]]+LUA_VERSION_${part}(_N)?[[:space:]]+\"?([0-9]+)\"?[[:space:]]*$/\\2/p" "$1")"
+        parts+=("${number:-?}")
+    done
+    local IFS=.
+    printf '%s\n' "${parts[*]}"
+}
+c_lua="$(lua_version "$c_source/nhlua/lua/src/lua.h")"
+port_lua="$(lua_version "$root/vendor/lua/lua.h")"
 if [[ $c_lua != "$port_lua" ]]; then
-    printf 'check-data: vendor/lua is at %s, C pins %s\n' "$port_lua" "$c_lua" >&2
+    printf 'check-data: vendor/lua is Lua %s, C carries Lua %s\n' "$port_lua" "$c_lua" >&2
     failed=1
 fi
 
