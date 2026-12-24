@@ -18,6 +18,7 @@ use super::{
     CONDITIONS, ENC_STAT, NO_COLOR, STATUS_FIELDS, StatusValueKind,
 };
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
 
@@ -441,8 +442,8 @@ impl Game {
                 };
                 let style = color | attributes << 8;
                 if behavior == Behavior::Conditions {
-                    self.style_conditions(conditions, attributes);
-                    self.color_conditions(conditions, color);
+                    self.interface.style_conditions(conditions, attributes);
+                    self.interface.color_conditions(conditions, color);
                     let names = condition_names(conditions);
                     let style = style_text(style);
                     self.print_message(&format!("Added hilite condition/{names}/{style}"));
@@ -484,29 +485,9 @@ impl Game {
         };
         for rule in rules {
             let text = rule.text();
-            self.add_highlight_rule(rule);
+            self.interface.add_highlight_rule(rule);
             self.print_message(&format!("Added hilite {text}"));
         }
-    }
-
-    /// Removes the rule, or the conditions' styles, of `line`.
-    /// C: botl.c:status_hilite_remove()
-    fn remove_highlight(&mut self, line: &HighlightLine) -> bool {
-        let Some(rule) = &line.rule else {
-            self.clear_condition_styles(line.conditions);
-            return true;
-        };
-        let is_it = |other: &std::rc::Rc<HighlightRule>| std::rc::Rc::ptr_eq(rule, other);
-        let lines = &mut self.interface.status_lines;
-        let Some(at) = lines.rules[line.field].iter().position(is_it) else {
-            return false;
-        };
-        lines.rules[line.field].remove(at);
-        if lines.applied_rules[line.field].as_ref().is_some_and(is_it) {
-            lines.applied_rules[line.field] = None;
-            lines.highlight_ends[line.field] = 0;
-        }
-        true
     }
 
     /// Lists the rules for `field`, to remove some or add more. True if that
@@ -514,7 +495,7 @@ impl Game {
     /// C: botl.c:status_hilite_menu_fld()
     fn edit_field_highlights(&mut self, field: usize) -> bool {
         let of_field = |game: &Self| -> Vec<HighlightLine> {
-            let lines = game.highlight_lines().into_iter();
+            let lines = game.interface.highlight_lines().into_iter();
             lines.filter(|line| line.field == field).collect()
         };
         let mut lines = of_field(self);
@@ -556,7 +537,7 @@ impl Game {
         if picked(remove) {
             for &line in &picks {
                 if let Some(line) = lines.get(line) {
-                    acted |= self.remove_highlight(line);
+                    acted |= self.interface.remove_highlight(line);
                 }
             }
         }
@@ -586,7 +567,7 @@ impl Game {
     /// C: botl.c:status_hilite_linestr_countfield()
     pub(crate) fn edit_status_highlights(&mut self) -> bool {
         loop {
-            let lines = self.highlight_lines();
+            let lines = self.interface.highlight_lines();
             let mut choices = Vec::new();
             // The field that each line of the menu is for.
             let mut fields = Vec::new();
@@ -627,7 +608,7 @@ impl Game {
             }
             self.destroy_window(window);
             if picked.is_none() || self.options.instance_flags.debug_fuzzer != 0 {
-                if !self.highlight_lines().is_empty()
+                if !self.interface.highlight_lines().is_empty()
                     && self.options.instance_flags.highlight_delta == 0
                 {
                     self.options.instance_flags.highlight_delta = HIGHLIGHT_TURNS;
@@ -635,5 +616,27 @@ impl Game {
                 return true;
             }
         }
+    }
+}
+
+impl Interface {
+    /// Removes the rule, or the conditions' styles, of `line`.
+    /// C: botl.c:status_hilite_remove()
+    fn remove_highlight(&mut self, line: &HighlightLine) -> bool {
+        let Some(rule) = &line.rule else {
+            self.clear_condition_styles(line.conditions);
+            return true;
+        };
+        let is_it = |other: &std::rc::Rc<HighlightRule>| std::rc::Rc::ptr_eq(rule, other);
+        let lines = &mut self.status_lines;
+        let Some(at) = lines.rules[line.field].iter().position(is_it) else {
+            return false;
+        };
+        lines.rules[line.field].remove(at);
+        if lines.applied_rules[line.field].as_ref().is_some_and(is_it) {
+            lines.applied_rules[line.field] = None;
+            lines.highlight_ends[line.field] = 0;
+        }
+        true
     }
 }

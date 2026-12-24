@@ -693,7 +693,7 @@ impl Game {
         };
         if index == self.interface.message_state.saved_message_index {
             let s = format!("{query} {}", key_text(result));
-            self.dumplog_message(&s);
+            self.interface.dumplog_message(&s);
         }
         if !choices.is_empty() && result != 0 && !choices.as_bytes().contains(&result) {
             let default_answer = if fallback != 0 { fallback } else { 0x1b };

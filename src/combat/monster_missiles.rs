@@ -471,7 +471,7 @@ impl Game {
                 Some(target) => format!(" at {}", self.monster_name_or_someone(target)),
                 None => String::new(),
             };
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             let name = self.monster_name_upper(monster);
             let verb = if volley.shot { "shoots" } else { "throws" };
             self.print_message(&format!("{name} {verb} {what}{at}!"));

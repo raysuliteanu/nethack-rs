@@ -12,6 +12,7 @@
 //! C: botl.c
 
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY};
 use crate::options::{OptionId, OptionResult, matches_name};
 use nethack_data::tables::ids::*;
@@ -269,12 +270,6 @@ impl Game {
         state.helpless[how] = true;
     }
 
-    /// Has the choices of conditions be what they are by default.
-    /// C: botl.c:condopt()
-    pub(crate) fn reset_condition_choices(&mut self) {
-        self.interface.status_lines.conditions.sorts_by_ranking = false;
-    }
-
     /// Sets option `text`, `cond_` and the name of a condition.
     /// C: botl.c:parse_cond_option()
     /// C: botl.c:condopt()
@@ -355,11 +350,19 @@ impl Game {
         }
         changes
     }
+}
+
+impl Interface {
+    /// Has the choices of conditions be what they are by default.
+    /// C: botl.c:condopt()
+    pub(crate) fn reset_condition_choices(&mut self) {
+        self.status_lines.conditions.sorts_by_ranking = false;
+    }
 
     /// How many conditions are shown when they apply.
     /// C: options.c:count_cond()
     pub(crate) fn enabled_condition_count(&self) -> usize {
-        let enabled = &self.interface.status_lines.conditions.enabled;
+        let enabled = &self.status_lines.conditions.enabled;
         enabled.iter().filter(|&&enabled| enabled).count()
     }
 
@@ -367,7 +370,7 @@ impl Game {
     /// of the others.
     /// C: botl.c:opt_next_cond()
     pub(crate) fn condition_settings(&self) -> Vec<String> {
-        let enabled = &self.interface.status_lines.conditions.enabled;
+        let enabled = &self.status_lines.conditions.enabled;
         CONDITIONS
             .iter()
             .zip(enabled)
@@ -404,7 +407,7 @@ mod tests {
             game.set_condition_option(true, "cond_fly"),
             OptionResult::Ok
         );
-        let saved: Vec<String> = game.condition_settings();
+        let saved: Vec<String> = game.interface.condition_settings();
         let saved: Vec<&String> = saved.iter().filter(|text| !text.is_empty()).collect();
         assert_eq!(saved, ["cond_barehanded", "!cond_fly"]);
     }

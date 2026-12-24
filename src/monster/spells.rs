@@ -334,7 +334,7 @@ impl Game {
             if self.can_see_monster(monster) && !self.deaf() {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
-                self.set_message_location(x, y);
+                self.interface.set_message_location(x, y);
                 let name = self.monster_name(monster);
                 self.print_message_the(&format!("air crackles around {name}."));
             }

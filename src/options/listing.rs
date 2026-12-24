@@ -14,6 +14,7 @@ use std::fmt::Write as _;
 use super::editors::{message_type_name, rule_style_text};
 use super::{ChangedBy, OPTIONS, OptionId, OptionInfo, OptionKind};
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
 
@@ -133,7 +134,7 @@ impl Game {
             }
         }
         if self.options.state.status[OptionId::CondPrefix as usize].set_by_player {
-            file.push_str(&self.condition_options());
+            file.push_str(&self.interface.condition_options());
         }
         file.push_str(&self.changed_key_bindings());
         file.push_str(&self.display.symbol_settings());
@@ -153,13 +154,15 @@ impl Game {
             let _ = writeln!(file, "autopickup_exception=\"{sign}{pattern}\"");
         }
         file.push_str(&self.completion_settings());
-        file.push_str(&self.status_highlight_settings());
+        file.push_str(&self.interface.status_highlight_settings());
         if !self.options.state.wizard_kit.is_empty() {
             let _ = writeln!(file, "WIZKIT={}", self.options.state.wizard_kit);
         }
         file
     }
+}
 
+impl Interface {
     /// The conditions on the status line that are not as they are by default,
     /// as one statement over as many lines as it needs.
     /// C: options.c:all_options_conds()

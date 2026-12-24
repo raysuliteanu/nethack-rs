@@ -117,7 +117,7 @@ impl Game {
             Article::None
         };
         self.monsters.get_mut(monster).spotted = true;
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         let verb = if self.can_see_monster(monster) {
             "see"
         } else {
@@ -195,7 +195,7 @@ impl Game {
         let verb = self.catalog.monster_types[m.species.index()].locomotion("move");
         let verb = crate::object::names::grammar::verb_tense(None, verb);
         let name = self.monster_name_upper(monster);
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         self.print_message(&format!("{name} {verb}{how}."));
     }
 

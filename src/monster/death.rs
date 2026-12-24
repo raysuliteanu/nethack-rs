@@ -465,7 +465,7 @@ impl Game {
         if self.closed_door(x, y) {
             let trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
             let seen = self.display.vision.can_see_location(x, y);
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             if !seen {
                 self.you_hear(if trapped {
                     "an explosion."
@@ -482,7 +482,7 @@ impl Game {
                 let how = if trapped { " and it explodes!" } else { "." };
                 self.print_message_the(&format!("door is smashed{how}"));
             }
-            self.set_message_location(0, 0);
+            self.interface.set_message_location(0, 0);
             self.set_door_flags(x, y, |_| D_NODOOR);
             self.recalculate_block_point(x, y);
             if trapped {

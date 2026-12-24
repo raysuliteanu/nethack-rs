@@ -202,7 +202,8 @@ impl Game {
             0
         };
         let name = self.monster_name_upper(monster);
-        self.set_message_location(m.position.x, m.position.y);
+        self.interface
+            .set_message_location(m.position.x, m.position.y);
         let image = if invisible { "invisible " } else { "" };
         let line = if unseen {
             let swings = match attack.kind {

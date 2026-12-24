@@ -1456,7 +1456,8 @@ impl Game {
                 {
                     dump_text[0] = b' ';
                 }
-                self.dumplog_message(&String::from_utf8_lossy(&dump_text));
+                self.interface
+                    .dumplog_message(&String::from_utf8_lossy(&dump_text));
                 // Check the data file for information about this thing.
                 let verbose = answer == LOOK_VERBOSE;
                 if found == 1

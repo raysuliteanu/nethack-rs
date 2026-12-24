@@ -649,7 +649,7 @@ impl Game {
         } else {
             None
         };
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         // One chance only.
         self.monsters.get_mut(monster).strategy &= !nethack_data::tables::ids::STRAT_APPEARMSG;
         let line = if self.hero.stuck_to == Some(monster)

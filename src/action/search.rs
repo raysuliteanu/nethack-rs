@@ -85,7 +85,7 @@ impl Game {
                     self.set_multi_turn(0);
                     // Make sure it shows up.
                     self.feel_location(x, y);
-                    self.set_message_location(x, y);
+                    self.interface.set_message_location(x, y);
                     self.you("find a hidden door.");
                 } else if terrain == Terrain::SecretCorridor {
                     let luck = self.luck();
@@ -97,7 +97,7 @@ impl Game {
                     self.exercise(A_WIS, true);
                     self.set_multi_turn(0);
                     self.feel_or_update_location(x, y);
-                    self.set_message_location(x, y);
+                    self.interface.set_message_location(x, y);
                     self.you("find a hidden passage.");
                 } else {
                     // Be careful not to find anything in a secret door or
@@ -155,7 +155,7 @@ impl Game {
                 && (t.is_hider() || t.hides_under() || t.symbol == S_EEL)
             {
                 if via_warning && found {
-                    self.set_message_location(x, y);
+                    self.interface.set_message_location(x, y);
                     let how = if self.blind() {
                         "to check nearby"
                     } else {
@@ -185,10 +185,10 @@ impl Game {
         self.exercise(A_WIS, true);
         if !self.can_spot_monster(monster) {
             self.map_invisible(x, y);
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.you_feel("an unseen monster!");
         } else if !self.senses_monster(monster) {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             let name = if self.monsters.get(monster).tameness != 0 {
                 self.monster_name_your(monster)
             } else {
@@ -257,7 +257,7 @@ impl Game {
             self.display_self();
             cleared = true;
         }
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         let name = self.trap_name(trap_type, false);
         self.you(&format!(
             "find {}.",

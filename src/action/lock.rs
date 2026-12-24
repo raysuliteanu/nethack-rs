@@ -1080,7 +1080,7 @@ impl Game {
                 D_ISOPEN => (" is already open", false),
                 _ => (" is locked", true),
             };
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.print_message(&format!("This door{text}."));
             if locked && self.flags.autounlock != 0 {
                 self.hero.dz = 0; // Should already be 0 since hero moved toward door.
@@ -1117,7 +1117,7 @@ impl Game {
         // Door is known to be CLOSED.
         let luck = self.luck();
         if self.rng.luck_adjusted(20, luck) < self.door_handling() {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.print_message_the("door opens.");
             if door.door_flags & D_TRAPPED != 0 {
                 self.body_part_trapped("door", true);
@@ -1132,7 +1132,7 @@ impl Game {
             self.recalculate_block_point(x, y); // Vision: new see through there.
         } else {
             self.exercise(A_STR, true);
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.print_message_the("door resists!");
         }
         ECMD_TIME

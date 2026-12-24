@@ -609,7 +609,7 @@ impl Game {
         });
         let here = self.hero_at(x, y);
         if !here {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
         }
         let what = if self.hero.rooms[0] != 0 {
             "room"

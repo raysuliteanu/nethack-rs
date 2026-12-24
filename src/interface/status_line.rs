@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use crate::display::Display;
 use crate::game::Game;
+use crate::interface::Interface;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
 pub(super) use highlights::ConditionStyles;
@@ -893,32 +894,6 @@ impl Game {
         !same_rule(rule.as_ref(), lines.applied_rules[BL_XP].as_ref())
     }
 
-    /// The encumbrance the status line shows.
-    /// C: botl.c:stat_cap_indx()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn encumbrance_index(&self) -> i32 {
-        self.interface.status_lines.fields[self.interface.status_lines.current_index][BL_CAP].value
-            as i32
-    }
-
-    /// The hunger state the status line shows.
-    /// C: botl.c:stat_hunger_indx()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn hunger_index(&self) -> i32 {
-        self.interface.status_lines.fields[self.interface.status_lines.current_index][BL_HUNGER]
-            .value as i32
-    }
-
-    /// Ends the status display: the shim's `status_finish` is C's
-    /// `genl_status_finish()`, which does nothing; then the fields are
-    /// forgotten.
-    /// C: botl.c:status_finish()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn status_finish(&mut self) {
-        self.interface.status_lines.fields = Default::default();
-        self.clear_status_highlights();
-    }
-
     /// Updates only the turn counter on the status line, when only time
     /// has passed. C also skips this while the status display is
     /// disabled, which nothing ported does.
@@ -974,27 +949,6 @@ impl Game {
         self.interface.status_lines.update_all = false;
     }
 
-    /// How field `field` changed since the last update: up, down or not (0).
-    /// C: botl.c:compare_blstats()
-    fn status_change(&self, field: usize, value_kind: StatusValueKind, index: usize) -> i32 {
-        let current = &self.interface.status_lines.fields[index][field];
-        let previous = &self.interface.status_lines.fields[1 - index][field];
-        let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
-        let (before, now) = if raw {
-            (previous.raw_value, current.raw_value)
-        } else {
-            (previous.value, current.value)
-        };
-        match value_kind {
-            // C means to compare terrain by its number, but finds the version
-            // at that place.
-            _ if field == BL_VERS => (now - before).signum() as i32,
-            StatusValueKind::Int | StatusValueKind::Long => (now - before).signum() as i32,
-            StatusValueKind::Str => previous.text.cmp(&current.text) as i32,
-            StatusValueKind::Mask32 => i32::from(before != now),
-        }
-    }
-
     /// Reports field `field` if it changed, its temporary highlight ended or
     /// everything is being redrawn.
     /// C: botl.c:eval_notify_windowport_field()
@@ -1008,7 +962,7 @@ impl Game {
         let mut change = if self.interface.status_lines.update_all {
             0
         } else {
-            self.status_change(field, value_kind, index)
+            self.interface.status_change(field, value_kind, index)
         };
         let lines = &self.interface.status_lines;
         let whole = STATUS_FIELDS[field].whole;
@@ -1075,7 +1029,7 @@ impl Game {
         } else if change != 0 || !value.is_empty() {
             // The percentage may have changed, but not the level.
             if change == 1 && field == BL_XP {
-                change = self.status_change(field, value_kind, index);
+                change = self.interface.status_change(field, value_kind, index);
             }
             let rule = self.highlight_rule(index, field, number, change, percent);
             color = rule.as_ref().map_or(NO_COLOR, |rule| rule.style);
@@ -1085,6 +1039,53 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Interface {
+    /// The encumbrance the status line shows.
+    /// C: botl.c:stat_cap_indx()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn encumbrance_index(&self) -> i32 {
+        self.status_lines.fields[self.status_lines.current_index][BL_CAP].value as i32
+    }
+
+    /// The hunger state the status line shows.
+    /// C: botl.c:stat_hunger_indx()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn hunger_index(&self) -> i32 {
+        self.status_lines.fields[self.status_lines.current_index][BL_HUNGER].value as i32
+    }
+
+    /// Ends the status display: the shim's `status_finish` is C's
+    /// `genl_status_finish()`, which does nothing; then the fields are
+    /// forgotten.
+    /// C: botl.c:status_finish()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn status_finish(&mut self) {
+        self.status_lines.fields = Default::default();
+        self.clear_status_highlights();
+    }
+
+    /// How field `field` changed since the last update: up, down or not (0).
+    /// C: botl.c:compare_blstats()
+    fn status_change(&self, field: usize, value_kind: StatusValueKind, index: usize) -> i32 {
+        let current = &self.status_lines.fields[index][field];
+        let previous = &self.status_lines.fields[1 - index][field];
+        let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
+        let (before, now) = if raw {
+            (previous.raw_value, current.raw_value)
+        } else {
+            (previous.value, current.value)
+        };
+        match value_kind {
+            // C means to compare terrain by its number, but finds the version
+            // at that place.
+            _ if field == BL_VERS => (now - before).signum() as i32,
+            StatusValueKind::Int | StatusValueKind::Long => (now - before).signum() as i32,
+            StatusValueKind::Str => previous.text.cmp(&current.text) as i32,
+            StatusValueKind::Mask32 => i32::from(before != now),
+        }
     }
 }
 

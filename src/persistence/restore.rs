@@ -1286,7 +1286,7 @@ impl Game {
                 size @ 0..512 => {
                     let text = reader.text(size as usize)?;
                     let entry = reader.structure(SavedLogEntry::default())?;
-                    self.game_log_add(
+                    self.interface.game_log_add(
                         ChronicleEvents::from_bits_retain(entry.flags),
                         entry.turn,
                         &text,

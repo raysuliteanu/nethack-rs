@@ -201,7 +201,7 @@ impl Game {
                 if self.can_spot_monster(monster) {
                     let m = self.monsters.get(monster);
                     let (monster_x, monster_y) = (m.position.x, m.position.y);
-                    self.set_message_location(monster_x, monster_y);
+                    self.interface.set_message_location(monster_x, monster_y);
                 }
                 let what = if self.monsters.get(monster).is_priest {
                     "a prayer"
@@ -215,7 +215,7 @@ impl Game {
             self.monsters.get_mut(monster).special_attack_timeout += delay;
         }
         if self.display.vision.can_see_location(x, y) {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.print_message_the("boulder falls apart.");
         }
         if self.objects.get(boulder).unpaid {
@@ -1091,7 +1091,7 @@ impl Game {
             let (x, y) = (m.position.x, m.position.y);
             // Why?  For the same reason in real demon talk.
             if self.can_see_monster(monster) {
-                self.set_message_location(x, y);
+                self.interface.set_message_location(x, y);
             }
             let name = self.a_monster_name_upper(monster);
             self.print_message(&format!("{name} gets angry!"));

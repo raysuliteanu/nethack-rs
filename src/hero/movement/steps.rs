@@ -1111,7 +1111,7 @@ impl Game {
         if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE {
             if msg && self.flags.mention_walls {
                 let name = self.trap_name(trap.kind, false);
-                self.set_message_location(x, y);
+                self.interface.set_message_location(x, y);
                 self.you(&format!(
                     "stop in front of {}.",
                     crate::object::names::grammar::an(&name)
@@ -1143,7 +1143,7 @@ impl Game {
             return false;
         }
         if msg && self.flags.mention_walls {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             let liquid = self.hallucination_liquid(if pool { "water" } else { "lava" });
             self.you(&format!("stop at the edge of the {liquid}."));
         }
@@ -1301,7 +1301,7 @@ impl Game {
                         }
                         if run != 1 && !self.context.action.travel {
                             if self.flags.mention_walls {
-                                self.set_message_location(x, y);
+                                self.interface.set_message_location(x, y);
                                 self.you("stop in front of the door.");
                             }
                             stop = true;

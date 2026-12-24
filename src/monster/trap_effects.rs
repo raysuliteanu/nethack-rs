@@ -154,7 +154,7 @@ impl Game {
                 }
             } else {
                 if self.can_see_monster(monster) {
-                    self.set_message_location(x, y);
+                    self.interface.set_message_location(x, y);
                     if is_pit(kind) {
                         let name = self.monster_name_upper(monster);
                         let how = if easily { "easily " } else { "" };
@@ -1357,7 +1357,7 @@ impl Game {
             );
         } else if sees {
             // Evidently the monster is invisible.
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.you_see(&format!("a {TOWER_OF_FLAME} erupt from the {surface}!"));
         }
         if self.resists_fire(Creature::Monster(monster)) {

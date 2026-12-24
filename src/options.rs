@@ -911,7 +911,7 @@ impl Game {
         self.flags.discoveries_sort = b'o' as i8;
         self.flags.vanquished_sort_mode = 0;
         self.options.state.window_colors_set = [0; 4];
-        self.reset_condition_choices();
+        self.interface.reset_condition_choices();
         self.options.state.initialized = true;
     }
 

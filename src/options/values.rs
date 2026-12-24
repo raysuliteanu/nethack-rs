@@ -1102,7 +1102,7 @@ impl Game {
     /// C: options.c:optfn_hilite_status()
     fn set_status_highlight(&mut self, negated: bool, value: Option<&str>) -> OptionResult {
         match value {
-            Some(_) if negated => self.clear_status_highlights(),
+            Some(_) if negated => self.interface.clear_status_highlights(),
             None => {
                 self.config_error("Value is mandatory for hilite_status");
                 return OptionResult::Error;
@@ -2135,7 +2135,7 @@ impl Game {
             O::FontSizeText => return or_default(session.wc_font_size_text, DEFAULT),
             O::Fruit => &self.catalog.player_fruit,
             O::HiliteStatus if for_file => "",
-            O::HiliteStatus if self.status_highlight_count() != 0 => {
+            O::HiliteStatus if self.interface.status_highlight_count() != 0 => {
                 "(see \"status highlight rules\" below)"
             }
             O::HiliteStatus => NONE,
@@ -2358,8 +2358,8 @@ impl Game {
             O::MenuColors => return currently_set(self.options.state.menu_color_rules.len()),
             O::MessageTypes => return currently_set(self.options.state.message_rules.len()),
             O::StatusCond if for_file => "",
-            O::StatusCond => return currently_set(self.enabled_condition_count()),
-            O::StatusHilites => return currently_set(self.status_highlight_count()),
+            O::StatusCond => return currently_set(self.interface.enabled_condition_count()),
+            O::StatusHilites => return currently_set(self.interface.status_highlight_count()),
             _ => "",
         }
         .to_owned()

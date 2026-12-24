@@ -316,7 +316,7 @@ impl Game {
                 } else if t.symbol == S_MIMIC && stone {
                     // Waking it below reveals the mimic otherwise.
                     if self.display.vision.can_see_location(x, y) {
-                        self.set_message_location(x, y);
+                        self.interface.set_message_location(x, y);
                         self.report_mimic(monster, false);
                         self.reveal_mimic(monster);
                     }

@@ -286,7 +286,7 @@ impl Game {
             };
             self.print_message(&format!("Instead of shattering, {name} suddenly {what}!"));
         } else {
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             let name = if seen {
                 self.a_monster_name(monster)
             } else {

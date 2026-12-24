@@ -17,6 +17,7 @@ use super::{
     CONDITION_COUNT, CONDITIONS, ENC_STAT, MAXBLSTATS, NO_COLOR, STATUS_FIELDS, StatusValueKind,
 };
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::colors::{
     HL_BLINK, HL_BOLD, HL_DIM, HL_INVERSE, HL_ITALIC, HL_NONE, HL_ULINE, HL_UNDEF, color_name,
 };
@@ -518,19 +519,12 @@ impl Game {
         found.cloned()
     }
 
-    /// Whether the rule that applies to `field` is for a change.
-    /// C macro: botl.c:Is_Temp_Hilite()
-    fn has_temporary_highlight(&self, field: usize) -> bool {
-        let rule = self.interface.status_lines.applied_rules[field].as_ref();
-        rule.is_some_and(|rule| matches!(rule.when, When::Changed(_)))
-    }
-
     /// Whether the temporary highlight of `field` ends before `turn`.
     /// C: botl.c:hilite_reset_needed()
     pub(super) fn highlight_ends_by(&self, field: usize, turn: i64) -> bool {
         let end = self.interface.status_lines.highlight_ends[field];
         self.context.multi_turn == 0
-            && self.has_temporary_highlight(field)
+            && self.interface.has_temporary_highlight(field)
             && end != 0
             && end < turn
     }
@@ -543,7 +537,7 @@ impl Game {
         for field in 0..MAXBLSTATS {
             if std::mem::take(&mut self.interface.status_lines.reported[field]) {
                 self.interface.status_lines.highlight_ends[field] =
-                    if self.has_temporary_highlight(field) {
+                    if self.interface.has_temporary_highlight(field) {
                         self.clock.moves + self.options.instance_flags.highlight_delta
                     } else {
                         0
@@ -571,18 +565,6 @@ impl Game {
             self.interface.status_lines.update_all = true;
         }
         self.display.state.redraw_status = true;
-    }
-
-    /// Forgets all rules but those for conditions.
-    /// C: botl.c:clear_status_hilites()
-    pub(crate) fn clear_status_highlights(&mut self) {
-        self.interface.status_lines.rules = Default::default();
-        self.interface.status_lines.applied_rules = Default::default();
-    }
-
-    /// C: botl.c:status_hilite_add_threshold()
-    pub(super) fn add_highlight_rule(&mut self, rule: HighlightRule) {
-        self.interface.status_lines.rules[rule.field].push(Rc::new(rule));
     }
 
     /// Reads rules that option `hilite_status` or statement `HILITE_STATUS`
@@ -658,7 +640,8 @@ impl Game {
             let Some(style) = self.read_highlight_style(part(at + 1)) else {
                 return false;
             };
-            self.add_highlight_rule(HighlightRule { field, when, style });
+            self.interface
+                .add_highlight_rule(HighlightRule { field, when, style });
             at += 2;
         }
         at > 1
@@ -831,7 +814,7 @@ impl Game {
                     } else {
                         highlight_bit(attribute)
                     };
-                    self.style_conditions(mask, bits);
+                    self.interface.style_conditions(mask, bits);
                 } else if let Some(new) = self.read_color(name) {
                     color = new;
                 } else {
@@ -844,11 +827,32 @@ impl Game {
         }
         true
     }
+}
+
+impl Interface {
+    /// Whether the rule that applies to `field` is for a change.
+    /// C macro: botl.c:Is_Temp_Hilite()
+    fn has_temporary_highlight(&self, field: usize) -> bool {
+        let rule = self.status_lines.applied_rules[field].as_ref();
+        rule.is_some_and(|rule| matches!(rule.when, When::Changed(_)))
+    }
+
+    /// Forgets all rules but those for conditions.
+    /// C: botl.c:clear_status_hilites()
+    pub(crate) fn clear_status_highlights(&mut self) {
+        self.status_lines.rules = Default::default();
+        self.status_lines.applied_rules = Default::default();
+    }
+
+    /// C: botl.c:status_hilite_add_threshold()
+    pub(super) fn add_highlight_rule(&mut self, rule: HighlightRule) {
+        self.status_lines.rules[rule.field].push(Rc::new(rule));
+    }
 
     /// Gives conditions `mask` attributes `attributes`, or takes all away for
     /// `HL_NONE`.
     pub(super) fn style_conditions(&mut self, mask: u64, attributes: i32) {
-        let styles = &mut self.interface.status_lines.condition_styles[COLOR_COUNT as usize + 2..];
+        let styles = &mut self.status_lines.condition_styles[COLOR_COUNT as usize + 2..];
         for (conditions, (_, bit, _)) in styles.iter_mut().zip(STYLE_ATTRIBUTES) {
             if attributes == HL_NONE {
                 *conditions &= !mask;
@@ -860,12 +864,12 @@ impl Game {
 
     /// Gives conditions `mask` the color `color`.
     pub(super) fn color_conditions(&mut self, mask: u64, color: i32) {
-        self.interface.status_lines.condition_styles[color as usize] |= mask;
+        self.status_lines.condition_styles[color as usize] |= mask;
     }
 
     /// Takes all colors and attributes away from conditions `mask`.
     pub(super) fn clear_condition_styles(&mut self, mask: u64) {
-        for conditions in &mut self.interface.status_lines.condition_styles {
+        for conditions in &mut self.status_lines.condition_styles {
             *conditions &= !mask;
         }
     }
@@ -875,7 +879,7 @@ impl Game {
     /// C: botl.c:status_hilite_linestr_add()
     pub(super) fn highlight_lines(&self) -> Vec<HighlightLine> {
         let mut lines = Vec::new();
-        for (field, rules) in self.interface.status_lines.rules.iter().enumerate() {
+        for (field, rules) in self.status_lines.rules.iter().enumerate() {
             for rule in rules {
                 let mut text = rule.text();
                 if field != BL_TITLE {
@@ -905,7 +909,7 @@ impl Game {
     /// The conditions that have each style, as masks.
     /// C: botl.c:status_hilite_linestr_gather_conditions()
     fn condition_rules(&self) -> Vec<(u64, i32)> {
-        let styles = &self.interface.status_lines.condition_styles;
+        let styles = &self.status_lines.condition_styles;
         let mut rules: Vec<(u64, i32)> = Vec::new();
         for mask in (0..CONDITION_COUNT).map(|at| 1u64 << at) {
             let color = (0..COLOR_COUNT).find(|&color| styles[color as usize] & mask != 0);
@@ -960,7 +964,7 @@ mod tests {
     fn rules(text: &str) -> (bool, Vec<String>) {
         let mut game = Game::new(1, 1);
         let good = game.parse_status_highlight(text, true);
-        let lines = game.highlight_lines();
+        let lines = game.interface.highlight_lines();
         (good, lines.into_iter().map(|line| line.text).collect())
     }
 

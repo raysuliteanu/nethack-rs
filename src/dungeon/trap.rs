@@ -1372,7 +1372,7 @@ impl Game {
             }
             if self.closed_door(at.x, at.y) {
                 if self.display.vision.can_see_location(at.x, at.y) {
-                    self.set_message_location(at.x, at.y);
+                    self.interface.set_message_location(at.x, at.y);
                     self.print_message_the("boulder crashes through a door.");
                 }
                 self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
@@ -1436,7 +1436,7 @@ impl Game {
                 LANDMINE => {
                     if self.rng.below(10) > 2 {
                         if seen {
-                            self.set_message_location(x, y);
+                            self.interface.set_message_location(x, y);
                         }
                         let what = if seen {
                             "  The rolling boulder triggers a land mine."
@@ -1464,7 +1464,7 @@ impl Game {
                     // If trap doesn't work, skip "disappears" message.
                     if level != Some(self.topology.depth(here)) {
                         if seen {
-                            self.set_message_location(x, y);
+                            self.interface.set_message_location(x, y);
                             self.print_message("Suddenly the rolling boulder disappears!");
                         } else if !self.deaf() {
                             self.you_hear("a rumbling stop abruptly.");

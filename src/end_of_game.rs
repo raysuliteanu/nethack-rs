@@ -799,7 +799,7 @@ impl Game {
             }
             self.destroy_window(end);
         }
-        self.close_dump_log();
+        self.interface.close_dump_log();
         self.window.exit_windows(None);
         self.record_score(how, killer, stopped);
         if stopped {
@@ -1103,7 +1103,7 @@ impl Game {
     /// output, in window `window`.
     /// C: windows.c:dump_forward_putstr()
     fn write_ending(&mut self, window: Option<WindowId>, line: &str) {
-        self.write_to_dump_log(line);
+        self.interface.write_to_dump_log(line);
         if let Some(window) = window.filter(|_| !self.program.state.output_stopped) {
             self.window.put_string(window, TextAttribute::NONE, line);
         }

@@ -25,6 +25,7 @@ use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
 use crate::flags::ColorAttr;
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::status_line::ConditionStyles;
 use crate::interface::window::{
     HeadlessWindowPort, Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute,
@@ -342,11 +343,6 @@ impl Game {
         self.interface.dump_log = Some(DumpLog { file, redirected });
     }
 
-    /// C: windows.c:dump_close_log()
-    pub(crate) fn close_dump_log(&mut self) {
-        self.interface.dump_log = None;
-    }
-
     /// Makes `show` write to the dumplog, if there is one, what it would show in
     /// windows.
     /// C: windows.c:dump_redirect()
@@ -360,14 +356,6 @@ impl Game {
         show(self);
         redirected.set(false);
         self.options.instance_flags.in_dumplog = false;
-    }
-
-    /// Writes `line` to the dumplog, if there is one.
-    /// C: windows.c:dump_forward_putstr()
-    pub(crate) fn write_to_dump_log(&self, line: &str) {
-        if let Some(log) = &self.interface.dump_log {
-            write_line(&log.file, line);
-        }
     }
 
     /// Writes `line` where output is redirected to the dumplog.
@@ -472,6 +460,21 @@ impl Game {
             .collect();
         for line in lines {
             self.dump_line(&line);
+        }
+    }
+}
+
+impl Interface {
+    /// C: windows.c:dump_close_log()
+    pub(crate) fn close_dump_log(&mut self) {
+        self.dump_log = None;
+    }
+
+    /// Writes `line` to the dumplog, if there is one.
+    /// C: windows.c:dump_forward_putstr()
+    pub(crate) fn write_to_dump_log(&self, line: &str) {
+        if let Some(log) = &self.dump_log {
+            write_line(&log.file, line);
         }
     }
 }

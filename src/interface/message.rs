@@ -17,6 +17,7 @@
 
 use crate::command::chronicle::ChronicleEvents;
 use crate::game::Game;
+use crate::interface::Interface;
 use crate::interface::window::TextAttribute;
 
 /// C `BUFSZ`.
@@ -101,21 +102,6 @@ fn truncate_message(line: &str) -> String {
 }
 
 impl Game {
-    /// Keeps `line` among the dumplog's last messages.
-    /// C: pline.c:dumplogmsg()
-    pub(crate) fn dumplog_message(&mut self, line: &str) {
-        if line.starts_with("Unknown command") {
-            return;
-        }
-        let p = &mut self.interface.message_state;
-        let message_index = p.saved_message_index;
-        if p.saved_messages.len() <= message_index {
-            p.saved_messages.resize(DUMPLOG_MSG_COUNT, None);
-        }
-        p.saved_messages[message_index] = Some(line.to_owned());
-        p.saved_message_index = (message_index + 1) % DUMPLOG_MSG_COUNT;
-    }
-
     /// Sends a message to the message window.
     /// C: pline.c:putmesg()
     fn put_message(&mut self, line: &str) {
@@ -162,7 +148,7 @@ impl Game {
         let mut message_type = MSGTYP_NORMAL;
 
         if self.interface.message_state.flags & SUPPRESS_HISTORY == 0 {
-            self.dumplog_message(&line);
+            self.interface.dumplog_message(&line);
         }
         if self.interface.message_state.showing_message
             || !self.options.instance_flags.window_initialized
@@ -226,12 +212,6 @@ impl Game {
         self.interface.message_state.location = spot;
     }
 
-    /// Sets where the next message happens.
-    /// C: pline.c:set_msg_xy()
-    pub(crate) fn set_message_location(&mut self, x: i16, y: i16) {
-        self.interface.message_state.location = nethack_data::support::coord::Coord { x, y };
-    }
-
     /// [`Game::print_message`] for something in direction `direction`.
     /// C: pline.c:pline_dir()
     pub(crate) fn print_message_direction(&mut self, direction: usize, line: &str) {
@@ -242,7 +222,7 @@ impl Game {
     /// [`Game::print_message`] for something at (`x`, `y`).
     /// C: pline.c:pline_xy()
     pub(crate) fn print_message_at(&mut self, x: i16, y: i16, line: &str) {
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         self.print_message(line);
     }
 
@@ -255,11 +235,11 @@ impl Game {
         line: &str,
     ) {
         match monster {
-            None => self.set_message_location(0, 0),
+            None => self.interface.set_message_location(0, 0),
             Some(m) => {
                 let monster_record = self.monsters.get(m);
                 let (x, y) = (monster_record.position.x, monster_record.position.y);
-                self.set_message_location(x, y);
+                self.interface.set_message_location(x, y);
             }
         }
         self.print_message(line);
@@ -317,23 +297,14 @@ impl Game {
         ));
     }
 
-    /// Adds `s` to the game's chronicle with flags `log_flags` at turn
-    /// `log_time`.
-    /// C: pline.c:gamelog_add()
-    pub(crate) fn game_log_add(&mut self, log_flags: ChronicleEvents, log_time: i64, s: &str) {
-        self.interface
-            .message_state
-            .game_log
-            .push((log_flags, log_time, s.to_owned()));
-    }
-
     /// Records a major event in the chronicle and the live log.
     /// C: pline.c:livelog_printf()
     pub(crate) fn live_log(&mut self, ll_type: ChronicleEvents, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
-        self.game_log_add(ll_type, self.clock.moves, &text);
+        self.interface
+            .game_log_add(ll_type, self.clock.moves, &text);
         self.write_live_log(ll_type, &text);
     }
 
@@ -349,14 +320,6 @@ impl Game {
             let text = crate::program::unix::error_text(&error);
             eprintln!("{text}\nExec to message handler {handler} failed.");
         }
-    }
-
-    /// Forgets the dumplog's messages.
-    /// C: pline.c:dumplogfreemessages()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn free_dumplog_messages(&mut self) {
-        self.interface.message_state.saved_messages.clear();
-        self.interface.message_state.saved_message_index = 0;
     }
 
     /// Shows `line` with `message_flags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
@@ -465,6 +428,46 @@ impl Game {
             self.set_option_changed_by("statuslines", changed_by);
         }
         self.options.instance_flags.window_initialized = true;
+    }
+}
+
+impl Interface {
+    /// Keeps `line` among the dumplog's last messages.
+    /// C: pline.c:dumplogmsg()
+    pub(crate) fn dumplog_message(&mut self, line: &str) {
+        if line.starts_with("Unknown command") {
+            return;
+        }
+        let p = &mut self.message_state;
+        let message_index = p.saved_message_index;
+        if p.saved_messages.len() <= message_index {
+            p.saved_messages.resize(DUMPLOG_MSG_COUNT, None);
+        }
+        p.saved_messages[message_index] = Some(line.to_owned());
+        p.saved_message_index = (message_index + 1) % DUMPLOG_MSG_COUNT;
+    }
+
+    /// Sets where the next message happens.
+    /// C: pline.c:set_msg_xy()
+    pub(crate) fn set_message_location(&mut self, x: i16, y: i16) {
+        self.message_state.location = nethack_data::support::coord::Coord { x, y };
+    }
+
+    /// Adds `s` to the game's chronicle with flags `log_flags` at turn
+    /// `log_time`.
+    /// C: pline.c:gamelog_add()
+    pub(crate) fn game_log_add(&mut self, log_flags: ChronicleEvents, log_time: i64, s: &str) {
+        self.message_state
+            .game_log
+            .push((log_flags, log_time, s.to_owned()));
+    }
+
+    /// Forgets the dumplog's messages.
+    /// C: pline.c:dumplogfreemessages()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn free_dumplog_messages(&mut self) {
+        self.message_state.saved_messages.clear();
+        self.message_state.saved_message_index = 0;
     }
 }
 

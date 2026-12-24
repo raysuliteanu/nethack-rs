@@ -455,7 +455,7 @@ impl Game {
         self.monster_mut(monster).undetected = undetected;
         if undetected && let (Some(name), Some(place)) = (name, place) {
             let verb = verb.unwrap_or_else(|| monster_type.locomotion("hide"));
-            self.set_message_location(x, y);
+            self.interface.set_message_location(x, y);
             self.you_see(&format!("{name} {verb} under {place}."));
             self.options.instance_flags.last_msg =
                 crate::combat::monster_attacks_monster::PLNMSG_HIDE_UNDER;
@@ -1079,7 +1079,7 @@ impl Game {
     /// `what` appears at (`x`, `y`).
     /// C: makemon.c:makemon()
     fn say_monster_appears(&mut self, x: i16, y: i16, what: &str, exclaim: bool) {
-        self.set_message_location(x, y);
+        self.interface.set_message_location(x, y);
         let suddenly = if exclaim { " suddenly" } else { "" };
         let verb = crate::object::names::grammar::verb_tense(Some(what), "appear");
         let hero = self.hero.position;
