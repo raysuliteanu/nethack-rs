@@ -252,9 +252,15 @@ impl Game {
             "overview",
         ];
         let settings = self.flags.end_disclose;
+        let tabbed = self.options.instance_flags.menu_tab_sep;
         let lines: Vec<String> = (NAMES.iter().zip(DISCLOSURES).zip(&settings))
             .map(|((name, &what), &how)| {
-                format!("{name:<12}[{}{}]", how as u8 as char, what as char)
+                let (how, what) = (how as u8 as char, what as char);
+                if tabbed {
+                    format!("{name}\t[{how}{what}]")
+                } else {
+                    format!("{name:<12}[{how}{what}]")
+                }
             })
             .collect();
         let choices: Vec<MenuChoice> = (lines.iter().zip(DISCLOSURES))
