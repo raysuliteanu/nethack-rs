@@ -250,7 +250,7 @@ each commit is written from it when the grouping is approved.
 
 ## Phases A and B as done
 
-Done on 2026-12-23, in 26 commits. The measurements were taken again on
+Done on 2026-12-23, in 28 commits. The measurements were taken again on
 the result (`tmp/dependency-graph-stage2-ab/`, not in version control).
 
 ### Phase A
@@ -293,15 +293,15 @@ What to know about the result:
 All 13 groups were made, in the order designed, each as a commit of field
 moves and, where a field then repeated its struct's name, a rename commit.
 No call site needed a reordering, a clone, a new binding or a changed
-borrow. `Game` has 23 fields, where it had 150.
+borrow. `Game` has 21 fields, where it had 150.
 
 | Struct | `Game`'s field | Fields | Defined in | Name in the design |
 | --- | --- | ---: | --- | --- |
 | `CoreScript` | `core_script` | 4 | `lua/core_state.rs` | `LuaCore` (taken: it is the kept Lua state's type) |
 | `LevelGeneration` | `level_generation` | 18 | `level_generation.rs` | |
 | `Clock` | `clock` | 5 | `game.rs` | |
-| `Program` | `program` | 13 | `program.rs` | |
-| `DungeonState` | `dungeon_state` | 3 | `dungeon.rs` | |
+| `Program` | `program` | 14 | `program.rs` | |
+| `DungeonState` | `dungeon_state` | 4 | `dungeon.rs` | |
 | `OffLevelLists` | `off_level_lists` | 4 | `game.rs` | `Travellers` (a shop bill's used-up objects travel nowhere; the four lists share being on no level's map) |
 | `LevelExtras` | `level_extras` | 9 | `game.rs` | |
 | `Interface` | `interface` | 10 | `interface.rs` | |
@@ -311,11 +311,13 @@ borrow. `Game` has 23 fields, where it had 150.
 | `Catalog` | `catalog` | 9 | `game.rs` | |
 | `HeroExtras` | `hero_extras` | 26 | `game.rs` | `Party` (in a game that means companions) |
 
-Ten fields are at the top of `Game`, not eight. The eight designed stay.
-`strong_seed` was the RNG group's second field in the measurements and was
-missing from the design's table; it stays beside `rng`. `oracle_offsets`
-was listed under `DungeonState`, but it records positions in the oracles
-file and is no fact of the dungeon, so it was left out. `made_branch` and
+The eight designed fields stay at the top of `Game`, and every other field
+is in a group. Two were placed last, each in a commit of its own.
+`oracle_offsets` went into `DungeonState`, where the design lists it,
+though it records positions in the oracles file more than a fact of the
+dungeon. `strong_seed` was the RNG group's second field in the
+measurements and was missing from the design's table; it went into
+`Program`, with the other facts given at startup. `made_branch` and
 `ransacked` (in `LevelExtras`) are only touched while a level is made and
 may belong in `LevelGeneration`; they were left where the design put them.
 
@@ -337,7 +339,9 @@ call `print_message()`. The game's largest module cycle is 190 of 199
 modules (152 by edges of three symbols or more).
 
 What phase C starts from: the functions that take the game and name one
-group struct only.
+group struct only. The table was measured before `oracle_offsets` and
+`strong_seed` were placed, which adds one function to `dungeon_state`'s
+"only it" columns and none to `program`'s.
 
 | Struct | Functions naming it | Only it, directly | Only it, with callees |
 | --- | ---: | ---: | ---: |
