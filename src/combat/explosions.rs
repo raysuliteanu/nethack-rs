@@ -55,9 +55,9 @@ impl BlastSource<'_> {
             BlastSource::Magic => 0,
             BlastSource::Wand(_) => WAND_CLASS,
             BlastSource::Scroll => SCROLL_CLASS,
-            BlastSource::BurningOil => MAXOCLASSES + 1,
-            BlastSource::Hero | BlastSource::Monster(_) => MAXOCLASSES + 2,
-            BlastSource::Trap => MAXOCLASSES + 3,
+            BlastSource::BurningOil => BURNING_OIL,
+            BlastSource::Hero | BlastSource::Monster(_) => MON_EXPLODE,
+            BlastSource::Trap => TRAP_EXPLODE,
         }
     }
 }

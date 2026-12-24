@@ -1131,6 +1131,9 @@ pub const BALL_CLASS: i8 = 15;
 pub const CHAIN_CLASS: i8 = 16;
 pub const VENOM_CLASS: i8 = 17;
 pub const MAXOCLASSES: i8 = 18;
+pub const BURNING_OIL: i8 = 19;
+pub const MON_EXPLODE: i8 = 20;
+pub const TRAP_EXPLODE: i8 = 21;
 
 // obj_material_types_*
 pub const NO_MATERIAL: u8 = 0;
