@@ -441,7 +441,8 @@ impl Game {
         } else {
             ""
         };
-        self.print_message(&format!("True to her word, the Oracle {how}says: "));
+        let says = self.speaking_verb();
+        self.print_message(&format!("True to her word, the Oracle {how}{says}: "));
         self.verbalize(&rumor);
     }
 

@@ -378,16 +378,6 @@ impl Game {
     /// The hero talks to a statue or wall at (`x`, `y`): whether there is one.
     /// C: sounds.c:dochat()
     fn chat_with_scenery(&mut self, x: i16, y: i16) -> bool {
-        const REPLIES: [&str; 8] = [
-            "gripes about its job.",
-            "tells you a funny joke!",
-            "insults your heritage!",
-            "chuckles.",
-            "guffaws merrily!",
-            "deprecates your exploration efforts.",
-            "suggests a stint of rehab...",
-            "doesn't seem to be interested.",
-        ];
         if self
             .visible_object_at(x, y)
             .is_some_and(|o| self.objects.get(o).kind == STATUE)
@@ -418,13 +408,29 @@ impl Game {
             // When blind, you can only talk to a wall if it has already been
             // mapped as a wall.
         } else if self.hallucination() {
-            let reply = self.rng.below(10) as usize;
-            let reply = REPLIES[reply.min(REPLIES.len() - 1)];
+            let reply = self.wall_talk();
             self.print_message_the(&format!("wall {reply}"));
         } else {
             self.print_message("It's like talking to a wall.");
         }
         true
+    }
+
+    /// What something that does not answer does, to a hallucinating hero.
+    /// C: sounds.c:walltalkmsg()
+    fn wall_talk(&mut self) -> &'static str {
+        const REPLIES: [&str; 8] = [
+            "gripes about its job.",
+            "tells you a funny joke!",
+            "insults your heritage!",
+            "chuckles.",
+            "guffaws merrily!",
+            "deprecates your exploration efforts.",
+            "suggests a stint of rehab...",
+            "doesn't seem to be interested.",
+        ];
+        let reply = self.rng.below(10) as usize;
+        REPLIES[reply.min(REPLIES.len() - 1)]
     }
 
     /// Monster `monster` makes its noise, or speaks.
@@ -433,7 +439,18 @@ impl Game {
         // Presumably nearness and sleep checks have already been made.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster).clone();
-        if self.deaf() || (t.is_silent() && !m.is_shopkeeper) {
+        if self.deaf() {
+            return ECMD_OK;
+        }
+        // Shopkeepers can handle being unable to speak.
+        if t.is_silent() && !m.is_shopkeeper {
+            let name = self.monster_name_upper(monster);
+            let what = if self.hallucination() {
+                self.wall_talk()
+            } else {
+                "makes no sound."
+            };
+            self.print_message(&format!("{name} {what}"));
             return ECMD_OK;
         }
         let hero = self.creature_type(Creature::Hero);
