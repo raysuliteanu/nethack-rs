@@ -407,6 +407,10 @@ impl Game {
         if self.context.action.meal.piece == Some(object) {
             self.clear_victual();
         }
+        if self.context.action.tin.tin == Some(object) {
+            self.context.action.tin.tin = None;
+            self.context.action.tin.tin_id = 0;
+        }
         if self.objects.get(object).timer_count != 0 {
             self.object_stop_timers(object);
         }

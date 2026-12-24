@@ -584,6 +584,10 @@ impl Game {
             && !self.unchanging()
             && !you.slimeproof();
         let nonrotting = non_rotting_corpse(self, species);
+        let rises_as_zombie = self.peek_timer(
+            crate::timer::ZOMBIFY_MON,
+            crate::timer::TimerArg::Object(object),
+        ) != 0;
         let mut logged = false;
         if !vegan && self.first_breach(|c| &mut c.unvegan) {
             self.log_animal_product(object);
@@ -603,6 +607,9 @@ impl Game {
                 rotted += 2;
             } else if blessed {
                 rotted -= 2;
+            }
+            if rises_as_zombie {
+                rotted += 5;
             }
         }
         let resists_sickness = self.resists_sickness();
@@ -696,6 +703,15 @@ impl Game {
             self.print_message("This tastes just like chicken!");
         } else if species == i32::from(PM_FLOATING_EYE.0) && self.hero.current_species == PM_RAVEN {
             self.you("peck the eyeball with delight.");
+        } else if !told && self.catalog.monster_types[species as usize].noncorporeal() {
+            // A wraith should be the only noncorporeal corpse; it is not
+            // "stringy", "fatty" or the like.
+            let how = if self.hallucination() {
+                "funny."
+            } else {
+                "remarkable!"
+            };
+            self.print_message(&format!("This tastes {how}"));
         } else if !told {
             self.taste_corpse(object, rotted);
         }
