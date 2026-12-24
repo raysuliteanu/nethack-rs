@@ -53,7 +53,7 @@ MESSAGES = {
     "fell-downstairs": r"falls? down the stairs",
     "knocked-downstairs": r"From the impact",
     "put-in": r"You put .* into the",
-    "took-out": r"Take out what\?",
+    "took-out": r"Take what out of ",
     "looked-inside": r"Contents of the",
     "locked-box": r"to be locked",
     "box-empty": r"(box|chest) is empty",
