@@ -24,7 +24,6 @@ use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
     APPEARANCE_SEEN_CLOSE,
 };
-use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
 use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
@@ -32,6 +31,7 @@ use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
+use crate::tables::monster_type::{FEMALE, NEUTRAL};
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
 /// What coyotes are called.

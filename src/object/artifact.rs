@@ -824,7 +824,7 @@ impl Game {
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
                 || (!self.hero_polymorphed()
-                    && crate::monster::monster_type::race_mask(self.race.self_mask)
+                    && crate::tables::monster_type::race_mask(self.race.self_mask)
                         & artifact.target
                         != 0)
                 || (artifact.target & M2_WERE.bits() != 0 && self.hero.lycanthropy >= LOW_PM)

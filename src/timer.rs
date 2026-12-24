@@ -801,7 +801,7 @@ impl Game {
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
-                        let name = names[crate::monster::monster_type::NEUTRAL as usize];
+                        let name = names[crate::tables::monster_type::NEUTRAL as usize];
                         let what = crate::object::names::grammar::plural(name.unwrap_or_default());
                         self.you(&format!("are no longer warned about {what}."));
                     }

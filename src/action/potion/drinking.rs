@@ -566,7 +566,7 @@ impl Game {
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
                     let kind = self.monster_types[lycanthropy.index()].names
-                        [crate::monster::monster_type::NEUTRAL as usize]
+                        [crate::tables::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
                     let kind = crate::object::names::grammar::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));

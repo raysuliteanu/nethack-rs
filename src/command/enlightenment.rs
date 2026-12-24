@@ -156,7 +156,7 @@ fn combat_bonus(what: &str, amount: i32, exact: bool) -> String {
 
 /// What `species` is called without regard to its gender.
 fn species_name_neutral(species: &crate::tables::MonsterType) -> &'static str {
-    species.names[crate::monster::monster_type::NEUTRAL as usize].unwrap_or_default()
+    species.names[crate::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
 }
 
 impl Game {

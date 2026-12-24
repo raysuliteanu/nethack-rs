@@ -877,10 +877,10 @@ impl Game {
             request.random = true;
             return Some(request);
         }
-        let mut gender = crate::monster::monster_type::NEUTRAL;
+        let mut gender = crate::tables::monster_type::NEUTRAL;
         let species = crate::monster::monster_type::name_to_monster(name, Some(&mut gender));
         let named_female = match gender {
-            crate::monster::monster_type::NEUTRAL => None,
+            crate::tables::monster_type::NEUTRAL => None,
             gender => Some(gender != 0),
         };
         if request.female.is_none() {
@@ -920,7 +920,7 @@ impl Game {
                 // Wizard mode can override handling of special monsters.
                 let name = |g: &Self, species: Species| {
                     let names = &g.monster_types[species.index()].names;
-                    names[crate::monster::monster_type::NEUTRAL as usize].unwrap_or_default()
+                    names[crate::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
                 };
                 let question = format!(
                     "Creating {} instead; force {}?",

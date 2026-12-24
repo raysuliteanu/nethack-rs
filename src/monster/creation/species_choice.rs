@@ -122,18 +122,6 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
     text + "};\n\n"
 }
 
-impl MonsterType {
-    /// C macro: monst.h:montooweak()
-    fn too_weak(&self, level: i32) -> bool {
-        i32::from(self.difficulty) < level
-    }
-
-    /// C macro: monst.h:montoostrong()
-    pub(in crate::monster) fn too_strong(&self, level: i32) -> bool {
-        i32::from(self.difficulty) > level
-    }
-}
-
 impl Game {
     /// Whether the hero is in Gehennom.
     /// C macro: dungeon.h:Inhell

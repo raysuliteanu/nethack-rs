@@ -19,6 +19,7 @@ mod glyphs;
 /// types, `M1_*`, ...), with C's names.
 #[rustfmt::skip]
 pub mod ids;
+pub mod monster_type;
 mod monsters;
 mod objects;
 mod roles;

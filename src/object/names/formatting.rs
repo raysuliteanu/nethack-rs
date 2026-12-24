@@ -22,12 +22,12 @@ use super::grammar::{
 };
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
-use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;
+use crate::tables::monster_type::{FEMALE, MALE, NEUTRAL};
 
 // Object names as messages and menus show them: xname(), doname() and their
 // variants (the article and verb helpers are in `grammar.rs`). C returns pointers into a ring of static

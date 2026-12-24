@@ -161,9 +161,10 @@ def main():
     used, errors = set(), []
     for path in sorted(p for folder in RUST for p in (ROOT / folder).rglob("*.rs")):
         shown = path.relative_to(ROOT)
-        if "tables" in shown.parts:
-            continue  # Generated.
         text = read(path)
+        # The generated tables, and the types they hold (not yet checked).
+        if text.startswith("// @generated") or shown.as_posix().endswith("tables/mod.rs"):
+            continue
         lines = text.split("\n")
         errors += [(shown, n, what) for n, what in marker_errors(lines, c_words, macros)]
         code = NOISE.sub(blank, text)
