@@ -843,7 +843,11 @@ impl Game {
         for &artifact in &self.catalog.artifacts.discovered {
             writer.i16(artifact.map_or(0, |artifact| artifact.0));
         }
-        let oracles = self.oracle_offsets.as_deref().unwrap_or_default();
+        let oracles = self
+            .dungeon_state
+            .oracle_offsets
+            .as_deref()
+            .unwrap_or_default();
         writer.i32(oracles.len() as i32);
         for &offset in oracles {
             writer.u64(offset as u64);

@@ -408,7 +408,8 @@ pub struct DungeonTopology {
 
 /// What the game keeps of the dungeon's levels beside their topology: what the
 /// hero knows of each level, which levels have been visited or have a file,
-/// and the special-level lookup `align_shift()` keeps.
+/// the special-level lookup `align_shift()` keeps, and which of the Oracle's
+/// answers are left.
 pub(crate) struct DungeonState {
     /// What the hero knows of the levels they have been on, by dungeon and
     /// level.
@@ -423,6 +424,10 @@ pub(crate) struct DungeonState {
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
     pub(crate) level_info: Vec<u8>,
+    /// Where the oracles that the hero has not heard are in their file, once
+    /// that has been read; the special one comes first.
+    /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
+    pub(crate) oracle_offsets: Option<Vec<usize>>,
 }
 
 impl Default for DungeonState {
@@ -431,6 +436,7 @@ impl Default for DungeonState {
             seen_levels: Default::default(),
             align_shift_cache: None,
             level_info: vec![0; crate::program::playground::MAX_LEVELS],
+            oracle_offsets: None,
         }
     }
 }

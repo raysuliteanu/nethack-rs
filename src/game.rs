@@ -1056,10 +1056,6 @@ pub struct Game {
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
-    /// Where the oracles that the hero has not heard are in their file, once
-    /// that has been read; the special one comes first.
-    /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
-    pub(crate) oracle_offsets: Option<Vec<usize>>,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -1111,7 +1107,6 @@ impl Game {
             level_extras: LevelExtras::default(),
             level_generation: Default::default(),
             core_script: Default::default(),
-            oracle_offsets: None,
             strong_seed: None,
         }
     }

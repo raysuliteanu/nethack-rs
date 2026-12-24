@@ -291,7 +291,7 @@ impl Game {
             usize::from_str_radix(line.trim(), radix).expect("a number in the oracles file")
         };
         let count = number(read_line(file, &mut position, BUFSZ), 10);
-        self.oracle_offsets = Some(
+        self.dungeon_state.oracle_offsets = Some(
             (0..count)
                 .map(|_| number(read_line(file, &mut position, BUFSZ), 16))
                 .collect(),
@@ -304,10 +304,14 @@ impl Game {
     fn speak_oracle(&mut self, special: bool) {
         use crate::interface::window::{TextAttribute, WindowKind};
         let file = self.data_file("oracles");
-        if self.oracle_offsets.is_none() {
+        if self.dungeon_state.oracle_offsets.is_none() {
             self.load_oracles(&file);
         }
-        let count = self.oracle_offsets.as_ref().map_or(0, Vec::len);
+        let count = self
+            .dungeon_state
+            .oracle_offsets
+            .as_ref()
+            .map_or(0, Vec::len);
         if count == 0 || (count == 1 && !special) {
             return;
         }
@@ -316,7 +320,11 @@ impl Game {
         } else {
             self.rng.roll(count as i32 - 1) as usize
         };
-        let offsets = self.oracle_offsets.as_mut().expect("loaded above");
+        let offsets = self
+            .dungeon_state
+            .oracle_offsets
+            .as_mut()
+            .expect("loaded above");
         let mut position = offsets[index];
         if !special {
             // Move offset of very last one into this slot.
@@ -372,7 +380,7 @@ impl Game {
             b'y' => MINOR_COST,
             b'n' => {
                 // Don't even ask if it can't be paid, or none is left.
-                let left = self.oracle_offsets.as_ref().map(Vec::len);
+                let left = self.dungeon_state.oracle_offsets.as_ref().map(Vec::len);
                 if money <= MINOR_COST || left == Some(1) {
                     return ECMD_OK;
                 }
@@ -691,7 +699,10 @@ mod tests {
         let file = oracles_file(b"# comment\n-----\nfirst\n-----\nsecond\nline\n-----\n");
         let mut game = Game::new(1, 1);
         game.load_oracles(&file);
-        let offsets = game.oracle_offsets.expect("the file was read");
+        let offsets = game
+            .dungeon_state
+            .oracle_offsets
+            .expect("the file was read");
         assert_eq!(offsets.len(), 3);
         let mut position = offsets[2];
         let line = read_line(&file, &mut position, BUFSZ).expect("the second oracle");

@@ -1278,7 +1278,7 @@ impl Game {
         let oracles = reader.count()?;
         let offsets = (0..oracles).map(|_| reader.u64().map(|offset| offset as usize));
         let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
-        self.oracle_offsets = (oracles > 0).then_some(offsets);
+        self.dungeon_state.oracle_offsets = (oracles > 0).then_some(offsets);
         self.hero_extras.role_name = reader.text(32)?;
         self.catalog.player_fruit = reader.text(32)?;
         self.catalog.fruits = reader.fruits()?;
