@@ -870,12 +870,12 @@ impl Game {
         let before = self.monster_census(true);
         let m = self.monsters.get(monster);
         let (level, species) = (i32::from(m.level), m.species);
-        let count = if level < 2 {
+        let count = if level < 4 {
             1
         } else {
-            self.rng.roll(level / 2)
+            self.rng.roll(level / 4)
         }
-        .max(3);
+        .max(2);
         let mut success = false;
         for _ in 0..=count {
             let m = self.monsters.get(monster);
@@ -955,14 +955,26 @@ impl Game {
     fn monster_summons_nasties(&mut self, monster: MonsterId) {
         let count = self.summon_nasties(Some(monster));
         if count == 0 {
-            return; // Nothing was created.
-        }
-        if self.monsters.get(monster).is_wizard {
+            // Nothing was created.
+        } else if self.monsters.get(monster).is_wizard {
             let s = if count == 1 { "" } else { "s" };
             self.verbalize(&format!("Destroy the thief, my pet{s}!"));
-            return;
+        } else {
+            self.report_summoned_nasties(monster, count == 1);
         }
-        let one = count == 1;
+        // Prevent repeated rapid summoning of monsters; this leads to a
+        // positive feedback loop because the created monsters block the
+        // hero's path to kill the caster, allowing it to summon more and
+        // more, which can rapidly get out of control.
+        let limit = self.rng.below(10);
+        let m = self.monsters.get_mut(monster);
+        if m.special_attack_timeout < limit {
+            m.special_attack_timeout += 4;
+        }
+    }
+
+    /// C: mcastu.c:mcast_summon_mons()
+    fn report_summoned_nasties(&mut self, monster: MonsterId, one: bool) {
         let appear = if one {
             "A monster appears"
         } else {
