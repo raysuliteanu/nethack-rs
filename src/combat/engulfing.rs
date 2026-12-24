@@ -142,9 +142,11 @@ impl Game {
             self.hero.swallow_turns -= 1;
         }
         let mut physical = false;
+        let mut being_digested = false;
         match damage_type {
             AD_DGST => {
                 physical = true;
+                being_digested = true;
                 let name = self.monster_name_upper(monster);
                 if self.has_property(SLOW_DIGESTION) {
                     // Messages are handled below.
@@ -237,13 +239,16 @@ impl Game {
             }
         }
         if physical {
-            // Same damage reduction for AC as in hitmu().
-            let armor_class = i32::from(self.hero.armor_class);
-            if armor_class < 0 {
-                damage -= self.rng.roll(-armor_class);
-            }
-            if damage < 0 {
-                damage = 1;
+            // Don't undo what slow and total digestion set above.
+            if !being_digested {
+                // Same damage reduction for AC as in hitmu().
+                let armor_class = i32::from(self.hero.armor_class);
+                if armor_class < 0 {
+                    damage -= self.rng.roll(-armor_class);
+                }
+                if damage < 0 {
+                    damage = 1;
+                }
             }
             damage = self.maybe_half_physical_damage(damage);
         }
