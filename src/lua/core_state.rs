@@ -216,12 +216,16 @@ impl Game {
         Ok(())
     }
 
-    /// Tells the core Lua state that the hero enters or leaves the tutorial.
-    /// Having left, they can't go back.
+    /// Tells the core Lua state that the hero enters or leaves the tutorial,
+    /// and the hero that entering took their armor. Having left, they can't
+    /// go back.
     /// C: nhlua.c:tutorial()
     pub(crate) fn tell_of_tutorial(&mut self, entering: bool) {
         if entering {
             self.core_call(NHCORE_ENTER_TUTORIAL);
+            self.print_message(
+                "Note that your AC changed because your armor has been removed for the tutorial.",
+            );
         } else {
             self.core_call(NHCORE_LEAVE_TUTORIAL);
             self.core_script.callbacks_available[NHCORE_ENTER_TUTORIAL] = false;
