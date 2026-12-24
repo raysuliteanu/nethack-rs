@@ -315,7 +315,9 @@ The eight designed fields stay at the top of `Game`, and every other field
 is in a group. Two were placed last, each in a commit of its own.
 `oracle_offsets` went into `DungeonState`, where the design lists it,
 though it records positions in the oracles file more than a fact of the
-dungeon. `strong_seed` was the RNG group's second field in the
+dungeon. Decided on 2026-12-24: it stays there for now and gets a
+struct of its own in `rumors.rs` in phase C, when the functions that load
+the offsets and take one become that struct's methods. `strong_seed` was the RNG group's second field in the
 measurements and was missing from the design's table; it went into
 `Program`, with the other facts given at startup. `made_branch` and
 `ransacked` (in `LevelExtras`) are only touched while a level is made and
