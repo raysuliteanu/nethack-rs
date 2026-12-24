@@ -30,8 +30,8 @@ use crate::monster::names::{
 };
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
-use crate::object::worn::WornSlots;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// The classes a saddle fits.

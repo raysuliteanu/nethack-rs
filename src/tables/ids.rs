@@ -28,7 +28,7 @@ use crate::tables::DamageType;
 use crate::tables::GenerationFlags;
 use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::monster::MonsterStrategy;
 use crate::game::SpeciesStatus;
 

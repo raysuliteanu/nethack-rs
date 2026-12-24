@@ -14,7 +14,7 @@
 use super::BoulderInTrap;
 use crate::dungeon::level::{Coord, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {

@@ -16,7 +16,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Coord;
 use crate::flags::*;
 use crate::game::{MonsterId, ObjectId};
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::{MonsterFlags2, ObjectTypeId, Species};
 
 #[rustfmt::skip]

@@ -30,7 +30,7 @@ use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// How a potion's effects showed; C keeps these in `gp.potion_nothing`

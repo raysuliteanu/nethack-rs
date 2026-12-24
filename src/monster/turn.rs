@@ -26,8 +26,8 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
-use crate::object::worn::WornSlots;
 use crate::support::util::distance_squared;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 impl Game {

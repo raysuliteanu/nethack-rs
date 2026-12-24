@@ -43,10 +43,10 @@ use crate::monster::{
 use crate::object::artifact::ArtifactState;
 use crate::object::names::Fruit;
 use crate::object::types::{ObjectTypes, QuotedPrices};
-use crate::object::worn::WornSlots;
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::tables::MonsterFlags2;
+use crate::tables::WornSlots;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 
 /// The hero's monster id.

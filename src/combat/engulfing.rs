@@ -21,10 +21,10 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
-use crate::object::worn::WornSlots;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// How a monster looks whose gaze fails.

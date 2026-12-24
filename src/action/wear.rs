@@ -25,8 +25,8 @@ use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
-use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 use crate::hero::attributes::TIMEOUT;

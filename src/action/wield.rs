@@ -14,8 +14,8 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";

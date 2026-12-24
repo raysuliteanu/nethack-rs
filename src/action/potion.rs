@@ -15,7 +15,7 @@ use crate::end_of_game::{DelayedKiller, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::ObjectSuitability;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 mod dipping;

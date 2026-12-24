@@ -409,6 +409,35 @@ bitflags::bitflags! {
     }
 }
 
+bitflags::bitflags! {
+    /// The slots an object is worn or wielded in, or that give or block a
+    /// property: the `W_*` constants in [`crate::tables::ids`]. `W_ARMOR`,
+    /// `W_WEAPONS`, `W_RING` and `W_ACCESSORY` have several bits. C stores
+    /// other values in the same words, which are kept: `I_SPECIAL` and
+    /// `FROMOUTSIDE` ([`WornSlots::SPECIAL`], [`WornSlots::FROM_OUTSIDE`]),
+    /// a migrating object's destination (`MIGR_*`, read with `bits()`), and
+    /// whatever a damaged save holds.
+    /// C: owornmask, misc_worn_check, prop.extrinsic/blocked, takeoff.mask/what, W_*
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct WornSlots: i64 {
+        const _ = !0;
+    }
+}
+
+impl WornSlots {
+    /// C's intrinsic `I_SPECIAL` bit, which worn words borrow for a state
+    /// with no slot: a monster to look over its gear next turn, dragon
+    /// scales that are the hero's skin, a take-off being cancelled,
+    /// levitation or flight blocked by being trapped, monster detection
+    /// while it is shown.
+    /// C: I_SPECIAL
+    pub const SPECIAL: Self = Self::from_bits_retain(ids::I_SPECIAL);
+    /// C's intrinsic `FROMOUTSIDE` bit in `blocked`: blocked by where the
+    /// hero is (in rock or water, on a steed), not by an object.
+    /// C: FROMOUTSIDE
+    pub const FROM_OUTSIDE: Self = Self::from_bits_retain(ids::FROMOUTSIDE);
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

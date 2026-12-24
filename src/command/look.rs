@@ -26,10 +26,10 @@ use crate::monster::creation::{
 };
 use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
-use crate::object::worn::WornSlots;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 

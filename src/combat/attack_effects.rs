@@ -30,12 +30,12 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
-use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// What an attack that hit does.

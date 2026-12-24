@@ -29,10 +29,10 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.

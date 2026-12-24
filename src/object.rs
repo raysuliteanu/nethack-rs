@@ -184,7 +184,7 @@ pub struct Object {
     pub age: i64,
     /// Where it is worn or wielded; a migrating object's destination instead.
     /// C: owornmask
-    pub worn_mask: crate::object::worn::WornSlots,
+    pub worn_mask: crate::tables::WornSlots,
     /// C: lua_ref_cnt
     pub lua_reference_count: u32,
     /// C: omigr_from_dnum

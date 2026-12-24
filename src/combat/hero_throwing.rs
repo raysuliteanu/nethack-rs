@@ -25,9 +25,9 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw

@@ -14,7 +14,7 @@ use crate::dungeon::level::{Coord, D_ISOPEN, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// Steps along the line from `source` to `destination` until `check` says to stop:

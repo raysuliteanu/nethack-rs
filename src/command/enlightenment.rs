@@ -26,11 +26,11 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
-use crate::object::worn::WornSlots;
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 

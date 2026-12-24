@@ -19,10 +19,10 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.

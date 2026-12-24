@@ -20,7 +20,7 @@
 
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 
 impl Game {
     /// Checks entering and leaving regions; false if a region refuses.

@@ -32,10 +32,10 @@ use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// How good an alignment record is.

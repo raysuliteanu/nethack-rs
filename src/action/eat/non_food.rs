@@ -14,9 +14,9 @@
 use crate::command::ECMD_TIME;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 impl Game {

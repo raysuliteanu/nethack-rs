@@ -56,7 +56,7 @@ what: they depend on one another freely
 | `program/` | The program around the game: startup, the command line, configuration, the playground, Unix |
 | `support/` | Helpers with nothing of the game in them: strings, the C library's sort, the calendar, regular expressions |
 | `rumors.rs`, `tributes.rs` | Texts read from the data files |
-| `tables/` | The static tables, generated from the compiled C tables |
+| `tables/` | The static tables, generated from the compiled C tables, and the types they hold (`Species`, `WornSlots`, ...), written by hand |
 
 ## The program
 

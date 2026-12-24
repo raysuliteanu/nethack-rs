@@ -17,8 +17,8 @@
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::object::worn::WornSlots;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 
 /// What a timer does when it goes off.
 /// C: enum timeout_types

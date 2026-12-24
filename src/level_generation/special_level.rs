@@ -24,9 +24,9 @@ use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
-use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
 
 /// What `sp_lev.c` keeps while a level script runs.

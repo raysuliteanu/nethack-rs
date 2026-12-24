@@ -20,7 +20,7 @@ use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// C: shudder_for_moment[]

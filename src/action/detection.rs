@@ -25,8 +25,8 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::grammar::plural;
-use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.

@@ -29,12 +29,12 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 

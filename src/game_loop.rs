@@ -195,7 +195,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.position = Coord { x: 0, y: 1 }; // The first level.
             // C keeps a migrating object's destination in its worn mask.
-            o.worn_mask = crate::object::worn::WornSlots::from_bits_retain(
+            o.worn_mask = crate::tables::WornSlots::from_bits_retain(
                 crate::action::drop::MIGR_WITH_HERO
                     | crate::action::drop::MIGR_NOBREAK
                     | crate::action::drop::MIGR_NOSCATTER,

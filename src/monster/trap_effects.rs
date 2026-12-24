@@ -24,10 +24,10 @@ use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].

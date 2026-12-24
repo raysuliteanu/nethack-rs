@@ -16,7 +16,7 @@ use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_
 use crate::game::{A_NONE, Game};
 use crate::object::names::grammar::{an, an_upper, capitalized};
 use crate::object::names::wish_parsing::starts_with_ignore_case;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// What the player said about a door or piece of furniture before its name.

@@ -20,7 +20,7 @@ use crate::hero::hurtling::walk_path;
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
-use crate::object::worn::WornSlots;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()

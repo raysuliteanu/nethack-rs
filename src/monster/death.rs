@@ -25,9 +25,9 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
-use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].

@@ -38,8 +38,8 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::tables::GenerationFlags;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
 

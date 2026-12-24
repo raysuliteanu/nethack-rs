@@ -26,13 +26,13 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
-use crate::object::worn::WornSlots;
 use crate::support::util::chebyshev_distance;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// What came of an attack, as bits.

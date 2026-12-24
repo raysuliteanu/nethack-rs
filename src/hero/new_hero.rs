@@ -25,12 +25,12 @@
 //! C: u_init.c
 
 use crate::game::{A_CHAOTIC, Game, ObjectId};
-use crate::object::worn::WornSlots;
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// One kind of starting object.

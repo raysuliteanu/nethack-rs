@@ -11,8 +11,8 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
-use nethack_rs::object::worn::WornSlots;
 use nethack_rs::tables::MonsterFlags2;
+use nethack_rs::tables::WornSlots;
 use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;

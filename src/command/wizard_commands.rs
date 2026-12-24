@@ -32,11 +32,11 @@ use crate::monster::body_parts::ARM;
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object::names::grammar::{capitalized, plural_suffix};
-use crate::object::worn::WornSlots;
 use crate::tables::DEFSYMS;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// What kills a hero whom the player makes ill.

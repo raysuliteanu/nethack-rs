@@ -18,8 +18,8 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
-use crate::object::worn::WornSlots;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 impl Game {

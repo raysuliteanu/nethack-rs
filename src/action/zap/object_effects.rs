@@ -22,10 +22,10 @@
 use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
-use crate::object::worn::WornSlots;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 impl Game {

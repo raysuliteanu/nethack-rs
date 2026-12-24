@@ -29,11 +29,11 @@ use crate::dungeon::level::Coord;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
-use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// C: M_SEEN_NOTHING

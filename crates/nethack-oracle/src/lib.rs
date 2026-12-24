@@ -33,8 +33,8 @@ use nethack_rs::dungeon::level::{
     COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
-use nethack_rs::object::worn::WornSlots;
 use nethack_rs::tables::Species;
+use nethack_rs::tables::WornSlots;
 use nethack_verification::rng_trace::RngDraw;
 
 /// C functions declared `staticfn` in their source file, so missing from the

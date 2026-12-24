@@ -22,11 +22,11 @@
 
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::object::worn::WornSlots;
 use crate::object::*;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterFlags2;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 

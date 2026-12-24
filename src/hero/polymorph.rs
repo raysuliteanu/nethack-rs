@@ -44,9 +44,9 @@ use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";

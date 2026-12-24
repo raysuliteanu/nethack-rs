@@ -22,12 +22,12 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
 use crate::tables::MonsterType;
 use crate::tables::ObjectTypeId;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// A participant in a fight or other effect: the hero, for whom C passes

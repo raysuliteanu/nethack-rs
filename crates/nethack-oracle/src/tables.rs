@@ -518,7 +518,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
         true,
     ),
     ("CC_", Integer("u32"), true),
-    ("W_", FlagSet("crate::object::worn::WornSlots"), true),
+    ("W_", FlagSet("crate::tables::WornSlots"), true),
     ("STRAT_", FlagSet("crate::monster::MonsterStrategy"), true),
     ("attrib_types_", Integer("usize"), false),
     ("hunger_state_types_", Integer("u32"), false),

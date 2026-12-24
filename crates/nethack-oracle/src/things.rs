@@ -8,8 +8,8 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions, MonsterStrategy};
-use nethack_rs::object::worn::WornSlots;
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
+use nethack_rs::tables::WornSlots;
 use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;

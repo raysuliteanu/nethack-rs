@@ -28,9 +28,9 @@ use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::hero::new_hero::SkillKind;
 use crate::object::names::grammar::plural;
-use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// The bounds of `u.uluck`.

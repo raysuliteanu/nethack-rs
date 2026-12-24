@@ -28,11 +28,11 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionType};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
-use crate::object::worn::WornSlots;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
 /// From this distance ranged attacks will be made.
