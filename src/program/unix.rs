@@ -164,13 +164,14 @@ pub(super) fn alternatives(text: &str) -> String {
 
 /// Has `command` run as the user, without what the game may do that the user may
 /// not.
+/// C: hackperm.c:nh_surrender_privs()
 pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
     use std::os::unix::process::CommandExt as _;
     // SAFETY: only async-signal-safe calls run between fork and exec.
     unsafe {
         command.pre_exec(|| {
-            // C ignores a failure and runs the command with the game's rights
-            // (UB-101); the port runs nothing.
+            // As C's child exits without running it, the port runs nothing
+            // if the rights cannot be given up.
             if libc::setgid(libc::getgid()) != 0 || libc::setuid(libc::getuid()) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -181,12 +182,12 @@ pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
 
 /// Gives the program's rights up for good.
 /// C: unixmain.c:chdirx()
+/// C: hackperm.c:nh_surrender_privs()
 pub(super) fn give_up_own_privileges() {
     // SAFETY: plain system calls. The group goes first, while the user may.
     let given_up =
         unsafe { libc::setgid(libc::getgid()) == 0 && libc::setuid(libc::getuid()) == 0 };
-    // C ignores a failure and plays on with the game's rights (UB-101).
-    assert!(given_up, "the program cannot give its rights up");
+    assert!(given_up, "chdirx: unable to give up permissions");
 }
 
 /// Whether the player, not just the program, may read `path`.

@@ -1775,3 +1775,6 @@ Move an entry here with a link to its report once it is filed.
 - **Port:** fixed, since this is no part of the game's play: the child is not
   run (`unix::give_up_privileges()`, so the command reports its failure) and the
   program stops (`unix::give_up_own_privileges()`).
+- Fixed in NetHack 5.0.1 (`hackperm.c:nh_surrender_privs()` checks the
+  switch: `child()` exits without running anything and `chdirx()` panics, and
+  `chdirx()` gives the rights up whether or not `SECURE` is defined).

@@ -426,8 +426,7 @@ impl Game {
     /// C: unixmain.c:chdirx()
     /// C: files.c:check_recordfile()
     fn change_to_playground(&mut self, directory: Option<&str>, writes: bool) {
-        // A playground that the player chooses gets none of the game's rights
-        // (C's SECURE, which its hints files set).
+        // A playground that the player chooses gets none of the game's rights.
         if directory.is_some_and(|directory| directory != PLAYGROUND) {
             crate::program::unix::give_up_own_privileges();
         }
