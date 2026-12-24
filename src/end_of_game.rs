@@ -285,7 +285,7 @@ impl Game {
             }
             unique = true;
         }
-        let given = self.monster_given_name(monster).map(str::to_owned);
+        let given = self.monsters.monster_given_name(monster).map(str::to_owned);
         // _the_ <invisible> <distorted> ghost of Dudley
         if m.species == PM_GHOST && given.is_some() {
             name.push_str("the ");
@@ -333,7 +333,11 @@ impl Game {
             }
         } else if m.is_shopkeeper {
             let shopkeeper = self.shopkeeper_name(monster);
-            let proper = self.shop_of(monster).name.starts_with(['-', '+', '=']);
+            let proper = self
+                .monsters
+                .shop_of(monster)
+                .name
+                .starts_with(['-', '+', '=']);
             let title = match (proper, m.female) {
                 (true, _) => "",
                 (_, true) => "Ms. ",

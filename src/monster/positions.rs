@@ -16,6 +16,7 @@
 
 use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, Level, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::traits::Creature;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
@@ -592,17 +593,6 @@ impl Game {
         }
     }
 
-    /// Whether monster `monster` is close enough to `at` to attack it.
-    /// C: mon.c:monnear()
-    pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {
-        let m = self.monsters.get(monster);
-        let distance = nethack_data::support::util::distance_squared(m.position, at);
-        if distance == 2 && Self::cannot_move_diagonally(m.species) {
-            return false;
-        }
-        distance < 3
-    }
-
     /// Whether what creature `creature` kills may rise as a zombie.
     /// C: mon.c:zombie_maker()
     pub(crate) fn makes_zombies(&self, creature: Creature) -> bool {
@@ -634,6 +624,19 @@ impl Game {
         m.state &= !crate::monster::MON_OFF_MAP_BITS;
         self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
             Some(monster);
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` is close enough to `at` to attack it.
+    /// C: mon.c:monnear()
+    pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {
+        let m = self.get(monster);
+        let distance = nethack_data::support::util::distance_squared(m.position, at);
+        if distance == 2 && Game::cannot_move_diagonally(m.species) {
+            return false;
+        }
+        distance < 3
     }
 }
 

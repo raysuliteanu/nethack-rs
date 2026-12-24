@@ -31,6 +31,7 @@ use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, EYE};
 use crate::monster::items::{Mishap, Offense};
 use crate::monster::names::species_name;
@@ -668,7 +669,7 @@ impl Game {
                 let m = self.monsters.get(monster);
                 if m.species == PM_DEATH {
                     let most = m.max_hit_points;
-                    self.heal_monster(monster, most * 3 / 2, most / 2);
+                    self.monsters.heal_monster(monster, most * 3 / 2, most / 2);
                     let m = self.monsters.get_mut(monster);
                     m.max_hit_points = m.max_hit_points.min(999); // Not a C MAGIC_COOKIE.
                 } else if t.nonliving()
@@ -1071,31 +1072,6 @@ impl Game {
         true
     }
 
-    /// Where monster `monster` sends what it aims at the hero.
-    fn toward_believed_hero(&self, monster: MonsterId) -> (i32, i32) {
-        let m = self.monsters.get(monster);
-        (
-            i32::from((m.believed_hero_position.x - m.position.x).signum()),
-            i32::from((m.believed_hero_position.y - m.position.y).signum()),
-        )
-    }
-
-    /// Monster `monster` sends a ray of `kind` and `dice` dice, in `direction`.
-    fn monster_ray(&self, monster: MonsterId, kind: i32, dice: i32, direction: (i32, i32)) -> Ray {
-        let m = self.monsters.get(monster);
-        Ray {
-            kind,
-            dice,
-            from: m.position,
-            direction,
-            report_hits: true,
-            report_misses: false,
-            misses: false,
-            shooter: Some(monster),
-            from_horn: false,
-        }
-    }
-
     /// Spellcaster `monster` sends a ray at the hero from afar.
     /// C: mcastu.c:buzzmu()
     pub(super) fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
@@ -1126,7 +1102,9 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} zaps you with a {what}!"));
         }
         let direction = (i32::from(dx.signum()), i32::from(dy.signum()));
-        let ray = self.monster_ray(monster, -10 - kind, i32::from(attack.dice_count), direction);
+        let ray =
+            self.monsters
+                .monster_ray(monster, -10 - kind, i32::from(attack.dice_count), direction);
         self.ray_flies(ray);
         ATTACK_HIT
     }
@@ -1199,7 +1177,8 @@ impl Game {
         }
         let direction = (i32::from(dx.signum()), i32::from(dy.signum()));
         let mut ray =
-            self.monster_ray(monster, -20 - kind, i32::from(attack.dice_count), direction);
+            self.monsters
+                .monster_ray(monster, -20 - kind, i32::from(attack.dice_count), direction);
         ray.report_hits = target.is_none();
         ray.report_misses = target.is_none();
         self.ray_flies(ray);
@@ -1215,7 +1194,7 @@ impl Game {
             self.monsters.get_mut(monster).special_attack_timeout += turns;
         }
         // If this is a pet, it'll get hungry.
-        if let Some(pet) = self.tame_pet_memory_mut(monster)
+        if let Some(pet) = self.monsters.tame_pet_memory_mut(monster)
             && pet.hungry_time >= 10
         {
             pet.hungry_time -= 10;
@@ -1327,8 +1306,10 @@ impl Game {
                     (i32::from(kind.0 - WAN_MAGIC_MISSILE.0), dice)
                 };
                 self.context.fight_state.monster_uses_item = true;
-                let direction = self.toward_believed_hero(monster);
-                let mut ray = self.monster_ray(monster, -30 - ray, dice, direction);
+                let direction = self.monsters.toward_believed_hero(monster);
+                let mut ray = self
+                    .monsters
+                    .monster_ray(monster, -30 - ray, dice, direction);
                 ray.misses = misses;
                 ray.from_horn = offense == Offense::Horn;
                 self.ray_flies(ray);
@@ -1383,7 +1364,7 @@ impl Game {
                     let what = self.singular(object, Game::full_object_name);
                     self.print_monster_message(Some(monster), &format!("{name} hurls {what}!"));
                 }
-                let (dx, dy) = self.toward_believed_hero(monster);
+                let (dx, dy) = self.monsters.toward_believed_hero(monster);
                 self.missile_flies(monster, x, y, dx as i16, dy as i16, range, object);
                 2
             }
@@ -1398,7 +1379,7 @@ impl Game {
         let kind = self.objects.get(wand).kind;
         let m = self.monsters.get(monster);
         self.context.projectile_position = m.position;
-        let (dx, dy) = self.toward_believed_hero(monster);
+        let (dx, dy) = self.monsters.toward_believed_hero(monster);
         let (dx, dy) = (dx as i16, dy as i16);
         let mut range = range;
         while range > 0 {
@@ -1816,6 +1797,33 @@ impl Game {
             self.make_known(kind);
         }
         true
+    }
+}
+
+impl MonsterStore {
+    /// Where monster `monster` sends what it aims at the hero.
+    fn toward_believed_hero(&self, monster: MonsterId) -> (i32, i32) {
+        let m = self.get(monster);
+        (
+            i32::from((m.believed_hero_position.x - m.position.x).signum()),
+            i32::from((m.believed_hero_position.y - m.position.y).signum()),
+        )
+    }
+
+    /// Monster `monster` sends a ray of `kind` and `dice` dice, in `direction`.
+    fn monster_ray(&self, monster: MonsterId, kind: i32, dice: i32, direction: (i32, i32)) -> Ray {
+        let m = self.get(monster);
+        Ray {
+            kind,
+            dice,
+            from: m.position,
+            direction,
+            report_hits: true,
+            report_misses: false,
+            misses: false,
+            shooter: Some(monster),
+            from_horn: false,
+        }
     }
 }
 

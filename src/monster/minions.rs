@@ -17,9 +17,9 @@
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::A_NONE;
 use crate::game::{Catalog, Game, MonsterId};
-use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
+use crate::monster::{Monster, MonsterStore};
 use crate::object::names::grammar::plural_suffix;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
@@ -189,7 +189,7 @@ impl Game {
                     // but different alignment.
                     let peaceful = self.monsters.get(made).peaceful;
                     let renegade = (alignment != self.hero.alignment.kind) != !peaceful;
-                    self.make_minion(made, alignment, renegade);
+                    self.monsters.make_minion(made, alignment, renegade);
                 }
                 let t = self.monster_type_of(made);
                 let m = self.monsters.get(made);
@@ -230,19 +230,6 @@ impl Game {
         if pairs { 2 } else { 1 }
     }
 
-    /// Makes `monster` a minion of the god of `alignment`.
-    fn make_minion(&mut self, monster: MonsterId, alignment: i8, renegade: bool) {
-        let m = self.monsters.get_mut(monster);
-        m.is_minion = true;
-        let info = m
-            .extensions
-            .as_mut()
-            .and_then(|x| x.minion.as_mut())
-            .expect("MM_EMIN made it");
-        info.alignment = alignment;
-        info.renegade = renegade;
-    }
-
     fn random_elemental(&mut self) -> Species {
         ELEMENTALS[self.rng.below(ELEMENTALS.len() as i32) as usize]
     }
@@ -267,7 +254,7 @@ impl Game {
             return;
         };
         if !plain {
-            self.make_minion(minion, alignment, false);
+            self.monsters.make_minion(minion, alignment, false);
         }
         if talks {
             let god = self.hero_extras.alignment_god_name(alignment);
@@ -610,6 +597,21 @@ impl Game {
     /// C macro: monst.h:is_lminion()
     pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
         self.catalog.minion_is_lawful(self.monsters.get(monster))
+    }
+}
+
+impl MonsterStore {
+    /// Makes `monster` a minion of the god of `alignment`.
+    fn make_minion(&mut self, monster: MonsterId, alignment: i8, renegade: bool) {
+        let m = self.get_mut(monster);
+        m.is_minion = true;
+        let info = m
+            .extensions
+            .as_mut()
+            .and_then(|x| x.minion.as_mut())
+            .expect("MM_EMIN made it");
+        info.alignment = alignment;
+        info.renegade = renegade;
     }
 }
 

@@ -462,7 +462,7 @@ impl Game {
             }
             None => format!("{orc_name}{other}"),
         };
-        self.name_monster(monster, &name);
+        self.monsters.name_monster(monster, &name);
     }
 
     /// Gives orc `monster` some gold, a gem and a shiny ring, perhaps.
@@ -611,7 +611,8 @@ impl Game {
         if let Some(monster) =
             self.make_monster(Some(PM_ORC_CAPTAIN), Coord { x: 0, y: 0 }, MM_NONAME)
         {
-            self.name_monster(monster, &String::from_utf8_lossy(&gang));
+            self.monsters
+                .name_monster(monster, &String::from_utf8_lossy(&gang));
             self.monsters.get_mut(monster).peaceful = false;
             self.set_malign(monster);
             self.shiny_orc_stuff(monster);

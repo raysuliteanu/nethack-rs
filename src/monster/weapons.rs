@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from weapon.c, wield.c, mondata.c and
-// light.c. The Git history records each change and its date.
+// from 2026. This file is derived from weapon.c, wield.c, light.c and
+// mondata.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -13,6 +13,7 @@
 //! C: weapon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
 use crate::monster::movement::{
     NEED_AXE, NEED_HTH_WEAPON, NEED_PICK_AXE, NEED_PICK_OR_AXE, NEED_RANGED_WEAPON, NEED_WEAPON,
@@ -215,12 +216,8 @@ impl Game {
     /// and does not mind their silver.
     fn can_handle_weapon_kind(&self, monster: MonsterId, kind: ObjectTypeId, strong: bool) -> bool {
         let t = &self.catalog.object_types.types[kind.index()];
-        (strong || !t.big) && (t.material != SILVER || !self.monster_hates_silver_of(monster))
-    }
-
-    /// C: mondata.c:mon_hates_silver(), for monster `monster`
-    pub(super) fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
-        self.monsters.get(monster).hates_silver()
+        (strong || !t.big)
+            && (t.material != SILVER || !self.monsters.monster_hates_silver_of(monster))
     }
 
     /// What monster `monster` would throw or shoot, and what with.
@@ -663,6 +660,13 @@ impl Game {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
         }
+    }
+}
+
+impl MonsterStore {
+    /// C: mondata.c:mon_hates_silver(), for monster `monster`
+    pub(super) fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
+        self.get(monster).hates_silver()
     }
 }
 

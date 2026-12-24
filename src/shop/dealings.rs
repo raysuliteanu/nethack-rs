@@ -19,7 +19,7 @@ use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
 use crate::monster::names::{Article, NameSuppression};
-use crate::monster::{BILLSZ, BillState};
+use crate::monster::{BILLSZ, BillState, MonsterStore};
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL, ObjectStore};
 use crate::shop::goods::UnpaidPrice;
@@ -157,7 +157,7 @@ impl Game {
     /// is negative.
     /// C: shk.c:pay()
     fn pay_shopkeeper(&mut self, amount: i64, shopkeeper: MonsterId) {
-        let robbed = self.shop_of(shopkeeper).robbed;
+        let robbed = self.monsters.shop_of(shopkeeper).robbed;
         let balance = if amount <= 0 {
             amount
         } else {
@@ -170,21 +170,14 @@ impl Game {
         }
         self.display.state.update_status = true;
         if robbed != 0 {
-            self.shop_of_mut(shopkeeper).robbed = (robbed - amount).max(0);
+            self.monsters.shop_of_mut(shopkeeper).robbed = (robbed - amount).max(0);
         }
-    }
-
-    /// The hero's credit, usage fees and debt for gold with `shopkeeper`.
-    /// C: credit_snap[][]
-    pub(crate) fn credit_snapshot(&self, shopkeeper: MonsterId) -> [i64; 3] {
-        let shop = self.shop_of(shopkeeper);
-        [shop.credit, shop.debit, shop.loan]
     }
 
     /// Says how the hero's account with `shopkeeper` changed since `before`.
     /// C: shk.c:credit_report()
     pub(crate) fn report_credit_change(&mut self, shopkeeper: MonsterId, before: [i64; 3]) {
-        let now = self.credit_snapshot(shopkeeper);
+        let now = self.monsters.credit_snapshot(shopkeeper);
         let (what, amount) = if now[0] < before[0] {
             ("credit has been reduced", before[0] - now[0])
         } else if now[1] > before[1] {
@@ -205,9 +198,9 @@ impl Game {
         let hero = self.hero.position;
         let room = self.level.shop_room_inside(hero);
         let mut here = self.shopkeeper_of(room);
-        let debt = |g: &Game, s: MonsterId| g.bill_total(s) + g.shop_of(s).debit;
+        let debt = |g: &Game, s: MonsterId| g.monsters.bill_total(s) + g.monsters.shop_of(s).debit;
         if let Some(shopkeeper) = here
-            && self.shop_of(shopkeeper).credit == 0
+            && self.monsters.shop_of(shopkeeper).credit == 0
             && debt(self, shopkeeper) == 0
         {
             self.you("have no credit or debt in here.");
@@ -221,12 +214,12 @@ impl Game {
                 if is_here != (pass == 0) {
                     continue;
                 }
-                let credit = self.shop_of(shopkeeper).credit;
+                let credit = self.monsters.shop_of(shopkeeper).credit;
                 if credit != 0 {
                     let (zorkmids, name) = self
                         .in_call_order(|g| g.currency(credit), |g| g.shopkeeper_name(shopkeeper));
                     let whose = possessive(&name);
-                    let kind = self.shop_kind_name(shopkeeper);
+                    let kind = self.monsters.shop_kind_name(shopkeeper);
                     self.you(&format!(
                         "have {credit} {zorkmids} credit at {whose} {kind}."
                     ));
@@ -251,8 +244,8 @@ impl Game {
     /// C: shk.c:sortbill_cmp()
     fn itemized_bill(&mut self, shopkeeper: MonsterId) -> Vec<BillLine> {
         let mut lines: Vec<BillLine> = Vec::new();
-        for i in 0..self.shop_of(shopkeeper).bill_count as usize {
-            let entry = self.shop_of(shopkeeper).bill[i];
+        for i in 0..self.monsters.shop_of(shopkeeper).bill_count as usize {
+            let entry = self.monsters.shop_of(shopkeeper).bill[i];
             let Some(item) = self.objects.billed_object(entry.object_id) else {
                 self.impossible(&format!(
                     "Can't find shop bill entry for #{}",
@@ -264,7 +257,7 @@ impl Game {
             let (quantity, on_bill) = (o.quantity, o.location == OBJ_ONBILL);
             if quantity == 0 || on_bill {
                 self.objects.get_mut(item).quantity = entry.quantity;
-                self.shop_of_mut(shopkeeper).bill[i].used_up = true;
+                self.monsters.shop_of_mut(shopkeeper).bill[i].used_up = true;
             } else if quantity < entry.quantity {
                 // Partly used up; will be listed as two entries.
                 let used = entry.quantity - quantity;
@@ -421,7 +414,7 @@ impl Game {
         for &shopkeeper in &all {
             if self.monster_distance_to_hero(shopkeeper) <= 2 {
                 // Next to an irate shopkeeper? Prioritize that.
-                if next_to_hero.is_some_and(|s| self.is_angry(s)) {
+                if next_to_hero.is_some_and(|s| self.monsters.is_angry(s)) {
                     continue;
                 }
                 near += 1;
@@ -431,7 +424,7 @@ impl Game {
                 seen += 1;
             }
             if self.in_own_shop(shopkeeper)
-                && self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
+                && self.hero.shops[0] == self.monsters.shop_of(shopkeeper).shop_room as u8
             {
                 resident = Some(shopkeeper);
             }
@@ -512,7 +505,7 @@ impl Game {
 
     /// C: shk.c:dopay()
     fn pay_to(&mut self, shopkeeper: MonsterId, resident: Option<MonsterId>) -> i32 {
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (robbed, bill_count, debit) = (shop.robbed, shop.bill_count, shop.debit);
         // Wake sleeping shk when someone who owes money offers payment.
         if robbed != 0 || bill_count != 0 || debit != 0 {
@@ -537,7 +530,7 @@ impl Game {
             return ECMD_OK;
         }
         let stashed_gold = self.hidden_gold(true) > 0;
-        if Some(shopkeeper) != resident && !self.is_angry(shopkeeper) {
+        if Some(shopkeeper) != resident && !self.monsters.is_angry(shopkeeper) {
             self.pay_off_robbery(shopkeeper, robbed, stashed_gold);
             return ECMD_TIME;
         }
@@ -563,13 +556,13 @@ impl Game {
         }
         // Now check items on bill.
         let mut done = true;
-        if self.shop_of(shopkeeper).bill_count != 0 {
+        if self.monsters.shop_of(shopkeeper).bill_count != 0 {
             let mut lines = self.itemized_bill(shopkeeper);
             done = self.pay_billed_items(shopkeeper, &mut lines, stashed_gold, &mut paid);
         }
-        if done && !self.is_angry(shopkeeper) && paid {
-            let kind = self.shop_kind_name(shopkeeper);
-            let surcharge = self.shop_of(shopkeeper).surcharge;
+        if done && !self.monsters.is_angry(shopkeeper) && paid {
+            let kind = self.monsters.shop_kind_name(shopkeeper);
+            let surcharge = self.monsters.shop_of(shopkeeper).surcharge;
             let end = if surcharge { "." } else { "!" };
             if self.hears_shopkeeper(shopkeeper) {
                 let whose = possessive(&self.shopkeeper_name(shopkeeper));
@@ -652,7 +645,7 @@ impl Game {
     /// C: shk.c:dopay()
     fn pay_without_bill(&mut self, shopkeeper: MonsterId, robbed: i64, stashed_gold: bool) {
         let money = self.money_count();
-        if robbed == 0 && !self.is_angry(shopkeeper) {
+        if robbed == 0 && !self.monsters.is_angry(shopkeeper) {
             let name = self.shopkeeper_name(shopkeeper);
             self.you(&format!("do not owe {name} anything."));
             if money == 0 {
@@ -706,7 +699,7 @@ impl Game {
                 "try to appease {name} by giving {him} 1000 gold pieces."
             ));
             self.pay_shopkeeper(1000, shopkeeper);
-            if self.shop_of(shopkeeper).customer != self.hero_extras.player_name
+            if self.monsters.shop_of(shopkeeper).customer != self.hero_extras.player_name
                 || self.rng.below(3) != 0
             {
                 self.pacify_shopkeeper(shopkeeper, false);
@@ -720,7 +713,7 @@ impl Game {
     /// Pays what the hero owes besides the bill: whether they could.
     /// C: shk.c:dopay()
     fn pay_debt(&mut self, shopkeeper: MonsterId, stashed_gold: bool) -> bool {
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (debt, loan, credit) = (shop.debit, shop.loan, shop.credit);
         let money = self.money_count();
         let (name, zorkmids) =
@@ -739,7 +732,7 @@ impl Game {
             self.print_message(&format!("But you don't{seem} have enough gold{or}."));
             return false;
         }
-        let shop = self.shop_of_mut(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         shop.debit = 0;
         shop.loan = 0;
         if credit >= debt {
@@ -769,15 +762,15 @@ impl Game {
         paid: &mut bool,
     ) -> bool {
         let money = self.money_count();
-        let credit = self.shop_of(shopkeeper).credit;
+        let credit = self.monsters.shop_of(shopkeeper).credit;
         if money == 0 && credit == 0 {
             let seem = if stashed_gold { "seem to " } else { "" };
             let left = if *paid { " left" } else { "" };
             self.you(&format!("{seem}have no gold or credit{left}."));
             return true;
         }
-        let entry = self.shop_of(shopkeeper).bill[0];
-        let count = self.shop_of(shopkeeper).bill_count;
+        let entry = self.monsters.shop_of(shopkeeper).bill[0];
+        let count = self.monsters.shop_of(shopkeeper).bill_count;
         let first = self
             .objects
             .billed_object(entry.object_id)
@@ -886,7 +879,7 @@ impl Game {
         if line.is_some_and(|i| lines[i].status == ItemStatus::PartlyUsedUp) {
             // Remaining item is now intact.
             let quantity = self.objects.get(object).quantity;
-            self.shop_of_mut(shopkeeper).bill[index].quantity = quantity;
+            self.monsters.shop_of_mut(shopkeeper).bill[index].quantity = quantity;
             if let Some(l) = lines
                 .iter_mut()
                 .find(|l| l.object == object && l.status == ItemStatus::PartlyIntact)
@@ -901,7 +894,7 @@ impl Game {
             // Not `free_object_tree()`, which would put it on the bill again.
             self.objects.remove(object);
         }
-        let shop = self.shop_of_mut(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         let last = shop.bill_count as usize - 1;
         shop.bill[index] = shop.bill[last];
         shop.bill_count -= 1;
@@ -922,7 +915,7 @@ impl Game {
         itemize: bool,
         unseen: bool,
     ) -> Payment {
-        let entry = self.shop_of(shopkeeper).bill[index];
+        let entry = self.monsters.shop_of(shopkeeper).bill[index];
         let o = self.objects.get(object);
         let (unpaid, has_contents, own) = (o.unpaid, o.contents.is_some(), o.quantity);
         if !unpaid
@@ -1013,8 +1006,8 @@ impl Game {
         }
         // Collect what is in it first, since the bill changes as it is paid.
         let mut items = Vec::new();
-        for i in 0..self.shop_of(shopkeeper).bill_count as usize {
-            let entry = self.shop_of(shopkeeper).bill[i];
+        for i in 0..self.monsters.shop_of(shopkeeper).bill_count as usize {
+            let entry = self.monsters.shop_of(shopkeeper).bill[i];
             let Some(object) = self.objects.billed_object(entry.object_id) else {
                 self.impossible(&format!(
                     "Can't find contained item on shop bill (#{}).",
@@ -1043,11 +1036,11 @@ impl Game {
         }
         let mut bought = 0;
         for object in items {
-            let Some(index) = self.bill_index(object, shopkeeper) else {
+            let Some(index) = self.monsters.bill_index(object, shopkeeper) else {
                 self.impossible("Buying contents: an item disappeared from bill.");
                 return ContainerSale::Refused;
             };
-            let entry = self.shop_of(shopkeeper).bill[index];
+            let entry = self.monsters.shop_of(shopkeeper).bill[index];
             if self.buy_object(shopkeeper, index, object, false, false, true) != Payment::Bought {
                 self.impossible("Buying contents failed unexpectedly.");
                 continue;
@@ -1086,7 +1079,7 @@ impl Game {
             o.container.filter(|_| o.location == OBJ_CONTAINED),
         );
         self.objects.get_mut(object).quantity = billed - intact;
-        let angry = self.is_angry(shopkeeper);
+        let angry = self.monsters.is_angry(shopkeeper);
         if self.hears_shopkeeper(shopkeeper) {
             let which = if let Some(container) = container {
                 let what = self.the_simple_object_name(container);
@@ -1122,7 +1115,7 @@ impl Game {
     /// C: shk.c:insufficient_funds()
     fn lacks_funds(&mut self, shopkeeper: MonsterId, item: ObjectId, cost: i64) -> bool {
         let money = self.money_count();
-        let credit = self.shop_of(shopkeeper).credit;
+        let credit = self.monsters.shop_of(shopkeeper).credit;
         if cost == 0 && money + credit == 0 {
             let seem = if self.hidden_gold(true) > 0 {
                 "seem to "
@@ -1160,7 +1153,7 @@ impl Game {
         // owed money, one angry, or one of this level.
         let (mut resident, mut creditor, mut hostile, mut local) = (None, None, None, None);
         for shopkeeper in self.shopkeepers(false) {
-            let shop = self.shop_of(shopkeeper);
+            let shop = self.monsters.shop_of(shopkeeper);
             let here = shop.shop_level == self.hero.level;
             let owed = shop.bill_count != 0 || shop.debit != 0 || shop.robbed != 0;
             if here && self.hero.hero_shops().contains(&(shop.shop_room as u8)) {
@@ -1171,7 +1164,7 @@ impl Game {
                 }
             } else if owed {
                 creditor = creditor.or(Some(shopkeeper));
-            } else if shop.following || self.is_angry(shopkeeper) {
+            } else if shop.following || self.monsters.is_angry(shopkeeper) {
                 hostile = hostile.or(Some(shopkeeper));
             } else if here {
                 local = local.or(Some(shopkeeper));
@@ -1187,7 +1180,7 @@ impl Game {
         }
         // Now handle the rest.
         for shopkeeper in self.shopkeepers(false) {
-            let here = self.shop_of(shopkeeper).shop_level == self.hero.level;
+            let here = self.monsters.shop_of(shopkeeper).shop_level == self.hero.level;
             if Some(shopkeeper) != first {
                 count += 1;
                 taken |= self.shopkeeper_inherits(shopkeeper, count, quit);
@@ -1202,7 +1195,7 @@ impl Game {
 
     /// C: shk.c:inherits()
     fn shopkeeper_inherits(&mut self, shopkeeper: MonsterId, count: usize, quit: bool) -> bool {
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let room = shop.shop_room as u8;
         let (bill_count, debit, robbed) = (shop.bill_count, shop.debit, shop.robbed);
         let in_shop = self.hero.hero_shops().contains(&room);
@@ -1211,7 +1204,7 @@ impl Game {
         m.permanently_invisible = false;
         let helpless = m.is_helpless();
         let (x, y) = (m.position.x, m.position.y);
-        let angry = self.is_angry(shopkeeper);
+        let angry = self.monsters.is_angry(shopkeeper);
         let in_his_shop = self.in_own_shop(shopkeeper);
         let mut taken = false;
         let quiet = self.program.state.output_stopped;
@@ -1239,7 +1232,7 @@ impl Game {
             }
             // Get one case out of the way: you die in the shop, the
             // shopkeeper is peaceful, nothing stolen, nothing owed.
-            let shop = self.shop_of(shopkeeper);
+            let shop = self.monsters.shop_of(shopkeeper);
             let owes = bill_count != 0 || robbed != 0 || debit != 0;
             if in_shop
                 && in_his_shop
@@ -1264,7 +1257,7 @@ impl Game {
             let mut loss = 0;
             if owes {
                 if in_shop && in_his_shop {
-                    loss = self.bill_total(shopkeeper) + debit;
+                    loss = self.monsters.bill_total(shopkeeper) + debit;
                 }
                 loss = loss.max(robbed);
             }
@@ -1285,7 +1278,7 @@ impl Game {
             }
             takes.push_str("takes");
             if loss > money || loss == 0 || in_shop {
-                let shop = self.shop_of_mut(shopkeeper);
+                let shop = self.monsters.shop_of_mut(shopkeeper);
                 shop.robbed = (shop.robbed - money).max(0);
                 if money > 0 {
                     self.pay_monster(shopkeeper, money);
@@ -1303,7 +1296,9 @@ impl Game {
                         |g| g.shopkeeper_name_upper(shopkeeper),
                         |g| g.in_call_order(|g| g.currency(loss), |g| g.shopkeeper_him(shopkeeper)),
                     );
-                    let you = if self.shop_of(shopkeeper).customer == self.hero_extras.player_name {
+                    let you = if self.monsters.shop_of(shopkeeper).customer
+                        == self.hero_extras.player_name
+                    {
                         "you "
                     } else {
                         ""
@@ -1313,8 +1308,8 @@ impl Game {
                     ));
                 }
                 // Shopkeeper has now been paid in full.
-                self.calm_shopkeeper(shopkeeper, false);
-                let shop = self.shop_of_mut(shopkeeper);
+                self.monsters.calm_shopkeeper(shopkeeper, false);
+                let shop = self.monsters.shop_of_mut(shopkeeper);
                 shop.following = false;
                 shop.robbed = 0;
             }
@@ -1339,7 +1334,7 @@ impl Game {
         if self.context.loop_state.repossessor.is_some() {
             return;
         }
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (post, door, room) = (shop.usual_position, shop.door, shop.shop_room as u8);
         let mut at = self.hero.position;
         // If hero is not in this shk's shop room, or is in doorway or on
@@ -1359,7 +1354,7 @@ impl Game {
     /// credit.
     /// C: shk.c:donate_gold()
     pub(crate) fn donate_gold(&mut self, amount: i64, shopkeeper: MonsterId, selling: bool) {
-        let shop = self.shop_of_mut(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         if shop.debit >= amount {
             shop.loan = (shop.loan - amount).max(0);
             shop.debit -= amount;
@@ -1417,7 +1412,7 @@ impl Game {
     /// C: shk.c:special_stock()
     fn refuses_special_stock(&mut self, object: ObjectId, shopkeeper: MonsterId) -> bool {
         let o = self.objects.get(object);
-        if self.shop_of(shopkeeper).shop_type != RoomKind::CandleShop as i32
+        if self.monsters.shop_of(shopkeeper).shop_type != RoomKind::CandleShop as i32
             || o.kind != CANDELABRUM_OF_INVOCATION
         {
             return false;
@@ -1507,7 +1502,7 @@ impl Game {
         let mut offer = price + contents;
         // Get shk's attention.
         self.rouse_shopkeeper(shopkeeper, true);
-        if self.is_angry(shopkeeper) {
+        if self.monsters.is_angry(shopkeeper) {
             // They become shop-objects, no pay.
             if self.hears_shopkeeper(shopkeeper) {
                 self.verbalize("Thank you, scum!");
@@ -1536,7 +1531,7 @@ impl Game {
             return;
         }
         // You dropped something of your own - probably want to sell it.
-        if self.shop_of(shopkeeper).robbed != 0 {
+        if self.monsters.shop_of(shopkeeper).robbed != 0 {
             // Bug-compatible with C (UB-033): contained gold counts as 1, and
             // any contribution makes up for the whole robbery.
             if is_gold {
@@ -1544,7 +1539,7 @@ impl Game {
             } else if contains_gold {
                 offer += 1;
             }
-            self.shop_of_mut(shopkeeper).robbed = 0;
+            self.monsters.shop_of_mut(shopkeeper).robbed = 0;
             if offer != 0 && self.hears_shopkeeper(shopkeeper) {
                 self.verbalize(
                     "Thank you for your contribution to restock this recently plundered shop.",
@@ -1568,7 +1563,7 @@ impl Game {
         }
         let base = i64::from(self.catalog.object_types.types[kind.index()].cost);
         if (!saleable && !(container && contents > 0))
-            || self.shop_of(shopkeeper).bill_count as usize == BILLSZ
+            || self.monsters.shop_of(shopkeeper).bill_count as usize == BILLSZ
             || matches!(class, BALL_CLASS | CHAIN_CLASS)
             || offer == 0
             || (class == FOOD_CLASS && eaten)
@@ -1637,7 +1632,7 @@ impl Game {
             b'n' // Previously specified "quit".
         };
         if answer == b'y' {
-            let more = if self.shop_of(shopkeeper).credit > 0 {
+            let more = if self.monsters.shop_of(shopkeeper).credit > 0 {
                 "additional "
             } else {
                 ""
@@ -1650,7 +1645,7 @@ impl Game {
                     format!("traded {what} for {credit} zorkmid{s} in {more}credit.")
                 }
             });
-            self.shop_of_mut(shopkeeper).credit += credit;
+            self.monsters.shop_of_mut(shopkeeper).credit += credit;
             if container {
                 self.mark_contents_free(object, shopkeeper, true);
             }
@@ -1766,9 +1761,9 @@ impl Game {
         let Some(shopkeeper) = self.attending_shopkeeper() else {
             return false;
         };
-        self.shop_of(shopkeeper).debit != 0
-            || (0..self.shop_of(shopkeeper).bill_count as usize).any(|i| {
-                let entry = self.shop_of(shopkeeper).bill[i];
+        self.monsters.shop_of(shopkeeper).debit != 0
+            || (0..self.monsters.shop_of(shopkeeper).bill_count as usize).any(|i| {
+                let entry = self.monsters.shop_of(shopkeeper).bill[i];
                 entry.used_up
                     || self
                         .objects
@@ -1802,8 +1797,8 @@ impl Game {
         put(self, "Unpaid articles already used up:");
         put(self, "");
         let mut total = 0;
-        for i in 0..self.shop_of(shopkeeper).bill_count as usize {
-            let entry = self.shop_of(shopkeeper).bill[i];
+        for i in 0..self.monsters.shop_of(shopkeeper).bill_count as usize {
+            let entry = self.monsters.shop_of(shopkeeper).bill[i];
             let Some(object) = self.objects.billed_object(entry.object_id) else {
                 self.impossible("Bad shopkeeper administration.");
                 self.destroy_window(window);
@@ -1828,7 +1823,7 @@ impl Game {
             let line = self.bill_line('x', &name, cost);
             put(self, &line);
         }
-        let debit = self.shop_of(shopkeeper).debit;
+        let debit = self.monsters.shop_of(shopkeeper).debit;
         if debit != 0 {
             // Additional shop debt which has no itemization available.
             if total != 0 {
@@ -1986,8 +1981,10 @@ impl Game {
             .next_here_chain(pile)
             .into_iter()
             .find(|&o| self.objects.get(o).class != COIN_CLASS)?;
-        (self.is_costly_spot(x, y) && !self.is_angry(shopkeeper) && !self.is_mute(shopkeeper))
-            .then_some(object)
+        (self.is_costly_spot(x, y)
+            && !self.monsters.is_angry(shopkeeper)
+            && !self.is_mute(shopkeeper))
+        .then_some(object)
     }
 
     /// The shopkeeper tells the prices of `first` and what lies below it.
@@ -2145,12 +2142,12 @@ impl Game {
         }
         let hears = self.hears_shopkeeper(shopkeeper);
         let player = self.hero_extras.player_name.clone();
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (robbed, following, surcharge) = (shop.robbed, shop.following, shop.surcharge);
         let (bill_count, debit, credit) = (shop.bill_count, shop.debit, shop.credit);
         let customer = shop.customer.clone();
         let says = |heard: &'static str, seen: &'static str| if hears { heard } else { seen };
-        if self.is_angry(shopkeeper) {
+        if self.monsters.is_angry(shopkeeper) {
             let (name, he) = self.in_call_order(
                 |g| g.shopkeeper_name_upper(shopkeeper),
                 |g| g.shopkeeper_he(shopkeeper),
@@ -2166,7 +2163,7 @@ impl Game {
                     let hello = self.hello(Some(shopkeeper));
                     self.verbalize(&format!("{hello} {player}!  I was looking for {customer}."));
                 }
-                self.shop_of_mut(shopkeeper).following = false;
+                self.monsters.shop_of_mut(shopkeeper).following = false;
             } else if hears {
                 let hello = self.hello(Some(shopkeeper));
                 self.verbalize(&format!("{hello} {player}!  Didn't you forget to pay?"));
@@ -2176,7 +2173,7 @@ impl Game {
                 self.print_message(&format!("{name} taps you on the {arm}."));
             }
         } else if bill_count != 0 {
-            let total = self.bill_total(shopkeeper) + debit;
+            let total = self.monsters.bill_total(shopkeeper) + debit;
             let how = says("says", "indicates");
             let (name, zorkmids) = self.in_call_order(
                 |g| g.shopkeeper_name_upper(shopkeeper),
@@ -2248,8 +2245,9 @@ impl Game {
     /// C: shk.c:replshk()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn shopkeeper_replaced(&mut self, old: MonsterId, new: MonsterId) {
-        if self.in_own_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
-            self.shop_of_mut(new).bill_state = BillState::Active;
+        if self.in_own_shop(old) && self.hero.shops[0] == self.monsters.shop_of(old).shop_room as u8
+        {
+            self.monsters.shop_of_mut(new).bill_state = BillState::Active;
         }
     }
 
@@ -2264,7 +2262,7 @@ impl Game {
                 .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
                 .into_iter()
                 .filter_map(|room| self.shop_resident(room))
-                .any(|shopkeeper| self.shop_of(shopkeeper).door == Coord { x, y });
+                .any(|shopkeeper| self.monsters.shop_of(shopkeeper).door == Coord { x, y });
             if !entrance {
                 return;
             }
@@ -2295,6 +2293,15 @@ impl Game {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }
+    }
+}
+
+impl MonsterStore {
+    /// The hero's credit, usage fees and debt for gold with `shopkeeper`.
+    /// C: credit_snap[][]
+    pub(crate) fn credit_snapshot(&self, shopkeeper: MonsterId) -> [i64; 3] {
+        let shop = self.shop_of(shopkeeper);
+        [shop.credit, shop.debit, shop.loan]
     }
 }
 

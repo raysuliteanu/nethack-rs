@@ -442,7 +442,7 @@ impl Game {
             self.monster_adjust_speed(monster, -1);
         }
         if heal != 0
-            && self.heal_monster(monster, heal, 0) != 0
+            && self.monsters.heal_monster(monster, heal, 0) != 0
             && self.display.vision.can_see_location(x, y)
         {
             let name = self.monster_name_upper(monster);

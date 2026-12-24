@@ -617,7 +617,7 @@ impl Game {
                 self.you_hear("something stop moving.");
             }
             let frozen = i32::from(self.monsters.get(monster).frozen_timeout);
-            self.paralyze_monster(monster, frozen + turns);
+            self.monsters.paralyze_monster(monster, frozen + turns);
         } else if able && species == PM_UMBER_HULK {
             tell(self, "confuses itself!");
             self.monsters.get_mut(monster).confused = true;

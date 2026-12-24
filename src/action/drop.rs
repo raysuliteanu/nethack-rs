@@ -1635,7 +1635,7 @@ impl Game {
             .shopkeeper_of(self.level.shop_room_at(x, y))
             .filter(|_| costly);
         let before = shopkeeper.map(|s| {
-            let shop = self.shop_of(s);
+            let shop = self.monsters.shop_of(s);
             (shop.debit, shop.robbed, !self.monsters.get(s).peaceful)
         });
         let mut price = 0;
@@ -1718,7 +1718,7 @@ impl Game {
         before: (i64, i64, bool),
     ) {
         let (debit, robbed, angry) = before;
-        if self.shop_of(shopkeeper).robbed > robbed {
+        if self.monsters.shop_of(shopkeeper).robbed > robbed {
             let zorkmids = self.currency(price);
             self.you(&format!("removed {price} {zorkmids} worth of goods!"));
             let m = self.monsters.get(shopkeeper);
@@ -1728,8 +1728,11 @@ impl Game {
                 .can_see_location(m.position.x, m.position.y)
             {
                 let player = self.hero_extras.player_name.clone();
-                if self.shop_of(shopkeeper).customer.is_empty() {
-                    self.shop_of_mut(shopkeeper).customer.clone_from(&player);
+                if self.monsters.shop_of(shopkeeper).customer.is_empty() {
+                    self.monsters
+                        .shop_of_mut(shopkeeper)
+                        .customer
+                        .clone_from(&player);
                 }
                 if angry {
                     let name = self.shopkeeper_name_upper(shopkeeper);
@@ -1744,7 +1747,7 @@ impl Game {
             self.anger_guards(false);
             return;
         }
-        let owed = self.shop_of(shopkeeper).debit - debit;
+        let owed = self.monsters.shop_of(shopkeeper).debit - debit;
         if owed > 0 {
             let (name, zorkmids) =
                 self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
@@ -1885,8 +1888,8 @@ impl Game {
         // "simultaneous" multiple breakage isn't drastically worse than single
         // breakage.
         let now = self.context.loop_state.hero_sequence;
-        let peaceful = !self.is_angry(shopkeeper);
-        let shop = self.shop_of_mut(shopkeeper);
+        let peaceful = !self.monsters.is_angry(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         let first = shop.break_turn != now;
         if first {
             shop.peaceful_at_break = peaceful;
@@ -1897,6 +1900,6 @@ impl Game {
         if loss > 0 && first && (room != self.hero.shops[0] || !self.level.inside_shop(hero)) {
             self.anger_shopkeeper(shopkeeper);
         }
-        self.shop_of_mut(shopkeeper).break_turn = now;
+        self.monsters.shop_of_mut(shopkeeper).break_turn = now;
     }
 }

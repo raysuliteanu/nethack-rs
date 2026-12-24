@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from muse.c, steal.c, o_init.c, mhitm.c,
-// mthrowu.c, mhitu.c, mondata.c, trap.c, music.c and artifact.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from muse.c, steal.c, o_init.c, mthrowu.c,
+// mhitu.c, mondata.c, trap.c, music.c, artifact.c and mhitm.c. The Git history
+// records each change and its date.
 //
 // Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -23,6 +23,7 @@ use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
@@ -259,7 +260,7 @@ impl Game {
                     "{name} is frightened to death, and unable to move."
                 ));
             }
-            self.paralyze_monster(monster, 3);
+            self.monsters.paralyze_monster(monster, 3);
             return;
         }
         if seen {
@@ -289,17 +290,6 @@ impl Game {
             }
             self.remove_monster(guest);
         }
-    }
-
-    /// Monster `monster` can't move for `turns` turns.
-    /// C: mhitm.c:paralyze_monst()
-    pub(crate) fn paralyze_monster(&mut self, monster: MonsterId, turns: i32) {
-        let m = self.monsters.get_mut(monster);
-        m.can_move = false;
-        m.frozen_timeout = turns.min(127) as _;
-        m.timed_sleep = false;
-        m.eating_timeout = 0; // Terminate any meal-in-progress.
-        m.strategy &= !(STRAT_WAITFORU);
     }
 
     /// When a monster zaps a wand give a message, deduct a charge, and if it
@@ -1341,7 +1331,7 @@ impl Game {
         let (known, look) = match defense {
             Defense::Healing => {
                 let amount = self.rng.dice(dice, 4);
-                self.heal_monster(monster, amount, 1);
+                self.monsters.heal_monster(monster, amount, 1);
                 if !cursed && blind {
                     self.cure_monster_blindness(monster, seen);
                 }
@@ -1349,7 +1339,8 @@ impl Game {
             }
             Defense::ExtraHealing => {
                 let amount = self.rng.dice(dice, 8);
-                self.heal_monster(monster, amount, if blessed { 5 } else { 2 });
+                self.monsters
+                    .heal_monster(monster, amount, if blessed { 5 } else { 2 });
                 if blind {
                     self.cure_monster_blindness(monster, seen);
                 }
@@ -1361,7 +1352,8 @@ impl Game {
                     blessed = false;
                 }
                 let maximum = self.monsters.get(monster).max_hit_points;
-                self.heal_monster(monster, maximum, if blessed { 8 } else { 4 });
+                self.monsters
+                    .heal_monster(monster, maximum, if blessed { 8 } else { 4 });
                 if blind && kind != POT_SICKNESS {
                     self.cure_monster_blindness(monster, seen);
                 }
@@ -1480,7 +1472,7 @@ impl Game {
         let (from_x, from_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         let saw = |bit: u64| m.seen_resistances & bit != 0;
         let no_rays = saw(M_SEEN_REFL)
-            || self.is_near_monster(
+            || self.monsters.is_near_monster(
                 monster,
                 Coord {
                     x: from_x,
@@ -2690,7 +2682,7 @@ impl Game {
         }
         let moves = self.clock.moves;
         if nutrition > 0
-            && let Some(memory) = self.tame_pet_memory_mut(monster)
+            && let Some(memory) = self.monsters.tame_pet_memory_mut(monster)
         {
             memory.hungry_time = memory.hungry_time.max(moves) + i64::from(nutrition);
             self.monsters.get_mut(monster).confused = false;
@@ -2940,6 +2932,19 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl MonsterStore {
+    /// Monster `monster` can't move for `turns` turns.
+    /// C: mhitm.c:paralyze_monst()
+    pub(crate) fn paralyze_monster(&mut self, monster: MonsterId, turns: i32) {
+        let m = self.get_mut(monster);
+        m.can_move = false;
+        m.frozen_timeout = turns.min(127) as _;
+        m.timed_sleep = false;
+        m.eating_timeout = 0; // Terminate any meal-in-progress.
+        m.strategy &= !(STRAT_WAITFORU);
     }
 }
 

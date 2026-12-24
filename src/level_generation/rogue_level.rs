@@ -385,7 +385,7 @@ impl Game {
         } else {
             "Glenn Wichman"
         };
-        self.name_monster(ghost, name);
+        self.monsters.name_monster(ghost, name);
 
         if self.rng.below(4) != 0 {
             let o = self.make_object_at(FOOD_RATION, x, y, false, false);

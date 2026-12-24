@@ -775,7 +775,7 @@ impl Game {
             self.you("can't.  There isn't anywhere for you to stand.");
             return false;
         }
-        if self.monster_has_given_name(steed) {
+        if self.monsters.monster_has_given_name(steed) {
             let name = self.monster_name(steed);
             self.you(&format!("dismount {name}."));
         } else {
@@ -934,7 +934,7 @@ impl Game {
     /// The name of `steed`, with no article if it has one of its own, as traps
     /// tell of it.
     pub(crate) fn steed_name(&mut self, steed: MonsterId, adjective: Option<&str>) -> String {
-        let article = if self.monster_has_given_name(steed) && !self.hero.hallucination() {
+        let article = if self.monsters.monster_has_given_name(steed) && !self.hero.hallucination() {
             Article::None
         } else {
             Article::The

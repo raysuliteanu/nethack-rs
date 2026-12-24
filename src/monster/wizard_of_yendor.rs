@@ -339,7 +339,7 @@ impl Game {
             Strategy::Hero(prize) | Strategy::Floor(prize) | Strategy::Monster(prize) => {
                 let no_teleport = self.no_teleport_level(monster);
                 if !is_on_map(goal.x, goal.y)
-                    || (no_teleport && !self.is_near_monster(monster, goal))
+                    || (no_teleport && !self.monsters.is_near_monster(monster, goal))
                 {
                     return;
                 }
@@ -400,7 +400,7 @@ impl Game {
             && m.hit_points <= m.max_hit_points - 8
         {
             let amount = self.rng.roll(8);
-            self.heal_monster(monster, amount, 0);
+            self.monsters.heal_monster(monster, amount, 0);
             return true;
         }
         false

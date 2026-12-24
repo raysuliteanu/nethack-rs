@@ -125,7 +125,7 @@ impl Game {
         let used = self.hero_extras.pet_name_used;
         self.hero_extras.pet_name_used += 1;
         if used == 0 && !pet_name.is_empty() {
-            self.name_monster(monster, &pet_name);
+            self.monsters.name_monster(monster, &pet_name);
         }
         self.init_pet_memory(monster, true);
         Some(monster)
@@ -232,7 +232,7 @@ impl Game {
             }
             // If figurine has been named, give same name to the monster.
             if let Some(name) = name {
-                self.name_monster(monster, &name);
+                self.monsters.name_monster(monster, &name);
             }
         }
         if tame {

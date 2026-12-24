@@ -25,7 +25,7 @@ use crate::monster::Monster;
 use crate::monster::body_parts::{EYE, HAND};
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
-use crate::monster::{BillState, ShopkeeperInfo};
+use crate::monster::{BillState, MonsterStore, ShopkeeperInfo};
 use crate::object::names::grammar::possessive;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -46,33 +46,6 @@ fn room_letters(rooms: &[u8]) -> Vec<u8> {
 }
 
 impl Game {
-    /// What shopkeeper `shopkeeper` keeps track of.
-    /// C macro: mextra.h:ESHK()
-    pub(crate) fn shop_of(&self, shopkeeper: MonsterId) -> &ShopkeeperInfo {
-        self.monsters
-            .get(shopkeeper)
-            .extensions
-            .as_ref()
-            .and_then(|x| x.shopkeeper.as_ref())
-            .expect("a shopkeeper has its extension")
-    }
-
-    /// See [`Game::shop_of`].
-    pub(crate) fn shop_of_mut(&mut self, shopkeeper: MonsterId) -> &mut ShopkeeperInfo {
-        self.monsters
-            .get_mut(shopkeeper)
-            .extensions
-            .as_mut()
-            .and_then(|x| x.shopkeeper.as_mut())
-            .expect("a shopkeeper has its extension")
-    }
-
-    /// What kind of shop `shopkeeper` keeps, in words.
-    pub(crate) fn shop_kind_name(&self, shopkeeper: MonsterId) -> &'static str {
-        let kind = self.shop_of(shopkeeper).shop_type - RoomKind::Shop as i32;
-        SHTYPES[kind as usize].name
-    }
-
     /// Who keeps the shop in room `room`, wherever they are on the level. C
     /// keeps a pointer to them in the room.
     /// C: shk.c:set_residency()
@@ -86,7 +59,7 @@ impl Game {
             .find(|&id| {
                 let m = self.monsters.get(id);
                 m.is_shopkeeper && !m.is_dead() && {
-                    let shop = self.shop_of(id);
+                    let shop = self.monsters.shop_of(id);
                     shop.shop_room as u8 == room && shop.shop_level == self.hero.level
                 }
             })
@@ -99,8 +72,8 @@ impl Game {
         // C 5.0.1 warns of a missing shopkeeper while `shkready` is unset
         // only in development builds; a released game does nothing.
         let shopkeeper = self.shop_resident(room)?;
-        if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
-            self.rile_shopkeeper(shopkeeper);
+        if self.monsters.is_angry(shopkeeper) && !self.monsters.shop_of(shopkeeper).surcharge {
+            self.monsters.rile_shopkeeper(shopkeeper);
         }
         Some(shopkeeper)
     }
@@ -120,41 +93,17 @@ impl Game {
             .into_iter()
             .filter(|&id| {
                 let m = self.monsters.get(id);
-                !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
+                !m.is_dead()
+                    && m.is_shopkeeper
+                    && (!with_bill || self.monsters.shop_of(id).bill_count != 0)
             })
             .collect();
         for &shopkeeper in &found {
-            if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
-                self.rile_shopkeeper(shopkeeper);
+            if self.monsters.is_angry(shopkeeper) && !self.monsters.shop_of(shopkeeper).surcharge {
+                self.monsters.rile_shopkeeper(shopkeeper);
             }
         }
         found
-    }
-
-    /// The first shopkeeper (with a bill) on the level's monster list from
-    /// `from` on; if they are angry, prices go up now.
-    /// C: shk.c:next_shkp()
-    pub(super) fn next_shopkeeper(
-        &mut self,
-        from: Option<MonsterId>,
-        with_bill: bool,
-    ) -> Option<MonsterId> {
-        let found = std::iter::successors(from, |&id| self.monsters.get(id).next).find(|&id| {
-            let m = self.monsters.get(id);
-            !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
-        });
-        if let Some(shopkeeper) = found
-            && self.is_angry(shopkeeper)
-            && !self.shop_of(shopkeeper).surcharge
-        {
-            self.rile_shopkeeper(shopkeeper);
-        }
-        found
-    }
-
-    /// C macro: shk.c:ANGRY()
-    pub(crate) fn is_angry(&self, shopkeeper: MonsterId) -> bool {
-        !self.monsters.get(shopkeeper).peaceful
     }
 
     /// Whether the hero hears `shopkeeper` speak.
@@ -178,7 +127,7 @@ impl Game {
     /// What shopkeeper `shopkeeper` is called.
     /// C: shknam.c:shkname()
     pub(crate) fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
-        let mut name = self.shop_of(shopkeeper).name.clone();
+        let mut name = self.monsters.shop_of(shopkeeper).name.clone();
         if self.hero.hallucination() && !self.program.state.game_over {
             // C first asks for the monster's name, which is random.
             self.random_monster_name();
@@ -208,6 +157,7 @@ impl Game {
         m.is_shopkeeper
             && self.level.in_town(m.position)
             && self
+                .monsters
                 .shop_of(shopkeeper)
                 .name
                 .trim_start_matches(|c: char| !c.is_ascii_alphabetic())
@@ -256,7 +206,7 @@ impl Game {
     /// Shopkeeper `shopkeeper` leaves this life: their shop closes.
     /// C: shk.c:shkgone()
     pub(crate) fn shopkeeper_gone(&mut self, shopkeeper: MonsterId) {
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if shop.shop_level != self.hero.level {
             return;
         }
@@ -281,38 +231,8 @@ impl Game {
         }
         if self.hero.hero_shops().contains(&room) {
             self.settle_bill(Some(shopkeeper));
-            self.shop_of_mut(shopkeeper).bill_state = BillState::None;
+            self.monsters.shop_of_mut(shopkeeper).bill_state = BillState::None;
             self.hero.remove_hero_shop(room);
-        }
-    }
-
-    /// `shopkeeper` is no longer angry. With `clear_surcharge`, prices go down
-    /// again.
-    /// C: shk.c:pacify_shk()
-    pub(crate) fn calm_shopkeeper(&mut self, shopkeeper: MonsterId, clear_surcharge: bool) {
-        self.monsters.get_mut(shopkeeper).peaceful = true;
-        let shop = self.shop_of_mut(shopkeeper);
-        if clear_surcharge && shop.surcharge {
-            shop.surcharge = false;
-            let count = shop.bill_count as usize;
-            for entry in &mut shop.bill[..count] {
-                // Undo a 33% increase.
-                entry.price -= (entry.price + 3) / 4;
-            }
-        }
-    }
-
-    /// `shopkeeper` is angry, and prices go up.
-    /// C: shk.c:rile_shk()
-    fn rile_shopkeeper(&mut self, shopkeeper: MonsterId) {
-        self.monsters.get_mut(shopkeeper).peaceful = false;
-        let shop = self.shop_of_mut(shopkeeper);
-        if !shop.surcharge {
-            shop.surcharge = true;
-            let count = shop.bill_count as usize;
-            for entry in &mut shop.bill[..count] {
-                entry.price += (entry.price + 2) / 3;
-            }
         }
     }
 
@@ -343,7 +263,7 @@ impl Game {
     /// `dismiss_kops`.
     /// C: shk.c:home_shk()
     pub(super) fn send_shopkeeper_home(&mut self, shopkeeper: MonsterId, dismiss_kops: bool) {
-        let at = self.shop_of(shopkeeper).usual_position;
+        let at = self.monsters.shop_of(shopkeeper).usual_position;
         self.move_monster_to(shopkeeper, at, RLOC_NOMSG);
         self.level.has_shop = true;
         if dismiss_kops {
@@ -357,16 +277,16 @@ impl Game {
     fn angry_shopkeeper_exists(&mut self) -> bool {
         self.shopkeepers(false)
             .into_iter()
-            .any(|shopkeeper| self.is_angry(shopkeeper))
+            .any(|shopkeeper| self.monsters.is_angry(shopkeeper))
     }
 
     /// `shopkeeper` is satisfied: calm again and back in their shop.
     /// C: shk.c:make_happy_shk()
     /// C: shk.c:make_happy_shoppers()
     pub(crate) fn pacify_shopkeeper(&mut self, shopkeeper: MonsterId, silent_kops: bool) {
-        let was_mad = self.is_angry(shopkeeper);
-        self.calm_shopkeeper(shopkeeper, false);
-        let shop = self.shop_of_mut(shopkeeper);
+        let was_mad = self.monsters.is_angry(shopkeeper);
+        self.monsters.calm_shopkeeper(shopkeeper, false);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         shop.following = false;
         shop.robbed = 0;
         let (home, door) = (shop.shop_level, shop.door);
@@ -394,7 +314,7 @@ impl Game {
                 }
                 // Arrive near shop's door; dismiss kops when that level is
                 // revisited.
-                self.shop_of_mut(shopkeeper).dismiss_kops = true;
+                self.monsters.shop_of_mut(shopkeeper).dismiss_kops = true;
                 self.monster_drop_special_objects(shopkeeper);
                 self.migrate_to_level_near(shopkeeper, home, door);
             }
@@ -423,7 +343,7 @@ impl Game {
         let m = self.monsters.get(shopkeeper);
         let hero = self.hero.position;
         if m.is_helpless()
-            || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
+            || (self.hero.shops[0] == self.monsters.shop_of(shopkeeper).shop_room as u8
                 && self.level.inside_shop(hero))
             || nethack_data::support::util::distance_squared(m.position, Coord { x, y }) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
@@ -470,9 +390,9 @@ impl Game {
         if !self.monsters.get(shopkeeper).is_shopkeeper {
             return;
         }
-        self.rile_shopkeeper(shopkeeper);
+        self.monsters.rile_shopkeeper(shopkeeper);
         let player = self.hero_extras.player_name.clone();
-        let shop = self.shop_of_mut(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         shop.customer = player;
         shop.following = true;
         // Shopkeeper networking: what is free stops being so.
@@ -490,15 +410,15 @@ impl Game {
     /// `shopkeeper` is robbed of what the hero owes, and pursues them.
     /// C: shk.c:make_angry_shk()
     pub(crate) fn anger_shopkeeper(&mut self, shopkeeper: MonsterId) {
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if shop.bill_count != 0 || shop.debit != 0 || shop.loan != 0 || shop.credit != 0 {
-            let owed = self.bill_total(shopkeeper) + shop.debit + shop.loan - shop.credit;
-            let shop = self.shop_of_mut(shopkeeper);
+            let owed = self.monsters.bill_total(shopkeeper) + shop.debit + shop.loan - shop.credit;
+            let shop = self.monsters.shop_of_mut(shopkeeper);
             shop.robbed = (shop.robbed + owed).max(0);
             self.settle_bill(Some(shopkeeper));
         }
         let name = self.shopkeeper_name_upper(shopkeeper);
-        let how = if self.is_angry(shopkeeper) {
+        let how = if self.monsters.is_angry(shopkeeper) {
             "is furious"
         } else {
             "gets angry"
@@ -652,7 +572,8 @@ impl Game {
         let in_reach =
             self.monsters.get(shopkeeper).species != PM_GRID_BUG || x == hero.x || y == hero.y;
         if hero_distance < 3 && in_reach {
-            if self.is_angry(shopkeeper) || (self.conflict() && !self.resists_conflict(shopkeeper))
+            if self.monsters.is_angry(shopkeeper)
+                || (self.conflict() && !self.resists_conflict(shopkeeper))
             {
                 if self.hero_displaced() {
                     let name = self.shopkeeper_name(shopkeeper);
@@ -661,13 +582,13 @@ impl Game {
                 self.monster_attacks_hero(shopkeeper);
                 return SpecialMove::Stayed;
             }
-            if self.shop_of(shopkeeper).following
+            if self.monsters.shop_of(shopkeeper).following
                 && let Some(result) = self.shopkeeper_dunning(shopkeeper, hero_distance)
             {
                 return result;
             }
         }
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (following, door, robbed) = (shop.following, shop.door, shop.robbed);
         let (bill_count, debit) = (shop.bill_count, shop.debit);
         let mut goal = shop.usual_position;
@@ -681,7 +602,7 @@ impl Game {
                 return SpecialMove::Ordinary; // Leave it to m_move().
             }
             goal = hero;
-        } else if self.is_angry(shopkeeper) {
+        } else if self.monsters.is_angry(shopkeeper) {
             // Move towards the hero if they can be seen.
             if self.monsters.get(shopkeeper).can_see && self.monster_can_see_hero(shopkeeper) {
                 goal = hero;
@@ -731,7 +652,7 @@ impl Game {
     /// C: shk.c:shk_move()
     fn shopkeeper_dunning(&mut self, shopkeeper: MonsterId, distance: i32) -> Option<SpecialMove> {
         let player = self.hero_extras.player_name.clone();
-        let customer = self.shop_of(shopkeeper).customer.clone();
+        let customer = self.monsters.shop_of(shopkeeper).customer.clone();
         if customer != player {
             if self.hears_shopkeeper(shopkeeper) {
                 let hello = self.hello(Some(shopkeeper));
@@ -739,7 +660,7 @@ impl Game {
                     "{hello}, {player}!  I was looking for {customer}."
                 ));
             }
-            self.shop_of_mut(shopkeeper).following = false;
+            self.monsters.shop_of_mut(shopkeeper).following = false;
             return Some(SpecialMove::Stayed);
         }
         if self.clock.moves > self.context.loop_state.dunning_time + 4 {
@@ -758,7 +679,7 @@ impl Game {
             if self.rng.below(9) == 0 {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} doesn't like customers who don't pay."));
-                self.rile_shopkeeper(shopkeeper);
+                self.monsters.rile_shopkeeper(shopkeeper);
             }
         }
         (distance < 2).then_some(SpecialMove::Stayed)
@@ -768,9 +689,11 @@ impl Game {
     /// back now.
     /// C: shk.c:after_shk_move()
     pub(crate) fn after_shopkeeper_move(&mut self, shopkeeper: MonsterId) {
-        if self.shop_of(shopkeeper).bill_state == BillState::Away && self.in_own_shop(shopkeeper) {
+        if self.monsters.shop_of(shopkeeper).bill_state == BillState::Away
+            && self.in_own_shop(shopkeeper)
+        {
             // Reset bill_p, need to re-calc player's occupancy too.
-            self.shop_of_mut(shopkeeper).bill_state = BillState::Active;
+            self.monsters.shop_of_mut(shopkeeper).bill_state = BillState::Active;
             // Only do so if game is still ongoing.
             if !self.program.state.game_over {
                 self.check_special_room(false);
@@ -833,7 +756,7 @@ impl Game {
         }
         let m = self.monsters.get(shopkeeper);
         let far = !self.hero.is_within_hero_distance(m.position, 5);
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
             return;
         }
@@ -852,7 +775,7 @@ impl Game {
                 } else if language == 1 {
                     self.monster_growls(shopkeeper);
                 }
-                self.rile_shopkeeper(shopkeeper);
+                self.monsters.rile_shopkeeper(shopkeeper);
                 return;
             }
             let name = self.shopkeeper_name_upper(shopkeeper);
@@ -902,7 +825,7 @@ impl Game {
         if !self.in_own_shop(shopkeeper) {
             return; // Shopkeeper has moved to another room.
         }
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if shop.bill_count == 0 && shop.debit == 0 {
             return; // The hero has paid.
         }
@@ -944,7 +867,7 @@ impl Game {
         if !self.in_own_shop(shopkeeper) {
             return;
         }
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if shop.bill_count == 0 && shop.debit == 0 {
             return;
         }
@@ -958,8 +881,9 @@ impl Game {
     /// C: shk.c:rob_shop()
     fn rob_shop(&mut self, shopkeeper: MonsterId) -> bool {
         self.rouse_shopkeeper(shopkeeper, true);
-        let mut total = self.bill_total(shopkeeper) + self.shop_of(shopkeeper).debit;
-        let credit = self.shop_of(shopkeeper).credit;
+        let mut total =
+            self.monsters.bill_total(shopkeeper) + self.monsters.shop_of(shopkeeper).debit;
+        let credit = self.monsters.shop_of(shopkeeper).credit;
         if credit >= total {
             let zorkmids = self.currency(credit);
             self.your(&format!(
@@ -974,13 +898,13 @@ impl Game {
         if total == 0 {
             return false;
         }
-        self.shop_of_mut(shopkeeper).robbed += total;
+        self.monsters.shop_of_mut(shopkeeper).robbed += total;
         let zorkmids = self.currency(total);
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
         let (zorkmids, name) =
             self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
         let whose = crate::object::names::grammar::possessive(&name);
-        let shop = self.shop_kind_name(shopkeeper);
+        let shop = self.monsters.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
         if self.hero_extras.role.species != PM_ROGUE {
@@ -1063,7 +987,7 @@ impl Game {
         };
         if !self.in_own_shop(shopkeeper) {
             // Dismiss the shopkeeper's bill.
-            self.shop_of_mut(shopkeeper).bill_state = BillState::Away;
+            self.monsters.shop_of_mut(shopkeeper).bill_state = BillState::Away;
             if !known_empty {
                 self.report_deserted_shop(room);
             }
@@ -1072,7 +996,7 @@ impl Game {
         const ACH_SHOP: i8 = 17;
         self.record_achievement(ACH_SHOP);
         let player = self.hero_extras.player_name.clone();
-        let shop = self.shop_of_mut(shopkeeper);
+        let shop = self.monsters.shop_of_mut(shopkeeper);
         shop.bill_state = BillState::Active;
         if (shop.visit_count == 0 || !shop.customer.is_empty())
             && !shop.customer.eq_ignore_ascii_case(&player)
@@ -1081,9 +1005,9 @@ impl Game {
             shop.visit_count = 0;
             shop.following = false;
             shop.customer = player;
-            self.calm_shopkeeper(shopkeeper, true);
+            self.monsters.calm_shopkeeper(shopkeeper, true);
         }
-        if self.is_mute(shopkeeper) || self.shop_of(shopkeeper).following {
+        if self.is_mute(shopkeeper) || self.monsters.shop_of(shopkeeper).following {
             return; // No dialog.
         }
         if self.hero.invisible() {
@@ -1123,9 +1047,9 @@ impl Game {
         let kind = SHTYPES[kind as usize - RoomKind::Shop as usize].name;
         let player = self.hero_extras.player_name.clone();
         let hears = self.hears_shopkeeper(shopkeeper);
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let (surcharge, robbed) = (shop.surcharge, shop.robbed);
-        if self.is_angry(shopkeeper) {
+        if self.monsters.is_angry(shopkeeper) {
             if hears {
                 let whose = possessive(&self.shopkeeper_name(shopkeeper));
                 self.verbalize(&format!(
@@ -1168,7 +1092,7 @@ impl Game {
                 self.print_message(&format!("{name} is combing through {his} inventory list."));
             }
         } else {
-            let shop = self.shop_of_mut(shopkeeper);
+            let shop = self.monsters.shop_of_mut(shopkeeper);
             let again = if shop.visit_count != 0 { " again" } else { "" };
             shop.visit_count += 1;
             let whose = possessive(&self.shopkeeper_name(shopkeeper));
@@ -1197,7 +1121,7 @@ impl Game {
         let (picks, mattocks) = (count(self, PICK_AXE), count(self, DWARVISH_MATTOCK));
         if picks == 0 && mattocks == 0 {
             if let Some(steed) = self.hero.steed {
-                let upset = self.shop_of(shopkeeper).surcharge;
+                let upset = self.monsters.shop_of(shopkeeper).surcharge;
                 if self.hears_shopkeeper(shopkeeper) {
                     let name = self.monster_name_your(steed);
                     self.verbalize(&if upset {
@@ -1234,7 +1158,7 @@ impl Game {
             ("mattock", mattocks)
         };
         let s = if count == 1 { "" } else { "s" };
-        let not_upset = !self.shop_of(shopkeeper).surcharge;
+        let not_upset = !self.monsters.shop_of(shopkeeper).surcharge;
         if self.hears_shopkeeper(shopkeeper) {
             self.verbalize(&if not_upset {
                 format!("Will you please leave your {tool}{s} outside?")
@@ -1309,7 +1233,7 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(shopkeeper);
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         if !self.in_own_shop(shopkeeper)
             || (m.position) != shop.usual_position
             // Actually, the shopkeeper should be made to block _any_ door,
@@ -1337,7 +1261,7 @@ impl Game {
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             return false;
         };
-        let shop = self.shop_of(shopkeeper);
+        let shop = self.monsters.shop_of(shopkeeper);
         let post = shop.usual_position;
         if !self.in_own_shop(shopkeeper) || shop.door != hero {
             return false;
@@ -1372,7 +1296,7 @@ impl Game {
     fn shopkeeper_is_impaired(&self, shopkeeper: MonsterId) -> bool {
         !self.in_own_shop(shopkeeper)
             || self.monsters.get(shopkeeper).is_helpless()
-            || self.shop_of(shopkeeper).following
+            || self.monsters.shop_of(shopkeeper).following
     }
 
     /// Whether `shopkeeper` can repair `damage` now.
@@ -1400,7 +1324,7 @@ impl Game {
         {
             return false;
         }
-        let room = self.shop_of(shopkeeper).shop_room as u8;
+        let room = self.monsters.shop_of(shopkeeper).shop_room as u8;
         self.level
             .in_rooms(x, y, Some(RoomKind::Shop))
             .contains(&room)
@@ -1504,7 +1428,9 @@ impl Game {
             self.update_location(x, y);
         } else if is_wall {
             let hero = self.hero.position;
-            if self.level.shop_room_inside(hero) == self.shop_of(shopkeeper).shop_room as u8 {
+            if self.level.shop_room_inside(hero)
+                == self.monsters.shop_of(shopkeeper).shop_room as u8
+            {
                 self.you_feel("more claustrophobic than before.");
             } else if !self.hero.deaf() && self.rng.below(10) == 0 {
                 self.message_no_repeat("The dungeon acoustics noticeably change.");
@@ -1566,7 +1492,7 @@ impl Game {
     /// C: shk.c:litter_scatter()
     /// C: shk.c:litter_newsyms()
     fn clear_litter(&mut self, shopkeeper: MonsterId, x: i16, y: i16) -> Vec<(i16, i16)> {
-        let room = self.shop_of(shopkeeper).shop_room as u8;
+        let room = self.monsters.shop_of(shopkeeper).shop_room as u8;
         let pile = |g: &Game| g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         if pile(self).is_none() || self.level.terrain_at(x, y).is_room() {
             return Vec::new();
@@ -1630,11 +1556,11 @@ impl Game {
                 (m.position.x, m.position.y)
             };
             if self.objects.get(object).unpaid && self.is_costly_spot(to_x, to_y) {
-                let owner = if self.bill_index(object, shopkeeper).is_some() {
+                let owner = if self.monsters.bill_index(object, shopkeeper).is_some() {
                     Some(shopkeeper)
                 } else {
                     self.owner_of(object, to_x, to_y)
-                        .filter(|&owner| self.bill_index(object, owner).is_some())
+                        .filter(|&owner| self.monsters.bill_index(object, owner).is_some())
                 };
                 if let Some(owner) = owner {
                     self.take_off_bill(object, owner);
@@ -1761,9 +1687,9 @@ impl Game {
             return;
         };
         let animal = self.monster_type_of(shopkeeper).sound <= MS_ANIMAL;
-        self.shop_of_mut(shopkeeper).customer = self.hero_extras.player_name.clone();
+        self.monsters.shop_of_mut(shopkeeper).customer = self.hero_extras.player_name.clone();
         // If the shopkeeper is already on the war path, be sure it's all out.
-        if self.is_angry(shopkeeper) || self.shop_of(shopkeeper).following {
+        if self.monsters.is_angry(shopkeeper) || self.monsters.shop_of(shopkeeper).following {
             self.shopkeeper_pursues(shopkeeper);
             return;
         }
@@ -1815,7 +1741,7 @@ impl Game {
             }
             self.move_monster_to(shopkeeper, at, RLOC_MSG);
         }
-        let funds = self.money_count() + self.shop_of(shopkeeper).credit;
+        let funds = self.money_count() + self.monsters.shop_of(shopkeeper).credit;
         if (!self.hero.is_within_hero_distance(at, 1) && !in_shop)
             || cannot_mollify
             || funds < cost
@@ -1855,7 +1781,7 @@ impl Game {
             self.print_message(&format!("Mollified, {name} accepts your restitution."));
             // Move shk back to their home loc.
             self.send_shopkeeper_home(shopkeeper, false);
-            self.calm_shopkeeper(shopkeeper, false);
+            self.monsters.calm_shopkeeper(shopkeeper, false);
             let m = self.monsters.get(shopkeeper);
             if (m.position.x, m.position.y) != before {
                 if was_outside && self.can_spot_monster(shopkeeper) {
@@ -1908,7 +1834,7 @@ impl Game {
                 .is_some_and(|shopkeeper| {
                     self.in_own_shop(shopkeeper)
                         && self.level.inside_shop(Coord { x, y })
-                        && self.shop_of(shopkeeper).usual_position != Coord { x, y }
+                        && self.monsters.shop_of(shopkeeper).usual_position != Coord { x, y }
                 })
     }
 
@@ -1919,7 +1845,7 @@ impl Game {
         self.in_own_shop(shopkeeper)
             && crate::dungeon::level::is_on_map(x, y)
             && (self.level.cell(Coord { x, y }).is_ok_and(|c| c.edge)
-                || self.shop_of(shopkeeper).usual_position == Coord { x, y })
+                || self.monsters.shop_of(shopkeeper).usual_position == Coord { x, y })
     }
 
     /// C: shk.c:inhishop()
@@ -1942,6 +1868,89 @@ impl Game {
                     Some(crate::dungeon::level::RoomKind::Shop),
                 )
                 .contains(&(shopkeeper_info.shop_room as u8))
+    }
+}
+
+impl MonsterStore {
+    /// What shopkeeper `shopkeeper` keeps track of.
+    /// C macro: mextra.h:ESHK()
+    pub(crate) fn shop_of(&self, shopkeeper: MonsterId) -> &ShopkeeperInfo {
+        self.get(shopkeeper)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.shopkeeper.as_ref())
+            .expect("a shopkeeper has its extension")
+    }
+
+    /// See [`MonsterStore::shop_of`].
+    pub(crate) fn shop_of_mut(&mut self, shopkeeper: MonsterId) -> &mut ShopkeeperInfo {
+        self.get_mut(shopkeeper)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.shopkeeper.as_mut())
+            .expect("a shopkeeper has its extension")
+    }
+
+    /// What kind of shop `shopkeeper` keeps, in words.
+    pub(crate) fn shop_kind_name(&self, shopkeeper: MonsterId) -> &'static str {
+        let kind = self.shop_of(shopkeeper).shop_type - RoomKind::Shop as i32;
+        SHTYPES[kind as usize].name
+    }
+
+    /// The first shopkeeper (with a bill) on the level's monster list from
+    /// `from` on; if they are angry, prices go up now.
+    /// C: shk.c:next_shkp()
+    pub(super) fn next_shopkeeper(
+        &mut self,
+        from: Option<MonsterId>,
+        with_bill: bool,
+    ) -> Option<MonsterId> {
+        let found = std::iter::successors(from, |&id| self.get(id).next).find(|&id| {
+            let m = self.get(id);
+            !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
+        });
+        if let Some(shopkeeper) = found
+            && self.is_angry(shopkeeper)
+            && !self.shop_of(shopkeeper).surcharge
+        {
+            self.rile_shopkeeper(shopkeeper);
+        }
+        found
+    }
+
+    /// C macro: shk.c:ANGRY()
+    pub(crate) fn is_angry(&self, shopkeeper: MonsterId) -> bool {
+        !self.get(shopkeeper).peaceful
+    }
+
+    /// `shopkeeper` is no longer angry. With `clear_surcharge`, prices go down
+    /// again.
+    /// C: shk.c:pacify_shk()
+    pub(crate) fn calm_shopkeeper(&mut self, shopkeeper: MonsterId, clear_surcharge: bool) {
+        self.get_mut(shopkeeper).peaceful = true;
+        let shop = self.shop_of_mut(shopkeeper);
+        if clear_surcharge && shop.surcharge {
+            shop.surcharge = false;
+            let count = shop.bill_count as usize;
+            for entry in &mut shop.bill[..count] {
+                // Undo a 33% increase.
+                entry.price -= (entry.price + 3) / 4;
+            }
+        }
+    }
+
+    /// `shopkeeper` is angry, and prices go up.
+    /// C: shk.c:rile_shk()
+    fn rile_shopkeeper(&mut self, shopkeeper: MonsterId) {
+        self.get_mut(shopkeeper).peaceful = false;
+        let shop = self.shop_of_mut(shopkeeper);
+        if !shop.surcharge {
+            shop.surcharge = true;
+            let count = shop.bill_count as usize;
+            for entry in &mut shop.bill[..count] {
+                entry.price += (entry.price + 2) / 3;
+            }
+        }
     }
 }
 

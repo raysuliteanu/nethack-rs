@@ -20,6 +20,7 @@
 use crate::combat::monster_missiles::exclamation;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -90,17 +91,6 @@ fn size_name(size: u8) -> &'static str {
 }
 
 impl Game {
-    /// `monster` is a mimic that poses as a box or door, which have locks.
-    /// C macro: zap.c:box_or_door()
-    fn poses_with_lock(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        match m.appearance_kind() {
-            APPEARANCE_OBJECT => [CHEST, LARGE_BOX].contains(&ObjectTypeId(m.appearance as i16)),
-            APPEARANCE_FURNITURE => (S_vodoor..=S_hcdoor).contains(&m.appearance),
-            _ => false,
-        }
-    }
-
     /// `monster` is hit by the effect of the hero's wand or spell `zapped`;
     /// true if that stops the beam.
     /// C: zap.c:bhitm()
@@ -172,7 +162,7 @@ impl Game {
                         self.reveal_mimic(monster);
                     }
                     self.monster_changes_speed(monster, -1, Some(zapped), false);
-                    self.check_gear_next_turn(monster); // Might want speed boots.
+                    self.monsters.check_gear_next_turn(monster); // Might want speed boots.
                     if self.hero.is_engulfing_hero(monster) && t.is_whirly() {
                         let name = self.monster_name(monster);
                         self.you(&format!("disrupt {name}!"));
@@ -187,7 +177,7 @@ impl Game {
                         self.reveal_mimic(monster);
                     }
                     self.monster_changes_speed(monster, 1, Some(zapped), false);
-                    self.check_gear_next_turn(monster); // Might want speed boots.
+                    self.monsters.check_gear_next_turn(monster); // Might want speed boots.
                 }
                 // Wake but don't anger a peaceful target.
                 out.helpful = true;
@@ -248,7 +238,7 @@ impl Game {
                 }
             }
             WAN_LOCKING | SPE_WIZARD_LOCK => {
-                if disguised_mimic && self.poses_with_lock(monster) {
+                if disguised_mimic && self.monsters.poses_with_lock(monster) {
                     self.report_mimic(monster, true);
                     self.reveal_mimic(monster);
                 }
@@ -261,7 +251,7 @@ impl Game {
                 out.learns = true;
             }
             WAN_OPENING | SPE_KNOCK => {
-                if disguised_mimic && self.poses_with_lock(monster) {
+                if disguised_mimic && self.monsters.poses_with_lock(monster) {
                     self.report_mimic(monster, true);
                     self.reveal_mimic(monster);
                 }
@@ -539,7 +529,7 @@ impl Game {
         }
         let missing = m.max_hit_points - m.hit_points;
         out.wakes = false; // Waking it makes the target angry.
-        self.heal_monster(monster, amount, 0);
+        self.monsters.heal_monster(monster, amount, 0);
         let seen = self.can_see_monster(monster);
         // Plain healing must be blessed to cure blindness.
         if skilled || extra {
@@ -1245,6 +1235,19 @@ impl Game {
             }
         } else if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
             self.map_invisible(x, y);
+        }
+    }
+}
+
+impl MonsterStore {
+    /// `monster` is a mimic that poses as a box or door, which have locks.
+    /// C macro: zap.c:box_or_door()
+    fn poses_with_lock(&self, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        match m.appearance_kind() {
+            APPEARANCE_OBJECT => [CHEST, LARGE_BOX].contains(&ObjectTypeId(m.appearance as i16)),
+            APPEARANCE_FURNITURE => (S_vodoor..=S_hcdoor).contains(&m.appearance),
+            _ => false,
         }
     }
 }

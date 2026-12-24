@@ -2451,7 +2451,7 @@ impl Game {
             return;
         }
         let hero = self.hero.position;
-        let near = self.is_near_monster(monster, hero);
+        let near = self.monsters.is_near_monster(monster, hero);
         match damage_type {
             AD_PLYS => self.monster_paralyzes_attacker(monster, damage),
             AD_COLD if near => {
@@ -2463,7 +2463,7 @@ impl Game {
                 self.monster_damages_hero(monster, damage);
                 // Monster gets stronger with your heat!
                 let heal = (damage + self.rng.below(2)) / 2;
-                self.heal_monster(monster, heal, (damage + 1) / 2);
+                self.monsters.heal_monster(monster, heal, (damage + 1) / 2);
                 // At a certain point, the monster will reproduce!
                 let m = self.monsters.get(monster);
                 if m.max_hit_points > (i32::from(m.level) + 1) * 8 {

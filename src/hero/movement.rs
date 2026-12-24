@@ -107,7 +107,7 @@ impl Game {
             return;
         }
         let (x, y) = (m.position.x, m.position.y);
-        let has_name = self.monster_has_given_name(monster);
+        let has_name = self.monsters.monster_has_given_name(monster);
         let is_tame = m.tameness != 0;
         let is_peaceful = m.peaceful && !is_tame;
         let article = if is_tame && !self.hero.hallucination() {

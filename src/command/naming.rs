@@ -144,7 +144,7 @@ impl Game {
                 self.print_message(&format!("{title} will not accept the name {given}."));
             }
         } else {
-            self.name_monster(monster, &given);
+            self.monsters.name_monster(monster, &given);
         }
     }
 
@@ -183,7 +183,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         if given.is_empty() {
             // Attempt to erase existing name.
-            let what = if self.monster_given_name(monster).is_some()
+            let what = if self.monsters.monster_given_name(monster).is_some()
                 || t.type_is_proper_name()
                 || self.monsters.get(monster).is_shopkeeper
             {

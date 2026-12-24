@@ -314,7 +314,7 @@ impl Game {
             monster.species_index = monster.species;
             monster.temporarily_lit = false;
             if monster.is_priest {
-                self.forget_temple_entry(id);
+                self.monsters.forget_temple_entry(id);
             }
             let carried = self.monsters.get(id).inventory;
             if self.monsters.get(id).is_dead() && carried.is_some() {

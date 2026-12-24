@@ -18,6 +18,7 @@ use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
+use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON, NO_TRAP_FLAGS, TrapResult};
@@ -252,7 +253,10 @@ impl Game {
             }
             let o = self.monsters.get(other);
             let (x, y) = (o.position.x, o.position.y);
-            if other == monster || o.is_dead() || !self.is_near_monster(monster, Coord { x, y }) {
+            if other == monster
+                || o.is_dead()
+                || !self.monsters.is_near_monster(monster, Coord { x, y })
+            {
                 continue;
             }
             if !self.hero.swallowed && self.hero.stuck_to == Some(monster) {
@@ -683,7 +687,7 @@ impl Game {
             };
             if attacked
                 && result & ATTACK_AGGRESSOR_DIED == 0
-                && self.monsters_adjacent(aggressor, defender)
+                && self.monsters.monsters_adjacent(aggressor, defender)
             {
                 result = self.monster_passive_response(
                     aggressor,
@@ -706,11 +710,6 @@ impl Game {
             struck |= result & ATTACK_HIT != 0; // At least one hit.
         }
         if struck { ATTACK_HIT } else { ATTACK_MISSED }
-    }
-
-    fn monsters_adjacent(&self, one: MonsterId, other: MonsterId) -> bool {
-        let (a, d) = (self.monsters.get(one), self.monsters.get(other));
-        chebyshev_distance(a.position, d.position) <= 1
     }
 
     /// The hero sees monster `monster` come out of hiding in a fight.
@@ -756,7 +755,7 @@ impl Game {
         to_hit: &mut i32,
         results: &[i32; NATTK],
     ) -> Option<MonsterAttack> {
-        let adjacent = self.monsters_adjacent(aggressor, defender);
+        let adjacent = self.monsters.monsters_adjacent(aggressor, defender);
         let target = Creature::Monster(defender);
         let made = |result, strike, attacked, weapon| {
             Some(MonsterAttack::Made {
@@ -776,7 +775,7 @@ impl Game {
                     if !adjacent {
                         let hit = self.monster_throws_at_monster(aggressor, defender);
                         return made(
-                            self.ranged_result(aggressor, defender, hit),
+                            self.monsters.ranged_result(aggressor, defender, hit),
                             hit,
                             true,
                             None,
@@ -901,7 +900,7 @@ impl Game {
             }
             AT_BREA | AT_SPIT => {
                 let d = self.monsters.get(defender);
-                if self.is_near_monster(aggressor, d.position) {
+                if self.monsters.is_near_monster(aggressor, d.position) {
                     return made(ATTACK_MISSED, false, false, None);
                 }
                 // 'range' is true, so this is a ranged attack.
@@ -911,7 +910,7 @@ impl Game {
                     self.monster_spits_at_monster(aggressor, attack, defender)
                 };
                 made(
-                    self.ranged_result(aggressor, defender, hit),
+                    self.monsters.ranged_result(aggressor, defender, hit),
                     hit,
                     true,
                     None,
@@ -919,20 +918,6 @@ impl Game {
             }
             _ => made(ATTACK_MISSED, false, false, None), // No attack.
         }
-    }
-
-    /// What came of a ranged attack that was made if `hit`.
-    /// C: mhitm.c:mattackm()
-    fn ranged_result(&self, aggressor: MonsterId, defender: MonsterId, hit: bool) -> i32 {
-        // We don't really know if we hit or not; pretend we did.
-        let mut result = if hit { ATTACK_HIT } else { ATTACK_MISSED };
-        if self.monsters.get(defender).is_dead() {
-            result = ATTACK_DEFENDER_DIED;
-        }
-        if self.monsters.get(aggressor).is_dead() {
-            result |= ATTACK_AGGRESSOR_DIED;
-        }
-        result
     }
 
     /// Iron divides a pudding; true if it did.
@@ -1573,7 +1558,7 @@ impl Game {
                 return alive(self);
             } else if species == PM_NURSE {
                 let maximum = self.monsters.get(aggressor).max_hit_points;
-                self.heal_monster(aggressor, maximum, 0);
+                self.monsters.heal_monster(aggressor, maximum, 0);
             }
             self.monster_gains_from_corpse(aggressor, species);
         }
@@ -1809,7 +1794,7 @@ impl Game {
                     if seen {
                         self.report_aggressor(aggressor, "is suddenly very cold!");
                     }
-                    self.heal_monster(defender, damage / 2, damage / 2);
+                    self.monsters.heal_monster(defender, damage / 2, damage / 2);
                     let d = self.monsters.get(defender);
                     if d.max_hit_points > (i32::from(d.level) + 1) * 8 {
                         self.split_monster(Creature::Monster(defender), Some(creature));
@@ -1923,7 +1908,7 @@ impl Game {
                 self.print_message(&format!("{name} is frozen by {other}."));
             }
         }
-        self.paralyze_monster(aggressor, turns);
+        self.monsters.paralyze_monster(aggressor, turns);
         result
     }
 
@@ -1980,6 +1965,27 @@ impl Game {
         } else {
             0
         }
+    }
+}
+
+impl MonsterStore {
+    fn monsters_adjacent(&self, one: MonsterId, other: MonsterId) -> bool {
+        let (a, d) = (self.get(one), self.get(other));
+        chebyshev_distance(a.position, d.position) <= 1
+    }
+
+    /// What came of a ranged attack that was made if `hit`.
+    /// C: mhitm.c:mattackm()
+    fn ranged_result(&self, aggressor: MonsterId, defender: MonsterId, hit: bool) -> i32 {
+        // We don't really know if we hit or not; pretend we did.
+        let mut result = if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        if self.get(defender).is_dead() {
+            result = ATTACK_DEFENDER_DIED;
+        }
+        if self.get(aggressor).is_dead() {
+            result |= ATTACK_AGGRESSOR_DIED;
+        }
+        result
     }
 }
 

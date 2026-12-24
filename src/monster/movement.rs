@@ -24,7 +24,6 @@ use crate::dungeon::level::{
 };
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::MTSZ;
 use crate::monster::Monster;
 use crate::monster::body_parts::{ARM, HEAD};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
@@ -32,6 +31,7 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::positions::*;
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
+use crate::monster::{MTSZ, MonsterStore};
 use crate::object::names::grammar::{an, capitalized, make_plural};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
@@ -123,19 +123,6 @@ impl Game {
             .get_mut(monster)
             .monster_learns_traps(TRAPPED_DOOR);
         false
-    }
-
-    /// Remembers `at` as where monster `monster` has just been.
-    /// C: monmove.c:mon_track_add()
-    pub(super) fn add_monster_track(&mut self, monster: MonsterId, at: Coord) {
-        let m = self.monsters.get_mut(monster);
-        m.track.copy_within(..MTSZ - 1, 1);
-        m.track[0] = at;
-    }
-
-    /// C: monmove.c:mon_track_clear()
-    pub(super) fn clear_monster_track(&mut self, monster: MonsterId) {
-        self.monsters.get_mut(monster).track = Default::default();
     }
 
     /// Whether monster `monster` carries something that opens locks.
@@ -262,8 +249,8 @@ impl Game {
     fn check_quest_status(&mut self, monster: MonsterId) {
         if self.monster_type_of(monster).sound == MS_NEMESIS {
             let hero = self.hero.position;
-            self.hero_extras.quest_status.in_battle =
-                !self.monsters.get(monster).is_helpless() && self.is_near_monster(monster, hero);
+            self.hero_extras.quest_status.in_battle = !self.monsters.get(monster).is_helpless()
+                && self.monsters.is_near_monster(monster, hero);
         }
     }
 
@@ -543,7 +530,7 @@ impl Game {
             self.monsters.get_mut(monster).fleeing = true;
         }
         // Its track is of where it came from, not where it can flee to.
-        self.clear_monster_track(monster);
+        self.monsters.clear_monster_track(monster);
     }
 
     fn flee_message(&mut self, monster: MonsterId) {
@@ -606,7 +593,7 @@ impl Game {
             },
         ) <= BOLT_LIM * BOLT_LIM;
         let nearby = in_range
-            && self.is_near_monster(
+            && self.monsters.is_near_monster(
                 monster,
                 Coord {
                     x: believed_x,
@@ -772,7 +759,7 @@ impl Game {
                 self.update_location(x, y);
             }
             let hero = self.hero.position;
-            if talks && self.is_near_monster(monster, hero) {
+            if talks && self.monsters.is_near_monster(monster, hero) {
                 // Give the leaders a chance to speak.
                 self.quest_monster_talks(monster);
             }
@@ -1149,7 +1136,11 @@ impl Game {
         {
             return true;
         }
-        let Some(hungry_time) = self.tame_pet_memory(monster).map(|p| p.hungry_time) else {
+        let Some(hungry_time) = self
+            .monsters
+            .tame_pet_memory(monster)
+            .map(|p| p.hungry_time)
+        else {
             return false;
         };
         let food = self.pet_food_quality(monster, object);
@@ -2028,7 +2019,8 @@ impl Game {
             self.worm_moves(monster);
         }
         self.maybe_unhide_at(x, y);
-        self.add_monster_track(monster, Coord { x: old_x, y: old_y });
+        self.monsters
+            .add_monster_track(monster, Coord { x: old_x, y: old_y });
         self.after_monster_move(
             monster,
             old_x,
@@ -2556,6 +2548,21 @@ impl Game {
             x: guess.x,
             y: guess.y,
         };
+    }
+}
+
+impl MonsterStore {
+    /// Remembers `at` as where monster `monster` has just been.
+    /// C: monmove.c:mon_track_add()
+    pub(super) fn add_monster_track(&mut self, monster: MonsterId, at: Coord) {
+        let m = self.get_mut(monster);
+        m.track.copy_within(..MTSZ - 1, 1);
+        m.track[0] = at;
+    }
+
+    /// C: monmove.c:mon_track_clear()
+    pub(super) fn clear_monster_track(&mut self, monster: MonsterId) {
+        self.get_mut(monster).track = Default::default();
     }
 }
 

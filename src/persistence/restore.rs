@@ -382,7 +382,7 @@ impl Game {
                             .customer
                             .eq_ignore_ascii_case(&self.hero_extras.player_name);
                         if !self.monsters.get(id).peaceful && !same {
-                            self.calm_shopkeeper(id, true);
+                            self.monsters.calm_shopkeeper(id, true);
                         }
                     }
                 } else if is_priest && source == LevelSource::Bones {

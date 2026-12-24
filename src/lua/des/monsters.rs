@@ -404,7 +404,7 @@ fn create_monster(
         return Ok(());
     };
     if let Some(name) = &m.name {
-        game.name_monster(monster, name);
+        game.monsters.name_monster(monster, name);
     }
     if let Some(appear_as) = &m.appearance
         && !game.protected_from_shape_changers()

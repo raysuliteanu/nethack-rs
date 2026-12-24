@@ -220,7 +220,7 @@ impl Game {
     /// C: monmove.c:mon_regen()
     fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
         if self.clock.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
-            self.heal_monster(monster, 1, 0);
+            self.monsters.heal_monster(monster, 1, 0);
         }
         let m = self.monsters.get_mut(monster);
         if m.special_attack_timeout != 0 {

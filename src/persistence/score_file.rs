@@ -864,7 +864,7 @@ impl Game {
         let species = self.species_of_role(&score.role);
         // Only take on a name if the player can see the doppelganger.
         if self.can_see_monster(monster) {
-            self.name_monster(monster, &score.name);
+            self.monsters.name_monster(monster, &score.name);
         }
         species
     }

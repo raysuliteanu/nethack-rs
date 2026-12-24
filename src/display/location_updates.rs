@@ -24,6 +24,7 @@ use super::{
 };
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -596,17 +597,9 @@ impl Game {
             } else {
                 DETECTED
             };
-            let tail = self.is_worm_tail(m, x, y);
+            let tail = self.monsters.is_worm_tail(m, x, y);
             self.display_monster(x, y, m, sight, tail);
         }
-    }
-
-    /// Monster `monster` shows at (`x`, `y`) by a tail segment, not its
-    /// head.
-    /// C macro: display.c:is_worm_tail()
-    fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
-        let m = self.monsters.get(monster);
-        x != m.position.x || y != m.position.y
     }
 
     /// The first object of type `object_type` at (`x`, `y`).
@@ -662,7 +655,7 @@ impl Game {
             let lit = self.level.cell(position).expect("on the map").lit;
             self.level.set_was_lit(position, lit);
             let monster = self.level.monster_at_position(x, y);
-            let worm_tail = monster.is_some_and(|m| self.is_worm_tail(m, x, y));
+            let worm_tail = monster.is_some_and(|m| self.monsters.is_worm_tail(m, x, y));
             if let Some(e) = self.level.engraving_at(x, y) {
                 self.level.engravings[e].revealed = true;
             }
@@ -730,17 +723,17 @@ impl Game {
                 let see_it = self.telepathy_senses_monster(m)
                     || self.match_warn_of_monster(m)
                     || (self.see_with_infrared(m) && self.monster_visible(m));
-                see_it || (self.hero.detect_monsters() && !self.is_worm_tail(m, x, y))
+                see_it || (self.hero.detect_monsters() && !self.monsters.is_worm_tail(m, x, y))
             }
         {
             let see_it = self.telepathy_senses_monster(m)
                 || self.match_warn_of_monster(m)
                 || (self.see_with_infrared(m) && self.monster_visible(m));
-            let tail = self.is_worm_tail(m, x, y);
+            let tail = self.monsters.is_worm_tail(m, x, y);
             self.display_monster(x, y, m, if see_it { 0 } else { DETECTED }, tail);
         } else if let Some(m) = self.level.monster_at_position(x, y)
             && self.monster_warning(m)
-            && !self.is_worm_tail(m, x, y)
+            && !self.monsters.is_worm_tail(m, x, y)
         {
             self.display_warning(m);
         } else {
@@ -780,5 +773,15 @@ impl Game {
                 None => self.show_glyph(x, y, glyph),
             }
         }
+    }
+}
+
+impl MonsterStore {
+    /// Monster `monster` shows at (`x`, `y`) by a tail segment, not its
+    /// head.
+    /// C macro: display.c:is_worm_tail()
+    fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.get(monster);
+        x != m.position.x || y != m.position.y
     }
 }

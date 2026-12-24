@@ -1648,7 +1648,7 @@ impl Game {
         )?;
         self.monsters.get_mut(clone).cloned = true;
         let name = self.hero_extras.player_name.clone();
-        self.name_monster(clone, &name);
+        self.monsters.name_monster(clone, &name);
         self.init_pet_memory(clone, true);
         let level = self.hero_type().level;
         let half = self.hero.polymorph_hit_points / 2;
@@ -1842,7 +1842,7 @@ impl Game {
         let mut turns = turns.min(127);
         if self.hero.current_species != PM_FLOATING_EYE {
             self.report_form(monster, "is frozen by you.");
-            self.paralyze_monster(monster, turns);
+            self.monsters.paralyze_monster(monster, turns);
             return ATTACK_AGGRESSOR_DONE;
         }
         if self.rng.below(4) == 0 {
@@ -1863,7 +1863,7 @@ impl Game {
                     return ATTACK_HIT;
                 }
                 self.report_form(monster, "is frozen by your gaze!");
-                self.paralyze_monster(monster, turns);
+                self.monsters.paralyze_monster(monster, turns);
                 return ATTACK_AGGRESSOR_DONE;
             }
         }

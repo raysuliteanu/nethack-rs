@@ -26,7 +26,7 @@ use crate::monster::movement::{
 use crate::monster::names::species_name;
 use crate::monster::positions::*;
 use crate::monster::traits::Creature;
-use crate::monster::{MTSZ, PetMemory};
+use crate::monster::{MTSZ, MonsterStore, PetMemory};
 use crate::object::names::grammar::{an, verb_tense};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
@@ -66,25 +66,6 @@ const COMPASS: [(i16, i16); 8] = [
 ];
 
 impl Game {
-    /// What pet `monster` remembers, if it is a tame pet and not a minion.
-    /// C macro: mextra.h:EDOG(), for a tame monster with one
-    pub(crate) fn tame_pet_memory(&self, monster: MonsterId) -> Option<&PetMemory> {
-        let m = self.monsters.get(monster);
-        if m.tameness == 0 || m.is_minion {
-            return None;
-        }
-        m.extensions.as_ref().and_then(|x| x.pet.as_ref())
-    }
-
-    /// See [`Game::tame_pet_memory`].
-    pub(crate) fn tame_pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
-        let m = self.monsters.get_mut(monster);
-        if m.tameness == 0 || m.is_minion {
-            return None;
-        }
-        m.extensions.as_mut().and_then(|x| x.pet.as_mut())
-    }
-
     /// The next thing monster `monster` would drop: anything but what it
     /// wears or wields, one digging tool, one unicorn horn and one key.
     /// C: dogmove.c:droppables()
@@ -260,7 +241,10 @@ impl Game {
         devour: bool,
     ) -> bool {
         let moves = self.clock.moves;
-        let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
+        let memory = self
+            .monsters
+            .tame_pet_memory_mut(monster)
+            .expect("a pet eats");
         memory.hungry_time = memory.hungry_time.max(moves);
         let mut nutrition = self.pet_nutrition(monster, object);
         if devour {
@@ -272,7 +256,10 @@ impl Game {
                 nutrition = nutrition * 3 / 4;
             }
         }
-        let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
+        let memory = self
+            .monsters
+            .tame_pet_memory_mut(monster)
+            .expect("a pet eats");
         memory.hungry_time += i64::from(nutrition);
         let penalty = std::mem::take(&mut memory.max_hit_points_penalty);
         let m = self.monsters.get_mut(monster);
@@ -360,12 +347,18 @@ impl Game {
             if self.pet_food_quality(monster, object) == DOGFOOD
                 && self.objects.get(object).inventory_letter != 0
             {
-                let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
+                let memory = self
+                    .monsters
+                    .tame_pet_memory_mut(monster)
+                    .expect("a pet eats");
                 let since = i64::from(memory.drop_distance) + moves - memory.drop_time;
                 memory.training += (200 / since) as i32;
                 if memory.training <= 0 {
                     self.impossible("dog_eat: pet apport <= 0");
-                    let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
+                    let memory = self
+                        .monsters
+                        .tame_pet_memory_mut(monster)
+                        .expect("a pet eats");
                     memory.training = 1;
                 }
             }
@@ -411,7 +404,7 @@ impl Game {
     /// C: dogmove.c:dog_hunger()
     fn pet_gets_hungry(&mut self, monster: MonsterId) -> bool {
         let moves = self.clock.moves;
-        let Some(memory) = self.tame_pet_memory(monster).copied() else {
+        let Some(memory) = self.monsters.tame_pet_memory(monster).copied() else {
             return false;
         };
         if moves <= memory.hungry_time + PET_WEAK {
@@ -420,7 +413,8 @@ impl Game {
         let t = self.monster_type_of(monster);
         if !t.carnivorous() && !t.herbivorous() {
             // But not too high; it might polymorph.
-            self.tame_pet_memory_mut(monster)
+            self.monsters
+                .tame_pet_memory_mut(monster)
                 .expect("checked above")
                 .hungry_time = moves + PET_WEAK;
         } else if memory.max_hit_points_penalty == 0 {
@@ -432,7 +426,8 @@ impl Game {
             m.max_hit_points = new_maximum;
             m.hit_points = m.hit_points.min(new_maximum);
             let (x, y, dead) = (m.position.x, m.position.y, m.is_dead());
-            self.tame_pet_memory_mut(monster)
+            self.monsters
+                .tame_pet_memory_mut(monster)
                 .expect("checked above")
                 .max_hit_points_penalty = penalty;
             if dead {
@@ -468,7 +463,7 @@ impl Game {
             return None;
         }
         let (x, y, invisible) = (m.position.x, m.position.y, m.invisible);
-        let memory = *self.tame_pet_memory(monster).expect("a pet");
+        let memory = *self.monsters.tame_pet_memory(monster).expect("a pet");
         // If we are carrying something then we drop it (perhaps near you).
         // Note: if apport == 1 then our behavior is independent of udist.
         // Use udist+1 so steed won't cause divide by zero.
@@ -478,7 +473,7 @@ impl Game {
             {
                 self.monster_drops_all(monster, invisible, true);
                 let moves = self.clock.moves;
-                let memory = self.tame_pet_memory_mut(monster).expect("a pet");
+                let memory = self.monsters.tame_pet_memory_mut(monster).expect("a pet");
                 if memory.training > 1 {
                     memory.training -= 1;
                 }
@@ -533,7 +528,7 @@ impl Game {
                 self.monster_wields_item(monster);
             }
             // Let it put on something better next turn.
-            self.check_gear_next_turn(monster);
+            self.monsters.check_gear_next_turn(monster);
         }
         None
     }
@@ -559,7 +554,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let in_sight = self.display.vision.could_see(old_x, old_y);
         let has_belongings = self.pet_droppable(monster).is_some();
-        let memory = self.tame_pet_memory(monster).copied();
+        let memory = self.monsters.tame_pet_memory(monster).copied();
         let lit = |g: &Game, x: i16, y: i16| g.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
         let mut goal = PetGoal {
             x: 0,
@@ -709,7 +704,7 @@ impl Game {
                     (goal.x, goal.y) = (hero_x, hero_y);
                 } else {
                     (goal.x, goal.y) = best;
-                    if let Some(p) = self.pet_memory_mut(monster) {
+                    if let Some(p) = self.monsters.pet_memory_mut(monster) {
                         p.previous_goal = Coord {
                             x: best.0,
                             y: best.1,
@@ -718,18 +713,14 @@ impl Game {
                 }
             }
             if new_previous.is_some()
-                && let Some(p) = self.pet_memory_mut(monster)
+                && let Some(p) = self.monsters.pet_memory_mut(monster)
             {
                 p.previous_goal.x = 0;
             }
-        } else if let Some(p) = self.pet_memory_mut(monster) {
+        } else if let Some(p) = self.monsters.pet_memory_mut(monster) {
             p.previous_goal.x = 0;
         }
         Some((goal, approach))
-    }
-
-    fn pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
-        self.tame_pet_memory_mut(monster)
     }
 
     /// The first creature that pet `monster` sees within `max_distance` in
@@ -953,6 +944,7 @@ impl Game {
     ) -> MonsterMove {
         // How hungry is the pet?
         let hungry = self
+            .monsters
             .tame_pet_memory(monster)
             .is_some_and(|p| self.clock.moves > p.hungry_time + PET_HUNGRY);
         // Identify the best target in a straight line from the pet; if there
@@ -1061,7 +1053,7 @@ impl Game {
     pub(super) fn move_pet(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
         let m = self.monsters.get(monster);
         let (old_x, old_y, is_minion) = (m.position.x, m.position.y, m.is_minion);
-        let has_memory = self.tame_pet_memory(monster).is_some();
+        let has_memory = self.monsters.tame_pet_memory(monster).is_some();
         // Tame Angels have isminion set and an ispriest structure instead of
         // an edog structure. Fortunately, guardian Angels need not worry
         // about mundane things like eating and fetching objects, and can
@@ -1100,7 +1092,7 @@ impl Game {
                 Some(false) => return self.finish_pet_move(monster, None, None),
                 None => {}
             }
-            let memory = self.tame_pet_memory(monster).expect("a pet");
+            let memory = self.monsters.tame_pet_memory(monster).expect("a pet");
             whistled = self.clock.moves - memory.whistle_time < 5;
         }
         let Some((goal, approach)) = self.choose_pet_goal(monster, after, hero_distance, whistled)
@@ -1217,7 +1209,11 @@ impl Game {
                         cursed = true;
                     } else if reachable {
                         let food = self.pet_food_quality(monster, object);
-                        let hungry_time = self.tame_pet_memory(monster).expect("a pet").hungry_time;
+                        let hungry_time = self
+                            .monsters
+                            .tame_pet_memory(monster)
+                            .expect("a pet")
+                            .hungry_time;
                         if food < MANFOOD && (food < ACCFOOD || hungry_time <= self.clock.moves) {
                             // Note: our dog likes the food so much that he
                             // might eat it even when it conceals a cursed
@@ -1307,7 +1303,7 @@ impl Game {
             let (monster_x, monster_y) = (m.position.x, m.position.y);
             if !self.is_scary_square(monster_x, monster_y, other)
                 // Monnear check needed: long worms hit on tail.
-                && self.is_near_monster(other, Coord { x: monster_x, y: monster_y })
+                && self.monsters.is_near_monster(other, Coord { x: monster_x, y: monster_y })
             {
                 self.context.projectile_position = Coord {
                     x: monster_x,
@@ -1397,7 +1393,8 @@ impl Game {
                 &format!("{name} {verb} reluctantly {onto} {what}."),
             );
         }
-        self.add_monster_track(monster, Coord { x: old_x, y: old_y });
+        self.monsters
+            .add_monster_track(monster, Coord { x: old_x, y: old_y });
         // We have to know if the pet's going to do a combined eat and move
         // before moving it, but it can't eat until after being moved. Thus the
         // `meal`.
@@ -1617,6 +1614,31 @@ impl Game {
         }
         let map = self.interface.windows.map;
         self.window.display_window(map, true);
+    }
+}
+
+impl MonsterStore {
+    /// What pet `monster` remembers, if it is a tame pet and not a minion.
+    /// C macro: mextra.h:EDOG(), for a tame monster with one
+    pub(crate) fn tame_pet_memory(&self, monster: MonsterId) -> Option<&PetMemory> {
+        let m = self.get(monster);
+        if m.tameness == 0 || m.is_minion {
+            return None;
+        }
+        m.extensions.as_ref().and_then(|x| x.pet.as_ref())
+    }
+
+    /// See [`MonsterStore::tame_pet_memory`].
+    pub(crate) fn tame_pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
+        let m = self.get_mut(monster);
+        if m.tameness == 0 || m.is_minion {
+            return None;
+        }
+        m.extensions.as_mut().and_then(|x| x.pet.as_mut())
+    }
+
+    fn pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
+        self.tame_pet_memory_mut(monster)
     }
 }
 

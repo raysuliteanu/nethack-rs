@@ -358,7 +358,7 @@ impl Game {
                 return false;
             };
             self.give_hero_resistances(monster);
-            self.name_monster(monster, &name);
+            self.monsters.name_monster(monster, &name);
             self.update_location(x, y);
             // Turning into slime isn't rising--keep hold of the inventory.
             self.drop_upon_death(Some(monster), None, x, y);
@@ -387,7 +387,7 @@ impl Game {
             let Some(ghost) = ghost else {
                 return false;
             };
-            self.name_monster(ghost, &name);
+            self.monsters.name_monster(ghost, &name);
             if let Some(corpse) = corpse {
                 let id = self.monsters.get(ghost).id;
                 self.objects

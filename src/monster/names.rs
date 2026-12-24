@@ -13,6 +13,7 @@
 //! C: do_name.c
 
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
 use nethack_data::support::coord::Coord;
@@ -81,30 +82,6 @@ impl Game {
     pub(crate) fn monster_species_name(&self, monster: MonsterId) -> &'static str {
         let m = self.monsters.get(monster);
         species_name(&self.catalog.monster_types[m.species.index()], m.female)
-    }
-
-    /// Whether monster `monster` has a given name.
-    /// C macro: mextra.h:has_mgivenname()
-    pub(crate) fn monster_has_given_name(&self, monster: MonsterId) -> bool {
-        self.monster_given_name(monster).is_some()
-    }
-
-    /// Monster `monster`'s given name, if any.
-    /// C macro: mextra.h:MGIVENNAME()
-    pub(crate) fn monster_given_name(&self, monster: MonsterId) -> Option<&str> {
-        self.monsters
-            .get(monster)
-            .extensions
-            .as_ref()
-            .and_then(|x| x.given_name.as_deref())
-    }
-
-    /// Takes away monster `monster`'s given name.
-    /// C: do_name.c:free_mgivenname()
-    pub(super) fn remove_monster_given_name(&mut self, monster: MonsterId) {
-        if let Some(x) = self.monsters.get_mut(monster).extensions.as_mut() {
-            x.given_name = None;
-        }
     }
 
     /// The name for monster `monster` in a message: with `article`,
@@ -217,7 +194,7 @@ impl Game {
         let has_adjectives = !buf.is_empty();
 
         let name_at_start;
-        let given_name = self.monster_given_name(monster).map(str::to_owned);
+        let given_name = self.monsters.monster_given_name(monster).map(str::to_owned);
         if do_hallu {
             let (name, code) = self.random_monster_name_and_code();
             buf.push_str(&name);
@@ -274,32 +251,24 @@ impl Game {
         }
     }
 
-    fn suppress_saddle_if_named(&self, monster: MonsterId) -> NameSuppression {
-        if self.monster_has_given_name(monster) {
-            SUPPRESS_SADDLE
-        } else {
-            NameSuppression::empty()
-        }
-    }
-
     /// "<type> called <name>", without an article.
     /// C: do_name.c:l_monnam()
     pub(crate) fn monster_name_called(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster);
+        let suppress = self.monsters.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::None, None, suppress, true)
     }
 
     /// "the <monster>", its given name, or "it".
     /// C: do_name.c:mon_nam()
     pub(crate) fn monster_name(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster);
+        let suppress = self.monsters.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::The, None, suppress, false)
     }
 
     /// Like [`Game::monster_name`], but never "it", and "your" for a pet.
     /// C: do_name.c:noit_mon_nam()
     pub(crate) fn monster_name_never_it(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster) | SUPPRESS_IT;
+        let suppress = self.monsters.suppress_saddle_if_named(monster) | SUPPRESS_IT;
         self.monster_name_with(monster, Article::Your, None, suppress, false)
     }
 
@@ -307,14 +276,14 @@ impl Game {
     /// a pet.
     /// C: do_name.c:noit_or_your_mon_nam()
     pub(crate) fn monster_name_never_it_never_your(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster) | SUPPRESS_IT;
+        let suppress = self.monsters.suppress_saddle_if_named(monster) | SUPPRESS_IT;
         self.monster_name_with(monster, Article::The, None, suppress, false)
     }
 
     /// Like [`Game::monster_name`], but "someone" or "something" for "it".
     /// C: do_name.c:some_mon_nam()
     pub(crate) fn monster_name_or_someone(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster) | AUGMENT_IT;
+        let suppress = self.monsters.suppress_saddle_if_named(monster) | AUGMENT_IT;
         self.monster_name_with(monster, Article::The, None, suppress, false)
     }
 
@@ -365,7 +334,7 @@ impl Game {
         let suppress = if self.hero.steed == Some(monster) {
             SUPPRESS_SADDLE
         } else {
-            self.suppress_saddle_if_named(monster)
+            self.monsters.suppress_saddle_if_named(monster)
         };
         self.monster_name_with(monster, article, None, suppress, false)
     }
@@ -382,7 +351,7 @@ impl Game {
         monster: MonsterId,
         adjective: &str,
     ) -> String {
-        let suppress = self.suppress_saddle_if_named(monster);
+        let suppress = self.monsters.suppress_saddle_if_named(monster);
         capitalized(self.monster_name_with(monster, Article::The, Some(adjective), suppress, false))
     }
 
@@ -411,7 +380,7 @@ impl Game {
     /// "a <monster>".
     /// C: do_name.c:a_monnam()
     pub(crate) fn a_monster_name(&mut self, monster: MonsterId) -> String {
-        let suppress = self.suppress_saddle_if_named(monster);
+        let suppress = self.monsters.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::A, None, suppress, false)
     }
 
@@ -612,6 +581,39 @@ impl Game {
         let name = names[gender].or(names[2]).expect("a name");
         (name.to_owned(), None)
     }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` has a given name.
+    /// C macro: mextra.h:has_mgivenname()
+    pub(crate) fn monster_has_given_name(&self, monster: MonsterId) -> bool {
+        self.monster_given_name(monster).is_some()
+    }
+
+    /// Monster `monster`'s given name, if any.
+    /// C macro: mextra.h:MGIVENNAME()
+    pub(crate) fn monster_given_name(&self, monster: MonsterId) -> Option<&str> {
+        self.get(monster)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.given_name.as_deref())
+    }
+
+    /// Takes away monster `monster`'s given name.
+    /// C: do_name.c:free_mgivenname()
+    pub(super) fn remove_monster_given_name(&mut self, monster: MonsterId) {
+        if let Some(x) = self.get_mut(monster).extensions.as_mut() {
+            x.given_name = None;
+        }
+    }
+
+    fn suppress_saddle_if_named(&self, monster: MonsterId) -> NameSuppression {
+        if self.monster_has_given_name(monster) {
+            SUPPRESS_SADDLE
+        } else {
+            NameSuppression::empty()
+        }
+    }
 
     /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
     /// C: do_name.c:christen_monst()
@@ -623,7 +625,7 @@ impl Game {
             name
         };
         let x = self
-            .monster_mut(monster)
+            .get_mut(monster)
             .extensions
             .get_or_insert_with(Default::default);
         x.given_name = (!name.is_empty()).then(|| name.to_owned());

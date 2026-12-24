@@ -533,7 +533,7 @@ impl Game {
         } else {
             String::new()
         };
-        let saddle = if self.monster_given_name(monster).is_some() {
+        let saddle = if self.monsters.monster_given_name(monster).is_some() {
             SUPPRESS_SADDLE
         } else {
             NameSuppression::empty()
@@ -646,7 +646,7 @@ impl Game {
             return true; // The polymorph itself succeeded.
         }
         self.maybe_set_terrain_effects(monster, Some(old));
-        self.check_gear_next_turn(monster);
+        self.monsters.check_gear_next_turn(monster);
         if !new.throws_rocks() {
             self.monster_drops_boulders(monster, by_polymorph);
         }
@@ -879,7 +879,7 @@ impl Game {
         let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         if !m.peaceful
             && self.is_scary_square(x, y, monster)
-            && self.is_near_monster(monster, Coord { x, y })
+            && self.monsters.is_near_monster(monster, Coord { x, y })
         {
             let turns = self.rng.range(9, 2); // 2..10 turns
             self.monster_flees(monster, turns, true, true);

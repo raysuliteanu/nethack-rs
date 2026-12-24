@@ -213,7 +213,7 @@ impl Game {
         let shown =
             crate::display::glyph_is_monster(shown) || shown == crate::display::GLYPH_INVISIBLE;
         self.monsters.get_mut(monster).undetected = false;
-        let saddle = if self.monster_given_name(monster).is_some() {
+        let saddle = if self.monsters.monster_given_name(monster).is_some() {
             SUPPRESS_SADDLE
         } else {
             NameSuppression::empty()

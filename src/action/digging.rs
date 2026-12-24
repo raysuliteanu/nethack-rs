@@ -2044,7 +2044,7 @@ impl Game {
             if let Some(shopkeeper) = owner
                 && !self.context.action.monster_moving
             {
-                let peaceful = !self.is_angry(shopkeeper);
+                let peaceful = !self.monsters.is_angry(shopkeeper);
                 loss += self.steal_from_shop(object, x, y, peaceful, true);
                 let o = self.objects.get_mut(object);
                 if o.class != COIN_CLASS {

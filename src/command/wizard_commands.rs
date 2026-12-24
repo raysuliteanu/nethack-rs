@@ -488,7 +488,7 @@ impl Game {
                 let (dx, dy) = (self.hero.dx, self.hero.dy);
                 if let Some(monster) = monster {
                     self.monster_hurtles(monster, dx, dy, 6);
-                    if self.is_alive(monster) && self.can_spot_monster(monster) {
+                    if self.monsters.is_alive(monster) && self.can_spot_monster(monster) {
                         let m = self.monsters.get(monster);
                         at = m.position;
                     }
@@ -635,7 +635,7 @@ impl Game {
         let engulfer = self.hero.swallowed && self.hero.stuck_to == Some(monster);
         let seen = self.can_spot_monster(monster) || engulfer;
         let mut suppress = SUPPRESS_IT | SUPPRESS_HALLUCINATION;
-        if tame && self.monster_has_given_name(monster) {
+        if tame && self.monsters.monster_has_given_name(monster) {
             suppress |= SUPPRESS_SADDLE;
         }
         let article = match (tame, seen) {
@@ -1148,7 +1148,7 @@ impl Game {
         });
         for (_, id) in travelers {
             let mut line = format!("  {}", self.minimal_monster_name(id));
-            if let Some(name) = self.monster_given_name(id) {
+            if let Some(name) = self.monsters.monster_given_name(id) {
                 line.push_str(&format!(" named {name}"));
             }
             let m = self.monsters.get(id);

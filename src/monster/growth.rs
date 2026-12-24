@@ -297,11 +297,11 @@ impl Game {
             );
         }
         // If the original is named, so is the clone.
-        if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
-            self.name_monster(clone, &name);
+        if let Some(name) = self.monsters.monster_given_name(monster).map(str::to_owned) {
+            self.monsters.name_monster(clone, &name);
         } else if original.is_shopkeeper {
             let name = self.shopkeeper_name(monster);
-            self.name_monster(clone, &name);
+            self.monsters.name_monster(clone, &name);
         }
         // Not all clones caused by player are tame or peaceful.
         if !self.context.action.monster_moving && original.peaceful {

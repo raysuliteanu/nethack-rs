@@ -90,7 +90,7 @@ impl Game {
         (m.hit_points, m.max_hit_points) = (hit_points, hit_points);
         if special {
             let name = self.player_monster_name(monster);
-            self.name_monster(monster, &name);
+            self.monsters.name_monster(monster, &name);
             // That's why they are "stuck" in the endgame :-)
             self.give_monster_object(monster, FAKE_AMULET_OF_YENDOR);
         }

@@ -13,11 +13,11 @@
 
 use crate::dungeon::level::{Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Catalog, Game, MonsterId};
-use crate::monster::MinionInfo;
 use crate::monster::Monster;
 use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL, StepPermissions};
+use crate::monster::{MinionInfo, MonsterStore};
 use crate::object::names::grammar::an;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -143,15 +143,6 @@ impl Game {
         self.hero.alignment.kind == self.monster_alignment_type(monster)
     }
 
-    fn priest_info(&self, priest: MonsterId) -> &crate::monster::PriestInfo {
-        self.monsters
-            .get(priest)
-            .extensions
-            .as_ref()
-            .and_then(|x| x.priest.as_ref())
-            .expect("a priest has its extension")
-    }
-
     /// Whether priest `priest` is in the temple it tends, shrine or not.
     /// C: priest.c:histemple_at()
     fn priest_at_temple(&self, priest: MonsterId) -> bool {
@@ -159,7 +150,7 @@ impl Game {
         if !m.is_priest {
             return false;
         }
-        let info = self.priest_info(priest);
+        let info = self.monsters.priest_info(priest);
         let here = self
             .level
             .first_room_at(m.position.x, m.position.y, RoomKind::Temple);
@@ -173,7 +164,7 @@ impl Game {
         if !self.monsters.get(priest).is_priest {
             return false;
         }
-        let info = self.priest_info(priest);
+        let info = self.monsters.priest_info(priest);
         let Ok(cell) = self.level.cell(info.shrine_position) else {
             return false;
         };
@@ -192,7 +183,7 @@ impl Game {
                 let m = self.monsters.get(id);
                 !m.is_dead()
                     && m.is_priest
-                    && self.priest_info(id).shrine_room as u8 == room_no
+                    && self.monsters.priest_info(id).shrine_room as u8 == room_no
                     && self.priest_at_temple(id)
             })
     }
@@ -265,7 +256,7 @@ impl Game {
         {
             avoid = false;
         }
-        let following = is_shopkeeper && self.shop_of(monster).following;
+        let following = is_shopkeeper && self.monsters.shop_of(monster).following;
         let distance = |x: i16, y: i16| {
             nethack_data::support::util::distance_squared(
                 Coord { x, y },
@@ -338,7 +329,7 @@ impl Game {
         if !self.priest_at_temple(priest) {
             return SpecialMove::Ordinary;
         }
-        let info = *self.priest_info(priest);
+        let info = *self.monsters.priest_info(priest);
         let mut avoid = true;
         let mut goal_x = info.shrine_position.x + self.rng.range(3, -1) as i16;
         let mut goal_y = info.shrine_position.y + self.rng.range(3, -1) as i16;
@@ -346,7 +337,7 @@ impl Game {
         if !self.monsters.get(priest).peaceful
             || (self.conflict() && !self.resists_conflict(priest))
         {
-            if self.is_near_monster(
+            if self.monsters.is_near_monster(
                 priest,
                 Coord {
                     x: hero_x,
@@ -404,7 +395,7 @@ impl Game {
         let can_speak = !self.monsters.get(priest).is_helpless();
         if can_speak
             && !self.hero.deaf()
-            && self.clock.moves >= self.priest_info(priest).intone_time
+            && self.clock.moves >= self.monsters.priest_info(priest).intone_time
         {
             let was_priest = self.monsters.get(priest).is_priest;
             // Don't reveal the altar's owner upon entry.
@@ -419,7 +410,7 @@ impl Game {
             self.print_message(&format!("{who} intones:"));
             self.monsters.get_mut(priest).is_priest = was_priest;
             let until = self.clock.moves + i64::from(self.rng.dice(10, 500));
-            let info = self.priest_info_mut(priest);
+            let info = self.monsters.priest_info_mut(priest);
             info.intone_time = until;
             // Make sure that the entry message is given too.
             info.enter_time = 0;
@@ -435,7 +426,7 @@ impl Game {
             } else {
                 first = Some("You desecrate this place by your presence!".to_owned());
             }
-        } else if self.clock.moves >= self.priest_info(priest).enter_time {
+        } else if self.clock.moves >= self.monsters.priest_info(priest).enter_time {
             let place = if shrined { "sacred" } else { "desecrated" };
             first = Some(format!("Pilgrim, you enter a {place} place!"));
         }
@@ -445,7 +436,7 @@ impl Game {
                 self.verbalize(second);
             }
             let until = self.clock.moves + i64::from(self.rng.dice(10, 100));
-            self.priest_info_mut(priest).enter_time = until;
+            self.monsters.priest_info_mut(priest).enter_time = until;
         }
         if !sanctum {
             let coaligned = self.is_coaligned(priest);
@@ -466,7 +457,7 @@ impl Game {
                 };
                 format!("experience {an} sense of peace.")
             };
-            let info = self.priest_info(priest);
+            let info = self.monsters.priest_info(priest);
             let (this_time, other_time) = if hostile {
                 (info.hostile_time, info.peaceful_time)
             } else {
@@ -479,7 +470,7 @@ impl Game {
                 let this_time = self.clock.moves + i64::from(self.rng.dice(10, 20));
                 // Avoid being tricked by the hero's leaving and returning.
                 let other_time = other_time.min(this_time - 1);
-                let info = self.priest_info_mut(priest);
+                let info = self.monsters.priest_info_mut(priest);
                 (info.hostile_time, info.peaceful_time) = if hostile {
                     (this_time, other_time)
                 } else {
@@ -488,15 +479,6 @@ impl Game {
             }
         }
         self.note_temple();
-    }
-
-    fn priest_info_mut(&mut self, priest: MonsterId) -> &mut crate::monster::PriestInfo {
-        self.monsters
-            .get_mut(priest)
-            .extensions
-            .as_mut()
-            .and_then(|x| x.priest.as_mut())
-            .expect("a priest has its extension")
     }
 
     /// Entering a temple without a priest, where a ghost may appear.
@@ -622,19 +604,6 @@ impl Game {
         self.exercise(A_WIS, true);
     }
 
-    /// Priest `priest` was paid too little.
-    fn priest_meets_cheapskate(&mut self, priest: MonsterId) {
-        if let Some(memory) = self
-            .monsters
-            .get_mut(priest)
-            .extensions
-            .as_mut()
-            .and_then(|x| x.priest.as_mut())
-        {
-            memory.cheapskate_count += 1;
-        }
-    }
-
     /// C: priest.c:priest_talk()
     fn priest_asks_for_money(&mut self, priest: MonsterId, coaligned: bool, strayed: bool) {
         // There's some randomization in how much you need to donate, but you
@@ -672,11 +641,11 @@ impl Game {
             if coaligned {
                 self.adjust_alignment(-1);
             }
-            self.priest_meets_cheapskate(priest);
+            self.monsters.priest_meets_cheapskate(priest);
         } else if offer < suggested * count {
             if self.money_count() > offer * 2 {
                 self.verbalize("Cheapskate.");
-                self.priest_meets_cheapskate(priest);
+                self.monsters.priest_meets_cheapskate(priest);
             } else {
                 self.verbalize("I thank thee for thy contribution.");
                 // Give player some token.
@@ -738,23 +707,6 @@ impl Game {
         });
     }
 
-    /// Priest `priest` forgets when the hero was last in the temple.
-    /// C: priest.c:forget_temple_entry()
-    pub(crate) fn forget_temple_entry(&mut self, priest: MonsterId) {
-        if let Some(memory) = self
-            .monsters
-            .get_mut(priest)
-            .extensions
-            .as_mut()
-            .and_then(|x| x.priest.as_mut())
-        {
-            memory.intone_time = 0;
-            memory.enter_time = 0;
-            memory.peaceful_time = 0;
-            memory.hostile_time = 0;
-        }
-    }
-
     /// The god of an attacked priest strikes at the hero with lightning.
     /// C: priest.c:ghod_hitsu()
     pub(crate) fn god_strikes_for_priest(&mut self, priest: MonsterId) {
@@ -762,7 +714,7 @@ impl Game {
         if room_no == 0 || !self.priest_has_shrine(priest) {
             return;
         }
-        let altar = self.priest_info(priest).shrine_position;
+        let altar = self.monsters.priest_info(priest).shrine_position;
         let (mut x, mut y) = (altar.x, altar.y);
         let (low_x, high_x, low_y, high_y) = {
             let room = self
@@ -851,7 +803,7 @@ impl Game {
         self.wake_up(priest, false);
         self.make_monster_angry(priest, false);
         // If the altar is gone or converted, the priest is one no more.
-        let info = *self.priest_info(priest);
+        let info = *self.monsters.priest_info(priest);
         let still_his = self.level.cell(info.shrine_position).is_ok_and(|cell| {
             cell.terrain == Terrain::Altar
                 && altar_alignment(cell.door_flags & 0x07) == info.shrine_alignment
@@ -894,6 +846,52 @@ impl Game {
             self.set_malign(monster);
         }
         self.update_location(x, y);
+    }
+}
+
+impl MonsterStore {
+    fn priest_info(&self, priest: MonsterId) -> &crate::monster::PriestInfo {
+        self.get(priest)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.priest.as_ref())
+            .expect("a priest has its extension")
+    }
+
+    fn priest_info_mut(&mut self, priest: MonsterId) -> &mut crate::monster::PriestInfo {
+        self.get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+            .expect("a priest has its extension")
+    }
+
+    /// Priest `priest` was paid too little.
+    fn priest_meets_cheapskate(&mut self, priest: MonsterId) {
+        if let Some(memory) = self
+            .get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+        {
+            memory.cheapskate_count += 1;
+        }
+    }
+
+    /// Priest `priest` forgets when the hero was last in the temple.
+    /// C: priest.c:forget_temple_entry()
+    pub(crate) fn forget_temple_entry(&mut self, priest: MonsterId) {
+        if let Some(memory) = self
+            .get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+        {
+            memory.intone_time = 0;
+            memory.enter_time = 0;
+            memory.peaceful_time = 0;
+            memory.hostile_time = 0;
+        }
     }
 }
 

@@ -19,6 +19,7 @@ use crate::dungeon::level::{D_NODOOR, Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
+use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
 use crate::object::names::grammar::{an, capitalized};
@@ -125,25 +126,6 @@ impl Default for GuardInfo {
 }
 
 impl Game {
-    /// C macro: mextra.h:EGD()
-    fn guard_info(&self, guard: MonsterId) -> &GuardInfo {
-        self.monsters
-            .get(guard)
-            .extensions
-            .as_ref()
-            .and_then(|x| x.guard.as_ref())
-            .expect("a vault guard has its extension")
-    }
-
-    fn guard_info_mut(&mut self, guard: MonsterId) -> &mut GuardInfo {
-        self.monsters
-            .get_mut(guard)
-            .extensions
-            .as_mut()
-            .and_then(|x| x.guard.as_mut())
-            .expect("a vault guard has its extension")
-    }
-
     /// Moves `monster`, in the way of the vault's walls, elsewhere.
     fn clear_monster_from_vault_spot(&mut self, monster: MonsterId) {
         if self.monsters.get(monster).tameness != 0 {
@@ -161,20 +143,20 @@ impl Game {
     fn clear_guard_corridor(&mut self, guard: MonsterId, force_show: bool) -> bool {
         let mut force_show = force_show;
         let mut saw_corridor = false;
-        if self.guard_info(guard).level != self.hero.level {
+        if self.monsters.guard_info(guard).level != self.hero.level {
             return true;
         }
         // The guard remains on the level's list (alive or dead, off the map)
         // until the corridor has been removed.
         loop {
-            let info = self.guard_info(guard);
+            let info = self.monsters.guard_info(guard);
             let Some(&spot) = info.corridor.get(info.corridor_start) else {
                 break;
             };
             let Coord { x, y } = spot.position;
             let hero = self.hero.position;
             let dead = self.monsters.get(guard).is_dead();
-            if (dead || !self.in_guard_corridor(guard, hero)) && info.done {
+            if (dead || !self.monsters.in_guard_corridor(guard, hero)) && info.done {
                 force_show = true;
             }
             let ball_here = self.hero_extras.worn.ball.is_some_and(|ball| {
@@ -214,7 +196,7 @@ impl Game {
             self.map_location(x, y, true); // Bypass vision.
             self.recalculate_block_point(x, y);
             self.display.vision.full_recalc = true;
-            self.guard_info_mut(guard).corridor_start += 1;
+            self.monsters.guard_info_mut(guard).corridor_start += 1;
         }
         if saw_corridor {
             self.print_message_the("corridor disappears.");
@@ -261,7 +243,7 @@ impl Game {
             m.state |= crate::monster::MON_PARKED;
             self.place_monster(guard, 0, 0);
         }
-        self.guard_info_mut(guard).last_position = Coord { x: 0, y: 0 };
+        self.monsters.guard_info_mut(guard).last_position = Coord { x: 0, y: 0 };
     }
 
     /// Dead `guard` can be removed, with the corridor; else it is kept off the
@@ -282,22 +264,16 @@ impl Game {
         dispose
     }
 
-    /// C: vault.c:in_fcorridor()
-    fn in_guard_corridor(&self, guard: MonsterId, at: Coord) -> bool {
-        let info = self.guard_info(guard);
-        info.corridor[info.corridor_start.min(info.corridor.len())..]
-            .iter()
-            .any(|spot| spot.position == at)
-    }
-
     /// The vault guard of this level, perhaps parked off the map, or brought
     /// back from going to another level.
     /// C: vault.c:findgd()
     pub(crate) fn find_vault_guard(&mut self) -> Option<MonsterId> {
         let here = self.hero.level;
         for monster in self.monsters.monster_chain(self.level.monsters) {
-            if self.monsters.get(monster).is_guard && self.guard_info(monster).level == here {
-                let done = self.guard_info(monster).done;
+            if self.monsters.get(monster).is_guard
+                && self.monsters.guard_info(monster).level == here
+            {
+                let done = self.monsters.guard_info(monster).done;
                 let m = self.monsters.get_mut(monster);
                 if m.position.x == 0 && !done {
                     m.hit_points = m.max_hit_points;
@@ -311,14 +287,16 @@ impl Game {
             .monsters
             .monster_chain(self.off_level_lists.migrating_monsters)
         {
-            if self.monsters.get(monster).is_guard && self.guard_info(monster).level == here {
+            if self.monsters.get(monster).is_guard
+                && self.monsters.guard_info(monster).level == here
+            {
                 let next = self.monsters.get(monster).next;
                 match previous {
                     None => self.off_level_lists.migrating_monsters = next,
                     Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
                 let first = self.level.monsters.replace(monster);
-                self.clear_monster_track(monster);
+                self.monsters.clear_monster_track(monster);
                 let hero = self.hero.position;
                 let m = self.monsters.get_mut(monster);
                 m.next = first;
@@ -366,7 +344,7 @@ impl Game {
             // Outside the corridor, the guard has an extra move to deliver
             // messages and to teleport out of the corridor and remove it.
             let hero = self.hero.position;
-            if !self.in_guard_corridor(guard, hero) {
+            if !self.monsters.in_guard_corridor(guard, hero) {
                 self.move_guard(guard);
             }
         }
@@ -395,7 +373,8 @@ impl Game {
                     if let Some(guard) = guard {
                         let m = self.monsters.get(guard);
                         if (x, y) == (m.position.x, m.position.y)
-                            || (m.is_guard && self.in_guard_corridor(guard, Coord { x, y }))
+                            || (m.is_guard
+                                && self.monsters.in_guard_corridor(guard, Coord { x, y }))
                         {
                             continue;
                         }
@@ -455,7 +434,7 @@ impl Game {
         m.is_guard = true;
         m.peaceful = true;
         self.set_malign(guard);
-        let info = self.guard_info_mut(guard);
+        let info = self.monsters.guard_info_mut(guard);
         info.last_position = door;
         info.level = here;
         info.vault_room = usize::from(vault - ROOM_OFFSET);
@@ -708,14 +687,14 @@ impl Game {
                     "{name} holds out {his} palm and beckons with {other} other hand."
                 ));
             }
-            self.guard_info_mut(guard).gold_demands += 1;
+            self.monsters.guard_info_mut(guard).gold_demands += 1;
         }
         let Coord { x, y } = door;
         let mut terrain = self.level.terrain_at(x, y);
         if !terrain.is_wall() {
             // A guard arriving at non-wall implies a door: the vault's wall
             // was dug into an empty doorway.
-            let vault = self.guard_info(guard).vault_room;
+            let vault = self.monsters.guard_info(guard).vault_room;
             let room = self.level.room_by_c_index(vault).expect("the vault exists");
             let (left, right) = (x == room.low_x - 1, x == room.high_x + 1);
             let (top, bottom) = (y == room.low_y - 1, y == room.high_y + 1);
@@ -732,7 +711,7 @@ impl Game {
             self.level.set_wall_state_at(x, y);
         }
         let flags = self.level.cell(door).expect("on the map").door_flags;
-        let info = self.guard_info_mut(guard);
+        let info = self.monsters.guard_info_mut(guard);
         info.goal = goal;
         info.corridor_start = 0;
         info.corridor = vec![CorridorSpot {
@@ -773,7 +752,7 @@ impl Game {
     /// `guard` restores the vault's walls.
     /// C: vault.c:wallify_vault()
     fn restore_vault_walls(&mut self, guard: MonsterId) {
-        let vault = self.guard_info(guard).vault_room;
+        let vault = self.monsters.guard_info(guard).vault_room;
         let room = self.level.room_by_c_index(vault).expect("the vault exists");
         let (low_x, high_x) = (room.low_x - 1, room.high_x + 1);
         let (low_y, high_y) = (room.low_y - 1, room.high_y + 1);
@@ -789,7 +768,7 @@ impl Game {
                     && self.gold_at(x, y).is_none()
                     && !self.object_kind_at(ROCK, x, y)
                     && !self.object_kind_at(BOULDER, x, y);
-                if intact || self.in_guard_corridor(guard, Coord { x, y }) {
+                if intact || self.monsters.in_guard_corridor(guard, Coord { x, y }) {
                     continue;
                 }
                 if let Some(monster) = self.level.monster_at_position(x, y)
@@ -838,7 +817,7 @@ impl Game {
         if moved_gold || fixed {
             let m = self.monsters.get(guard);
             let (x, y) = (m.position.x, m.position.y);
-            if self.in_guard_corridor(guard, Coord { x, y })
+            if self.monsters.in_guard_corridor(guard, Coord { x, y })
                 || self.display.vision.can_see_location(x, y)
             {
                 let name = self.monster_name_never_it_upper(guard);
@@ -932,7 +911,8 @@ impl Game {
         }
         if seen {
             let name = self.monster_name_or_someone_upper(guard);
-            let calms = self.monsters.get(guard).peaceful && self.guard_info(guard).warnings > 5;
+            let calms =
+                self.monsters.get(guard).peaceful && self.monsters.guard_info(guard).warnings > 5;
             let calms = if calms { " calms down and" } else { "" };
             let whence = if under_hero { " from beneath you" } else { "" };
             self.print_message(&format!("{name}{calms} picks up the gold{whence}."));
@@ -962,7 +942,8 @@ impl Game {
         self.remove_corridor_and_guard(guard);
         let hero = self.hero.position;
         if !dead
-            && (self.in_guard_corridor(guard, hero) || self.display.vision.can_see_location(x, y))
+            && (self.monsters.in_guard_corridor(guard, hero)
+                || self.display.vision.can_see_location(x, y))
         {
             if !told && sees_guard {
                 let name = self.monster_name_never_it(guard);
@@ -1003,7 +984,7 @@ impl Game {
 
     /// Closes the guard's entrance at (`x`, `y`) again.
     fn close_guard_entrance(&mut self, guard: MonsterId, x: i16, y: i16) {
-        let first = self.guard_info(guard).corridor[0];
+        let first = self.monsters.guard_info(guard).corridor[0];
         self.level
             .set_vault_terrain(Coord { x, y }, first.terrain, first.flags);
         self.recalculate_block_point(x, y);
@@ -1014,13 +995,13 @@ impl Game {
     /// `guard`'s move.
     /// C: vault.c:gd_move()
     pub(super) fn move_guard(&mut self, guard: MonsterId) -> SpecialMove {
-        if self.guard_info(guard).level != self.hero.level {
+        if self.monsters.guard_info(guard).level != self.hero.level {
             return SpecialMove::Ordinary;
         }
         let m = self.monsters.get(guard);
         let (x, y, dead, peaceful) = (m.position.x, m.position.y, m.is_dead(), m.peaceful);
-        if dead || x == 0 || self.guard_info(guard).done {
-            self.guard_info_mut(guard).done = true;
+        if dead || x == 0 || self.monsters.guard_info(guard).done {
+            self.monsters.guard_info_mut(guard).done = true;
             return self.guard_leaves(guard, dead, false);
         }
         let rooms = self.hero.rooms;
@@ -1033,26 +1014,26 @@ impl Game {
         if !peaceful {
             if !hero_in_vault
                 && (guard_in_vault
-                    || (self.in_guard_corridor(guard, Coord { x, y })
-                        && !self.in_guard_corridor(guard, hero)))
+                    || (self.monsters.in_guard_corridor(guard, Coord { x, y })
+                        && !self.monsters.in_guard_corridor(guard, hero)))
             {
                 self.relocate_monster_with(guard, RLOC_MSG);
                 self.restore_vault_walls(guard);
                 let m = self.monsters.get(guard);
-                if !self.in_guard_corridor(guard, m.position) {
+                if !self.monsters.in_guard_corridor(guard, m.position) {
                     self.clear_guard_corridor(guard, true);
                 }
                 self.announce_angry_guard(guard);
-            } else if !self.in_guard_corridor(guard, Coord { x, y }) {
+            } else if !self.monsters.in_guard_corridor(guard, Coord { x, y }) {
                 self.clear_guard_corridor(guard, true);
             }
             return SpecialMove::Ordinary;
         }
-        let last = self.guard_info(guard).last_position;
+        let last = self.monsters.guard_info(guard).last_position;
         if (last.x - x).abs() > 1 || (last.y - y).abs() > 1 {
             return SpecialMove::Ordinary; // Teleported guard: treat as monster.
         }
-        if let Some(crime) = self.guard_info_mut(guard).witness.take() {
+        if let Some(crime) = self.monsters.guard_info_mut(guard).witness.take() {
             let verb = match crime {
                 GoldCrime::Eaten => "consume",
                 GoldCrime::Destroyed => "destroy",
@@ -1063,17 +1044,17 @@ impl Game {
         }
         let money = self.money_count();
         let carries_gold = money > 0 || self.hidden_gold(true) > 0;
-        if self.guard_info(guard).corridor.len() == 1
+        if self.monsters.guard_info(guard).corridor.len() == 1
             && let Some(result) = self.guard_waits(guard, hero_in_vault, money, carries_gold)
         {
             return result;
         }
-        if self.guard_info(guard).corridor.len() > 1
+        if self.monsters.guard_info(guard).corridor.len() > 1
             && let Some(result) = self.guard_leads(guard, hero_in_vault, carries_gold)
         {
             return result;
         }
-        let info = self.guard_info(guard);
+        let info = self.monsters.guard_info(guard);
         // New gold can appear if it was embedded in stone and the hero kicks
         // it, so don't assume that the hero has been warned.
         let gold = info.corridor[info.corridor_start..]
@@ -1085,10 +1066,10 @@ impl Game {
             if !self.monsters.get(guard).peaceful {
                 return SpecialMove::Ordinary;
             }
-            self.guard_info_mut(guard).warnings = 5;
+            self.monsters.guard_info_mut(guard).warnings = 5;
             return SpecialMove::Stayed;
         }
-        let done = self.guard_info(guard).done;
+        let done = self.monsters.guard_info(guard).done;
         if self.hero.hero_is_farther_than(x, y, 1) || done {
             if !done && self.rng.below(10) == 0 {
                 let held = self.hero.stuck_to.is_some()
@@ -1118,7 +1099,7 @@ impl Game {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
         if hero_in_vault && (carries_gold || self.hero.hero_is_farther_than(x, y, 1)) {
-            let warnings = self.guard_info(guard).warnings;
+            let warnings = self.monsters.guard_info(guard).warnings;
             if warnings == 3 && !self.hero.deaf() {
                 let what = match (carries_gold, money) {
                     (false, _) => "",
@@ -1126,14 +1107,14 @@ impl Game {
                     (true, _) => "drop that gold and ",
                 };
                 let what = format!("{what}follow me!");
-                let line = if self.guard_info(guard).gold_demands != 0 || !carries_gold {
+                let line = if self.monsters.guard_info(guard).gold_demands != 0 || !carries_gold {
                     format!("I repeat, {what}")
                 } else {
                     capitalized(what)
                 };
                 self.verbalize(&line);
                 if carries_gold {
-                    self.guard_info_mut(guard).gold_demands += 1;
+                    self.monsters.guard_info_mut(guard).gold_demands += 1;
                 }
             }
             if warnings == 7 {
@@ -1145,7 +1126,7 @@ impl Game {
             }
             // Not fair to get mad when the hero has fainted or is paralyzed.
             if self.hero.hunger_state != FAINTED && self.context.multi_turn >= 0 {
-                self.guard_info_mut(guard).warnings += 1;
+                self.monsters.guard_info_mut(guard).warnings += 1;
             }
             return Some(SpecialMove::Stayed);
         }
@@ -1163,7 +1144,7 @@ impl Game {
         if self.monster_distance_to_hero(guard) <= 10 * 10 {
             self.guard_says("Well, begone.");
         }
-        self.guard_info_mut(guard).done = true;
+        self.monsters.guard_info_mut(guard).done = true;
         Some(self.guard_leaves(guard, false, false))
     }
 
@@ -1179,11 +1160,11 @@ impl Game {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
-        let hero_in_corridor = self.in_guard_corridor(guard, hero);
-        let info = self.guard_info(guard);
+        let hero_in_corridor = self.monsters.in_guard_corridor(guard, hero);
+        let info = self.monsters.guard_info(guard);
         let first = info.corridor[0];
         if info.corridor.len() > 2
-            && self.in_guard_corridor(guard, Coord { x, y })
+            && self.monsters.in_guard_corridor(guard, Coord { x, y })
             && !info.done
             && !hero_in_corridor
             && self.level.terrain_at(first.position.x, first.position.y) == first.terrain
@@ -1213,7 +1194,7 @@ impl Game {
             });
         }
         if warn {
-            self.guard_info_mut(guard).warnings = 6;
+            self.monsters.guard_info_mut(guard).warnings = 6;
             return Some(SpecialMove::Stayed);
         }
         self.monsters.get_mut(guard).peaceful = false;
@@ -1238,7 +1219,7 @@ impl Game {
                 if terrain == Terrain::Stone
                     || terrain.is_wall()
                     || terrain.is_pool_type()
-                    || self.in_guard_corridor(
+                    || self.monsters.in_guard_corridor(
                         guard,
                         Coord {
                             x: near_x,
@@ -1257,7 +1238,7 @@ impl Game {
                     x: near_x,
                     y: near_y,
                 };
-                self.guard_info_mut(guard).done = true;
+                self.monsters.guard_info_mut(guard).done = true;
                 if terrain < Terrain::Door {
                     let now = if terrain == Terrain::SecretCorridor {
                         Terrain::Corridor
@@ -1279,14 +1260,14 @@ impl Game {
             }
         }
         let to = loop {
-            let goal = self.guard_info(guard).goal;
+            let goal = self.monsters.guard_info(guard).goal;
             let (to, terrain) = self.level.guard_breaks_through(from, goal);
             if self.guard_opens_spot(guard, to, terrain) {
                 break to;
             }
             // Stuck, so try to find a new destination.
             if let Some(new_goal) = self.find_guard_goal(Some(guard)) {
-                self.guard_info_mut(guard).goal = new_goal;
+                self.monsters.guard_info_mut(guard).goal = new_goal;
                 if new_goal != goal {
                     continue;
                 }
@@ -1296,7 +1277,7 @@ impl Game {
             return self.guard_leaves(guard, false, true);
         };
         self.guard_clears_way(guard, to);
-        self.guard_info_mut(guard).last_position = from;
+        self.monsters.guard_info_mut(guard).last_position = from;
         self.level.take_monster_off_map(x, y);
         self.place_monster(guard, to.x, to.y);
         if self.gold_at(to.x, to.y).is_some() {
@@ -1325,7 +1306,7 @@ impl Game {
         let flags = self.level.cell(to).expect("on the map").door_flags;
         let m = self.monsters.get(guard);
         let at = m.position;
-        let info = self.guard_info_mut(guard);
+        let info = self.monsters.guard_info_mut(guard);
         if to != info.goal || at != info.goal {
             assert!(info.corridor.len() < MAX_CORRIDOR, "fakecorr overflow");
             info.corridor.push(CorridorSpot {
@@ -1366,7 +1347,7 @@ impl Game {
                 let name = self.monster_name_upper(guard);
                 self.print_message(&format!("{name} remits your gold to the vault."));
             }
-            let vault = self.guard_info(guard).vault_room;
+            let vault = self.monsters.guard_info(guard).vault_room;
             let to = self.random_vault_spot(vault);
             let t = self.catalog.monster_types[self.hero.original_species.index()];
             let text = format!(
@@ -1403,7 +1384,7 @@ impl Game {
             && self.monsters.get(guard).can_see
             && self.monster_can_see_hero(guard)
         {
-            self.guard_info_mut(guard).witness = Some(crime);
+            self.monsters.guard_info_mut(guard).witness = Some(crime);
         }
     }
 
@@ -1420,6 +1401,33 @@ impl Game {
             object = item.next;
         }
         value
+    }
+}
+
+impl MonsterStore {
+    /// C macro: mextra.h:EGD()
+    fn guard_info(&self, guard: MonsterId) -> &GuardInfo {
+        self.get(guard)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.guard.as_ref())
+            .expect("a vault guard has its extension")
+    }
+
+    fn guard_info_mut(&mut self, guard: MonsterId) -> &mut GuardInfo {
+        self.get_mut(guard)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.guard.as_mut())
+            .expect("a vault guard has its extension")
+    }
+
+    /// C: vault.c:in_fcorridor()
+    fn in_guard_corridor(&self, guard: MonsterId, at: Coord) -> bool {
+        let info = self.guard_info(guard);
+        info.corridor[info.corridor_start.min(info.corridor.len())..]
+            .iter()
+            .any(|spot| spot.position == at)
     }
 }
 

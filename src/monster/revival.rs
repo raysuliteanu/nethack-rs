@@ -330,7 +330,7 @@ impl Game {
             && use_corpse_name
             && !self.monster_type_of(monster).unique_corpse_statue()
         {
-            self.name_monster(monster, &name);
+            self.monsters.name_monster(monster, &name);
         }
         // Partially eaten corpse yields wounded monster.
         if self.objects.get(corpse).nutrition_left != 0 {
@@ -453,7 +453,7 @@ impl Game {
             // renamed, but check it just to be sure.
             let ghost_extensions = self.monsters.get(ghost).extensions.clone();
             if let Some(name) = ghost_extensions.as_ref().and_then(|x| x.given_name.clone()) {
-                self.name_monster(monster, &name);
+                self.monsters.name_monster(monster, &name);
                 use_corpse_name = false;
             }
             // Copy what the ghost has, as mon.c:copy_mextra() does.

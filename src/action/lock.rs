@@ -22,6 +22,7 @@ use crate::dungeon::level::{
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
@@ -710,7 +711,7 @@ impl Game {
                 }
                 return Err(true);
             }
-            if self.is_posing_as_door(monster) {
+            if self.monsters.is_posing_as_door(monster) {
                 // "The door actually was a <mimic>!"
                 self.stumble_onto_mimic(monster);
                 // Mimic might keep the key (50% chance, 10% for PYEC or MKoT).
@@ -942,18 +943,11 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Whether monster `monster` poses as a door.
-    /// C macro: monst.h:is_door_mappear()
-    fn is_posing_as_door(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        m.appearance_kind() == APPEARANCE_FURNITURE && [S_hcdoor, S_vcdoor].contains(&m.appearance)
-    }
-
     /// Whether the hero bumps into a mimic that poses as a door.
     /// C: lock.c:stumble_on_door_mimic()
     pub(super) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
         if let Some(monster) = self.level.monster_at_position(x, y)
-            && self.is_posing_as_door(monster)
+            && self.monsters.is_posing_as_door(monster)
             && !self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
         {
             self.stumble_onto_mimic(monster);
@@ -1565,6 +1559,15 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` poses as a door.
+    /// C macro: monst.h:is_door_mappear()
+    fn is_posing_as_door(&self, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        m.appearance_kind() == APPEARANCE_FURNITURE && [S_hcdoor, S_vcdoor].contains(&m.appearance)
     }
 }
 

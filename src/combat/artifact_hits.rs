@@ -364,7 +364,7 @@ impl Game {
                 let m = self.monsters.get(a);
                 if m.hit_points < m.max_hit_points {
                     let lost = (before - self.hero.max_hit_points).abs();
-                    self.heal_monster(a, (lost + 1) / 2, 0);
+                    self.monsters.heal_monster(a, (lost + 1) / 2, 0);
                 }
             }
             return true;
@@ -408,7 +408,7 @@ impl Game {
             match hit.attacker {
                 Some(Creature::Hero) => self.heal_up(healing, 0, false, false),
                 Some(Creature::Monster(a)) => {
-                    self.heal_monster(a, healing, 0);
+                    self.monsters.heal_monster(a, healing, 0);
                 }
                 None => {}
             }

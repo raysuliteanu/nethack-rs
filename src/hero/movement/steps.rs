@@ -25,6 +25,7 @@ use super::{
 };
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, Hero, MonsterId};
+use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -436,15 +437,6 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         self.run_mode_delay_output();
-    }
-
-    /// Whether mimic `monster` poses as a closed door.
-    /// C macro: monst.h:is_door_mappear()
-    fn looks_like_door(&self, monster: MonsterId) -> bool {
-        use nethack_data::tables::ids::{S_hcdoor, S_vcdoor};
-        let m = self.monsters.get(monster);
-        m.appearance_kind() == crate::monster::creation::APPEARANCE_FURNITURE
-            && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
     }
 
     /// A monster that holds the hero may keep them from moving to `at`.
@@ -937,7 +929,7 @@ impl Game {
         self.update_location(old_x, old_y);
         let m = self.monsters.get(monster);
         let tame = m.tameness != 0;
-        let named = self.monster_given_name(monster).is_some();
+        let named = self.monsters.monster_given_name(monster).is_some();
         let article = if tame {
             Article::Your
         } else if !named && !t.type_is_proper_name() {
@@ -1297,7 +1289,7 @@ impl Game {
                     {
                         continue;
                     } else if self.level.closed_door(x, y)
-                        || monster.is_some_and(|m| self.looks_like_door(m))
+                        || monster.is_some_and(|m| self.monsters.looks_like_door(m))
                     {
                         // Ignore it if diagonal.
                         if x != hero_x && y != hero_y {
@@ -1418,6 +1410,17 @@ impl Game {
                 self.hero.dy = y0 - hero_y;
             }
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether mimic `monster` poses as a closed door.
+    /// C macro: monst.h:is_door_mappear()
+    fn looks_like_door(&self, monster: MonsterId) -> bool {
+        use nethack_data::tables::ids::{S_hcdoor, S_vcdoor};
+        let m = self.get(monster);
+        m.appearance_kind() == crate::monster::creation::APPEARANCE_FURNITURE
+            && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
     }
 }
 

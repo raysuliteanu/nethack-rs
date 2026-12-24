@@ -610,11 +610,12 @@ impl Game {
             && !self.is_costly_spot(x, y)
         {
             let shopkeeper = self.owner_of(first, old_x, old_y);
-            let peaceful = shopkeeper.is_none_or(|s| !self.is_angry(s));
+            let peaceful = shopkeeper.is_none_or(|s| !self.monsters.is_angry(s));
             for object in self.objects.object_chain(goods) {
                 if self.objects.get(object).no_charge {
                     self.objects.get_mut(object).no_charge = false;
-                } else if shopkeeper.is_some_and(|s| self.bill_index(object, s).is_some()) {
+                } else if shopkeeper.is_some_and(|s| self.monsters.bill_index(object, s).is_some())
+                {
                     self.steal_from_shop(object, old_x, old_y, peaceful, false);
                 }
             }

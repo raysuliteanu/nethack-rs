@@ -295,7 +295,7 @@ impl Game {
             count = 1;
             let who = if female { "proprietrix" } else { "proprietor" };
             let end = if by_hero { "" } else { "," };
-            trade = format!(", the {} {who}{end}", self.shop_kind_name(monster));
+            trade = format!(", the {} {who}{end}", self.monsters.shop_kind_name(monster));
         } else if species == PM_HIGH_CLERIC {
             // There are several, and this one's first death.
             count = 1;

@@ -16,6 +16,7 @@ use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
@@ -48,15 +49,11 @@ impl Game {
         self.monsters.monster_chain(self.level.monsters)
     }
 
-    pub(crate) fn is_alive(&self, monster: MonsterId) -> bool {
-        self.monsters.contains(monster) && !self.monsters.get(monster).is_dead()
-    }
-
     /// Noise wakes monsters within `distance`, and scares the nearest.
     /// C: music.c:awaken_monsters()
     fn noise_wakes_monsters(&mut self, distance: i32) {
         for monster in self.living_monsters() {
-            if self.is_alive(monster) {
+            if self.monsters.is_alive(monster) {
                 let d = self.monster_distance_to_hero(monster);
                 if d < distance {
                     self.noise_wakes_monster(monster, d < distance / 3);
@@ -69,7 +66,9 @@ impl Game {
     /// C: music.c:put_monsters_to_sleep()
     fn music_puts_monsters_to_sleep(&mut self, distance: i32) {
         for monster in self.living_monsters() {
-            if !self.is_alive(monster) || self.monster_distance_to_hero(monster) >= distance {
+            if !self.monsters.is_alive(monster)
+                || self.monster_distance_to_hero(monster) >= distance
+            {
                 continue;
             }
             let turns = self.rng.dice(10, 10);
@@ -81,19 +80,11 @@ impl Game {
         }
     }
 
-    /// Music makes `monster` peaceful.
-    fn music_calms_monster(&mut self, monster: MonsterId) {
-        let m = self.monsters.get_mut(monster);
-        m.peaceful = true;
-        m.deserves_retaliation = false;
-        m.strategy &= !STRAT_WAITMASK;
-    }
-
     /// Music charms snakes within `distance`.
     /// C: music.c:charm_snakes()
     fn charm_snakes(&mut self, distance: i32) {
         for monster in self.living_monsters() {
-            if !self.is_alive(monster)
+            if !self.monsters.is_alive(monster)
                 || self.monster_type_of(monster).symbol != S_SNAKE
                 || !self.monsters.get(monster).can_move
                 || self.monster_distance_to_hero(monster) >= distance
@@ -101,7 +92,7 @@ impl Game {
                 continue;
             }
             let was_peaceful = self.monsters.get(monster).peaceful;
-            self.music_calms_monster(monster);
+            self.monsters.music_calms_monster(monster);
             let was_seen = self.can_see_monster(monster);
             let m = self.monsters.get_mut(monster);
             m.undetected = false;
@@ -131,13 +122,13 @@ impl Game {
     /// C: music.c:calm_nymphs()
     fn calm_nymphs(&mut self, distance: i32) {
         for monster in self.living_monsters() {
-            if self.is_alive(monster)
+            if self.monsters.is_alive(monster)
                 && self.monster_type_of(monster).symbol == S_NYMPH
                 && self.monsters.get(monster).can_move
                 && self.monster_distance_to_hero(monster) < distance
             {
                 self.monsters.get_mut(monster).sleeping = false;
-                self.music_calms_monster(monster);
+                self.monsters.music_calms_monster(monster);
                 if self.can_see_monster(monster) {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!(
@@ -154,7 +145,7 @@ impl Game {
         // Only the engulfer, at distance 0, can hear.
         let distance = if self.hero.swallowed { 0 } else { distance };
         for monster in self.living_monsters() {
-            if self.is_alive(monster)
+            if self.monsters.is_alive(monster)
                 && self.monster_distance_to_hero(monster) <= distance
                 && (!self.monster_resists(monster, TOOL_CLASS, 0, false)
                     || self.monsters.get(monster).is_shopkeeper)
@@ -230,7 +221,7 @@ impl Game {
         }
         // Falling is okay for falling down within a pit from jostling too.
         self.monster_self_touch(monster, Some("Falling, "), true);
-        if !self.is_alive(monster) {
+        if !self.monsters.is_alive(monster) {
             return;
         }
         let damage = self.rng.roll(if was_trapped { 4 } else { 6 });
@@ -242,7 +233,7 @@ impl Game {
         if seen {
             let name = if self.monsters.get(monster).tameness != 0 {
                 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
-                let suppress = if self.monster_has_given_name(monster) {
+                let suppress = if self.monsters.monster_has_given_name(monster) {
                     SUPPRESS_SADDLE
                 } else {
                     NameSuppression::empty()
@@ -835,6 +826,20 @@ impl Game {
                 self.record_achievement(ACH_TUNE);
             }
         }
+    }
+}
+
+impl MonsterStore {
+    pub(crate) fn is_alive(&self, monster: MonsterId) -> bool {
+        self.contains(monster) && !self.get(monster).is_dead()
+    }
+
+    /// Music makes `monster` peaceful.
+    fn music_calms_monster(&mut self, monster: MonsterId) {
+        let m = self.get_mut(monster);
+        m.peaceful = true;
+        m.deserves_retaliation = false;
+        m.strategy &= !STRAT_WAITMASK;
     }
 }
 

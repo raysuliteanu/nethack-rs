@@ -123,11 +123,11 @@ impl Game {
             }
             if self.monsters.get(id).tameness != 0 {
                 let moves = self.clock.moves;
-                if let Some(pet) = self.tame_pet_memory_mut(id) {
+                if let Some(pet) = self.monsters.tame_pet_memory_mut(id) {
                     pet.whistle_time = moves;
                 }
                 // Clear its trail, or it may refuse to come back this way.
-                self.clear_monster_track(id);
+                self.monsters.clear_monster_track(id);
             }
         }
         self.disturb_buried_zombies(x, y);
@@ -137,7 +137,7 @@ impl Game {
     /// C: mon.c:seemimic()
     /// C: makemon.c:freemcorpsenm()
     pub(crate) fn reveal_mimic(&mut self, monster: MonsterId) {
-        let blocked_light = self.appearance_blocks_light(monster);
+        let blocked_light = self.monsters.appearance_blocks_light(monster);
         let m = self.monsters.get_mut(monster);
         if let Some(x) = m.extensions.as_mut() {
             x.corpse_species = i32::from(NON_PM.0);

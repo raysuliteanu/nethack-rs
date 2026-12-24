@@ -93,7 +93,7 @@ impl Game {
             self.grow_up_monster(engulfer, None);
         } else if corpse && species == PM_NURSE {
             let amount = self.monsters.get(engulfer).max_hit_points;
-            self.heal_monster(engulfer, amount, 0);
+            self.monsters.heal_monster(engulfer, amount, 0);
             // Don't realize that sight is cured from inside.
             self.cure_monster_blindness(engulfer, false);
         }

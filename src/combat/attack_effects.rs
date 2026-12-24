@@ -25,6 +25,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
@@ -105,10 +106,6 @@ impl Game {
     /// Whether the hero sees the fight and `monster` in it.
     fn sees_fighter(&self, monster: MonsterId) -> bool {
         self.context.fight_state.visible && self.can_see_monster(monster)
-    }
-
-    fn stop_waiting(&mut self, monster: MonsterId) {
-        self.monsters.get_mut(monster).strategy &= !STRAT_WAITFORU;
     }
 
     /// Monster `defender` has died of `aggressor`'s attack, which may grow.
@@ -291,7 +288,7 @@ impl Game {
             return;
         }
         self.erode_monster_armor(d, kind);
-        self.stop_waiting(d);
+        self.monsters.stop_waiting(d);
         result.damage = 0;
     }
 
@@ -683,7 +680,7 @@ impl Game {
         };
         self.extract_object(gold);
         self.add_to_monster_inventory(aggressor, gold);
-        self.stop_waiting(d);
+        self.monsters.stop_waiting(d);
         let name = self.monster_name_upper(aggressor);
         if self.sees_fighter(d) {
             let other = self.monster_name(d);
@@ -738,7 +735,7 @@ impl Game {
         // Save the name before monster teleports, otherwise we'll get "it" in
         // the suddenly disappears message.
         let name = (self.context.fight_state.visible && seen).then(|| self.monster_name_upper(d));
-        self.stop_waiting(d);
+        self.monsters.stop_waiting(d);
         self.relocate_monster_with(d, RLOC_NOMSG);
         if let Some(name) = name
             && !self.can_spot_monster(d)
@@ -820,7 +817,7 @@ impl Game {
         let m = self.monsters.get_mut(defender);
         m.blinded_timeout = (turns + i32::from(m.blinded_timeout)).min(127) as _;
         m.can_see = false;
-        self.stop_waiting(defender);
+        self.monsters.stop_waiting(defender);
     }
 
     /// C: uhitm.c:mhitm_ad_curs()
@@ -862,7 +859,7 @@ impl Game {
             return;
         };
         self.monsters.get_mut(d).cancelled = true; // Cancelled regardless of lifesave.
-        self.stop_waiting(d);
+        self.monsters.stop_waiting(d);
         let t = self.monster_type_of(d);
         if t.is_were() && t.symbol != S_HUMAN {
             self.change_were(d);
@@ -1130,7 +1127,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if m.tameness != 0 && !m.is_minion {
             let turns = i64::from(self.rng.roll(60));
-            if let Some(pet) = self.tame_pet_memory_mut(monster) {
+            if let Some(pet) = self.monsters.tame_pet_memory_mut(monster) {
                 pet.hungry_time += turns;
             }
             self.monsters.get_mut(monster).confused = false;
@@ -1348,7 +1345,7 @@ impl Game {
                 self.print_message(&format!("{name} is frozen by {other}."));
             }
             let turns = self.rng.roll(10);
-            self.paralyze_monster(d, turns);
+            self.monsters.paralyze_monster(d, turns);
         }
     }
 
@@ -1418,7 +1415,7 @@ impl Game {
             let other = self.monster_name(aggressor);
             self.print_message(&format!("{name} is put to sleep by {other}."));
         }
-        self.stop_waiting(d);
+        self.monsters.stop_waiting(d);
         self.sleeper_lets_go(d);
     }
 
@@ -1469,7 +1466,7 @@ impl Game {
             if !self.monster_cures_slime(d, false) && !self.monsters.get(d).is_dead() {
                 let seen = self.sees_fighter(d);
                 self.change_shape(d, Some(PM_GREEN_SLIME), seen, false);
-                self.stop_waiting(d);
+                self.monsters.stop_waiting(d);
                 result.flags = ATTACK_HIT;
             }
             // Munslime attempt could have been fatal, potentially to multiple
@@ -1532,7 +1529,7 @@ impl Game {
         let old_speed = self.monsters.get(d).speed;
         if !negated && old_speed != MSLOW {
             self.monster_adjust_speed(d, -1);
-            self.stop_waiting(d);
+            self.monsters.stop_waiting(d);
             if self.monsters.get(d).speed != old_speed
                 && self.context.fight_state.visible
                 && self.can_spot_monster(d)
@@ -1577,7 +1574,7 @@ impl Game {
                 self.report_monster(d, "looks confused.");
             }
             self.monsters.get_mut(d).confused = true;
-            self.stop_waiting(d);
+            self.monsters.stop_waiting(d);
         }
     }
 
@@ -1712,7 +1709,7 @@ impl Game {
                 self.report_monster(d, &format!("looks {more}confused."));
             }
             self.monsters.get_mut(d).confused = true;
-            self.stop_waiting(d);
+            self.monsters.stop_waiting(d);
         }
         result.damage = 0;
     }
@@ -1763,7 +1760,7 @@ impl Game {
         if m.eating_timeout != 0 || m.is_helpless() {
             return false;
         }
-        self.stop_waiting(monster);
+        self.monsters.stop_waiting(monster);
         let Some(cure) = self.find_stoning_cure(monster) else {
             return false;
         };
@@ -2336,7 +2333,7 @@ impl Game {
         // G_NOCORPSE monster, eg, undead. DGST monsters don't die from undead
         // corpses.
         let species = Species(t.index as i16);
-        if self.tame_pet_memory(aggressor).is_some()
+        if self.monsters.tame_pet_memory(aggressor).is_some()
             && !self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
@@ -2353,7 +2350,8 @@ impl Game {
             if nutrition > 1 {
                 nutrition /= 2;
             }
-            self.tame_pet_memory_mut(aggressor)
+            self.monsters
+                .tame_pet_memory_mut(aggressor)
                 .expect("checked above")
                 .hungry_time += i64::from(nutrition);
         }
@@ -2506,7 +2504,7 @@ impl Game {
                 self.print_message(&format!("{name} steals {what} from {other}!"));
             }
             self.monster_may_unwield(d, false);
-            self.stop_waiting(d);
+            self.monsters.stop_waiting(d);
             self.monster_self_touch(d, None, false);
             if self.monsters.get(d).is_dead() {
                 self.aggressor_killed(aggressor, d, result);
@@ -3009,5 +3007,11 @@ impl Game {
         let o = self.objects.get(object);
         self.is_weapon_or_tool(object)
             && self.catalog.object_types.types[o.kind.index()].direction & WHACK != 0
+    }
+}
+
+impl MonsterStore {
+    fn stop_waiting(&mut self, monster: MonsterId) {
+        self.get_mut(monster).strategy &= !STRAT_WAITFORU;
     }
 }

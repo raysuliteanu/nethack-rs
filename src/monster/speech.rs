@@ -510,7 +510,10 @@ impl Game {
     /// C: sounds.c:domonnoise()
     fn animal_noise(&mut self, monster: MonsterId, sound: MonsterSound) -> Speech {
         let m = self.monsters.get(monster).clone();
-        let hungry_time = self.tame_pet_memory(monster).map_or(0, |p| p.hungry_time);
+        let hungry_time = self
+            .monsters
+            .tame_pet_memory(monster)
+            .map_or(0, |p| p.hungry_time);
         let hungry = self.clock.moves > hungry_time;
         let full = hungry_time > self.clock.moves + 1000;
         let upset = m.confused || m.fleeing || m.trapped;
@@ -893,6 +896,7 @@ impl Game {
         }
         let hungry = !m.is_minion
             && self
+                .monsters
                 .tame_pet_memory(monster)
                 .is_some_and(|p| self.clock.moves > p.hungry_time);
         if m.fleeing {

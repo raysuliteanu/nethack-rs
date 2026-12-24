@@ -135,7 +135,7 @@ impl Game {
         }
         let quarter = (m.max_hit_points - m.hit_points) / 4;
         let (x, y) = (m.position.x, m.position.y);
-        self.heal_monster(monster, quarter, 0);
+        self.monsters.heal_monster(monster, quarter, 0);
         self.update_location(x, y);
         self.monster_breaks_armor(monster, false);
         self.monster_may_unwield(monster, false);

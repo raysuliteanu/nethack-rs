@@ -440,7 +440,7 @@ impl Game {
         let seen = self.can_spot_monster(monster);
         let hero = self.hero.position;
         // The following is true if successful on first of two attacks.
-        if !self.is_near_monster(monster, hero) {
+        if !self.monsters.is_near_monster(monster, hero) {
             return Theft::Stays;
         }
         // Stealing a worn item might drop hero into water or lava where

@@ -818,7 +818,7 @@ impl Game {
         let shopkeeper = self
             .shopkeeper_of(self.level.shop_room_at(from_x, from_y))
             .filter(|_| self.is_costly_spot(from_x, from_y));
-        let before = shopkeeper.map(|s| self.credit_snapshot(s));
+        let before = shopkeeper.map(|s| self.monsters.credit_snapshot(s));
         let mut fragments: Vec<Fragment> = Vec::new();
         let mut farthest = 0;
         let mut remaining = only;

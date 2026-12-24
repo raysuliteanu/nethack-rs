@@ -271,7 +271,7 @@ impl Game {
                 let m = self.monsters.get(monster);
                 let missing = m.max_hit_points;
                 if m.hit_points < m.max_hit_points {
-                    self.heal_monster(monster, missing, 0);
+                    self.monsters.heal_monster(monster, missing, 0);
                     if self.can_see_monster(monster) {
                         let name = self.monster_name_upper(monster);
                         self.print_message(&format!("{name} looks sound and hale again."));
@@ -321,7 +321,7 @@ impl Game {
             POT_PARALYSIS => {
                 if self.monsters.get(monster).can_move {
                     let turns = self.rng.roll(25);
-                    self.paralyze_monster(monster, turns);
+                    self.monsters.paralyze_monster(monster, turns);
                 }
             }
             POT_SPEED => {
@@ -432,7 +432,7 @@ impl Game {
                     self.print_message(&format!("{name} looks healthier."));
                 }
                 let amount = self.rng.dice(2, 6);
-                self.heal_monster(monster, amount, 0);
+                self.monsters.heal_monster(monster, amount, 0);
                 if t.is_were() && t.is_human() && !self.protected_from_shape_changers() {
                     self.change_were(monster); // Transform into beast.
                 }

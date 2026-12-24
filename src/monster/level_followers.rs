@@ -57,7 +57,7 @@ impl Game {
             let steed = self.hero.steed == Some(monster);
             let (leashed, waiting) = (m.leashed, m.strategy.intersects(STRAT_WAITFORU));
             let able = !m.is_helpless();
-            let follows = ((self.is_near_monster(monster, hero)
+            let follows = ((self.monsters.is_near_monster(monster, hero)
                 && self.is_level_follower(monster))
                 // The wiz will level t-port from anywhere to chase the amulet.
                 || (self.hero.special_items.amulet && self.monsters.get(monster).is_wizard))
@@ -501,7 +501,10 @@ impl Game {
         // dying the next time we call dog_move().
         let t = self.monster_type_of(monster);
         if (t.carnivorous() || t.herbivorous())
-            && let Some(hungry) = self.tame_pet_memory(monster).map(|p| p.hungry_time)
+            && let Some(hungry) = self
+                .monsters
+                .tame_pet_memory(monster)
+                .map(|p| p.hungry_time)
             && ((self.clock.moves > hungry + 500 && self.monsters.get(monster).hit_points < 3)
                 || self.clock.moves > hungry + 750)
         {
@@ -516,7 +519,7 @@ impl Game {
         }
         // Recover lost hit points.
         let healed = if t.regenerates() { turns } else { turns / 20 };
-        self.heal_monster(monster, healed, 0);
+        self.monsters.heal_monster(monster, healed, 0);
         let moves = self.clock.moves;
         self.monsters.get_mut(monster).last_move = moves;
     }

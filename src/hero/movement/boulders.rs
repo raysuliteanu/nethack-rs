@@ -488,14 +488,14 @@ impl Game {
             && now_costly
             && let Some(shopkeeper) =
                 self.shopkeeper_of(self.level.shop_room_at(beyond_x, beyond_y))
-            && self.bill_index(object, shopkeeper).is_some()
+            && self.monsters.bill_index(object, shopkeeper).is_some()
         {
             self.take_off_bill(object, shopkeeper);
         } else if let Some(shopkeeper) = self.owner_of(object, boulder_x, boulder_y)
             && !self
                 .level
                 .in_rooms(beyond_x, beyond_y, Some(RoomKind::Shop))
-                .contains(&(self.shop_of(shopkeeper).shop_room as u8))
+                .contains(&(self.monsters.shop_of(shopkeeper).shop_room as u8))
         {
             // Once the boulder is fully out of the shop, switch it to
             // stolen.

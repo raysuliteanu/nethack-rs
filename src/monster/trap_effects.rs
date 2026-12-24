@@ -19,6 +19,7 @@ use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, FOOT, HEAD};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
@@ -323,16 +324,6 @@ impl Game {
         self.can_see_monster(monster) || self.hero.steed == Some(monster)
     }
 
-    pub(crate) fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
-        if killed {
-            TrapResult::Killed
-        } else if self.monsters.get(monster).trapped {
-            TrapResult::Caught
-        } else {
-            TrapResult::Finished
-        }
-    }
-
     /// Whether `monster` wears iron shoes.
     /// C: trap.c:wearing_iron_shoes()
     fn wears_iron_shoes(&self, monster: MonsterId) -> bool {
@@ -381,7 +372,7 @@ impl Game {
         }
         let damage = if kind == ROCK { self.rng.dice(2, 6) } else { 0 };
         let killed = self.missile_hits_monster(level, monster, Some(missile), damage, false);
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// One missile of `kind` from trap `trap`.
@@ -562,7 +553,7 @@ impl Game {
             let damage = self.rng.dice(2, 4);
             self.missile_hits_monster(0, monster, None, damage, false)
         };
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// C: trap.c:trapeffect_slp_gas_trap()
@@ -665,7 +656,7 @@ impl Game {
         } else if t.index == i32::from(PM_GREMLIN.0) && self.rng.below(3) != 0 {
             self.split_monster(Creature::Monster(monster), None);
         }
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// Water hits what monster `monster` wears in `slot`; true if that had an
@@ -728,7 +719,7 @@ impl Game {
             let damage = self.rng.roll(if spikes { 10 } else { 6 });
             self.missile_hits_monster(0, monster, None, damage, false)
         };
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// Whether monster `monster` doesn't fall: it flies, floats, clings to the
@@ -1072,7 +1063,7 @@ impl Game {
             );
             self.see_trap(trap);
         }
-        self.trap_result(monster, false)
+        self.monsters.trap_result(monster, false)
     }
 
     /// Whether monster `monster` goes through web `trap`, which it may burn or
@@ -1144,7 +1135,7 @@ impl Game {
                     self.print_monster_message(Some(monster), &format!("{name} seems lethargic."));
                 }
             }
-            return self.trap_result(monster, false);
+            return self.monsters.trap_result(monster, false);
         }
         // Take some damage.
         let mut damage = self.rng.roll(4);
@@ -1176,7 +1167,7 @@ impl Game {
         if see_it {
             self.update_location(x, y);
         }
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// C: trap.c:trapeffect_vibrating_square()
@@ -1289,7 +1280,7 @@ impl Game {
             self.context.loop_state.can_move_message =
                 Some("The explosion awakens you!".to_owned());
         }
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// Rolling boulder trap `trap` goes off under monster `monster`.
@@ -1330,7 +1321,7 @@ impl Game {
             }
             killed = self.monsters.get(monster).is_dead();
         }
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
     }
 
     /// Fire trap `trap` goes off under monster `monster`.
@@ -1410,7 +1401,19 @@ impl Game {
         if sees && let Some(trap) = self.level.trap_at(at) {
             self.see_trap(trap);
         }
-        self.trap_result(monster, killed)
+        self.monsters.trap_result(monster, killed)
+    }
+}
+
+impl MonsterStore {
+    pub(crate) fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
+        if killed {
+            TrapResult::Killed
+        } else if self.get(monster).trapped {
+            TrapResult::Caught
+        } else {
+            TrapResult::Finished
+        }
     }
 }
 

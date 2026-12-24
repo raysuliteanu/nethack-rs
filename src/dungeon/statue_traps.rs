@@ -166,7 +166,7 @@ impl Game {
         if let Some(name) = given_name
             && !self.monster_type_of(monster).unique_corpse_statue()
         {
-            self.name_monster(monster, &name);
+            self.monsters.name_monster(monster, &name);
         }
         // Mimic statue becomes seen mimic; other hiders won't be hidden.
         if self.monsters.get(monster).appearance_kind() != 0 {

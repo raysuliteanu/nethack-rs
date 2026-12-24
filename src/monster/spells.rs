@@ -594,7 +594,7 @@ impl Game {
                     }
                     // Note: player healing does 6d4; this used to do 1d8.
                     let points = self.rng.dice(3, 6);
-                    self.heal_monster(monster, points, 0);
+                    self.monsters.heal_monster(monster, points, 0);
                 } else {
                     hurts = true; // C passes the damage on if there is nothing to heal.
                 }

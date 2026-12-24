@@ -626,7 +626,7 @@ impl Game {
                 self.is_costly_spot(hero.x, hero.y)
             }
         {
-            let peaceful = !self.is_angry(shopkeeper);
+            let peaceful = !self.monsters.is_angry(shopkeeper);
             loss = self.steal_from_shop(item, hero.x, hero.y, peaceful, true);
         }
         self.delete_object(item, None);
@@ -953,7 +953,7 @@ impl Game {
                     let foot = self.body_part(crate::monster::body_parts::FOOT);
                     self.you(&format!("think something brushed your {foot}."));
                 }
-                self.name_monster(cat, "Schroedinger's Cat");
+                self.monsters.name_monster(cat, "Schroedinger's Cat");
                 if let Some(dead) = dead {
                     self.extract_object(dead);
                     self.free_object_tree(dead);

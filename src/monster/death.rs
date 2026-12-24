@@ -18,6 +18,7 @@ use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::{D_NODOOR, D_TRAPPED, Level};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Clock, Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::names::{
     AUGMENT_IT, Article, NameSuppression, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT,
     SUPPRESS_NAME, SUPPRESS_SADDLE, species_name,
@@ -173,7 +174,7 @@ impl Game {
             PM_IRON_GOLEM => {
                 let count = self.rng.dice(2, 6);
                 object = self.make_remains(x, y, count, |_| IRON_CHAIN);
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_GLASS_GOLEM => {
                 let count = self.rng.dice(2, 4);
@@ -185,7 +186,7 @@ impl Game {
                                 as i16,
                     )
                 });
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_CLAY_GOLEM => {
                 let rocks = self.make_object_at(ROCK, x, y, false, false);
@@ -194,7 +195,7 @@ impl Game {
                 let weight = self.weight(rocks) as u32;
                 self.objects.get_mut(rocks).weight = weight;
                 object = Some(rocks);
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_STONE_GOLEM => {
                 flags &= !CORPSTAT_INIT;
@@ -215,7 +216,7 @@ impl Game {
                         BOOMERANG
                     }
                 });
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_ROPE_GOLEM => {
                 let count = self.rng.below(3);
@@ -228,7 +229,7 @@ impl Game {
                         GRAPPLING_HOOK
                     }
                 });
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_LEATHER_GOLEM => {
                 let count = self.rng.dice(2, 4);
@@ -241,19 +242,19 @@ impl Game {
                         SADDLE
                     }
                 });
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_GOLD_GOLEM => {
                 // Good luck gives more coins.
                 let luck = self.luck();
                 let amount = i64::from(200 - self.rng.luck_adjusted(101, luck));
                 object = Some(self.make_gold(amount, x, y));
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_PAPER_GOLEM => {
                 let count = self.rng.roll(4);
                 object = self.make_remains(x, y, count, |_| SCR_BLANK_PAPER);
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
             }
             PM_GRAY_OOZE | PM_BROWN_PUDDING | PM_GREEN_SLIME | PM_BLACK_PUDDING => {
                 // Expired puddings will congeal into a large blob, merging
@@ -262,7 +263,7 @@ impl Game {
 
                 let glob = self.make_object_at(kind, x, y, true, false);
                 let glob = self.merge_globs_nearby(glob);
-                self.remove_monster_given_name(monster);
+                self.monsters.remove_monster_given_name(monster);
                 self.update_location(x, y);
                 return Some(glob);
             }
@@ -292,7 +293,7 @@ impl Game {
         if self.context.action.bypasses {
             self.bypass_object(object);
         }
-        if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
+        if let Some(name) = self.monsters.monster_given_name(monster).map(str::to_owned) {
             object = self.name_object(object, &name, u32::from(ONAME_NO_FLAGS as u16));
         }
         // Avoid "It was hidden under a green mold corpse!" during Blind
@@ -328,17 +329,6 @@ impl Game {
             .filter(|&a| self.objects.get(a).kind == AMULET_OF_LIFE_SAVING)
     }
 
-    /// Makes sure that a monster brought back has a fair maximum of hit
-    /// points.
-    /// C: mon.c:set_mon_min_mhpmax()
-    fn restore_monster_hit_points(&mut self, monster: MonsterId, minimum: i32) {
-        let m = self.monsters.get_mut(monster);
-        m.max_hit_points = m.max_hit_points.max(i32::from(m.level) + 1).max(minimum);
-        m.hit_points = m.max_hit_points;
-        m.can_move = true;
-        m.frozen_timeout = 0;
-    }
-
     /// An amulet of life saving may bring dead monster `monster` back.
     /// C: mon.c:lifesaved_monster()
     fn save_monster_life(&mut self, monster: MonsterId) {
@@ -369,7 +359,7 @@ impl Game {
         }
         self.monster_uses_up(monster, amulet);
         // The amulet is gone; it may want another.
-        self.check_gear_next_turn(monster);
+        self.monsters.check_gear_next_turn(monster);
         let survives = !self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GENOD);
@@ -379,7 +369,7 @@ impl Game {
         if m.tameness != 0 && !m.is_minion {
             self.make_pet_wary(monster, !survives);
         }
-        self.restore_monster_hit_points(monster, 10);
+        self.monsters.restore_monster_hit_points(monster, 10);
         if !survives {
             // Genocided monster can't be life-saved.
             if self.display.vision.can_see_location(x, y) {
@@ -429,7 +419,7 @@ impl Game {
                 "transforms"
             },
         );
-        self.restore_monster_hit_points(monster, 10);
+        self.monsters.restore_monster_hit_points(monster, 10);
         // This can happen if previously a fog cloud.
         if self.hero.stuck_to == Some(monster) {
             if self.hero.swallowed {
@@ -756,7 +746,7 @@ impl Game {
                 flags |= CORPSTAT_HISTORIC;
             }
             let mut statue = self.make_statue_of(monster, m.species, x, y, flags);
-            if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
+            if let Some(name) = self.monsters.monster_given_name(monster).map(str::to_owned) {
                 statue = self.name_object(statue, &name, u32::from(ONAME_NO_FLAGS as u16));
             }
             // C keeps them in a list that it built backwards.
@@ -1015,7 +1005,8 @@ impl Game {
             } else if self.monsters.get(monster).tameness == 0 {
                 self.monster_name(monster)
             } else {
-                let named = self.monster_has_given_name(monster) && !self.hero.hallucination();
+                let named =
+                    self.monsters.monster_has_given_name(monster) && !self.hero.hallucination();
                 let (article, suppress) = if named {
                     (Article::None, SUPPRESS_SADDLE)
                 } else {
@@ -1041,7 +1032,7 @@ impl Game {
             }
         }
         // Your pet knows who just killed it...watch out.
-        if let Some(pet) = self.tame_pet_memory_mut(monster) {
+        if let Some(pet) = self.monsters.tame_pet_memory_mut(monster) {
             pet.killed_by_hero = true;
         }
         // Dispose of a missile thrown from inside.
@@ -1408,7 +1399,7 @@ impl Game {
             };
             let floor = self.surface(x, y);
             let message = format!("The lapidifying {name} {how} {floor}");
-            self.restore_monster_hit_points(monster, 10);
+            self.monsters.restore_monster_hit_points(monster, 10);
             // This can happen if previously a fog cloud.
             if self.hero.is_engulfing_hero(monster) {
                 self.expel_hero(monster, false);
@@ -1448,7 +1439,7 @@ impl Game {
         {
             // Sandestins are stoning-immune so if hit by stoning damage they
             // revert to innate shape rather than become a statue.
-            self.restore_monster_hit_points(monster, 10);
+            self.monsters.restore_monster_hit_points(monster, 10);
             self.change_shape(monster, Some(own_species), true, false);
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
@@ -1542,11 +1533,24 @@ impl Game {
             self.monster_stops_wielding(monster);
         }
     }
+}
+
+impl MonsterStore {
+    /// Makes sure that a monster brought back has a fair maximum of hit
+    /// points.
+    /// C: mon.c:set_mon_min_mhpmax()
+    fn restore_monster_hit_points(&mut self, monster: MonsterId, minimum: i32) {
+        let m = self.get_mut(monster);
+        m.max_hit_points = m.max_hit_points.max(i32::from(m.level) + 1).max(minimum);
+        m.hit_points = m.max_hit_points;
+        m.can_move = true;
+        m.frozen_timeout = 0;
+    }
 
     /// Monster `monster` should look at its gear on its next turn.
     /// C: mon.c:check_gear_next_turn()
     pub(crate) fn check_gear_next_turn(&mut self, monster: MonsterId) {
-        self.monsters.get_mut(monster).worn_mask |= WornSlots::SPECIAL;
+        self.get_mut(monster).worn_mask |= WornSlots::SPECIAL;
     }
 }
 

@@ -2335,7 +2335,7 @@ impl Game {
             self.monster_pick_up(monster, object);
         } else {
             let hero = self.hero.position;
-            let near = self.is_near_monster(monster, hero);
+            let near = self.monsters.is_near_monster(monster, hero);
             self.finish_quest(Some(object)); // Acknowledge quest completion.
             let who = self.monster_name_or_someone_upper(monster);
             let how = if near { "hands" } else { "tosses" };

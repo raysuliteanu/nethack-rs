@@ -696,19 +696,19 @@ impl Game {
         let m = self.monsters.get(monster);
         let peaceful = m.peaceful;
         if m.is_shopkeeper {
-            let robbed = self.shop_of(monster).robbed;
+            let robbed = self.monsters.shop_of(monster).robbed;
             if robbed != 0 {
                 let robbed = (robbed - value).max(0);
                 let partially = if robbed != 0 { "partially " } else { "" };
                 let his = self.monster_his(monster);
                 self.print_message_the(&format!("amount {partially}covers {his} recent losses."));
-                self.shop_of_mut(monster).robbed = robbed;
+                self.monsters.shop_of_mut(monster).robbed = robbed;
                 if robbed == 0 {
                     self.pacify_shopkeeper(monster, false);
                 }
             } else if peaceful {
-                self.shop_of_mut(monster).credit += value;
-                let credit = self.shop_of(monster).credit;
+                self.monsters.shop_of_mut(monster).credit += value;
+                let credit = self.monsters.shop_of(monster).credit;
                 let currency = self.currency(credit);
                 self.you(&format!("have {credit} {currency} in credit."));
             } else {

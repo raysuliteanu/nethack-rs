@@ -20,8 +20,8 @@
 //! C: mon.c
 
 use crate::game::{Game, Hero, MonsterId, ObjectId};
-use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
+use crate::monster::{Monster, MonsterStore};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
@@ -781,45 +781,6 @@ impl Game {
         true
     }
 
-    /// Whether monster `monster`'s disguise blocks light.
-    /// C macro: monst.h:is_lightblocker_mappear()
-    pub(super) fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
-        use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-        let m = self.monsters.get(monster);
-        match m.appearance_kind() {
-            APPEARANCE_OBJECT => m.appearance == BOULDER.0 as u32,
-            APPEARANCE_FURNITURE => {
-                m.appearance == S_hcdoor
-                    || m.appearance == S_vcdoor
-                    || m.appearance < S_ndoor
-                    || m.appearance == S_tree
-            }
-            _ => false,
-        }
-    }
-
-    /// Gains monster `monster` up to `amount` hit points, or raises its
-    /// maximum by `over_maximum` if that is more than it can take. Returns
-    /// the points gained.
-    /// C: mon.c:healmon()
-    pub(crate) fn heal_monster(
-        &mut self,
-        monster: MonsterId,
-        amount: i32,
-        over_maximum: i32,
-    ) -> i32 {
-        let m = self.monsters.get_mut(monster);
-        let old = m.hit_points;
-        if m.hit_points + amount > m.max_hit_points + over_maximum {
-            m.max_hit_points += over_maximum;
-            m.hit_points = m.max_hit_points;
-        } else {
-            m.hit_points += amount;
-            m.max_hit_points = m.max_hit_points.max(m.hit_points);
-        }
-        m.hit_points - old
-    }
-
     /// Monster `monster`'s armor class, with what it wears.
     /// C: worn.c:find_mac()
     pub(crate) fn monster_armor_class(&self, monster: MonsterId) -> i32 {
@@ -867,6 +828,47 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster`'s disguise blocks light.
+    /// C macro: monst.h:is_lightblocker_mappear()
+    pub(super) fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
+        use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        let m = self.get(monster);
+        match m.appearance_kind() {
+            APPEARANCE_OBJECT => m.appearance == BOULDER.0 as u32,
+            APPEARANCE_FURNITURE => {
+                m.appearance == S_hcdoor
+                    || m.appearance == S_vcdoor
+                    || m.appearance < S_ndoor
+                    || m.appearance == S_tree
+            }
+            _ => false,
+        }
+    }
+
+    /// Gains monster `monster` up to `amount` hit points, or raises its
+    /// maximum by `over_maximum` if that is more than it can take. Returns
+    /// the points gained.
+    /// C: mon.c:healmon()
+    pub(crate) fn heal_monster(
+        &mut self,
+        monster: MonsterId,
+        amount: i32,
+        over_maximum: i32,
+    ) -> i32 {
+        let m = self.get_mut(monster);
+        let old = m.hit_points;
+        if m.hit_points + amount > m.max_hit_points + over_maximum {
+            m.max_hit_points += over_maximum;
+            m.hit_points = m.max_hit_points;
+        } else {
+            m.hit_points += amount;
+            m.max_hit_points = m.max_hit_points.max(m.hit_points);
+        }
+        m.hit_points - old
     }
 }
 

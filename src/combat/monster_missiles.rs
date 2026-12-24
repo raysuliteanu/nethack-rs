@@ -20,6 +20,7 @@ use crate::action::potion::thrown::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, EYE, FACE, FOOT, HAND};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
@@ -1388,7 +1389,7 @@ impl Game {
         target: MonsterId,
     ) -> bool {
         // Polearms won't be applied by monsters against other monsters.
-        if self.needs_ranged_weapon(thrower) && self.monster_wields_item(thrower) {
+        if self.monsters.needs_ranged_weapon(thrower) && self.monster_wields_item(thrower) {
             return false;
         }
         // Pick a weapon.
@@ -1439,17 +1440,6 @@ impl Game {
         true
     }
 
-    /// Whether monster `monster` should look for something to throw.
-    fn needs_ranged_weapon(&mut self, monster: MonsterId) -> bool {
-        // Rearranged beginning so monsters can use polearms not in a line.
-        let m = self.monsters.get_mut(monster);
-        let needs = m.weapon_check == NEED_WEAPON || m.weapon.is_none();
-        if needs {
-            m.weapon_check = NEED_RANGED_WEAPON;
-        }
-        needs
-    }
-
     /// The offset from monster `monster` to monster `target`, if they are in
     /// line.
     /// C: mthrowu.c:m_lined_up(), for a monster
@@ -1466,7 +1456,7 @@ impl Game {
     /// Monster `monster` throws, shoots or applies a polearm at the hero.
     /// C: mthrowu.c:thrwmu()
     pub(super) fn monster_throws_at_hero(&mut self, monster: MonsterId) {
-        if self.needs_ranged_weapon(monster) && self.monster_wields_item(monster) {
+        if self.monsters.needs_ranged_weapon(monster) && self.monster_wields_item(monster) {
             return;
         }
         let Some(object) = self.select_ranged_weapon(monster) else {
@@ -1618,7 +1608,7 @@ impl Game {
         self.set_multi_turn(0);
         // If this is a pet, it'll get hungry. Minions and spell beings won't
         // hunger.
-        if let Some(memory) = self.tame_pet_memory_mut(monster)
+        if let Some(memory) = self.monsters.tame_pet_memory_mut(monster)
             && memory.hungry_time > 1
         {
             memory.hungry_time -= 5;
@@ -1696,5 +1686,18 @@ impl Game {
         }
         // Reached target position without encountering obstacle.
         (boulders == 1 || self.rng.below(2 + boulder_spots) < 2).then_some((dx, dy))
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` should look for something to throw.
+    fn needs_ranged_weapon(&mut self, monster: MonsterId) -> bool {
+        // Rearranged beginning so monsters can use polearms not in a line.
+        let m = self.get_mut(monster);
+        let needs = m.weapon_check == NEED_WEAPON || m.weapon.is_none();
+        if needs {
+            m.weapon_check = NEED_RANGED_WEAPON;
+        }
+        needs
     }
 }

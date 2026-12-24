@@ -856,7 +856,7 @@ impl Game {
                         self.form_target(monster, "is frozen by you!");
                     }
                     let turns = self.rng.roll(10);
-                    self.paralyze_monster(monster, turns);
+                    self.monsters.paralyze_monster(monster, turns);
                 }
             }
             AD_SLEE => {

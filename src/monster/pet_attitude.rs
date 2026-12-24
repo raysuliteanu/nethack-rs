@@ -55,7 +55,7 @@ impl Game {
             }
             let material = self.material(object);
             if matches!(kind, AMULET_OF_STRANGULATION | RIN_SLOW_DIGESTION)
-                || (material == SILVER && self.monster_hates_silver_of(monster))
+                || (material == SILVER && self.monsters.monster_hates_silver_of(monster))
             {
                 return TABU;
             }
@@ -118,6 +118,7 @@ impl Game {
         }
         // A starving pet will eat almost anything.
         let starving = self
+            .monsters
             .tame_pet_memory(monster)
             .is_some_and(|p| p.max_hit_points_penalty != 0);
         // Even carnivores will eat carrots if they're temporarily blind.
@@ -301,6 +302,7 @@ impl Game {
             }
             let quality = self.pet_food_quality(monster, food);
             let hungry = self
+                .monsters
                 .tame_pet_memory(monster)
                 .is_some_and(|p| p.hungry_time <= self.clock.moves);
             if quality != DOGFOOD && !(quality <= ACCFOOD && hungry) {
@@ -419,7 +421,7 @@ impl Game {
             return;
         }
         // If monster was starving when it died, undo that now.
-        let memory = self.tame_pet_memory_mut(monster).map(|p| {
+        let memory = self.monsters.tame_pet_memory_mut(monster).map(|p| {
             let penalty = std::mem::take(&mut p.max_hit_points_penalty);
             (penalty, p.killed_by_hero, p.abuse)
         });
@@ -488,7 +490,7 @@ impl Game {
         } else {
             // It's still a pet; start a clean pet-slate now.
             let moves = self.clock.moves;
-            if let Some(p) = self.tame_pet_memory_mut(monster) {
+            if let Some(p) = self.monsters.tame_pet_memory_mut(monster) {
                 p.revivals += 1;
                 p.killed_by_hero = false;
                 p.abuse = 0;
@@ -519,7 +521,7 @@ impl Game {
         } else {
             m.tameness -= 1;
         }
-        if let Some(p) = self.tame_pet_memory_mut(monster) {
+        if let Some(p) = self.monsters.tame_pet_memory_mut(monster) {
             p.abuse += 1;
         }
         let m = self.monsters.get(monster);

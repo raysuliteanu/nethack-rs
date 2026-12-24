@@ -27,6 +27,7 @@ use super::{
 };
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterCreationFlags;
@@ -354,10 +355,10 @@ impl Game {
             {
                 species = i32::from(NON_PM.0);
             }
-            self.new_corpse_species(monster).corpse_species = species;
+            self.monsters.new_corpse_species(monster).corpse_species = species;
         } else if appearance_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
             let fruit = self.context.action.current_fruit;
-            self.new_corpse_species(monster).corpse_species = fruit;
+            self.monsters.new_corpse_species(monster).corpse_species = fruit;
             self.flags.made_fruit = true;
         } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
             let alignment = self.rng.below(3) - 1;
@@ -370,7 +371,7 @@ impl Game {
                     _ => AM_LAWFUL,
                 }
             };
-            self.new_corpse_species(monster).corpse_species = mask;
+            self.monsters.new_corpse_species(monster).corpse_species = mask;
         } else if let Some(x) = self.monster_mut(monster).extensions.as_mut() {
             x.corpse_species = i32::from(NON_PM.0);
         }
@@ -385,17 +386,6 @@ impl Game {
     /// C: hack.c:in_town()
     fn hero_in_town(&self) -> bool {
         self.level.in_town(self.hero.position)
-    }
-
-    /// Gives monster `monster` an extension holding `corpse_species` (unset).
-    /// C: makemon.c:newmcorpsenm()
-    fn new_corpse_species(&mut self, monster: MonsterId) -> &mut crate::monster::MonsterExtensions {
-        let x = self
-            .monster_mut(monster)
-            .extensions
-            .get_or_insert_with(Default::default);
-        x.corpse_species = i32::from(NON_PM.0);
-        x
     }
 
     /// Hides monster `monster` under an object or in water where it is, if it
@@ -898,7 +888,7 @@ impl Game {
             }
         } else if species_index == PM_GHOST && !creation_flags.contains(MM_NONAME) {
             let name = self.random_ghost_name();
-            self.name_monster(monster, &name);
+            self.monsters.name_monster(monster, &name);
         } else if species_index == PM_CROESUS {
             item_type = TWO_HANDED_SWORD;
         } else if chosen_species.sound == MS_NEMESIS {
@@ -1163,5 +1153,18 @@ impl Game {
                 break;
             }
         }
+    }
+}
+
+impl MonsterStore {
+    /// Gives monster `monster` an extension holding `corpse_species` (unset).
+    /// C: makemon.c:newmcorpsenm()
+    fn new_corpse_species(&mut self, monster: MonsterId) -> &mut crate::monster::MonsterExtensions {
+        let x = self
+            .get_mut(monster)
+            .extensions
+            .get_or_insert_with(Default::default);
+        x.corpse_species = i32::from(NON_PM.0);
+        x
     }
 }

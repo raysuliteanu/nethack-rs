@@ -2536,7 +2536,7 @@ impl Game {
     /// C: mkobj.c:save_mtraits()
     fn save_monster_traits(&mut self, object: ObjectId, monster: crate::game::MonsterId) {
         if self.monsters.get(monster).is_priest {
-            self.forget_temple_entry(monster);
+            self.monsters.forget_temple_entry(monster);
         }
         let mut traits = self.monsters.get(monster).clone();
         // The id is needed to know if this is a revived quest leader.

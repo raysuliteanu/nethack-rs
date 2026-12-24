@@ -113,7 +113,7 @@ impl Game {
         if !is_pet && m.hit_points < m.max_hit_points {
             let kind = self.objects.get(object).kind;
             let amount = self.catalog.object_types.types[kind.index()].weight as i32;
-            self.heal_monster(monster, amount, 0);
+            self.monsters.heal_monster(monster, amount, 0);
         }
         if self.objects.get(object).contents.is_some() {
             self.monster_empties_container(monster, object);
@@ -174,7 +174,7 @@ impl Game {
         }
         if heals {
             let maximum = self.monsters.get(monster).max_hit_points;
-            self.heal_monster(monster, maximum, 0);
+            self.monsters.heal_monster(monster, maximum, 0);
         }
         if (restores_sight || heals) && !self.monsters.get(monster).can_see {
             let seen = self.can_see_monster(monster);
@@ -607,7 +607,7 @@ impl Game {
             self.extract_object(taken); // Remove from floor.
             self.monster_pick_up(monster, taken); // May merge and free it.
             // Let it put on something better next turn.
-            self.check_gear_next_turn(monster);
+            self.monsters.check_gear_next_turn(monster);
             self.update_location(x, y);
             return true; // Pick only one object.
         }
