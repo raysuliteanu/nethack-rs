@@ -49,7 +49,7 @@ pub(crate) const SLT_ENCUMBER: i32 = 1;
 pub(crate) const MOD_ENCUMBER: i32 = 2;
 pub(crate) const HVY_ENCUMBER: i32 = 3;
 pub(crate) const EXT_ENCUMBER: i32 = 4;
-const OVERLOADED: i32 = 5;
+pub(crate) const OVERLOADED: i32 = 5;
 
 /// A C room-number string (`u.urooms` and the like): up to four room
 /// numbers, then NULs.

@@ -29,6 +29,7 @@ use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
+use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{Monster, MonsterExtensions};
 use crate::object::names::Fruit;
@@ -1080,6 +1081,15 @@ impl Game {
         if !styles.contains(&self.flags.menu_style.0) {
             return Err(SaveError::Invalid("menu style"));
         }
+        // And its names of these options' values with these.
+        let flags = &self.flags;
+        let sort_orders = crate::command::enlightenment::SORT_ORDERS.len();
+        if !(UNENCUMBERED..=OVERLOADED).contains(&flags.pickup_burden)
+            || !(crate::game_loop::RUN_TPORT..=crate::game_loop::RUN_CRAWL).contains(&flags.runmode)
+            || usize::from(flags.vanquished_sort_mode) >= sort_orders
+        {
+            return Err(SaveError::Invalid("option"));
+        }
         // The player can ask for another mode than the saved one.
         self.instance_flags.deferred_x = new_flags.explore && !self.flags.explore;
         if self.wizard_mode {
@@ -1839,5 +1849,19 @@ mod tests {
         assert_refused(&save, dump_remembered_map);
         let save = damaged_save(|g| g.hero.glyph_under_ball = -1);
         assert_refused(&save, dump_remembered_map);
+    }
+
+    #[test]
+    fn impossible_option_values_are_refused() {
+        let damages: [fn(&mut Game); 3] = [
+            |g| g.flags.pickup_burden = 6,
+            |g| g.flags.runmode = -1,
+            |g| g.flags.vanquished_sort_mode = 8,
+        ];
+        for damage in damages {
+            assert_refused(&damaged_save(damage), |g| {
+                g.all_options_command();
+            });
+        }
     }
 }
