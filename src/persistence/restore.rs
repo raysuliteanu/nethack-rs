@@ -1099,6 +1099,16 @@ impl Game {
             self.wizard_mode = true;
             self.player_name = "wizard".to_owned();
         }
+        // C takes the gods of a role that has none (a Priest's) from the
+        // role this names, which a game picks among those that have gods; -1
+        // has role_init() pick one.
+        let roles = &crate::tables::ROLES[..crate::tables::ROLES.len() - 1];
+        let pantheon = usize::try_from(self.flags.pantheon)
+            .ok()
+            .and_then(|p| roles.get(p));
+        if self.flags.pantheon != -1 && !pantheon.is_some_and(|r| r.lawful_god.is_some()) {
+            return Err(SaveError::Invalid("pantheon"));
+        }
         self.role_init();
         self.reserved = (reader.i64()?, reader.i32()?);
         self.hero = reader.structure(Hero::default())?;
@@ -1863,5 +1873,19 @@ mod tests {
                 g.all_options_command();
             });
         }
+    }
+
+    #[test]
+    fn impossible_pantheons_are_refused() {
+        // A Priest's, whose role has no gods of its own.
+        let priest = |pantheon| {
+            damaged_save(move |g| {
+                g.flags.initial_role = 6;
+                g.flags.pantheon = pantheon;
+            })
+        };
+        assert_refused(&priest(100), |_| {});
+        assert_refused(&priest(6), |_| {});
+        assert_eq!(panic_from(&priest(0), |_| {}), None);
     }
 }
