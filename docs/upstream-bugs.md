@@ -296,10 +296,10 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `055caaffb` (2026-05-31,
   "revisit shop_keeper() readiness"): `getlev()` calls `find_lev_obj()` after
   `set_residency()`. No report needed.
-- **Port:** bug-compatible: `Game::load_saved_level()`.
-- Fixed in NetHack 5.0.1 (by that commit: `getlev()` calls `find_lev_obj()`
-  after `set_residency()`); the port is to do the same with the saved files
-  (phase 5 of [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
+- **Port:** was bug-compatible in `Game::load_saved_level()`.
+- Fixed in NetHack 5.0.1 (by that commit: `getlev()` sets
+  `level_status.shkready` and calls `find_lev_obj()` after the monster loop,
+  which brought UB-115); the port does the same.
 
 ### UB-050: two wounded legs are asked about as one
 
@@ -470,11 +470,11 @@ fix-up working.
 - **Fix:** read into a local buffer and copy the name.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `19c85c198` (2026-06-06,
   "Don't overflow svp.plname on restore"). No report needed.
-- **Port:** bug-compatible: `Game::restore_player_name()`.
+- **Port:** was bug-compatible in `Game::restore_player_name()`.
 - Fixed in NetHack 5.0.1 (by that commit: `get_plname_from_file()` reads into
-  a local buffer and copies no more than its caller's buffer holds); the port
-  is to do the same with the saved files (phase 5 of
-  [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
+  a local buffer and copies no more than its caller's buffer holds, and
+  `restgamestate()` gives an empty `svp.pl_character` the role's name); the
+  port does the same.
 
 ### UB-083: DECgraphics is never turned on for a terminal that has it
 
