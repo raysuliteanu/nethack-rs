@@ -415,7 +415,7 @@ impl Game {
         self.free_dead_objects();
         if let Some(info) = usize::try_from(ledger)
             .ok()
-            .and_then(|l| self.level_info.get_mut(l))
+            .and_then(|l| self.dungeon_state.level_info.get_mut(l))
         {
             *info |= VISITED;
         }
@@ -903,7 +903,7 @@ impl Game {
         }
         let count = self.topology.max_ledger_number();
         writer.i32(count);
-        writer.bytes(&self.level_info[..count as usize]);
+        writer.bytes(&self.dungeon_state.level_info[..count as usize]);
         writer.coord(self.invocation_position);
         self.save_seen_levels(writer);
     }
@@ -1000,7 +1000,9 @@ impl Game {
         self.hero.steed = None;
         for ledger in 1..=self.topology.max_ledger_number() {
             if ledger == here_ledger
-                || self.level_info[ledger as usize] & crate::program::playground::HAS_FILE == 0
+                || self.dungeon_state.level_info[ledger as usize]
+                    & crate::program::playground::HAS_FILE
+                    == 0
             {
                 continue;
             }

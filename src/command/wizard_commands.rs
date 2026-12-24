@@ -1163,7 +1163,7 @@ impl Game {
         use crate::command::chronicle::{MINES_PRIZE, SOKOBAN_PRIZE};
         self.discard_level_monsters();
         let here = self.hero.level;
-        self.seen_levels.remove(&here);
+        self.dungeon_state.seen_levels.remove(&here);
         if self.topology.is_named(here, "minend") {
             if self.remove_achievement(MINES_PRIZE) {
                 self.print_message("Mine's-end achievement revoked.");

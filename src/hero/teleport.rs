@@ -456,9 +456,10 @@ impl Game {
             let (from, to) = (Some(here.dungeon), Some(to.dungeon));
             from == to || (from == valley && to == medusa) || (from == medusa && to == valley)
         };
-        let visited = |l: LevelAddress| self.wizard_mode || self.seen_levels.contains_key(&l);
+        let visited =
+            |l: LevelAddress| self.wizard_mode || self.dungeon_state.seen_levels.contains_key(&l);
         // Look at the player's custom level annotations first.
-        let annotated = self.seen_levels.iter().find(|(_, seen)| {
+        let annotated = self.dungeon_state.seen_levels.iter().find(|(_, seen)| {
             seen.annotation
                 .as_ref()
                 .is_some_and(|a| a.eq_ignore_ascii_case(name))

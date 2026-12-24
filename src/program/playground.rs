@@ -445,10 +445,10 @@ pub(crate) fn user_id() -> u32 {
 /// levels of each.
 /// C: MAXLINFO
 pub(crate) const MAX_LEVELS: usize = 16 * 32;
-/// In `Game::level_info`: the hero has been on the level.
+/// In `DungeonState::level_info`: the hero has been on the level.
 /// C: VISITED
 pub(crate) const VISITED: u8 = 0x01;
-/// In `Game::level_info`: the level has a level file.
+/// In `DungeonState::level_info`: the level has a level file.
 /// C: LFILE_EXISTS
 pub(crate) const HAS_FILE: u8 = 0x04;
 
@@ -567,7 +567,7 @@ impl Game {
         let name = self.level_file_name(ledger);
         match self.program.playground.write(&name, contents) {
             Ok(()) => {
-                self.level_info[ledger as usize] |= HAS_FILE;
+                self.dungeon_state.level_info[ledger as usize] |= HAS_FILE;
                 Ok(())
             }
             Err(error) => Err(format!(
@@ -592,10 +592,10 @@ impl Game {
     /// C: files.c:delete_levelfile()
     pub(crate) fn delete_level_file(&mut self, ledger: i32) {
         // Level 0 might have been made by the code that starts a game.
-        if ledger == 0 || self.level_info[ledger as usize] & HAS_FILE != 0 {
+        if ledger == 0 || self.dungeon_state.level_info[ledger as usize] & HAS_FILE != 0 {
             let name = self.level_file_name(ledger);
             let _ = self.program.playground.remove(&name);
-            self.level_info[ledger as usize] &= !HAS_FILE;
+            self.dungeon_state.level_info[ledger as usize] &= !HAS_FILE;
         }
     }
 

@@ -1452,7 +1452,7 @@ Move an entry here with a link to its report once it is filed.
   generated on arrival.
 - **Fix:** also cache `u.uz` and refresh when it changes.
 - **Reported:** 2026-12-20, [NetHack#1824](https://github.com/NetHack/NetHack/issues/1824).
-- **Port:** bug-compatible; `Game::align_shift_cache` keeps the same
+- **Port:** bug-compatible; `DungeonState::align_shift_cache` keeps the same
   turn-only key. The oracle tests give each game distinct turns, since the C
   statics also outlive a game in one process.
 

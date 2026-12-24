@@ -755,13 +755,9 @@ pub struct Game {
     /// the window port's input has ended inside a prompt; the hook may give
     /// the port more input or end the process (ADR 0011).
     pub input_hook: Option<InputHook>,
-    /// What the hero knows of the levels they have been on, by dungeon and
-    /// level.
-    /// C: svm.mapseenchn
-    pub(crate) seen_levels: std::collections::BTreeMap<
-        crate::dungeon::LevelAddress,
-        crate::dungeon::overview::SeenLevel,
-    >,
+    /// What the hero knows of the levels, which levels have been visited or
+    /// have a file, and the special-level lookup `align_shift()` keeps.
+    pub(crate) dungeon_state: crate::dungeon::DungeonState,
     /// `input_hook` is being called because the window port's input ended
     /// inside a prompt.
     pub prompt_waits: bool,
@@ -858,11 +854,6 @@ pub struct Game {
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
     pub(crate) oracle_offsets: Option<Vec<usize>>,
-    /// The turn `align_shift()` last looked up whether the hero's level is
-    /// special, and the special level it found. Like C, it is not refreshed
-    /// when the hero changes level within a turn.
-    /// C: oldmoves, lev
-    pub(crate) align_shift_cache: Option<(i64, Option<LevelAddress>)>,
     /// Commands still to repeat (positive) or turns the hero
     /// cannot move (negative).
     /// C: gm.multi
@@ -905,10 +896,6 @@ pub struct Game {
     pub(crate) position_picker: crate::interface::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub(crate) loop_state: crate::game_loop::LoopState,
-    /// Whether the hero has been on each level, and whether it has a file
-    /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
-    /// C: svl.level_info[]
-    pub(crate) level_info: Vec<u8>,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
@@ -1032,7 +1019,7 @@ impl Game {
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
-            seen_levels: Default::default(),
+            dungeon_state: Default::default(),
             prompt_waits: false,
             end_hook: None,
             dump_log_format: None,
@@ -1068,7 +1055,6 @@ impl Game {
             live_log_kinds: 0,
             made_branch: false,
             oracle_offsets: None,
-            align_shift_cache: None,
             multi_turn: 0,
             command_count: 0,
             last_command_count: 0,
@@ -1089,7 +1075,6 @@ impl Game {
             capitalized_monsters: None,
             position_picker: Default::default(),
             loop_state: Default::default(),
-            level_info: vec![0; crate::program::playground::MAX_LEVELS],
             user_name_length: 0,
             player_fruit: "slime mold".to_owned(),
             bones_pools: 0,

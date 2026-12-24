@@ -199,14 +199,14 @@ impl Game {
     /// C: makemon.c:align_shift()
     fn align_shift(&mut self, monster_type: &MonsterType) -> i32 {
         let hero_level = self.hero.level;
-        let level_address = match self.align_shift_cache {
+        let level_address = match self.dungeon_state.align_shift_cache {
             Some((moves, level_address)) if moves == self.clock.moves => level_address,
             _ => {
                 let level_address = self
                     .topology
                     .is_special(hero_level)
                     .map(|level| level.address);
-                self.align_shift_cache = Some((self.clock.moves, level_address));
+                self.dungeon_state.align_shift_cache = Some((self.clock.moves, level_address));
                 level_address
             }
         };

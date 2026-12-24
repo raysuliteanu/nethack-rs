@@ -168,7 +168,7 @@ impl Game {
     /// C: dungeon.c:init_mapseen()
     /// C: dungeon.c:find_mapseen()
     pub(super) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
-        self.seen_levels.entry(level).or_default()
+        self.dungeon_state.seen_levels.entry(level).or_default()
     }
 
     /// Notes what the hero now knows of the level they are on.
@@ -183,7 +183,7 @@ impl Game {
         let named = |g: &Game, name: &str| g.topology.is_named(here, name);
         if std::mem::take(&mut self.seen_level(here).unreachable) && self.topology.in_quest(here) {
             // Reached it; the Eye of the Aethiopica?
-            for (address, seen) in &mut self.seen_levels {
+            for (address, seen) in &mut self.dungeon_state.seen_levels {
                 seen.unreachable &= address.dungeon != here.dungeon;
             }
         }
@@ -302,7 +302,7 @@ impl Game {
             if seen.sanctum {
                 let mut above = here;
                 above.level -= 1;
-                if let Some(above) = self.seen_levels.get_mut(&above) {
+                if let Some(above) = self.dungeon_state.seen_levels.get_mut(&above) {
                     above.vibrating_square = false;
                 }
             }
@@ -317,7 +317,11 @@ impl Game {
                 // No trap implies that invocation has been performed.
                 None => {
                     let sanctum = self.topology.named_levels["sanctum"];
-                    !self.seen_levels.get(&sanctum).is_some_and(|s| s.sanctum)
+                    !self
+                        .dungeon_state
+                        .seen_levels
+                        .get(&sanctum)
+                        .is_some_and(|s| s.sanctum)
                 }
             };
         }
@@ -442,7 +446,7 @@ impl Game {
     /// Asks what to call `level`.
     /// C: dungeon.c:query_annotation()
     fn ask_for_annotation(&mut self, level: LevelAddress) {
-        let Some(seen) = self.seen_levels.get(&level) else {
+        let Some(seen) = self.dungeon_state.seen_levels.get(&level) else {
             return;
         };
         let query = if let Some(old) = &seen.annotation {
@@ -466,7 +470,8 @@ impl Game {
         // Strip leading and trailing spaces, compress out consecutive spaces.
         let name = nethack_data::support::util::collapse_spaces(answer.as_ref());
         let name = String::from_utf8_lossy(&name).into_owned();
-        self.seen_levels
+        self.dungeon_state
+            .seen_levels
             .get_mut(&level)
             .expect("looked up above")
             .annotation = Some(name).filter(|name| !name.is_empty() && name != " ");
@@ -477,7 +482,7 @@ impl Game {
     /// C: dungeon.c:get_annotation()
     pub(crate) fn recall_annotation(&mut self) {
         let here = self.hero.level;
-        let seen = self.seen_levels.get(&here);
+        let seen = self.dungeon_state.seen_levels.get(&here);
         if let Some(name) = seen.and_then(|seen| seen.annotation.clone()) {
             self.you(&format!("remember this level as {name}."));
         }
@@ -487,7 +492,7 @@ impl Game {
     /// of dungeon `only`.
     /// C: dungeon.c:remdun_mapseen()
     pub(crate) fn forget_dungeons(&mut self, only: Option<i16>) {
-        for (address, seen) in &mut self.seen_levels {
+        for (address, seen) in &mut self.dungeon_state.seen_levels {
             if only.is_none_or(|only| only == address.dungeon) {
                 seen.unreachable = true;
             }
@@ -523,7 +528,7 @@ impl Game {
             } {
                 continue;
             }
-            for (&level, seen) in &self.seen_levels {
+            for (&level, seen) in &self.dungeon_state.seen_levels {
                 if self.topology.in_endgame(level) == endgame {
                     listed.push((level, seen.clone()));
                 }
@@ -923,8 +928,8 @@ impl Game {
     /// C: dungeon.c:save_mapseen()
     pub(crate) fn save_seen_levels(&mut self, writer: &mut SaveWriter) {
         let no_branch = self.topology.connections.len();
-        writer.i32(self.seen_levels.len() as i32);
-        for (&(mut address), seen) in &mut self.seen_levels {
+        writer.i32(self.dungeon_state.seen_levels.len() as i32);
+        for (&(mut address), seen) in &mut self.dungeon_state.seen_levels {
             writer.i32(seen.branch.unwrap_or(no_branch) as i32);
             writer.structure(&mut address);
             writer.structure(&mut seen.features);
@@ -945,7 +950,7 @@ impl Game {
 
     /// C: dungeon.c:load_mapseen()
     pub(crate) fn restore_seen_levels(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        self.seen_levels.clear();
+        self.dungeon_state.seen_levels.clear();
         for _ in 0..reader.count()? {
             let branch = reader.count()?;
             let address = reader.structure(LevelAddress::default())?;
@@ -969,7 +974,7 @@ impl Game {
                 }
             }
             seen.dead_heroes = reader.dead_heroes()?;
-            self.seen_levels.insert(address, seen);
+            self.dungeon_state.seen_levels.insert(address, seen);
         }
         Ok(())
     }

@@ -51,7 +51,7 @@ pub enum DungeonError {
 /// Basic dungeon level address; the original C type is `d_level`.
 ///
 /// Ordered by dungeon, then level, as C's `init_mapseen()` keeps
-/// `mapseenchn`: `Game::seen_levels` iterates and saves in this order, so
+/// `mapseenchn`: `DungeonState::seen_levels` iterates and saves in this order, so
 /// reordering the fields would change save files.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, PartialOrd, Ord)]
 pub struct LevelAddress {
@@ -404,6 +404,35 @@ pub struct DungeonTopology {
     pub castle_tune: String,
     pub named_levels: BTreeMap<String, LevelAddress>,
     pub special_dungeons: SpecialDungeons,
+}
+
+/// What the game keeps of the dungeon's levels beside their topology: what the
+/// hero knows of each level, which levels have been visited or have a file,
+/// and the special-level lookup `align_shift()` keeps.
+pub(crate) struct DungeonState {
+    /// What the hero knows of the levels they have been on, by dungeon and
+    /// level.
+    /// C: svm.mapseenchn
+    pub(crate) seen_levels: BTreeMap<LevelAddress, overview::SeenLevel>,
+    /// The turn `align_shift()` last looked up whether the hero's level is
+    /// special, and the special level it found. Like C, it is not refreshed
+    /// when the hero changes level within a turn.
+    /// C: oldmoves, lev
+    pub(crate) align_shift_cache: Option<(i64, Option<LevelAddress>)>,
+    /// Whether the hero has been on each level, and whether it has a file
+    /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
+    /// C: svl.level_info[]
+    pub(crate) level_info: Vec<u8>,
+}
+
+impl Default for DungeonState {
+    fn default() -> Self {
+        Self {
+            seen_levels: Default::default(),
+            align_shift_cache: None,
+            level_info: vec![0; crate::program::playground::MAX_LEVELS],
+        }
+    }
 }
 
 impl DungeonTopology {
