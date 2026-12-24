@@ -989,7 +989,7 @@ impl Game {
         allow_artifact: bool,
     ) -> ObjectId {
         let let_ = self.catalog.class_of_type(object_type).class;
-        let o_id = self.next_id();
+        let o_id = self.context.next_id(&mut self.rng);
         let object = self.objects.insert(Object {
             age: self.clock.moves.max(1),
             id: o_id,
@@ -2418,7 +2418,7 @@ impl Game {
             }
         }
         self.context.action.next_id = object_id;
-        self.next_id();
+        self.context.next_id(&mut self.rng);
         object_id
     }
 

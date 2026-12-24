@@ -14,6 +14,7 @@
 //!
 //! C: files.c
 
+use crate::game::Context;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::object::creation::novel_title;
@@ -35,42 +36,6 @@ enum FilePart {
 }
 
 impl Game {
-    /// The number of a passage of book `book_id`, of `count`, not repeating one
-    /// until all were read; 0 if there is none.
-    /// C: files.c:choose_passage()
-    fn choose_passage(&mut self, count: i32, book_id: u32) -> i32 {
-        if count < 1 {
-            return 0;
-        }
-        // If a different book or we've used up all the passages already, reset
-        // in order to have all available.
-        if book_id != self.context.action.novel.id || self.context.action.novel.count == 0 {
-            let passages = if count <= MAX_PASSAGES {
-                (1..=count).collect()
-            } else {
-                sample_passages(&mut self.rng, count)
-            };
-            let novel = &mut self.context.action.novel;
-            novel.id = book_id;
-            novel.count = count.min(MAX_PASSAGES);
-            if count <= MAX_PASSAGES {
-                novel.passages.fill(0);
-            }
-            for (slot, passage) in novel.passages.iter_mut().zip::<Vec<i32>>(passages) {
-                *slot = passage as i8;
-            }
-        }
-        let left = self.context.action.novel.count;
-        let index = self.rng.below(left) as usize;
-        let novel = &mut self.context.action.novel;
-        let chosen = novel.passages[index];
-        // Move the last slot's passage into the hole, so that it can be used next
-        // time.
-        novel.count -= 1;
-        novel.passages[index] = novel.passages[novel.count as usize];
-        chosen.into()
-    }
-
     /// A random passage of `title` in `section` of the tribute file, and its
     /// number.
     /// C: files.c:read_tribute()
@@ -110,7 +75,7 @@ impl Game {
                 part = FilePart::Title;
                 in_title = in_section && collapse_whitespace(name).eq_ignore_ascii_case(title);
                 if in_title {
-                    target = self.choose_passage(count, book_id);
+                    target = self.context.choose_passage(&mut self.rng, count, book_id);
                 }
             } else if let Some(number) = command.strip_prefix("passage ") {
                 let number = leading_number(number);
@@ -215,6 +180,44 @@ impl Game {
             self.check_new_experience_level();
             self.hero.events.read_tribute = true; // Only once.
         }
+    }
+}
+
+impl Context {
+    /// The number of a passage of book `book_id`, of `count`, not repeating one
+    /// until all were read; 0 if there is none.
+    /// C: files.c:choose_passage()
+    fn choose_passage(&mut self, rng: &mut GameRng, count: i32, book_id: u32) -> i32 {
+        if count < 1 {
+            return 0;
+        }
+        // If a different book or we've used up all the passages already, reset
+        // in order to have all available.
+        if book_id != self.action.novel.id || self.action.novel.count == 0 {
+            let passages = if count <= MAX_PASSAGES {
+                (1..=count).collect()
+            } else {
+                sample_passages(rng, count)
+            };
+            let novel = &mut self.action.novel;
+            novel.id = book_id;
+            novel.count = count.min(MAX_PASSAGES);
+            if count <= MAX_PASSAGES {
+                novel.passages.fill(0);
+            }
+            for (slot, passage) in novel.passages.iter_mut().zip::<Vec<i32>>(passages) {
+                *slot = passage as i8;
+            }
+        }
+        let left = self.action.novel.count;
+        let index = rng.below(left) as usize;
+        let novel = &mut self.action.novel;
+        let chosen = novel.passages[index];
+        // Move the last slot's passage into the hole, so that it can be used next
+        // time.
+        novel.count -= 1;
+        novel.passages[index] = novel.passages[novel.count as usize];
+        chosen.into()
     }
 }
 

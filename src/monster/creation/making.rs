@@ -700,7 +700,7 @@ impl Game {
         let chosen_species = self.catalog.monster_types[monster_type.index()];
         self.catalog.propagate(species_index, count_birth, false);
 
-        let m_id = self.next_id();
+        let m_id = self.context.next_id(&mut self.rng);
         let mut monster_record = crate::monster::Monster {
             id: m_id,
             species: Species(-1),

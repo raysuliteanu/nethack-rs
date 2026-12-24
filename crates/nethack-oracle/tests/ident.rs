@@ -1,4 +1,4 @@
-//! `Game::next_id` matches C `next_ident()`: the ids, the counter and the
+//! `Context::next_id` matches C `next_ident()`: the ids, the counter and the
 //! draws, including when the counter wraps.
 
 use nethack_oracle::{Oracle, assert_same_draws};
@@ -26,7 +26,9 @@ fn next_ident_matches_c() {
                     .map(|_| unsafe { c::next_ident() })
                     .collect::<Vec<_>>()
             });
-            let rust_ids: Vec<u32> = (0..8).map(|_| game.next_id()).collect();
+            let rust_ids: Vec<u32> = (0..8)
+                .map(|_| game.context.next_id(&mut game.rng))
+                .collect();
 
             assert_eq!(c_ids, rust_ids, "{context}: ids");
             // SAFETY: as above.

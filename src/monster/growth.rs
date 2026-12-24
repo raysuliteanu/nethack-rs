@@ -267,7 +267,7 @@ impl Game {
         let mut copy = original.clone(); // Copy condition of old monster.
         copy.extensions = None;
         copy.next = self.level.monsters;
-        copy.id = self.next_id();
+        copy.id = self.context.next_id(&mut self.rng);
         copy.position = Coord { x, y };
         copy.undetected = false;
         copy.trapped = false;

@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from decl.c, you.h, context.h, calendar.c,
-// monst.c, objects.c, mkobj.c, allmain.c and dungeon.c. The Git history
+// monst.c, objects.c, allmain.c, dungeon.c and mkobj.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -10,8 +10,8 @@
 // Copyright (c) Michael Allison, 2007.
 // Copyright (c) Robert Patrick Rankin, 1991
 // Copyright (c) Mike Threepoint, 1989.
-// Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Derek S. Ray, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
 //! The game context: the engine state that C keeps in globals
@@ -1107,19 +1107,6 @@ impl Game {
         }
     }
 
-    /// Returns the next object or monster id and advances the counter by 1
-    /// or 2, so that a player cannot predict the low bit of the next id.
-    /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
-    /// C: mkobj.c:next_ident()
-    pub fn next_id(&mut self) -> u32 {
-        let id = self.context.action.next_id;
-        self.context.action.next_id = id.wrapping_add(self.rng.roll(2) as u32);
-        if self.context.action.next_id == 0 {
-            self.context.action.next_id = self.rng.roll(2) as u32 + 1;
-        }
-        id
-    }
-
     /// Starts a new game as C `newgame()` does: the dungeon, level 1, the
     /// hero on its up stairs, the starting pet, inventory and attributes; `strong_seed` is the game seed when C
     /// reseeds around making a level (`has_strong_rngseed`), as the oracle
@@ -1244,6 +1231,21 @@ impl Game {
         self.hero.position = level.place_hero_upstairs(address, &mut self.rng)?;
         self.level = level;
         Ok(())
+    }
+}
+
+impl Context {
+    /// Returns the next object or monster id and advances the counter by 1
+    /// or 2, so that a player cannot predict the low bit of the next id.
+    /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
+    /// C: mkobj.c:next_ident()
+    pub fn next_id(&mut self, rng: &mut GameRng) -> u32 {
+        let id = self.action.next_id;
+        self.action.next_id = id.wrapping_add(rng.roll(2) as u32);
+        if self.action.next_id == 0 {
+            self.action.next_id = rng.roll(2) as u32 + 1;
+        }
+        id
     }
 }
 

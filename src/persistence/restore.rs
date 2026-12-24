@@ -225,7 +225,7 @@ impl Game {
                 return Err(SaveError::Invalid("artifact"));
             }
             if source == LevelSource::Bones {
-                let id = self.next_id();
+                let id = self.context.next_id(&mut self.rng);
                 self.program.bones_ids.insert(object.id, id);
                 object.id = id;
                 if kind == SLIME_MOLD {
@@ -323,7 +323,7 @@ impl Game {
             }
             monster.species = species;
             if source == LevelSource::Bones {
-                let id = self.next_id();
+                let id = self.context.next_id(&mut self.rng);
                 self.program.bones_ids.insert(monster.id, id);
                 monster.id = id;
                 let counted = if monster.shapeshifter_species == NON_PM {
