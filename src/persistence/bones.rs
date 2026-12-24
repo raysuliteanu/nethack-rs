@@ -552,8 +552,8 @@ impl Game {
             return false;
         };
         let mut reader = SaveReader::new(contents);
-        let mut usable = matches!(self.check_header(&mut reader, Some(&file)), Ok(Ok(())));
-        if !usable {
+        let mut valid = matches!(self.check_header(&mut reader, Some(&file)), Ok(Ok(())));
+        if !valid {
             if !self.options.wizard_mode {
                 self.print_message("Discarding unusable bones; no need to panic...");
             }
@@ -569,13 +569,13 @@ impl Game {
             });
             match found {
                 Ok(Some(found)) if found == id => {
-                    usable = self.move_into_bones(&mut reader);
+                    valid = self.move_into_bones(&mut reader);
                 }
                 Ok(Some(found)) => {
                     let why = format!("This is bones level '{found}', not '{id}'!");
                     if self.options.wizard_mode {
                         self.print_message(&why);
-                        usable = false; // Won't die of trickery.
+                        valid = false; // Won't die of trickery.
                     }
                     self.report_trickery(&why);
                 }
@@ -591,10 +591,10 @@ impl Game {
         self.hero.roleplay.bones_count += 1;
         if self.options.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
             self.compress_file(&file);
-            return usable;
+            return valid;
         }
         // If it fails, another game has found them too: make a new level.
-        self.program.playground.remove(&file).is_ok() && usable
+        self.program.playground.remove(&file).is_ok() && valid
     }
 
     /// Makes the level in bones file `reader` the current one. A damaged file,

@@ -740,7 +740,7 @@ impl Game {
         // with different dungeon size.
         // C does not fall beyond the bottom, in case this came from a bones
         // file with different dungeon size.
-        let to = self.clamp_hole_destination(self.level.traps[trap].destination);
+        let to = self.limit_fall_destination(self.level.traps[trap].destination);
         self.hero_drops_to(to, flies, None);
     }
 

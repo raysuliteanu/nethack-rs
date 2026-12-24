@@ -899,7 +899,7 @@ impl Game {
                     }
                     return TrapResult::Finished;
                 } else {
-                    self.clamp_hole_destination(self.level.traps[trap].destination)
+                    self.limit_fall_destination(self.level.traps[trap].destination)
                 }
             }
             MAGIC_PORTAL => {

@@ -764,7 +764,7 @@ impl Game {
 
     /// `destination`, or the furthest level one should be able to fall to.
     /// C: trap.c:clamp_hole_destination()
-    pub(crate) fn clamp_hole_destination(
+    pub(crate) fn limit_fall_destination(
         &self,
         mut destination: crate::dungeon::LevelAddress,
     ) -> crate::dungeon::LevelAddress {

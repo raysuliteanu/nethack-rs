@@ -1217,7 +1217,7 @@ pub(crate) struct LoopState {
     /// was changed.
     /// C: inuse_headers[4]
     pub(crate) in_use_label: Option<&'static str>,
-    /// The stylus of `context.engraving` is C's `&hands_obj`.
+    /// The stylus of `context.engraving` is C's `&pseudoobj[pseudo_hands]`.
     pub(crate) engraving_by_hand: bool,
     /// C: gi.item_action_in_progress
     pub(crate) item_action_in_progress: bool,

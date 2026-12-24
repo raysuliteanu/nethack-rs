@@ -40,7 +40,7 @@ const SINK_RING_FOUND: u8 = 4;
 /// What the hero dips into a fountain or sink.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Dipped {
-    /// C: &hands_obj
+    /// C: &pseudoobj[pseudo_hands]
     Hands,
     Object(ObjectId),
 }
