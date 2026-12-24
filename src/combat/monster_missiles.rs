@@ -1156,6 +1156,7 @@ impl Game {
             || self.confusion()
             || self.stunned()
             || self.has_property(FUMBLING)
+            || self.unaware()
             || class == VENOM_CLASS
             || self.creature_type(Creature::Hero).has_no_hands()
             || !self.freehand()
