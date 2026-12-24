@@ -1,0 +1,6 @@
+lltype=2	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the lawful male dwarven Archeologist entered the dungeon
+lltype=32	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=37	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (bullwhip) for the first time
+lltype=32	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=37	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=53	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=122	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=32	name=Oracle	role=Arc	race=Dwa	gender=Mal	align=Law	turns=742	starttime=1709294400	curtime=1709294400	message=ate for the first time - egg

@@ -1,0 +1,38 @@
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful male human Samurai entered the dungeon
+lltype=33	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=6	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a large kobold
+lltype=97	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=9	starttime=1709294400	curtime=1709294400	message=made her first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=13	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=16	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (katana) for the first time
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=16	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=26	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Witches Abroad"
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=38	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=125	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=138	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Fem	align=Law	turns=138	starttime=1709294400	curtime=1709294400	message=entered level 36, Gehennom
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=147	starttime=1709294400	curtime=1709294400	message=wished for "wand of create monster", got "a jeweled wand"
+lltype=16384	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=151	starttime=1709294400	curtime=1709294400	message=killed by a steam vortex
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful male human Samurai entered the dungeon
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=10	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=30	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=33	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=37	starttime=1709294400	curtime=1709294400	message=made his first wish - "nr", got "a leash"
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=46	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=56	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=4096	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=60	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=16384	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=78	starttime=1709294400	curtime=1709294400	message=killed by Mr. Bordeyri; the shopkeeper
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful male human Samurai entered the dungeon
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=5	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (katana) for the first time
+lltype=16384	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=5	starttime=1709294400	curtime=1709294400	message=petrified by Medusa
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful male human Samurai entered the dungeon
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (katana) for the first time
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=2	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=20	starttime=1709294400	curtime=1709294400	message=made his first wish - "land mine object", got "a land mine"
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=35	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=38	starttime=1709294400	curtime=1709294400	message=wished for "spellbook of finger of death", got "a gray spellbook"
+lltype=32	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=72	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gremlin
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=92	starttime=1709294400	curtime=1709294400	message=wished for "land mine object", got "a land mine"
+lltype=1	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=116	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled STRC PRST SKRZ KRK"
+lltype=2	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=118	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=118	starttime=1709294400	curtime=1709294400	message=entered level 38, Gehennom
+lltype=97	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=123	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=32768	name=wizard	role=Sam	race=Hum	gender=Mal	align=Law	turns=124	starttime=1709294400	curtime=1709294400	message=entered level 13, the Dungeons of Doom

@@ -1,0 +1,6 @@
+lltype=2	name=Oracle	role=Arc	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the lawful male human Archeologist entered the dungeon
+lltype=32	name=Oracle	role=Arc	race=Hum	gender=Mal	align=Law	turns=2	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (bullwhip) for the first time
+lltype=32	name=Oracle	role=Arc	race=Hum	gender=Mal	align=Law	turns=2	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Arc	race=Hum	gender=Mal	align=Law	turns=36	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=16384	name=Oracle	role=Arc	race=Hum	gender=Mal	align=Law	turns=116	starttime=1709294400	curtime=1709294400	message=killed by a goblin
+lltype=2	name=Oracle	role=Arc	race=Gno	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the neutral male gnomish Archeologist entered the dungeon

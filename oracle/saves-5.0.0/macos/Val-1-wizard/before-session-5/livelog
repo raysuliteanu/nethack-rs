@@ -1,0 +1,49 @@
+lltype=2	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral human Valkyrie entered the dungeon
+lltype=33	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=made her first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold lady
+lltype=97	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=14	starttime=1709294400	curtime=1709294400	message=made her first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=18	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=20	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (spear) for the first time
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=20	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=31	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Thief of Time"
+lltype=32768	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=38	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=108	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=6	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=116	starttime=1709294400	curtime=1709294400	message=killed Akureyri, the general store proprietor
+lltype=4096	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=116	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=2	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=118	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=118	starttime=1709294400	curtime=1709294400	message=entered level 36, Gehennom
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=126	starttime=1709294400	curtime=1709294400	message=wished for "7 wands of wishing", got "an iridium wand"
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=143	starttime=1709294400	curtime=1709294400	message=wished for "trapped chest", got "a chest"
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=149	starttime=1709294400	curtime=1709294400	message=wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+lltype=1	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=158	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Moving Pictures"
+lltype=16384	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=171	starttime=1709294400	curtime=1709294400	message=killed by an ogre king
+lltype=2	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral human Valkyrie entered the dungeon
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=7	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (spear) for the first time
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=7	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=12	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32768	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=37	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=33	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=42	starttime=1709294400	curtime=1709294400	message=made her first wish - "nr", got "a tripe ration"
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=63	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=4096	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=80	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=16384	name=wizard	role=Val	race=Hum	gender=Fem	align=Neu	turns=91	starttime=1709294400	curtime=1709294400	message=killed by Ms. Maganasipi; the shopkeeper
+lltype=2	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful human Valkyrie entered the dungeon
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=6	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (spear) for the first time
+lltype=32	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=7	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=21	starttime=1709294400	curtime=1709294400	message=made her first wish - "saddle", got "a saddle"
+lltype=32768	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=21	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=57	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=16384	name=wizard	role=Val	race=Hum	gender=Fem	align=Law	turns=68	starttime=1709294400	curtime=1709294400	message=killed by a soldier ant
+lltype=2	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful dwarven Valkyrie entered the dungeon
+lltype=32	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=12	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (dwarvish spear) for the first time
+lltype=32	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=12	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=29	starttime=1709294400	curtime=1709294400	message=made her first wish - "land mine object", got "a land mine"
+lltype=32768	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=47	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=56	starttime=1709294400	curtime=1709294400	message=wished for "spellbook of finger of death", got "a gray spellbook"
+lltype=4096	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=83	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=32	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=100	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gremlin
+lltype=2	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=119	starttime=1709294400	curtime=1709294400	message=stole 15 zorkmids worth of merchandise from Kipawa's general store
+lltype=1	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=127	starttime=1709294400	curtime=1709294400	message=wished for "land mine object", got "a land mine"
+lltype=2	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=165	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=165	starttime=1709294400	curtime=1709294400	message=entered level 38, Gehennom
+lltype=97	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=175	starttime=1709294400	curtime=1709294400	message=made her first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=32768	name=wizard	role=Val	race=Dwa	gender=Fem	align=Law	turns=178	starttime=1709294400	curtime=1709294400	message=entered level 13, the Dungeons of Doom

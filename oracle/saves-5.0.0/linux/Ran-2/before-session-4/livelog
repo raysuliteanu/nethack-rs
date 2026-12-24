@@ -1,0 +1,5 @@
+lltype=2	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the neutral male human Ranger entered the dungeon
+lltype=32	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Neu	turns=3	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (dagger) for the first time
+lltype=32	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Neu	turns=3	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Neu	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Neu	turns=122	starttime=1709294400	curtime=1709294400	message=entered a shop

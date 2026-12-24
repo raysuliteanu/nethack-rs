@@ -1,0 +1,47 @@
+lltype=2	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male human Barbarian entered the dungeon
+lltype=33	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold shaman
+lltype=97	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=14	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=18	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=19	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (battle-axe) for the first time
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=19	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=31	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named The Last Hero"
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=104	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=2	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=115	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=115	starttime=1709294400	curtime=1709294400	message=entered level 36, Gehennom
+lltype=4096	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=121	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=126	starttime=1709294400	curtime=1709294400	message=wished for "wand of create monster", got "a jeweled wand"
+lltype=20480	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=157	starttime=1709294400	curtime=1709294400	message=attained the rank of Pillager (level 3)
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=159	starttime=1709294400	curtime=1709294400	message=wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+lltype=1	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=172	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Interesting Times"
+lltype=4096	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=191	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=241	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=4096	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=269	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=16384	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=276	starttime=1709294400	curtime=1709294400	message=killed by a winged gargoyle
+lltype=2	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male human Barbarian entered the dungeon
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=12	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=37	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=41	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (battle-axe) for the first time
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=41	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=43	starttime=1709294400	curtime=1709294400	message=made his first wish - "nr", got "a candy bar"
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=64	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=4096	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=81	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=32768	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=105	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=16384	name=wizard	role=Bar	race=Hum	gender=Mal	align=Cha	turns=127	starttime=1709294400	curtime=1709294400	message=killed by a winged gargoyle
+lltype=2	name=wizard	role=Bar	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral male human Barbarian entered the dungeon
+lltype=32	name=wizard	role=Bar	race=Hum	gender=Mal	align=Neu	turns=6	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (two-handed sword) for the first time
+lltype=16384	name=wizard	role=Bar	race=Hum	gender=Mal	align=Neu	turns=6	starttime=1709294400	curtime=1709294400	message=petrified by Medusa
+lltype=2	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male orcish Barbarian entered the dungeon
+lltype=32	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=2	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (battle-axe) for the first time
+lltype=32	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=2	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=27	starttime=1709294400	curtime=1709294400	message=made his first wish - "land mine object", got "a land mine"
+lltype=32768	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=47	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=51	starttime=1709294400	curtime=1709294400	message=wished for "spellbook of finger of death", got "a gray spellbook"
+lltype=32	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=96	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gremlin
+lltype=1	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=121	starttime=1709294400	curtime=1709294400	message=wished for "land mine object", got "a land mine"
+lltype=64	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=128	starttime=1709294400	curtime=1709294400	message=found Sunsword carried by a monster
+lltype=2	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=138	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=138	starttime=1709294400	curtime=1709294400	message=entered level 38, Gehennom
+lltype=32768	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=145	starttime=1709294400	curtime=1709294400	message=entered level 13, the Dungeons of Doom
+lltype=32768	name=wizard	role=Bar	race=Orc	gender=Mal	align=Cha	turns=162	starttime=1709294400	curtime=1709294400	message=entered level 14, the Dungeons of Doom

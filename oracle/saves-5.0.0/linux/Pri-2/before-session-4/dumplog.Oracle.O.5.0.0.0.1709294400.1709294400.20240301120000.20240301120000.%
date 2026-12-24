@@ -1,0 +1,230 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+Oracle, neutral male human Priest
+
+   --------------            ---------
+   |..)........<|            |.....>.|
+   |............|           #-.......|
+   |............|           #|.......|                             -----------
+   |............-)          #|...$....###                         #r@...[))))|
+   -----.------+-##         #---------  #                         #|@...)))))|
+                  ##        ##          #                        ##|...))))))|
+                   #         #          #                     #### -----------
+                   ##        #          #                     #
+                   ###       #          ##  -----------       #
+                    ######   #           #  |.>.......|   #####
+                     #---|---#           #  |.........| ###
+                      ......|#           #  |...$.....|##
+                      |..!..-#           ###..........-!
+                      |.$...|               -----------
+                      -------
+
+Oracle the Aspirant          St:12 Dx:13 Co:10 In:10 Wi:16 Ch:12  Neutral
+Dlvl:2  $:0  HP:0(14) Pw:8(8) AC:7  Xp:1   Burdened
+
+Latest messages:
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ What do you want to drop? [a-o or ?*] d
+ You drop a spear (unpaid, 3 zorkmids).
+ "For you, good sir; only 3 zorkmids for this spear."
+ You have a little trouble lifting d - a spear (unpaid, 3 zorkmids).
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You have no gold or credit.
+ You begin bashing monsters with your bare hands.
+ You miss the sewer rat.
+ The sewer rat bites!
+ You miss the sewer rat.
+ The sewer rat bites!
+ You miss the sewer rat.
+ The sewer rat bites!
+ The sewer rat bites!
+ You hit the sewer rat.
+ The sewer rat bites!
+ You have no gold or credit.
+ The sewer rat misses!
+ You miss the sewer rat.
+ The sewer rat bites!
+ You die...
+ Corignac takes all your possessions.
+ Do you want to see what you had when you died? y
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? q
+
+Inventory:
+ Weapons
+  a - a +0 axe
+  d - a +0 spear
+  j - a +0 dagger
+  l - a +0 bec de corbin
+  m - a cursed -1 crossbow
+  n - a cursed -1 morning star
+  o - 6 +0 crossbow bolts
+ Armor
+  b - a +0 robe (being worn)
+  c - a +0 small shield (being worn)
+  k - a +1 pair of speed boots
+ Comestibles
+  e - a clove of garlic
+  f - a sprig of wolfsbane
+ Spellbooks
+  g - a spellbook of healing
+  h - a spellbook of light
+ Boulders/Statues
+  i - an empty statue of a newt
+
+Oracle the Priest's attributes:
+
+Background:
+ You were an Aspirant, a level 1 human Priest.
+ You were neutral, on a mission for The Lady
+ who was opposed by Blind Io (lawful) and Offler (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 479 turns ago.
+ You had 3 experience points, 17 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 14 hit points.
+ You had all 8 energy points (spell power).
+ Your armor class was 7.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 12 (limit:18/100).
+ Your dexterity was 13 (limit:18).
+ Your constitution was 10 (limit:18).
+ Your intelligence was 10 (limit:18).
+ Your wisdom was 16 (limit:18).
+ Your charisma was 12 (limit:18).
+
+Final Status:
+ You weren't hungry.
+ You were burdened; movement was slightly slowed.
+ You were bare handed.
+ You were unskilled in bare handed combat.
+
+Final Attributes:
+ You were nominally aligned.
+ You were guarded.
+ Your spell casting was enhanced by wearing a robe.
+ You are dead.
+
+Miscellaneous:
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: Oracle the neutral human Priest entered the dungeon
+  479: killed by a sewer rat
+
+Spells:
+ Name                 Level Category     Fail Retention
+ healing                1   healing        0%  76%-100%
+ light                  1   clerical       0%  91%-100%
+
+Skills:
+ Fighting Skills
+   bare handed combat [Unskilled]
+ Weapon Skills
+   club               [Unskilled]
+   mace               [Basic]
+   morning star       [Unskilled]
+   flail              [Unskilled]
+   hammer             [Unskilled]
+   quarterstaff       [Unskilled]
+   polearms           [Unskilled]
+   spear              [Unskilled]
+   trident            [Unskilled]
+   lance              [Unskilled]
+   bow                [Unskilled]
+   sling              [Unskilled]
+   crossbow           [Unskilled]
+   dart               [Unskilled]
+   shuriken           [Unskilled]
+   boomerang          [Unskilled]
+   unicorn horn       [Unskilled]
+ Spellcasting Skills
+   healing spells     [Unskilled]
+   divination spells  [Unskilled]
+   clerical spells    [Basic]
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+Achievement:
+ You entered a shop.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       A weapon shop.
+       Final resting place for
+          you, killed by a sewer rat.
+
+
+Vanquished creatures:
+  a fox
+  2 sewer rats
+  a grid bug
+  2 newts
+6 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      Oracle      |
+                  |       0 Au       |
+                  |   killed by a    |
+                  |    sewer rat     |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye Oracle the Priest...
+
+You died in The Dungeons of Doom on dungeon level 2 with 62 points,
+and 0 pieces of gold, after 479 moves.
+You were level 1 with a maximum of 14 hit points when you died.
+

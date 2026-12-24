@@ -1,0 +1,267 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, chaotic male human Rogue
+
+                       ----------
+                       |...`....|                       #
+                ^   ###-........|           ---------------
+     --------------##  |.}......|           |.............|
+     |..........`..#   |..(../...##`       #+..............###
+     |._..........|    -------+--  ?       #|...........(.|##############
+     |............|           ##############|...%.$....y..|#  #-------.-.---
+     |.............#               #   ###^#%....q@..(....|#  #............|
+     |...!...{....|#               ##  ###  ---------------#   |.>.........|
+     --------------###     ---------.--##                ###   |...-----...|
+                     ###   |.........^|##                      |...|...|...|
+                       ##  |.....<....|#                       |...|.......|
+                        ###............#                       |...|...|...|
+                           ------------                        |...-----...|
+                                                               |...........|
+                                                               |...........|
+                                                               -------------
+
+Wizard the Cutpurse     St:12 Dx:18 Co:16 In:8 Wi:10 Ch:11  Chaotic
+Dlvl:20 $:0  HP:0(39) Pw:17(17) AC:10 Xp:5   Burdened
+
+Latest messages:
+ The leocrotta hits!
+ The leocrotta hits!
+ The leocrotta bites!
+ You die...
+ Die? n
+ OK, so you don't die.
+ The leocrotta hits!
+ You survived that attempt on your life.
+ You hit the leocrotta.
+ The leocrotta hits!
+ The leocrotta bites!
+ The leocrotta hits!
+ The leocrotta hits!
+ You die...
+ Die? n
+ OK, so you don't die.
+ The leocrotta bites!
+ The leocrotta hits!
+ You survived that attempt on your life.
+ You miss the leocrotta.
+ The leocrotta hits!
+ The leocrotta bites!
+ The leocrotta hits!
+ The leocrotta hits!
+ You die...
+ Die? n
+ OK, so you don't die.
+ The leocrotta bites!
+ The leocrotta hits!
+ The leocrotta hits!
+ The leocrotta bites!
+ The leocrotta hits!
+ You die...
+ Die? n
+ OK, so you don't die.
+ You survived that attempt on your life.
+ You hit the leocrotta.
+ The leocrotta hits!
+ The leocrotta bites!
+ The leocrotta hits!
+ You miss the leocrotta.
+ The leocrotta hits!
+ The leocrotta bites!
+ You die...
+ Die? y
+ Do you want your possessions identified? n
+ Do you want to see your attributes? y
+ Do you want an account of creatures vanquished? n
+ Do you want to see your conduct and achievements? y
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Armor
+  m - a blessed +3 gray dragon scale mail
+ Spellbooks
+  b - an uncursed spellbook of blank paper
+  d - an uncursed novel named Raising Steam
+  i - an uncursed spellbook of blank paper
+ Wands
+  g - a wand of wishing (0:1)
+ Tools
+  f - an empty uncursed sack
+  l - an uncursed locked chest containing 7 items
+
+Contents of the chest:
+  551 gold pieces
+  an uncursed tripe ration
+  an uncursed spellbook of finger of death
+  an uncursed potion of water
+  an uncursed worthless piece of red glass
+  an uncursed worthless piece of violet glass
+  an uncursed worthless piece of yellowish brown glass
+
+Wizard the Rogue's attributes:
+
+Background:
+ You were a Cutpurse, a level 5 male human Rogue.
+ You were chaotic, on a mission for Kos
+ who was opposed by Issek (lawful) and Mog (neutral).
+ You were left-handed.
+ You were in the Dungeons of Doom, on level 20.
+ You entered the dungeon 421 turns ago.
+ You had 319 experience points, 1 more was needed to attain level 6.
+
+Basics:
+ You had 0 out of 39 hit points.
+ You had all 17 energy points (spell power).
+ Your armor class was 10.
+ Your wallet was empty, but
+ you had 551 zorkmids stashed away in your pack.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 12 (limit:18/100).
+ Your dexterity was 18 (limit:18).
+ Your constitution was 16 (limit:18).
+ Your intelligence was 8 (limit:18).
+ Your wisdom was 10 (limit:18).
+ Your charisma was 11 (limit:18).
+
+Final Status:
+ You were trapped in a bear trap {1}.
+ You weren't hungry <889>.
+ You were burdened <111>; movement was slightly slowed.
+ You were bare handed.
+ You had basic skill with bare handed combat.
+ You weren't wearing any armor.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 11.
+ You were stealthy innately.
+ Your luck was zero.
+ You are dead (6th time!).
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the chaotic male human Rogue entered the dungeon
+    1: made his first wish - "7 wands of wishing", got "an iridium wand"
+   14: made her first artifact wish - "Excalibur", got "a long sword named Excalibur"
+   18: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+   31: wished for "paperback called sourcery", got "a paperback book named Soul Music"
+  109: wished for "statue of Medusa", got "a statue of Medusa"
+  118: killed Akureyri, the general store proprietor
+  120: entered Gehennom
+  128: wished for "7 wands of wishing", got "an iridium wand"
+  146: wished for "trapped chest", got "a chest"
+  152: attained the rank of Cutpurse (level 3)
+  155: wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+  168: wished for "paperback called sourcery", got "a paperback book named Small Gods"
+  242: attained the rank of Rogue (level 6)
+  246: wished for "The Orb of Detection", got "a glass orb named the Orb of Detection"
+  247: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+  328: wished for "spellbook of finger of death", got "a dark green spellbook"
+  344: wished for "statue of Medusa", got "a statue of Medusa"
+  388: wished for "paperback called sourcery", got "a paperback book named Raising Steam"
+  421: killed by a leocrotta
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Basic           10(  80)
+  two weapon combat  Basic            0(  80)
+  riding             Unskilled        0(  20)
+ Weapon Skills
+  dagger             Skilled         20( 180)
+  knife              Unskilled        0(  20)
+  short sword        Basic           22(  80)
+  broadsword         Unskilled        0(  20)
+  long sword         Unskilled        0(  20)
+  two-handed sword   Unskilled        0(  20)
+  saber              Unskilled        0(  20)
+  club               Unskilled        0(  20)
+  mace               Unskilled        0(  20)
+  morning star       Unskilled        0(  20)
+  flail              Unskilled        0(  20)
+  hammer             Unskilled        0(  20)
+  polearms           Unskilled        0(  20)
+  spear              Unskilled        0(  20)
+  crossbow           Unskilled        0(  20)
+  dart               Unskilled        0(  20)
+  shuriken           Unskilled        0(  20)
+ Spellcasting Skills
+  divination spells  Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+  matter spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 2 times.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You changed form 3 times.
+ You used 14 wishes (2 for artifacts).
+Achievements:
+ You entered Gehennom.
+ You attained the rank of Cutpurse.
+ You attained the rank of Rogue.
+
+ The Dungeons of Doom: levels 1 to 20
+    Level 1:
+    Level 2:
+       Some fountains.
+    Level 20: <- You were here.
+       An altar, a sink.
+       Final resting place for
+          you, killed by a leocrotta.
+ Gehennom: levels 27 to 36
+    Level 36: [orcus]
+       Some shops, an altar, many graves.
+
+
+Vanquished creatures:
+  a minotaur
+  a shopkeeper
+  a zruty
+  a flaming sphere
+  a pit viper
+  a lizard
+  a soldier ant
+  a rock mole
+  a kobold
+  a lichen
+10 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |      551 Au      |
+                  |   killed by a    |
+                  |    leocrotta     |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye wizard the Rogue...
+
+You died in The Dungeons of Doom on dungeon level 20 with 16682 points,
+and 551 pieces of gold, after 421 moves.
+You were level 5 with a maximum of 39 hit points when you died.
+

@@ -1,0 +1,225 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+Oracle, neutral male human Healer
+
+   --------------            ---------
+   |..)........<|            |.....>.|
+   |............|           #-.......|
+   |............|           #|.(.....|                             -----------
+   |............-#          #|...$..$.###                         #+...)[))))|
+   -----.------+-##         #---------  #                         #|...))))))|
+                  :#        ##          #                        ##|..)))))))|
+                   #         #          #                     #### -----------
+                   ##        #          #                     #
+                   ###       #          ##  -----------       #
+                    ######   #           #  |.>......Z|   #####
+                     #---|---#           #  |.........| ###
+                     #......|#           #  |..d$.....|##
+                      |..!.$-#           ###(..d@.....-$
+                      |.$...|               -----------
+                      -------
+
+Oracle the Rhizotomist       St:12 Dx:9 Co:13 In:12 Wi:15 Ch:17  Neutral
+Dlvl:2  $:1237 HP:0(13) Pw:5(5) AC:8  Xp:1  
+
+Latest messages:
+ You see here a crossbow (for sale, 30 zorkmids).
+ "For you, esteemed sir; only 30 zorkmids for this crossbow."
+ j - a crossbow (unpaid, 30 zorkmids).
+ You see no objects here.
+ You see here a beaked polearm (for sale, 6 zorkmids).
+ "For you, most gracious sir; only 6 zorkmids for this beaked polearm."
+ l - a beaked polearm (unpaid, 6 zorkmids).
+ You bought a pair of combat boots for 45 gold pieces.
+ You bought a crossbow for 30 gold pieces.
+ You bought a morning star for 8 gold pieces.
+ A bec de corbin; you bought it for 6 gold pieces.
+ "Thank you for shopping in Jonzac's antique weapons outlet!"
+ You do not owe Jonzac anything.
+ The kitten drops a blessed spellbook of stone to flesh.
+ You stop.  Your kitten is in the way!
+ There is an open door here.
+ You see here a blessed spellbook of stone to flesh.
+ The grid bug bites!
+ You get zapped!
+ You miss the grid bug.
+ The grid bug bites!
+ You get zapped!
+ You miss the grid bug.
+ The grid bug just misses!
+ You hit the grid bug.
+ The grid bug bites!
+ You get zapped!
+ You kill the grid bug!
+ You see here a gold piece.
+ The jackal bites!
+ You hit the jackal.
+ The jackal just misses!
+ You miss the jackal.
+ The jackal bites!
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ The jackal bites!
+ You die...
+ Do you want your possessions identified? n
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? y
+ Do you want to see your conduct and achievements? n
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Coins
+  $ - 1237 gold pieces
+ Weapons
+  a - a +0 scalpel (weapon in right hand)
+  f - a cursed -1 morning star
+  j - a cursed -1 crossbow
+  l - a +0 bec de corbin
+  m - a +0 dagger
+ Armor
+  b - an uncursed +1 pair of leather gloves (being worn)
+  c - an uncursed +1 pair of speed boots
+ Comestibles
+  k - 7 uncursed apples
+ Spellbooks
+  h - a blessed spellbook of healing
+  i - a blessed spellbook of extra healing
+ Potions
+  d - 4 uncursed potions of healing
+  e - 2 uncursed potions of extra healing
+ Wands
+  g - a wand of sleep (0:7)
+
+Oracle the Healer's attributes:
+
+Background:
+ You were a Rhizotomist, a level 1 male human Healer.
+ You were neutral, on a mission for Hermes
+ who was opposed by Athena (lawful) and Poseidon (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 338 turns ago.
+ You had 6 experience points, 14 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 13 hit points.
+ You had all 5 energy points (spell power).
+ Your armor class was 8.
+ Your wallet contained 1237 zorkmids.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 12 (limit:18/100).
+ Your dexterity was 9 (limit:18).
+ Your constitution was 13 (limit:18).
+ Your intelligence was 12 (limit:18).
+ Your wisdom was 15 (limit:18).
+ Your charisma was 17 (limit:18).
+
+Final Status:
+ You weren't hungry.
+ You were unencumbered.
+ You were wielding a knife.
+ You had basic skill with knife.
+
+Final Attributes:
+ You were fervently aligned.
+ You were poison resistant.
+ You are dead.
+
+Miscellaneous:
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: Oracle the neutral male human Healer entered the dungeon
+  338: killed by a jackal
+
+Spells:
+ Name                 Level Category     Fail Retention
+ healing                1   healing        0%  91%-100%
+ extra healing          3   healing       62%  91%-100%
+ stone to flesh         3   healing       71%  91%-100%
+
+Skills:
+ Fighting Skills
+   bare handed combat [Unskilled]
+ Weapon Skills
+   dagger             [Unskilled]
+   knife              [Basic]
+   short sword        [Unskilled]
+   saber              [Unskilled]
+   club               [Unskilled]
+   mace               [Unskilled]
+   quarterstaff       [Unskilled]
+   polearms           [Unskilled]
+   spear              [Unskilled]
+   trident            [Unskilled]
+   sling              [Unskilled]
+   dart               [Unskilled]
+   shuriken           [Unskilled]
+   unicorn horn       [Unskilled]
+ Spellcasting Skills
+   healing spells     [Basic]
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+Achievement:
+ You entered a shop.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       A weapon shop.
+       Final resting place for
+          you, killed by a jackal.
+
+
+Vanquished creatures:
+  a fox
+  2 grid bugs
+  a newt
+4 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      Oracle      |
+                  |     1237 Au      |
+                  |   killed by a    |
+                  |      jackal      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye Oracle the Healer...
+
+You died in The Dungeons of Doom on dungeon level 2 with 74 points,
+and 1237 pieces of gold, after 338 moves.
+You were level 1 with a maximum of 13 hit points when you died.
+

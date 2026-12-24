@@ -1,0 +1,227 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, lawful male dwarven Archeologist
+
+                       ----------
+                       |..%d....|
+                       -..@.....|
+                       |..@.....|
+                       |.........
+                       -------+--
+
+Wizard the Digger          St:10 Dx:11 Co:14 In:14 Wi:16 Ch:10  Lawful
+Dlvl:20 $:0  HP:0(15) Pw:1(1) AC:10 Xp:1   Burdened
+
+Latest messages:
+ The jackal bites!
+ The jackal bites!
+ You kill the jackal!
+ Timeout for confused set to 30.
+ Timeout for infravision set to 30.
+ Advance skills without practice? y
+ You are now more skilled in bare handed combat.
+ The grid bug bites!
+ You get zapped!
+ You miss the grid bug.
+ The grid bug bites!
+ You get zapped!
+ You miss the grid bug.
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You get zapped!
+ You hit the grid bug.
+ The grid bug bites!
+ You get zapped!
+ You kill the grid bug!
+ You feel less confused now.
+ No objects here or adjacent to bury.
+ You materialize on a different level!
+ Something is written here in the dust.
+ You read: "a? ?e?ar??m".
+ You see here a +0 pick-axe.
+ It won't come off the hinges.
+ You see here 2 scrolls of genocide.
+ You materialize on a different level!
+ You miss the werejackal.
+ The werejackal hits!
+ You die...
+ Die? n
+ OK, so you don't die.
+ You survived that attempt on your life.
+ The werejackal summons help!
+ A jackal suddenly appears next to you!
+ A jackal suddenly appears next to you!
+ The werejackal hits!
+ You kill the jackal!
+ The jackal bites!
+ The werejackal hits!
+ You die...
+ Die? y
+ Do you want your possessions identified? n
+ Do you want to see your attributes? y
+ Do you want an account of creatures vanquished? n
+ Do you want to see your conduct? n
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Armor
+  p - a blessed greased +3 gray dragon scale mail
+ Comestibles
+  d - 4 uncursed food rations
+ Spellbooks
+  q - an uncursed novel named The Colour of Magic
+ Wands
+  j - a wand of wishing (0:1)
+  n - a wand of create monster (0:12)
+ Tools
+  f - a tinning kit (0:94)
+  h - an empty uncursed sack
+  i - an uncursed oil lamp
+  o - an uncursed unlocked chest containing 2 items
+ Gems/Stones
+  g - an uncursed touchstone
+
+Contents of the chest:
+  an uncursed tripe ration
+  an uncursed potion of speed
+
+Wizard the Archeologist's attributes:
+
+Background:
+ You were a Digger, a level 1 male dwarven Archeologist.
+ You were lawful, on a mission for Quetzalcoatl
+ who was opposed by Camaxtli (neutral) and Huhetotl (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 20.
+ You entered the dungeon 441 turns ago.
+ You had 14 experience points, 6 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 15 hit points.
+ You had 1 out of 1 energy points (spell power).
+ Your armor class was 10.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 10 (limit:18/100).
+ Your dexterity was 11 (limit:20).
+ Your constitution was 14 (limit:20).
+ Your intelligence was 14 (limit:16).
+ Your wisdom was 16 (limit:16).
+ Your charisma was 10 (limit:16).
+
+Final Status:
+ You weren't hungry <802>.
+ You were burdened <269>; movement was slightly slowed.
+ You were bare handed.
+ You had basic skill with bare handed combat.
+ You weren't wearing any armor.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 12.
+ You had automatic searching innately.
+ You had infravision innately.
+ Your luck was zero.
+ You are dead (3rd time!).
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the lawful male dwarven Archeologist entered the dungeon
+    1: made his first wish - "7 wands of wishing", got "an iridium wand"
+   18: made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+   34: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+  263: wished for "statue of Medusa", got "a statue of Medusa"
+  295: wished for "wand of create monster", got "a jeweled wand"
+  319: wished for "trapped chest", got "a chest"
+  327: wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+  341: wished for "paperback called sourcery", got "a paperback book named The Colour of Magic"
+  441: killed by a werejackal
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Basic            1(  80)
+  two weapon combat  Basic            0(  80)
+  riding             Unskilled        0(  20)
+ Weapon Skills
+  dagger             Basic            0(  80)
+  knife              Unskilled        0(  20)
+  pick-axe           Basic           20(  80)
+  short sword        Unskilled        0(  20)
+  saber              Unskilled        0(  20)
+  club               Unskilled        0(  20)
+  quarterstaff       Unskilled        0(  20)
+  sling              Unskilled        0(  20)
+  dart               Unskilled        0(  20)
+  boomerang          Unskilled        0(  20)
+  whip               Basic           24(  80)
+  unicorn horn       Unskilled        0(  20)
+ Spellcasting Skills
+  attack spells      Unskilled        0(  20)
+  healing spells     Unskilled        0(  20)
+  divination spells  Unskilled        0(  20)
+  matter spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 4 times.
+ You read items or engraved 1 time.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You changed form 3 times.
+ You used 8 wishes (1 for an artifact).
+
+ The Dungeons of Doom: levels 1 to 20
+    Level 1:
+    Level 2:
+       A general store.
+    Level 20: <- You were here.
+       Final resting place for
+          you, killed by a werejackal.
+
+
+Vanquished creatures:
+  3 jackals
+  3 grid bugs
+  2 lichens
+  a kobold zombie
+9 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       0 Au       |
+                  |   killed by a    |
+                  |    werejackal    |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye wizard the Archeologist...
+
+You died in The Dungeons of Doom on dungeon level 20 with 1006 points,
+and 0 pieces of gold, after 441 moves.
+You were level 1 with a maximum of 15 hit points when you died.
+

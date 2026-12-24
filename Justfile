@@ -239,6 +239,15 @@ save-sweep commands="250" first="1" last="10":
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
     ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
 
+# Keep, under `directory`/<lane>, C's playgrounds as they are before each
+# restore of a few of save-sweep's games, with the keys of the session that
+# follows: save and bones files of the pinned version, for a later one to read.
+save-corpus directory="oracle/saves":
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build -p nethack-verification --bins
+    ./scripts/replay-sessions.py --keep {{directory}} --commands 250 1 2
+    ./scripts/replay-sessions.py --keep {{directory}} --wizard --commands 300 --sessions 8 1 1
+
 # Phase 10's exit: each game is saved every 400 commands, and C and Rust take
 # turns to play it; the result must be the same as when C plays it alone.
 # Compare long games that move between C and Rust with games of C alone.

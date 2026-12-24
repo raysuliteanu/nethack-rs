@@ -1,0 +1,256 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, chaotic male human Wizard
+
+ -----------------------------------------------------------------------------
+ |.......|..^}}}}}}..................................|......^.^....|.........|
+ |.|}#.---.-}..-.|}---.-----------------------------.----...}--###.|.---.###.|
+ |.|.........<..^|}}}}.----------------------------|......}......#.|.|}}.#.#.|
+ |.|.###----.----|.#.}}}|^.|.......|...............|--.--.####.-.|.|.}}--|.#.|
+ |.|...#...|.|...|.#...}|..|.......|---------------|^.}}.}}..}...|..}}...|...|
+ |.|.|.|.|.---.#.|.---}}|..|.......|.........|..|..|}}}}}}}}}..--}}}}---.---.|
+ |...|...|.....#....}}.-|..|.......|.}}}}}}}.|..|..|.....#.}}}}}}}}}...#`..|.|
+ |---|..}.-#####.}.|}}}}|..|...^.....}}---}}.|..|..|.--###.----}}}----.###.--|
+ |...#.#...#...|.}.|...-|..|-------|.}--^--}.|..|..|.|...#.....}}-...|3..#^(+|
+ |.|.#.##-.|.--|.-.|.#.||..|..>.|..|.}|^.^|}.|..|..|...|.|--}}}}}}.|.|.--###.|
+ |.|...#.|.|}..|.....#.||..|....|..|.}--^--}.|..|..|.#.|.|.}}}}}...|.|....^#.|
+ |.|--##.|.--..------|.||..-----|..|.}}---}}.|-----|.##|.}}}}|.-----.|f---.|.|
+ |.|.....|...|.......|.||.......|..|.}}}}}}}.|.....|...|}}}}.|...|...4.}...|.|
+ |.---.|.---.|.###----.||..^....|..|....^....|.....|}}}}}}##.|.---.---###--|||
+ |...#.#...|.#.........#----------------------------}}}}}}.#.|...."|...#...#.|
+ |--.#.###.|.######--###-------------------------}}}.---.-.#.-------.|d#.-.#.|
+ |.....#...|..............^...>...........}}.}}}}}}........#....2....|@.}....|
+ -----------------------------------------------------------------------------
+Wizard the Conjurer       St:9 Dx:18 Co:13 In:17 Wi:10 Ch:8  Chaotic
+Dlvl:38 $:0  HP:0(22) Pw:34(34) AC:10 Xp:3  
+
+Latest messages:
+ Step into that vapor cloud? n
+ Step into that vapor cloud? n
+ Step into that vapor cloud? n
+ Step into that vapor cloud? n
+ What do you want to drop? [ac-jlmo-qs or ?*] m
+ You drop an uncursed spellbook of slow monster.
+ You see a gas cloud dissipate.
+ Never mind.
+ t - a paperback book named I Shall Wear Midnight.
+ A disturbed grave.
+ Your wallet is empty.
+ There is nothing here to pick up.
+ You smell a dragon!
+ A wolf appears next to you.
+ You hit the wolf.
+ You miss the wolf.
+ The wolf bites!
+ You hit the wolf.
+ The wolf bites!
+ A lit field surrounds you!
+ The wolf bites!
+ The wolf bites!
+ You hit the wolf.
+ The wolf bites!
+ You die...
+ Die? n
+ OK, so you don't die.
+ You survived that attempt on your life.
+ You miss the wolf.
+ The wolf bites!
+ Something stinks.
+ You hit the wolf.
+ The wolf bites!
+ You hit the wolf.
+ The wolf bites!
+ You miss the wolf.
+ The wolf bites!
+ You hit the wolf.
+ The wolf bites!
+ Timeout for magical breathing set to 30.
+ Timeout for warning set to 30.
+ You hit the wolf!
+ The wolf bites!
+ You die...
+ Die? y
+ Do you want your possessions identified? y
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? n
+ Do you want to see your conduct and achievements? n
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Weapons
+  a - a blessed +1 quarterstaff (weapon in hands)
+ Scrolls
+  i - an uncursed scroll of genocide
+  j - an uncursed scroll of enchant armor
+  p - 4 cursed scrolls of genocide
+ Spellbooks
+  l - a blessed spellbook of force bolt
+  q - an uncursed novel named The Colour of Magic
+  t - an uncursed novel named I Shall Wear Midnight
+ Potions
+  f - an uncursed potion of object detection
+  g - an uncursed potion of paralysis
+  h - an uncursed potion of healing
+ Rings
+  d - an uncursed ring of sustain ability
+  e - a blessed +1 ring of gain strength
+ Wands
+  c - a wand of digging (0:6)
+  o - a wand of wishing (0:1)
+  s - a wand of wishing (0:1)
+
+Wizard the Wizard's attributes:
+
+Background:
+ You were a Conjurer, a level 3 male human Wizard.
+ You were chaotic, on a mission for Anhur
+ who was opposed by Ptah (lawful) and Thoth (neutral).
+ You were right-handed.
+ You were in Gehennom, on level 38.
+ You entered the dungeon 173 turns ago.
+ You had 79 experience points, 1 more was needed to attain level 4.
+
+Basics:
+ You had 0 out of 22 hit points.
+ You had all 34 energy points (spell power).
+ Your armor class was 10.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 9 (limit:18/100).
+ Your dexterity was 18 (limit:18).
+ Your constitution was 13 (limit:18).
+ Your intelligence was 17 (limit:18).
+ Your wisdom was 10 (limit:18).
+ Your charisma was 8 (limit:18).
+
+Final Status:
+ You weren't hungry <587>.
+ You were unencumbered <-373>.
+ You were wielding a quarterstaff.
+ You had basic skill with quarterstaff.
+ You weren't wearing any armor.
+
+Final Attributes:
+ You had transgressed.
+ Your alignment was -10.
+ You were warned.
+ You could survive without air.
+ Your luck was zero.
+ You are dead (2nd time!).
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the chaotic male human Wizard entered the dungeon
+    1: made his first wish - "7 wands of wishing", got "an iridium wand"
+   15: made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+   19: wished for "2 cursed scrolls of genocide", got "2 scrolls of genocide"
+   31: wished for "paperback called sourcery", got "a paperback book named The Colour of Magic"
+   44: wished for "2 cursed scrolls of genocide", got "2 scrolls of genocide"
+  108: wished for "statue of Medusa", got "a statue of Medusa"
+  114: killed Annootok, the general store proprietor
+  116: entered Gehennom
+  125: wished for "7 wands of wishing", got "an iridium wand"
+  144: attained the rank of Conjurer (level 3)
+  153: wished for "paperback called sourcery", got "a paperback book named I Shall Wear Midnight"
+  173: killed by a wolf
+
+Spells:
+ Name                 Level Category     Fail Retention  turns
+ force bolt             1   attack         0%  91%-100%  19828
+ slow monster           2   enchantment    0%  91%-100%  19828
+
+Skills:
+ Fighting Skills
+  bare handed combat Unskilled        0(  20)
+  riding             Basic            0(  80)
+ Weapon Skills
+  dagger             Unskilled        0(  20)
+  knife              Basic            0(  80)
+  axe                Unskilled        0(  20)
+  short sword        Unskilled        0(  20)
+  club               Unskilled        0(  20)
+  mace               Unskilled        0(  20)
+  quarterstaff       Basic           36(  80)
+  polearms           Unskilled        0(  20)
+  spear              Unskilled        0(  20)
+  trident            Unskilled        0(  20)
+  sling              Unskilled        0(  20)
+  dart               Unskilled        0(  20)
+  shuriken           Unskilled        0(  20)
+ Spellcasting Skills
+  attack spells      Basic           20(  80)
+  healing spells     Unskilled        0(  20)
+  divination spells  Unskilled        0(  20)
+  enchantment spells Basic           20(  80)
+  clerical spells    Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+  matter spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 16 times.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You changed form 1 time.
+ You used 8 wishes (1 for an artifact).
+Achievements:
+ You entered a shop.
+ You entered Gehennom.
+ You attained the rank of Conjurer.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2:
+       A general store.
+ Gehennom: levels 28 to 38
+    Level 38: [wizard1] <- You were here.
+       A grave.
+       Final resting place for
+          you, killed by a wolf.
+
+
+Vanquished creatures:
+  a shopkeeper
+  a long worm
+  a steam vortex
+  a gremlin
+  a lichen
+5 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       0 Au       |
+                  | killed by a wolf |
+                  |                  |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye wizard the Wizard...
+
+You died in Gehennom on dungeon level 38 with 13370 points,
+and 0 pieces of gold, after 173 moves.
+You were level 3 with a maximum of 22 hit points when you died.
+

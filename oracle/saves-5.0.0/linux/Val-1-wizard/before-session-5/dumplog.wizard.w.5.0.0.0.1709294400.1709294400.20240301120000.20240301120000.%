@@ -1,0 +1,217 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, lawful female human Valkyrie
+
+         a
+         @
+         a
+         #
+         #
+   --   ##
+   |.   #                               -----
+   |.>..#####  ----------------         |...|
+   |...     #  |...............#        |...|
+   |..      ###|..............|######   |...|
+   ---        #...............|     #   |..<.
+               ----------------     ####....|
+                                        -----
+
+Wizard the Stripling        St:18/03 Dx:14 Co:16 In:8 Wi:8 Ch:8  Lawful
+Dlvl:2  $:0  HP:0(24) Pw:5(5) AC:6  Xp:2  
+
+Latest messages:
+ I've never heard of such monsters.
+ I've never heard of such monsters.
+ A giant ant appears next to you.
+ You hit the giant ant!
+ You miss the giant ant.
+ The giant ant bites!
+ You kill the giant ant!
+ You don't know any spells right now.
+ Pick a monster to hurtle.
+ (For instructions type a '?')
+ (For instructions type a '?')
+ You don't find anything.
+ Pick first monster to slay:
+ You destroy an unseen kobold zombie!
+ Welcome to experience level 2.
+ Next monster:
+ Your wallet is empty.
+ You can move the cursor to a monster that you want to smell.
+ Pick a monster to smell.
+ (For instructions type a '?')
+ That monster seems to not give off any smell.
+ Pick a monster to smell.
+ (For instructions type a '?')
+ Your wallet is empty.
+ A soldier ant appears next to you.
+ A soldier ant appears next to you.
+ You hit the soldier ant!
+ You miss the soldier ant.
+ The soldier ant bites!
+ The soldier ant stings!
+ The soldier ant bites!
+ The soldier ant stings!
+ The soldier ant bites!
+ The soldier ant stings!
+ The soldier ant's sting was poisoned!
+ You die...
+ Die? n
+ OK, so you don't die.
+ You survived that attempt on your life.
+ You miss the soldier ant.
+ The soldier ant bites!
+ The soldier ant stings!
+ The soldier ant bites!
+ You die...
+ Die? y
+ Do you want your possessions identified? n
+ Do you want to see your attributes? y
+ Do you want an account of creatures vanquished? y
+ Do you want to see your conduct? n
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Weapons
+  a - a +1 spear (weapon in right hand)
+  b - a +0 dagger (alternate weapon; not wielded)
+ Armor
+  c - an uncursed +3 small shield (being worn)
+ Comestibles
+  d - an uncursed food ration
+ Tools
+  e - an uncursed oil lamp
+  f - an uncursed saddle
+
+Wizard the Valkyrie's attributes:
+
+Background:
+ You were a Stripling, a level 2 human Valkyrie.
+ You were lawful, on a mission for Tyr
+ who was opposed by Odin (neutral) and Loki (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 68 turns ago.
+ You had 20 experience points, 20 more were needed to attain level 3.
+
+Basics:
+ You had 0 out of 24 hit points.
+ You had all 5 energy points (spell power).
+ Your armor class was 6.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 18/03 (limit:18/100).
+ Your dexterity was 14 (limit:18).
+ Your constitution was 16 (limit:18).
+ Your intelligence was 8 (limit:18).
+ Your wisdom was 8 (limit:18).
+ Your charisma was 8 (limit:18).
+
+Final Status:
+ You weren't hungry <722>.
+ You were unencumbered <-615>.
+ You were wielding a spear.
+ You had basic skill with spear.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 10.
+ You were cold resistant innately.
+ Your luck was zero.
+ You are dead (2nd time!).
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the lawful human Valkyrie entered the dungeon
+   21: made her first wish - "saddle", got "a saddle"
+   68: killed by a soldier ant
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Unskilled        0(  20)
+  two weapon combat  Unskilled        0(  20)
+  riding             Unskilled        0(  20)
+ Weapon Skills
+  dagger             Basic           20(  80)
+  axe                Unskilled        0(  20)
+  pick-axe           Unskilled        0(  20)
+  short sword        Unskilled        0(  20)
+  broadsword         Unskilled        0(  20)
+  long sword         Unskilled        0(  20)
+  two-handed sword   Unskilled        0(  20)
+  saber              Unskilled        0(  20)
+  hammer             Unskilled        0(  20)
+  quarterstaff       Unskilled        0(  20)
+  polearms           Unskilled        0(  20)
+  spear              Basic           26(  80)
+  trident            Unskilled        0(  20)
+  lance              Unskilled        0(  20)
+  sling              Unskilled        0(  20)
+ Spellcasting Skills
+  attack spells      Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 6 times.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used 1 wish.
+ You did not wish for any artifacts.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+       A fountain.
+    Level 2: <- You were here.
+       Final resting place for
+          you, killed by a soldier ant.
+
+
+Vanquished creatures:
+  a doppelganger
+  a giant ant
+  a little dog
+  a kobold zombie
+  a newt
+5 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       0 Au       |
+                  |   killed by a    |
+                  |   soldier ant    |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Farvel wizard the Valkyrie...
+
+You died in The Dungeons of Doom on dungeon level 2 with 130 points,
+and 0 pieces of gold, after 68 moves.
+You were level 2 with a maximum of 24 hit points when you died.
+

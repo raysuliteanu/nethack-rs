@@ -1,0 +1,6 @@
+lltype=2	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the lawful male human Knight entered the dungeon
+lltype=32	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=24	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (long sword) for the first time
+lltype=32	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=24	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=55	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=118	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=32	name=Oracle	role=Kni	race=Hum	gender=Mal	align=Law	turns=746	starttime=1709294400	curtime=1709294400	message=ate for the first time - apple

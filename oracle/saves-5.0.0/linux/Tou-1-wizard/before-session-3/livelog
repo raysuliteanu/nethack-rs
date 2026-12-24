@@ -1,0 +1,45 @@
+lltype=2	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral male human Tourist entered the dungeon
+lltype=33	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold lord
+lltype=97	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=14	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=18	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=20	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=29	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Soul Music"
+lltype=32768	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=107	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=16384	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=115	starttime=1709294400	curtime=1709294400	message=killed by a jackal
+lltype=2	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral male human Tourist entered the dungeon
+lltype=32768	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=12	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=37	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=33	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=46	starttime=1709294400	curtime=1709294400	message=made his first wish - "nr", got "an ornamental cope"
+lltype=32	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=66	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=32768	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=85	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=32768	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=95	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=95	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=97	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=97	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword"
+lltype=20480	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=attained the rank of Sightseer (level 3)
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=20480	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=attained the rank of Excursionist (level 6)
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 7
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 8
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 9
+lltype=20480	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=attained the rank of Peregrinator (level 10)
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 11
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 12
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=gained experience level 13
+lltype=2	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=145	starttime=1709294400	curtime=1709294400	message=attained the rank of Traveler (level 14)
+lltype=1	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=202	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Pyramids"
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 14
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 13
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 12
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 11
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 10
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 9
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 8
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 7
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 6
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 5
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 4
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 3
+lltype=4096	name=wizard	role=Tou	race=Hum	gender=Mal	align=Neu	turns=262	starttime=1709294400	curtime=1709294400	message=lost experience level 2

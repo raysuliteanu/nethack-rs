@@ -1,0 +1,25 @@
+lltype=2	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral human Priest entered the dungeon
+lltype=33	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold lord
+lltype=97	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=15	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=19	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 cursed scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=21	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (mace) for the first time
+lltype=32	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=21	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=32	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Making Money"
+lltype=32768	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=41	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=45	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 cursed scrolls labeled PHOL ENDE WODAN"
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=108	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=6	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=114	starttime=1709294400	curtime=1709294400	message=killed Wonotobo, the general store proprietrix
+lltype=4096	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=114	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=2	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=115	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=115	starttime=1709294400	curtime=1709294400	message=entered level 38, Gehennom
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=121	starttime=1709294400	curtime=1709294400	message=wished for "7 wands of wishing", got "an iridium wand"
+lltype=20480	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=144	starttime=1709294400	curtime=1709294400	message=attained the rank of Acolyte (level 3)
+lltype=4096	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=163	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=4096	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=217	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=32768	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=235	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=20480	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=264	starttime=1709294400	curtime=1709294400	message=attained the rank of Adept (level 6)
+lltype=65	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=277	starttime=1709294400	curtime=1709294400	message=wished for "The Orb of Detection", got "a glass orb named the Orb of Detection"
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=288	starttime=1709294400	curtime=1709294400	message=wished for "", got "a stained spellbook"
+lltype=1	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=294	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 cursed scrolls labeled PHOL ENDE WODAN"
+lltype=16384	name=wizard	role=Pri	race=Hum	gender=Mal	align=Neu	turns=300	starttime=1709294400	curtime=1709294400	message=killed by a minotaur

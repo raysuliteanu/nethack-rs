@@ -1,0 +1,209 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+Oracle, lawful male human Archeologist
+
+   --------------            ---------
+   |..)........<|            |.....>.|
+   |............|           #-.......|
+   |............|           #|.......|
+   |............-#          #|...$....###
+   -----.------+-)#         #---------  #
+                  ##        ##          #
+                   #         #          #
+                   ##        #          #
+                   ###       #          ##  -----------
+                    ######   #           #  |.>.......|   #
+                     #---|---#           #  |.........| #@o
+                      ......|#           #  |^..$.....|##
+                      |..!..-#           ###..).....%.-%
+                      |.$...|               -----------
+                      -------
+
+Oracle the Digger          St:10 Dx:10 Co:13 In:13 Wi:18 Ch:11  Lawful
+Dlvl:2  $:0  HP:0(13) Pw:2(2) AC:9  Xp:1  
+
+Latest messages:
+ Hello Oracle, welcome to NetHack!  You are a lawful male human Archeologist.
+ You kill the grid bug!
+ You see here a statue of a newt.
+ i - a statue of a newt.
+ What do you want to drop? [a-i or ?*] c
+ You cannot drop something you are wearing.
+ Your wallet is empty.
+ You descend the stairs.
+ You kill the newt!
+ The door resists!
+ The door opens.
+ What do you want to drop? [a-i or ?*] a
+ You drop a +2 bullwhip.
+ The door opens.
+ The door opens.
+ You hear a door open.
+ You see here 4 gold pieces.
+ You hear a door open.
+ You find a rolling boulder trap.
+ The goblin throws a crude dagger!
+ You are hit by a crude dagger.
+ The goblin hits!
+ You begin bashing monsters with your bare hands.
+ You hit the goblin.
+ The goblin just misses!
+ You miss the goblin.
+ The goblin hits!
+ You kill the goblin!
+ You hear someone cursing shoplifters.
+ There is nothing here to pick up.
+ What do you want to drop? [b-i or ?*] d
+ You drop 4 uncursed food rations.
+ You hit the goblin.
+ The goblin hits!
+ You miss the goblin.
+ The goblin hits!
+ You hit the goblin.
+ The goblin hits!
+ You miss the goblin.
+ You miss the goblin.
+ The goblin hits!
+ You miss the goblin.
+ The goblin hits!
+ You die...
+ Do you want your possessions identified? n
+ Do you want to see your attributes? y
+ Do you want an account of creatures vanquished? q
+
+Inventory:
+ Armor
+  b - an uncursed +0 leather jacket (being worn)
+  c - a blessed +0 fedora (being worn)
+ Tools
+  e - a +0 pick-axe (alternate weapon; not wielded)
+  f - a tinning kit (0:61)
+  h - an empty uncursed sack
+ Gems/Stones
+  g - an uncursed touchstone
+ Boulders/Statues
+  i - an empty uncursed statue of a newt
+
+Oracle the Archeologist's attributes:
+
+Background:
+ You were a Digger, a level 1 male human Archeologist.
+ You were lawful, on a mission for Quetzalcoatl
+ who was opposed by Camaxtli (neutral) and Huhetotl (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 116 turns ago.
+ You had 8 experience points, 12 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 13 hit points.
+ You had both energy points (spell power).
+ Your armor class was 9.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 10 (limit:18/100).
+ Your dexterity was 10 (limit:18).
+ Your constitution was 13 (limit:18).
+ Your intelligence was 13 (limit:18).
+ Your wisdom was 18 (limit:18).
+ Your charisma was 11 (limit:18).
+
+Final Status:
+ You weren't hungry.
+ You were unencumbered.
+ You were bare handed.
+ You were unskilled in bare handed combat.
+
+Final Attributes:
+ You were fervently aligned.
+ You had automatic searching.
+ You were lucky.
+ You are dead.
+
+Miscellaneous:
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: Oracle the lawful male human Archeologist entered the dungeon
+  116: killed by a goblin
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+   bare handed combat [Unskilled]
+   two weapon combat  [Unskilled]
+   riding             [Unskilled]
+ Weapon Skills
+   dagger             [Unskilled]
+   knife              [Unskilled]
+   pick-axe           [Basic]
+   short sword        [Unskilled]
+   saber              [Unskilled]
+   club               [Unskilled]
+   quarterstaff       [Unskilled]
+   sling              [Unskilled]
+   dart               [Unskilled]
+   boomerang          [Unskilled]
+   whip               [Basic]
+   unicorn horn       [Unskilled]
+ Spellcasting Skills
+   attack spells      [Unskilled]
+   healing spells     [Unskilled]
+   divination spells  [Unskilled]
+   matter spells      [Unskilled]
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       Final resting place for
+          you, killed by a goblin.
+
+
+Vanquished creatures:
+  a goblin
+  a grid bug
+  a newt
+3 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      Oracle      |
+                  |       0 Au       |
+                  |   killed by a    |
+                  |      goblin      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye Oracle the Archeologist...
+
+You died in The Dungeons of Doom on dungeon level 2 with 82 points,
+and 0 pieces of gold, after 116 moves.
+You were level 1 with a maximum of 13 hit points when you died.
+

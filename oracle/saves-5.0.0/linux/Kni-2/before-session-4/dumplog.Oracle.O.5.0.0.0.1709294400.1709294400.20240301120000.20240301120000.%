@@ -1,0 +1,240 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+Oracle, lawful male human Knight
+
+   --------------            ---------
+   |..)........<|            |.....>.|
+   |............|           #-.......|
+   |............|           #|.......|                             -----------
+   |............-#          #|...$....###                         #-..x@....)|
+   -----.------+-)#         #---------  #                         #|@.......)|
+                  ##        ##          #                        ##|.....)..)|
+                   #         #          #                     #### -----------
+                   ##        #          #                     #
+                   ###       #          ##  -----------       #
+                    ######   #           #  |.>.......|   #####
+                     #---|---#           #  |.........| ###
+                      ......|#           #  |...$.....|##
+                      |..!..-#           ###..........-#
+                      |.$...|               -----------
+                      -------
+
+Oracle the Gallant       St:16 Dx:8 Co:10 In:9 Wi:15 Ch:17  Lawful
+Dlvl:2  $:0  HP:0(16) Pw:4(4) AC:3  Xp:1   Strained
+
+Latest messages:
+ You avoid harm.
+ The grid bug misses!
+ You don't have enough stamina to move.
+ The grid bug misses!
+ The grid bug bites!
+ You avoid harm.
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You get zapped!
+ You don't have enough stamina to move.
+ The grid bug bites!
+ You avoid harm.
+ The grid bug just misses!
+ The grid bug misses!
+ The grid bug bites!
+ You get zapped!
+ You are beginning to feel hungry.
+ What do you want to eat? [gh or ?*] g
+ Core dumped.
+ The grid bug bites!
+ You avoid harm.
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You avoid harm.
+ You don't have enough stamina to move.
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You get zapped!
+ The grid bug misses!
+ The grid bug bites!
+ You get zapped!
+ You hear the footsteps of a guard on patrol.
+ You don't have enough stamina to move.
+ The grid bug misses!
+ The grid bug bites!
+ You get zapped!
+ The grid bug bites!
+ You get zapped!
+ You die...
+ Jumilhac comes and takes all your possessions.
+ Do you want to see what you had when you died? n
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? n
+ Do you want to see your conduct and achievements? n
+ Do you want to see the dungeon overview? y
+
+Inventory:
+ Weapons
+  j - a +0 dagger
+  l - a cursed -1 morning star
+  m - a cursed -1 crossbow
+  n - a +0 bec de corbin
+  o - a +0 axe
+  p - 2 +0 spears
+  q - 14 +0 crossbow bolts
+  r - a +0 sling
+  s - a rusty +0 dagger
+  u - a +0 elven dagger
+  v - a +0 sling
+  w - 20 +0 shuriken
+  x - a blessed +0 crossbow
+  y - a +0 katana
+  z - a +0 knife
+  A - a +0 lance
+ Armor
+  c - an uncursed +1 ring mail (being worn)
+  d - an uncursed +0 helmet (being worn)
+  e - an uncursed +0 small shield (being worn)
+  f - an uncursed +0 pair of leather gloves (being worn)
+  k - an uncursed +1 pair of speed boots
+  t - an uncursed +0 ring mail
+ Comestibles
+  g - 10 uncursed apples
+  h - 12 uncursed carrots
+ Boulders/Statues
+  i - an empty uncursed statue of a newt
+
+Oracle the Knight's attributes:
+
+Background:
+ You were a Gallant, a level 1 male human Knight.
+ You were lawful, on a mission for Lugh
+ who was opposed by Brigit (neutral) and Manannan Mac Lir (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 576 turns ago.
+ You had 2 experience points, 18 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 16 hit points.
+ You had all 4 energy points (spell power).
+ Your armor class was 3.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 16 (limit:18/100).
+ Your dexterity was 8 (limit:18).
+ Your constitution was 10 (limit:18).
+ Your intelligence was 9 (limit:18).
+ Your wisdom was 15 (limit:18).
+ Your charisma was 17 (limit:18).
+
+Final Status:
+ You weren't hungry.
+ You were strained; movement was very slowed.
+ You were empty handed.
+ You were unskilled in bare handed combat.
+
+Final Attributes:
+ You were fervently aligned.
+ You could jump.
+ You were warded.
+ You are dead.
+
+Miscellaneous:
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: Oracle the lawful male human Knight entered the dungeon
+  576: killed by a grid bug
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+   bare handed combat [Unskilled]
+   two weapon combat  [Unskilled]
+   riding             [Basic]
+ Weapon Skills
+   dagger             [Unskilled]
+   knife              [Unskilled]
+   axe                [Unskilled]
+   pick-axe           [Unskilled]
+   short sword        [Unskilled]
+   broadsword         [Unskilled]
+   long sword         [Basic]
+   two-handed sword   [Unskilled]
+   saber              [Unskilled]
+   club               [Unskilled]
+   mace               [Unskilled]
+   morning star       [Unskilled]
+   flail              [Unskilled]
+   hammer             [Unskilled]
+   polearms           [Unskilled]
+   spear              [Unskilled]
+   trident            [Unskilled]
+   lance              [Basic]
+   bow                [Unskilled]
+   crossbow           [Unskilled]
+ Spellcasting Skills
+   attack spells      [Unskilled]
+   healing spells     [Unskilled]
+   clerical spells    [Unskilled]
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You followed a strict vegan diet.
+ You were an atheist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+Achievement:
+ You entered a shop.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       A weapon shop.
+       Final resting place for
+          you, killed by a grid bug.
+
+
+Vanquished creatures:
+  2 jackals
+  a grid bug
+  4 newts
+7 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      Oracle      |
+                  |       0 Au       |
+                  | killed by a grid |
+                  |       bug        |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Fare thee well Oracle the Knight...
+
+You died in The Dungeons of Doom on dungeon level 2 with 58 points,
+and 0 pieces of gold, after 576 moves.
+You were level 1 with a maximum of 16 hit points when you died.
+

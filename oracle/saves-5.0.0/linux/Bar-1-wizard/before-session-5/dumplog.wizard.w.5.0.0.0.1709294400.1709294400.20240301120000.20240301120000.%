@@ -1,0 +1,169 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, neutral male human Barbarian
+
+                                                                     ------
+                                                                     -@...|
+                                                                     |.@.<|
+                                                                     |..d.|
+                                                                     |..[.|
+                                                                     |..(.|
+                                                                     ----.-
+
+Wizard the Plunderer       St:18/01 Dx:17 Co:17 In:8 Wi:7 Ch:11  Neutral
+Dlvl:1  $:0  HP:0(16) Pw:2(2) AC:7  Xp:1  
+
+Latest messages:
+ Hello wizard, welcome to NetHack!  You are a neutral male human Barbarian.
+ You see here a clear potion.
+ e - a clear potion.
+ Your wallet is empty.
+ Your wallet is empty.
+ The door opens.
+ Creating doppelganger instead; force Medusa? n
+ A kobold appears next to you.
+ You miss Medusa.
+ You smite Medusa!
+ You meet Medusa's gaze.
+ You turn to stone...
+ Die? y
+ Do you want your possessions identified? n
+ Do you want to see your attributes? q
+
+Inventory:
+ Weapons
+  a - a +0 two-handed sword (weapon in hands)
+  b - a +0 axe (alternate weapon; not wielded)
+ Armor
+  c - an uncursed +0 ring mail (being worn)
+ Comestibles
+  d - an uncursed food ration
+ Potions
+  e - an uncursed potion of water
+
+Wizard the Barbarian's attributes:
+
+Background:
+ You were a Plunderer, a level 1 male human Barbarian.
+ You were neutral, on a mission for Crom
+ who was opposed by Mitra (lawful) and Set (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 1.
+ You entered the dungeon 6 turns ago.
+ You had 0 experience points, 20 were needed to attain level 2.
+
+Basics:
+ You had 0 out of 16 hit points.
+ You had both energy points (spell power).
+ Your armor class was 7.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 18/01 (limit:18/100).
+ Your dexterity was 17 (limit:18).
+ Your constitution was 17 (limit:18).
+ Your intelligence was 8 (limit:18).
+ Your wisdom was 7 (limit:18).
+ Your charisma was 11 (limit:18).
+
+Final Status:
+ You weren't hungry <893>.
+ You were unencumbered <-450>.
+ You were wielding a two-handed sword.
+ You had basic skill with two-handed sword.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 10.
+ You were poison resistant innately.
+ You were warded.
+ Your luck was zero.
+ You are dead.
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the neutral male human Barbarian entered the dungeon
+    6: petrified by Medusa
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Basic           20(  80)
+  two weapon combat  Unskilled        0(  20)
+  riding             Unskilled        0(  20)
+ Weapon Skills
+  dagger             Unskilled        0(  20)
+  axe                Basic           20(  80)
+  pick-axe           Unskilled        0(  20)
+  short sword        Unskilled        0(  20)
+  broadsword         Unskilled        0(  20)
+  long sword         Unskilled        0(  20)
+  two-handed sword   Basic           21(  80)
+  saber              Unskilled        0(  20)
+  club               Unskilled        0(  20)
+  mace               Unskilled        0(  20)
+  morning star       Unskilled        0(  20)
+  flail              Unskilled        0(  20)
+  hammer             Unskilled        0(  20)
+  quarterstaff       Unskilled        0(  20)
+  spear              Unskilled        0(  20)
+  trident            Unskilled        0(  20)
+  bow                Unskilled        0(  20)
+ Spellcasting Skills
+  attack spells      Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 1 time.
+ You were a pacifist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+
+ The Dungeons of Doom:
+    Level 1: <- You were here.
+       Final resting place for
+          you, petrified by Medusa.
+
+
+No creatures were vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       0 Au       |
+                  |   petrified by   |
+                  |      Medusa      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye wizard the Barbarian...
+
+You turned to stone in The Dungeons of Doom on dungeon level 1 with 0 points,
+and 0 pieces of gold, after 6 moves.
+You were level 1 with a maximum of 16 hit points when you turned to stone.
+

@@ -1,0 +1,5 @@
+lltype=2	name=Oracle	role=Hea	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the neutral male human Healer entered the dungeon
+lltype=32	name=Oracle	role=Hea	race=Hum	gender=Mal	align=Neu	turns=2	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (scalpel) for the first time
+lltype=32	name=Oracle	role=Hea	race=Hum	gender=Mal	align=Neu	turns=2	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Hea	race=Hum	gender=Mal	align=Neu	turns=37	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Hea	race=Hum	gender=Mal	align=Neu	turns=133	starttime=1709294400	curtime=1709294400	message=entered a shop

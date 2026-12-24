@@ -1,0 +1,4 @@
+lltype=2	name=Oracle	role=Sam	race=Hum	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the lawful male human Samurai entered the dungeon
+lltype=32	name=Oracle	role=Sam	race=Hum	gender=Mal	align=Law	turns=28	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Sam	race=Hum	gender=Mal	align=Law	turns=42	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Sam	race=Hum	gender=Mal	align=Law	turns=92	starttime=1709294400	curtime=1709294400	message=entered a shop

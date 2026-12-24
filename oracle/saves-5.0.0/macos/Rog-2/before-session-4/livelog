@@ -1,0 +1,11 @@
+lltype=2	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the chaotic male human Rogue entered the dungeon
+lltype=32	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=3	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (short sword) for the first time
+lltype=32	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=3	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=38	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=122	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=16384	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=722	starttime=1709294400	curtime=1709294400	message=killed by a jackal, while fainted from lack of food
+lltype=2	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the chaotic male human Rogue entered the dungeon
+lltype=32	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=46	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (short sword) for the first time
+lltype=32	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=47	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=54	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Rog	race=Hum	gender=Mal	align=Cha	turns=165	starttime=1709294400	curtime=1709294400	message=entered a shop

@@ -1,0 +1,6 @@
+lltype=2	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the chaotic male human Ranger entered the dungeon
+lltype=32	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=27	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (dagger) for the first time
+lltype=32	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=27	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=54	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=180	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=4096	name=Oracle	role=Ran	race=Hum	gender=Mal	align=Cha	turns=237	starttime=1709294400	curtime=1709294400	message=gained experience level 2

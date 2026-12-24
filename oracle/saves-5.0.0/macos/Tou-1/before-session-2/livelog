@@ -1,0 +1,4 @@
+lltype=2	name=Oracle	role=Tou	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=Oracle the neutral male human Tourist entered the dungeon
+lltype=32	name=Oracle	role=Tou	race=Hum	gender=Mal	align=Neu	turns=33	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=Oracle	role=Tou	race=Hum	gender=Mal	align=Neu	turns=54	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=4096	name=Oracle	role=Tou	race=Hum	gender=Mal	align=Neu	turns=126	starttime=1709294400	curtime=1709294400	message=entered a shop

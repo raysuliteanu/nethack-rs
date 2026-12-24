@@ -1,0 +1,58 @@
+lltype=2	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the lawful male dwarven Archeologist entered the dungeon
+lltype=33	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold
+lltype=97	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=18	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=34	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=34	starttime=1709294400	curtime=1709294400	message=became literate by deciphering a scroll label
+lltype=32	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=62	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (bullwhip) for the first time
+lltype=32	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=62	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=32768	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=110	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=263	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=295	starttime=1709294400	curtime=1709294400	message=wished for "wand of create monster", got "a jeweled wand"
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=319	starttime=1709294400	curtime=1709294400	message=wished for "trapped chest", got "a chest"
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=327	starttime=1709294400	curtime=1709294400	message=wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+lltype=1	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=341	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named The Colour of Magic"
+lltype=32768	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=438	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=16384	name=wizard	role=Arc	race=Dwa	gender=Mal	align=Law	turns=441	starttime=1709294400	curtime=1709294400	message=killed by a werejackal
+lltype=2	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral male human Archeologist entered the dungeon
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=13	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=33	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=48	starttime=1709294400	curtime=1709294400	message=made his first wish - "nr", got "a scroll labeled GHOTI"
+lltype=32	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=48	starttime=1709294400	curtime=1709294400	message=became literate by deciphering a scroll label
+lltype=32	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=57	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=6	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=57	starttime=1709294400	curtime=1709294400	message=killed Inuvik, the general store proprietor
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=57	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=32	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=69	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=102	starttime=1709294400	curtime=1709294400	message=lost experience level 2
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=108	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=140	starttime=1709294400	curtime=1709294400	message=entered level 21, the Dungeons of Doom
+lltype=1	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a book"
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=regained experience level 2
+lltype=20480	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=attained the rank of Field Worker (level 3)
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=20480	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=attained the rank of Investigator (level 6)
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 7
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 8
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 9
+lltype=20480	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=attained the rank of Exhumer (level 10)
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 11
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 12
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=gained experience level 13
+lltype=2	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=164	starttime=1709294400	curtime=1709294400	message=attained the rank of Excavator (level 14)
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 14
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 13
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 12
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 11
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 10
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 9
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 8
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 7
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 6
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 5
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 4
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 3
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=212	starttime=1709294400	curtime=1709294400	message=lost experience level 2
+lltype=4096	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=217	starttime=1709294400	curtime=1709294400	message=regained experience level 2
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=218	starttime=1709294400	curtime=1709294400	message=entered level 22, the Dungeons of Doom
+lltype=32768	name=wizard	role=Arc	race=Hum	gender=Mal	align=Neu	turns=270	starttime=1709294400	curtime=1709294400	message=entered level 23, the Dungeons of Doom

@@ -1,0 +1,166 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, lawful male human Samurai
+
+                                                                     ------
+                                                                     +..@.|
+                                                                     |.@d<|
+                                                                     |....|
+                                                                     |....|
+                                                                     |....|
+                                                                     ----.-
+
+Wizard the Hatamoto    St:18 Dx:14 Co:18 In:9 Wi:9 Ch:7  Lawful
+Dlvl:1  $:3  HP:0(15) Pw:2(2) AC:4  Xp:1  
+
+Latest messages:
+ Konnichi wa wizard, welcome to NetHack!  You are a lawful male human Samurai.
+ You see here 3 gold pieces.
+ Your wallet is empty.
+ Your wallet is empty.
+ $ - 3 gold pieces.
+ Creating doppelganger instead; force Medusa? n
+ An initiate appears next to you.
+ You miss Medusa.
+ You hit Medusa!
+ You meet Medusa's gaze.
+ You turn to stone...
+ Die? y
+ Do you want your possessions identified? n
+ Do you want to see your attributes? q
+
+Inventory:
+ Coins
+  $ - 3 gold pieces
+ Weapons
+  a - a +0 katana (weapon in right hand)
+  b - a +0 wakizashi (alternate weapon; not wielded)
+  c - a blessed +0 yumi
+  d - 44 blessed +0 ya (in quiver)
+ Armor
+  e - an uncursed rustproof +0 splint mail (being worn)
+
+Wizard the Samurai's attributes:
+
+Background:
+ You were a Hatamoto, a level 1 male human Samurai.
+ You were lawful, on a mission for Amaterasu Omikami
+ who was opposed by Raijin (neutral) and Susanowo (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 1.
+ You entered the dungeon 5 turns ago.
+ You had 0 experience points, 20 were needed to attain level 2.
+
+Basics:
+ You had 0 out of 15 hit points.
+ You had both energy points (spell power).
+ Your armor class was 4.
+ Your wallet contained 3 zorkmids.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 18 (limit:18/100).
+ Your dexterity was 14 (limit:18).
+ Your constitution was 18 (limit:18).
+ Your intelligence was 9 (limit:18).
+ Your wisdom was 9 (limit:18).
+ Your charisma was 7 (limit:18).
+
+Final Status:
+ You weren't hungry <894>.
+ You were unencumbered <-406>.
+ You were wielding a long sword.
+ You had basic skill with long sword.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 10.
+ You were warded.
+ You were fast innately.
+ Your luck was zero.
+ You are dead.
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the lawful male human Samurai entered the dungeon
+    5: petrified by Medusa
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  martial arts      Basic           20(  80)
+  two weapon combat Unskilled        0(  20)
+  riding            Unskilled        0(  20)
+ Weapon Skills
+  dagger            Unskilled        0(  20)
+  knife             Unskilled        0(  20)
+  short sword       Basic           20(  80)
+  broadsword        Unskilled        0(  20)
+  long sword        Basic           21(  80)
+  two-handed sword  Unskilled        0(  20)
+  saber             Unskilled        0(  20)
+  flail             Unskilled        0(  20)
+  quarterstaff      Unskilled        0(  20)
+  polearms          Unskilled        0(  20)
+  spear             Unskilled        0(  20)
+  lance             Unskilled        0(  20)
+  bow               Basic           20(  80)
+  shuriken          Unskilled        0(  20)
+ Spellcasting Skills
+  attack spells     Unskilled        0(  20)
+  divination spells Unskilled        0(  20)
+  clerical spells   Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You hit with a wielded weapon 1 time.
+ You were a pacifist.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+
+ The Dungeons of Doom:
+    Level 1: <- You were here.
+       Final resting place for
+          you, petrified by Medusa.
+
+
+No creatures were vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       3 Au       |
+                  |   petrified by   |
+                  |      Medusa      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Sayonara wizard the Samurai...
+
+You turned to stone in The Dungeons of Doom on dungeon level 1 with 3 points,
+and 3 pieces of gold, after 5 moves.
+You were level 1 with a maximum of 15 hit points when you turned to stone.
+

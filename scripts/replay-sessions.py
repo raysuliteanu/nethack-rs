@@ -42,6 +42,8 @@ DUMPLOG = None if LANE == "macos" else "dumplog.%n.%N.%v.%u.%t.%T.%d.%D.%%"
 LIVELOG = str(0xFFFF)
 # Which engine plays each session; the first is the reference.
 RUNS = {"c": "C", "rust": "R", "c-first": "CR", "rust-first": "RC"}
+# The files of the game's version in a playground; the last is the oracle's.
+INSTALLED = ("nhdat", "license", "symbols", "sysconf")
 
 
 # What the replay driver writes for each byte of a save file: whether it has a
@@ -82,9 +84,9 @@ def run(command, log, env=None):
 def new_playground(path):
     """An installed but unused playground."""
     path.mkdir()
-    for name in ("nhdat", "license", "symbols"):
+    for name in INSTALLED[:-1]:
         shutil.copy(BUILD / "dat" / name, path)
-    shutil.copy(ORACLE / "sysconf", path)
+    shutil.copy(ORACLE / INSTALLED[-1], path)
     (path / "save").mkdir()
     for name in ("perm", "record", "logfile", "xlogfile", "livelog"):
         (path / name).touch()
@@ -138,6 +140,24 @@ def normal_trace(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     text = re.sub(r"id=0x[0-9a-f]+", "id=0x0", text)
     return re.sub(r"((?:object|monster) +\w+)\(0x[0-9a-f]+\)", r"\1(0x0)", text)
+
+
+def keep_playground(game, playground, session, start):
+    """Copies C's playground as it is before `session`, a save file in it,
+    with the keys and the manifest that play that session."""
+    seed, keys, supplies = start
+    name = f"{game.role}-{game.seed}" + ("-wizard" if game.wizard else "")
+    kept = Path(game.keep) / LANE / name / f"before-session-{session}"
+    shutil.copytree(playground, kept, ignore=shutil.ignore_patterns(*INSTALLED, "session-*"))
+    shutil.copy(keys, kept / "keys")
+    manifest = {
+        "role": game.role,
+        "seed": seed,
+        "wizard": game.wizard,
+        "supplies": supplies,
+        "commands": game.commands,
+    }
+    (kept / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 def save_file(playground):
@@ -323,6 +343,8 @@ def try_game(game):
             counts["bones found"] += sum(f not in bones for f in old_bones)
             old_bones = bones
             old_save = save_file(runs["c"])
+            if game.keep and old_save is not None and number + 1 < len(sessions):
+                keep_playground(game, runs["c"], number + 2, sessions[number + 1])
     except (Difference, subprocess.TimeoutExpired) as why:
         return f"{game.role} {game.seed}: {why}\n  in {directory}", counts
     shutil.rmtree(directory)
@@ -337,6 +359,7 @@ def main():
     parser.add_argument("--wizard", action="store_true", help="play in wizard mode")
     parser.add_argument("--supplies", help="a file with a line of things for each game's start")
     parser.add_argument("--roles", default=",".join(ROLES))
+    parser.add_argument("--keep", help="a directory for C's playgrounds before each restore")
     parser.add_argument("first", type=int, help="the first seed")
     parser.add_argument("last", type=int)
     options = parser.parse_args()
@@ -349,6 +372,7 @@ def main():
             sessions=options.sessions,
             supplies=lines[seed % len(lines)],
             wizard=options.wizard,
+            keep=options.keep,
         )
         for seed in range(options.first, options.last + 1)
         for role in options.roles.split(",")

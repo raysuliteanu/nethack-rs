@@ -1,0 +1,38 @@
+lltype=2	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male human Rogue entered the dungeon
+lltype=33	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold shaman
+lltype=97	name=wizard	role=Rog	race=Hum	gender=Fem	align=Cha	turns=14	starttime=1709294400	curtime=1709294400	message=made her first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=18	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=22	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (short sword) for the first time
+lltype=32	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=22	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=31	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Soul Music"
+lltype=32768	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=109	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=6	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=118	starttime=1709294400	curtime=1709294400	message=killed Akureyri, the general store proprietor
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=118	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=2	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=120	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=120	starttime=1709294400	curtime=1709294400	message=entered level 36, Gehennom
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=128	starttime=1709294400	curtime=1709294400	message=wished for "7 wands of wishing", got "an iridium wand"
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=146	starttime=1709294400	curtime=1709294400	message=wished for "trapped chest", got "a chest"
+lltype=20480	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=152	starttime=1709294400	curtime=1709294400	message=attained the rank of Cutpurse (level 3)
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=155	starttime=1709294400	curtime=1709294400	message=wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=168	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Small Gods"
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=179	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=32768	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=198	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=228	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=20480	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=242	starttime=1709294400	curtime=1709294400	message=attained the rank of Rogue (level 6)
+lltype=65	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=246	starttime=1709294400	curtime=1709294400	message=wished for "The Orb of Detection", got "a glass orb named the Orb of Detection"
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=247	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=263	starttime=1709294400	curtime=1709294400	message=gained experience level 7
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=328	starttime=1709294400	curtime=1709294400	message=wished for "spellbook of finger of death", got "a dark green spellbook"
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=344	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=378	starttime=1709294400	curtime=1709294400	message=lost experience level 7
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=383	starttime=1709294400	curtime=1709294400	message=lost experience level 6
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=388	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Raising Steam"
+lltype=16384	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=421	starttime=1709294400	curtime=1709294400	message=killed by a leocrotta
+lltype=1	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=254	starttime=1709294400	curtime=1709294400	message=wished for "saddle", got "a saddle"
+lltype=32768	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=322	starttime=1709294400	curtime=1709294400	message=entered level 21, the Dungeons of Doom
+lltype=32768	name=wizard	role=Rog	race=Hum	gender=Fem	align=Cha	turns=487	starttime=1709294400	curtime=1709294400	message=entered level 27, Gehennom
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Fem	align=Cha	turns=499	starttime=1709294400	curtime=1709294400	message=gained experience level 7
+lltype=4096	name=wizard	role=Rog	race=Hum	gender=Fem	align=Cha	turns=507	starttime=1709294400	curtime=1709294400	message=gained experience level 8
+lltype=16384	name=wizard	role=Rog	race=Hum	gender=Mal	align=Cha	turns=531	starttime=1709294400	curtime=1709294400	message=killed by a vampire bat

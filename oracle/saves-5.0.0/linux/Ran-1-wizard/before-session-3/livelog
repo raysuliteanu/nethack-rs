@@ -1,0 +1,23 @@
+lltype=2	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male human Ranger entered the dungeon
+lltype=33	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a kobold shaman
+lltype=97	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=14	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=18	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=32	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=21	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (dagger) for the first time
+lltype=32	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=21	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=31	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Interesting Times"
+lltype=32768	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=109	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=2	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=120	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=120	starttime=1709294400	curtime=1709294400	message=entered level 36, Gehennom
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=132	starttime=1709294400	curtime=1709294400	message=wished for "wand of create monster", got "a jeweled wand"
+lltype=4096	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=133	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=156	starttime=1709294400	curtime=1709294400	message=wished for "trapped chest", got "a chest"
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=165	starttime=1709294400	curtime=1709294400	message=wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+lltype=20480	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=176	starttime=1709294400	curtime=1709294400	message=attained the rank of Lookout (level 3)
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=177	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named Feet of Clay"
+lltype=32768	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=277	starttime=1709294400	curtime=1709294400	message=entered level 20, the Dungeons of Doom
+lltype=4096	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=290	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=65	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=320	starttime=1709294400	curtime=1709294400	message=wished for "The Orb of Detection", got "a glass orb named the Orb of Detection"
+lltype=1	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=321	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+lltype=16384	name=wizard	role=Ran	race=Hum	gender=Mal	align=Cha	turns=329	starttime=1709294400	curtime=1709294400	message=killed by a minotaur

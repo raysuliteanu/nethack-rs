@@ -1,0 +1,281 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, chaotic male human Ranger
+
+                       ----------
+                       |........|                       #
+                ^   ###-........|           ---------------
+     --------------##  |........|           |........^...`|
+     |..........`..#   |.........##`       #+..............###
+     |._..........|    -------+--  #       #|.............|##############
+     |............|           ######^###{###|..(..........|#  #-------.-.---
+     |.............#               #   #####........)..P..|#  #.......m....|
+     |.......{....|#               ##  ###  ---------------P   |.>.........|
+     --------------###     ---------.--##                ###   |...-----...|
+                     ###   |..........|##                      |...|...|...|
+                       ##  |.....<....|#                       |...|.......|
+                        ###............#                       |@@@|...|...|
+                           ------------                        |.@.-----...|
+                                                               |...........|
+                                                               |...........|
+                                                               -------------
+
+Wizard the Marksman          St:17 Dx:9 Co:15 In:13 Wi:14 Ch:7  Chaotic
+Dlvl:20 $:0  HP:0(134) Pw:183(183) AC:10 Xp:30   Burdened Deaf
+
+Latest messages:
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ 8 objects buried.
+ You hit the soldier!
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ You hit the soldier.
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ You hit the soldier.
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier hits!
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ You hit the soldier!
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ You hit the soldier!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ You hit the soldier!
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ The soldier hits!
+ The soldier thrusts his short sword.
+ The soldier hits!
+ The soldier thrusts his dagger.
+ The soldier hits!
+ You die...
+ Die? y
+ Do you want your possessions identified? q
+
+Inventory:
+ Weapons
+  a - a +1 dagger (weapon in left hand)
+  c - 58 blessed +2 arrows (in quiver)
+  d - 37 +0 arrows
+ Comestibles
+  f - 3 uncursed cram rations
+ Scrolls
+  g - 3 blessed scrolls of teleportation
+  h - 3 cursed scrolls of genocide
+ Spellbooks
+  i - an uncursed novel named Thud!
+  n - an uncursed novel named Feet of Clay
+ Wands
+  k - a wand of create monster (0:11)
+ Tools
+  b - an uncursed saddle
+  l - an uncursed trapped locked chest containing 3 items
+
+Contents of the chest:
+  an uncursed scroll of identify
+  an uncursed spellbook of create familiar
+  an uncursed worthless piece of yellow glass
+
+Wizard the Ranger's attributes:
+
+Background:
+ You were a Marksman, a level 30 male human Ranger.
+ You were chaotic, on a mission for Mars
+ who was opposed by Mercury (lawful) and Venus (neutral).
+ You were left-handed.
+ You were in the Dungeons of Doom, on level 20.
+ You entered the dungeon 465 turns ago.
+ You had 100000137 experience points.
+
+Basics:
+ You had 0 out of 134 hit points.
+ You had all 183 energy points (spell power).
+ Your armor class was 10.
+ Your wallet was empty.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 17 (limit:18/100).
+ Your dexterity was 9 (limit:18).
+ Your constitution was 15 (limit:18).
+ Your intelligence was 13 (limit:18).
+ Your wisdom was 14 (limit:18).
+ Your charisma was 7 (limit:18).
+
+Final Status:
+ You were deaf.
+ You weren't hungry <516>.
+ You were burdened <213>; movement was slightly slowed.
+ You were wielding a dagger.
+ You had basic skill with dagger.
+ You weren't wearing any armor.
+
+Final Attributes:
+ You were fervently aligned.
+ Your alignment was 10.
+ You saw invisible because of your experience.
+ You had automatic searching innately.
+ You were sensing the presence of monsters (21).
+ You were stealthy because of your experience.
+ Your luck was zero.
+ You are dead (4th time!).
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the chaotic male human Ranger entered the dungeon
+    1: made his first wish - "7 wands of wishing", got "an iridium wand"
+   14: made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+   18: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+   31: wished for "paperback called sourcery", got "a paperback book named Interesting Times"
+  109: wished for "statue of Medusa", got "a statue of Medusa"
+  120: entered Gehennom
+  132: wished for "wand of create monster", got "a jeweled wand"
+  156: wished for "trapped chest", got "a chest"
+  165: wished for "blessed greased +3 gray dragon scale mail", got "a greased gray dragon scale mail"
+  176: attained the rank of Lookout (level 3)
+  177: wished for "paperback called sourcery", got "a paperback book named Feet of Clay"
+  320: wished for "The Orb of Detection", got "a glass orb named the Orb of Detection"
+  328: wished for "saddle", got "a saddle"
+  349: attained the rank of Trailblazer (level 6)
+  349: attained the rank of Reconnoiterer (level 10)
+  349: attained the rank of Scout (level 14)
+  349: attained the rank of Arbalester (level 18)
+  349: attained the rank of Archer (level 22)
+  349: attained the rank of Sharpshooter (level 26)
+  349: attained the rank of Marksman (level 30)
+  390: wished for "3 scrolls of teleportation", got "3 scrolls labeled THARR"
+  391: wished for "novel named Thud", got "a paperback book named Thud!"
+  442: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+  465: killed by a soldier
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Basic            0(  80)
+  riding             Basic            0(  80)
+ Weapon Skills
+  dagger             Basic           55(  80)
+  knife              Basic            0(  80)
+  axe                Unskilled        0(  20)
+  pick-axe           Unskilled        0(  20)
+  short sword        Unskilled        0(  20)
+  morning star       Unskilled        0(  20)
+  flail              Unskilled        0(  20)
+  hammer             Unskilled        0(  20)
+  quarterstaff       Unskilled        0(  20)
+  polearms           Unskilled        0(  20)
+  spear              Unskilled        0(  20)
+  trident            Unskilled        0(  20)
+  bow                Basic           20(  80)
+  sling              Unskilled        0(  20)
+  crossbow           Unskilled        0(  20)
+  dart               Unskilled        0(  20)
+  shuriken           Unskilled        0(  20)
+  boomerang          Unskilled        0(  20)
+  whip               Unskilled        0(  20)
+ Spellcasting Skills
+  healing spells     Unskilled        0(  20)
+  divination spells  Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You followed a strict vegan diet.
+ You were an atheist.
+ You hit with a wielded weapon 35 times.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You changed form 3 times.
+ You used 14 wishes (2 for artifacts).
+Achievements:
+ You entered Gehennom.
+ You attained the rank of Lookout.
+ You attained the rank of Trailblazer.
+ You attained the rank of Reconnoiterer.
+ You attained the rank of Scout.
+ You attained the rank of Arbalester.
+ You attained the rank of Archer.
+ You attained the rank of Sharpshooter.
+ You attained the rank of Marksman.
+
+ The Dungeons of Doom: levels 1 to 20
+    Level 1:
+    Level 2:
+       Some fountains.
+    Level 20: <- You were here.
+       An altar, a throne, a fountain, some sinks.
+       Final resting place for
+          you, killed by a soldier.
+ Gehennom: levels 27 to 36
+    Level 36: [orcus]
+       Some shops, an altar, many graves.
+
+
+Vanquished creatures:
+ an air elemental
+  a steam vortex
+  a gelatinous cube
+  2 flaming spheres
+  a soldier
+  a fox
+  a kobold
+  a lichen
+9 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |       0 Au       |
+                  |   killed by a    |
+                  |     soldier      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Goodbye wizard the Ranger...
+
+You died in The Dungeons of Doom on dungeon level 20 with 14358 points,
+and 0 pieces of gold, after 465 moves.
+You were level 30 with a maximum of 134 hit points when you died.
+

@@ -1,0 +1,238 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+Oracle, neutral male human Tourist
+
+   --------------            ---------
+   |..)........<|            |.....>.|
+   |............|           #-.......|
+   |............|           #|.......|                             -----------
+   |............%#          #|...$....###                         #-...)[))))|
+   -----.------+-##         #---------  #                         #|...))))))|
+                  ##        ##          #                        ##|..)))))))|
+                   #         #          #                     #### -----------
+                   ##        #          #                     #
+                   ###       #          ##  -----------       #
+                    ######   #           #  |.>.......|   #####
+                     #---|---#           d  |.........| ###
+                      ......|#           @  |...$.....|#:
+                      |..!..-#           ###..%.......-%
+                      |.$...|               -----------
+                      -------
+
+Oracle the Rambler          St:12 Dx:11 Co:16 In:11 Wi:8 Ch:17  Neutral
+Dlvl:2  $:204 HP:0(10) Pw:2(2) AC:10 Xp:1  
+
+Latest messages:
+ You hear the footsteps of a guard on patrol.
+ You see here 2 uncursed tripe rations.
+ You see here a statue of a newt.
+ "Aloha, Oracle!  Welcome again to Liorac's antique weapons outlet!"
+ You see here a beaked polearm (for sale, 11 zorkmids).
+ "For you, esteemed sir; only 11 zorkmids for this beaked polearm."
+ m - a beaked polearm (unpaid, 11 zorkmids).
+ You see here a crossbow (for sale, 40 zorkmids).
+ "For you, esteemed sir; only 40 zorkmids for this crossbow."
+ n - a crossbow (unpaid, 40 zorkmids).
+ You bought a crossbow for 40 gold pieces.
+ A bec de corbin; you bought it for 11 gold pieces.
+ "Thank you for shopping in Liorac's antique weapons outlet!"
+ You do not owe Liorac anything.
+ You do not owe Liorac anything.
+ You do not owe Liorac anything.
+ You do not owe Liorac anything.
+ You see here a statue of a newt.
+ You begin bashing monsters with your bare hands.
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You hit the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You kill the jackal!
+ You see here a jackal corpse.
+ You see here 2 uncursed tripe rations.
+ The jackal bites!
+ You miss the jackal.
+ The jackal just misses!
+ You miss the jackal.
+ The jackal bites!
+ You hear someone counting gold coins.
+ You miss the jackal.
+ The jackal bites!
+ You die...
+ Do you want your possessions identified? y
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? y
+ Do you want to see your conduct and achievements? n
+ Do you want to see the dungeon overview? q
+
+Inventory:
+ Coins
+  $ - 204 gold pieces
+ Weapons
+  a - 30 +2 darts (at the ready)
+  c - a +0 dagger
+  l - a cursed -1 morning star
+  m - a +0 bec de corbin
+  n - a cursed -1 crossbow
+ Armor
+  d - an uncursed +1 pair of speed boots
+  i - an uncursed +0 Hawaiian shirt with a sailboat motif (being worn)
+ Comestibles
+  b - 6 uncursed food rations
+  e - an uncursed fortune cookie
+ Scrolls
+  g - 3 blessed scrolls of magic mapping
+  h - an uncursed scroll of magic mapping
+ Potions
+  f - 2 uncursed potions of extra healing
+ Tools
+  j - an expensive camera (0:75)
+  k - an uncursed credit card
+
+Oracle the Tourist's attributes:
+
+Background:
+ You were a Rambler, a level 1 male human Tourist.
+ You were neutral, on a mission for The Lady
+ who was opposed by Blind Io (lawful) and Offler (chaotic).
+ You were right-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 429 turns ago.
+ You had 4 experience points, 16 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 10 hit points.
+ You had both energy points (spell power).
+ Your armor class was 10.
+ Your wallet contained 204 zorkmids.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 12 (limit:18/100).
+ Your dexterity was 11 (limit:18).
+ Your constitution was 16 (limit:18).
+ Your intelligence was 11 (limit:18).
+ Your wisdom was 8 (limit:18).
+ Your charisma was 17 (limit:18).
+
+Final Status:
+ You weren't hungry.
+ You were unencumbered.
+ You were bare handed.
+ You were unskilled in bare handed combat.
+
+Final Attributes:
+ You were nominally aligned.
+ You are dead.
+
+Miscellaneous:
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: Oracle the neutral male human Tourist entered the dungeon
+  429: killed by a jackal
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+   bare handed combat [Unskilled]
+   two weapon combat  [Unskilled]
+   riding             [Unskilled]
+ Weapon Skills
+   dagger             [Unskilled]
+   knife              [Unskilled]
+   axe                [Unskilled]
+   pick-axe           [Unskilled]
+   short sword        [Unskilled]
+   broadsword         [Unskilled]
+   long sword         [Unskilled]
+   two-handed sword   [Unskilled]
+   saber              [Unskilled]
+   mace               [Unskilled]
+   morning star       [Unskilled]
+   flail              [Unskilled]
+   hammer             [Unskilled]
+   quarterstaff       [Unskilled]
+   polearms           [Unskilled]
+   spear              [Unskilled]
+   trident            [Unskilled]
+   lance              [Unskilled]
+   bow                [Unskilled]
+   sling              [Unskilled]
+   crossbow           [Unskilled]
+   dart               [Basic]
+   shuriken           [Unskilled]
+   boomerang          [Unskilled]
+   whip               [Unskilled]
+   unicorn horn       [Unskilled]
+ Spellcasting Skills
+   divination spells  [Unskilled]
+   enchantment spells [Unskilled]
+   escape spells      [Unskilled]
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You never hit with a wielded weapon.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You never changed form.
+ You used no wishes.
+Achievement:
+ You entered a shop.
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       A weapon shop.
+       Final resting place for
+          you, killed by a jackal.
+
+
+Vanquished creatures:
+  a jackal
+  a grid bug
+  2 newts
+4 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      Oracle      |
+                  |      204 Au      |
+                  |   killed by a    |
+                  |      jackal      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Aloha Oracle the Tourist...
+
+You died in The Dungeons of Doom on dungeon level 2 with 66 points,
+and 204 pieces of gold, after 429 moves.
+You were level 1 with a maximum of 10 hit points when you died.
+

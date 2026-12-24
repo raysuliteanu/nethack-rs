@@ -1,0 +1,247 @@
+Unix NetHack Version 5.0.0 - last build Dec 23 2026 11:29:24 (16ff59115315917b93185d026aeefea06db9b0f4).
+
+Game began 2024-03-01 12:00:00, ended 2024-03-01 12:00:00.
+
+wizard, neutral male human Tourist
+
+                                                            ------------
+                                                            |..........|
+                                                            |..........|
+                                                            ...........|
+                                                            |..........|
+                                                            -------.-- -
+                                                                  ##
+                                                                  #
+                                                               ####
+                                         ----.---            ###
+                                         |..?...|      #######
+                                         |......|     -.-------
+                                         |....<.|     |.......|       --+-
+                                         |..{...d@####%........      ....|
+                                         |......|     |.......|          |
+                                         -----.--     |%....>.|
+                                                      ---------
+
+Wizard the Rambler          St:10 Dx:11 Co:17 In:14 Wi:7 Ch:16  Neutral
+Dlvl:2  $:692 HP:0(10) Pw:2(2) AC:10 Xp:1  
+
+Latest messages:
+ You descend the stairs.
+ The door opens.
+ You miss the newt.
+ The newt bites!
+ You miss the newt.
+ You hit the newt.
+ You kill the newt!
+ There is a doorway here.
+ You see here a newt corpse.
+ You don't know any spells right now.
+ Timeout for water walking set to 30.
+ Timeout for cold resistance set to 30.
+ Where do you want to be teleported?
+ (For instructions type a '?')
+ Move cursor to the desired position:
+ You materialize in the same location!
+ Timeout for shock resistance set to 30.
+ Timeout for voracious hunger set to 30.
+ Your temporary ability to walk on liquid has ended.
+ You hear the chime of a cash register.
+ There is a doorway here.
+ You see here a newt corpse.
+ Timeout for invisible set to 30.
+ Timeout for displaced set to 30.
+ Oops!  The statue of Medusa drops to the floor!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You miss the jackal.
+ The jackal bites!
+ You die...
+ Die? y
+ Do you want your possessions identified? y
+ Do you want to see your attributes? n
+ Do you want an account of creatures vanquished? y
+ Do you want to see your conduct? n
+ Do you want to see the dungeon overview? n
+
+Inventory:
+ Coins
+  $ - 692 gold pieces
+ Weapons
+  a - 35 +2 darts (at the ready)
+ Comestibles
+  b - 4 uncursed food rations
+  c - 2 uncursed slime molds
+  d - an uncursed egg
+  e - an uncursed orange
+  f - an uncursed pear
+  g - an uncursed fortune cookie
+ Scrolls
+  i - 4 uncursed scrolls of magic mapping
+  n - 2 cursed scrolls of genocide
+ Spellbooks
+  o - an uncursed novel named Soul Music
+ Potions
+  h - 2 uncursed potions of extra healing
+ Wands
+  m - a wand of wishing (0:1)
+ Tools
+  l - an uncursed credit card
+
+Wizard the Tourist's attributes:
+
+Background:
+ You were a Rambler, a level 1 male human Tourist.
+ You were neutral, on a mission for The Lady
+ who was opposed by Blind Io (lawful) and Offler (chaotic).
+ You were left-handed.
+ You were in the Dungeons of Doom, on level 2.
+ You entered the dungeon 115 turns ago.
+ You had 7 experience points, 13 more were needed to attain level 2.
+
+Basics:
+ You had 0 out of 10 hit points.
+ You had both energy points (spell power).
+ Your armor class was 10.
+ Your wallet contained 692 zorkmids.
+ Autopickup was off.
+
+Final Characteristics:
+ Your strength was 10 (limit:18/100).
+ Your dexterity was 11 (limit:18).
+ Your constitution was 17 (limit:18).
+ Your intelligence was 14 (limit:18).
+ Your wisdom was 7 (limit:18).
+ Your charisma was 16 (limit:18).
+
+Final Status:
+ You weren't hungry <659>.
+ You were unencumbered <-499>.
+ You were bare handed.
+ You were unskilled in bare handed combat.
+ You weren't wearing any armor.
+
+Final Attributes:
+ You were nominally aligned.
+ Your alignment was 0.
+ You were invisible.
+ You were displaced.
+ Your luck was zero.
+ You are dead.
+
+Miscellaneous:
+ You were running in debug mode.
+ You didn't encounter any bones levels.
+ Total elapsed playing time was none.
+
+Major events:
+ Turn
+    1: wizard the neutral male human Tourist entered the dungeon
+    1: made his first wish - "7 wands of wishing", got "an iridium wand"
+   14: made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+   18: wished for "2 cursed scrolls of genocide", got "2 scrolls labeled PHOL ENDE WODAN"
+   29: wished for "paperback called sourcery", got "a paperback book named Soul Music"
+  107: wished for "statue of Medusa", got "a statue of Medusa"
+  115: killed by a jackal
+
+You didn't know any spells.
+
+Skills:
+ Fighting Skills
+  bare handed combat Unskilled        1(  20)
+  two weapon combat  Basic            0(  80)
+  riding             Unskilled        0(  20)
+ Weapon Skills
+  dagger             Basic            0(  80)
+  knife              Unskilled        0(  20)
+  axe                Unskilled        0(  20)
+  pick-axe           Unskilled        0(  20)
+  short sword        Unskilled        0(  20)
+  broadsword         Unskilled        0(  20)
+  long sword         Unskilled        0(  20)
+  two-handed sword   Unskilled        0(  20)
+  saber              Unskilled        0(  20)
+  mace               Unskilled        0(  20)
+  morning star       Unskilled        0(  20)
+  flail              Unskilled        0(  20)
+  hammer             Unskilled        0(  20)
+  quarterstaff       Unskilled        0(  20)
+  polearms           Unskilled        0(  20)
+  spear              Unskilled        0(  20)
+  trident            Unskilled        0(  20)
+  lance              Unskilled        0(  20)
+  bow                Unskilled        0(  20)
+  sling              Unskilled        0(  20)
+  crossbow           Unskilled        0(  20)
+  dart               Basic           20(  80)
+  shuriken           Unskilled        0(  20)
+  boomerang          Unskilled        0(  20)
+  whip               Unskilled        0(  20)
+  unicorn horn       Unskilled        0(  20)
+ Spellcasting Skills
+  divination spells  Unskilled        0(  20)
+  enchantment spells Unskilled        0(  20)
+  escape spells      Unskilled        0(  20)
+
+Voluntary challenges:
+ Character rerolling was not enabled.
+ You went without food.
+ You were an atheist.
+ You never hit with a wielded weapon.
+ You were illiterate.
+ You never genocided any monsters.
+ You never polymorphed an object.
+ You changed form 1 time.
+ You used 5 wishes (1 for an artifact).
+
+ The Dungeons of Doom: levels 1 to 2
+    Level 1:
+    Level 2: <- You were here.
+       A fountain.
+       Final resting place for
+          you, killed by a jackal.
+
+
+Vanquished creatures:
+  a lichen
+  a newt
+2 creatures vanquished.
+
+No species were genocided or became extinct.
+
+Game over:
+                       ----------
+                      /          \
+                     /    REST    \
+                    /      IN      \
+                   /     PEACE      \
+                  /                  \
+                  |      wizard      |
+                  |      692 Au      |
+                  |   killed by a    |
+                  |      jackal      |
+                  |                  |
+                  |                  |
+                  |       2024       |
+                 *|     *  *  *      | *
+        _________)/\\_//(\/(/\)/\//\/|_)_______
+
+Aloha wizard the Tourist...
+
+You died in The Dungeons of Doom on dungeon level 2 with 78 points,
+and 692 pieces of gold, after 115 moves.
+You were level 1 with a maximum of 10 hit points when you died.
+

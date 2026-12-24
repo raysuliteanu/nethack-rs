@@ -1,0 +1,59 @@
+lltype=2	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the chaotic male human Wizard entered the dungeon
+lltype=33	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=1	starttime=1709294400	curtime=1709294400	message=made his first wish - "7 wands of wishing", got "an iridium wand"
+lltype=32	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=9	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a large kobold
+lltype=97	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=15	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "Excalibur", got "a long sword named Excalibur"
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=19	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls of genocide"
+lltype=32	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=21	starttime=1709294400	curtime=1709294400	message=hit with a wielded weapon (quarterstaff) for the first time
+lltype=32	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=21	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=31	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named The Colour of Magic"
+lltype=32768	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=40	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=44	starttime=1709294400	curtime=1709294400	message=wished for "2 cursed scrolls of genocide", got "2 scrolls of genocide"
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=108	starttime=1709294400	curtime=1709294400	message=wished for "statue of Medusa", got "a statue of Medusa"
+lltype=4096	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=113	starttime=1709294400	curtime=1709294400	message=entered a shop
+lltype=6	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=114	starttime=1709294400	curtime=1709294400	message=killed Annootok, the general store proprietor
+lltype=4096	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=114	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=2	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=116	starttime=1709294400	curtime=1709294400	message=entered Gehennom
+lltype=32768	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=116	starttime=1709294400	curtime=1709294400	message=entered level 38, Gehennom
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=125	starttime=1709294400	curtime=1709294400	message=wished for "7 wands of wishing", got "an iridium wand"
+lltype=20480	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=144	starttime=1709294400	curtime=1709294400	message=attained the rank of Conjurer (level 3)
+lltype=1	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=153	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a paperback book named I Shall Wear Midnight"
+lltype=16384	name=wizard	role=Wiz	race=Hum	gender=Mal	align=Cha	turns=173	starttime=1709294400	curtime=1709294400	message=killed by a wolf
+lltype=2	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=1	starttime=1709294400	curtime=1709294400	message=wizard the neutral male gnomish Wizard entered the dungeon
+lltype=32768	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=13	starttime=1709294400	curtime=1709294400	message=entered level 2, the Dungeons of Doom
+lltype=32768	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=39	starttime=1709294400	curtime=1709294400	message=entered level 3, the Dungeons of Doom
+lltype=33	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=44	starttime=1709294400	curtime=1709294400	message=made his first wish - "nr", got "a red gem"
+lltype=32	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=53	starttime=1709294400	curtime=1709294400	message=killed for the first time
+lltype=6	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=53	starttime=1709294400	curtime=1709294400	message=killed Akureyri, the general store proprietor
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=53	starttime=1709294400	curtime=1709294400	message=gained experience level 2
+lltype=32	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=65	starttime=1709294400	curtime=1709294400	message=changed form for the first time, becoming a gelatinous cube
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=98	starttime=1709294400	curtime=1709294400	message=lost experience level 2
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=regained experience level 2
+lltype=20480	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=attained the rank of Conjurer (level 3)
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 4
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 5
+lltype=20480	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=attained the rank of Thaumaturge (level 6)
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 7
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 8
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 9
+lltype=20480	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=attained the rank of Magician (level 10)
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 11
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 12
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=gained experience level 13
+lltype=2	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=154	starttime=1709294400	curtime=1709294400	message=attained the rank of Enchanter (level 14)
+lltype=1	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=230	starttime=1709294400	curtime=1709294400	message=wished for "paperback called sourcery", got "a book"
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 14
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 13
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 12
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 11
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 10
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 9
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 8
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 7
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 6
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 5
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 4
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 3
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=298	starttime=1709294400	curtime=1709294400	message=lost experience level 2
+lltype=32768	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=348	starttime=1709294400	curtime=1709294400	message=entered level 28, the Dungeons of Doom
+lltype=4096	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=363	starttime=1709294400	curtime=1709294400	message=regained experience level 2
+lltype=97	name=wizard	role=Wiz	race=Gno	gender=Mal	align=Neu	turns=365	starttime=1709294400	curtime=1709294400	message=made his first artifact wish - "The Orb of Detection", got "a glass orb named the Orb of Detection"
