@@ -94,6 +94,9 @@ fn rust_size(name: &str) -> Option<u8> {
         // struct you takes two entries, low byte then high byte.
         "you_LO" => you & 0xff,
         "you_HI" => (you >> 8) & 0xff,
+        // Not a size: the port's files are of revision 0, as 5.0.1's.
+        // C: SAVEFILE_REVISION_LEVEL
+        "savefile_revision_level" => 0,
         _ => return None,
     };
     // C stores `(uchar) sizeof(...)`.

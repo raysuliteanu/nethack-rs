@@ -20,17 +20,32 @@ use nethack_data::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
 /// C's struct-level format, called "historical".
 const FORMAT: u8 = b'h';
 
-/// The sizes of the C types and structs in the files, each cut to a byte, on
-/// all three lanes. `just save-sweep` compares them with those in C's files.
-/// C: critical_sizes[]
-const CRITICAL_SIZES: [u8; 80] = [
-    0, 2, 4, 8, 8, 8, 1, 1, 2, 2, 4, 8, 1, 8, 1, 2, 4, 8, 8, 4, 2, 2, 1, 4, 8, 32, 40, 184, 192, 4,
-    32, 16, 114, 92, 4, 28, 64, 128, 8, 64, 56, 96, 48, 208, 48, 32, 16, 16, 32, 1, 4, 4, 4, 64,
-    224, 192, 4, 112, 72, 32, 8, 8, 8, 24, 40, 32, 24, 8, 200, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-];
+/// The revision of the saved structs within this version: the last of the
+/// critical sizes.
+/// C: SAVEFILE_REVISION_LEVEL
+const SAVEFILE_REVISION_LEVEL: u8 = 0;
 
+/// The sizes of the C types and structs in the files, each cut to a byte, on
+/// all three lanes, and the revision last. `just save-sweep` compares them
+/// with those in C's files.
+/// C: critical_sizes[]
+const CRITICAL_SIZES: [u8; 80] = {
+    let mut sizes = [
+        0, 2, 4, 8, 8, 8, 1, 1, 2, 2, 4, 8, 1, 8, 1, 2, 4, 8, 8, 4, 2, 2, 1, 4, 8, 32, 40, 184,
+        192, 4, 32, 16, 114, 92, 4, 28, 64, 128, 8, 64, 56, 96, 48, 208, 48, 32, 16, 16, 32, 1, 4,
+        4, 4, 64, 224, 192, 4, 112, 72, 32, 8, 8, 8, 24, 40, 32, 24, 8, 200, 10, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0,
+    ];
+    sizes[79] = SAVEFILE_REVISION_LEVEL;
+    sizes
+};
+
+/// 5.0.1.
 /// C: nomakedefs.version_number
-const VERSION: u64 = 5 << 24;
+const VERSION: u64 = 5 << 24 | 1 << 8;
+/// The oldest version whose files this one reads: 5.0.0.
+/// C: VERSION_COMPATIBILITY
+const OLDEST_COMPATIBLE: u64 = 5 << 24;
 /// `MAIL_STRUCTURES`, colour and `INSURANCE`.
 /// C: nomakedefs.version_features
 const FEATURES: u64 = 1 << 6 | 1 << 17 | 1 << 18;
@@ -135,7 +150,7 @@ impl Game {
             self.program.converted_save_loaded = true;
             info.features &= !CONVERTED;
         }
-        let complaint = if info.version != VERSION {
+        let complaint = if !(OLDEST_COMPATIBLE..=VERSION).contains(&info.version) {
             "Version mismatch"
         } else if (info.features ^ FEATURES) & !IGNORED_FEATURES != 0
             || info.entity_count != ENTITY_COUNT
@@ -232,6 +247,7 @@ const SIZE_NAMES: [&str; 80] = {
         "you_LO",
         "you_HI",
     ];
+    names[79] = "savefile_revision_level";
     let mut index = 0;
     while index < known.len() {
         names[index] = known[index];
@@ -261,11 +277,14 @@ mod tests {
     const INFO: usize = 2 + CRITICAL_SIZES.len();
 
     #[test]
-    fn only_this_version_and_configuration_are_up_to_date() {
+    fn only_compatible_versions_and_this_configuration_are_up_to_date() {
         assert_eq!(check(|_| ()).0, Ok(()));
         let outdated = Err(HeaderProblem::Outdated);
         let version = INFO + std::mem::offset_of!(CVersionInfo, version);
         assert_eq!(check(|b| b[version] ^= 1).0, outdated);
+        // 5.0.0's files are read; 5.0.2's are not.
+        assert_eq!(check(|b| b[version + 1] = 0).0, Ok(()));
+        assert_eq!(check(|b| b[version + 1] = 2).0, outdated);
         let count = INFO + std::mem::offset_of!(CVersionInfo, entity_count);
         assert_eq!(check(|b| b[count] ^= 1).0, outdated);
         assert_eq!(check(|b| b[10] ^= 1).0, Err(HeaderProblem::Sizes));

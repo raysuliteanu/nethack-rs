@@ -31,7 +31,7 @@ use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-use crate::monster::{Monster, MonsterExtensions};
+use crate::monster::{MON_MIGRATING, MON_PARKED, Monster, MonsterExtensions, TERRAIN_FALLOUT_MASK};
 use crate::object::names::Fruit;
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
 use crate::persistence::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
@@ -388,6 +388,12 @@ impl Game {
                     };
                     priest.shrine_level = here;
                 }
+            }
+            // A guard parked at 0,0 by 5.0.0, which had no mark for that.
+            let m = self.monsters.get_mut(id);
+            if m.is_guard && m.position.x == 0 && m.state & (MON_PARKED | MON_MIGRATING) == 0 {
+                m.state &= !TERRAIN_FALLOUT_MASK;
+                m.state |= MON_PARKED;
             }
             if source == LevelSource::Game && id.0 == self.context.action.polearm.monster_id {
                 self.context.action.polearm.hit_monster = Some(id);
@@ -1851,6 +1857,32 @@ mod tests {
     fn dump_remembered_map(game: &mut Game) {
         game.hero.swallowed = true;
         game.dump_map();
+    }
+
+    /// A vault guard that 5.0.0 left at 0,0 is marked as parked, as 5.0.1
+    /// marks one it parks there, which drops its terrain effects; placing it
+    /// clears the mark again, in C too.
+    #[test]
+    fn guards_that_5_0_0_parked_are_marked() {
+        use crate::monster::TERRAIN_FALLOUT_MASK;
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_GUARD};
+        let save = damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let guard = g.make_monster(Some(PM_GUARD), at, NO_MM_FLAGS);
+            let guard = g.monsters.get_mut(guard.expect("there is room"));
+            guard.is_guard = true;
+            guard.position.x = 0;
+            guard.state = TERRAIN_FALLOUT_MASK;
+        });
+        let parked = |g: &mut Game| {
+            let guards = g.monsters.monster_chain(g.level.monsters).into_iter();
+            let mut guards = guards.filter(|&m| g.monsters.get(m).is_guard);
+            let guard = guards.next().expect("the guard is restored");
+            assert_eq!(g.monsters.get(guard).state, 0);
+            assert_eq!(g.context.loop_state.pending_terrain_effects, 0);
+        };
+        assert_eq!(panic_from(&save, parked), None);
     }
 
     #[test]
