@@ -92,6 +92,9 @@ impl Game {
     /// C: options.c:all_options_menucolors()
     /// C: options.c:all_options_msgtypes()
     /// C: options.c:all_options_apes()
+    // C 5.0.1 still compiles all_options_strbuf(), but its only caller,
+    // `#saveoptions`, needs SAVECONFIG, which the build leaves undefined.
+    #[allow(dead_code)]
     pub(crate) fn options_file(&mut self) -> String {
         let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
         let mut file = format!(

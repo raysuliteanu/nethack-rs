@@ -138,7 +138,7 @@ deletes the copy in `$P/save`, not the original. Still, back up these two
 before you play:
 
 - `$(brew --prefix)/share/nethack`: your saved games, scores and logs;
-- `~/.nethackrc`: the port rewrites it if you use `#saveoptions`.
+- `~/.nethackrc`: your options.
 
 The port's save files are the same as C's. To carry on a game in the C game,
 save it in the port, then copy it from `$P/save` over the original in

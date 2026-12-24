@@ -163,9 +163,8 @@ hints give two layouts, and the port needs the same:
   to that user, and the game needs no special rights.
 
 The game makes new files readable and writable by the user and group only
-(C's `FCMASK`, 0660). When it runs with rights the player lacks, it reads and
-writes the player's own files, the options file and `#saveoptions`, with the
-player's rights (UB-098).
+(C's `FCMASK`, 0660). When it runs with rights the player lacks, it reads the
+player's own options file with the player's rights.
 
 ## What differs
 

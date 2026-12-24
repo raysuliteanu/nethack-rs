@@ -1638,6 +1638,9 @@ Move an entry here with a link to its report once it is filed.
   (https://www.nethack.org/common/contact.html).
 - **Port:** fixed, since this is no part of the game's play: the port opens the
   file with the player's rights (`unix::with_player_rights()`).
+- Fixed in NetHack 5.0.1 (`do_write_config_file()` opens the file with
+  `fopen_userfile()`, and `#saveoptions` is built only with `SAVECONFIG`,
+  which is off by default; the port no longer has the command).
 
 ### UB-101: a failure to give up the game's rights is ignored
 

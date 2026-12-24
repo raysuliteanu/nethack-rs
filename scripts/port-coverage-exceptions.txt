@@ -29,6 +29,7 @@ sp_lev.c: m_bad_boulder_spot
 
 # Not compiled, or only for debugging builds and the DEBUGFILES variable
 allmain.c: do_positionbar
+cfgfiles.c: do_write_config_file
 display.c: error4 type_to_name
 dungeon.c: dumpit indent
 objnam.c: reorder_fruit

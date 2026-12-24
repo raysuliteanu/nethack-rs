@@ -1014,7 +1014,6 @@ impl Game {
             "prevmsg" => self.previous_message_command(),
             "options" => self.options_command(),
             "optionsfull" => self.all_options_command(),
-            "saveoptions" => self.save_options_command(),
             "toggle" => self.toggle_option_command(),
             "mouseaction" => self.mouse_command(),
             "perminv" => self.permanent_inventory_command(),

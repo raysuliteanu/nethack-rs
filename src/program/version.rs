@@ -51,10 +51,6 @@ pub(crate) const SHOW_NUMBER: u32 = 1;
 const SHOW_NAME: u32 = 2;
 pub(crate) const SHOW_BRANCH: u32 = 4;
 
-/// The version in which `#saveoptions` first worked; whoever suppresses alerts
-/// up to it has seen its warning.
-pub(super) const FIRST_SAVED_OPTIONS_VERSION: u64 = packed([3, 7, 0]);
-
 /// What C was built with, which this port does as well, as C's `makedefs`
 /// lays it out.
 /// C: build_opts[]
@@ -274,7 +270,7 @@ mod tests {
 
     #[test]
     fn versions_have_three_numbers() {
-        assert_eq!(feature_version("3.7.0"), FIRST_SAVED_OPTIONS_VERSION);
+        assert_eq!(feature_version("3.7.0"), packed([3, 7, 0]));
         assert_eq!(feature_version("5.0"), 0);
         assert_eq!(feature_version("5.x.0"), 0);
         assert_eq!(feature_version_text(current_feature_version()), NUMBER);

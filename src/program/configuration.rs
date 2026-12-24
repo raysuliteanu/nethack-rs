@@ -14,9 +14,8 @@
 //! C: cfgfiles.c
 
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use crate::command::ECMD_OK;
 use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::interface::message::BUFSZ;
@@ -988,48 +987,6 @@ impl Game {
         self.begin_config_errors(false, variable, false);
         self.parse_options(options, true, false);
         self.end_config_errors();
-    }
-
-    /// The `#saveoptions` command: writes the options to the player's
-    /// configuration file.
-    /// C: cfgfiles.c:do_write_config_file()
-    pub(crate) fn save_options_command(&mut self) -> i32 {
-        use crate::program::version::FIRST_SAVED_OPTIONS_VERSION;
-        if self.options.config.file_name.is_empty() {
-            self.print_message("Strange, could not figure out config file name.");
-            return ECMD_OK;
-        }
-        if self.flags.suppress_alert < FIRST_SAVED_OPTIONS_VERSION {
-            for warning in [
-                "Warning: saveoptions is highly experimental!",
-                "Some settings are not saved!",
-                "All manual customization and comments are removed from the file!",
-            ] {
-                self.print_message(warning);
-                self.window.wait_synch();
-            }
-        }
-        let name = self.options.config.file_name.clone();
-        let shown = &name[..name.floor_char_boundary(BUFSZ - 29)];
-        if !self.ask_carefully(true, &format!("Overwrite config file {shown}?")) {
-            return ECMD_OK;
-        }
-        let text = self.options_file();
-        // Like C, says nothing if the file can't be opened. C opens it with the
-        // game's rights, so that the player could overwrite the game's own files
-        // (UB-098); this port does not.
-        let file =
-            crate::program::unix::with_player_rights(|| std::fs::File::create(PathBuf::from(name)));
-        if let Ok(mut file) = file
-            && std::io::Write::write_all(&mut file, text.as_bytes()).is_err()
-        {
-            let wrote = file.metadata().map_or(0, |about| about.len());
-            self.print_message(&format!(
-                "An error occurred, wrote only partial data ({wrote}/{}).",
-                text.len()
-            ));
-        }
-        ECMD_OK
     }
 }
 

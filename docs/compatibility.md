@@ -56,8 +56,7 @@ is meant to show no difference.
   as in C's buffered output.
 - A save or bones file whose values C would use to index its tables without
   a check (undefined behaviour in C) is refused as damaged.
-- On purpose, as not part of the game's play: `#saveoptions` writes with the
-  player's rights ([UB-098](upstream-bugs.md)); a failure to give up a setuid
+- On purpose, as not part of the game's play: a failure to give up a setuid
   game's rights stops the program ([UB-101](upstream-bugs.md)); and the menu
   of saved games finds compressed saves in a separate directory, as
   Homebrew's patched C does ([UB-103](upstream-bugs.md)).
