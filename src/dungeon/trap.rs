@@ -258,6 +258,8 @@ impl Game {
         let shapeless = t.amorphous() || t.is_whirly() || t.unsolid();
         match kind {
             BEAR_TRAP => t.size <= MZ_SMALL || shapeless,
+            // The Sokoban rolling boulder traps are not dangerous.
+            ROLLING_BOULDER_TRAP => self.topology.in_sokoban(self.hero.level),
             SLP_GAS_TRAP => self.resists_sleep(creature) || self.is_defended(creature, AD_SLEE),
             RUST_TRAP => t.index != i32::from(PM_IRON_GOLEM.0),
             FIRE_TRAP => self.resists_fire(creature) || self.is_defended(creature, AD_FIRE),

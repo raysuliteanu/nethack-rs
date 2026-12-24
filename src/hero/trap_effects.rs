@@ -603,11 +603,12 @@ impl Game {
         }
         let mut spikes = spiked;
         if spiked {
+            // A ridden steed lands on the spikes whatever the hero wears.
             if let Some(boots) = self
                 .hero_extras
                 .worn
                 .boots
-                .filter(|&boots| self.material(boots) == IRON)
+                .filter(|&boots| self.hero.steed.is_none() && self.material(boots) == IRON)
             {
                 let what = self.your_object_name_capitalized(boots);
                 self.print_message(&format!("{what} protects you from the sharp iron spikes."));
@@ -1587,7 +1588,15 @@ impl Game {
         let damage = self.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "land mine");
         self.blow_up_mine(trap);
-        if let Some((steed, saddle)) = lost_steed.filter(|_| self.hero.steed.is_none()) {
+        // The blast can throw the saddle into lava, where it burns up: look
+        // for it again on the floor.
+        if let Some((steed, saddle)) = lost_steed.filter(|&(_, saddle)| {
+            self.hero.steed.is_none()
+                && self
+                    .objects
+                    .object_chain(self.level.floor_objects)
+                    .contains(&saddle)
+        }) {
             self.keep_saddle_with_steed_corpse(steed, self.level.floor_objects, saddle);
         }
         self.update_location(hero.x, hero.y); // Update trap symbol.
