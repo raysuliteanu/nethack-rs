@@ -909,7 +909,7 @@ impl SavedLayout for Conduct {
             i64: unvegetarian, unvegan, food, gnostic, weapon_hits, kills, literate,
                 polymorphed_objects, polymorphed_self, wishes, artifact_wishes,
                 hf_reserved1, sokoban_cheats, pets, reserved1, reserved2, reserved3,
-                reserved4;
+                failed_wishes;
         );
     }
 }

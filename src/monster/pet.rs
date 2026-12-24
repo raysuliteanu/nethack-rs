@@ -45,7 +45,9 @@ pub struct Conduct {
     pub reserved1: i64,
     pub reserved2: i64,
     pub reserved3: i64,
-    pub reserved4: i64,
+    /// Wishes for an artifact that the hero did not get.
+    /// C: u.uconduct.failed_wishes
+    pub failed_wishes: i64,
 }
 
 impl Game {
