@@ -980,18 +980,6 @@ pub struct LuaEngine<'g> {
     _game: PhantomData<&'g mut Game>,
 }
 
-impl Game {
-    /// Starts Lua once for nothing but its version, as C does: the library that
-    /// it loads uses random numbers.
-    /// C: nhlua.c:get_lua_version()
-    pub(crate) fn start_lua_for_version(&mut self) {
-        let data_dir = self.program.data_dir.clone();
-        if let Ok(mut engine) = LuaEngine::new(self) {
-            let _ = engine.load_nethack_library(&data_dir);
-        }
-    }
-}
-
 impl<'g> LuaEngine<'g> {
     /// Runs the script `name` by itself.
     /// C: nhlua.c:load_lua()

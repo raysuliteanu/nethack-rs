@@ -1172,9 +1172,6 @@ pub(crate) struct LoopState {
     /// C: gm.mrg_to_wielded
     pub(crate) merging_into_wielded: bool,
     /// The classes that a menu of objects shows, and its filters.
-    /// Lua has told its version.
-    /// C: gl.lua_ver
-    pub(crate) knows_lua_version: bool,
     /// C: gv.valid_menu_classes
     pub(crate) menu_classes: crate::object::pickup::MenuClasses,
     /// The container being used.

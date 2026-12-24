@@ -148,9 +148,11 @@ pub(crate) fn copyright_lines() -> [String; 4] {
 }
 
 /// What the game was built with, a line at a time, from `text`, the data
-/// file that says so.
+/// file that says so. The Lua version is that of the headers C was built
+/// with; C no longer starts Lua to ask it.
 /// C: version.c:doextversion()
 /// C: version.c:insert_rtoption()
+/// C: nhlua.c:get_lua_version()
 fn build_option_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut is_prolog = true;
@@ -186,9 +188,6 @@ impl Game {
     /// The `#version` command: shows what the game was built with.
     /// C: version.c:doextversion()
     pub(crate) fn build_options_command(&mut self) -> i32 {
-        if !std::mem::replace(&mut self.context.loop_state.knows_lua_version, true) {
-            self.start_lua_for_version();
-        }
         let window = self.window.create_window(WindowKind::Text);
         let version = full_version();
         let mut lines = vec![version.clone()];
@@ -282,5 +281,17 @@ mod tests {
         assert!(text.contains("posixregex,"));
         assert!(text.contains("Lua 5.5.1  Copyright"));
         assert!(text.starts_with("\nOptions compiled into this edition:"));
+    }
+
+    /// C 5.0.1 takes the Lua version from its headers; 5.0.0 started Lua,
+    /// whose `nhlib.lua` shuffles with the game's random numbers.
+    #[test]
+    fn version_command_draws_no_random_numbers() {
+        let mut game = Game::new(1, 1);
+        let mut expected = Game::new(1, 1);
+        game.program.data_dir = crate::REFERENCE_DAT_DIR.into();
+        game.init_windows();
+        game.build_options_command();
+        assert_eq!(game.rng.below(1000), expected.rng.below(1000));
     }
 }
