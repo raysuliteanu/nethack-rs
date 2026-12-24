@@ -171,7 +171,7 @@ impl Game {
             return false;
         }
         if self.stone_makes_golem() {
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, false); // --More--
             return false;
         }

@@ -1416,7 +1416,7 @@ impl Game {
             }
             if self.can_spot_monster(monster) {
                 self.print_monster_message(Some(monster), &format!("{message}!"));
-                let messages = self.windows.message;
+                let messages = self.interface.windows.message;
                 self.window.display_window(messages, false);
             }
             self.change_shape(monster, Some(own_species), false, false);

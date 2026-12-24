@@ -1024,7 +1024,7 @@ impl Game {
         let mut reader = SaveReader::new(contents);
         if let Err(error) = self.restore_level(&mut reader, Some(ledger), LevelSource::Game) {
             self.print_message(&error.to_string());
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
             panic!("Error reading level file.");
         }
@@ -1550,7 +1550,7 @@ impl Game {
             Err(error) => {
                 // C's error() ends the program here.
                 self.print_message(&error.to_string());
-                let messages = self.windows.message;
+                let messages = self.interface.windows.message;
                 self.window.display_window(messages, true);
                 self.delete_save_file();
                 panic!("Error restoring old game.");
@@ -1579,7 +1579,7 @@ impl Game {
         self.restore_player_name(&mut reader)?;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         if !self.restore_game_state(&mut reader)? {
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
             self.save_level_and_free();
             self.delete_save_file();
@@ -1639,15 +1639,17 @@ impl Game {
         self.vision.full_recalc = true;
         self.run_timers(); // Expire all timers that have gone off while away.
         self.program.state.restoring = Restoring::No;
-        if self.message_state.early_raw_messages != 0 && !self.program.state.beyond_savefile_load {
+        if self.interface.message_state.early_raw_messages != 0
+            && !self.program.state.beyond_savefile_load
+        {
             // Give the player a chance to see them.
-            self.message_state.early_raw_messages = 0;
+            self.interface.message_state.early_raw_messages = 0;
             self.window.wait_synch();
         }
         (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
         self.program.state.beyond_savefile_load = true;
         self.redraw_screen();
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.clear_window(messages);
         self.welcome(false);
         self.check_special_room(false);

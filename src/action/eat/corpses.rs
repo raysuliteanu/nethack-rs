@@ -367,7 +367,7 @@ impl Game {
         self.update_location(hero.x, hero.y);
         self.cursor_on_hero();
         // Make gold symbol show up now.
-        let map = self.windows.map;
+        let map = self.interface.windows.map;
         self.window.display_window(map, true);
     }
 

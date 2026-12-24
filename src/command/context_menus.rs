@@ -504,8 +504,8 @@ impl Game {
         use nethack_data::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
         let hero = self.hero.position;
         let old_filter = self.instance_flags.location_filter;
-        let old_locations = self.message_state.tells_locations;
-        self.message_state.tells_locations = true;
+        let old_locations = self.interface.message_state.tells_locations;
+        self.interface.message_state.tells_locations = true;
         let terrain = self.terrain_at(hero.x, hero.y);
         // Next to a corridor or in a doorway, mention corridors.
         let mention_corridors = matches!(terrain, Terrain::Corridor | Terrain::Door);
@@ -538,7 +538,7 @@ impl Game {
             }
         }
         self.instance_flags.location_filter = old_filter;
-        self.message_state.tells_locations = old_locations;
+        self.interface.message_state.tells_locations = old_locations;
         ECMD_OK
     }
 
@@ -639,7 +639,7 @@ impl Game {
             crate::flags::PARANOID_QUIT,
             "Do you want to enter explore mode?",
         );
-        let window = self.windows.message;
+        let window = self.interface.windows.message;
         if enter {
             self.flags.explore = true;
             self.wizard_mode = false;

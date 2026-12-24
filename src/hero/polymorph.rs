@@ -2079,7 +2079,7 @@ impl Game {
             self.float_vs_flight();
         }
         self.polymorph_senses();
-        if self.status_lines.initialized {
+        if self.interface.status_lines.initialized {
             self.status_initialize(true);
         } else {
             self.display_state.redraw_status = true;

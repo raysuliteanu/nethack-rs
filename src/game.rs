@@ -565,14 +565,14 @@ pub(crate) enum Restoring {
     CurrentLevel,
 }
 
-/// A callback run before each key is read (`Game::input_hook`).
+/// A callback run before each key is read (`Interface::input_hook`).
 pub type InputHook = Box<dyn FnMut(&mut Game)>;
 
-/// A callback run when the game is over (`Game::end_hook`).
+/// A callback run when the game is over (`Interface::end_hook`).
 pub type EndHook = Box<dyn FnOnce(&mut Game)>;
 
 /// A callback run when a save or bones file has been written
-/// (`Game::saved_file_hook`).
+/// (`Interface::saved_file_hook`).
 pub type SavedFileHook = Box<dyn FnMut(crate::persistence::save_layout::SaveDescription)>;
 
 /// Why a new game could not start.
@@ -812,34 +812,18 @@ pub struct Game {
     pub(crate) hero_track_count: i32,
     /// C: utpnt
     pub(crate) hero_track_index: i32,
-    /// The window port, and the ids of the game's windows.
-    /// C: WIN_MESSAGE, WIN_STATUS, WIN_MAP, WIN_INVEN
+    /// The window port.
     pub window: Box<dyn crate::interface::window::WindowPort>,
-    pub(crate) windows: GameWindows,
-    /// Called each time the game is about to read a key, and again while
-    /// the window port's input has ended inside a prompt; the hook may give
-    /// the port more input or end the process (ADR 0011).
-    pub input_hook: Option<InputHook>,
+    /// The ids of the game's windows, the hooks, the messages, the status lines
+    /// and the dumplog: how the game talks to the player beside the window port.
+    pub interface: crate::interface::Interface,
     /// What the hero knows of the levels, which levels have been visited or
     /// have a file, and the special-level lookup `align_shift()` keeps.
     pub(crate) dungeon_state: crate::dungeon::DungeonState,
-    /// `input_hook` is being called because the window port's input ended
-    /// inside a prompt.
-    pub prompt_waits: bool,
-    /// Called when the game is over, after the last of its output; the hook
-    /// is to end the process, as C exits there (ADR 0011); if it returns,
-    /// the game panics.
-    pub end_hook: Option<EndHook>,
     /// The name of the dumplog, with "%" and a letter for what differs from
     /// game to game; none if there is to be no dumplog.
     /// C: sysopt.dumplogfile
     pub(crate) dump_log_format: Option<String>,
-    /// The dumplog being written, once the game has ended.
-    pub(crate) dump_log: Option<crate::interface::dump_log::DumpLog>,
-    /// The message state (`pline.c`).
-    pub(crate) message_state: crate::interface::message::MessageState,
-    /// The status lines' state (`botl.c`).
-    pub(crate) status_lines: Box<crate::interface::status_line::StatusLines>,
     /// What the map window shows. A window port can share it.
     /// C: gg.gbuf
     pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
@@ -909,9 +893,6 @@ pub struct Game {
     /// them does not count as seeing them up close.
     /// C: gd.distantname
     pub(crate) naming_from_afar: i32,
-    /// The menu window inventory picks use.
-    /// C: gc.cached_pickinv_win
-    pub(crate) cached_pick_inventory_window: crate::interface::window::WindowId,
     /// The map symbols in use (`symbols.c`).
     pub symbols: Box<crate::display::symbols::Symbols>,
     /// How each glyph is drawn on this level.
@@ -930,8 +911,6 @@ pub struct Game {
     /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
     pub(crate) capitalized_monsters: Option<Vec<String>>,
-    /// `getpos.c`'s state.
-    pub(crate) position_picker: crate::interface::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub(crate) loop_state: crate::game_loop::LoopState,
     /// How much of the hero's name is the user's name, which can have hyphens
@@ -969,9 +948,6 @@ pub struct Game {
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
-    /// Called each time the game has written a save file or a bones file,
-    /// with the description of what the file holds.
-    pub saved_file_hook: Option<SavedFileHook>,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
     pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
@@ -1052,15 +1028,9 @@ impl Game {
             hero_track_count: 0,
             hero_track_index: 0,
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
-            windows: GameWindows::default(),
-            input_hook: None,
+            interface: Default::default(),
             dungeon_state: Default::default(),
-            prompt_waits: false,
-            end_hook: None,
             dump_log_format: None,
-            dump_log: None,
-            message_state: Default::default(),
-            status_lines: Box::default(),
             glyph_buffer: Default::default(),
             flushing: false,
             vision: Box::default(),
@@ -1086,7 +1056,6 @@ impl Game {
             command_key: 0,
             move_attempt: 0,
             naming_from_afar: 0,
-            cached_pick_inventory_window: crate::interface::window::WindowId::ERROR,
             symbols: Box::default(),
             // C's zeroed table until the first reset_glyphmap().
             glyph_map: vec![
@@ -1098,7 +1067,6 @@ impl Game {
             warned_monster_count: 0,
             monster_generation_order: None,
             capitalized_monsters: None,
-            position_picker: Default::default(),
             loop_state: Default::default(),
             user_name_length: 0,
             player_fruit: "slime mold".to_owned(),
@@ -1112,7 +1080,6 @@ impl Game {
             last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
             customization_complaints: 0,
             last_killer: Default::default(),
-            saved_file_hook: None,
             bones_fruits: Vec::new(),
             strong_seed: None,
         }
@@ -1218,7 +1185,7 @@ impl Game {
             engine.load_baseline_data(data_dir)?;
             let game = engine.game_mut();
             if game.instance_flags.window_initialized {
-                let map = game.windows.map;
+                let map = game.interface.windows.map;
                 game.clear_window(map);
             }
             DungeonTopology::from_lua(&mut engine, wizard, role_file_code)?

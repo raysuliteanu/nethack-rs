@@ -1201,7 +1201,7 @@ impl Game {
         }
         let lit = self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
         if (noticed || told) && !lit {
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
         }
         noticed && !told

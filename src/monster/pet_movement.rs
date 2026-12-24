@@ -1611,7 +1611,7 @@ impl Game {
         } else {
             self.you(&format!("sense that {name} feels rather {what}-ish."));
         }
-        let map = self.windows.map;
+        let map = self.interface.windows.map;
         self.window.display_window(map, true);
     }
 }

@@ -2270,7 +2270,7 @@ impl Game {
         self.display_self();
         let name = self.monster_name_never_it(monster);
         self.you_feel(&format!("aggravated at {name}."));
-        let map = self.windows.map;
+        let map = self.interface.windows.map;
         self.window.display_window(map, true);
         self.redraw_screen();
         if self.unconscious() {

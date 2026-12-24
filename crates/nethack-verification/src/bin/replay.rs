@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // What the save or bones file written last holds.
     let saved = Rc::new(RefCell::new(SaveDescription::default()));
     let latest = saved.clone();
-    game.saved_file_hook = Some(Box::new(move |description| {
+    game.interface.saved_file_hook = Some(Box::new(move |description| {
         *latest.borrow_mut() = description;
     }));
     // The hero may die first; then, like C, the run ends with the game.
@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         states.clone(),
         saved.clone(),
     );
-    game.end_hook = Some(Box::new(move |game: &mut Game| {
+    game.interface.end_hook = Some(Box::new(move |game: &mut Game| {
         let (events, output, states, saved) = ended;
         let trace = window_trace(&events.borrow());
         finish(game, &output, &trace, &states.borrow(), &saved.borrow());
@@ -72,14 +72,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         finish(game, &output, &trace, &states.borrow(), &saved.borrow());
     });
     let mut supplies = options.supplies.clone();
-    game.input_hook = Some(Box::new(move |game: &mut Game| {
+    game.interface.input_hook = Some(Box::new(move |game: &mut Game| {
         next_input(game);
         // The supplies come when the move loop first asks for a key, not
         // inside a prompt. A key asked for while they are given goes through
         // `next_input` too, as this hook is out of the game meanwhile.
-        if !game.prompt_waits && game.program.state.in_move_loop && !supplies.is_empty() {
+        if !game.interface.prompt_waits && game.program.state.in_move_loop && !supplies.is_empty() {
             let next_input = next_input.clone();
-            game.input_hook = Some(Box::new(move |game: &mut Game| next_input(game)));
+            game.interface.input_hook = Some(Box::new(move |game: &mut Game| next_input(game)));
             oracle_startup::give_supplies(game, &std::mem::take(&mut supplies));
         }
     }));

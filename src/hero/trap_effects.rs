@@ -1315,7 +1315,7 @@ impl Game {
         } else if self.rng.below(2) == 0 && self.object_kind_at(BOULDER, hero.x, hero.y) {
             let leg = self.body_part(LEG);
             self.your(&format!("{leg} gets stuck in a crevice."));
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, false);
             self.clear_window(messages);
             self.you(&format!("free your {leg}."));

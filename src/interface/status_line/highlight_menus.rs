@@ -492,7 +492,7 @@ impl Game {
             return true;
         };
         let is_it = |other: &std::rc::Rc<HighlightRule>| std::rc::Rc::ptr_eq(rule, other);
-        let lines = &mut self.status_lines;
+        let lines = &mut self.interface.status_lines;
         let Some(at) = lines.rules[line.field].iter().position(is_it) else {
             return false;
         };

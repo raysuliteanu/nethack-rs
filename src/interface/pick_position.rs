@@ -308,9 +308,9 @@ impl Game {
         highlight: Option<HighlightValidPositions>,
         is_valid: Option<ValidPositionTest>,
     ) {
-        let old_test = self.position_picker.valid_position_test;
-        let old_frame = self.position_picker.map_frame_color;
-        self.position_picker.default_highlight_state = if self.instance_flags.bgcolors {
+        let old_test = self.interface.position_picker.valid_position_test;
+        let old_frame = self.interface.position_picker.map_frame_color;
+        self.interface.position_picker.default_highlight_state = if self.instance_flags.bgcolors {
             HighlightState::Background
         } else {
             HighlightState::NormalMap
@@ -321,16 +321,18 @@ impl Game {
             _ => false,
         };
         if !same {
-            self.position_picker.highlight_state = self.position_picker.default_highlight_state;
+            self.interface.position_picker.highlight_state =
+                self.interface.position_picker.default_highlight_state;
         }
         let mut selection = self.valid_positions_selection(old_test);
-        self.position_picker.highlight_valid_positions = highlight;
-        self.position_picker.valid_position_test = is_valid;
+        self.interface.position_picker.highlight_valid_positions = highlight;
+        self.interface.position_picker.valid_position_test = is_valid;
         selection.extend(self.valid_positions_selection(is_valid));
         // C HI_ZAP for the background, else NO_COLOR.
-        self.position_picker.map_frame_color =
-            (self.position_picker.highlight_state == HighlightState::Background).then_some(12);
-        if !same || self.position_picker.map_frame_color != old_frame {
+        self.interface.position_picker.map_frame_color =
+            (self.interface.position_picker.highlight_state == HighlightState::Background)
+                .then_some(12);
+        if !same || self.interface.position_picker.map_frame_color != old_frame {
             // As C's `selection_force_newsyms()`, column by column.
             selection.sort_by_key(|c| (c.x, c.y));
             selection.dedup();
@@ -362,25 +364,26 @@ impl Game {
     /// C: getpos.c:getpos_toggle_hilite_state()
     fn toggle_position_highlight(&mut self) {
         let f = self
+            .interface
             .position_picker
             .highlight_valid_positions
             .expect("a marking function");
-        if self.position_picker.highlight_state == HighlightState::GoodposSymbol {
+        if self.interface.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
         let n = if self.instance_flags.bgcolors { 3 } else { 2 };
-        self.position_picker.highlight_state =
-            match (self.position_picker.highlight_state as i32 + 1) % n {
+        self.interface.position_picker.highlight_state =
+            match (self.interface.position_picker.highlight_state as i32 + 1) % n {
                 0 => HighlightState::NormalMap,
                 1 => HighlightState::GoodposSymbol,
                 _ => HighlightState::Background,
             };
         let (h, v) = (
-            self.position_picker.highlight_valid_positions,
-            self.position_picker.valid_position_test,
+            self.interface.position_picker.highlight_valid_positions,
+            self.interface.position_picker.valid_position_test,
         );
         self.set_position_highlight(h, v);
-        if self.position_picker.highlight_state == HighlightState::GoodposSymbol {
+        if self.interface.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, true);
         }
     }
@@ -388,7 +391,8 @@ impl Game {
     /// Whether the caller accepts (`x`, `y`).
     /// C: getpos.c:mapxy_valid()
     pub(crate) fn map_position_valid(&self, x: i16, y: i16) -> bool {
-        self.position_picker
+        self.interface
+            .position_picker
             .valid_position_test
             .is_some_and(|f| f(self, x, y))
     }
@@ -528,7 +532,7 @@ impl Game {
         }
         if mode == 0 {
             if not_monster {
-                if self.position_picker.valid_position_test.is_some() {
+                if self.interface.position_picker.valid_position_test.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
                         special_key_text(self, SpecialKey::NextValid),
@@ -536,7 +540,12 @@ impl Game {
                     );
                     put(self, &s);
                 }
-                if self.position_picker.highlight_valid_positions.is_some() {
+                if self
+                    .interface
+                    .position_picker
+                    .highlight_valid_positions
+                    .is_some()
+                {
                     let s = format!(
                         "Use '{}' to toggle marking of valid locations.",
                         special_key_text(self, SpecialKey::ShowValid)
@@ -757,7 +766,7 @@ impl Game {
                         || unexplored(x, y + 1)
                         || unexplored(x, y - 1))
             }
-            GLOC_VALID if self.position_picker.valid_position_test.is_some() => {
+            GLOC_VALID if self.interface.position_picker.valid_position_test.is_some() => {
                 self.map_position_valid(x, y)
             }
             GLOC_VALID | GLOC_INTERESTING => {
@@ -842,7 +851,7 @@ impl Game {
                 self.instance_flags.position_coordinates as u8,
             );
             let invalid = self.instance_flags.autodescribe
-                && self.position_picker.valid_position_test.is_some()
+                && self.interface.position_picker.valid_position_test.is_some()
                 && !self.map_position_valid(cursor_x, cursor_y);
             let no_path = self.instance_flags.location_travel_mode
                 && !self.is_valid_travel_point(cursor_x, cursor_y);
@@ -855,7 +864,7 @@ impl Game {
                     if no_path { " (no travel path)" } else { "" }
                 ),
             );
-            let win_map = self.windows.map;
+            let win_map = self.interface.windows.map;
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
@@ -929,19 +938,24 @@ impl Game {
     /// spots.
     /// C: getpos.c:getpos_refresh()
     fn position_refresh(&mut self) {
-        if let Some(f) = self.position_picker.highlight_valid_positions
-            && self.position_picker.highlight_state == HighlightState::GoodposSymbol
+        if let Some(f) = self.interface.position_picker.highlight_valid_positions
+            && self.interface.position_picker.highlight_state == HighlightState::GoodposSymbol
         {
             f(self, false);
-            self.position_picker.highlight_state = self.position_picker.default_highlight_state;
+            self.interface.position_picker.highlight_state =
+                self.interface.position_picker.default_highlight_state;
         }
         self.redraw_screen_with_flags(crate::display::redraw::DOCRT_REFRESH);
-        if self.position_picker.highlight_valid_positions.is_some()
-            && self.position_picker.highlight_state == HighlightState::Background
+        if self
+            .interface
+            .position_picker
+            .highlight_valid_positions
+            .is_some()
+            && self.interface.position_picker.highlight_state == HighlightState::Background
         {
             let (h, v) = (
-                self.position_picker.highlight_valid_positions,
-                self.position_picker.valid_position_test,
+                self.interface.position_picker.highlight_valid_positions,
+                self.interface.position_picker.valid_position_test,
             );
             self.set_position_highlight(h, v);
         }
@@ -1014,7 +1028,7 @@ impl Game {
                         *cursor_x = map_x;
                         *cursor_y = map_y;
                         if *msg_given {
-                            let win = self.windows.message;
+                            let win = self.interface.windows.message;
                             self.clear_window(win);
                             *msg_given = false;
                         }
@@ -1093,10 +1107,10 @@ impl Game {
             msg_given = true;
         }
         let (mut cursor_x, mut cursor_y) = (cursor.x, cursor.y);
-        self.position_picker.cursor.x = cursor_x;
-        self.position_picker.cursor.y = cursor_y;
+        self.interface.position_picker.cursor.x = cursor_x;
+        self.interface.position_picker.cursor.y = cursor_y;
         self.clip_around(cursor_x, cursor_y);
-        let win_map = self.windows.map;
+        let win_map = self.interface.windows.map;
         self.window.set_cursor(win_map, cursor_x, cursor_y);
         self.flush_screen(false);
         // Clicks pick a position here instead of running commands.
@@ -1211,7 +1225,12 @@ impl Game {
                 self.window.set_cursor(win_map, cursor_x, cursor_y);
                 show_goal_msg = true;
             } else if c == special_key(self, SpecialKey::ShowValid) {
-                if self.position_picker.highlight_valid_positions.is_some() {
+                if self
+                    .interface
+                    .position_picker
+                    .highlight_valid_positions
+                    .is_some()
+                {
                     self.toggle_position_highlight();
                     self.window.set_cursor(win_map, cursor_x, cursor_y);
                 }
@@ -1346,20 +1365,20 @@ impl Game {
                     break;
                 }
             }
-            self.position_picker.cursor.x = cursor_x;
-            self.position_picker.cursor.y = cursor_y;
+            self.interface.position_picker.cursor.x = cursor_x;
+            self.interface.position_picker.cursor.y = cursor_y;
             self.clip_around(cursor_x, cursor_y);
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
         if msg_given {
-            let win = self.windows.message;
+            let win = self.interface.windows.message;
             self.clear_window(win);
         }
         cursor.x = cursor_x;
         cursor.y = cursor_y;
-        self.position_picker.cursor.x = 0;
-        self.position_picker.cursor.y = 0;
+        self.interface.position_picker.cursor.x = 0;
+        self.interface.position_picker.cursor.y = 0;
         self.set_position_highlight(None, None);
         self.key_bindings.mouse_buttons = mouse_buttons;
         self.hero.dx = hero_dx;

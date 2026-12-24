@@ -368,7 +368,7 @@ pub(crate) static OPTIONS: [OptionInfo; OPTION_COUNT] = [
         duplicates_allowed: false,
         is_prefix: false,
         term: Term::False,
-        flag: Some(|g| &mut g.message_state.tells_locations),
+        flag: Some(|g| &mut g.interface.message_state.tells_locations),
         alias: None,
         description: Some("add location information to messages"),
         initial: false,

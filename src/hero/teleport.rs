@@ -750,7 +750,7 @@ impl Game {
         } else if depth == -9 {
             self.you_feel("deliriously happy.");
             self.print_message("(In fact, you're on Cloud 9!)");
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, false);
         } else {
             self.you("are now high above the clouds...");
@@ -810,7 +810,7 @@ impl Game {
             .is_silent();
         let how = if silent { "writhe" } else { "scream" };
         self.you(&format!("{how} in agony as your body begins to warp..."));
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         self.you("cease to exist.");
         if self.inventory.is_some() {

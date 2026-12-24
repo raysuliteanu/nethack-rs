@@ -1419,7 +1419,7 @@ impl Game {
                         b'n' => result = 0,
                         _ => {}
                     }
-                    let win = self.windows.message;
+                    let win = self.interface.windows.message;
                     self.clear_window(win);
                 }
             }

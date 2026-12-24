@@ -2415,7 +2415,7 @@ impl Game {
             return false;
         }
         let changed = self.change_shape(monster, Some(species), message, false);
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         changed
     }

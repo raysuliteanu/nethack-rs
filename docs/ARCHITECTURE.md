@@ -197,11 +197,12 @@ with the lane's program as C does.
 
 ## Hooks
 
-`Game` has a few hooks, general interfaces of the game that the program and
-the drivers each fill in: `Game::input_hook`, called each time the game is
-about to read a key (the program refreshes the clock there; the replay
-driver ends the run when its script is used up), `Game::end_hook` at the end
-of a game (the program exits there), and `Game::saved_file_hook`, called
+`Game` has a few hooks, in `Game::interface`, general interfaces of the game
+that the program and the drivers each fill in: `Interface::input_hook`,
+called each time the game is about to read a key (the program refreshes the
+clock there; the replay driver ends the run when its script is used up),
+`Interface::end_hook` at the end of a game (the program exits there), and
+`Interface::saved_file_hook`, called
 with the description of a save or bones file once it is written (which
 bytes carry meaning; the replay driver keeps the last one for the save
 comparisons). The RNG has an observer (`GameRng::set_observer`), through

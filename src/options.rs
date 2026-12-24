@@ -1512,7 +1512,7 @@ impl Game {
     pub(crate) fn adjust_menu_prompt_style(&mut self) {
         let style = self.instance_flags.menu_headings.clone();
         self.window.set_prompt_style(&style);
-        self.window.ctrl_window(self.windows.inventory);
+        self.window.ctrl_window(self.interface.windows.inventory);
         self.options.needs_prompt_style = false;
     }
 

@@ -857,7 +857,7 @@ impl Game {
         }
         writer.end_of_list();
         writer.start_part("chronicle");
-        for &(flags, turn, ref text) in &self.message_state.game_log {
+        for &(flags, turn, ref text) in &self.interface.message_state.game_log {
             writer.i32(text.len() as i32);
             writer.bytes(text.as_bytes());
             writer.structure(&mut SavedLogEntry {
@@ -923,7 +923,7 @@ impl Game {
     /// The `#save` command.
     /// C: save.c:dosave()
     pub(crate) fn save_command(&mut self) -> i32 {
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.clear_window(messages);
         if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {
             self.clear_window(messages);
@@ -969,7 +969,7 @@ impl Game {
             return false;
         }
         let name = self.save_file_name();
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         if self.instance_flags.window_initialized && !self.program.state.hung_up {
             self.uncompress_file(&name);
             if self.program.playground.read(&name).is_ok() {
@@ -1040,7 +1040,7 @@ impl Game {
                 contents.len()
             );
         }
-        if let Some(hook) = self.saved_file_hook.as_mut() {
+        if let Some(hook) = self.interface.saved_file_hook.as_mut() {
             hook(description);
         }
         // Get rid of current level.
@@ -1093,7 +1093,7 @@ mod tests {
             .expect("seed 1 makes a game");
         let written = Rc::new(RefCell::new(Vec::new()));
         let record = written.clone();
-        game.saved_file_hook = Some(Box::new(move |description| {
+        game.interface.saved_file_hook = Some(Box::new(move |description| {
             record.borrow_mut().push(description);
         }));
         (game, written)

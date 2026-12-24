@@ -146,7 +146,7 @@ impl Game {
         };
         if let Some(name) = name {
             self.print_message(&format!("{complaint} for file \"{name}\"."));
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             if messages != crate::interface::window::WindowId::ERROR {
                 self.window.display_window(messages, true);
             }

@@ -241,7 +241,7 @@ impl Game {
             Redraw::Status => {
                 self.display_state.redraw_status = true;
                 // C's bot() waits for the hero too.
-                if self.status_lines.initialized && self.hero.position.x != 0 {
+                if self.interface.status_lines.initialized && self.hero.position.x != 0 {
                     self.update_status_lines();
                 }
             }
@@ -506,11 +506,11 @@ impl Game {
             if let Ok(answer) = ask(&mut *self.window) {
                 return answer;
             }
-            if let Some(mut hook) = self.input_hook.take() {
-                self.prompt_waits = true;
+            if let Some(mut hook) = self.interface.input_hook.take() {
+                self.interface.prompt_waits = true;
                 hook(self);
-                self.prompt_waits = false;
-                self.input_hook = Some(hook);
+                self.interface.prompt_waits = false;
+                self.interface.input_hook = Some(hook);
             } else {
                 break;
             }
@@ -552,7 +552,7 @@ impl Game {
         let mut keys = picks.iter().map(|pick| answers[pick.line].0);
         let answer = keys.find(|&key| key != default).unwrap_or(default);
         self.print_message(&format!("{query} {}", key_text(answer)));
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.clear_window(messages);
         Some(answer)
     }
@@ -578,11 +578,11 @@ impl Game {
             return line;
         }
         self.program.state.in_get_line = true;
-        let old = self.status_lines.disabled;
-        self.status_lines.disabled = true;
+        let old = self.interface.status_lines.disabled;
+        self.interface.status_lines.disabled = true;
         self.show_prompt(&format!("{query} "));
         let s = self.ask_window(|window| window.get_line(query));
-        self.status_lines.disabled = old;
+        self.interface.status_lines.disabled = old;
         self.program.state.in_get_line = false;
         s
     }
@@ -596,13 +596,13 @@ impl Game {
         window: WindowId,
         how: i32,
     ) -> Option<Vec<crate::interface::window::MenuPick>> {
-        let old = self.status_lines.disabled;
-        self.status_lines.disabled = true;
+        let old = self.interface.status_lines.disabled;
+        self.interface.status_lines.disabled = true;
         self.tell_port_settings();
         let n = self.ask_window(|port| port.select_menu(window, how));
         // As in C, the status lines wait while the screen is drawn again.
         self.redraw_for_port();
-        self.status_lines.disabled = old;
+        self.interface.status_lines.disabled = old;
         n
     }
 
@@ -644,7 +644,7 @@ impl Game {
         may_use_menu: bool,
     ) -> u8 {
         self.instance_flags.last_msg = crate::interface::message::PLNMSG_UNKNOWN;
-        let index = self.message_state.saved_message_index;
+        let index = self.interface.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
             self.log_trouble("Query truncated: ", query);
             format!("{}...", &query[..QBUFSZ - 1 - 3])
@@ -681,7 +681,7 @@ impl Game {
                 0x1b
             }
         };
-        if index == self.message_state.saved_message_index {
+        if index == self.interface.message_state.saved_message_index {
             let s = format!("{query} {}", key_text(result));
             self.dumplog_message(&s);
         }
@@ -856,13 +856,13 @@ mod tests {
         game.instance_flags.window_initialized = true;
         assert_eq!(game.ask_yes_no("Really quit?", "yn", b'n', false), b'n');
         assert_eq!(
-            game.message_state.saved_messages[0].as_deref(),
+            game.interface.message_state.saved_messages[0].as_deref(),
             Some("Really quit? n")
         );
         // An answer outside the choices falls back to the default.
         assert_eq!(game.ask_yes_no("Pick?", "ab", b'z', false), b'z');
         assert!(game.ask_line("Call it:").is_empty());
-        assert!(!game.status_lines.disabled && !game.program.state.in_get_line);
+        assert!(!game.interface.status_lines.disabled && !game.program.state.in_get_line);
     }
 
     #[test]

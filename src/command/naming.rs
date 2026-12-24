@@ -332,7 +332,7 @@ impl Game {
                 buf = String::from_utf8_lossy(&text).into_owned();
                 let hand = self.hands(false);
                 self.print_message(&format!("While engraving, your {hand} slips."));
-                let win = self.windows.message;
+                let win = self.interface.windows.message;
                 self.window.display_window(win, false);
                 self.you(&format!("engrave: \"{buf}\"."));
                 self.hero.conduct.literate += 1;

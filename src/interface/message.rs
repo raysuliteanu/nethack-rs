@@ -107,7 +107,7 @@ impl Game {
         if line.starts_with("Unknown command") {
             return;
         }
-        let p = &mut self.message_state;
+        let p = &mut self.interface.message_state;
         let message_index = p.saved_message_index;
         if p.saved_messages.len() <= message_index {
             p.saved_messages.resize(DUMPLOG_MSG_COUNT, None);
@@ -126,10 +126,10 @@ impl Game {
         // The ports ported (the shim's and the headless one) say they can
         // keep messages out of their history, but not that they show
         // urgent ones (C `WC2_SUPPRESS_HIST`, not `WC2_URGENT_MESG`).
-        if self.message_state.flags & SUPPRESS_HISTORY != 0 {
+        if self.interface.message_state.flags & SUPPRESS_HISTORY != 0 {
             attribute |= TextAttribute::NOHISTORY.0;
         }
-        let win = self.windows.message;
+        let win = self.interface.windows.message;
         self.window.put_string(win, TextAttribute(attribute), line);
     }
 
@@ -137,8 +137,8 @@ impl Game {
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
     pub(crate) fn print_message(&mut self, line: &str) {
-        let at = std::mem::take(&mut self.message_state.location);
-        if self.message_state.tells_locations
+        let at = std::mem::take(&mut self.interface.message_state.location);
+        if self.interface.message_state.tells_locations
             && !line.is_empty()
             && crate::dungeon::level::is_on_map(at.x, at.y)
         {
@@ -161,47 +161,47 @@ impl Game {
         let line = truncate_message(line);
         let mut message_type = MSGTYP_NORMAL;
 
-        if self.message_state.flags & SUPPRESS_HISTORY == 0 {
+        if self.interface.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplog_message(&line);
         }
-        if self.message_state.showing_message || !self.instance_flags.window_initialized {
+        if self.interface.message_state.showing_message || !self.instance_flags.window_initialized {
             self.window.raw_print(&line);
             self.instance_flags.last_msg = PLNMSG_UNKNOWN;
             return;
         }
-        self.message_state.showing_message = true;
+        self.interface.message_state.showing_message = true;
 
-        let no_repeat = self.message_state.flags & PLINE_NOREPEAT != 0;
-        if self.message_state.flags & OVERRIDE_MSGTYPE == 0 {
+        let no_repeat = self.interface.message_state.flags & PLINE_NOREPEAT != 0;
+        if self.interface.message_state.flags & OVERRIDE_MSGTYPE == 0 {
             message_type = self.message_type(&line, no_repeat);
-            if self.message_state.flags & URGENT_MESSAGE == 0
+            if self.interface.message_state.flags & URGENT_MESSAGE == 0
                 && (message_type == MSGTYP_NOSHOW
                     || (message_type == MSGTYP_NOREP
-                        && line == self.message_state.previous_message))
+                        && line == self.interface.message_state.previous_message))
             {
-                self.message_state.showing_message = false;
+                self.interface.message_state.showing_message = false;
                 return;
             }
         }
 
         if self.vision.full_recalc {
-            self.message_state.showing_message = false;
+            self.interface.message_state.showing_message = false;
             self.recalculate_vision(0);
-            self.message_state.showing_message = true;
+            self.interface.message_state.showing_message = true;
         }
         if self.hero.position.x != 0 {
-            self.flush_screen(self.message_state.flags & NO_CURS_ON_U == 0);
+            self.flush_screen(self.interface.message_state.flags & NO_CURS_ON_U == 0);
         }
         self.put_message(&line);
 
         self.exec_message_handler(&line);
         self.instance_flags.last_msg = PLNMSG_UNKNOWN;
-        self.message_state.previous_message = line;
+        self.interface.message_state.previous_message = line;
         if message_type == MSGTYP_STOP {
-            let win = self.windows.message;
+            let win = self.interface.windows.message;
             self.window.display_window(win, true);
         }
-        self.message_state.showing_message = false;
+        self.interface.message_state.showing_message = false;
     }
 
     /// Sets where the next message happens: direction `direction` from the
@@ -221,13 +221,13 @@ impl Game {
         }
         spot.x += self.hero.position.x;
         spot.y += self.hero.position.y;
-        self.message_state.location = spot;
+        self.interface.message_state.location = spot;
     }
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
     pub(crate) fn set_message_location(&mut self, x: i16, y: i16) {
-        self.message_state.location = nethack_data::support::coord::Coord { x, y };
+        self.interface.message_state.location = nethack_data::support::coord::Coord { x, y };
     }
 
     /// [`Game::print_message`] for something in direction `direction`.
@@ -273,7 +273,7 @@ impl Game {
         self.window.raw_print(&line);
         self.exec_message_handler(&line);
         if !self.program.state.beyond_savefile_load {
-            self.message_state.early_raw_messages += 1;
+            self.interface.message_state.early_raw_messages += 1;
         }
     }
 
@@ -283,10 +283,10 @@ impl Game {
     /// C: pline.c:impossible()
     pub(crate) fn impossible(&mut self, s: &str) {
         assert!(
-            !self.message_state.in_impossible,
+            !self.interface.message_state.in_impossible,
             "impossible called impossible"
         );
-        self.message_state.in_impossible = true;
+        self.interface.message_state.in_impossible = true;
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
@@ -302,7 +302,7 @@ impl Game {
             let text = format!("Alternatively, contact local support: {support}");
             self.print_message(&text);
         }
-        self.message_state.in_impossible = false;
+        self.interface.message_state.in_impossible = false;
     }
 
     /// Reports a failed `nhassert()`.
@@ -319,7 +319,8 @@ impl Game {
     /// `log_time`.
     /// C: pline.c:gamelog_add()
     pub(crate) fn game_log_add(&mut self, log_flags: ChronicleEvents, log_time: i64, s: &str) {
-        self.message_state
+        self.interface
+            .message_state
             .game_log
             .push((log_flags, log_time, s.to_owned()));
     }
@@ -352,17 +353,17 @@ impl Game {
     /// C: pline.c:dumplogfreemessages()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn free_dumplog_messages(&mut self) {
-        self.message_state.saved_messages.clear();
-        self.message_state.saved_message_index = 0;
+        self.interface.message_state.saved_messages.clear();
+        self.interface.message_state.saved_message_index = 0;
     }
 
     /// Shows `line` with `message_flags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
     /// ...) in effect.
     /// C: pline.c:custompline()
     pub(crate) fn custom_message(&mut self, message_flags: u32, line: &str) {
-        self.message_state.flags = message_flags;
+        self.interface.message_state.flags = message_flags;
         self.print_message(line);
-        self.message_state.flags = 0;
+        self.interface.message_state.flags = 0;
     }
 
     /// Shows `line` even if the player dismissed messages with ESC.
@@ -443,9 +444,9 @@ impl Game {
     /// Shows `line` in double quotes, as speech.
     /// C: pline.c:verbalize()
     pub(crate) fn verbalize(&mut self, line: &str) {
-        self.message_state.flags |= PLINE_VERBALIZE;
+        self.interface.message_state.flags |= PLINE_VERBALIZE;
         self.print_message(&format!("\"{line}\""));
-        self.message_state.flags &= !PLINE_VERBALIZE;
+        self.interface.message_state.flags &= !PLINE_VERBALIZE;
     }
 
     /// Starts the window port. C's `init_nhwindows` is a call through
@@ -523,11 +524,11 @@ mod tests {
                 (32, "Unknown command 'x'.".to_owned()),
             ]
         );
-        assert_eq!(game.message_state.flags, 0);
+        assert_eq!(game.interface.message_state.flags, 0);
         // The dumplog skips suppressed messages.
-        assert_eq!(game.message_state.saved_message_index, 3);
+        assert_eq!(game.interface.message_state.saved_message_index, 3);
         assert_eq!(
-            game.message_state.saved_messages[2].as_deref(),
+            game.interface.message_state.saved_messages[2].as_deref(),
             Some("\"Hello!\"")
         );
     }
@@ -557,12 +558,12 @@ mod tests {
         game.hero.position = nethack_data::support::coord::Coord { x: 10, y: 5 };
         game.set_message_direction(2);
         assert_eq!(
-            game.message_state.location,
+            game.interface.message_state.location,
             nethack_data::support::coord::Coord { x: 10, y: 4 }
         );
         game.print_message("x");
         assert_eq!(
-            game.message_state.location,
+            game.interface.message_state.location,
             nethack_data::support::coord::Coord { x: 0, y: 0 }
         );
     }

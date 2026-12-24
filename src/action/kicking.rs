@@ -134,7 +134,7 @@ impl Game {
             }
             Some(true) => {
                 // Ignore direction typed before player notices kick failed.
-                let messages = self.windows.message;
+                let messages = self.interface.windows.message;
                 self.window.display_window(messages, true); // --More--
                 return ECMD_FAIL;
             }

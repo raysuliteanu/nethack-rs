@@ -497,7 +497,7 @@ impl Game {
         let resumes_play = self.hero.level.dungeon == self.topology.special_dungeons.tutorial
             && self.ask_yes_or_no("Switch from the tutorial back to regular play?") == b'y';
         if resumes_play || !self.ask_if(PARANOID_QUIT, "Really quit without saving?") {
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.clear_window(messages);
             self.cursor_on_hero();
             self.window.wait_synch();
@@ -662,7 +662,7 @@ impl Game {
         self.pay_vault_guard();
         self.dismiss_foreign_priests();
         self.delete_level_files();
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         // This is needed for both inventory disclosure and the dump log, so it
         // is done whether or not the player wants to see.
@@ -745,8 +745,11 @@ impl Game {
         }
         // Clean up unneeded windows.
         self.window.wait_synch();
-        let windows = self.windows;
-        for cached in [self.cached_pick_inventory_window, windows.inventory] {
+        let windows = self.interface.windows;
+        for cached in [
+            self.interface.cached_pick_inventory_window,
+            windows.inventory,
+        ] {
             if cached != WindowId::ERROR {
                 self.destroy_window(cached);
             }
@@ -757,9 +760,9 @@ impl Game {
             self.destroy_window(windows.status);
         }
         self.destroy_window(windows.message);
-        self.windows.map = WindowId::ERROR;
-        self.windows.status = WindowId::ERROR;
-        self.windows.message = WindowId::ERROR;
+        self.interface.windows.map = WindowId::ERROR;
+        self.interface.windows.status = WindowId::ERROR;
+        self.interface.windows.message = WindowId::ERROR;
         let stopped = self.program.state.output_stopped;
         let end = if !stopped || self.flags.tombstone {
             Some(self.window.create_window(WindowKind::Text))
@@ -823,7 +826,7 @@ impl Game {
 
     /// Hands over to the end hook, which ends the process.
     pub(crate) fn end_program(&mut self) -> ! {
-        if let Some(hook) = self.end_hook.take() {
+        if let Some(hook) = self.interface.end_hook.take() {
             hook(self);
         }
         panic!("the game is over");
@@ -880,7 +883,7 @@ impl Game {
     /// Takes the permanent inventory window away.
     /// C: invent.c:perm_invent_toggled()
     fn close_permanent_inventory(&mut self) {
-        let window = std::mem::replace(&mut self.windows.inventory, WindowId::ERROR);
+        let window = std::mem::replace(&mut self.interface.windows.inventory, WindowId::ERROR);
         if window != WindowId::ERROR {
             self.destroy_window(window);
         }

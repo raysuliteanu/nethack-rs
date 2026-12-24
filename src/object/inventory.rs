@@ -627,12 +627,12 @@ impl Game {
             "the permanent inventory window is not ported yet"
         );
         let dumping = self.instance_flags.in_dumplog;
-        if self.cached_pick_inventory_window == WindowId::ERROR && !dumping {
-            self.cached_pick_inventory_window = self
+        if self.interface.cached_pick_inventory_window == WindowId::ERROR && !dumping {
+            self.interface.cached_pick_inventory_window = self
                 .window
                 .create_window(crate::interface::window::WindowKind::Menu);
         }
-        let win = self.cached_pick_inventory_window;
+        let win = self.interface.cached_pick_inventory_window;
         let in_use = self.flags.sortloot == b'i' as i8 && !dumping;
 
         let mut n = if lets.is_empty() {
@@ -1332,7 +1332,7 @@ impl Game {
             let choices: String = choices.iter().copied().map(char::from).collect();
             let key = self.ask_yes_no(query, &choices, 0, true);
             if key == 0 {
-                let messages = self.windows.message;
+                let messages = self.interface.windows.message;
                 self.clear_window(messages);
                 return None;
             }
@@ -2049,7 +2049,7 @@ impl Game {
             self.instance_flags.last_msg = PLNMSG_ONE_ITEM_HERE;
             self.feel_cockatrice(object);
         } else {
-            let message_window = self.windows.message;
+            let message_window = self.interface.windows.message;
             self.window.display_window(message_window, false);
             let text_window = self
                 .window

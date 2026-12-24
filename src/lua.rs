@@ -1428,7 +1428,7 @@ unsafe extern "C" fn print_message_callback(state: *mut ffi::lua_State) -> i32 {
                 let game = &mut *game_from_upvalue(state);
                 game.print_message(&text);
                 if waits {
-                    let messages = game.windows.message;
+                    let messages = game.interface.windows.message;
                     game.window.display_window(messages, true); // --more--
                 }
             }

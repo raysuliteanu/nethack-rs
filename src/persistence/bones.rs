@@ -518,7 +518,7 @@ impl Game {
             self.log_trouble("savebones", &why);
             return;
         }
-        if let Some(hook) = self.saved_file_hook.as_mut() {
+        if let Some(hook) = self.interface.saved_file_hook.as_mut() {
             hook(description);
         }
         if self.program.playground.rename(&draft, &file).is_err() && self.wizard_mode {

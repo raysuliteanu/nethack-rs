@@ -693,7 +693,7 @@ impl Game {
 
     /// Shows the map window and waits for the player.
     fn show_map_until_key(&mut self) {
-        let map = self.windows.map;
+        let map = self.interface.windows.map;
         self.window.display_window(map, true);
     }
 

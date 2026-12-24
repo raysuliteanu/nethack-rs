@@ -118,7 +118,7 @@ fn turns(c: &mut Criterion) {
             || {
                 let (mut game, input) = new_game_with_input(&keys);
                 game.move_loop_preamble(false);
-                game.input_hook = Some(Box::new(move |_: &mut Game| {
+                game.interface.input_hook = Some(Box::new(move |_: &mut Game| {
                     if input.borrow().is_empty() {
                         std::panic::panic_any(KeysUsed);
                     }

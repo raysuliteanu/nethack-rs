@@ -663,7 +663,7 @@ impl Game {
                         .filter(|p| !p.starts_with('^'))
                         .unwrap_or("In what direction?");
                     let symbol = self.ask_yes_no(query, "", 0, false);
-                    let win = self.windows.message;
+                    let win = self.interface.windows.message;
                     self.clear_window(win);
                     const REDRAW: u8 = 0x12;
                     if symbol == REDRAW {
@@ -1042,7 +1042,7 @@ impl Game {
             .is_some_and(|c| matches!(command_info(c).name, "repeat" | "prevmsg" | "#"));
         if key == self.key_bindings.special_key(SpecialKey::Escape) {
             // ESC cancels the count.
-            let win = self.windows.message;
+            let win = self.interface.windows.message;
             self.clear_window(win);
             self.command_count = 0;
             self.last_command_count = 0;
@@ -1054,7 +1054,7 @@ impl Game {
             self.multi_turn -= 1;
         }
         self.command_key = key;
-        let win = self.windows.message;
+        let win = self.interface.windows.message;
         self.clear_window(win);
         self.instance_flags.in_parse = false;
         self.command_key
@@ -1117,7 +1117,7 @@ impl Game {
                 break key;
             }
             if number > 9 || backspaced || echo_always {
-                let win = self.windows.message;
+                let win = self.interface.windows.message;
                 self.clear_window(win);
                 let question = if backspaced && number == 0 && !show_zero {
                     "Count: ".to_owned()
@@ -1176,7 +1176,7 @@ impl Game {
                     return input;
                 }
                 Some(Signal::Interrupt) if self.flags.ignintr => {
-                    let messages = self.windows.message;
+                    let messages = self.interface.windows.message;
                     self.clear_window(messages);
                     self.cursor_on_hero();
                     self.window.wait_synch();
@@ -1331,9 +1331,9 @@ impl Game {
     /// Reads a key or a click from the window port.
     /// C: cmd.c:readchar_core()
     fn read_input(&mut self) -> Input {
-        if let Some(mut hook) = self.input_hook.take() {
+        if let Some(mut hook) = self.interface.input_hook.take() {
             hook(self);
-            self.input_hook = Some(hook);
+            self.interface.input_hook = Some(hook);
         }
         let mut input = if self.loop_state.repeating_command {
             Input::Key(self.read_raw_key())

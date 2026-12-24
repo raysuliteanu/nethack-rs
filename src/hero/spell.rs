@@ -254,7 +254,7 @@ impl Game {
         if self.rng.below(3) == 0 && self.objects.get(book).kind != SPE_BOOK_OF_THE_DEAD {
             self.objects.get_mut(book).in_use = true;
             self.print_message("Being confused you have difficulties in controlling your actions.");
-            let message_window = self.windows.message;
+            let message_window = self.interface.windows.message;
             self.window.display_window(message_window, false);
             self.you("accidentally tear the spellbook to pieces.");
             self.try_call(book);
@@ -968,7 +968,7 @@ impl Game {
             return false; // User pressed ESC.
         }
         // Discard any autodescribe feedback.
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.clear_window(messages);
         // The number of moves from hero to where the spell drops.
         let (x, y) = (center.x, center.y);

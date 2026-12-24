@@ -1332,7 +1332,7 @@ impl Game {
         } else {
             "trigger a trap!"
         });
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         let luck = self.luck();
         if luck > -13 && self.rng.below(13 + luck) > 7 {

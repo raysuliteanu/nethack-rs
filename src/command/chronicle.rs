@@ -133,7 +133,7 @@ impl Game {
     /// The `#chronicle` command.
     /// C: insight.c:do_gamelog()
     pub(super) fn chronicle_command(&mut self) -> i32 {
-        if self.message_state.game_log.is_empty() {
+        if self.interface.message_state.game_log.is_empty() {
             self.print_message("No chronicled events.");
         } else {
             self.show_game_log(false);
@@ -145,6 +145,7 @@ impl Game {
     /// C: insight.c:show_gamelog()
     pub(crate) fn show_game_log(&mut self, game_over: bool) {
         let events: Vec<String> = self
+            .interface
             .message_state
             .game_log
             .iter()

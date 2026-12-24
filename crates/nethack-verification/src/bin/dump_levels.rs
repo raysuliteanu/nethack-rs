@@ -40,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The C driver builds the other levels when the game first asks for
     // input, then ends the run.
     game.move_loop_preamble(false);
-    game.input_hook = Some(Box::new(move |game: &mut Game| {
+    game.interface.input_hook = Some(Box::new(move |game: &mut Game| {
         if let Err(error) = build_other_levels(game, first, seed, dump.clone(), &output, &rng_trace)
         {
             eprintln!("dump_levels: {error}");

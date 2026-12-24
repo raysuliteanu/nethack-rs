@@ -57,8 +57,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut saving = false;
     let (hook_keys, hook_script) = (keys.clone(), script.clone());
     let mut supplies = options.supplies.clone();
-    game.input_hook = Some(Box::new(move |game: &mut Game| {
-        if game.prompt_waits {
+    game.interface.input_hook = Some(Box::new(move |game: &mut Game| {
+        if game.interface.prompt_waits {
             let answer = player.borrow_mut().answer();
             hook_keys.borrow_mut().give(&answer);
             return;
@@ -68,7 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // take the keys of the first command. This hook is out of the
             // game while it runs, so another one answers.
             let (keys, player) = (hook_keys.clone(), player.clone());
-            game.input_hook = Some(Box::new(move |_: &mut Game| {
+            game.interface.input_hook = Some(Box::new(move |_: &mut Game| {
                 let answer = player.borrow_mut().answer();
                 keys.borrow_mut().give(&answer);
             }));
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         keys.give(&command);
     }));
     let (end_keys, end_script) = (keys.clone(), script.clone());
-    game.end_hook = Some(Box::new(move |_: &mut Game| {
+    game.interface.end_hook = Some(Box::new(move |_: &mut Game| {
         finish(&end_keys.borrow(), &end_script);
     }));
 

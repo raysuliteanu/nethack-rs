@@ -1432,7 +1432,7 @@ impl Game {
             let (found, out_str, first_match, species) =
                 self.do_screen_description(at, from_screen, symbol);
             if found != 0 {
-                let win = self.windows.message;
+                let win = self.interface.windows.message;
                 self.put_mixed(win, TextAttribute::NONE, &out_str);
                 // The message log gets this here, as it did not go through
                 // print_message().

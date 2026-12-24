@@ -322,19 +322,19 @@ impl Game {
             file: file.clone(),
             redirected: redirected.clone(),
         });
-        self.dump_log = Some(DumpLog { file, redirected });
+        self.interface.dump_log = Some(DumpLog { file, redirected });
     }
 
     /// C: windows.c:dump_close_log()
     pub(crate) fn close_dump_log(&mut self) {
-        self.dump_log = None;
+        self.interface.dump_log = None;
     }
 
     /// Makes `show` write to the dumplog, if there is one, what it would show in
     /// windows.
     /// C: windows.c:dump_redirect()
     pub(crate) fn with_dump_log(&mut self, show: impl FnOnce(&mut Game)) {
-        let Some(log) = &self.dump_log else {
+        let Some(log) = &self.interface.dump_log else {
             return;
         };
         let redirected = log.redirected.clone();
@@ -348,7 +348,7 @@ impl Game {
     /// Writes `line` to the dumplog, if there is one.
     /// C: windows.c:dump_forward_putstr()
     pub(crate) fn write_to_dump_log(&self, line: &str) {
-        if let Some(log) = &self.dump_log {
+        if let Some(log) = &self.interface.dump_log {
             write_line(&log.file, line);
         }
     }
@@ -439,7 +439,7 @@ impl Game {
     /// C: end.c:dump_plines()
     fn dump_last_messages(&mut self) {
         self.dump_line("Latest messages:");
-        let state = &self.message_state;
+        let state = &self.interface.message_state;
         let (recent, oldest) = state
             .saved_messages
             .split_at(state.saved_message_index.min(state.saved_messages.len()));

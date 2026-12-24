@@ -414,7 +414,7 @@ impl Game {
 
     /// Shows the messages so far before going on.
     pub(crate) fn show_messages(&mut self) {
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
     }
 

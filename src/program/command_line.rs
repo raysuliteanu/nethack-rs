@@ -832,10 +832,10 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.window = Box::new(TerminalWindowPort::new(map));
     game.program.name = arguments.first().cloned().unwrap_or_default();
     crate::program::playground::share_files_with_group();
-    game.end_hook = Some(Box::new(|game: &mut Game| {
+    game.interface.end_hook = Some(Box::new(|game: &mut Game| {
         std::process::exit(game.program.exit_status);
     }));
-    game.input_hook = Some(Box::new(|game: &mut Game| {
+    game.interface.input_hook = Some(Box::new(|game: &mut Game| {
         game.clock.now = nethack_data::support::calendar::current_time();
     }));
     game.clock.now = nethack_data::support::calendar::current_time();
@@ -925,7 +925,7 @@ impl Game {
         if std::mem::replace(&mut self.program.state.failing, true) {
             std::process::abort();
         }
-        self.status_lines.disabled = true;
+        self.interface.status_lines.disabled = true;
         if self.instance_flags.window_initialized {
             self.window.raw_print("\r\nOops...");
             self.window.wait_synch();

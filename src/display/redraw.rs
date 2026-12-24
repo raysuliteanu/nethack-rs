@@ -343,7 +343,7 @@ impl Game {
             glyph_map: entry.glyph_map,
         };
         let background = self.glyph_info(x, y, background, 0);
-        let window = self.windows.map;
+        let window = self.interface.windows.map;
         self.window
             .print_glyph(window, x, y, &glyph, &background, frame_color);
     }
@@ -355,10 +355,10 @@ impl Game {
             return;
         }
         self.display_statics.clearing_screen = true;
-        let win_message = self.windows.message;
+        let win_message = self.interface.windows.message;
         self.window.display_window(win_message, false);
         self.display_state.redraw_status = true;
-        let win_map = self.windows.map;
+        let win_map = self.interface.windows.map;
         self.window.clear_window(win_map);
         self.clear_glyph_buffer();
         self.display_statics.clearing_screen = false;
@@ -381,7 +381,7 @@ impl Game {
         } else if self.display_state.update_status_time {
             self.update_time_status();
         }
-        let win_map = self.windows.map;
+        let win_map = self.interface.windows.map;
         for y in 0..ROWNO {
             let (start, stop) = {
                 let buffer = self.glyph_buffer.borrow();
@@ -490,6 +490,7 @@ impl Game {
             }
         }
         let frame_color = self
+            .interface
             .position_picker
             .map_frame_color
             .filter(|_| self.instance_flags.bgcolors && self.map_position_valid(x, y));

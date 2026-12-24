@@ -43,6 +43,7 @@ SOURCES = {
     # Rust versions of C's structs and typedefs, whose markers name fields.
     "src/action_context.rs": ["include/context.h"],
     "src/flags.rs": ["include/flag.h", "include/color.h"],
+    "src/interface.rs": ["include/decl.h"],
     "src/lib.rs": ["include/global.h"],
     "src/object.rs": ["include/obj.h"],
     "src/program.rs": ["include/decl.h"],

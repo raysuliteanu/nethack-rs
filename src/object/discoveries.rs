@@ -453,7 +453,7 @@ impl Game {
         }
         match self.ask_yes_no(query, &symbols, 0, true) {
             0 => {
-                let messages = self.windows.message;
+                let messages = self.interface.windows.message;
                 self.clear_window(messages);
                 None
             }

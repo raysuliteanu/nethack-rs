@@ -351,7 +351,7 @@ impl Game {
         if near_walls {
             self.print_message_the("walls around you begin to bend and crumble!");
         }
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, true);
 
         // Any trap hero is stuck in will be going away now.

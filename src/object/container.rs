@@ -1588,7 +1588,7 @@ impl Game {
         if !self.show_contents(&[box_], false) && self.objects.get(box_).kind != BAG_OF_TRICKS {
             let name = capitalized(self.the_simple_object_name(box_));
             self.print_message(&format!("{name} is empty."));
-            let win = self.windows.message;
+            let win = self.interface.windows.message;
             self.window.display_window(win, false);
         }
     }

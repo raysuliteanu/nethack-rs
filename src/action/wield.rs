@@ -100,7 +100,7 @@ impl Game {
         let result = self.ready_weapon_in_hand(new_weapon);
         let bare_handed = crate::interface::status_line::conditions::BARE_HANDED;
         if had_weapon != self.worn.weapon.is_some()
-            && self.status_lines.conditions.enabled[bare_handed]
+            && self.interface.status_lines.conditions.enabled[bare_handed]
         {
             self.display_state.redraw_status = true;
         }

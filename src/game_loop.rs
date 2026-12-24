@@ -48,16 +48,18 @@ impl Game {
     /// C: windows.c:adjust_menu_promptstyle()
     pub fn init_sound_display_windows(&mut self) {
         use crate::interface::window::WindowKind;
-        self.windows.message = self.window.create_window(WindowKind::Message);
+        self.interface.windows.message = self.window.create_window(WindowKind::Message);
         self.status_initialize(false);
-        self.windows.map = self.window.create_window(WindowKind::Map);
-        self.windows.inventory = self.window.create_window(WindowKind::Menu);
+        self.interface.windows.map = self.window.create_window(WindowKind::Map);
+        self.interface.windows.inventory = self.window.create_window(WindowKind::Menu);
         self.adjust_menu_prompt_style();
-        self.window.start_menu(self.windows.inventory, 0);
-        self.window.end_menu(self.windows.inventory, None);
-        self.window.display_window(self.windows.message, false);
+        self.window.start_menu(self.interface.windows.inventory, 0);
+        self.window.end_menu(self.interface.windows.inventory, None);
+        self.window
+            .display_window(self.interface.windows.message, false);
         self.clear_glyph_buffer();
-        self.window.display_window(self.windows.map, false);
+        self.window
+            .display_window(self.interface.windows.map, false);
     }
 
     /// The rest of C `newgame()` after the starting pet: the starting
@@ -444,7 +446,7 @@ impl Game {
         // The Amulet of Yendor gives a wish when initially picked up.
         if self.hero.special_items.amulet && !self.hero.events.amulet_wish {
             self.hero.events.amulet_wish = true;
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
             self.urgent_message("The Amulet is bestowing a wish upon you!");
             self.make_wish();
@@ -543,7 +545,7 @@ impl Game {
             if self.flags.time && self.action_context.run_mode != 0 {
                 self.display_state.update_status = true;
             }
-            let map = self.windows.map;
+            let map = self.interface.windows.map;
             self.window.display_window(map, false);
         }
         self.run_core_callbacks(crate::lua::core_state::NHCB_END_TURN, "moveloop_core");
@@ -572,7 +574,7 @@ impl Game {
         self.clock.moves += 1;
         // Never let 'moves' wrap.
         if self.clock.moves >= 1_000_000_000 {
-            let messages = self.windows.message;
+            let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
             self.urgent_message("The dungeon capitulates.");
             self.end_game_alive(crate::end_of_game::Death::Escaped);

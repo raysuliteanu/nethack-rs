@@ -431,15 +431,15 @@ impl Game {
     pub fn status_initialize(&mut self, reassessment: bool) {
         if !reassessment {
             assert!(
-                !self.status_lines.initialized,
+                !self.interface.status_lines.initialized,
                 "2nd status_initialize with full init."
             );
-            self.status_lines.fields = Default::default();
+            self.interface.status_lines.fields = Default::default();
             self.window.status_init();
-            self.status_lines.initialized = true;
+            self.interface.status_lines.initialized = true;
         } else {
             assert!(
-                self.status_lines.initialized,
+                self.interface.status_lines.initialized,
                 "status 'reassess' before init"
             );
         }
@@ -454,7 +454,7 @@ impl Game {
             self.window
                 .enable_status_field(info.field, info.name, format, enabled);
         }
-        self.status_lines.update_all = true;
+        self.interface.status_lines.update_all = true;
         self.display_state.redraw_status = true;
     }
 
@@ -480,7 +480,7 @@ impl Game {
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
     pub(crate) fn update_status_lines(&mut self) {
-        if self.status_lines.disabled {
+        if self.interface.status_lines.disabled {
             return;
         }
         if self.hero.hit_points != -1
@@ -624,16 +624,16 @@ impl Game {
 
     /// C: botl.c:bot_via_windowport()
     fn update_status_via_window_port(&mut self) {
-        assert!(self.status_lines.initialized, "bot before init.");
+        assert!(self.interface.status_lines.initialized, "bot before init.");
         // The port lays the fields out by options, such as hitpointbar,
         // that may have changed since it last heard.
         self.tell_port_settings();
         let polymorphed = self.hero_polymorphed();
         let form = self.monster_types[self.hero.current_species.index()];
-        let index = 1 - self.status_lines.current_index;
-        self.status_lines.current_index = index;
+        let index = 1 - self.interface.status_lines.current_index;
+        self.interface.status_lines.current_index = index;
 
-        let old = std::mem::take(&mut self.status_lines.fields[index]);
+        let old = std::mem::take(&mut self.interface.status_lines.fields[index]);
         // What each field's percentage was when it was last worked out.
         let mut stats: [StatusField; MAXBLSTATS] = std::array::from_fn(|field| StatusField {
             percent: old[field].percent,
@@ -733,7 +733,7 @@ impl Game {
             stats[BL_TERRAIN].value = i64::from(terrain);
             stats[BL_TERRAIN].text = TERRAIN_NAMES[terrain as usize].to_owned();
         }
-        self.status_lines.fields[index] = stats;
+        self.interface.status_lines.fields[index] = stats;
         self.evaluate_and_notify_status(index);
     }
 
@@ -885,7 +885,7 @@ impl Game {
     /// highlight rule.
     /// C: botl.c:exp_percent_changing()
     pub(crate) fn experience_percent_changing(&self) -> bool {
-        let lines = &self.status_lines;
+        let lines = &self.interface.status_lines;
         let percent = self.experience_percentage();
         if self.display_state.update_status
             || lines.rules[BL_XP].is_empty()
@@ -902,14 +902,16 @@ impl Game {
     /// C: botl.c:stat_cap_indx()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn encumbrance_index(&self) -> i32 {
-        self.status_lines.fields[self.status_lines.current_index][BL_CAP].value as i32
+        self.interface.status_lines.fields[self.interface.status_lines.current_index][BL_CAP].value
+            as i32
     }
 
     /// The hunger state the status line shows.
     /// C: botl.c:stat_hunger_indx()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn hunger_index(&self) -> i32 {
-        self.status_lines.fields[self.status_lines.current_index][BL_HUNGER].value as i32
+        self.interface.status_lines.fields[self.interface.status_lines.current_index][BL_HUNGER]
+            .value as i32
     }
 
     /// Ends the status display: the shim's `status_finish` is C's
@@ -918,7 +920,7 @@ impl Game {
     /// C: botl.c:status_finish()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn status_finish(&mut self) {
-        self.status_lines.fields = Default::default();
+        self.interface.status_lines.fields = Default::default();
         self.clear_status_highlights();
     }
 
@@ -927,7 +929,7 @@ impl Game {
     /// disabled, which nothing ported does.
     /// C: botl.c:timebot()
     pub(crate) fn update_time_status(&mut self) {
-        if self.status_lines.disabled {
+        if self.interface.status_lines.disabled {
             return;
         }
         if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
@@ -939,8 +941,8 @@ impl Game {
     /// Reports the turn counter, then flushes the status window.
     /// C: botl.c:stat_update_time()
     fn status_update_time(&mut self) {
-        let index = self.status_lines.current_index;
-        self.status_lines.fields[index][BL_TIME].value = self.clock.moves;
+        let index = self.interface.status_lines.current_index;
+        self.interface.status_lines.fields[index][BL_TIME].value = self.clock.moves;
         self.evaluate_status_field(BL_TIME, StatusValueKind::Long, index);
         // Every window port here asks for flushes (C WC2_FLUSH_STATUS).
         self.window
@@ -971,14 +973,14 @@ impl Game {
         self.display_state.update_status = false;
         self.display_state.redraw_status = false;
         self.display_state.update_status_time = false;
-        self.status_lines.update_all = false;
+        self.interface.status_lines.update_all = false;
     }
 
     /// How field `field` changed since the last update: up, down or not (0).
     /// C: botl.c:compare_blstats()
     fn status_change(&self, field: usize, value_kind: StatusValueKind, index: usize) -> i32 {
-        let current = &self.status_lines.fields[index][field];
-        let previous = &self.status_lines.fields[1 - index][field];
+        let current = &self.interface.status_lines.fields[index][field];
+        let previous = &self.interface.status_lines.fields[1 - index][field];
         let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
         let (before, now) = if raw {
             (previous.raw_value, current.raw_value)
@@ -1005,12 +1007,12 @@ impl Game {
         value_kind: StatusValueKind,
         index: usize,
     ) -> bool {
-        let mut change = if self.status_lines.update_all {
+        let mut change = if self.interface.status_lines.update_all {
             0
         } else {
             self.status_change(field, value_kind, index)
         };
-        let lines = &self.status_lines;
+        let lines = &self.interface.status_lines;
         let whole = STATUS_FIELDS[field].whole;
         let mut percent = 0;
         if ((change != 0 || lines.update_all || field == BL_XP)
@@ -1027,31 +1029,33 @@ impl Game {
             if percent != before {
                 change = if percent < before { -1 } else { 1 };
             }
-            self.status_lines.fields[index][field].percent = percent;
+            self.interface.status_lines.fields[index][field].percent = percent;
         }
         if field == BL_GOLD
-            && (self.action_context.random_encoding != self.status_lines.old_random_encoding
-                || self.status_lines.old_gold_symbol != self.gold_symbol())
+            && (self.action_context.random_encoding
+                != self.interface.status_lines.old_random_encoding
+                || self.interface.status_lines.old_gold_symbol != self.gold_symbol())
         {
-            self.status_lines.update_all = true;
-            self.status_lines.old_random_encoding = self.action_context.random_encoding;
-            self.status_lines.old_gold_symbol = self.gold_symbol();
+            self.interface.status_lines.update_all = true;
+            self.interface.status_lines.old_random_encoding = self.action_context.random_encoding;
+            self.interface.status_lines.old_gold_symbol = self.gold_symbol();
         }
         let mut highlight_ended = false;
-        if self.status_lines.update_all {
+        if self.interface.status_lines.update_all {
             change = 0;
-            self.status_lines.highlight_ends[field] = 0;
-        } else if change == 0 && self.status_lines.highlight_ends[field] != 0 {
-            highlight_ended = self.highlight_ends_by(field, self.status_lines.highlight_turn);
+            self.interface.status_lines.highlight_ends[field] = 0;
+        } else if change == 0 && self.interface.status_lines.highlight_ends[field] != 0 {
+            highlight_ended =
+                self.highlight_ends_by(field, self.interface.status_lines.highlight_turn);
             if highlight_ended {
-                self.status_lines.highlight_ends[field] = 0;
+                self.interface.status_lines.highlight_ends[field] = 0;
             }
         }
-        if !(self.status_lines.update_all || change != 0 || highlight_ended) {
+        if !(self.interface.status_lines.update_all || change != 0 || highlight_ended) {
             return false;
         }
         // For the fields whose text is not set yet.
-        let current = &self.status_lines.fields[index][field];
+        let current = &self.interface.status_lines.fields[index][field];
         let number = current.value;
         let value = match value_kind {
             StatusValueKind::Mask32 => format!("{number:x}"),
@@ -1065,7 +1069,7 @@ impl Game {
         let mut color = NO_COLOR;
         let mut styles = None;
         if value_kind == StatusValueKind::Mask32 {
-            styles = Some(&self.status_lines.condition_styles);
+            styles = Some(&self.interface.status_lines.condition_styles);
         } else if change != 0 || !value.is_empty() {
             // The percentage may have changed, but not the level.
             if change == 1 && field == BL_XP {
@@ -1073,11 +1077,11 @@ impl Game {
             }
             let rule = self.highlight_rule(index, field, number, change, percent);
             color = rule.as_ref().map_or(NO_COLOR, |rule| rule.style);
-            self.status_lines.applied_rules[field] = rule;
+            self.interface.status_lines.applied_rules[field] = rule;
         }
         self.window
             .status_update(field as i32, Some(&value), change, percent, color, styles);
-        self.status_lines.reported[field] = true;
+        self.interface.status_lines.reported[field] = true;
         true
     }
 }

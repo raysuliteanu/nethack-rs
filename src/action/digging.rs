@@ -989,7 +989,7 @@ impl Game {
         } else {
             "A mysterious force extends the cave around you!"
         });
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, true);
         for distance in 1..=2 {
             let (left, right) = (hero.x - distance, hero.x + distance);

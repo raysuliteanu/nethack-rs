@@ -375,7 +375,7 @@ impl Game {
             self.set_hero_stuck_to(None);
             return true;
         }
-        let messages = self.windows.message;
+        let messages = self.interface.windows.message;
         self.window.display_window(messages, false);
         self.recalculate_vision(2); // Hero can't see anything.
         self.hero.swallowed = true;

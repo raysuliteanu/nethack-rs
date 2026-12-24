@@ -324,7 +324,8 @@ impl Game {
             if !self.monster_next_to_hero(daemon) && !self.deaf() {
                 self.verbalize("Catch!");
             }
-            self.window.display_window(self.windows.message, false);
+            self.window
+                .display_window(self.interface.windows.message, false);
             self.hold_another_object(scroll, Some("Oops!"), None);
         }
         if !self.rush_mail_daemon(daemon, start) {
@@ -341,7 +342,8 @@ impl Game {
         if self.instance_flags.debug_fuzzer != 0 {
             return;
         }
-        self.window.display_window(self.windows.message, false);
+        self.window
+            .display_window(self.interface.windows.message, false);
         let reader = std::env::var_os("MAILREADER").unwrap_or_else(|| DEFAULT_MAIL_READER.into());
         self.run_child(std::process::Command::new(reader), true, "");
         self.get_mail_status();

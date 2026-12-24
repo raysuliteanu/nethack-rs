@@ -160,7 +160,7 @@ impl Game {
                         "look close by"
                     };
                     self.your(&format!("danger sense causes you to take a second {how}."));
-                    let messages = self.windows.message;
+                    let messages = self.interface.windows.message;
                     self.window.display_window(messages, false); // Flush messages.
                 }
                 self.monsters.get_mut(monster).undetected = false;
@@ -262,7 +262,7 @@ impl Game {
             crate::object::names::grammar::an(&name)
         ));
         if cleared {
-            let map = self.windows.map;
+            let map = self.interface.windows.map;
             self.window.display_window(map, true);
             self.redraw_screen();
         }

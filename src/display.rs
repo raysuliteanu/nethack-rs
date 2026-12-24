@@ -638,10 +638,11 @@ impl Game {
         }
         drop(buffer);
         if tells {
-            let old_locations = std::mem::replace(&mut self.message_state.tells_locations, true);
+            let old_locations =
+                std::mem::replace(&mut self.interface.message_state.tells_locations, true);
             let (.., what, _) = self.do_screen_description(Coord { x, y }, true, 0);
             self.print_message_at(x, y, &format!("{what}."));
-            self.message_state.tells_locations = old_locations;
+            self.interface.message_state.tells_locations = old_locations;
         }
     }
 

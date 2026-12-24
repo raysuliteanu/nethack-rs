@@ -172,7 +172,7 @@ impl Game {
     pub(super) fn condition_mask(&mut self) -> u64 {
         // What is worn does not count for these.
         let has = |property: u8| self.hero.properties[property].intrinsic != 0;
-        let enabled = self.status_lines.conditions.enabled;
+        let enabled = self.interface.status_lines.conditions.enabled;
         let mut applies = [false; CONDITION_COUNT];
         if self.hero.trap_turns != 0 {
             let kind = self.hero.trap_type;
@@ -220,7 +220,7 @@ impl Game {
         let legs = self.hero.properties[nethack_data::tables::ids::WOUNDED_LEGS];
         applies[WOUNDED_LEGS] = legs.intrinsic != 0 || !legs.extrinsic.is_empty();
         self.note_helplessness();
-        let helpless = &self.status_lines.conditions.helpless;
+        let helpless = &self.interface.status_lines.conditions.helpless;
         (0..CONDITION_COUNT)
             .filter(|&at| enabled[at] && (applies[at] || helpless[at]))
             .fold(0, |mask, at| mask | 1 << at)
@@ -230,7 +230,7 @@ impl Game {
     /// C: botl.c:bot_via_windowport()
     fn note_helplessness(&mut self) {
         if self.multi_turn >= 0 {
-            self.status_lines.conditions.helpless = [false; CONDITION_COUNT];
+            self.interface.status_lines.conditions.helpless = [false; CONDITION_COUNT];
             return;
         }
         let messages = (
@@ -239,7 +239,7 @@ impl Game {
         );
         let is_unconscious = self.unconscious();
         let is_asleep = self.hero.fell_asleep_at != 0;
-        let state = &mut self.status_lines.conditions;
+        let state = &mut self.interface.status_lines.conditions;
         if messages == (None, None) || messages != state.seen_messages {
             state.is_unconscious = None;
             state.is_paralyzed = None;
@@ -271,7 +271,7 @@ impl Game {
     /// Has the choices of conditions be what they are by default.
     /// C: botl.c:condopt()
     pub(crate) fn reset_condition_choices(&mut self) {
-        self.status_lines.conditions.sorts_by_ranking = false;
+        self.interface.status_lines.conditions.sorts_by_ranking = false;
     }
 
     /// Sets option `text`, `cond_` and the name of a condition.
@@ -287,8 +287,8 @@ impl Game {
         });
         let error = match found {
             Some(Some(at)) => {
-                self.status_lines.conditions.enabled[at] = !negated;
-                self.status_lines.conditions.helpless[at] = false;
+                self.interface.status_lines.conditions.enabled[at] = !negated;
+                self.interface.status_lines.conditions.helpless[at] = false;
                 self.options.status[OptionId::CondPrefix as usize].set_by_player = true;
                 self.options.needs_redraw = true;
                 return OptionResult::Ok;
@@ -305,7 +305,7 @@ impl Game {
     pub(crate) fn edit_conditions(&mut self) -> bool {
         let picks = loop {
             const ORDERS: [&str; 2] = ["alphabetically", "by ranking"];
-            let state = &self.status_lines.conditions;
+            let state = &self.interface.status_lines.conditions;
             let sorted = usize::from(state.sorts_by_ranking);
             let order = if state.sorts_by_ranking {
                 conditions_by_rank()
@@ -336,7 +336,7 @@ impl Game {
                 return false;
             };
             if picks.contains(&0) {
-                let state = &mut self.status_lines.conditions;
+                let state = &mut self.interface.status_lines.conditions;
                 state.sorts_by_ranking = !state.sorts_by_ranking;
             } else {
                 break picks
@@ -345,7 +345,7 @@ impl Game {
                     .collect::<Vec<_>>();
             }
         };
-        let state = &mut self.status_lines.conditions;
+        let state = &mut self.interface.status_lines.conditions;
         let chosen = std::array::from_fn(|at| picks.contains(&at));
         let changes = state.enabled != chosen;
         state.enabled = chosen;
@@ -358,7 +358,7 @@ impl Game {
     /// How many conditions are shown when they apply.
     /// C: options.c:count_cond()
     pub(crate) fn enabled_condition_count(&self) -> usize {
-        let enabled = &self.status_lines.conditions.enabled;
+        let enabled = &self.interface.status_lines.conditions.enabled;
         enabled.iter().filter(|&&enabled| enabled).count()
     }
 
@@ -366,7 +366,7 @@ impl Game {
     /// of the others.
     /// C: botl.c:opt_next_cond()
     pub(crate) fn condition_settings(&self) -> Vec<String> {
-        let enabled = &self.status_lines.conditions.enabled;
+        let enabled = &self.interface.status_lines.conditions.enabled;
         CONDITIONS
             .iter()
             .zip(enabled)
