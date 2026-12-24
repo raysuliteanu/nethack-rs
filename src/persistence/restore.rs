@@ -776,6 +776,11 @@ impl Game {
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let place = reader.structure(SavedPlace::default())?;
+                // C draws the remembered map with this as an index into its
+                // glyphs.
+                if !(0..MAX_GLYPH).contains(&place.memory.glyph) {
+                    return Err(SaveError::Invalid("glyph"));
+                }
                 let index = cell_index(x, y);
                 self.level.cells[index] = place.cell;
                 self.level.memory[index] = place.memory;
@@ -1098,6 +1103,11 @@ impl Game {
             || !(self.hero.xray_range == -1 || radius.contains(&self.hero.xray_range))
         {
             return Err(SaveError::Invalid("range of sight"));
+        }
+        // These go back into the remembered map when the ball or chain moves.
+        let glyphs = [self.hero.glyph_under_ball, self.hero.glyph_under_chain];
+        if !glyphs.iter().all(|glyph| (0..MAX_GLYPH).contains(glyph)) {
+            return Err(SaveError::Invalid("glyph"));
         }
         // C indexes the map and its vision tables with the hero's place.
         let place = self.hero.position;
@@ -1820,5 +1830,14 @@ mod tests {
         assert_refused(&save, |g| {
             g.discoveries_command();
         });
+    }
+
+    #[test]
+    fn impossible_remembered_glyphs_are_refused() {
+        use crate::dungeon::level::cell_index;
+        let save = damaged_save(|g| g.level.memory[cell_index(1, 1)].glyph = 100_000);
+        assert_refused(&save, dump_remembered_map);
+        let save = damaged_save(|g| g.hero.glyph_under_ball = -1);
+        assert_refused(&save, dump_remembered_map);
     }
 }
