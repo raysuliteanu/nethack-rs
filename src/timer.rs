@@ -14,7 +14,7 @@
 //!
 //! C: timeout.c
 
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, LevelExtras, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
@@ -127,40 +127,18 @@ impl Game {
             needs_fixup: false,
         };
         self.level_extras.next_timer_id = self.level_extras.next_timer_id.wrapping_add(1);
-        self.insert_timer(timer);
+        self.level_extras.insert_timer(timer);
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (kind, arg) {
             self.objects.get_mut(object).timer_count += 1;
         }
         true
     }
 
-    /// C: timeout.c:insert_timer()
-    pub(crate) fn insert_timer(&mut self, timer: Timer) {
-        let at = self
-            .level_extras
-            .timers
-            .iter()
-            .position(|t| t.timeout >= timer.timeout)
-            .unwrap_or(self.level_extras.timers.len());
-        self.level_extras.timers.insert(at, timer);
-    }
-
-    /// Removes the first timer `function_index` for `arg`.
-    /// C: timeout.c:remove_timer()
-    fn remove_timer(&mut self, index_of_function: i16, arg: TimerArg) -> Option<Timer> {
-        let at = self
-            .level_extras
-            .timers
-            .iter()
-            .position(|t| t.function_index == index_of_function && t.argument == arg)?;
-        Some(self.level_extras.timers.remove(at))
-    }
-
     /// Stops timer `function_index` for `arg`, returning the turns it had left,
     /// or 0 if there was none.
     /// C: timeout.c:stop_timer()
     pub(crate) fn stop_timer(&mut self, index_of_function: i16, arg: TimerArg) -> i64 {
-        let Some(doomed) = self.remove_timer(index_of_function, arg) else {
+        let Some(doomed) = self.level_extras.remove_timer(index_of_function, arg) else {
             return 0;
         };
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (doomed.kind, arg) {
@@ -170,16 +148,6 @@ impl Game {
             self.cleanup_burn(object, doomed.timeout);
         }
         doomed.timeout - self.clock.moves
-    }
-
-    /// The turn timer `function_index` for `arg` goes off, or 0 if none.
-    /// C: timeout.c:peek_timer()
-    pub(crate) fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
-        self.level_extras
-            .timers
-            .iter()
-            .find(|t| t.function_index == index_of_function && t.argument == arg)
-            .map_or(0, |t| t.timeout)
     }
 
     /// Stops every timer of object `object`.
@@ -244,6 +212,37 @@ impl Game {
     }
 }
 
+impl LevelExtras {
+    /// C: timeout.c:insert_timer()
+    pub(crate) fn insert_timer(&mut self, timer: Timer) {
+        let at = self
+            .timers
+            .iter()
+            .position(|t| t.timeout >= timer.timeout)
+            .unwrap_or(self.timers.len());
+        self.timers.insert(at, timer);
+    }
+
+    /// Removes the first timer `function_index` for `arg`.
+    /// C: timeout.c:remove_timer()
+    fn remove_timer(&mut self, index_of_function: i16, arg: TimerArg) -> Option<Timer> {
+        let at = self
+            .timers
+            .iter()
+            .position(|t| t.function_index == index_of_function && t.argument == arg)?;
+        Some(self.timers.remove(at))
+    }
+
+    /// The turn timer `function_index` for `arg` goes off, or 0 if none.
+    /// C: timeout.c:peek_timer()
+    pub(crate) fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
+        self.timers
+            .iter()
+            .find(|t| t.function_index == index_of_function && t.argument == arg)
+            .map_or(0, |t| t.timeout)
+    }
+}
+
 impl Game {
     /// How long until level timer `function_index` at `at` goes off; 0
     /// if there is none.
@@ -259,13 +258,15 @@ impl Game {
             })
             .map_or(0, |t| t.timeout - self.clock.moves)
     }
+}
 
+impl LevelExtras {
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()
     pub(crate) fn spot_stop_timers(&mut self, x: i16, y: i16, index_of_function: i16) {
         let arg = TimerArg::Location(Coord { x, y });
-        self.level_extras.timers.retain(|t| {
+        self.timers.retain(|t| {
             !(t.kind == TIMER_LEVEL && t.function_index == index_of_function && t.argument == arg)
         });
     }

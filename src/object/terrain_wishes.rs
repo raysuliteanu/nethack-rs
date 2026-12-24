@@ -471,7 +471,8 @@ impl Game {
             self.count_level_features();
         }
         if !self.is_ice(x, y) {
-            self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+            self.level_extras
+                .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         }
         // What tells a blessed fountain or disturbed grave tells which way a
         // wall or door runs.

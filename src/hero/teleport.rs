@@ -91,7 +91,9 @@ impl Game {
         }
         let hero = self.hero.position;
         self.hero_good_position(x, y, false)
-            && self.teleport_jump_allowed(hero.x, hero.y, x, y)
+            && self
+                .level_extras
+                .teleport_jump_allowed(hero.x, hero.y, x, y)
             && self.in_out_region(x, y)
     }
 

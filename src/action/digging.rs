@@ -1388,7 +1388,8 @@ impl Game {
         if gone {
             // Make sure there's no such timer.
             if self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY) != 0 {
-                self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                self.level_extras
+                    .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
             }
             // Adjust things affected by the ice.
             self.object_ice_effects(x, y, false);
@@ -1858,7 +1859,8 @@ impl Game {
             // Let liquid flow into the newly created pits; adjust corresponding
             // code in music.c for drum of earthquake if you alter this sequence.
             if terrain == Terrain::Ice {
-                self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                self.level_extras
+                    .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
             }
             let filling = self.hole_filling(x, y, false);
             if filling != Terrain::Room {

@@ -28,7 +28,7 @@
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
-use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
+use crate::game::{Game, Hero, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring};
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{MON_MIGRATING, MON_PARKED, Monster, MonsterExtensions, TERRAIN_FALLOUT_MASK};
@@ -406,56 +406,6 @@ impl Game {
     /// C: restore.c:lookup_id_mapping()
     fn id_from_bones(&self, old: u32) -> Option<u32> {
         self.program.bones_ids.get(&old).copied()
-    }
-
-    /// Reads timers; those of bones end `adjustment` turns later.
-    /// C: timeout.c:restore_timers()
-    /// C: timeout.c:relink_timers()
-    fn restore_timers(
-        &mut self,
-        reader: &mut SaveReader,
-        adjustment: i64,
-    ) -> Result<Vec<u64>, SaveError> {
-        let mut ids = Vec::new();
-        for _ in 0..reader.count()? {
-            let mut timer = reader.structure(Timer {
-                timeout: 0,
-                id: 0,
-                kind: TIMER_GLOBAL,
-                function_index: 0,
-                argument: TimerArg::Global(0),
-                needs_fixup: false,
-            })?;
-            // C calls its timer functions through a table with this index,
-            // and each takes its argument as an object, or the ice's place.
-            let fits = match timer.argument {
-                TimerArg::Location(_) => timer.function_index == MELT_ICE_AWAY,
-                TimerArg::Object(_) => (0..MELT_ICE_AWAY).contains(&timer.function_index),
-                TimerArg::Monster(_) | TimerArg::Global(_) => false,
-            };
-            if !fits {
-                return Err(SaveError::Invalid("timer"));
-            }
-            timer.timeout = timer.timeout.wrapping_add(adjustment);
-            ids.push(timer.id);
-            self.insert_timer(timer);
-        }
-        Ok(ids)
-    }
-
-    /// C: light.c:restore_light_sources()
-    fn restore_lights(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        for _ in 0..reader.count()? {
-            let light = reader.structure(LightSource {
-                position: Coord { x: 0, y: 0 },
-                range: 0,
-                flags: 0,
-                kind: LS_OBJECT,
-                id: LightId::Flash,
-            })?;
-            self.level_extras.lights.insert(0, light);
-        }
-        Ok(())
     }
 
     /// Gives the timers, lights and corpses of bones the new ids of what they
@@ -861,8 +811,8 @@ impl Game {
         } else {
             0
         };
-        let restored = self.restore_timers(reader, adjustment)?;
-        self.restore_lights(reader)?;
+        let restored = self.level_extras.restore_timers(reader, adjustment)?;
+        self.level_extras.restore_lights(reader)?;
         self.level.monsters = self.restore_monsters(reader, source)?;
         self.restore_worms(reader)?;
         loop {
@@ -1227,8 +1177,8 @@ impl Game {
             self.context.loop_state.delayed_killers.insert(0, delayed);
         }
         self.level_extras.next_timer_id = reader.u64()?;
-        self.restore_timers(reader, 0)?;
-        self.restore_lights(reader)?;
+        self.level_extras.restore_timers(reader, 0)?;
+        self.level_extras.restore_lights(reader)?;
         self.hero_extras.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
         // The ball and chain, if they are neither on the floor nor carried.
         let loose = self.restore_objects(reader, LevelSource::Game, false)?;
@@ -1720,6 +1670,58 @@ impl Game {
                 self.use_up(id);
             }
         }
+    }
+}
+
+impl LevelExtras {
+    /// Reads timers; those of bones end `adjustment` turns later.
+    /// C: timeout.c:restore_timers()
+    /// C: timeout.c:relink_timers()
+    fn restore_timers(
+        &mut self,
+        reader: &mut SaveReader,
+        adjustment: i64,
+    ) -> Result<Vec<u64>, SaveError> {
+        let mut ids = Vec::new();
+        for _ in 0..reader.count()? {
+            let mut timer = reader.structure(Timer {
+                timeout: 0,
+                id: 0,
+                kind: TIMER_GLOBAL,
+                function_index: 0,
+                argument: TimerArg::Global(0),
+                needs_fixup: false,
+            })?;
+            // C calls its timer functions through a table with this index,
+            // and each takes its argument as an object, or the ice's place.
+            let fits = match timer.argument {
+                TimerArg::Location(_) => timer.function_index == MELT_ICE_AWAY,
+                TimerArg::Object(_) => (0..MELT_ICE_AWAY).contains(&timer.function_index),
+                TimerArg::Monster(_) | TimerArg::Global(_) => false,
+            };
+            if !fits {
+                return Err(SaveError::Invalid("timer"));
+            }
+            timer.timeout = timer.timeout.wrapping_add(adjustment);
+            ids.push(timer.id);
+            self.insert_timer(timer);
+        }
+        Ok(ids)
+    }
+
+    /// C: light.c:restore_light_sources()
+    fn restore_lights(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        for _ in 0..reader.count()? {
+            let light = reader.structure(LightSource {
+                position: Coord { x: 0, y: 0 },
+                range: 0,
+                flags: 0,
+                kind: LS_OBJECT,
+                id: LightId::Flash,
+            })?;
+            self.lights.insert(0, light);
+        }
+        Ok(())
     }
 }
 

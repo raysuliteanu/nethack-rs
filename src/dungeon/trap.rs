@@ -486,7 +486,8 @@ impl Game {
                         // Frozen corpses resume rotting, no more ice to melt
                         // away.
                         self.object_ice_effects(x, y, true);
-                        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                        self.level_extras
+                            .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
                     }
                 } else if level.terrain >= Terrain::Room {
                     self.set_terrain_if_allowed(x, y, Terrain::Room as i8);

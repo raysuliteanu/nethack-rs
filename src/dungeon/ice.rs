@@ -77,7 +77,8 @@ impl Game {
             cell.door_flags = 0;
         }
         // No more ice to melt away.
-        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+        self.level_extras
+            .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         if self.trap_at(at).is_some() {
             self.trap_loses_ice(at);
         }

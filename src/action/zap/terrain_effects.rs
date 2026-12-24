@@ -124,7 +124,8 @@ impl Game {
                     // already timed is affected.
                     let left = self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY);
                     if left != 0 {
-                        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                        self.level_extras
+                            .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
                         self.start_melting_ice(Coord { x, y }, left);
                     }
                 }

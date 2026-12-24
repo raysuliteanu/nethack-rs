@@ -96,7 +96,10 @@ impl Game {
                 && item.timer_count != 0
                 && (x - 1..=x + 1).contains(&item.position.x)
                 && (y - 1..=y + 1).contains(&item.position.y)
-                && self.peek_timer(crate::timer::ZOMBIFY_MON, crate::timer::TimerArg::Object(o)) > 0
+                && self
+                    .level_extras
+                    .peek_timer(crate::timer::ZOMBIFY_MON, crate::timer::TimerArg::Object(o))
+                    > 0
             {
                 let arg = crate::timer::TimerArg::Object(o);
                 let t = self.stop_timer(crate::timer::ZOMBIFY_MON, arg);

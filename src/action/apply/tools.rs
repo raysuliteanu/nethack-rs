@@ -925,9 +925,11 @@ impl Game {
                 self.map_object(object, true);
             }
             let reviver = healer
-                && corpses
-                    .iter()
-                    .any(|&o| self.peek_timer(REVIVE_MON, TimerArg::Object(o)) != 0);
+                && corpses.iter().any(|&o| {
+                    self.level_extras
+                        .peek_timer(REVIVE_MON, TimerArg::Object(o))
+                        != 0
+                });
             let that = match (one, here) {
                 (true, true) => "this",
                 (true, false) => "that",

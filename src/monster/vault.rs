@@ -790,7 +790,8 @@ impl Game {
         }];
         info.warnings = 1;
         // The guard's entry point, where the confrontation takes place.
-        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+        self.level_extras
+            .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         self.set_vault_terrain(door, Terrain::Door, D_NODOOR);
         self.unblock_point(x, y); // Empty doorway doesn't block light.
     }

@@ -1680,7 +1680,8 @@ impl crate::game::Game {
         if was_ice && new != Terrain::Ice {
             // Frozen corpses resume rotting; no more ice to melt away.
             self.object_ice_effects(x, y, true);
-            self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+            self.level_extras
+                .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         }
         if (old == Terrain::Fountain) != (new == Terrain::Fountain)
             || (old == Terrain::Sink) != (new == Terrain::Sink)

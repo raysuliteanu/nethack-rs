@@ -727,7 +727,7 @@ impl Game {
             (REVIVE_MON, self.rider_revival_time(corpse, true))
         } else {
             // Rot this corpse away.
-            if self.peek_timer(ROT_CORPSE, arg) == 0 {
+            if self.level_extras.peek_timer(ROT_CORPSE, arg) == 0 {
                 let much = if t.is_rider() { "much " } else { "" };
                 self.you_feel(&format!("{much}less hassled."));
             }
@@ -735,7 +735,7 @@ impl Game {
             let when = i64::from(self.rng.dice(5, 50)) - age;
             (ROT_CORPSE, when.max(1))
         };
-        if self.peek_timer(action, arg) == 0 {
+        if self.level_extras.peek_timer(action, arg) == 0 {
             self.start_timer(when, TIMER_OBJECT, action, arg);
         }
     }

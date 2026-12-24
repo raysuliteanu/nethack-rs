@@ -1172,7 +1172,7 @@ impl Game {
                 continue;
             }
             let arg = TimerArg::Object(z);
-            if self.peek_timer(ZOMBIFY_MON, arg) > 0 {
+            if self.level_extras.peek_timer(ZOMBIFY_MON, arg) > 0 {
                 let t = self.stop_timer(ZOMBIFY_MON, arg);
                 self.start_timer((t * 2 / 3).max(1), TIMER_OBJECT, ZOMBIFY_MON, arg);
             }

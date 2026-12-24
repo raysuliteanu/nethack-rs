@@ -1152,7 +1152,7 @@ impl Game {
             && !self.catalog.monster_types[o.corpse_species as usize].is_rider()
         {
             let arg = TimerArg::Object(object);
-            let timeout = self.peek_timer(REVIVE_MON, arg);
+            let timeout = self.level_extras.peek_timer(REVIVE_MON, arg);
             if timeout != 0 {
                 self.stop_timer(REVIVE_MON, arg);
                 self.start_timer(timeout, TIMER_OBJECT, ROT_CORPSE, arg);

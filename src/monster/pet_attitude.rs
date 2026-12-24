@@ -89,7 +89,7 @@ impl Game {
             return TABU;
         }
         if kind == CORPSE
-            && self.peek_timer(
+            && self.level_extras.peek_timer(
                 crate::timer::ZOMBIFY_MON,
                 crate::timer::TimerArg::Object(object),
             ) != 0

@@ -676,7 +676,9 @@ unsafe extern "C" fn obj_timer_has(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let has = match lua_object(game, low) {
                 Some(object) if timer_is_object(t) => {
-                    game.peek_timer(t, crate::timer::TimerArg::Object(object)) != 0
+                    game.level_extras
+                        .peek_timer(t, crate::timer::TimerArg::Object(object))
+                        != 0
                 }
                 _ => false,
             };
@@ -697,9 +699,9 @@ unsafe extern "C" fn obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
             let t = timer_type(state, 2);
             let game = game(state);
             let when = match lua_object(game, low) {
-                Some(object) if timer_is_object(t) => {
-                    game.peek_timer(t, crate::timer::TimerArg::Object(object))
-                }
+                Some(object) if timer_is_object(t) => game
+                    .level_extras
+                    .peek_timer(t, crate::timer::TimerArg::Object(object)),
                 _ => 0,
             };
             ffi::lua_pushinteger(state, when);
@@ -753,7 +755,7 @@ unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
                 && when > 0
             {
                 let arg = crate::timer::TimerArg::Object(object);
-                if game.peek_timer(t, arg) != 0 {
+                if game.level_extras.peek_timer(t, arg) != 0 {
                     game.stop_timer(t, arg);
                 }
                 game.start_timer(when, crate::timer::TIMER_OBJECT, t, arg);

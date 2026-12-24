@@ -584,7 +584,7 @@ impl Game {
             && !self.unchanging()
             && !you.slimeproof();
         let nonrotting = non_rotting_corpse(self, species);
-        let rises_as_zombie = self.peek_timer(
+        let rises_as_zombie = self.level_extras.peek_timer(
             crate::timer::ZOMBIFY_MON,
             crate::timer::TimerArg::Object(object),
         ) != 0;

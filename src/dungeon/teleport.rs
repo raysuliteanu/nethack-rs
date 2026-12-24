@@ -17,7 +17,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::game::Game;
+use crate::game::{Game, LevelExtras};
 use crate::monster::Monster;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::MonsterCreationFlags;
@@ -305,45 +305,6 @@ use crate::game::MonsterId;
 use nethack_data::tables::MonsterType;
 
 impl Game {
-    /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
-    /// given the level's restricted arrival areas.
-    /// C: teleport.c:tele_jump_ok()
-    pub(crate) fn teleport_jump_allowed(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
-        if !is_on_map(x2, y2) {
-            return false;
-        }
-        let within = |x: i16, y: i16, low_x: i16, low_y: i16, high_x: i16, high_y: i16| {
-            x >= low_x && x <= high_x && y >= low_y && y <= high_y
-        };
-        for d in [
-            self.level_extras.down_destination,
-            self.level_extras.up_destination,
-        ] {
-            if d.excluded_low_x > 0 {
-                let from = within(
-                    x1,
-                    y1,
-                    d.excluded_low_x,
-                    d.excluded_low_y,
-                    d.excluded_high_x,
-                    d.excluded_high_y,
-                );
-                let to = within(
-                    x2,
-                    y2,
-                    d.excluded_low_x,
-                    d.excluded_low_y,
-                    d.excluded_high_x,
-                    d.excluded_high_y,
-                );
-                if from != to {
-                    return false;
-                }
-            }
-        }
-        true
-    }
-
     /// C: teleport.c:rloc_pos_ok(), for a monster on the map.
     fn relocate_position_ok(&mut self, x: i16, y: i16, monster: MonsterId) -> bool {
         let fake = self.monsters.get(monster).clone();
@@ -378,7 +339,7 @@ impl Game {
                 return false;
             }
         }
-        self.teleport_jump_allowed(xx, yy, x, y)
+        self.level_extras.teleport_jump_allowed(xx, yy, x, y)
     }
 
     /// Whether a monster coming from another level, going `up` or down, may
@@ -724,6 +685,44 @@ impl Game {
         }) {
             self.make_known(nethack_data::tables::ids::WAN_TELEPORTATION);
         }
+    }
+}
+
+impl LevelExtras {
+    /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
+    /// given the level's restricted arrival areas.
+    /// C: teleport.c:tele_jump_ok()
+    pub(crate) fn teleport_jump_allowed(&self, x1: i16, y1: i16, x2: i16, y2: i16) -> bool {
+        if !is_on_map(x2, y2) {
+            return false;
+        }
+        let within = |x: i16, y: i16, low_x: i16, low_y: i16, high_x: i16, high_y: i16| {
+            x >= low_x && x <= high_x && y >= low_y && y <= high_y
+        };
+        for d in [self.down_destination, self.up_destination] {
+            if d.excluded_low_x > 0 {
+                let from = within(
+                    x1,
+                    y1,
+                    d.excluded_low_x,
+                    d.excluded_low_y,
+                    d.excluded_high_x,
+                    d.excluded_high_y,
+                );
+                let to = within(
+                    x2,
+                    y2,
+                    d.excluded_low_x,
+                    d.excluded_low_y,
+                    d.excluded_high_x,
+                    d.excluded_high_y,
+                );
+                if from != to {
+                    return false;
+                }
+            }
+        }
+        true
     }
 }
 
