@@ -194,6 +194,21 @@ impl Game {
             if usize::try_from(kind.0).map_or(true, |k| k >= self.object_types.types.len()) {
                 return Err(SaveError::Invalid("object type"));
             }
+            // C indexes the monster types with the species of these; an
+            // empty tin and an egg of no kind have none. On other objects
+            // the field means something else.
+            let species = object.corpse_species;
+            let is_species = (i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&species);
+            let fits = if matches!(kind, CORPSE | STATUE | FIGURINE) || object.globby {
+                is_species
+            } else if matches!(kind, EGG | TIN) {
+                is_species || species == i32::from(NON_PM.0)
+            } else {
+                true
+            };
+            if !fits {
+                return Err(SaveError::Invalid("kind of monster"));
+            }
             if source == LevelSource::Bones {
                 let id = self.next_id();
                 self.bones_ids.insert(object.id, id);
@@ -1680,5 +1695,36 @@ mod tests {
         assert_refused(&save, |g| g.drain_weapon_skill(1));
         let save = damaged_save(|g| g.hero.skills_advanced = 61);
         assert_refused(&save, |g| g.drain_weapon_skill(1));
+    }
+
+    /// The save file of a new game whose hero also carries an object of
+    /// type `kind` with `corpse_species`.
+    fn save_carrying(kind: crate::tables::ObjectTypeId, corpse_species: i32) -> Vec<u8> {
+        damaged_save(|g| {
+            let object = g.make_object(kind, false, false);
+            g.objects.get_mut(object).corpse_species = corpse_species;
+            g.add_to_inventory(object);
+        })
+    }
+
+    /// Names everything the hero carries.
+    fn name_inventory(game: &mut Game) {
+        for object in game.objects.object_chain(game.inventory) {
+            game.full_object_name(object);
+        }
+    }
+
+    #[test]
+    fn impossible_species_of_objects_are_refused() {
+        use crate::tables::ids::{CORPSE, EGG, LEASH, NON_PM};
+        assert_refused(&save_carrying(CORPSE, 5000), name_inventory);
+        assert_refused(&save_carrying(EGG, -2), name_inventory);
+        // An egg of no kind, and a leash's pet, which the field also holds.
+        let none = i32::from(NON_PM.0);
+        assert_eq!(panic_from(&save_carrying(EGG, none), name_inventory), None);
+        assert_eq!(
+            panic_from(&save_carrying(LEASH, 5000), name_inventory),
+            None
+        );
     }
 }
