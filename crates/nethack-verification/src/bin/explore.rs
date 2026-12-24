@@ -658,8 +658,8 @@ impl Player {
                 command(name, Vec::new())
             }
             // C prints addresses with these.
-            26 if game.timers.is_empty() => command("timeout", Vec::new()),
-            26 if game.lights.is_empty() => command("lightsources", Vec::new()),
+            26 if game.level_extras.timers.is_empty() => command("timeout", Vec::new()),
+            26 if game.level_extras.lights.is_empty() => command("lightsources", Vec::new()),
             27 => command("wizbury", Vec::new()),
             28 => command("wizdetect", Vec::new()),
             29 => vec![0x14, b'.'],

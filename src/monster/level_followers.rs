@@ -296,7 +296,7 @@ impl Game {
             MIGR_SSTAIRS => stairs(self, None),
             MIGR_PORTAL if self.topology.in_endgame(self.hero.level) => {
                 // There is no arrival portal for endgame levels.
-                let area = self.up_destination;
+                let area = self.level_extras.up_destination;
                 let pick = |g: &mut Self, low: i16, high: i16| {
                     g.rng.range(i32::from(high - low + 1), low.into()) as i16
                 };

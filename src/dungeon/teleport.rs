@@ -315,7 +315,10 @@ impl Game {
         let within = |x: i16, y: i16, low_x: i16, low_y: i16, high_x: i16, high_y: i16| {
             x >= low_x && x <= high_x && y >= low_y && y <= high_y
         };
-        for d in [self.down_destination, self.up_destination] {
+        for d in [
+            self.level_extras.down_destination,
+            self.level_extras.up_destination,
+        ] {
             if d.excluded_low_x > 0 {
                 let from = within(
                     x1,
@@ -385,7 +388,7 @@ impl Game {
         let within = |low_x, low_y, high_x, high_y| {
             (low_x..=high_x).contains(&x) && (low_y..=high_y).contains(&y)
         };
-        let down = &self.down_destination;
+        let down = &self.level_extras.down_destination;
         if down.excluded_low_x != 0 && self.is_wizards_tower_level() {
             // Inside xor not within.
             return in_tower
@@ -396,7 +399,11 @@ impl Game {
                     down.excluded_high_y,
                 );
         }
-        let area = if up { &self.up_destination } else { down };
+        let area = if up {
+            &self.level_extras.up_destination
+        } else {
+            down
+        };
         area.low_x == 0
             || (within(area.low_x, area.low_y, area.high_x, area.high_y)
                 && (area.excluded_low_x == 0

@@ -954,12 +954,12 @@ pub(super) unsafe extern "C" fn des_message(state: *mut ffi::lua_State) -> c_int
                 .to_string_lossy()
                 .into_owned();
             let game = game(state);
-            match &mut game.level_message {
+            match &mut game.level_extras.level_message {
                 Some(text) => {
                     text.push('\n');
                     text.push_str(&msg);
                 }
-                None => game.level_message = Some(msg),
+                None => game.level_extras.level_message = Some(msg),
             }
         }
         0

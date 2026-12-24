@@ -263,9 +263,12 @@ fn assert_level_matches_c_as(
         assert_eq!(c_area, rust.level.bubble_area, "{context}: bubble area");
     }
     let (c_timers, c_timer_id) = c_timers();
-    assert_eq!(c_timers, rust.timers, "{context}: timers");
-    assert_eq!(c_timer_id, rust.next_timer_id, "{context}: timer id");
-    assert_eq!(c_lights(), rust.lights, "{context}: lights");
+    assert_eq!(c_timers, rust.level_extras.timers, "{context}: timers");
+    assert_eq!(
+        c_timer_id, rust.level_extras.next_timer_id,
+        "{context}: timer id"
+    );
+    assert_eq!(c_lights(), rust.level_extras.lights, "{context}: lights");
     assert_eq!(c_regions(), rust.level.regions, "{context}: regions");
     assert_eq!(
         c_exclusion_zones(),

@@ -128,9 +128,16 @@ fn assert_same_state(game: &mut Game, context: &str) {
         }
     }
     let (c_timers, c_timer_id) = c_timers();
-    assert_eq!(c_timers, game.timers, "{context}: timers");
-    assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
-    assert_eq!(c_lights(), game.lights, "{context}: light sources");
+    assert_eq!(c_timers, game.level_extras.timers, "{context}: timers");
+    assert_eq!(
+        c_timer_id, game.level_extras.next_timer_id,
+        "{context}: timer id"
+    );
+    assert_eq!(
+        c_lights(),
+        game.level_extras.lights,
+        "{context}: light sources"
+    );
     assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
     // SAFETY: as above.
     unsafe {
@@ -307,7 +314,8 @@ fn makemon_matches_c_for_candles() {
         for round in 0..20 {
             let context = format!("batch {batch} round {round}, makemon(gnome) in the Mines");
             lit_candles += usize::from(
-                game.timers
+                game.level_extras
+                    .timers
                     .iter()
                     .any(|t| t.function_index == nethack_rs::timer::BURN_OBJECT),
             );

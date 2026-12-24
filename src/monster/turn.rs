@@ -44,7 +44,7 @@ impl Game {
                 break;
             }
         }
-        if !self.lights.is_empty() {
+        if !self.level_extras.lights.is_empty() {
             // In case a monster moved with a light source.
             self.vision.full_recalc = true;
         }

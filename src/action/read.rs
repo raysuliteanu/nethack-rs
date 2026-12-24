@@ -2240,13 +2240,16 @@ impl Game {
     /// Puts out the light of an object at `at`.
     /// C: light.c:snuff_light_source()
     pub(crate) fn snuff_light_source(&mut self, at: Coord) {
-        let found = self
-            .lights
-            .iter()
-            .find_map(|light_source| match light_source.id {
-                crate::display::light::LightId::Object(o) if light_source.position == at => Some(o),
-                _ => None,
-            });
+        let found =
+            self.level_extras
+                .lights
+                .iter()
+                .find_map(|light_source| match light_source.id {
+                    crate::display::light::LightId::Object(o) if light_source.position == at => {
+                        Some(o)
+                    }
+                    _ => None,
+                });
         if let Some(object) = found
             && self.objects.get(object).lit
         {

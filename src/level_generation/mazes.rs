@@ -323,7 +323,7 @@ impl Game {
         }
         let position = Coord { x, y };
         self.level.invocation_position = Some(position);
-        self.invocation_position = position;
+        self.level_extras.invocation_position = position;
         position
     }
 
@@ -644,7 +644,7 @@ impl Game {
                 self.migrate_orc(monster, 0);
             }
         }
-        self.ransacked = false;
+        self.level_extras.ransacked = false;
     }
 }
 

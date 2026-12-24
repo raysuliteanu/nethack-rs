@@ -56,8 +56,11 @@ fn assert_same_creation(
         "{context}: object (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
-    assert_eq!(c_timers, game.timers, "{context}: timers");
-    assert_eq!(c_timer_id, game.next_timer_id, "{context}: timer id");
+    assert_eq!(c_timers, game.level_extras.timers, "{context}: timers");
+    assert_eq!(
+        c_timer_id, game.level_extras.next_timer_id,
+        "{context}: timer id"
+    );
     assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
@@ -239,8 +242,8 @@ fn splitobj_matches_c() {
                     "{context}: fobj"
                 );
                 let (c_timers, c_timer_id) = c_timers();
-                assert_eq!(c_timers, game.timers, "{context}: timers");
-                assert_eq!(c_timer_id, game.next_timer_id, "{context}");
+                assert_eq!(c_timers, game.level_extras.timers, "{context}: timers");
+                assert_eq!(c_timer_id, game.level_extras.next_timer_id, "{context}");
                 // SAFETY: as above.
                 let ctx = unsafe { &(*(&raw const g::svc)).context };
                 assert_eq!(ctx.ident, game.action_context.next_id, "{context}: ident");

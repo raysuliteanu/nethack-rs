@@ -845,7 +845,7 @@ impl Game {
             }
         }
         // Timed effects.
-        for t in &mut self.timers {
+        for t in &mut self.level_extras.timers {
             if t.function_index == crate::timer::MELT_ICE_AWAY
                 && let crate::timer::TimerArg::Location(c) = &mut t.argument
             {
@@ -1476,10 +1476,10 @@ impl Game {
                         excluded_high_y: r.excluded_area[3],
                     };
                     if r.kind == LR_TELE || r.kind == LR_UPTELE {
-                        self.up_destination = area;
+                        self.level_extras.up_destination = area;
                     }
                     if r.kind == LR_TELE || r.kind == LR_DOWNTELE {
-                        self.down_destination = area;
+                        self.level_extras.down_destination = area;
                     }
                 }
                 _ => {}
@@ -1499,7 +1499,9 @@ impl Game {
             self.level.graveyard = true;
         } else if self.topology.is_named(hero_level, "baalz") {
             self.baalzebub_fixup();
-        } else if hero_level.dungeon == self.topology.special_dungeons.mines && self.ransacked {
+        } else if hero_level.dungeon == self.topology.special_dungeons.mines
+            && self.level_extras.ransacked
+        {
             self.stolen_booty();
         }
         if self

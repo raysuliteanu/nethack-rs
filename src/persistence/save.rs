@@ -363,9 +363,10 @@ impl Game {
     /// C: timeout.c:write_timer()
     fn save_timers(&mut self, writer: &mut SaveWriter, of_level: bool, free: bool) {
         if !of_level {
-            writer.u64(self.next_timer_id);
+            writer.u64(self.level_extras.next_timer_id);
         }
         let (mut saved, rest): (Vec<_>, Vec<_>) = self
+            .level_extras
             .timers
             .iter()
             .cloned()
@@ -375,7 +376,7 @@ impl Game {
             writer.structure(timer);
         }
         if free {
-            self.timers = rest;
+            self.level_extras.timers = rest;
         }
     }
 
@@ -386,9 +387,12 @@ impl Game {
     /// C: light.c:write_ls()
     /// C: light.c:discard_flashes()
     fn save_lights(&mut self, writer: &mut SaveWriter, of_level: bool, free: bool) {
-        self.lights.retain(|light| light.id != LightId::Flash);
+        self.level_extras
+            .lights
+            .retain(|light| light.id != LightId::Flash);
         self.vision.full_recalc = false;
         let (mut saved, rest): (Vec<_>, Vec<_>) = self
+            .level_extras
             .lights
             .iter()
             .copied()
@@ -398,7 +402,7 @@ impl Game {
             writer.structure(light);
         }
         if free {
-            self.lights = rest;
+            self.level_extras.lights = rest;
         }
     }
 
@@ -457,8 +461,8 @@ impl Game {
             writer.sized(Some(&mut stairway));
         }
         writer.end_of_list();
-        writer.structure(&mut self.up_destination);
-        writer.structure(&mut self.down_destination);
+        writer.structure(&mut self.level_extras.up_destination);
+        writer.structure(&mut self.level_extras.down_destination);
         self.level.stasis_until -= turn;
         writer.structure(&mut FlagsOfLevel(&mut self.level));
         self.level.stasis_until += turn;
@@ -524,14 +528,16 @@ impl Game {
     /// objects, then the level itself. Migrating monsters and objects stay.
     /// C: save.c:savelev()
     pub fn save_level_and_free(&mut self) {
-        self.lights.retain(|light| light.id != LightId::Flash);
+        self.level_extras
+            .lights
+            .retain(|light| light.id != LightId::Flash);
         self.vision.full_recalc = false;
-        let timers = std::mem::take(&mut self.timers);
+        let timers = std::mem::take(&mut self.level_extras.timers);
         let is_kept = |timer: &_| !self.timer_is_local(timer);
-        self.timers = timers.into_iter().filter(is_kept).collect();
-        let lights = std::mem::take(&mut self.lights);
+        self.level_extras.timers = timers.into_iter().filter(is_kept).collect();
+        let lights = std::mem::take(&mut self.level_extras.lights);
         let is_kept = |light: &_| !self.light_is_local(light);
-        self.lights = lights.into_iter().filter(is_kept).collect();
+        self.level_extras.lights = lights.into_iter().filter(is_kept).collect();
         for monster in self.monsters.monster_chain(self.level.monsters) {
             self.drop_saved_objects(self.monsters.get(monster).inventory);
             self.drop_saved_monster(monster);
@@ -910,7 +916,7 @@ impl Game {
         let count = self.topology.max_ledger_number();
         writer.i32(count);
         writer.bytes(&self.dungeon_state.level_info[..count as usize]);
-        writer.coord(self.invocation_position);
+        writer.coord(self.level_extras.invocation_position);
         self.save_seen_levels(writer);
     }
 

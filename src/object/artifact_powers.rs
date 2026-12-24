@@ -423,6 +423,7 @@ impl Game {
             return;
         }
         match self
+            .level_extras
             .lights
             .iter_mut()
             .find(|l| l.id == crate::display::light::LightId::Object(object))

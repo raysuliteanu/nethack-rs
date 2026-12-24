@@ -98,8 +98,8 @@ impl Game {
             *reached = new_level.level;
         }
         // The stairs went with the old level; the arrival areas reset.
-        self.up_destination = Default::default();
-        self.down_destination = Default::default();
+        self.level_extras.up_destination = Default::default();
+        self.level_extras.down_destination = Default::default();
         self.make_level(data_dir, strong_seed)
     }
 

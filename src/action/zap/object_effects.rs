@@ -519,7 +519,7 @@ impl Game {
         let (object_x, object_y) = (o.position.x, o.position.y);
         self.extract_object(object);
         // What falls from above lands where the hero would.
-        let area = self.down_destination;
+        let area = self.level_extras.down_destination;
         let restricted = object_x == 0 && area.low_x != 0;
         let was_in_tower = self.in_wizards_tower(Coord {
             x: object_x,

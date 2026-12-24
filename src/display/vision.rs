@@ -1445,8 +1445,8 @@ impl Game {
         const LSF_SHOW: i16 = 0x1;
         let mut at_hero_range = 0;
         let hero = self.hero.position;
-        for i in 0..self.lights.len() {
-            let mut light_source = self.lights[i];
+        for i in 0..self.level_extras.lights.len() {
+            let mut light_source = self.level_extras.lights[i];
             light_source.flags &= !LSF_SHOW;
             match light_source.id {
                 crate::display::light::LightId::Object(object) => {
@@ -1483,7 +1483,7 @@ impl Game {
                     at_hero_range = light_source.range;
                 }
             }
-            self.lights[i] = light_source;
+            self.level_extras.lights[i] = light_source;
             if light_source.flags & LSF_SHOW == 0 {
                 continue;
             }

@@ -857,7 +857,7 @@ impl crate::game::Game {
     /// C: dungeon.c:In_W_tower()
     pub(crate) fn in_wizards_tower(&self, at: Coord) -> bool {
         let Coord { x, y } = at;
-        let d = &self.down_destination;
+        let d = &self.level_extras.down_destination;
         self.is_wizards_tower_level()
             && d.excluded_low_x != 0
             && (d.excluded_low_x..=d.excluded_high_x).contains(&x)

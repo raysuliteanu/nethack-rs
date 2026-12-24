@@ -601,11 +601,14 @@ impl Game {
     fn move_into_bones(&mut self, reader: &mut SaveReader) -> bool {
         let objects = self.objects.clone();
         let monsters = self.monsters.clone();
-        let (timers, lights) = (self.timers.clone(), self.lights.clone());
+        let (timers, lights) = (
+            self.level_extras.timers.clone(),
+            self.level_extras.lights.clone(),
+        );
         let restored: Result<(), SaveError> = self.restore_level(reader, None, LevelSource::Bones);
         if restored.is_err() {
             (self.objects, self.monsters) = (objects, monsters);
-            (self.timers, self.lights) = (timers, lights);
+            (self.level_extras.timers, self.level_extras.lights) = (timers, lights);
             self.level = Default::default();
             self.print_message("Discarding unusable bones; no need to panic...");
             return false;

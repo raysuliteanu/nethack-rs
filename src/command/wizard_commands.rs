@@ -1189,8 +1189,8 @@ impl Game {
         self.action_context.polearm.hit_monster = None;
         self.free_hero_from_trap(false);
         self.check_special_room(true);
-        self.up_destination = Default::default();
-        self.down_destination = Default::default();
+        self.level_extras.up_destination = Default::default();
+        self.level_extras.down_destination = Default::default();
         self.set_hero_stuck_to(None);
         self.hero.underwater = false;
         self.hero.undetected = false;
@@ -1294,7 +1294,7 @@ impl Game {
         }
         self.redraw_screen();
         self.flush_screen(true);
-        if let Some(message) = self.level_message.take() {
+        if let Some(message) = self.level_extras.level_message.take() {
             self.deliver_by_message(&message);
         }
         self.check_special_room(false);

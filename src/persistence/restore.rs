@@ -444,7 +444,7 @@ impl Game {
                 kind: LS_OBJECT,
                 id: LightId::Flash,
             })?;
-            self.lights.insert(0, light);
+            self.level_extras.lights.insert(0, light);
         }
         Ok(())
     }
@@ -458,16 +458,16 @@ impl Game {
     /// C: restore.c:reset_oattached_mids()
     fn relink(&mut self, source: LevelSource, timers: &[u64]) -> Result<(), SaveError> {
         if source == LevelSource::Bones {
-            for index in 0..self.timers.len() {
-                if timers.contains(&self.timers[index].id)
-                    && let TimerArg::Object(old) = self.timers[index].argument
+            for index in 0..self.level_extras.timers.len() {
+                if timers.contains(&self.level_extras.timers[index].id)
+                    && let TimerArg::Object(old) = self.level_extras.timers[index].argument
                     && let Some(new) = self.id_from_bones(old.0)
                 {
-                    self.timers[index].argument = TimerArg::Object(ObjectId(new));
+                    self.level_extras.timers[index].argument = TimerArg::Object(ObjectId(new));
                 }
             }
-            for index in 0..self.lights.len() {
-                let new = match self.lights[index].id {
+            for index in 0..self.level_extras.lights.len() {
+                let new = match self.level_extras.lights[index].id {
                     LightId::Object(ObjectId(old)) => self
                         .id_from_bones(old)
                         .map(|id| LightId::Object(ObjectId(id))),
@@ -477,7 +477,7 @@ impl Game {
                     LightId::Hero | LightId::Flash => None,
                 };
                 if let Some(new) = new {
-                    self.lights[index].id = new;
+                    self.level_extras.lights[index].id = new;
                 }
             }
             for id in self.objects.object_chain(self.level.floor_objects) {
@@ -494,12 +494,16 @@ impl Game {
                 extensions.monster_id = bones_ids.get(&old).copied().unwrap_or(0);
             }
         }
-        let timers_found = self.timers.iter().all(|timer| match timer.argument {
-            TimerArg::Object(id) => self.objects.contains(id),
-            TimerArg::Monster(_) => false, // C has no monster timers.
-            _ => true,
-        });
-        let lights_found = self.lights.iter().all(|light| match light.id {
+        let timers_found = self
+            .level_extras
+            .timers
+            .iter()
+            .all(|timer| match timer.argument {
+                TimerArg::Object(id) => self.objects.contains(id),
+                TimerArg::Monster(_) => false, // C has no monster timers.
+                _ => true,
+            });
+        let lights_found = self.level_extras.lights.iter().all(|light| match light.id {
             LightId::Object(id) => self.objects.contains(id),
             LightId::Monster(id) => self.monsters.contains(id),
             LightId::Hero | LightId::Flash => true,
@@ -816,8 +820,8 @@ impl Game {
             }
             self.level.stairs.insert(0, stairway);
         }
-        self.up_destination = reader.structure(Default::default())?;
-        self.down_destination = reader.structure(Default::default())?;
+        self.level_extras.up_destination = reader.structure(Default::default())?;
+        self.level_extras.down_destination = reader.structure(Default::default())?;
         reader.structure(FlagsOfLevel(&mut self.level))?;
         self.level.stasis_until = self.level.stasis_until.wrapping_add(self.clock.moves);
         let door_room = reader.count()?;
@@ -909,7 +913,7 @@ impl Game {
         self.relink(source, &restored)?;
         self.program.bones_ids.clear();
         if self.hero.level.level != 0 && self.topology.is_invocation_level(self.hero.level) {
-            self.level.invocation_position = Some(self.invocation_position);
+            self.level.invocation_position = Some(self.level_extras.invocation_position);
         }
         Ok(())
     }
@@ -938,9 +942,9 @@ impl Game {
             );
             // C's timers do not know their objects again yet, so that ice does
             // not change how fast a corpse rots.
-            let timers = std::mem::take(&mut self.timers);
+            let timers = std::mem::take(&mut self.level_extras.timers);
             self.place_object(id, x, y);
-            self.timers = timers;
+            self.level_extras.timers = timers;
             if self.hero.level.level != 0 {
                 let mask = self.objects.get(id).worn_mask;
                 if mask.intersects(W_BALL | W_CHAIN) {
@@ -1206,7 +1210,7 @@ impl Game {
             };
             self.loop_state.delayed_killers.insert(0, delayed);
         }
-        self.next_timer_id = reader.u64()?;
+        self.level_extras.next_timer_id = reader.u64()?;
         self.restore_timers(reader, 0)?;
         self.restore_lights(reader)?;
         self.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
@@ -1393,7 +1397,7 @@ impl Game {
         }
         self.dungeon_state.level_info = reader.take(count)?.to_vec();
         self.dungeon_state.level_info.resize(MAX_LEVELS, 0);
-        self.invocation_position = reader.coord()?;
+        self.level_extras.invocation_position = reader.coord()?;
         self.restore_seen_levels(reader)?;
         for _ in 0..reader.count()? {
             let level = reader.structure(PlacedLevel {

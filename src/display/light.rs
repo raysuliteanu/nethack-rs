@@ -53,11 +53,12 @@ impl Game {
     /// C: light.c:delete_ls()
     pub(crate) fn delete_light_source(&mut self, type_: i16, id: LightId) {
         if let Some(index) = self
+            .level_extras
             .lights
             .iter()
             .position(|light| light.kind == type_ && light.id == id)
         {
-            self.lights.remove(index);
+            self.level_extras.lights.remove(index);
             self.vision.full_recalc = true;
         } else {
             // Upstream bug UB-069 (docs/upstream-bugs.md): a hero who turns
@@ -76,7 +77,7 @@ impl Game {
         if !(0..=MAX_RADIUS).contains(&range) || range == 0 {
             return;
         }
-        self.lights.insert(
+        self.level_extras.lights.insert(
             0,
             LightSource {
                 position: Coord { x, y },
@@ -98,7 +99,7 @@ impl Game {
         if self.level.cell(at).expect("on the map").lit {
             return;
         }
-        self.lights.insert(
+        self.level_extras.lights.insert(
             0,
             LightSource {
                 position: at,
@@ -138,6 +139,7 @@ impl Game {
     /// C: light.c:show_transient_light()
     pub(crate) fn show_lit_object_flying(&mut self, object: ObjectId, x: i16, y: i16) {
         let range = self
+            .level_extras
             .lights
             .iter()
             .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(object))
@@ -157,9 +159,9 @@ impl Game {
     /// C: light.c:transient_light_cleanup()
     /// C: light.c:discard_flashes()
     pub(crate) fn transient_light_cleanup(&mut self) {
-        let n = self.lights.len();
-        self.lights.retain(|l| l.id != LightId::Flash);
-        if self.lights.len() != n {
+        let n = self.level_extras.lights.len();
+        self.level_extras.lights.retain(|l| l.id != LightId::Flash);
+        if self.level_extras.lights.len() != n {
             self.vision.full_recalc = true;
         }
         if self.vision.full_recalc {
@@ -187,20 +189,21 @@ impl Game {
     /// C: light.c:obj_split_light_source()
     pub(crate) fn object_split_light_source(&mut self, source: ObjectId, destination: ObjectId) {
         let Some(i) = self
+            .level_extras
             .lights
             .iter()
             .position(|l| l.kind == LS_OBJECT && l.id == LightId::Object(source))
         else {
             return;
         };
-        let mut new = self.lights[i];
+        let mut new = self.level_extras.lights[i];
         if Self::is_candle(self.objects.get(source).kind) {
-            self.lights[i].range = self.candle_light_range(source);
+            self.level_extras.lights[i].range = self.candle_light_range(source);
             new.range = self.candle_light_range(destination);
             self.vision.full_recalc = true;
         }
         new.id = LightId::Object(destination);
-        self.lights.insert(0, new);
+        self.level_extras.lights.insert(0, new);
         self.objects.get_mut(destination).lit = true;
     }
 
@@ -213,6 +216,7 @@ impl Game {
         }
         let range = self.candle_light_range(destination);
         if let Some(light_source) = self
+            .level_extras
             .lights
             .iter_mut()
             .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(destination))

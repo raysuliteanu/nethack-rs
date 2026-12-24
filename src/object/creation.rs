@@ -2363,7 +2363,7 @@ impl Game {
         for content in self.objects.object_chain(o.contents) {
             self.object_mut(content).container = Some(new);
         }
-        for timer in &mut self.timers {
+        for timer in &mut self.level_extras.timers {
             if timer.argument == TimerArg::Object(old) {
                 timer.argument = TimerArg::Object(new);
             }

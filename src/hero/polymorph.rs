@@ -455,7 +455,10 @@ impl Game {
 
     /// The hero's own light source, for being a monster that emits light.
     fn hero_light(&self) -> Option<&crate::display::light::LightSource> {
-        self.lights.iter().find(|l| l.id == LightId::Hero)
+        self.level_extras
+            .lights
+            .iter()
+            .find(|l| l.id == LightId::Hero)
     }
 
     /// Whether the hero is a vampire in another shape.

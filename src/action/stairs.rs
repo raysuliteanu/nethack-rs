@@ -563,8 +563,8 @@ impl Game {
             *reached = new_level.level;
         }
         // The special level code may override these.
-        self.up_destination = Default::default();
-        self.down_destination = Default::default();
+        self.level_extras.up_destination = Default::default();
+        self.level_extras.down_destination = Default::default();
 
         let new = self.dungeon_state.level_info[new_ledger as usize]
             & crate::program::playground::HAS_FILE
@@ -735,7 +735,7 @@ impl Game {
 
         // Messages after the screen reset.
         self.report_materializing();
-        if let Some(msg) = self.level_message.take() {
+        if let Some(msg) = self.level_extras.level_message.take() {
             self.deliver_by_message(&msg);
         }
         let in_hell = self.topology.in_hell(hero_level);
@@ -859,12 +859,12 @@ impl Game {
     pub(crate) fn hero_on_random_spot(&mut self, up: bool, in_tower: bool) {
         let (mut area, kind) = if up && !(in_tower && self.is_wizards_tower_level()) {
             (
-                self.up_destination,
+                self.level_extras.up_destination,
                 crate::level_generation::special_level::LR_UPTELE,
             )
         } else {
             (
-                self.down_destination,
+                self.level_extras.down_destination,
                 crate::level_generation::special_level::LR_DOWNTELE,
             )
         };

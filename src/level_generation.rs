@@ -518,8 +518,8 @@ impl Game {
         self.level.random_monster_generation = true;
         self.level.death_drops = true;
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
-        self.made_branch = false;
-        self.level_message = None;
+        self.level_extras.made_branch = false;
+        self.level_extras.level_message = None;
         self.reset_map_origin_and_size();
     }
 }
@@ -773,7 +773,7 @@ impl Game {
         let Some(br) = br else {
             return;
         };
-        if self.made_branch {
+        if self.level_extras.made_branch {
             return;
         }
         if x == 0 && self.level.rooms.is_empty() {
@@ -819,7 +819,7 @@ impl Game {
         }
         // Set even without stairs: one branch per level, so a failure now
         // would fail again.
-        self.made_branch = true;
+        self.level_extras.made_branch = true;
     }
 
     /// A magic portal at `at` to `destination`.
@@ -1309,7 +1309,8 @@ impl Game {
             }
         };
         // This kludge only works as long as Orcish Town is minetn-1.
-        self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines
+        self.level_extras.ransacked = self.hero.level.dungeon
+            == self.topology.special_dungeons.mines
             && level_file == "minetn-1";
         self.level_generation.making_themed_rooms = false;
         self.level_generation.making_level = true;

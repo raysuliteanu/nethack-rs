@@ -107,6 +107,7 @@ impl Game {
             "start_timer ({kind}: {index_of_function})"
         );
         if self
+            .level_extras
             .timers
             .iter()
             .any(|t| t.kind == kind && t.function_index == index_of_function && t.argument == arg)
@@ -119,13 +120,13 @@ impl Game {
         }
         let timer = Timer {
             timeout: self.clock.moves + when,
-            id: self.next_timer_id,
+            id: self.level_extras.next_timer_id,
             kind,
             function_index: index_of_function,
             argument: arg,
             needs_fixup: false,
         };
-        self.next_timer_id = self.next_timer_id.wrapping_add(1);
+        self.level_extras.next_timer_id = self.level_extras.next_timer_id.wrapping_add(1);
         self.insert_timer(timer);
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (kind, arg) {
             self.objects.get_mut(object).timer_count += 1;
@@ -136,21 +137,23 @@ impl Game {
     /// C: timeout.c:insert_timer()
     pub(crate) fn insert_timer(&mut self, timer: Timer) {
         let at = self
+            .level_extras
             .timers
             .iter()
             .position(|t| t.timeout >= timer.timeout)
-            .unwrap_or(self.timers.len());
-        self.timers.insert(at, timer);
+            .unwrap_or(self.level_extras.timers.len());
+        self.level_extras.timers.insert(at, timer);
     }
 
     /// Removes the first timer `function_index` for `arg`.
     /// C: timeout.c:remove_timer()
     fn remove_timer(&mut self, index_of_function: i16, arg: TimerArg) -> Option<Timer> {
         let at = self
+            .level_extras
             .timers
             .iter()
             .position(|t| t.function_index == index_of_function && t.argument == arg)?;
-        Some(self.timers.remove(at))
+        Some(self.level_extras.timers.remove(at))
     }
 
     /// Stops timer `function_index` for `arg`, returning the turns it had left,
@@ -172,7 +175,8 @@ impl Game {
     /// The turn timer `function_index` for `arg` goes off, or 0 if none.
     /// C: timeout.c:peek_timer()
     pub(crate) fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
-        self.timers
+        self.level_extras
+            .timers
             .iter()
             .find(|t| t.function_index == index_of_function && t.argument == arg)
             .map_or(0, |t| t.timeout)
@@ -183,13 +187,15 @@ impl Game {
     pub(crate) fn object_stop_timers(&mut self, object: ObjectId) {
         let arg = TimerArg::Object(object);
         let burning = self
+            .level_extras
             .timers
             .iter()
             .find(|t| {
                 t.kind == TIMER_OBJECT && t.argument == arg && t.function_index == BURN_OBJECT
             })
             .copied();
-        self.timers
+        self.level_extras
+            .timers
             .retain(|t| !(t.kind == TIMER_OBJECT && t.argument == arg));
         if let Some(burn) = burning {
             self.cleanup_burn(object, burn.timeout);
@@ -221,6 +227,7 @@ impl Game {
     /// C: timeout.c:obj_split_timers()
     pub(crate) fn object_split_timers(&mut self, source: ObjectId, destination: ObjectId) {
         let copies: Vec<Timer> = self
+            .level_extras
             .timers
             .iter()
             .filter(|t| t.kind == TIMER_OBJECT && t.argument == TimerArg::Object(source))
@@ -244,7 +251,8 @@ impl Game {
     /// C: timeout.c:spot_time_expires()
     pub(crate) fn spot_time_left(&self, at: Coord, function_index: i16) -> i64 {
         let arg = TimerArg::Location(at);
-        self.timers
+        self.level_extras
+            .timers
             .iter()
             .find(|t| {
                 t.kind == TIMER_LEVEL && t.function_index == function_index && t.argument == arg
@@ -257,7 +265,7 @@ impl Game {
     /// C: timeout.c:spot_stop_timers()
     pub(crate) fn spot_stop_timers(&mut self, x: i16, y: i16, index_of_function: i16) {
         let arg = TimerArg::Location(Coord { x, y });
-        self.timers.retain(|t| {
+        self.level_extras.timers.retain(|t| {
             !(t.kind == TIMER_LEVEL && t.function_index == index_of_function && t.argument == arg)
         });
     }
@@ -1342,10 +1350,10 @@ impl Game {
     pub(crate) fn run_timers(&mut self) {
         // The list is ordered: done when the first timer is in the
         // future. Each function may add or remove timers.
-        while let Some(first) = self.timers.first()
+        while let Some(first) = self.level_extras.timers.first()
             && first.timeout <= self.clock.moves
         {
-            let current = self.timers.remove(0);
+            let current = self.level_extras.timers.remove(0);
             if let TimerArg::Object(o) = current.argument {
                 self.objects.get_mut(o).timer_count -= 1;
             }

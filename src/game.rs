@@ -654,6 +654,53 @@ pub struct OffLevelLists {
     pub(crate) following_pets: Option<MonsterId>,
 }
 
+/// What belongs to the current level beside its map: the timers and light
+/// sources, where arrivals land, the message shown on arrival, where the
+/// vibrating square is, and what level creation noted of the level.
+pub struct LevelExtras {
+    /// In timeout order.
+    /// C: gt.timer_base
+    pub timers: Vec<crate::timer::Timer>,
+    /// C: svt.timer_id
+    pub next_timer_id: u64,
+    /// The light sources, first first.
+    /// C: gl.light_base
+    pub lights: Vec<crate::display::light::LightSource>,
+    /// Shown when the hero arrives on the level.
+    /// C: gl.lev_message
+    pub(crate) level_message: Option<String>,
+    /// This Minetown is Orcish Town.
+    /// C: gr.ransacked
+    pub(crate) ransacked: bool,
+    /// Where arrivals from below and above land on this level.
+    /// C: svu.updest
+    pub(crate) up_destination: crate::level_generation::special_level::DestinationArea,
+    /// C: svd.dndest
+    pub(crate) down_destination: crate::level_generation::special_level::DestinationArea,
+    /// The level's branch stairs or portal exist.
+    /// C: gm.made_branch
+    pub(crate) made_branch: bool,
+    /// Where the vibrating square is.
+    /// C: svi.inv_pos
+    pub(crate) invocation_position: nethack_data::support::coord::Coord,
+}
+
+impl Default for LevelExtras {
+    fn default() -> Self {
+        Self {
+            timers: Vec::new(),
+            next_timer_id: 1,
+            lights: Vec::new(),
+            ransacked: false,
+            level_message: None,
+            up_destination: Default::default(),
+            down_destination: Default::default(),
+            made_branch: false,
+            invocation_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
+        }
+    }
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -809,11 +856,9 @@ pub struct Game {
     /// The objects and monsters on no level's map: moving to another level,
     /// on a shop bill, or following the hero.
     pub off_level_lists: OffLevelLists,
-    /// In timeout order.
-    /// C: gt.timer_base
-    pub timers: Vec<crate::timer::Timer>,
-    /// C: svt.timer_id
-    pub next_timer_id: u64,
+    /// The timers and light sources, where arrivals land, and the other
+    /// state of the current level beside its map.
+    pub level_extras: LevelExtras,
     /// The state of the level being made, and of the level script making it.
     pub level_generation: crate::level_generation::LevelGeneration,
     /// The core Lua script's state and callbacks, and the game the tutorial
@@ -837,29 +882,12 @@ pub struct Game {
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
     pub(crate) corpses_never_revive: bool,
-    /// The light sources, first first.
-    /// C: gl.light_base
-    pub lights: Vec<crate::display::light::LightSource>,
-    /// Shown when the hero arrives on the level.
-    /// C: gl.lev_message
-    pub(crate) level_message: Option<String>,
-    /// This Minetown is Orcish Town.
-    /// C: gr.ransacked
-    pub(crate) ransacked: bool,
-    /// Where arrivals from below and above land on this level.
-    /// C: svu.updest
-    pub(crate) up_destination: crate::level_generation::special_level::DestinationArea,
-    /// C: svd.dndest
-    pub(crate) down_destination: crate::level_generation::special_level::DestinationArea,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub(crate) fruits: Vec<crate::object::names::Fruit>,
     /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
     pub(crate) live_log_kinds: i64,
-    /// The level's branch stairs or portal exist.
-    /// C: gm.made_branch
-    pub(crate) made_branch: bool,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
@@ -944,9 +972,6 @@ pub struct Game {
     /// Called each time the game has written a save file or a bones file,
     /// with the description of what the file holds.
     pub saved_file_hook: Option<SavedFileHook>,
-    /// Where the vibrating square is.
-    /// C: svi.inv_pos
-    pub(crate) invocation_position: nethack_data::support::coord::Coord,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
     pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
@@ -1042,8 +1067,7 @@ impl Game {
             display_state: DisplayState::default(),
             program: Default::default(),
             off_level_lists: OffLevelLists::default(),
-            timers: Vec::new(),
-            next_timer_id: 1,
+            level_extras: LevelExtras::default(),
             level_generation: Default::default(),
             core_script: Default::default(),
             key_bindings: crate::command::KeyBindings::default(),
@@ -1053,14 +1077,8 @@ impl Game {
             death_state: Default::default(),
             fight_state: Default::default(),
             corpses_never_revive: false,
-            lights: Vec::new(),
             fruits: Vec::new(),
-            ransacked: false,
-            level_message: None,
-            up_destination: Default::default(),
-            down_destination: Default::default(),
             live_log_kinds: 0,
-            made_branch: false,
             oracle_offsets: None,
             multi_turn: 0,
             command_count: 0,
@@ -1095,7 +1113,6 @@ impl Game {
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
-            invocation_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
             bones_fruits: Vec::new(),
             strong_seed: None,
         }

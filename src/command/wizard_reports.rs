@@ -464,12 +464,12 @@ impl Game {
             "Active timeout queue:".to_owned(),
             String::new(),
         ];
-        if self.timers.is_empty() {
+        if self.level_extras.timers.is_empty() {
             lines.push(" <empty>".to_owned());
         } else {
             lines.push("timeout  id   kind   call".to_owned());
         }
-        for timer in &self.timers {
+        for timer in &self.level_extras.timers {
             let kind = match timer.kind {
                 TIMER_LEVEL => "level",
                 TIMER_GLOBAL => "global",
@@ -579,13 +579,13 @@ impl Game {
             format!("Mobile light sources: hero @ ({:2},{:2})", hero.x, hero.y),
             String::new(),
         ];
-        if self.lights.is_empty() {
+        if self.level_extras.lights.is_empty() {
             lines.push("<none>".to_owned());
         } else {
             lines.push("location range flags  type    id".to_owned());
             lines.push("-------- ----- ------ ----  -------".to_owned());
         }
-        for light in &self.lights {
+        for light in &self.level_extras.lights {
             let what = match (light.kind, light.id) {
                 (LS_OBJECT, _) => "obj",
                 (LS_MONSTER, LightId::Hero) => "you",
@@ -1074,12 +1074,12 @@ impl Game {
         );
         list(
             format!("light sources, size {}", c_size::LIGHT_SOURCE),
-            each(self.lights.len(), c_size::LIGHT_SOURCE),
+            each(self.level_extras.lights.len(), c_size::LIGHT_SOURCE),
             false,
         );
         list(
             format!("timers, size {}", c_size::TIMER),
-            each(self.timers.len(), c_size::TIMER),
+            each(self.level_extras.timers.len(), c_size::TIMER),
             false,
         );
         list(
