@@ -1109,10 +1109,22 @@ impl Game {
         }
 
         if self.options.instance_flags.suppress_price == 0 {
-            base.push_str(&self.price_suffix(object, with_price));
-            if self.options.instance_flags.price_quotes {
-                let kind = self.objects.get(object).kind;
-                base.push_str(&self.price_quote(kind));
+            let suffix = self.price_suffix(object, with_price);
+            // Prices quoted before go after a name with no price, of an
+            // object whose look is known; for an object asked about for its
+            // price, the hero must have seen it even with `override_id`.
+            let seen = if with_price {
+                o.description_known
+            } else {
+                description_known
+            };
+            let quotes = suffix.is_empty()
+                && self.options.instance_flags.price_quotes
+                && seen
+                && !self.catalog.object_types.types[o.kind.index()].name_known;
+            base.push_str(&suffix);
+            if quotes {
+                base.push_str(&self.price_quote(o.kind));
             }
         }
 
@@ -1367,7 +1379,7 @@ impl Game {
     }
 
     /// The name of `object` as the cause of the hero's death: fully known,
-    /// without its curse state, erosion proofing, grease or poison.
+    /// without its curse state, erosion proofing, contents, grease or poison.
     /// C: objnam.c:killer_xname()
     pub fn killer_object_name(&mut self, object: ObjectId) -> String {
         if self.objects.get(object).artifact != 0 {
@@ -1380,6 +1392,7 @@ impl Game {
             o.description_known = true;
             o.buc_known = false;
             o.erosion_proof_known = false;
+            o.contents_known = false;
             o.greased = false;
             if o.kind != POT_WATER {
                 o.blessed = false;
@@ -1424,8 +1437,12 @@ impl Game {
             base = format!("{quantity} {base}");
         }
         if let Some(verb) = verb {
+            // The name is shortened if need be so that the verb fits.
+            let tense = self.object_tense(object, verb);
+            let room = crate::interface::message::BUFSZ.saturating_sub(2 + tense.len());
+            base.truncate(base.floor_char_boundary(room));
             base.push(' ');
-            base.push_str(&self.object_tense(object, verb));
+            base.push_str(&tense);
         }
         base
     }

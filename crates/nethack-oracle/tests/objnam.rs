@@ -129,7 +129,7 @@ fn makeplural_matches_c() {
 }
 
 /// Wishes whose every step is ported.
-const WISHES: [&str; 47] = [
+const WISHES: [&str; 55] = [
     "scroll of teleportation",
     "ring of teleportation",
     "wand of teleportation",
@@ -177,6 +177,14 @@ const WISHES: [&str; 47] = [
     "potion",
     "wand",
     "spellbook",
+    "amulet of flight",
+    "scroll of identification",
+    "spellbook of identification",
+    "ring of constitution",
+    "ring of strength",
+    "ring of damage",
+    "Helmet of brilliance",
+    "zombifying human corpse",
 ];
 
 #[test]

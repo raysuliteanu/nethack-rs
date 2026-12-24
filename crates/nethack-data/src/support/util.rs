@@ -374,6 +374,15 @@ pub fn substitute(s: &[u8], original: &[u8], replacement: &[u8]) -> Vec<u8> {
     }
 }
 
+/// [`substitute`], finding `original` in any case.
+/// C: hacklib.c:strsubsti()
+pub fn substitute_ignore_case(s: &[u8], original: &[u8], replacement: &[u8]) -> Vec<u8> {
+    match find_substring_ignore_case(s, original) {
+        Some(at) => [&s[..at], replacement, &s[at + original.len()..]].concat(),
+        None => s.to_vec(),
+    }
+}
+
 /// The first position of `needle`, which an empty needle matches at 0, as
 /// `strstr()` finds it.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {

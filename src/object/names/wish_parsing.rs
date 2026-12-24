@@ -67,12 +67,13 @@ fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     } else if find_substring_ignore_case(o_str, b"helm").is_some()
         && find_substring_ignore_case(u_str, b"helmet").is_some()
     {
-        let buf = nethack_data::support::util::substitute(u_str, b"helmet", b"helm");
+        let buf = nethack_data::support::util::substitute_ignore_case(u_str, b"helmet", b"helm");
         return wish_match(&buf, o_str, true);
     } else if find_substring_ignore_case(o_str, b"gauntlets").is_some()
         && find_substring_ignore_case(u_str, b"gloves").is_some()
     {
-        let buf = nethack_data::support::util::substitute(u_str, b"gloves", b"gauntlets");
+        let buf =
+            nethack_data::support::util::substitute_ignore_case(u_str, b"gloves", b"gauntlets");
         return wish_match(&buf, o_str, true);
     } else if o_str.starts_with(DETECT_SP) {
         // "<foo> detection" against "detect <foo>"
@@ -188,7 +189,7 @@ const O_RANGES: [(&[u8], i8, ObjectTypeId, ObjectTypeId); 19] = [
 
 /// Alternate spellings.
 /// C: spellings[]
-const SPELLINGS: [(&[u8], ObjectTypeId); 46] = [
+const SPELLINGS: [(&[u8], ObjectTypeId); 52] = [
     (b"pickax", PICK_AXE),
     (b"whip", BULLWHIP),
     (b"saber", SILVER_SABER),
@@ -199,6 +200,7 @@ const SPELLINGS: [(&[u8], ObjectTypeId); 46] = [
     (b"iron ball", HEAVY_IRON_BALL),
     (b"lantern", BRASS_LANTERN),
     (b"mattock", DWARVISH_MATTOCK),
+    (b"amulet of flight", AMULET_OF_FLYING),
     (b"amulet of poison resistance", AMULET_VERSUS_POISON),
     (b"amulet of protection", AMULET_OF_GUARDING),
     (b"amulet of telepathy", AMULET_OF_ESP),
@@ -209,6 +211,8 @@ const SPELLINGS: [(&[u8], ObjectTypeId); 46] = [
     (b"silver shield", SHIELD_OF_REFLECTION),
     (b"potion of sleep", POT_SLEEPING),
     (b"scroll of recharging", SCR_CHARGING),
+    (b"scroll of identification", SCR_IDENTIFY),
+    (b"spellbook of identification", SPE_IDENTIFY),
     (b"recharging", SCR_CHARGING),
     (b"stone", ROCK),
     (b"camera", EXPENSIVE_CAMERA),
@@ -233,6 +237,9 @@ const SPELLINGS: [(&[u8], ObjectTypeId); 46] = [
         RIN_PROTECTION_FROM_SHAPE_CHAN,
     ),
     (b"accuracy", RIN_INCREASE_ACCURACY),
+    (b"ring of constitution", RIN_GAIN_CONSTITUTION),
+    (b"ring of strength", RIN_GAIN_STRENGTH),
+    (b"ring of damage", RIN_INCREASE_DAMAGE),
     (b"box", LARGE_BOX),
     (b"luck stone", LUCKSTONE),
     (b"load stone", LOADSTONE),
@@ -309,6 +316,9 @@ struct ObjectNameParse {
     poisoned: bool,
     /// C: isgreased
     greased: bool,
+    /// A corpse that will rise as a zombie.
+    /// C: zombify
+    zombify: bool,
     /// C: eroded
     erosion: i32,
     /// C: eroded2
@@ -507,6 +517,7 @@ impl Game {
             cursed: false,
             poisoned: false,
             greased: false,
+            zombify: false,
             erosion: 0,
             corrosion: 0,
             erosion_proof: false,
@@ -718,7 +729,7 @@ impl Game {
             } else if pick(&[b"greased "]) {
                 d.greased = true;
             } else if pick(&[b"zombifying "]) {
-                // Only for corpses, which need a monster type.
+                d.zombify = true;
             } else if pick(&[b"very "]) {
                 d.very = 1;
             } else if pick(&[b"thoroughly "]) {
@@ -1458,7 +1469,13 @@ impl Game {
 
     /// Makes `object`, of type `kind`, one of `species` as far as a wish can.
     /// C: objnam.c:readobjnam()
-    fn set_wished_species(&mut self, object: ObjectId, kind: ObjectTypeId, species: Species) {
+    fn set_wished_species(
+        &mut self,
+        object: ObjectId,
+        kind: ObjectTypeId,
+        species: Species,
+        zombify: bool,
+    ) {
         let mut species = if species == PM_LONG_WORM_TAIL {
             PM_LONG_WORM
         } else {
@@ -1496,6 +1513,19 @@ impl Game {
                         species = crate::monster::monster_type::genus(species, true);
                     }
                     self.set_corpse_species(object, i32::from(species.0));
+                }
+                let monster_type = &self.catalog.monster_types[species.index()];
+                if zombify
+                    && crate::object::creation::zombie_form(monster_type) != i32::from(NON_PM.0)
+                {
+                    let when = self.rng.range(5, 10);
+                    let arg = crate::timer::TimerArg::Object(object);
+                    self.start_timer(
+                        i64::from(when),
+                        crate::timer::TIMER_OBJECT,
+                        crate::timer::ZOMBIFY_MON,
+                        arg,
+                    );
                 }
             }
             EGG => {
@@ -1689,7 +1719,7 @@ impl Game {
             _ => self.objects.get_mut(object).special = d.enchantment as i8,
         }
         if d.species >= LOW_PM {
-            self.set_wished_species(object, d.kind, d.species);
+            self.set_wished_species(object, d.kind, d.species, d.zombify);
         }
         if d.cursed {
             self.curse(object);
