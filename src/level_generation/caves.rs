@@ -57,7 +57,7 @@ pub struct LevelInit {
 }
 
 impl Level {
-    pub(super) fn terrain_at(&self, x: i16, y: i16) -> Terrain {
+    pub(super) fn terrain_on_map(&self, x: i16, y: i16) -> Terrain {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 
@@ -82,7 +82,7 @@ impl Level {
         if column <= 0 || row < 0 || column > WIDTH || row >= HEIGHT {
             background
         } else {
-            self.terrain_at(column, row)
+            self.terrain_on_map(column, row)
         }
     }
 
@@ -139,14 +139,14 @@ impl Level {
             let low_y = if y > 0 { y - 1 } else { 0 };
             let high_y = if y < y2 { y + 1 } else { y2 };
             for x in x1..=x2 {
-                if self.terrain_at(x, y) != Terrain::Stone {
+                if self.terrain_on_map(x, y) != Terrain::Stone {
                     continue;
                 }
                 let low_x = if x > 1 { x - 1 } else { 1 };
                 let high_x = if x < x2 { x + 1 } else { x2 };
                 'found: for yy in low_y..=high_y {
                     for xx in low_x..=high_x {
-                        let t = self.terrain_at(xx, yy);
+                        let t = self.terrain_on_map(xx, yy);
                         // C IS_ROOM()
                         if t >= Terrain::Room || t == Terrain::CrossWall {
                             let wall = if yy != y {
@@ -180,7 +180,7 @@ impl Level {
             let open = |t: Terrain| t >= Terrain::Pool;
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    let t = self.terrain_at(x, y);
+                    let t = self.terrain_on_map(x, y);
                     if (open(foreground) && t == foreground)
                         || (open(background) && t == background)
                         || (background == Terrain::Tree && t == background)
@@ -351,7 +351,7 @@ impl Game {
         while count < limit {
             let x = self.rng.range(i32::from(WIDTH) - 1, 2) as i16;
             let y = self.rng.roll(i32::from(HEIGHT) - 1) as i16;
-            if self.level.terrain_at(x, y) == background {
+            if self.level.terrain_on_map(x, y) == background {
                 self.level.set_terrain_at(x, y, foreground);
                 count += 1;
             }
