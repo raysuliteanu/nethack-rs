@@ -20,7 +20,7 @@ use crate::monster::creation::APPEARANCE_NOTHING;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
-use crate::object::names::grammar::possessive;
+use crate::object::names::grammar::{an, possessive};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Attack;
 use nethack_data::tables::DamageType;
@@ -232,7 +232,7 @@ impl Game {
             (m.position.x, m.position.y)
         });
         let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hallucination();
-        let (mut name, mut damage_type) = if kind == FORCE_BLAST {
+        let (mut name, damage_type) = if kind == FORCE_BLAST {
             (String::new(), AD_PHYS)
         } else {
             let (name, damage_type) = match kind.abs() % 10 {
@@ -258,8 +258,19 @@ impl Game {
             };
             (name.to_owned(), damage_type)
         };
+        // For a shapeshifter that exploded in another form, the messages name
+        // the explosion of that form.
+        let mut unmorphed = None;
         if let BlastSource::Monster(explosion) = source {
             name = explosion.to_owned();
+            unmorphed = ["morphed into an ", "morphed into a "]
+                .iter()
+                .find_map(|marker| {
+                    explosion
+                        .find(marker)
+                        .map(|at| &explosion[at + marker.len()..])
+                })
+                .map(|form| format!("{} explosion", possessive(form)));
         }
 
         // Who is there, and what is seen.
@@ -349,7 +360,7 @@ impl Game {
                 if hallucinated {
                     name = self.hallucinated_explosion(20);
                 }
-                let burnt_up = self.blast_hits_monster(
+                self.blast_hits_monster(
                     monster,
                     square,
                     (x, y),
@@ -358,14 +369,8 @@ impl Game {
                     source,
                     grabbed,
                     aimed_at == Some(monster),
-                    &name,
+                    unmorphed.as_deref().unwrap_or(&name),
                 );
-                if burnt_up {
-                    // Upstream bug UB-035 (docs/upstream-bugs.md):
-                    // bug-compatible with C, which means this for one
-                    // monster's death but changes the rest of the blast.
-                    damage_type = AD_RBRE;
-                }
             }
         }
         if let Some(hurt) = caught {
@@ -373,7 +378,8 @@ impl Game {
                 if hallucinated {
                     name = self.hallucinated_explosion(i32::MAX);
                 }
-                self.you(&format!("are caught in the {name}!"));
+                let shown = unmorphed.as_deref().unwrap_or(&name);
+                self.you(&format!("are caught in the {shown}!"));
                 self.options.instance_flags.last_msg = PLNMSG_CAUGHT_IN_EXPLOSION;
             }
             if damage_type == AD_FIRE {
@@ -542,7 +548,7 @@ impl Game {
     }
 
     /// An explosion at `middle`, called `name`, reaches `monster` in
-    /// `square`; true if it burns up without a corpse or the hero's doing.
+    /// `square`.
     /// C: explode.c:explode()
     #[allow(clippy::too_many_arguments)] // what the loop in C knows
     fn blast_hits_monster(
@@ -556,7 +562,7 @@ impl Game {
         grabbed: bool,
         aimed_at: bool,
         name: &str,
-    ) -> bool {
+    ) {
         let Coord { x, y } = square.at;
         let creature = Creature::Monster(monster);
         let seen = self.display.vision.can_see_location(x, y);
@@ -610,7 +616,7 @@ impl Game {
             if hero_did_it {
                 self.make_monster_angry(monster, true);
             }
-            return false;
+            return;
         }
         let t = self.monster_type_of(monster);
         let burnt_up = damage_type == AD_FIRE && t.completely_burns();
@@ -633,11 +639,10 @@ impl Game {
             }
             self.hero_kills_monster(monster, XKILL_NOMSG | XKILL_NOCONDUCT | no_corpse);
         } else {
+            // AD_RBRE leaves no corpse.
             let how = if burnt_up { AD_RBRE } else { damage_type };
             self.monster_killed(monster, Some(""), i32::from(how.0));
-            return burnt_up;
         }
-        false
     }
 
     /// C: explode.c:explode()
@@ -655,6 +660,9 @@ impl Game {
         };
         let story;
         let killer = match source {
+            // An unseen explosion is just an "explosion", unless the hero
+            // hallucinated another name for it.
+            BlastSource::Monster(_) if name == "explosion" => Killer::An(name),
             BlastSource::Monster(explosion) => Killer::An(explosion),
             BlastSource::Hero => Killer::An(name),
             BlastSource::Trap => {
@@ -716,16 +724,31 @@ impl Game {
                 return;
             }
         };
+        // A shapeshifter's form, which its death takes back.
+        let shapeshifter = self.monsters.get(monster).shapeshifter_species;
+        let recent_form = (shapeshifter != NON_PM
+            && self.catalog.monster_types[shapeshifter.index()].is_shapeshifter())
+        .then(|| self.monsters.get(monster).species);
         // Kill it now so it won't appear to be caught in its own explosion.
         if !self.monsters.get(monster).is_dead() {
             self.kill_monster(monster);
         }
         // This might end up killing you, too; you never know...
         let m = self.monsters.get(monster);
-        let (x, y) = (m.position.x, m.position.y);
+        let (x, y, female) = (m.position.x, m.position.y, m.female);
         // Death gives a shapechanger back its own shape.
-        let name = possessive(species_name(&self.monster_type_of(monster), m.female));
-        let name = format!("{name} explosion");
+        let t = self.monster_type_of(monster);
+        let name = match recent_form {
+            Some(form) if t.is_shapeshifter() => {
+                let form = &self.catalog.monster_types[form.index()];
+                format!(
+                    "explosion of {} morphed into {}",
+                    an(species_name(&t, female)),
+                    an(species_name(form, female))
+                )
+            }
+            _ => format!("{} explosion", possessive(species_name(&t, female))),
+        };
         self.explode(
             x,
             y,

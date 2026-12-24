@@ -1014,6 +1014,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** pass the type to `monkilled()` without changing `adtyp`.
 - **Reported:** 2026-12-22, [NetHack#1843](https://github.com/NetHack/NetHack/issues/1843).
 - **Port:** bug-compatible: `Game::explode()`.
+- Fixed in NetHack 5.0.1 (`monkilled()` gets `AD_RBRE` and `adtyp` stays);
+  the port does the same.
 
 ### UB-036: swapping with a pet checks the wrong square for a boulder
 
