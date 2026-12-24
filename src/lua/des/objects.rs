@@ -11,9 +11,8 @@
 use super::monsters::monster_class_from_char;
 use super::rooms_and_maps::check_param_table;
 use super::{
-    DRY, LUA_TNUMBER, ScriptCoord, game, location_coord, optional_table_string,
-    script_current_room, table_boolean, table_boolean_or, table_coord_at, table_int, table_option,
-    table_position,
+    DRY, LUA_TNUMBER, ScriptCoord, game, location_coord, optional_table_string, table_boolean,
+    table_boolean_or, table_coord_at, table_int, table_option, table_position,
 };
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
@@ -296,7 +295,8 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             }
             let mut object;
             loop {
-                object = match create_object(game, &o, script_current_room(game)) {
+                object = match create_object(game, &o, game.level_generation.script_current_room())
+                {
                     Ok(object) => object,
                     Err(message) => return raise_error(state, message),
                 };

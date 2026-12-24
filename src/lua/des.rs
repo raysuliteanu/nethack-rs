@@ -18,6 +18,7 @@ use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
+use crate::level_generation::LevelGeneration;
 
 const LUA_TBOOLEAN: c_int = 1;
 const LUA_TNUMBER: c_int = 3;
@@ -151,10 +152,12 @@ impl ScriptCoord {
     }
 }
 
-/// The room whose contents are being made, for a `get_location()` call.
-/// C: gc.coder->croom
-fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomHandle> {
-    game.level_generation.current_room
+impl LevelGeneration {
+    /// The room whose contents are being made, for a `get_location()` call.
+    /// C: gc.coder->croom
+    fn script_current_room(&self) -> Option<crate::dungeon::level::RoomHandle> {
+        self.current_room
+    }
 }
 
 /// C: sp_lev.c:is_ok_location()

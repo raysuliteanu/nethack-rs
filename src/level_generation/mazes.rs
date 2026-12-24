@@ -15,6 +15,7 @@
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
+use crate::level_generation::LevelGeneration;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -64,15 +65,6 @@ impl Game {
         Coord { x, y }
     }
 
-    /// C: mkmaze.c:maze_inbounds()
-    fn maze_in_bounds(&self, x: i16, y: i16) -> bool {
-        x >= 2
-            && y >= 2
-            && x < self.level_generation.maze_max_x
-            && y < self.level_generation.maze_max_y
-            && crate::dungeon::level::is_on_map(x, y)
-    }
-
     /// Opens a wall at random next to dead ends.
     /// C: mkmaze.c:maze_remove_deadends()
     fn maze_remove_dead_ends(&mut self, terrain: Terrain) {
@@ -88,14 +80,14 @@ impl Game {
                 for direction in 0..4 {
                     let (mut dx, mut dy) = (x, y);
                     maze_move(&mut dx, &mut dy, direction);
-                    if !self.maze_in_bounds(dx, dy) {
+                    if !self.level_generation.maze_in_bounds(dx, dy) {
                         direction_count += 1;
                         continue;
                     }
                     let (mut dx2, mut dy2) = (x, y);
                     maze_move(&mut dx2, &mut dy2, direction);
                     maze_move(&mut dx2, &mut dy2, direction);
-                    if !self.maze_in_bounds(dx2, dy2) {
+                    if !self.level_generation.maze_in_bounds(dx2, dy2) {
                         direction_count += 1;
                         continue;
                     }
@@ -395,6 +387,17 @@ impl Game {
         let branch = self.topology.is_branch_level(level);
         self.place_branch(branch, 0, 0);
         self.populate_maze();
+    }
+}
+
+impl LevelGeneration {
+    /// C: mkmaze.c:maze_inbounds()
+    fn maze_in_bounds(&self, x: i16, y: i16) -> bool {
+        x >= 2
+            && y >= 2
+            && x < self.maze_max_x
+            && y < self.maze_max_y
+            && crate::dungeon::level::is_on_map(x, y)
     }
 }
 

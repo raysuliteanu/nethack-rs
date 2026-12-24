@@ -12,7 +12,7 @@
 //! C: nhlua.c
 
 use super::{
-    ANY_LOC, W_ANY, game, get_location, optional_table_string, script_current_room, table_boolean,
+    ANY_LOC, W_ANY, game, get_location, optional_table_string, table_boolean,
     table_coords_or_region, table_int, table_map_char, table_map_char_or, table_option,
     table_position, table_region,
 };
@@ -560,7 +560,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                     }
                 }
                 if game.level_generation.map_width <= 1 && game.level_generation.map_height <= 1 {
-                    game.reset_map_origin_and_size();
+                    game.level_generation.reset_map_origin_and_size();
                     break 'redo_maploc;
                 }
 
@@ -648,7 +648,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
             if game.level_generation.making_themed_rooms && game.level_generation.themed_room_failed
             {
                 // Trying to make a themed room moved xstart and ystart.
-                game.reset_map_origin_and_size();
+                game.level_generation.reset_map_origin_and_size();
             } else if has_contents {
                 push_size_table(
                     state,
@@ -659,7 +659,9 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                 if status != crate::lua::LUA_OK {
                     return ffi::lua_error(state);
                 }
-                self::game(state).reset_map_origin_and_size();
+                self::game(state)
+                    .level_generation
+                    .reset_map_origin_and_size();
             }
             crate::lua::selection::push(state, self::game(state), chosen);
         }
@@ -749,7 +751,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                     if [x1, y1, x2, y2] == [-1; 4] {
                         chosen.clear(true);
                     } else {
-                        let room = script_current_room(game);
+                        let room = game.level_generation.script_current_room();
                         let (mut region_x1, mut region_y1, mut region_x2, mut region_y2) =
                             (x1, y1, x2, y2);
                         get_location(game, &mut region_x1, &mut region_y1, ANY_LOC, room);

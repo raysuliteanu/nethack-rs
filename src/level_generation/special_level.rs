@@ -123,7 +123,7 @@ impl Game {
             self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
             self.level.random_monster_generation = true;
             self.level.death_drops = true;
-            self.reset_map_origin_and_size();
+            self.level_generation.reset_map_origin_and_size();
             self.level_generation.level_script = Some(LevelScriptState {
                 premapped: false,
                 solidify: false,

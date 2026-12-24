@@ -1,12 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mklev.c, sp_lev.c, decl.c, o_init.c and
+// from 2026. This file is derived from mklev.c, decl.c, o_init.c, sp_lev.c and
 // mkmaze.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Alex Smith, 2017.
-// Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Michael Allison, 2009.
 // Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Pasi Kallinen, 2018.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -135,14 +135,6 @@ impl Default for LevelGeneration {
 }
 
 impl Game {
-    /// C: sp_lev.c:reset_xystart_size()
-    pub(crate) fn reset_map_origin_and_size(&mut self) {
-        self.level_generation.map_origin_x = 1;
-        self.level_generation.map_origin_y = 0;
-        self.level_generation.map_width = crate::dungeon::level::COLNO as i16 - 1;
-        self.level_generation.map_height = crate::dungeon::level::ROWNO as i16;
-    }
-
     /// Generates the rooms of an ordinary level, including the Lua-driven
     /// themed-room selection used by the Dungeons of Doom. The caller performs
     /// `generate_level()`'s subsequent sort, stairs and corridor steps.
@@ -193,7 +185,10 @@ impl Game {
         };
         // C clears des.coder's state here; the port's coder is made by
         // each des.* call.
-        engine.game_mut().reset_map_origin_and_size();
+        engine
+            .game_mut()
+            .level_generation
+            .reset_map_origin_and_size();
         engine.game_mut().level_generation.making_themed_rooms = true;
         engine.game_mut().level_generation.themed_room_failed = false;
         engine.call_global("pre_themerooms_generate")?;
@@ -241,24 +236,15 @@ impl Game {
         }
 
         let game = engine.game_mut();
-        game.reset_map_origin_and_size();
+        game.level_generation.reset_map_origin_and_size();
         game.level_generation.making_themed_rooms = true;
         game.level_generation.themed_room_failed = false;
         engine.call_global("post_themerooms_generate")?;
         engine.game_mut().level_generation.making_themed_rooms = false;
         let themes = engine.into_themes();
-        self.store_lua_themes(dungeon_number, themes);
+        self.level_generation
+            .store_lua_themes(dungeon_number, themes);
         Ok(())
-    }
-
-    /// Keeps dungeon `dungeon_number`'s themed-room state for its next level.
-    fn store_lua_themes(&mut self, dungeon_number: usize, themes: crate::lua::LuaThemes) {
-        if self.level_generation.lua_themes.len() <= dungeon_number {
-            self.level_generation
-                .lua_themes
-                .resize_with(dungeon_number + 1, || None);
-        }
-        self.level_generation.lua_themes[dungeon_number] = Some(themes);
     }
 
     /// Closes the kept themed-room states of a group of dungeons:
@@ -536,7 +522,25 @@ impl Game {
         self.level.temperature = i8::from(self.topology.in_hell(self.hero.level));
         self.level_extras.made_branch = false;
         self.level_extras.level_message = None;
-        self.reset_map_origin_and_size();
+        self.level_generation.reset_map_origin_and_size();
+    }
+}
+
+impl LevelGeneration {
+    /// C: sp_lev.c:reset_xystart_size()
+    pub(crate) fn reset_map_origin_and_size(&mut self) {
+        self.map_origin_x = 1;
+        self.map_origin_y = 0;
+        self.map_width = crate::dungeon::level::COLNO as i16 - 1;
+        self.map_height = crate::dungeon::level::ROWNO as i16;
+    }
+
+    /// Keeps dungeon `dungeon_number`'s themed-room state for its next level.
+    fn store_lua_themes(&mut self, dungeon_number: usize, themes: crate::lua::LuaThemes) {
+        if self.lua_themes.len() <= dungeon_number {
+            self.lua_themes.resize_with(dungeon_number + 1, || None);
+        }
+        self.lua_themes[dungeon_number] = Some(themes);
     }
 }
 
@@ -557,7 +561,7 @@ impl Game {
         };
         let mut themes = LuaEngine::resume(state, self);
         let game = themes.game_mut();
-        game.reset_map_origin_and_size();
+        game.level_generation.reset_map_origin_and_size();
         game.level_generation.making_themed_rooms = true;
         game.level_generation.themed_room_failed = false;
         themes.call_global("post_level_generate")?;
@@ -572,7 +576,8 @@ impl Game {
         );
         themes.collect_garbage();
         let state = themes.into_themes();
-        self.store_lua_themes(dungeon_number, state);
+        self.level_generation
+            .store_lua_themes(dungeon_number, state);
         Ok(())
     }
 }

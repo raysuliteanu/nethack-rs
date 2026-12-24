@@ -19,6 +19,7 @@ use super::{LUA_TFUNCTION, raise_error};
 const LUA_TNUMBER: c_int = 3;
 use crate::dungeon::level::{COLNO, ROWNO};
 use crate::game::Game;
+use crate::level_generation::LevelGeneration;
 use crate::level_generation::rooms::Rect;
 
 const SELECTION_META: &CStr = c"selection";
@@ -507,24 +508,23 @@ pub(super) unsafe fn push(state: *mut ffi::lua_State, game: &mut Game, selection
     }
 }
 
-/// The selection in `slot`.
-fn selection_at(game: &mut Game, slot: usize) -> &mut Selection {
-    game.level_generation.lua_selection_slots[slot]
-        .as_mut()
-        .expect("live selection")
-}
+impl LevelGeneration {
+    /// The selection in `slot`.
+    fn selection_at(&mut self, slot: usize) -> &mut Selection {
+        self.lua_selection_slots[slot]
+            .as_mut()
+            .expect("live selection")
+    }
 
-/// C `gc.coder ? gc.coder->croom : NULL`.
-fn selection_current_room(game: &Game) -> Option<crate::dungeon::level::RoomHandle> {
-    game.level_generation
-        .level_script
-        .as_ref()
-        .and(game.level_generation.current_room)
+    /// C `gc.coder ? gc.coder->croom : NULL`.
+    fn selection_current_room(&self) -> Option<crate::dungeon::level::RoomHandle> {
+        self.level_script.as_ref().and(self.current_room)
+    }
 }
 
 /// A script coordinate made absolute, as C does with `ANY_LOC`.
 fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
-    let room = selection_current_room(game);
+    let room = game.level_generation.selection_current_room();
     super::des::location_coord(
         game,
         super::des::ANY_LOC,
@@ -535,7 +535,7 @@ fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
 
 /// C: sp_lev.c:cvt_to_relcoord()
 fn to_relative_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match selection_current_room(game) {
+    match game.level_generation.selection_current_room() {
         Some(room) => {
             let room = game.level.room(room);
             (x - room.low_x, y - room.low_y)
@@ -602,7 +602,7 @@ unsafe extern "C" fn selection_clone(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let slot = check(state, 1);
             let game = game(state);
-            let copy = selection_at(game, slot).clone();
+            let copy = game.level_generation.selection_at(slot).clone();
             push(state, game, copy);
         }
         1
@@ -628,14 +628,14 @@ unsafe extern "C" fn selection_get_point(state: *mut ffi::lua_State) -> c_int {
                 _ => return raise_error(state, "l_selection_getpoint: Incorrect params"),
             };
             let game = game(state);
-            let room = selection_current_room(game);
+            let room = game.level_generation.selection_current_room();
             let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
                 room,
                 super::des::ScriptCoord::from_script(x, y),
             );
-            let value = selection_at(game, slot).get(x, y);
+            let value = game.level_generation.selection_at(slot).get(x, y);
             ffi::lua_settop(state, 0);
             ffi::lua_pushinteger(state, i64::from(value));
         }
@@ -673,14 +673,16 @@ unsafe extern "C" fn selection_set_point(state: *mut ffi::lua_State) -> c_int {
                     ffi::luaL_checkinteger(state, 4)
                 };
             }
-            let room = selection_current_room(game);
+            let room = game.level_generation.selection_current_room();
             let (x, y) = super::des::location_coord(
                 game,
                 super::des::ANY_LOC,
                 room,
                 super::des::ScriptCoord::from_script(x, y),
             );
-            selection_at(game, slot).set(x, y, value != 0);
+            game.level_generation
+                .selection_at(slot)
+                .set(x, y, value != 0);
             ffi::lua_settop(state, 1);
         }
         1
@@ -705,7 +707,7 @@ unsafe fn selection_two_coords(
                 // The copy is made after the checks that can raise, so that
                 // no owned value is in this frame when Lua longjmps out.
                 let c = [int(2), int(3), int(4), int(5)];
-                (selection_at(game, slot).clone(), c)
+                (game.level_generation.selection_at(slot).clone(), c)
             }
             _ => {
                 raise_error(state, format!("selection.{what}: illegal arguments"));
@@ -782,7 +784,11 @@ unsafe extern "C" fn selection_random_line(state: *mut ffi::lua_State) -> c_int 
                 let slot = check(state, 1);
                 // Copied after the checks that can raise (docs/unsafe-audit.md).
                 let (c, roughness) = ([int(2), int(3), int(4), int(5)], int(6));
-                (selection_at(game, slot).clone(), c, roughness)
+                (
+                    game.level_generation.selection_at(slot).clone(),
+                    c,
+                    roughness,
+                )
             } else if argument_count == 5 && ffi::lua_type(state, 1) == LUA_TNUMBER {
                 (
                     Selection::default(),
@@ -792,7 +798,7 @@ unsafe extern "C" fn selection_random_line(state: *mut ffi::lua_State) -> c_int 
             } else {
                 // C goes on with a zero line on the selection given.
                 let slot = check(state, 1);
-                (selection_at(game, slot).clone(), [0; 4], 7)
+                (game.level_generation.selection_at(slot).clone(), [0; 4], 7)
             };
             let (x1, y1) = abs_coord(game, c[0], c[1]);
             let (x2, y2) = abs_coord(game, c[2], c[3]);
@@ -929,7 +935,13 @@ unsafe fn ellipse(state: *mut ffi::lua_State, circle: bool) -> c_int {
             return raise_error(state, "wrong parameters");
         }
         let (x, y) = abs_coord(game, x as i16, y as i16);
-        selection_at(game, slot).do_ellipse(i32::from(x), i32::from(y), r1, r2, filled != 0);
+        game.level_generation.selection_at(slot).do_ellipse(
+            i32::from(x),
+            i32::from(y),
+            r1,
+            r2,
+            filled != 0,
+        );
         ffi::lua_settop(state, 1);
     }
     1
@@ -967,7 +979,10 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             let x2 = super::des::table_int(state, c"x2", -1);
             let y2 = super::des::table_int(state, c"y2", -1);
             let game = game(state);
-            let abs = |game: &Game, x: i16, y: i16| match selection_current_room(game) {
+            let abs = |game: &Game, x: i16, y: i16| match game
+                .level_generation
+                .selection_current_room()
+            {
                 Some(room) => {
                     let room = game.level.room(room);
                     (x + room.low_x, y + room.low_y)
@@ -1036,7 +1051,7 @@ unsafe extern "C" fn selection_bounds(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
-            let rect = selection_at(game(state), slot).bounds_of();
+            let rect = game(state).level_generation.selection_at(slot).bounds_of();
             ffi::lua_settop(state, 0);
             ffi::lua_createtable(state, 0, 4);
             super::des::rooms_and_maps::set_int(state, c"lx", i64::from(rect.low_x));
@@ -1056,7 +1071,10 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
                 return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
-            let text = selection_at(game(state), slot).size_description();
+            let text = game(state)
+                .level_generation
+                .selection_at(slot)
+                .size_description();
             let text = std::ffi::CString::new(text).expect("no NUL");
             ffi::lua_pushstring(state, text.as_ptr());
         }
@@ -1075,7 +1093,10 @@ unsafe fn binary_op(state: *mut ffi::lua_State, op: fn(bool, bool) -> bool, kind
     unsafe {
         let (a, b) = (check(state, 1), check(state, 2));
         let game = game(state);
-        let (first, second) = (selection_at(game, a).clone(), selection_at(game, b).clone());
+        let (first, second) = (
+            game.level_generation.selection_at(a).clone(),
+            game.level_generation.selection_at(b).clone(),
+        );
         let rect = Rect {
             low_x: first.bounds.low_x.min(second.bounds.low_x),
             low_y: first.bounds.low_y.min(second.bounds.low_y),
@@ -1125,8 +1146,8 @@ unsafe extern "C" fn selection_percentage(state: *mut ffi::lua_State) -> c_int {
             let slot = check(state, 1);
             let percent = ffi::luaL_checkinteger(state, 2) as i32;
             let game = game(state);
-            let bounds = selection_at(game, slot).bounds_of();
-            let source = selection_at(game, slot).clone();
+            let bounds = game.level_generation.selection_at(slot).bounds_of();
+            let source = game.level_generation.selection_at(slot).clone();
             let mut result = Selection::default();
             for x in bounds.low_x..=bounds.high_x {
                 for y in bounds.low_y..=bounds.high_y {
@@ -1158,8 +1179,8 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                 return raise_error(state, "Erroneous map char");
             }
             let game = game(state);
-            let bounds = selection_at(game, slot).bounds_of();
-            let source = selection_at(game, slot).clone();
+            let bounds = game.level_generation.selection_at(slot).bounds_of();
+            let source = game.level_generation.selection_at(slot).clone();
             let mut result = Selection::default();
             for x in bounds.low_x..=bounds.high_x {
                 for y in bounds.low_y..=bounds.high_y {
@@ -1204,7 +1225,7 @@ unsafe extern "C" fn selection_negate(state: *mut ffi::lua_State) -> c_int {
                 s
             } else {
                 let slot = check(state, 1);
-                let mut s = selection_at(game, slot).clone();
+                let mut s = game.level_generation.selection_at(slot).clone();
                 s.not();
                 s
             };
@@ -1240,7 +1261,7 @@ unsafe extern "C" fn selection_grow(state: *mut ffi::lua_State) -> c_int {
             let mut direction = GROWDIRS2I
                 [ffi::luaL_checkoption(state, 2, c"all".as_ptr(), GROWDIRS.as_ptr()) as usize];
             let game = game(state);
-            let mut result = selection_at(game, slot).clone();
+            let mut result = game.level_generation.selection_at(slot).clone();
             if direction == W_RANDOM {
                 direction = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.below(4) as usize];
             }
@@ -1256,7 +1277,7 @@ unsafe extern "C" fn selection_point_count(state: *mut ffi::lua_State) -> c_int 
     super::guard(state, || {
         unsafe {
             let slot = check(state, 1);
-            let s = selection_at(game(state), slot);
+            let s = game(state).level_generation.selection_at(slot);
             let rect = s.bounds_of();
             let count = (rect.low_x..=rect.high_x)
                 .flat_map(|x| (rect.low_y..=rect.high_y).map(move |y| (x, y)))
@@ -1277,9 +1298,9 @@ unsafe extern "C" fn selection_random_coord(state: *mut ffi::lua_State) -> c_int
             let slot = check(state, 1);
             let remove = ffi::lua_gettop(state) >= 2 && ffi::luaL_checkinteger(state, 2) != 0;
             let game = game(state);
-            let mut picked = selection_at(game, slot).clone();
+            let mut picked = game.level_generation.selection_at(slot).clone();
             let selected = picked.random_coord(&mut game.rng, remove);
-            *selection_at(game, slot) = picked;
+            *game.level_generation.selection_at(slot) = picked;
             let (x, y) = match selected {
                 Some((x, y)) => to_relative_coord(game, x, y),
                 None => (-1, -1),
@@ -1301,8 +1322,8 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
-            let bounds = selection_at(game(state), slot).bounds_of();
-            let selection = selection_at(game(state), slot).clone();
+            let bounds = game(state).level_generation.selection_at(slot).bounds_of();
+            let selection = game(state).level_generation.selection_at(slot).clone();
             for y in bounds.low_y..=bounds.high_y {
                 for x in bounds.low_x.max(1)..=bounds.high_x {
                     if !selection.get(x, y) {

@@ -27,6 +27,7 @@ use super::des::rooms_and_maps::set_int;
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::{Game, ObjectId};
+use crate::level_generation::LevelGeneration;
 use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
@@ -79,9 +80,11 @@ unsafe fn check_lua_object<'a>(state: *mut ffi::lua_State, index: c_int) -> &'a 
     unsafe { &mut *ffi::luaL_checkudata(state, index, OBJ_META.as_ptr()).cast::<LuaObject>() }
 }
 
-/// The object `low` refers to, if it is live (C `lobj_is_ok()`).
-fn lua_object(game: &Game, low: &LuaObject) -> Option<ObjectId> {
-    game.level_generation.lua_object_slots[low.slot].flatten()
+impl LevelGeneration {
+    /// The object `low` refers to, if it is live (C `lobj_is_ok()`).
+    fn lua_object(&self, low: &LuaObject) -> Option<ObjectId> {
+        self.lua_object_slots[low.slot].flatten()
+    }
 }
 
 /// Pushes a new reference to `object` (possibly none).
@@ -123,7 +126,7 @@ unsafe extern "C" fn obj_gc(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let low = check_lua_object(state, 1);
             let game = game(state);
-            if let Some(object) = lua_object(game, low) {
+            if let Some(object) = game.level_generation.lua_object(low) {
                 let o = game.objects.get_mut(object);
                 if o.lua_reference_count > 0 {
                     o.lua_reference_count -= 1;
@@ -148,7 +151,7 @@ unsafe extern "C" fn obj_contents(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let low = check_lua_object(state, 1);
             let game = game(state);
-            let Some(object) = lua_object(game, low) else {
+            let Some(object) = game.level_generation.lua_object(low) else {
                 return raise_error(state, "l_obj_getcontents: no obj");
             };
             let contained = game.objects.get(object).contents;
@@ -165,8 +168,10 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
             let box_object = check_lua_object(state, 1);
             let low = check_lua_object(state, 2);
             let game = game(state);
-            let (Some(boxobj), Some(item)) = (lua_object(game, box_object), lua_object(game, low))
-            else {
+            let (Some(boxobj), Some(item)) = (
+                game.level_generation.lua_object(box_object),
+                game.level_generation.lua_object(low),
+            ) else {
                 return 0;
             };
             let references = game.objects.get(item).lua_reference_count;
@@ -274,7 +279,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             let low = check_lua_object(state, 1);
             let game = game(state);
             ffi::lua_createtable(state, 0, 0);
-            let Some(id) = lua_object(game, low) else {
+            let Some(id) = game.level_generation.lua_object(low) else {
                 set_int(state, c"NO_OBJ", 1);
                 return 1;
             };
@@ -564,7 +569,7 @@ unsafe extern "C" fn obj_place(state: *mut ffi::lua_State) -> c_int {
             let y = ffi::luaL_checkinteger(state, 3) as i16;
             let (x, y) = to_absolute_coord(game, x, y);
             ffi::lua_settop(state, -4);
-            if let Some(object) = lua_object(game, low) {
+            if let Some(object) = game.level_generation.lua_object(low) {
                 game.extract_object(object);
                 game.place_object(object, x, y);
             }
@@ -585,7 +590,7 @@ unsafe extern "C" fn obj_next(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let low = check_lua_object(state, 1);
                 let use_next_here = argument_count == 2 && ffi::lua_toboolean(state, 2) != 0;
-                if let Some(object) = lua_object(game, low) {
+                if let Some(object) = game.level_generation.lua_object(low) {
                     let o = game.objects.get(object);
                     let next = if use_next_here && o.location == OBJ_FLOOR {
                         o.next_here
@@ -606,7 +611,7 @@ unsafe extern "C" fn obj_container(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let low = check_lua_object(state, 1);
             let game = game(state);
-            let container = lua_object(game, low).and_then(|object| {
+            let container = game.level_generation.lua_object(low).and_then(|object| {
                 let o = game.objects.get(object);
                 (o.location == OBJ_CONTAINED)
                     .then_some(o.container)
@@ -624,7 +629,10 @@ unsafe extern "C" fn obj_is_null(state: *mut ffi::lua_State) -> c_int {
         unsafe {
             let low = check_lua_object(state, 1);
             let game = game(state);
-            ffi::lua_pushboolean(state, c_int::from(lua_object(game, low).is_none()));
+            ffi::lua_pushboolean(
+                state,
+                c_int::from(game.level_generation.lua_object(low).is_none()),
+            );
         }
         1
     })
@@ -674,7 +682,7 @@ unsafe extern "C" fn obj_timer_has(state: *mut ffi::lua_State) -> c_int {
             let low = check_lua_object(state, 1);
             let t = timer_type(state, 2);
             let game = game(state);
-            let has = match lua_object(game, low) {
+            let has = match game.level_generation.lua_object(low) {
                 Some(object) if timer_is_object(t) => {
                     game.level_extras
                         .peek_timer(t, crate::timer::TimerArg::Object(object))
@@ -698,7 +706,7 @@ unsafe extern "C" fn obj_timer_peek(state: *mut ffi::lua_State) -> c_int {
             let low = check_lua_object(state, 1);
             let t = timer_type(state, 2);
             let game = game(state);
-            let when = match lua_object(game, low) {
+            let when = match game.level_generation.lua_object(low) {
                 Some(object) if timer_is_object(t) => game
                     .level_extras
                     .peek_timer(t, crate::timer::TimerArg::Object(object)),
@@ -718,14 +726,14 @@ unsafe extern "C" fn obj_timer_stop(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         match argument_count {
             1 => {
-                if let Some(object) = lua_object(game, low) {
+                if let Some(object) = game.level_generation.lua_object(low) {
                     game.object_stop_timers(object);
                 }
                 0
             }
             2 => {
                 let t = timer_type(state, 2);
-                let left = match lua_object(game, low) {
+                let left = match game.level_generation.lua_object(low) {
                     Some(object) if timer_is_object(t) => {
                         game.stop_timer(t, crate::timer::TimerArg::Object(object))
                     }
@@ -750,7 +758,7 @@ unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
             let t = timer_type(state, 2);
             let when = ffi::luaL_checkinteger(state, 3);
             let game = game(state);
-            if let Some(object) = lua_object(game, low)
+            if let Some(object) = game.level_generation.lua_object(low)
                 && timer_is_object(t)
                 && when > 0
             {
@@ -774,7 +782,7 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
             let argument_count = ffi::lua_gettop(state);
             let low = check_lua_object(state, 1);
             let game = game(state);
-            let object = lua_object(game, low);
+            let object = game.level_generation.lua_object(low);
             let at = match argument_count {
                 1 => object.map(|o| {
                     (

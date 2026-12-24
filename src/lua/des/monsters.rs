@@ -14,8 +14,8 @@
 use super::rooms_and_maps::check_param_table;
 use super::{
     AM_SPLEV_RANDOM, BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game,
-    location_coord, optional_table_string, script_alignment_mask, script_current_room, table_align,
-    table_boolean, table_boolean_or, table_coord_at, table_int, table_position,
+    location_coord, optional_table_string, script_alignment_mask, table_align, table_boolean,
+    table_boolean_or, table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
 use crate::game::Game;
@@ -255,7 +255,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 m.class =
                     i32::from(nethack_data::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
-            let room = script_current_room(game);
+            let room = game.level_generation.script_current_room();
             if let Err(message) = create_monster(game, &m, room) {
                 return raise_error(state, message);
             }
