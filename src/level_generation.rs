@@ -318,6 +318,7 @@ impl Game {
     /// Special levels, mazes and the post-corridor steps remain separate
     /// Phase 4 items.
     /// C: mklev.c:makelevel()
+    /// C: decl.c:level_status_init()
     pub fn generate_level(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         self.level_generation.shops_ready = false;
         self.generate_level_by_kind(data_dir)?;

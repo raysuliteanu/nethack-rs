@@ -79,6 +79,7 @@ impl TerminalWindowPort {
     /// The keys of the menu commands, each with its command: the standard
     /// keys, each replaced by the last key that the player gave its command.
     /// C: gm.mapped_menu_cmds
+    /// C: options.c:init_default_menu_keys()
     fn menu_command_keys(&self) -> Vec<(u8, u8)> {
         let mut keys: Vec<(u8, u8)> = MENU_COMMANDS
             .iter()
