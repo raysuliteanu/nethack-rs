@@ -65,6 +65,13 @@ compared with C: the in-process C engine the tests link, and the sweeps.
   `just verify`). CI runs all of `just verify` on Linux x86-64 and arm64
   for every pull request that changes more than Markdown files; macOS, the
   fuzzers and the soak run nightly.
+- **Optionally, run the Linux lane on another machine**:
+  `NETHACK_RS_REMOTE_HOST=host just linux-remote verify` sends your working
+  copy's commit to a machine of yours and runs the lane there, which gives
+  a native x86-64 run from an arm64 computer before you push. It relies on
+  the Rex terminal's `rex` command, installed here, and on a Rex server
+  running on that machine, with Podman or Docker there; without Rex the script stops
+  with an error. Nobody needs it: CI covers both architectures.
 - **Add a test** that reproduces the bug.
 - **Keep the fix small**: touch only what the bug needs, so that it survives
   the refactoring.

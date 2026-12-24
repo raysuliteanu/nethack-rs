@@ -15,6 +15,10 @@ if [[ $# -lt 1 ]]; then
     printf 'usage: %s RECIPE...\n' "$0" >&2
     exit 2
 fi
+if ! command -v rex >/dev/null; then
+    printf 'error: %s needs the rex command (Rex), which is not installed\n' "$0" >&2
+    exit 2
+fi
 : "${NETHACK_RS_REMOTE_HOST:?set it to the label of a host in \`rex hosts\`}"
 readonly host="$NETHACK_RS_REMOTE_HOST"
 readonly dir="${NETHACK_RS_REMOTE_DIR:-src/nethack-rs-lane}"
