@@ -55,8 +55,9 @@ if [[ -n "$wrong" ]]; then
 fi
 
 if [[ ${1:-} == --missing ]]; then
+    # By the whole file name: version.c has begun, revision.c not.
     comm -23 "$tmp/c" <(sort -u "$tmp/rust" "$tmp/excepted") \
-        | grep -F -f <(cut -d: -f1 "$tmp/rust" | sort -u | sed 's/$/:/') || true
+        | awk -F: 'NR == FNR { begun[$1] = 1; next } $1 in begun' "$tmp/rust" -
     exit 0
 fi
 
