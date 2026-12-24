@@ -158,7 +158,7 @@ impl Game {
         if self.rng.below(3) == 0 {
             return Some(self.pet_type());
         }
-        let skill = self.spell_skill_type(SPE_CREATE_FAMILIAR);
+        let skill = self.catalog.spell_skill_type(SPE_CREATE_FAMILIAR);
         let max = 3 * i32::from(self.skill_level(skill));
         let species = self.random_species_adjusted(0, max);
         if species.is_none() && !quietly {

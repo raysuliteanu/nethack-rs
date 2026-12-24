@@ -359,7 +359,7 @@ impl Game {
     /// How much better the hero's spell `spell` hits.
     /// C: zap.c:spell_hit_bonus()
     pub(crate) fn spell_to_hit_bonus(&self, spell: ObjectTypeId) -> i32 {
-        let bonus = match self.skill_level(self.spell_skill_type(spell)) {
+        let bonus = match self.skill_level(self.catalog.spell_skill_type(spell)) {
             P_ISRESTRICTED | P_UNSKILLED => -4,
             P_SKILLED => 2,
             P_EXPERT => 3,

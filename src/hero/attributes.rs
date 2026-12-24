@@ -1673,7 +1673,7 @@ impl Game {
             let abuse = align.abuse.wrapping_sub(n as u32);
             if abuse > align.abuse {
                 align.abuse = abuse;
-                self.enrage_erinyes(abuse);
+                self.catalog.enrage_erinyes(abuse);
             }
         } else if new > align.record {
             // C ALIGNLIM

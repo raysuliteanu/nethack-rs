@@ -1504,7 +1504,7 @@ impl Game {
             self.catalog.fruits[index].name = name.into_bytes();
             self.catalog.fruits[index].id
         } else {
-            match self.fruit_from_name(name.as_bytes(), false) {
+            match self.catalog.fruit_from_name(name.as_bytes(), false) {
                 Ok(index) => self.catalog.fruits[index].id,
                 // Too many fruits: any of them will do.
                 Err(highest) if highest >= 127 => {

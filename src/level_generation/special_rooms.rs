@@ -26,7 +26,7 @@ use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
     D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
 };
-use crate::game::{Game, MonsterId};
+use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
@@ -421,7 +421,7 @@ impl Game {
         } else {
             PM_ALIGNED_CLERIC
         };
-        let humidity = crate::lua::des::monsters::monster_humidity(self, Some(primary));
+        let humidity = self.catalog.monster_humidity(Some(primary));
         let mut spot = shrine;
         let found = (0..8).any(|i| {
             let d = (i + shuffle_index) % 8;
@@ -1337,23 +1337,6 @@ impl Game {
         shop_kind.item_probabilities[i].item_type
     }
 
-    /// Whether object type `object_type` counts as vegetarian for a health food
-    /// store: tins and corpses are assumed to be, since the caller handles
-    /// them.
-    /// C: shknam.c:veggy_item()
-    fn is_vegetarian_type(&self, object_type: usize) -> bool {
-        let class = &self.catalog.object_types.types[object_type];
-        if class.class != FOOD_CLASS {
-            return false;
-        }
-        if class.material == VEGGY || object_type == EGG.index() {
-            return true;
-        }
-        // The vegetarian stand-in for a corpse type, a lichen.
-        (object_type == TIN.index() || object_type == CORPSE.index())
-            && self.catalog.monster_types[PM_LICHEN.index()].vegetarian()
-    }
-
     /// Whether `object` is something a health food store deals in.
     /// C: shknam.c:veggy_item(), for an actual object
     pub(crate) fn is_vegetarian_goods(&self, object: crate::game::ObjectId) -> bool {
@@ -1383,7 +1366,7 @@ impl Game {
         let base = self.catalog.object_types.bases[FOOD_CLASS as usize] as usize;
         let ok: Vec<usize> = (base..nethack_data::tables::ids::NUM_OBJECTS as usize)
             .take_while(|&i| self.catalog.object_types.types[i].class == FOOD_CLASS)
-            .filter(|&i| self.is_vegetarian_type(i))
+            .filter(|&i| self.catalog.is_vegetarian_type(i))
             .collect();
         let max_probability: i32 = ok
             .iter()
@@ -1412,5 +1395,24 @@ impl Game {
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
         }
+    }
+}
+
+impl Catalog {
+    /// Whether object type `object_type` counts as vegetarian for a health food
+    /// store: tins and corpses are assumed to be, since the caller handles
+    /// them.
+    /// C: shknam.c:veggy_item()
+    fn is_vegetarian_type(&self, object_type: usize) -> bool {
+        let class = &self.object_types.types[object_type];
+        if class.class != FOOD_CLASS {
+            return false;
+        }
+        if class.material == VEGGY || object_type == EGG.index() {
+            return true;
+        }
+        // The vegetarian stand-in for a corpse type, a lichen.
+        (object_type == TIN.index() || object_type == CORPSE.index())
+            && self.monster_types[PM_LICHEN.index()].vegetarian()
     }
 }

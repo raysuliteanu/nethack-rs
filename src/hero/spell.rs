@@ -12,7 +12,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::Terrain;
-use crate::game::{Context, Game, HeroExtras, ObjectId};
+use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
 use crate::interface::window::WindowKind;
@@ -92,13 +92,6 @@ fn spell_letter_to_index(letter: u8) -> Option<usize> {
 
 // Studying.
 impl Game {
-    /// What spell type `object_type` is called.
-    fn spell_name(&self, object_type: ObjectTypeId) -> &'static str {
-        self.catalog.object_types.types[object_type.index()]
-            .name
-            .unwrap_or_default()
-    }
-
     /// The effect of reading a cursed or too difficult book: whether the
     /// book is destroyed.
     /// C: spell.c:cursed_book()
@@ -345,7 +338,7 @@ impl Game {
             self.read_book_of_the_dead(book);
             return 0;
         }
-        let name = self.spell_name(book_type);
+        let name = self.catalog.spell_name(book_type);
         let spell_name = if self.catalog.object_types.types[book_type.index()].name_known {
             format!("\"{name}\"")
         } else {
@@ -467,7 +460,7 @@ impl Game {
             } as i8;
             let known = self.hero_extras.spell_index(book_type);
             if known.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10) {
-                let name = self.spell_name(book_type);
+                let name = self.catalog.spell_name(book_type);
                 self.you(&format!("know \"{name}\" quite well already."));
                 self.make_known(book_type);
                 if self.ask_yes_or_no("Refresh your memory anyway?") == b'n' {
@@ -565,6 +558,15 @@ impl Game {
     }
 }
 
+impl Catalog {
+    /// What spell type `object_type` is called.
+    fn spell_name(&self, object_type: ObjectTypeId) -> &'static str {
+        self.object_types.types[object_type.index()]
+            .name
+            .unwrap_or_default()
+    }
+}
+
 impl Context {
     /// The hero is no longer reading a book.
     fn forget_book(&mut self) {
@@ -614,7 +616,7 @@ impl Game {
 
     /// The skill level the hero has in spells like `object_type`.
     fn spell_skill(&self, object_type: ObjectTypeId) -> i32 {
-        let skill = self.spell_skill_type(object_type);
+        let skill = self.catalog.spell_skill_type(object_type);
         self.hero.weapon_skills[skill.index()].skill.into()
     }
 
@@ -1057,7 +1059,7 @@ impl Game {
         };
         let result = self.perform_spell(object_type, at_hero, energy);
         // Gain skill for successful cast.
-        let skill = self.spell_skill_type(object_type);
+        let skill = self.catalog.spell_skill_type(object_type);
         let level = self.hero_extras.spellbook[spell].level;
         self.use_skill(skill, level.into());
         result
@@ -1417,7 +1419,7 @@ impl Game {
                 i32::from(object_class.spell_level()),
                 i32::from(object_class.subtype),
             );
-            let name = self.spell_name(object_type).to_ascii_lowercase();
+            let name = self.catalog.spell_name(object_type).to_ascii_lowercase();
             match sort_mode {
                 SORTBY_LETTER => (i as i32, 0, String::new()),
                 SORTBY_ALPHA => (0, 0, name),
@@ -1473,8 +1475,8 @@ impl Game {
                 level: spell_level,
                 ..
             } = self.hero_extras.spellbook[i];
-            let mnemonic = self.spell_type_mnemonic(self.spell_skill_type(sp_id));
-            let name = self.spell_name(sp_id);
+            let mnemonic = self.spell_type_mnemonic(self.catalog.spell_skill_type(sp_id));
+            let name = self.catalog.spell_name(sp_id);
             let fails = 100 - self.percent_success(i);
             let retention = self.spell_retention(i);
             let mut line = if has_tabs {
@@ -1541,7 +1543,7 @@ impl Game {
         let role = &self.hero_extras.role;
         let w = &self.hero_extras.worn;
         let paladin_bonus =
-            role.species == PM_KNIGHT && self.spell_skill_type(sp_id) == P_CLERIC_SPELL;
+            role.species == PM_KNIGHT && self.catalog.spell_skill_type(sp_id) == P_CLERIC_SPELL;
         let metallic = |object: Option<ObjectId>| {
             object.is_some_and(|o| {
                 let object_type = self.objects.get(o).kind;
@@ -1642,10 +1644,12 @@ impl Game {
         let percent = accuracy * ((percent - 1) / accuracy + 1);
         format!("{}%-{percent}%", percent - accuracy + 1)
     }
+}
 
+impl Catalog {
     /// C: spell.c:spell_skilltype()
     pub(crate) fn spell_skill_type(&self, book_type: ObjectTypeId) -> SkillKind {
-        SkillKind(self.catalog.object_types.types[book_type.index()].subtype)
+        SkillKind(self.object_types.types[book_type.index()].subtype)
     }
 }
 

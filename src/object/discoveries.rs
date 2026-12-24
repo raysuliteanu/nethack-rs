@@ -13,7 +13,7 @@
 
 use crate::command::ECMD_OK;
 use crate::flags::{MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
-use crate::game::{Game, HeroExtras};
+use crate::game::{Catalog, Game, HeroExtras};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
@@ -164,27 +164,10 @@ impl Game {
     fn discovery_name(&self, kind: ObjectTypeId) -> String {
         let mut name = self.object_type_name(kind);
         if self.hero_extras.has_samurai_name(kind) {
-            name = self.add_ordinary_name(kind, name);
+            name = self.catalog.add_ordinary_name(kind, name);
         }
-        name.push_str(&self.price_quote(kind));
+        name.push_str(&self.catalog.price_quote(kind));
         name
-    }
-
-    /// `name` of object type `kind`, with its ordinary name.
-    /// C: o_init.c:disco_typename()
-    fn add_ordinary_name(&self, kind: ObjectTypeId, name: String) -> String {
-        let t = &self.catalog.object_types.types[kind.index()];
-        let ordinary = if !matches!(kind, MAGIC_HARP | WOODEN_HARP) || t.name_known {
-            t.name.unwrap_or_default()
-        } else {
-            "harp"
-        };
-        for before in [" called", " ("] {
-            if name.contains(before) {
-                return name.replacen(before, &format!(" [{ordinary}]{before}"), 1);
-            }
-        }
-        format!("{name} [{ordinary}]")
     }
 
     /// The types of `class` that the hero knows of, in order of discovery.
@@ -205,35 +188,6 @@ impl Game {
             classes.push(VENOM_CLASS);
         }
         classes
-    }
-
-    /// The discovered unique items.
-    fn discovered_unique_items(&self) -> Vec<ObjectTypeId> {
-        UNIQUE_ITEMS
-            .into_iter()
-            .filter(|&kind| {
-                let i = kind.index();
-
-                self.catalog.object_types.types[i].name_known
-                    || (self.catalog.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
-            })
-            .collect()
-    }
-
-    /// The line for unique item `kind`.
-    /// C: o_init.c:disco_fmt_uniq()
-    fn unique_item_line(&self, kind: ObjectTypeId) -> String {
-        let t = &self.catalog.object_types.types[kind.index()];
-        if t.name_known {
-            return format!("  {}", t.name.unwrap_or_default());
-        }
-        let look = self.catalog.object_types.description(kind.index());
-        let what = if t.class == SPBOOK_CLASS {
-            " spellbook"
-        } else {
-            ""
-        };
-        format!("  {}{what}", look.unwrap_or_default())
     }
 
     /// Lists the discovered artifacts in `window`: how many there are.
@@ -336,12 +290,12 @@ impl Game {
             .map_or("", |&(_, text)| text);
         self.put_discovery(window, &format!("Discoveries, {how}"));
         self.put_discovery(window, "");
-        let unique = self.discovered_unique_items();
+        let unique = self.catalog.discovered_unique_items();
         if !unique.is_empty() {
             self.put_discovery_heading(window, "Unique items or Relics");
         }
         for &kind in &unique {
-            let line = self.unique_item_line(kind);
+            let line = self.catalog.unique_item_line(kind);
             self.put_discovery(window, &line);
         }
         let mut count = unique.len() + self.list_discovered_artifacts(window);
@@ -387,7 +341,7 @@ impl Game {
     /// C: o_init.c:oclass_to_name()
     fn choose_discoveries(&mut self) -> Option<Choice> {
         let mut choices = Vec::new();
-        if !self.discovered_unique_items().is_empty() {
+        if !self.catalog.discovered_unique_items().is_empty() {
             choices.push((Choice::Unique, b'r', "unique items or relics".to_owned()));
         }
         if self.catalog.artifacts.discovered[0].is_some() {
@@ -483,12 +437,12 @@ impl Game {
         match choice {
             Choice::Unique => {
                 self.put_discovery_heading(window, "Unique items or relics");
-                let items = self.discovered_unique_items();
+                let items = self.catalog.discovered_unique_items();
                 if items.is_empty() {
                     missing = Some("unique items or relics".to_owned());
                 }
                 for kind in items {
-                    let line = self.unique_item_line(kind);
+                    let line = self.catalog.unique_item_line(kind);
                     self.put_discovery(window, &line);
                 }
             }
@@ -574,7 +528,7 @@ impl Game {
             let mut headed = false;
             for kind in self.discovered_types(class) {
                 any = true;
-                if !self.object_type_is_callable(kind) {
+                if !self.catalog.object_type_is_callable(kind) {
                     continue;
                 }
                 if !headed {
@@ -613,6 +567,54 @@ impl Game {
             }
         }
         self.destroy_window(window);
+    }
+}
+
+impl Catalog {
+    /// `name` of object type `kind`, with its ordinary name.
+    /// C: o_init.c:disco_typename()
+    fn add_ordinary_name(&self, kind: ObjectTypeId, name: String) -> String {
+        let t = &self.object_types.types[kind.index()];
+        let ordinary = if !matches!(kind, MAGIC_HARP | WOODEN_HARP) || t.name_known {
+            t.name.unwrap_or_default()
+        } else {
+            "harp"
+        };
+        for before in [" called", " ("] {
+            if name.contains(before) {
+                return name.replacen(before, &format!(" [{ordinary}]{before}"), 1);
+            }
+        }
+        format!("{name} [{ordinary}]")
+    }
+
+    /// The discovered unique items.
+    fn discovered_unique_items(&self) -> Vec<ObjectTypeId> {
+        UNIQUE_ITEMS
+            .into_iter()
+            .filter(|&kind| {
+                let i = kind.index();
+
+                self.object_types.types[i].name_known
+                    || (self.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
+            })
+            .collect()
+    }
+
+    /// The line for unique item `kind`.
+    /// C: o_init.c:disco_fmt_uniq()
+    fn unique_item_line(&self, kind: ObjectTypeId) -> String {
+        let t = &self.object_types.types[kind.index()];
+        if t.name_known {
+            return format!("  {}", t.name.unwrap_or_default());
+        }
+        let look = self.object_types.description(kind.index());
+        let what = if t.class == SPBOOK_CLASS {
+            " spellbook"
+        } else {
+            ""
+        };
+        format!("  {}{what}", look.unwrap_or_default())
     }
 }
 

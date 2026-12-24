@@ -14,7 +14,7 @@
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
-use crate::game::Game;
+use crate::game::{Catalog, Game};
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -2314,7 +2314,7 @@ impl Game {
         if conduct.pets == 0 {
             self.you_never(report, "had a pet");
         }
-        let genocided = self.count_wiped_out(G_GENOD);
+        let genocided = self.catalog.count_wiped_out(G_GENOD);
         if genocided == 0 {
             self.you_never(report, "genocided any monsters");
         } else {
@@ -2564,68 +2564,6 @@ impl Game {
         true
     }
 
-    /// Sorts `species` by `order`.
-    /// C: insight.c:vanqsort_cmp()
-    fn sort_creatures(&self, species: &mut [usize], order: u8) {
-        use sort_order::*;
-        let unique = |i: usize| self.is_unique_species(i);
-        // Lizards, eels and so on follow zombies, in this order.
-        let class = |i: usize| -> i32 {
-            const PUNCTUATION: [i8; 6] = [S_LIZARD, S_EEL, S_GOLEM, S_GHOST, S_DEMON, S_HUMAN];
-            let symbol = self.catalog.monster_types[i].symbol;
-            match PUNCTUATION.iter().position(|&s| s == symbol) {
-                Some(place) if symbol > S_ZOMBIE => i32::from(S_ZOMBIE) + 1 + place as i32,
-                _ => i32::from(symbol),
-            }
-        };
-        let name =
-            |i: usize| species_name_neutral(&self.catalog.monster_types[i]).to_ascii_lowercase();
-        let level = |i: usize| self.catalog.monster_types[i].level;
-        species.sort_by(|&a, &b| {
-            let believed_y = match order {
-                DIFFICULTY => self.catalog.monster_types[b]
-                    .difficulty
-                    .cmp(&self.catalog.monster_types[a].difficulty),
-                UNIQUE_FIRST => unique(b)
-                    .cmp(&unique(a))
-                    .then_with(|| name(a).cmp(&name(b))),
-                ALPHABETICAL => name(a).cmp(&name(b)),
-                CLASS_HIGH_FIRST | CLASS_LOW_FIRST => {
-                    // Riders are in the same class as major demons, yet
-                    // have fewer levels than some of them; put them first.
-                    let rider = |i: usize| self.catalog.monster_types[i].is_rider();
-                    let levels = level(a).cmp(&level(b));
-                    class(a).cmp(&class(b)).then(rider(b).cmp(&rider(a))).then(
-                        if order == CLASS_HIGH_FIRST {
-                            levels.reverse()
-                        } else {
-                            levels
-                        },
-                    )
-                }
-                MOST_FIRST | FEWEST_FIRST => {
-                    let died = |i: usize| self.catalog.monster_vitals[i].died;
-                    let more = died(b).cmp(&died(a));
-                    if order == FEWEST_FIRST {
-                        more.reverse()
-                    } else {
-                        more
-                    }
-                }
-                _ => level(b).cmp(&level(a)),
-            };
-            believed_y.then(a.cmp(&b))
-        });
-    }
-
-    /// C macro: insight.c:UniqCritterIndx()
-    fn is_unique_species(&self, species: usize) -> bool {
-        self.catalog.monster_types[species]
-            .generation_flags
-            .intersects(G_UNIQ)
-            && species != PM_HIGH_CLERIC.index()
-    }
-
     /// The heading for the creatures of class `symbol`.
     fn class_heading(&self, symbol: i8) -> String {
         let text = DEF_MONSYMS[symbol as usize].explanation;
@@ -2699,7 +2637,7 @@ impl Game {
         if !dumping {
             put(self, "");
         }
-        self.sort_creatures(&mut species, order);
+        self.catalog.sort_creatures(&mut species, order);
         let heading = if ask {
             TextAttribute::NONE
         } else {
@@ -2721,7 +2659,7 @@ impl Game {
                 last_class = Some(t.symbol);
             }
             let name = species_name_neutral(&t);
-            let text = if self.is_unique_species(i) {
+            let text = if self.catalog.is_unique_species(i) {
                 after_unique = true;
                 let the = if t.type_is_proper_name() { "" } else { "the " };
                 let count = if died > 1 {
@@ -2768,22 +2706,6 @@ impl Game {
         false
     }
 
-    /// How many kinds of monsters have been wiped out in the way `flag`.
-    /// C: insight.c:num_genocides()
-    /// C: insight.c:num_extinct()
-    pub(crate) fn count_wiped_out(&self, flag: SpeciesStatus) -> i64 {
-        (0..NUMMONS as usize)
-            .filter(|&i| {
-                let gone = self.catalog.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
-                if flag == G_GENOD {
-                    gone.intersects(G_GENOD)
-                } else {
-                    !self.is_unique_species(i) && gone == G_EXTINCT
-                }
-            })
-            .count() as i64
-    }
-
     /// The `#genocided` command.
     /// C: insight.c:dogenocided()
     pub(super) fn genocided_command(&mut self) -> i32 {
@@ -2803,9 +2725,9 @@ impl Game {
         // Extinct species are only told of when the game is over.
         let both = !genociding
             && (self.program.state.game_over || self.options.wizard_mode || self.flags.explore);
-        let genocided = self.count_wiped_out(G_GENOD);
+        let genocided = self.catalog.count_wiped_out(G_GENOD);
         let extinct = if both {
-            self.count_wiped_out(G_EXTINCT)
+            self.catalog.count_wiped_out(G_EXTINCT)
         } else {
             0
         };
@@ -2817,7 +2739,8 @@ impl Game {
             };
         let mut species: Vec<usize> = (0..NUMMONS as usize)
             .filter(|&i| {
-                !self.is_unique_species(i) && self.catalog.monster_vitals[i].flags.intersects(mask)
+                !self.catalog.is_unique_species(i)
+                    && self.catalog.monster_vitals[i].flags.intersects(mask)
             })
             .collect();
         if species.is_empty() {
@@ -2862,7 +2785,7 @@ impl Game {
                 MOST_FIRST | FEWEST_FIRST => ALPHABETICAL,
                 order => order,
             };
-            self.sort_creatures(&mut species, order);
+            self.catalog.sort_creatures(&mut species, order);
             by_class = matches!(order, CLASS_LOW_FIRST | CLASS_HIGH_FIRST);
         }
         let window = self.window.create_window(WindowKind::Menu);
@@ -2910,6 +2833,85 @@ impl Game {
         self.window.display_window(window, true);
         self.destroy_window(window);
         false
+    }
+}
+
+impl Catalog {
+    /// Sorts `species` by `order`.
+    /// C: insight.c:vanqsort_cmp()
+    fn sort_creatures(&self, species: &mut [usize], order: u8) {
+        use sort_order::*;
+        let unique = |i: usize| self.is_unique_species(i);
+        // Lizards, eels and so on follow zombies, in this order.
+        let class = |i: usize| -> i32 {
+            const PUNCTUATION: [i8; 6] = [S_LIZARD, S_EEL, S_GOLEM, S_GHOST, S_DEMON, S_HUMAN];
+            let symbol = self.monster_types[i].symbol;
+            match PUNCTUATION.iter().position(|&s| s == symbol) {
+                Some(place) if symbol > S_ZOMBIE => i32::from(S_ZOMBIE) + 1 + place as i32,
+                _ => i32::from(symbol),
+            }
+        };
+        let name = |i: usize| species_name_neutral(&self.monster_types[i]).to_ascii_lowercase();
+        let level = |i: usize| self.monster_types[i].level;
+        species.sort_by(|&a, &b| {
+            let believed_y = match order {
+                DIFFICULTY => self.monster_types[b]
+                    .difficulty
+                    .cmp(&self.monster_types[a].difficulty),
+                UNIQUE_FIRST => unique(b)
+                    .cmp(&unique(a))
+                    .then_with(|| name(a).cmp(&name(b))),
+                ALPHABETICAL => name(a).cmp(&name(b)),
+                CLASS_HIGH_FIRST | CLASS_LOW_FIRST => {
+                    // Riders are in the same class as major demons, yet
+                    // have fewer levels than some of them; put them first.
+                    let rider = |i: usize| self.monster_types[i].is_rider();
+                    let levels = level(a).cmp(&level(b));
+                    class(a).cmp(&class(b)).then(rider(b).cmp(&rider(a))).then(
+                        if order == CLASS_HIGH_FIRST {
+                            levels.reverse()
+                        } else {
+                            levels
+                        },
+                    )
+                }
+                MOST_FIRST | FEWEST_FIRST => {
+                    let died = |i: usize| self.monster_vitals[i].died;
+                    let more = died(b).cmp(&died(a));
+                    if order == FEWEST_FIRST {
+                        more.reverse()
+                    } else {
+                        more
+                    }
+                }
+                _ => level(b).cmp(&level(a)),
+            };
+            believed_y.then(a.cmp(&b))
+        });
+    }
+
+    /// C macro: insight.c:UniqCritterIndx()
+    fn is_unique_species(&self, species: usize) -> bool {
+        self.monster_types[species]
+            .generation_flags
+            .intersects(G_UNIQ)
+            && species != PM_HIGH_CLERIC.index()
+    }
+
+    /// How many kinds of monsters have been wiped out in the way `flag`.
+    /// C: insight.c:num_genocides()
+    /// C: insight.c:num_extinct()
+    pub(crate) fn count_wiped_out(&self, flag: SpeciesStatus) -> i64 {
+        (0..NUMMONS as usize)
+            .filter(|&i| {
+                let gone = self.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
+                if flag == G_GENOD {
+                    gone.intersects(G_GENOD)
+                } else {
+                    !self.is_unique_species(i) && gone == G_EXTINCT
+                }
+            })
+            .count() as i64
     }
 }
 

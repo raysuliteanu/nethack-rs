@@ -681,7 +681,9 @@ impl Game {
 
         // We assume that these are mutually exclusive.
         let quest_home = self.topology.is_named(level, "x-strt");
-        let leader = self.quest_figure_name(self.hero_extras.role.leader_species);
+        let leader = self
+            .catalog
+            .quest_figure_name(self.hero_extras.role.leader_species);
         let castle;
         let special = if seen.oracle {
             "Oracle of Delphi."

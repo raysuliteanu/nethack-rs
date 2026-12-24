@@ -34,7 +34,7 @@ use crate::combat::monster_attacks_monster::{
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Context, Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Context, Game, MonsterId, ObjectId};
 use crate::monster::body_parts::NECK;
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::names::species_name;
@@ -259,7 +259,7 @@ impl Game {
     pub(crate) fn hero_is_genocided(&self) -> bool {
         [self.hero_extras.role.species, self.hero_extras.race.species]
             .iter()
-            .any(|&s| self.genocided(s))
+            .any(|&s| self.catalog.genocided(s))
     }
 
     /// The hero becomes a new person, perhaps of another level and sex.
@@ -593,7 +593,7 @@ impl Game {
         let mut class = None;
         loop {
             if class.is_some() || species < LOW_PM {
-                let (found, exact) = self.name_to_monster_class(name);
+                let (found, exact) = self.catalog.name_to_monster_class(name);
                 class = found;
                 species = exact;
                 if let Some(class) = class
@@ -689,61 +689,6 @@ impl Game {
         }
     }
 
-    /// The monster class that `name` (a symbol, a description or a type)
-    /// means, and the type if it is that exact.
-    /// C: mondata.c:name_to_monclass()
-    pub(crate) fn name_to_monster_class(&self, name: &str) -> (Option<i8>, Species) {
-        let mut letters = name.chars();
-        let Some(first) = letters.next() else {
-            return (None, NON_PM);
-        };
-        if letters.next().is_none() {
-            let symbol = first as u32 as i8;
-            let class = nethack_data::tables::DEF_MONSYMS
-                .iter()
-                .skip(1)
-                .position(|s| s.symbol == symbol)
-                .map(|i| i as i8 + 1);
-            return match class {
-                Some(S_MIMIC_DEF) => (Some(S_MIMIC), NON_PM), // ']' -> 'm'
-                Some(S_WORM_TAIL) => (Some(S_WORM), PM_LONG_WORM), // '~' -> 'w'
-                class => (class, NON_PM),
-            };
-        }
-        if name.eq_ignore_ascii_case("long") {
-            return (None, NON_PM); // Avoid a match with "long worm tail".
-        }
-        let name = crate::object::names::grammar::make_singular(name.as_bytes());
-        let name = String::from_utf8_lossy(&name).to_ascii_lowercase();
-        match name.as_str() {
-            "an" | "the" | "or" | "other" | "or other" => return (None, NON_PM),
-            "long worm" => return (Some(S_WORM), PM_LONG_WORM),
-            "demon" | "devil" => return (Some(S_DEMON), NON_PM),
-            "bug" => return (Some(S_XAN), NON_PM),
-            "fish" => return (Some(S_EEL), NON_PM),
-            _ => {}
-        }
-        // Check monster class descriptions, at whole words.
-        for (i, symbol) in nethack_data::tables::DEF_MONSYMS.iter().enumerate().skip(1) {
-            let text = symbol.explanation.unwrap_or_default().to_ascii_lowercase();
-            if let Some(at) = text.find(&name)
-                && (at == 0 || text.as_bytes()[at - 1] == b' ')
-                && matches!(text.as_bytes().get(at + name.len()), None | Some(b' '))
-            {
-                return (Some(i as i8), NON_PM);
-            }
-        }
-        // Check individual species names.
-        let species = crate::monster::monster_type::name_to_monster(&name, None);
-        if species != NON_PM {
-            return (
-                Some(self.catalog.monster_types[species.index()].symbol),
-                species,
-            );
-        }
-        (None, NON_PM)
-    }
-
     /// A random type of class `class` to become.
     /// C: makemon.c:mkclass_poly()
     pub(crate) fn random_form_of_class(&mut self, class: i8) -> Species {
@@ -763,7 +708,7 @@ impl Game {
             };
         }
         let frequency = |g: &Self, species: Species| {
-            if g.can_generate(species.index(), G_GENOD, mask) {
+            if g.catalog.can_generate(species.index(), G_GENOD, mask) {
                 i32::from(
                     g.catalog.monster_types[species.index()]
                         .generation_flags
@@ -797,7 +742,7 @@ impl Game {
         let armor = self.hero_extras.worn.body_armor.expect("dragon armor");
         let species = armor_to_dragon(self.objects.get(armor).kind);
         // Allow extinct.
-        if !self.genocided(species) {
+        if !self.catalog.genocided(species) {
             let lit = self.objects.get(armor).lit;
             let light = self.artifact_light_radius(armor);
             let kind = self.objects.get(armor).kind;
@@ -895,7 +840,7 @@ impl Game {
         let was_hiding_under = self.hero.undetected && old_type.hides_under();
         let mut t = self.catalog.monster_types[species.index()];
         // Allow extinct.
-        if self.genocided(species) {
+        if self.catalog.genocided(species) {
             let name = species_name(&t, self.flags.female);
             self.you_feel(&format!("rather {name}-ish."));
             self.exercise(A_WIS, true);
@@ -964,7 +909,7 @@ impl Game {
         let verb = if same { "feel like" } else { "turn into" };
         self.you(&format!("{verb} {}!", an(&form)));
         if self.hero.properties[STONED].intrinsic != 0
-            && t.polymorphs_when_stoned(self.genocided(PM_STONE_GOLEM))
+            && t.polymorphs_when_stoned(self.catalog.genocided(PM_STONE_GOLEM))
         {
             species = PM_STONE_GOLEM;
             t = self.catalog.monster_types[species.index()];
@@ -2146,6 +2091,60 @@ impl Game {
         self.context.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
+    }
+}
+
+impl Catalog {
+    /// The monster class that `name` (a symbol, a description or a type)
+    /// means, and the type if it is that exact.
+    /// C: mondata.c:name_to_monclass()
+    pub(crate) fn name_to_monster_class(&self, name: &str) -> (Option<i8>, Species) {
+        let mut letters = name.chars();
+        let Some(first) = letters.next() else {
+            return (None, NON_PM);
+        };
+        if letters.next().is_none() {
+            let symbol = first as u32 as i8;
+            let class = nethack_data::tables::DEF_MONSYMS
+                .iter()
+                .skip(1)
+                .position(|s| s.symbol == symbol)
+                .map(|i| i as i8 + 1);
+            return match class {
+                Some(S_MIMIC_DEF) => (Some(S_MIMIC), NON_PM), // ']' -> 'm'
+                Some(S_WORM_TAIL) => (Some(S_WORM), PM_LONG_WORM), // '~' -> 'w'
+                class => (class, NON_PM),
+            };
+        }
+        if name.eq_ignore_ascii_case("long") {
+            return (None, NON_PM); // Avoid a match with "long worm tail".
+        }
+        let name = crate::object::names::grammar::make_singular(name.as_bytes());
+        let name = String::from_utf8_lossy(&name).to_ascii_lowercase();
+        match name.as_str() {
+            "an" | "the" | "or" | "other" | "or other" => return (None, NON_PM),
+            "long worm" => return (Some(S_WORM), PM_LONG_WORM),
+            "demon" | "devil" => return (Some(S_DEMON), NON_PM),
+            "bug" => return (Some(S_XAN), NON_PM),
+            "fish" => return (Some(S_EEL), NON_PM),
+            _ => {}
+        }
+        // Check monster class descriptions, at whole words.
+        for (i, symbol) in nethack_data::tables::DEF_MONSYMS.iter().enumerate().skip(1) {
+            let text = symbol.explanation.unwrap_or_default().to_ascii_lowercase();
+            if let Some(at) = text.find(&name)
+                && (at == 0 || text.as_bytes()[at - 1] == b' ')
+                && matches!(text.as_bytes().get(at + name.len()), None | Some(b' '))
+            {
+                return (Some(i as i8), NON_PM);
+            }
+        }
+        // Check individual species names.
+        let species = crate::monster::monster_type::name_to_monster(&name, None);
+        if species != NON_PM {
+            return (Some(self.monster_types[species.index()].symbol), species);
+        }
+        (None, NON_PM)
     }
 }
 

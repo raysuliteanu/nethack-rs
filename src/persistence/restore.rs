@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from restore.c, shk.c, priest.c, timeout.c,
 // light.c, mkroom.c, worm.c, engrave.c, region.c, mkmaze.c, decl.c, dungeon.c,
-// track.c, save.c, end.c, artifact.c, rumors.c, nhlua.c, o_init.c, files.c and
+// track.c, save.c, end.c, artifact.c, rumors.c, nhlua.c, files.c, o_init.c and
 // calendar.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -29,7 +29,7 @@ use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{
-    Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
+    Catalog, Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
 };
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
@@ -331,7 +331,7 @@ impl Game {
                 } else {
                     monster.shapeshifter_species
                 };
-                if !self.propagate(counted, true, true) {
+                if !self.catalog.propagate(counted, true, true) {
                     monster.max_hit_points = DEFUNCT_MONSTER;
                 }
             }
@@ -1253,14 +1253,14 @@ impl Game {
         }
         self.catalog.player_fruit = reader.text(32)?;
         self.catalog.fruits = reader.fruits()?;
-        self.restore_object_types(reader)?;
+        self.catalog.restore_object_types(reader)?;
         self.restore_messages(reader)?;
         let size = reader.count()?;
         let mut variables = reader.take(size)?.to_vec();
         variables.truncate(variables.iter().position(|&b| b == 0).unwrap_or(size));
         self.restore_core_variables(&variables)?;
         self.relink(LevelSource::Game, &[])?;
-        self.enrage_erinyes(self.hero.alignment.abuse);
+        self.catalog.enrage_erinyes(self.hero.alignment.abuse);
         Ok(true)
     }
 
@@ -1297,41 +1297,6 @@ impl Game {
                 _ => return Err(SaveError::Invalid("logged event")),
             }
         }
-    }
-
-    /// C: o_init.c:restnames()
-    fn restore_object_types(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        for base in &mut self.catalog.object_types.bases {
-            *base = reader.i32()?;
-        }
-        // C indexes the object types with these; a game's are in order.
-        let bases = &self.catalog.object_types.bases;
-        let in_range = bases.iter().all(|&b| (0..=NUM_OBJECTS as i32).contains(&b));
-        if !in_range || !bases.is_sorted() {
-            return Err(SaveError::Invalid("first object of a class"));
-        }
-        let count = self.catalog.object_types.discoveries.len();
-        for discovery in &mut self.catalog.object_types.discoveries {
-            let object_type = reader.i16()?;
-            if !usize::try_from(object_type).is_ok_and(|t| t < count) {
-                return Err(SaveError::Invalid("object type"));
-            }
-            *discovery = ObjectTypeId(object_type);
-        }
-        for index in 0..count {
-            reader.structure(SavedObjectType {
-                types: &mut self.catalog.object_types,
-                index,
-            })?;
-        }
-        for name in self.catalog.object_types.called_names[..count]
-            .iter_mut()
-            .flatten()
-        {
-            let size = reader.count()?;
-            *name = reader.text(size)?;
-        }
-        Ok(())
     }
 
     /// C: dungeon.c:restore_dungeon()
@@ -1651,6 +1616,40 @@ impl Game {
                 self.use_up(id);
             }
         }
+    }
+}
+
+impl Catalog {
+    /// C: o_init.c:restnames()
+    fn restore_object_types(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        for base in &mut self.object_types.bases {
+            *base = reader.i32()?;
+        }
+        // C indexes the object types with these; a game's are in order.
+        let bases = &self.object_types.bases;
+        let in_range = bases.iter().all(|&b| (0..=NUM_OBJECTS as i32).contains(&b));
+        if !in_range || !bases.is_sorted() {
+            return Err(SaveError::Invalid("first object of a class"));
+        }
+        let count = self.object_types.discoveries.len();
+        for discovery in &mut self.object_types.discoveries {
+            let object_type = reader.i16()?;
+            if !usize::try_from(object_type).is_ok_and(|t| t < count) {
+                return Err(SaveError::Invalid("object type"));
+            }
+            *discovery = ObjectTypeId(object_type);
+        }
+        for index in 0..count {
+            reader.structure(SavedObjectType {
+                types: &mut self.object_types,
+                index,
+            })?;
+        }
+        for name in self.object_types.called_names[..count].iter_mut().flatten() {
+            let size = reader.count()?;
+            *name = reader.text(size)?;
+        }
+        Ok(())
     }
 }
 

@@ -1240,7 +1240,7 @@ impl Game {
                 "Whoopsie-daisy!"
             });
         } else if dead.is_priest {
-            let coaligned = self.hero.alignment.kind == self.alignment_type_of(dead);
+            let coaligned = self.hero.alignment.kind == self.catalog.alignment_type_of(dead);
             self.adjust_alignment(if coaligned { -2 } else { 2 });
             // Cancel divine protection for killing your priest.
             if coaligned {

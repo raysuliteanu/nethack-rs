@@ -12,10 +12,10 @@
 //! C: eat.c
 //! C: mkobj.c
 
-use super::{SICK_VOMITABLE, non_rotting_corpse};
+use super::SICK_VOMITABLE;
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, ObjectId};
+use crate::game::{Catalog, Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
 use nethack_data::tables::Species;
@@ -188,27 +188,6 @@ impl Game {
             "You feel limber!".to_owned()
         };
         self.make_stoned(0, Some(&msg), None);
-    }
-
-    /// Whether eating a `species` can give property `prop`.
-    /// C: eat.c:intrinsic_possible()
-    pub(crate) fn intrinsic_possible(&self, prop: u8, species: Species) -> bool {
-        let monster_type = &self.catalog.monster_types[species.index()];
-        let conveys = |resistance: u8| monster_type.conveys & resistance != 0;
-        match prop {
-            FIRE_RES => conveys(MR_FIRE),
-            SLEEP_RES => conveys(MR_SLEEP),
-            COLD_RES => conveys(MR_COLD),
-            DISINT_RES => conveys(MR_DISINT),
-            SHOCK_RES => conveys(MR_ELEC),
-            POISON_RES => conveys(MR_POISON),
-            ACID_RES => conveys(MR_ACID),
-            STONE_RES => conveys(MR_STONE),
-            TELEPORT => monster_type.can_teleport(),
-            TELEPORT_CONTROL => monster_type.control_teleport(),
-            TELEPAT => monster_type.telepathic(),
-            _ => false,
-        }
     }
 
     /// Whether eating a `species` gives property `prop`, which it can.
@@ -538,7 +517,7 @@ impl Game {
         let mut count = i32::from(strong);
         let mut prop = strong.then_some(None);
         for i in 1..=LAST_PROP {
-            if !self.intrinsic_possible(i, species) {
+            if !self.catalog.intrinsic_possible(i, species) {
                 continue;
             }
             count += 1;
@@ -583,7 +562,7 @@ impl Game {
             && self.hero.properties[SLIMED].intrinsic == 0
             && !self.unchanging()
             && !you.slimeproof();
-        let nonrotting = non_rotting_corpse(self, species);
+        let nonrotting = self.catalog.non_rotting_corpse(species);
         let rises_as_zombie = self.level_extras.peek_timer(
             crate::timer::ZOMBIFY_MON,
             crate::timer::TimerArg::Object(object),
@@ -784,5 +763,28 @@ impl Game {
             };
         let end = if yummy || !palatable { '!' } else { '.' };
         self.print_message(&format!("{this}{name} {verb} {how}{end}"));
+    }
+}
+
+impl Catalog {
+    /// Whether eating a `species` can give property `prop`.
+    /// C: eat.c:intrinsic_possible()
+    pub(crate) fn intrinsic_possible(&self, prop: u8, species: Species) -> bool {
+        let monster_type = &self.monster_types[species.index()];
+        let conveys = |resistance: u8| monster_type.conveys & resistance != 0;
+        match prop {
+            FIRE_RES => conveys(MR_FIRE),
+            SLEEP_RES => conveys(MR_SLEEP),
+            COLD_RES => conveys(MR_COLD),
+            DISINT_RES => conveys(MR_DISINT),
+            SHOCK_RES => conveys(MR_ELEC),
+            POISON_RES => conveys(MR_POISON),
+            ACID_RES => conveys(MR_ACID),
+            STONE_RES => conveys(MR_STONE),
+            TELEPORT => monster_type.can_teleport(),
+            TELEPORT_CONTROL => monster_type.control_teleport(),
+            TELEPAT => monster_type.telepathic(),
+            _ => false,
+        }
     }
 }

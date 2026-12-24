@@ -505,7 +505,7 @@ impl Game {
         writer.i8(id.len() as i8 + 1);
         writer.bytes(id.as_bytes());
         writer.bytes(&[0]);
-        self.save_fruits(&mut writer);
+        self.catalog.save_fruits(&mut writer);
         self.note_last_moves();
         self.save_level(&mut writer, self.topology.ledger_no(here), false);
         let (contents, description) = writer.finish();
@@ -651,7 +651,7 @@ impl Game {
             }
             let name = o.given_name().unwrap_or_default().to_owned();
             if o.artifact != 0 {
-                if self.exist_artifact(o.kind, &name) || self.is_quest_artifact(object) {
+                if self.catalog.exist_artifact(o.kind, &name) || self.is_quest_artifact(object) {
                     // Prevent duplicate--revert to ordinary object.
                     let o = self.objects.get_mut(object);
                     o.artifact = 0;

@@ -1619,7 +1619,8 @@ impl Game {
             self.print_message(&format!("{name} cannot pay you at present."));
             let zorkmids = self.currency(credit);
             let start = format!("Will you accept {credit} {zorkmids} in credit for ");
-            self.record_price_quote(kind, credit / quantity, false);
+            self.catalog
+                .record_price_quote(kind, credit / quantity, false);
             let what = self
                 .fit_name(
                     object,
@@ -1718,7 +1719,8 @@ impl Game {
                 " and items inside"
             };
             let end = format!("{inside}.  Sell {}?", if one { "it" } else { "them" });
-            self.record_price_quote(kind, offer / quantity, false);
+            self.catalog
+                .record_price_quote(kind, offer / quantity, false);
             let what = self
                 .fit_name(
                     object,

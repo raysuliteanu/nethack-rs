@@ -25,7 +25,7 @@
 
 use crate::display::light::{LightId, LightSource};
 use crate::dungeon::level::{COLNO, ROWNO, Room, cell_index};
-use crate::game::{Game, MonsterId, ObjectId, Restoring};
+use crate::game::{Catalog, Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
 use crate::persistence::save_layout::{SaveWriter, SavedLayout};
@@ -878,8 +878,8 @@ impl Game {
         }
         writer.text(32, &self.hero_extras.role_name);
         writer.text(32, &self.catalog.player_fruit);
-        self.save_fruits(writer);
-        self.save_object_types(writer);
+        self.catalog.save_fruits(writer);
+        self.catalog.save_object_types(writer);
         writer.start_part("message history");
         let mut init = true;
         while let Some(message) = self.window.get_message_history(init) {
@@ -906,38 +906,6 @@ impl Game {
         writer.i32(variables.len() as i32 + 1);
         writer.bytes(&variables);
         writer.bytes(&[0]);
-    }
-
-    /// Writes the names of slime molds that are in use.
-    /// C: save.c:savefruitchn()
-    pub(super) fn save_fruits(&mut self, writer: &mut SaveWriter) {
-        for fruit in self.catalog.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
-            writer.structure(fruit);
-        }
-        writer.bytes(&[0; <crate::object::names::Fruit as SavedLayout>::SIZE]);
-    }
-
-    /// C: o_init.c:savenames()
-    fn save_object_types(&mut self, writer: &mut SaveWriter) {
-        for &base in &self.catalog.object_types.bases {
-            writer.i32(base);
-        }
-        for &object_type in &self.catalog.object_types.discoveries {
-            writer.i16(object_type.0);
-        }
-        let count = self.catalog.object_types.discoveries.len();
-        for index in 0..count {
-            writer.structure(&mut SavedObjectType {
-                types: &mut self.catalog.object_types,
-                index,
-            });
-        }
-        for name in self.catalog.object_types.called_names[..count]
-            .iter()
-            .flatten()
-        {
-            writer.sized_text(Some(name));
-        }
     }
 
     /// C: dungeon.c:save_dungeon()
@@ -1100,6 +1068,37 @@ impl Game {
     pub(crate) fn note_last_moves(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             self.monsters.get_mut(monster).last_move = self.clock.moves;
+        }
+    }
+}
+
+impl Catalog {
+    /// Writes the names of slime molds that are in use.
+    /// C: save.c:savefruitchn()
+    pub(super) fn save_fruits(&mut self, writer: &mut SaveWriter) {
+        for fruit in self.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
+            writer.structure(fruit);
+        }
+        writer.bytes(&[0; <crate::object::names::Fruit as SavedLayout>::SIZE]);
+    }
+
+    /// C: o_init.c:savenames()
+    fn save_object_types(&mut self, writer: &mut SaveWriter) {
+        for &base in &self.object_types.bases {
+            writer.i32(base);
+        }
+        for &object_type in &self.object_types.discoveries {
+            writer.i16(object_type.0);
+        }
+        let count = self.object_types.discoveries.len();
+        for index in 0..count {
+            writer.structure(&mut SavedObjectType {
+                types: &mut self.object_types,
+                index,
+            });
+        }
+        for name in self.object_types.called_names[..count].iter().flatten() {
+            writer.sized_text(Some(name));
         }
     }
 }

@@ -369,7 +369,7 @@ impl Game {
         for _ in 0..100 {
             let species = self.rng.below(i32::from(NUMMONS));
             let species = self.can_be_hatched(species);
-            if species != i32::from(NON_PM.0) && !self.dead_species(species, true) {
+            if species != i32::from(NON_PM.0) && !self.catalog.dead_species(species, true) {
                 self.objects.get_mut(new).special = 1; // Laid by hero.
                 self.set_corpse_species(new, species); // Also sets hatch timer.
                 break;
@@ -725,7 +725,7 @@ impl Game {
         let o = self.objects.get(pile[0]);
         let (x, y) = (o.position.x, o.position.y);
         // A genocided golem leaves room for anything.
-        let born = (!self.genocided(species)).then_some(species);
+        let born = (!self.catalog.genocided(species)).then_some(species);
         let golem = self.make_monster(born, Coord { x, y }, MM_NOMSG);
         let mut min_weight = self.catalog.monster_types[species.index()].corpse_weight as i32;
         for object in pile {

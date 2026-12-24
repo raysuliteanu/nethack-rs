@@ -3174,7 +3174,7 @@ impl Game {
         if o.kind == FIGURINE
             && o.cursed
             && o.corpse_species != i32::from(NON_PM.0)
-            && !self.dead_species(o.corpse_species, true)
+            && !self.catalog.dead_species(o.corpse_species, true)
         {
             self.attach_figurine_transform_timeout(object);
         }
@@ -3221,7 +3221,7 @@ impl Game {
         let o = self.objects.get(object);
         let artifact = i16::from(o.artifact);
         if artifact != 0 {
-            self.discover_artifact(ArtifactNumber(artifact));
+            self.catalog.discover_artifact(ArtifactNumber(artifact));
         }
         let o = self.objects.get(object);
         let egg =

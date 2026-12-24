@@ -15,7 +15,7 @@
 //!
 //! C: shk.c
 
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::monster::{BILLSZ, BillEntry, BillState};
 use crate::object::names::grammar::possessive;
@@ -320,7 +320,7 @@ impl Game {
         let t = &self.catalog.monster_types[species.index()];
         let mut factor = 1;
         for (power, cost) in POWERS {
-            if self.intrinsic_possible(power, species) {
+            if self.catalog.intrinsic_possible(power, species) {
                 factor += cost;
             }
         }
@@ -429,7 +429,7 @@ impl Game {
                 let real =
                     PASSED_FOR[(o.kind.0 - FIRST_GLASS_GEM.0) as usize][usize::from(pseudorandom)];
                 price = i64::from(self.catalog.object_types.types[real.index()].cost);
-            } else if self.object_id_price_adjustment(o, o.id) > 0 {
+            } else if self.catalog.object_id_price_adjustment(o, o.id) > 0 {
                 // Unid'd, arbitrarily impose surcharge.
                 multiplier *= 4;
                 divisor *= 3;
@@ -659,13 +659,15 @@ impl Game {
             } else {
                 "contents"
             };
-            self.record_price_quote(kind, price / quantity, true);
+            self.catalog
+                .record_price_quote(kind, price / quantity, true);
             return format!(" ({what}, {price} {zorkmids})");
         }
         if for_sale && let Some((price, no_charge)) = self.shop_item_price(object) {
             if price > 0 {
                 let zorkmids = self.currency(price);
-                self.record_price_quote(kind, price / quantity, true);
+                self.catalog
+                    .record_price_quote(kind, price / quantity, true);
                 let what = if no_charge { "contents" } else { "for sale" };
                 return format!(" ({what}, {price} {zorkmids})");
             } else if no_charge {
@@ -673,43 +675,6 @@ impl Game {
             }
         }
         String::new()
-    }
-
-    /// Remembers the price quoted for an object of type `kind`, to buy
-    /// (`to_buy`) or to sell.
-    /// C: shk.c:record_price_quote()
-    pub(super) fn record_price_quote(&mut self, kind: ObjectTypeId, price: i64, to_buy: bool) {
-        let seen = &mut self.catalog.object_types.quoted_prices[kind.index()];
-        let range = if to_buy {
-            &mut seen.to_buy
-        } else {
-            &mut seen.to_sell
-        };
-        *range = Some(range.map_or((price, price), |(low, high)| {
-            (low.min(price), high.max(price))
-        }));
-    }
-
-    /// The prices quoted for objects of type `kind`, if any, to add to its name.
-    /// C: shk.c:append_price_quote()
-    pub(crate) fn price_quote(&self, kind: ObjectTypeId) -> String {
-        let seen = self.catalog.object_types.quoted_prices[kind.index()];
-        let quotes: Vec<String> = [("buy", seen.to_buy), ("sell", seen.to_sell)]
-            .into_iter()
-            .filter_map(|(what, range)| {
-                let (low, high) = range?;
-                Some(if low < high {
-                    format!("{what} {low}-{high}")
-                } else {
-                    format!("{what} {low}")
-                })
-            })
-            .collect();
-        if quotes.is_empty() {
-            String::new()
-        } else {
-            format!(" {{{}}}", quotes.join(" "))
-        }
     }
 
     /// Prices on bills change as the hero learns gem type `kind`, or forgets
@@ -851,7 +816,7 @@ impl Game {
         shop.bill_count += 1;
         self.objects.get_mut(object).unpaid = true;
         let kind = self.objects.get(object).kind;
-        self.record_price_quote(kind, price, true);
+        self.catalog.record_price_quote(kind, price, true);
     }
 
     /// Free `object` is used up but still to be paid for.
@@ -1847,6 +1812,45 @@ impl Game {
         self.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl Catalog {
+    /// Remembers the price quoted for an object of type `kind`, to buy
+    /// (`to_buy`) or to sell.
+    /// C: shk.c:record_price_quote()
+    pub(super) fn record_price_quote(&mut self, kind: ObjectTypeId, price: i64, to_buy: bool) {
+        let seen = &mut self.object_types.quoted_prices[kind.index()];
+        let range = if to_buy {
+            &mut seen.to_buy
+        } else {
+            &mut seen.to_sell
+        };
+        *range = Some(range.map_or((price, price), |(low, high)| {
+            (low.min(price), high.max(price))
+        }));
+    }
+
+    /// The prices quoted for objects of type `kind`, if any, to add to its name.
+    /// C: shk.c:append_price_quote()
+    pub(crate) fn price_quote(&self, kind: ObjectTypeId) -> String {
+        let seen = self.object_types.quoted_prices[kind.index()];
+        let quotes: Vec<String> = [("buy", seen.to_buy), ("sell", seen.to_sell)]
+            .into_iter()
+            .filter_map(|(what, range)| {
+                let (low, high) = range?;
+                Some(if low < high {
+                    format!("{what} {low}-{high}")
+                } else {
+                    format!("{what} {low}")
+                })
+            })
+            .collect();
+        if quotes.is_empty() {
+            String::new()
+        } else {
+            format!(" {{{}}}", quotes.join(" "))
+        }
     }
 }
 

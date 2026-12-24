@@ -764,7 +764,11 @@ impl Game {
             ("polyselfless", Some(8), c.polymorphed_self == 0),
             ("wishless", Some(9), c.wishes == 0),
             ("artiwishless", Some(10), c.artifact_wishes == 0),
-            ("genocideless", Some(11), self.count_wiped_out(G_GENOD) == 0),
+            (
+                "genocideless",
+                Some(11),
+                self.catalog.count_wiped_out(G_GENOD) == 0,
+            ),
             ("sokoban", Some(12), sokoban && c.sokoban_cheats == 0),
             ("blind", None, options.blind),
             ("deaf", None, options.deaf),

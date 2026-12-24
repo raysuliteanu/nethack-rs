@@ -168,7 +168,7 @@ impl Game {
     /// C: fountain.c:dowatersnakes()
     fn water_snakes_appear(&mut self) {
         let count = self.rng.range(5, 2);
-        if self.species_is_gone(PM_WATER_MOCCASIN) {
+        if self.catalog.species_is_gone(PM_WATER_MOCCASIN) {
             self.print_message_the("fountain bubbles furiously for a moment, then calms.");
             return;
         }
@@ -192,7 +192,7 @@ impl Game {
 
     /// C: fountain.c:dowaterdemon()
     fn water_demon_appears(&mut self) {
-        if self.species_is_gone(PM_WATER_DEMON) {
+        if self.catalog.species_is_gone(PM_WATER_DEMON) {
             self.print_message_the("fountain bubbles furiously for a moment, then calms.");
             return;
         }
@@ -222,7 +222,7 @@ impl Game {
     /// C: fountain.c:dowaternymph()
     fn water_nymph_appears(&mut self) {
         let hero = self.hero.position;
-        let nymph = if self.species_is_gone(PM_WATER_NYMPH) {
+        let nymph = if self.catalog.species_is_gone(PM_WATER_NYMPH) {
             None
         } else {
             self.make_monster(Some(PM_WATER_NYMPH), hero, MM_NOMSG)
@@ -578,7 +578,7 @@ impl Game {
             &self.catalog.artifacts.list,
             i32::from(ART_EXCALIBUR.0),
         );
-        !self.exist_artifact(LONG_SWORD, name)
+        !self.catalog.exist_artifact(LONG_SWORD, name)
     }
 
     /// The Lady of the Lake blesses `sword`, or curses it.
@@ -614,7 +614,7 @@ impl Game {
                 i32::from(ART_EXCALIBUR.0),
             );
             let sword = self.name_object(sword, name, ONAME_VIA_DIP | ONAME_KNOW_ARTI);
-            self.discover_artifact(ART_EXCALIBUR);
+            self.catalog.discover_artifact(ART_EXCALIBUR);
             self.bless(sword);
             let o = self.objects.get_mut(sword);
             o.erosion = 0;
@@ -733,7 +733,7 @@ impl Game {
                 }
             }
             3 => {
-                if self.species_is_gone(PM_SEWER_RAT) {
+                if self.catalog.species_is_gone(PM_SEWER_RAT) {
                     self.print_message_the("sink seems quite dirty.");
                 } else if let Some(rat) = self.make_monster(Some(PM_SEWER_RAT), hero, MM_NOMSG) {
                     let what = if self.blind() || !self.can_spot_monster(rat) {
@@ -761,7 +761,7 @@ impl Game {
             7 => {
                 let water = water(self);
                 self.print_message_the(&format!("{water} moves as though of its own will!"));
-                if self.species_is_gone(PM_WATER_ELEMENTAL)
+                if self.catalog.species_is_gone(PM_WATER_ELEMENTAL)
                     || self
                         .make_monster(Some(PM_WATER_ELEMENTAL), hero, MM_NOMSG)
                         .is_none()

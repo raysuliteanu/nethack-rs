@@ -14,7 +14,7 @@
 //!
 //! C: objnam.c
 
-use crate::game::Game;
+use crate::game::{Catalog, Game};
 use grammar::make_singular;
 use nethack_data::support::util::compare_ignore_case;
 use nethack_data::tables::ObjectTypeId;
@@ -86,55 +86,6 @@ pub(crate) fn sanitized(name: &str) -> String {
 }
 
 impl Game {
-    /// The index in `fruits` of the fruit named `name`, or by its prefix
-    /// unless `exact`; otherwise the highest fruit id.
-    /// C: objnam.c:fruit_from_name()
-    pub(crate) fn fruit_from_name(&self, fruit_name: &[u8], exact: bool) -> Result<usize, i32> {
-        let mut highest = 0;
-        for (i, f) in self.catalog.fruits.iter().enumerate() {
-            if f.name == fruit_name {
-                return Ok(i);
-            }
-            highest = highest.max(f.id);
-        }
-        // The longest prefix that matches.
-        let longest = |found: Option<usize>, i: usize, k: usize| match found {
-            Some(t) if k <= self.catalog.fruits[t].name.len() => found,
-            _ => Some(i),
-        };
-        let mut found = None;
-        if !exact {
-            for (i, f) in self.catalog.fruits.iter().enumerate() {
-                let k = f.name.len();
-                if fruit_name.starts_with(&f.name)
-                    && (fruit_name.len() == k || fruit_name[k] == b' ')
-                {
-                    found = longest(found, i, k);
-                }
-            }
-        }
-        if found.is_none() {
-            let alt = make_singular(fruit_name);
-            found = self.catalog.fruits.iter().position(|f| f.name == alt);
-        }
-        if found.is_none() && !exact {
-            let name_length = fruit_name.len();
-            for (i, f) in self.catalog.fruits.iter().enumerate() {
-                let k = f.name.len();
-                // Truncated at the first space past the fruit's length.
-                if name_length >= k
-                    && let Some(spelled) = fruit_name[k..].iter().position(|&c| c == b' ')
-                {
-                    let alt = make_singular(&fruit_name[..k + spelled]);
-                    if f.name == alt {
-                        found = longest(found, i, alt.len());
-                    }
-                }
-            }
-        }
-        found.ok_or(highest)
-    }
-
     /// The id of fruit name `s`, from a bones file or an orc gang rather
     /// than the player, added if new.
     /// C: options.c:fruitadd()
@@ -142,7 +93,7 @@ impl Game {
         let mut alternative_name = s[..s.len().min(PL_FSIZ - 1)].to_vec();
         sanitize_name(&mut alternative_name);
         self.flags.made_fruit = true;
-        let highest = match self.fruit_from_name(&alternative_name, false) {
+        let highest = match self.catalog.fruit_from_name(&alternative_name, false) {
             Ok(i) => return self.catalog.fruits[i].id,
             Err(highest) => highest,
         };
@@ -158,5 +109,56 @@ impl Game {
             },
         );
         highest + 1
+    }
+}
+
+impl Catalog {
+    /// The index in `fruits` of the fruit named `name`, or by its prefix
+    /// unless `exact`; otherwise the highest fruit id.
+    /// C: objnam.c:fruit_from_name()
+    pub(crate) fn fruit_from_name(&self, fruit_name: &[u8], exact: bool) -> Result<usize, i32> {
+        let mut highest = 0;
+        for (i, f) in self.fruits.iter().enumerate() {
+            if f.name == fruit_name {
+                return Ok(i);
+            }
+            highest = highest.max(f.id);
+        }
+        // The longest prefix that matches.
+        let longest = |found: Option<usize>, i: usize, k: usize| match found {
+            Some(t) if k <= self.fruits[t].name.len() => found,
+            _ => Some(i),
+        };
+        let mut found = None;
+        if !exact {
+            for (i, f) in self.fruits.iter().enumerate() {
+                let k = f.name.len();
+                if fruit_name.starts_with(&f.name)
+                    && (fruit_name.len() == k || fruit_name[k] == b' ')
+                {
+                    found = longest(found, i, k);
+                }
+            }
+        }
+        if found.is_none() {
+            let alt = make_singular(fruit_name);
+            found = self.fruits.iter().position(|f| f.name == alt);
+        }
+        if found.is_none() && !exact {
+            let name_length = fruit_name.len();
+            for (i, f) in self.fruits.iter().enumerate() {
+                let k = f.name.len();
+                // Truncated at the first space past the fruit's length.
+                if name_length >= k
+                    && let Some(spelled) = fruit_name[k..].iter().position(|&c| c == b' ')
+                {
+                    let alt = make_singular(&fruit_name[..k + spelled]);
+                    if f.name == alt {
+                        found = longest(found, i, alt.len());
+                    }
+                }
+            }
+        }
+        found.ok_or(highest)
     }
 }

@@ -14,7 +14,7 @@
 //!
 //! C: makemon.c
 
-use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game, HeroExtras};
+use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Catalog, Game, HeroExtras};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterSound;
@@ -77,31 +77,6 @@ pub(super) fn birth_limit(species: Species) -> i32 {
 }
 
 impl Game {
-    /// Counts a birth of monster type `species` (with `tally`) and makes it
-    /// extinct when it reaches its limit or is unique; true if one may be
-    /// made.
-    /// C: makemon.c:propagate()
-    pub(crate) fn propagate(&mut self, species: Species, tally: bool, ghostly: bool) -> bool {
-        let limit = birth_limit(species);
-        let i = species.index();
-        let gone = self.catalog.monster_vitals[i].flags.intersects(G_GONE);
-        let result = i32::from(self.catalog.monster_vitals[i].born) < limit && !gone;
-        let generation_flags = self.catalog.monster_types[i].generation_flags;
-        if generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
-            self.catalog.monster_vitals[i].flags |= G_EXTINCT;
-        }
-        if self.catalog.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
-            self.catalog.monster_vitals[i].born += 1;
-        }
-        if i32::from(self.catalog.monster_vitals[i].born) >= limit
-            && !generation_flags.intersects(G_NOGEN)
-            && !self.catalog.monster_vitals[i].flags.intersects(G_EXTINCT)
-        {
-            self.catalog.monster_vitals[i].flags |= G_EXTINCT;
-        }
-        result
-    }
-
     /// Sets a new monster's level and hit points for type `species`.
     /// C: makemon.c:newmonhp()
     pub(super) fn new_monster_hit_points(
@@ -397,6 +372,33 @@ impl Game {
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
+    }
+}
+
+impl Catalog {
+    /// Counts a birth of monster type `species` (with `tally`) and makes it
+    /// extinct when it reaches its limit or is unique; true if one may be
+    /// made.
+    /// C: makemon.c:propagate()
+    pub(crate) fn propagate(&mut self, species: Species, tally: bool, ghostly: bool) -> bool {
+        let limit = birth_limit(species);
+        let i = species.index();
+        let gone = self.monster_vitals[i].flags.intersects(G_GONE);
+        let result = i32::from(self.monster_vitals[i].born) < limit && !gone;
+        let generation_flags = self.monster_types[i].generation_flags;
+        if generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
+            self.monster_vitals[i].flags |= G_EXTINCT;
+        }
+        if self.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
+            self.monster_vitals[i].born += 1;
+        }
+        if i32::from(self.monster_vitals[i].born) >= limit
+            && !generation_flags.intersects(G_NOGEN)
+            && !self.monster_vitals[i].flags.intersects(G_EXTINCT)
+        {
+            self.monster_vitals[i].flags |= G_EXTINCT;
+        }
+        result
     }
 }
 

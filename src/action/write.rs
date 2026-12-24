@@ -10,7 +10,7 @@
 //! C: write.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::game::{Game, ObjectId};
+use crate::game::{Catalog, Game, ObjectId};
 use crate::hero::new_hero::KEEN;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use nethack_data::tables::ObjectTypeId;
@@ -42,27 +42,6 @@ fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> &'a str {
 }
 
 impl Game {
-    /// The ink writing scroll or book type `object_type` takes.
-    /// C: write.c:cost()
-    fn writing_cost(&self, object_type: ObjectTypeId) -> i32 {
-        let object_class = &self.catalog.object_types.types[object_type.index()];
-        if object_class.class == SPBOOK_CLASS {
-            return 10 * i32::from(object_class.spell_level());
-        }
-        match object_type {
-            SCR_MAIL => 2,
-            SCR_LIGHT | SCR_GOLD_DETECTION | SCR_FOOD_DETECTION | SCR_MAGIC_MAPPING
-            | SCR_AMNESIA | SCR_FIRE | SCR_EARTH => 8,
-            SCR_DESTROY_ARMOR | SCR_CREATE_MONSTER | SCR_PUNISHMENT => 10,
-            SCR_CONFUSE_MONSTER => 12,
-            SCR_IDENTIFY => 14,
-            SCR_ENCHANT_ARMOR | SCR_REMOVE_CURSE | SCR_ENCHANT_WEAPON | SCR_CHARGING => 16,
-            SCR_SCARE_MONSTER | SCR_STINKING_CLOUD | SCR_TAMING | SCR_TELEPORTATION => 20,
-            SCR_GENOCIDE => 30,
-            _ => panic!("You can't write such a weird scroll!"),
-        }
-    }
-
     /// The type of `class` the player means by `name`, and whether that
     /// is by its description or the name the player gave it.
     /// C: write.c:dowrite()
@@ -233,7 +212,7 @@ impl Game {
         // The shopkeeper imposes a flat rate per use, not based on actual
         // charges used.
         self.charge_for_use(pen, false);
-        let base_cost = self.writing_cost(object_type);
+        let base_cost = self.catalog.writing_cost(object_type);
         let ink = i32::from(self.objects.get(pen).special);
         if ink < base_cost / 2 {
             self.your("marker is too dry to write that!");
@@ -340,5 +319,28 @@ impl Game {
             None,
         );
         ECMD_TIME
+    }
+}
+
+impl Catalog {
+    /// The ink writing scroll or book type `object_type` takes.
+    /// C: write.c:cost()
+    fn writing_cost(&self, object_type: ObjectTypeId) -> i32 {
+        let object_class = &self.object_types.types[object_type.index()];
+        if object_class.class == SPBOOK_CLASS {
+            return 10 * i32::from(object_class.spell_level());
+        }
+        match object_type {
+            SCR_MAIL => 2,
+            SCR_LIGHT | SCR_GOLD_DETECTION | SCR_FOOD_DETECTION | SCR_MAGIC_MAPPING
+            | SCR_AMNESIA | SCR_FIRE | SCR_EARTH => 8,
+            SCR_DESTROY_ARMOR | SCR_CREATE_MONSTER | SCR_PUNISHMENT => 10,
+            SCR_CONFUSE_MONSTER => 12,
+            SCR_IDENTIFY => 14,
+            SCR_ENCHANT_ARMOR | SCR_REMOVE_CURSE | SCR_ENCHANT_WEAPON | SCR_CHARGING => 16,
+            SCR_SCARE_MONSTER | SCR_STINKING_CLOUD | SCR_TAMING | SCR_TELEPORTATION => 20,
+            SCR_GENOCIDE => 30,
+            _ => panic!("You can't write such a weird scroll!"),
+        }
     }
 }

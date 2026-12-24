@@ -16,7 +16,7 @@ use crate::combat::monster_attacks_monster::{
 };
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -1529,16 +1529,6 @@ impl Game {
         }
     }
 
-    /// Whether monsters of type `species` can be leashed.
-    /// C: dogmove.c:mnum_leashable()
-    pub(super) fn is_leashable_species(&self, species: Species) -> bool {
-        (LOW_PM.0..NUMMONS).contains(&species.0)
-            && species != PM_LONG_WORM
-            && !self.catalog.monster_types[species.index()].unsolid()
-            && (!self.catalog.monster_types[species.index()].has_no_limbs()
-                || self.catalog.monster_types[species.index()].has_head())
-    }
-
     /// Pet `monster` has eaten a mimic, and poses as something.
     /// C: dogmove.c:quickmimic()
     pub(super) fn pet_mimics(&mut self, monster: MonsterId) {
@@ -1604,7 +1594,8 @@ impl Game {
         };
         self.update_location(x, y);
         if was_leashed
-            && (pose.3 != APPEARANCE_MONSTER || !self.is_leashable_species(Species(pose.2 as i16)))
+            && (pose.3 != APPEARANCE_MONSTER
+                || !self.catalog.is_leashable_species(Species(pose.2 as i16)))
         {
             self.your("leash goes slack.");
             self.unleash_monster(monster, false);
@@ -1626,5 +1617,17 @@ impl Game {
         }
         let map = self.interface.windows.map;
         self.window.display_window(map, true);
+    }
+}
+
+impl Catalog {
+    /// Whether monsters of type `species` can be leashed.
+    /// C: dogmove.c:mnum_leashable()
+    pub(super) fn is_leashable_species(&self, species: Species) -> bool {
+        (LOW_PM.0..NUMMONS).contains(&species.0)
+            && species != PM_LONG_WORM
+            && !self.monster_types[species.index()].unsolid()
+            && (!self.monster_types[species.index()].has_no_limbs()
+                || self.monster_types[species.index()].has_head())
     }
 }

@@ -20,7 +20,7 @@
 use std::path::Path;
 
 use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
-use crate::game::Game;
+use crate::game::{Catalog, Game};
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
@@ -1055,16 +1055,6 @@ impl Game {
         Ok(true)
     }
 
-    /// Whether the monster type would become a stone golem when petrified.
-    /// C: mondata.c:poly_when_stoned()
-    fn poly_when_stoned_now(&self, species: i32) -> bool {
-        use nethack_data::tables::ids::{G_GENOD, PM_STONE_GOLEM};
-        let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
-            .flags
-            .intersects(G_GENOD);
-        self.catalog.monster_types[species as usize].polymorphs_when_stoned(genocided)
-    }
-
     /// Makes statue `otmp` on Medusa's level a petrified monster: of a type
     /// that would turn to stone, holding that monster's inventory.
     /// C: sp_lev.c:create_object(), the Medusa level case.
@@ -1083,8 +1073,11 @@ impl Game {
                 Coord { x: 0, y: 0 },
                 MM_NOCOUNTBIRTH | MM_NOMSG,
             ) {
-                if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(old_species) {
-                    self.propagate(Species(old_species as i16), true, false);
+                if !self.resists_element(w, STONE_RES)
+                    && !self.catalog.poly_when_stoned_now(old_species)
+                {
+                    self.catalog
+                        .propagate(Species(old_species as i16), true, false);
                     was = Some(w);
                     break;
                 }
@@ -1137,7 +1130,7 @@ impl Game {
                     more_tries += 1;
                     let statue_species = self.objects.get(object).corpse_species;
                     if !(more_tries < 100
-                        && (self.poly_when_stoned_now(statue_species)
+                        && (self.catalog.poly_when_stoned_now(statue_species)
                             || resists(self, statue_species)))
                     {
                         break;
@@ -1160,7 +1153,8 @@ impl Game {
             tries += 1;
             let statue_species = self.objects.get(object).corpse_species;
             if !(tries < 100
-                && (resists(self, statue_species) || self.poly_when_stoned_now(statue_species)))
+                && (resists(self, statue_species)
+                    || self.catalog.poly_when_stoned_now(statue_species)))
             {
                 break;
             }
@@ -1533,6 +1527,18 @@ impl Game {
             self.level.has_town = true;
         }
         Ok(())
+    }
+}
+
+impl Catalog {
+    /// Whether the monster type would become a stone golem when petrified.
+    /// C: mondata.c:poly_when_stoned()
+    fn poly_when_stoned_now(&self, species: i32) -> bool {
+        use nethack_data::tables::ids::{G_GENOD, PM_STONE_GOLEM};
+        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+            .flags
+            .intersects(G_GENOD);
+        self.monster_types[species as usize].polymorphs_when_stoned(genocided)
     }
 }
 

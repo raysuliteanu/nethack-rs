@@ -1501,7 +1501,7 @@ impl Game {
         let common = !t.generation_flags.intersects(G_UNIQ) || self.options.wizard_mode;
         match kind {
             TIN => {
-                if self.dead_species(i32::from(species.0), false) {
+                if self.catalog.dead_species(i32::from(species.0), false) {
                     self.objects.get_mut(object).corpse_species = i32::from(NON_PM.0); // Empty.
                 } else if common && !no_corpse(self, species) && t.corpse_nutrition != 0 {
                     self.objects.get_mut(object).corpse_species = i32::from(species.0);
@@ -1850,7 +1850,7 @@ impl Game {
         // make them pay; charge them for the wish anyway!
         let denied = self.is_quest_artifact(object)
             || (self.objects.get(object).artifact != 0 && {
-                let count = self.artifact_count();
+                let count = self.catalog.artifact_count();
                 self.rng.below(count) > 1
             });
         if denied && !self.options.wizard_mode {

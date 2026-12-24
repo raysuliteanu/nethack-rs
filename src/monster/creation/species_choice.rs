@@ -13,7 +13,7 @@
 //! C: questpgr.c
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
-use crate::game::{A_NEUTRAL, A_NONE, Game};
+use crate::game::{A_NEUTRAL, A_NONE, Catalog, Game};
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::GenerationFlags;
 use nethack_data::tables::MonsterType;
@@ -384,7 +384,10 @@ impl Game {
                 excluded_generation |= if gehennom { G_NOHELL } else { G_HELL };
             }
             excluded_generation &= !class_flags;
-            if self.can_generate(m, excluded_vitals, excluded_generation) {
+            if self
+                .catalog
+                .can_generate(m, excluded_vitals, excluded_generation)
+            {
                 if count != 0
                     && self.catalog.monster_types[m].too_strong(max_level)
                     && self.catalog.monster_types[m].difficulty
@@ -420,23 +423,6 @@ impl Game {
             first += 1;
         }
         (class_counts[species_at(first)] != 0).then_some(Species(species_at(first) as i16))
-    }
-
-    /// Whether `random_species_of_class()` may pick monster type `species`.
-    /// C: makemon.c:mk_gen_ok()
-    pub(crate) fn can_generate(
-        &self,
-        species: usize,
-        vitals_mask: SpeciesStatus,
-        generation_mask: GenerationFlags,
-    ) -> bool {
-        let monster_type = &self.catalog.monster_types[species];
-        !self.catalog.monster_vitals[species]
-            .flags
-            .intersects(vitals_mask)
-            && !monster_type.generation_flags.intersects(generation_mask)
-            && !monster_type.is_placeholder()
-            && monster_type.index != i32::from(PM_MAIL_DAEMON.0)
     }
 
     /// Monster type `monster_type`'s level, adjusted for the level's difficulty and
@@ -489,5 +475,22 @@ impl Game {
             return Some(count);
         }
         self.random_species_of_class(symbol, GenerationFlags::empty())
+    }
+}
+
+impl Catalog {
+    /// Whether `random_species_of_class()` may pick monster type `species`.
+    /// C: makemon.c:mk_gen_ok()
+    pub(crate) fn can_generate(
+        &self,
+        species: usize,
+        vitals_mask: SpeciesStatus,
+        generation_mask: GenerationFlags,
+    ) -> bool {
+        let monster_type = &self.monster_types[species];
+        !self.monster_vitals[species].flags.intersects(vitals_mask)
+            && !monster_type.generation_flags.intersects(generation_mask)
+            && !monster_type.is_placeholder()
+            && monster_type.index != i32::from(PM_MAIL_DAEMON.0)
     }
 }

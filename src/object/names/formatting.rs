@@ -1148,7 +1148,7 @@ impl Game {
                 && !self.catalog.object_types.types[o.kind.index()].name_known;
             base.push_str(&suffix);
             if quotes {
-                base.push_str(&self.price_quote(o.kind));
+                base.push_str(&self.catalog.price_quote(o.kind));
             }
         }
 
@@ -1189,7 +1189,11 @@ impl Game {
         {
             return true;
         }
-        if o.artifact != 0 && self.undiscovered_artifact(ArtifactNumber(i16::from(o.artifact))) {
+        if o.artifact != 0
+            && self
+                .catalog
+                .undiscovered_artifact(ArtifactNumber(i16::from(o.artifact)))
+        {
             return true;
         }
         if o.erosion_proof_known
@@ -1240,7 +1244,7 @@ impl Game {
         }
         let mut insert_the = false;
         let fruit_like_artifact = || {
-            self.fruit_from_name(b, true).is_ok()
+            self.catalog.fruit_from_name(b, true).is_ok()
                 && crate::object::artifact::find_artifact_by_name(
                     &self.catalog.artifacts.list,
                     b,
@@ -1497,7 +1501,9 @@ impl Game {
         let o = self.objects.get(o);
         o.quantity != 1
             || (ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
-                && !self.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
+                && !self
+                    .catalog
+                    .undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
     }
 
     /// `verb` (given in the plural) in the tense `object` takes.

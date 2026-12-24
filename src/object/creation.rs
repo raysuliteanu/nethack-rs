@@ -21,7 +21,7 @@
 //! C: shk.c
 
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Context, Game, HeroExtras, MonsterId, ObjectId};
+use crate::game::{Catalog, Context, Game, HeroExtras, MonsterId, ObjectId};
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::tables::GenerationFlags;
@@ -234,10 +234,6 @@ impl Game {
         self.objects.get_mut(id)
     }
 
-    fn class_of_type(&self, object_type: ObjectTypeId) -> &nethack_data::tables::ObjectType {
-        &self.catalog.object_types.types[object_type.index()]
-    }
-
     /// Whether the hero cannot see what things look like.
     fn blind_or_hallucinating(&self) -> bool {
         self.blind() || self.hallucination()
@@ -246,7 +242,7 @@ impl Game {
     /// C macro: obj.h:is_multigen()
     fn is_multi_generated(&self, object: ObjectId) -> bool {
         let o = self.object(object);
-        let skill = self.class_of_type(o.kind).subtype;
+        let skill = self.catalog.class_of_type(o.kind).subtype;
         o.class == WEAPON_CLASS && (-P_SHURIKEN.0..=-P_BOW.0).contains(&skill)
     }
 
@@ -279,7 +275,9 @@ impl Game {
     }
 
     pub(crate) fn material(&self, object: ObjectId) -> u8 {
-        self.class_of_type(self.object(object).kind).material
+        self.catalog
+            .class_of_type(self.object(object).kind)
+            .material
     }
 
     /// C: mkobj.c:is_flammable()
@@ -288,7 +286,7 @@ impl Game {
         if Self::is_candle(object_type) {
             return false;
         }
-        if self.class_of_type(object_type).property == FIRE_RES || object_type == WAN_FIRE {
+        if self.catalog.class_of_type(object_type).property == FIRE_RES || object_type == WAN_FIRE {
             return false;
         }
         let old_material = self.material(object);
@@ -331,7 +329,7 @@ impl Game {
     pub(crate) fn erosion_matters(&self, object: ObjectId) -> bool {
         let o = self.object(object);
         match o.class {
-            TOOL_CLASS => self.class_of_type(o.kind).subtype != P_NONE.0,
+            TOOL_CLASS => self.catalog.class_of_type(o.kind).subtype != P_NONE.0,
             WEAPON_CLASS | ARMOR_CLASS | BALL_CLASS | CHAIN_CLASS => true,
             _ => false,
         }
@@ -397,7 +395,7 @@ impl Game {
         if last > first {
             let sum: i32 = (first.0..=last.0)
                 .map(ObjectTypeId)
-                .map(|i| i32::from(self.class_of_type(i).probability))
+                .map(|i| i32::from(self.catalog.class_of_type(i).probability))
                 .sum();
             if sum == 0 {
                 return ObjectTypeId(
@@ -408,7 +406,7 @@ impl Game {
             }
             let mut x = self.rng.roll(sum);
             for i in (first.0..=last.0).map(ObjectTypeId) {
-                x -= i32::from(self.class_of_type(i).probability);
+                x -= i32::from(self.catalog.class_of_type(i).probability);
                 if x <= 0 {
                     return i;
                 }
@@ -459,14 +457,16 @@ impl Game {
             ));
             i = ObjectTypeId(self.catalog.object_types.bases[class as usize] as i16);
             loop {
-                prob -= i32::from(self.class_of_type(i).probability);
+                prob -= i32::from(self.catalog.class_of_type(i).probability);
                 if prob <= 0 {
                     break;
                 }
                 i.0 += 1;
             }
         }
-        if self.class_of_type(i).class != class || self.class_of_type(i).name.is_none() {
+        if self.catalog.class_of_type(i).class != class
+            || self.catalog.class_of_type(i).name.is_none()
+        {
             i = ObjectTypeId(self.catalog.object_types.bases[class as usize] as i16);
         }
         i
@@ -620,7 +620,7 @@ impl Game {
         let mut description_known = !DKNOWNS.contains(&o.class);
         if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type)
             || object_type == SHIELD_OF_REFLECTION
-            || self.class_of_type(object_type).merge
+            || self.catalog.class_of_type(object_type).merge
         {
             description_known = false;
         }
@@ -634,7 +634,10 @@ impl Game {
     /// C: mkobj.c:unknow_object()
     pub(crate) fn unknow_object(&mut self, object: ObjectId) {
         self.clear_description_known(object);
-        let uses_known = self.class_of_type(self.object(object).kind).uses_known;
+        let uses_known = self
+            .catalog
+            .class_of_type(self.object(object).kind)
+            .uses_known;
         let o = self.object_mut(object);
         o.buc_known = false;
         o.erosion_proof_known = false;
@@ -650,7 +653,7 @@ impl Game {
     fn make_object_init(&mut self, object: ObjectId, allow_artifact: bool) -> ObjectId {
         let mut object = object;
         let object_type = self.object(object).kind;
-        let let_ = self.class_of_type(object_type).class;
+        let let_ = self.catalog.class_of_type(object_type).class;
         match let_ {
             WEAPON_CLASS => {
                 let quantity = if self.is_multi_generated(object) {
@@ -675,7 +678,7 @@ impl Game {
                 if self.is_poisonable(object) && self.rng.below(100) == 0 {
                     self.object_mut(object).trapped = true;
                 }
-                if allow_artifact && self.rng.below(20 + 10 * self.artifact_count()) == 0 {
+                if allow_artifact && self.rng.below(20 + 10 * self.catalog.artifact_count()) == 0 {
                     object = self.make_artifact(object, 99, true);
                 }
             }
@@ -707,7 +710,7 @@ impl Game {
                                 let species = self.random_monster_species();
                                 let species = self.can_be_hatched(species);
                                 if species != i32::from(NON_PM.0)
-                                    && !self.dead_species(species, true)
+                                    && !self.catalog.dead_species(species, true)
                                 {
                                     self.object_mut(object).corpse_species = species;
                                     break;
@@ -749,7 +752,7 @@ impl Game {
                     _ => {}
                 }
                 if Self::is_pudding(object_type) {
-                    let weight = self.class_of_type(object_type).weight;
+                    let weight = self.catalog.class_of_type(object_type).weight;
                     let o = self.object_mut(object);
                     o.globby = true;
                     o.quantity = 1;
@@ -825,7 +828,7 @@ impl Game {
                 } else {
                     self.bless_or_curse(object, 10);
                 }
-                if allow_artifact && self.rng.below(40 + 10 * self.artifact_count()) == 0 {
+                if allow_artifact && self.rng.below(40 + 10 * self.catalog.artifact_count()) == 0 {
                     object = self.make_artifact(object, 99, true);
                 }
                 let hero_level = self.hero.level;
@@ -844,7 +847,7 @@ impl Game {
                 } else if object_type == WAN_STASIS {
                     self.rng.range(4, 3)
                 } else {
-                    let base = if self.class_of_type(object_type).direction
+                    let base = if self.catalog.class_of_type(object_type).direction
                         == crate::object::types::NODIR
                     {
                         11
@@ -858,7 +861,7 @@ impl Game {
                 self.object_mut(object).recharge_count = 0;
             }
             RING_CLASS => {
-                if self.class_of_type(object_type).charged {
+                if self.catalog.class_of_type(object_type).charged {
                     self.bless_or_curse(object, 3);
                     if self.rng.below(10) != 0 {
                         let sign = self.blessing_sign(object);
@@ -915,7 +918,7 @@ impl Game {
     fn make_object_init_tool(&mut self, object: ObjectId, object_type: ObjectTypeId) {
         match object_type {
             TALLOW_CANDLE | WAX_CANDLE => {
-                let cost = i64::from(self.class_of_type(object_type).cost);
+                let cost = i64::from(self.catalog.class_of_type(object_type).cost);
                 let quantity = 1 + if self.rng.below(2) != 0 {
                     i64::from(self.rng.below(7))
                 } else {
@@ -1011,7 +1014,7 @@ impl Game {
         init: bool,
         allow_artifact: bool,
     ) -> ObjectId {
-        let let_ = self.class_of_type(object_type).class;
+        let let_ = self.catalog.class_of_type(object_type).class;
         let o_id = self.next_id();
         let object = self.objects.insert(Object {
             age: self.clock.moves.max(1),
@@ -1100,7 +1103,8 @@ impl Game {
             _ => {}
         }
 
-        if self.class_of_type(self.object(object).kind).unique && self.object(object).artifact == 0
+        if self.catalog.class_of_type(self.object(object).kind).unique
+            && self.object(object).artifact == 0
         {
             object = self.make_artifact(object, 99, false);
         }
@@ -1141,13 +1145,13 @@ impl Game {
             }
             FIGURINE => {
                 let carried = matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT);
-                if id != i32::from(NON_PM.0) && !self.dead_species(id, true) && carried {
+                if id != i32::from(NON_PM.0) && !self.catalog.dead_species(id, true) && carried {
                     self.attach_figurine_transform_timeout(object);
                 }
                 self.object_mut(object).weight = self.weight(object) as u32;
             }
             EGG => {
-                if id != i32::from(NON_PM.0) && !self.dead_species(id, true) {
+                if id != i32::from(NON_PM.0) && !self.catalog.dead_species(id, true) {
                     self.attach_egg_hatch_timeout(object, when);
                 }
             }
@@ -1258,26 +1262,6 @@ impl Game {
         } else {
             i32::from(NON_PM.0)
         }
-    }
-
-    /// Whether monster type `species` (or, for an `egg`, its young form) has
-    /// been genocided.
-    /// C: mon.c:dead_species()
-    pub(crate) fn dead_species(&self, species: i32, egg: bool) -> bool {
-        if species < i32::from(LOW_PM.0) {
-            return true;
-        }
-        let alternative_species = if egg {
-            crate::monster::monster_type::big_to_little(species)
-        } else {
-            species
-        };
-        let is_genocided = |m: i32| {
-            self.catalog.monster_vitals[m as usize]
-                .flags
-                .intersects(G_GENOD)
-        };
-        is_genocided(species) || is_genocided(alternative_species)
     }
 
     /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
@@ -1462,7 +1446,7 @@ impl Game {
         let o = self.object(object);
         if o.kind == FIGURINE
             && o.corpse_species != i32::from(NON_PM.0)
-            && !self.dead_species(o.corpse_species, true)
+            && !self.catalog.dead_species(o.corpse_species, true)
             && matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT)
         {
             self.attach_figurine_transform_timeout(object);
@@ -1513,7 +1497,7 @@ impl Game {
     /// C: mkobj.c:weight()
     pub fn weight(&self, object: ObjectId) -> i32 {
         let o = self.object(object);
-        let mut total_weight = self.class_of_type(o.kind).weight as i32;
+        let mut total_weight = self.catalog.class_of_type(o.kind).weight as i32;
         if o.quantity < 1 {
             return 0;
         }
@@ -1563,7 +1547,7 @@ impl Game {
             return o.weight as i32;
         } else if o.kind == CANDELABRUM_OF_INVOCATION && o.special != 0 {
             return total_weight
-                + i32::from(o.special) * self.class_of_type(TALLOW_CANDLE).weight as i32;
+                + i32::from(o.special) * self.catalog.class_of_type(TALLOW_CANDLE).weight as i32;
         }
         if total_weight != 0 {
             total_weight * o.quantity as i32
@@ -1988,7 +1972,7 @@ impl Game {
             || b.kind != a.kind
             || b.no_merge
             || a.no_merge
-            || !self.class_of_type(b.kind).merge
+            || !self.catalog.class_of_type(b.kind).merge
         {
             return false;
         }
@@ -2248,8 +2232,10 @@ impl Game {
         if on_bill {
             return Some(merge);
         }
-        if self.object_id_price_adjustment(&o, o.id)
-            > self.object_id_price_adjustment(self.object(merge), self.object(merge).id)
+        if self.catalog.object_id_price_adjustment(&o, o.id)
+            > self
+                .catalog
+                .object_id_price_adjustment(self.object(merge), self.object(merge).id)
         {
             self.change_object_id(merge, object);
             return Some(object);
@@ -2312,19 +2298,6 @@ impl Game {
             self.object_mut(object).location = OBJ_LUAFREE;
         }
         self.objects.remove(object)
-    }
-
-    /// 1 if a shop charges more for unidentified `object` given id `object_id`.
-    /// C: shk.c:oid_price_adjustment()
-    pub(crate) fn object_id_price_adjustment(&self, object: &Object, object_id: u32) -> i32 {
-        let class = self.class_of_type(object.kind);
-        if !(object.description_known && class.name_known)
-            && (object.class != GEM_CLASS || class.material != GLASS)
-        {
-            i32::from(object_id.is_multiple_of(4))
-        } else {
-            0
-        }
     }
 
     /// Gives object `old` the id `new`, as C does by assigning `o_id`,
@@ -2541,13 +2514,15 @@ impl Game {
         let mut tries_left = 256;
         let mut object_id = self.context.action.next_id.wrapping_sub(1);
         let old = self.object(old_object);
-        let old_adjustment = self.object_id_price_adjustment(old, old.id);
+        let old_adjustment = self.catalog.object_id_price_adjustment(old, old.id);
         loop {
             object_id = object_id.wrapping_add(1);
             if object_id == 0 {
                 object_id += 1;
             }
-            let new_adjustment = self.object_id_price_adjustment(new_object, object_id);
+            let new_adjustment = self
+                .catalog
+                .object_id_price_adjustment(new_object, object_id);
             tries_left -= 1;
             if new_adjustment == old_adjustment || tries_left < 0 {
                 break;
@@ -2740,6 +2715,41 @@ impl Game {
         while let Some(content) = self.objects.get(object).contents {
             self.extract_object(content);
             self.free_object_tree(content);
+        }
+    }
+}
+
+impl Catalog {
+    fn class_of_type(&self, object_type: ObjectTypeId) -> &nethack_data::tables::ObjectType {
+        &self.object_types.types[object_type.index()]
+    }
+
+    /// Whether monster type `species` (or, for an `egg`, its young form) has
+    /// been genocided.
+    /// C: mon.c:dead_species()
+    pub(crate) fn dead_species(&self, species: i32, egg: bool) -> bool {
+        if species < i32::from(LOW_PM.0) {
+            return true;
+        }
+        let alternative_species = if egg {
+            crate::monster::monster_type::big_to_little(species)
+        } else {
+            species
+        };
+        let is_genocided = |m: i32| self.monster_vitals[m as usize].flags.intersects(G_GENOD);
+        is_genocided(species) || is_genocided(alternative_species)
+    }
+
+    /// 1 if a shop charges more for unidentified `object` given id `object_id`.
+    /// C: shk.c:oid_price_adjustment()
+    pub(crate) fn object_id_price_adjustment(&self, object: &Object, object_id: u32) -> i32 {
+        let class = self.class_of_type(object.kind);
+        if !(object.description_known && class.name_known)
+            && (object.class != GEM_CLASS || class.material != GLASS)
+        {
+            i32::from(object_id.is_multiple_of(4))
+        } else {
+            0
         }
     }
 }

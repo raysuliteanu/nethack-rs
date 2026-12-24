@@ -17,7 +17,7 @@
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::interface::window::TextAttribute;
 use crate::monster::creation::{
@@ -1661,36 +1661,10 @@ fn names_to_look_up(name: &str) -> Option<LookedUp> {
 }
 
 impl Game {
-    /// What the encyclopedia may have `name` under, the less usual name first.
-    /// C: pager.c:checkfile()
-    fn look_up_names(&mut self, name: &str) -> Option<(LookedUp, String)> {
-        let mut names = names_to_look_up(name)?;
-        // If the object is named, then the name is the alternate description;
-        // otherwise, the result of makesingular() applied to the name is.
-        let other = match &names.other {
-            Some(other) => other.clone(),
-            None if self.fruit_from_name(names.name.as_bytes(), true).is_ok() => {
-                // What C renames the type of object to. It overwrites the start
-                // of the text that the name is in (UB-059, bug-compatible with
-                // C).
-                let fruit = "fruit";
-                if names.cut <= fruit.len() {
-                    names.name = fruit[names.cut..].to_owned();
-                }
-                fruit.to_owned()
-            }
-            None => {
-                let single = crate::object::names::grammar::make_singular(names.name.as_bytes());
-                String::from_utf8_lossy(&single).into_owned()
-            }
-        };
-        Some((names, other))
-    }
-
     /// Whether the game's encyclopedia has an entry for `name`.
     /// C: pager.c:checkfile(), with chkfilIaCheck
     pub(super) fn check_file_has(&mut self, name: &str) -> bool {
-        let Some((names, other)) = self.look_up_names(name) else {
+        let Some((names, other)) = self.catalog.look_up_names(name) else {
             return false;
         };
         self.program.encyclopedia_entry(&other).is_some()
@@ -1708,7 +1682,7 @@ impl Game {
         without_asking: bool,
         called: &mut Option<String>,
     ) {
-        let Some((names, other)) = self.look_up_names(name) else {
+        let Some((names, other)) = self.catalog.look_up_names(name) else {
             return;
         };
         if let (Some(called), Some(name)) = (called.as_mut(), &names.called) {
@@ -1755,6 +1729,34 @@ impl Game {
             self.window.display_window(window, false);
             self.destroy_window(window);
         }
+    }
+}
+
+impl Catalog {
+    /// What the encyclopedia may have `name` under, the less usual name first.
+    /// C: pager.c:checkfile()
+    fn look_up_names(&self, name: &str) -> Option<(LookedUp, String)> {
+        let mut names = names_to_look_up(name)?;
+        // If the object is named, then the name is the alternate description;
+        // otherwise, the result of makesingular() applied to the name is.
+        let other = match &names.other {
+            Some(other) => other.clone(),
+            None if self.fruit_from_name(names.name.as_bytes(), true).is_ok() => {
+                // What C renames the type of object to. It overwrites the start
+                // of the text that the name is in (UB-059, bug-compatible with
+                // C).
+                let fruit = "fruit";
+                if names.cut <= fruit.len() {
+                    names.name = fruit[names.cut..].to_owned();
+                }
+                fruit.to_owned()
+            }
+            None => {
+                let single = crate::object::names::grammar::make_singular(names.name.as_bytes());
+                String::from_utf8_lossy(&single).into_owned()
+            }
+        };
+        Some((names, other))
     }
 }
 

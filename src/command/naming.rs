@@ -14,7 +14,7 @@
 //! C: do_name.c
 
 use crate::command::{ECMD_OK, QueuedCommand};
-use crate::game::{Game, ObjectId};
+use crate::game::{Catalog, Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
@@ -37,7 +37,10 @@ pub(crate) fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
     if o.class == COIN_CLASS {
         ObjectSuitability::Exclude
     } else if !o.description_known
-        || (o.artifact != 0 && !game.undiscovered_artifact(ArtifactNumber(o.artifact.into())))
+        || (o.artifact != 0
+            && !game
+                .catalog
+                .undiscovered_artifact(ArtifactNumber(o.artifact.into())))
         || o.kind == SPE_NOVEL
     {
         ObjectSuitability::Downplay
@@ -54,7 +57,7 @@ pub(crate) fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
     };
     let o = game.objects.get(object);
     let named = game.catalog.object_types.called_names[o.kind.index()].is_some();
-    if !game.object_type_is_callable(o.kind) {
+    if !game.catalog.object_type_is_callable(o.kind) {
         ObjectSuitability::Exclude
     } else if !o.description_known
         || (game.catalog.object_types.types[o.kind.index()].name_known && !named)
@@ -66,34 +69,6 @@ pub(crate) fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
 }
 
 impl Game {
-    /// Whether the hero can name object type `object_type`.
-    /// C: do_name.c:objtyp_is_callable()
-    pub(crate) fn object_type_is_callable(&self, object_type: ObjectTypeId) -> bool {
-        if self.catalog.object_types.called_names[object_type.index()].is_some() {
-            return true;
-        }
-        // The Amulet and its copies would give themselves away.
-        !matches!(object_type, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
-            && matches!(
-                self.catalog.object_types.types[object_type.index()].class,
-                AMULET_CLASS
-                    | SCROLL_CLASS
-                    | POTION_CLASS
-                    | WAND_CLASS
-                    | RING_CLASS
-                    | GEM_CLASS
-                    | SPBOOK_CLASS
-                    | ARMOR_CLASS
-                    | TOOL_CLASS
-                    | VENOM_CLASS
-            )
-            && self
-                .catalog
-                .object_types
-                .description(object_type.index())
-                .is_some()
-    }
-
     /// A name from the player for `prompt`, without extra spaces, or
     /// `None`.
     /// C: do_name.c:name_from_player()
@@ -291,7 +266,7 @@ impl Game {
         }
         let artifact = ArtifactNumber(self.objects.get(object).artifact.into());
         // A known artifact is called by its name alone.
-        let which = if artifact.0 != 0 && !self.undiscovered_artifact(artifact) {
+        let which = if artifact.0 != 0 && !self.catalog.undiscovered_artifact(artifact) {
             ""
         } else if self.is_plural(object) {
             "these "
@@ -314,7 +289,7 @@ impl Game {
         if o.artifact != 0 {
             let name = o.given_name().unwrap_or("The artifact").to_owned();
             self.print_message(&format!("{name} resists the attempt."));
-            if self.undiscovered_artifact(artifact) {
+            if self.catalog.undiscovered_artifact(artifact) {
                 self.fully_identify_object(object);
                 self.update_inventory();
             }
@@ -327,7 +302,7 @@ impl Game {
             true,
         ) {
             if self.restrict_name(object, artifact_name.as_bytes())
-                || self.exist_artifact(object_type, artifact_name)
+                || self.catalog.exist_artifact(object_type, artifact_name)
             {
                 // The hero's hand slips on an artifact's name.
                 let skip = if nethack_data::support::util::compare_ignore_case_n(
@@ -629,5 +604,31 @@ impl Game {
         } else {
             self.call_object_type(object);
         }
+    }
+}
+
+impl Catalog {
+    /// Whether the hero can name object type `object_type`.
+    /// C: do_name.c:objtyp_is_callable()
+    pub(crate) fn object_type_is_callable(&self, object_type: ObjectTypeId) -> bool {
+        if self.object_types.called_names[object_type.index()].is_some() {
+            return true;
+        }
+        // The Amulet and its copies would give themselves away.
+        !matches!(object_type, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
+            && matches!(
+                self.object_types.types[object_type.index()].class,
+                AMULET_CLASS
+                    | SCROLL_CLASS
+                    | POTION_CLASS
+                    | WAND_CLASS
+                    | RING_CLASS
+                    | GEM_CLASS
+                    | SPBOOK_CLASS
+                    | ARMOR_CLASS
+                    | TOOL_CLASS
+                    | VENOM_CLASS
+            )
+            && self.object_types.description(object_type.index()).is_some()
     }
 }

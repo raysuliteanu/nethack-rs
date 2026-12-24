@@ -16,7 +16,7 @@
 
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::A_NONE;
-use crate::game::{Game, MonsterId};
+use crate::game::{Catalog, Game, MonsterId};
 use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
@@ -63,13 +63,6 @@ fn alignment_side(alignment: i8) -> i8 {
 }
 
 impl Game {
-    /// Whether no more monsters of type `species` can appear.
-    pub(crate) fn species_is_gone(&self, species: Species) -> bool {
-        self.catalog.monster_vitals[species.index()]
-            .flags
-            .intersects(G_GONE)
-    }
-
     /// `summoner`, or the Wizard of Yendor if `None`, summons a monster or two:
     /// how many there are more.
     /// C: minion.c:msummon()
@@ -176,7 +169,7 @@ impl Game {
             count = count.min(1);
         }
         // If this demon is unique and being re-summoned, try another.
-        if self.species_is_gone(species) {
+        if self.catalog.species_is_gone(species) {
             let Some(other) = self.random_ordinary_demon(alignment) else {
                 return 0;
             };
@@ -463,7 +456,8 @@ impl Game {
             let side = self.catalog.monster_types[species.index()]
                 .alignment
                 .signum();
-            if !self.species_is_gone(species) && (alignment == A_NONE || side == alignment.signum())
+            if !self.catalog.species_is_gone(species)
+                && (alignment == A_NONE || side == alignment.signum())
             {
                 return Some(species);
             }
@@ -485,7 +479,7 @@ impl Game {
 
     /// C: minion.c:llord()
     fn lawful_lord(&mut self) -> Option<Species> {
-        if self.species_is_gone(PM_ARCHON) {
+        if self.catalog.species_is_gone(PM_ARCHON) {
             self.random_lawful_minion()
         } else {
             Some(PM_ARCHON)
@@ -615,7 +609,16 @@ impl Game {
     /// Whether monster `monster` is a minion of a lawful god.
     /// C macro: monst.h:is_lminion()
     pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
-        self.minion_is_lawful(self.monsters.get(monster))
+        self.catalog.minion_is_lawful(self.monsters.get(monster))
+    }
+}
+
+impl Catalog {
+    /// Whether no more monsters of type `species` can appear.
+    pub(crate) fn species_is_gone(&self, species: Species) -> bool {
+        self.monster_vitals[species.index()]
+            .flags
+            .intersects(G_GONE)
     }
 
     /// C macro: monst.h:is_lminion()
@@ -634,9 +637,9 @@ impl Game {
                 .and_then(|x| x.minion.as_ref())
                 .map_or(0, |e| e.alignment)
         } else {
-            self.catalog.monster_types[monster.species.index()].alignment
+            self.monster_types[monster.species.index()].alignment
         };
-        self.catalog.monster_types[monster.species.index()].is_minion()
+        self.monster_types[monster.species.index()].is_minion()
             && alignment != crate::game::A_NONE
             && alignment > 0
     }

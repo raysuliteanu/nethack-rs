@@ -1037,10 +1037,11 @@ impl Game {
             (false, Some(value)) => {
                 let name = collapsed(value);
                 if !self.options.state.initial
-                    && let Err(highest) = self.fruit_from_name(name.as_bytes(), false)
+                    && let Err(highest) = self.catalog.fruit_from_name(name.as_bytes(), false)
                 {
                     if !self.flags.made_fruit {
                         replaced = self
+                            .catalog
                             .fruit_from_name(self.catalog.player_fruit.as_bytes(), false)
                             .ok();
                     }

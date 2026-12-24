@@ -2449,7 +2449,7 @@ impl Game {
         let monster_type = &self.catalog.monster_types[monster.species.index()];
         // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
         if monster.is_wizard
-            || self.minion_is_lawful(monster)
+            || self.catalog.minion_is_lawful(monster)
             || monster.species == PM_ANGEL
             || monster_type.is_rider()
         {

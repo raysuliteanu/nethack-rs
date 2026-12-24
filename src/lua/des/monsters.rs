@@ -18,7 +18,7 @@ use super::{
     table_boolean_or, table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
-use crate::game::Game;
+use crate::game::{Catalog, Game};
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
@@ -280,29 +280,31 @@ pub(crate) fn monster_class_from_char(ch: u8) -> i8 {
         .unwrap_or(nethack_data::tables::ids::MAXMCLASSES)
 }
 
-/// C: sp_lev.c:pm_to_humidity()
-pub(crate) fn monster_humidity(game: &Game, monster_type: Option<Species>) -> i32 {
-    let Some(monster_type) = monster_type else {
-        return DRY;
-    };
-    let monster_type = &game.catalog.monster_types[monster_type.index()];
-    let mut humidity = DRY;
-    if monster_type.symbol == nethack_data::tables::ids::S_EEL
-        || monster_type.amphibious()
-        || monster_type.is_swimmer()
-    {
-        humidity = WET;
+impl Catalog {
+    /// C: sp_lev.c:pm_to_humidity()
+    pub(crate) fn monster_humidity(&self, monster_type: Option<Species>) -> i32 {
+        let Some(monster_type) = monster_type else {
+            return DRY;
+        };
+        let monster_type = &self.monster_types[monster_type.index()];
+        let mut humidity = DRY;
+        if monster_type.symbol == nethack_data::tables::ids::S_EEL
+            || monster_type.amphibious()
+            || monster_type.is_swimmer()
+        {
+            humidity = WET;
+        }
+        if monster_type.is_flyer() || monster_type.is_floater() {
+            humidity |= HOT | WET;
+        }
+        if monster_type.passes_walls() || monster_type.noncorporeal() {
+            humidity |= SOLID;
+        }
+        if monster_type.likes_fire() {
+            humidity |= HOT;
+        }
+        humidity
     }
-    if monster_type.is_flyer() || monster_type.is_floater() {
-        humidity |= HOT | WET;
-    }
-    if monster_type.passes_walls() || monster_type.noncorporeal() {
-        humidity |= SOLID;
-    }
-    if monster_type.likes_fire() {
-        humidity |= HOT;
-    }
-    humidity
 }
 
 /// Makes the monster a level script asked for. Errors name C paths that
@@ -360,7 +362,7 @@ fn create_monster(
 
     let (mut x, mut y);
     if species.is_some() {
-        let mut humidity = monster_humidity(game, species);
+        let mut humidity = game.catalog.monster_humidity(species);
         // A water-liking monster's first try is without DRY.
         (x, y) = location_coord(game, humidity | NO_LOC_WARN, room, m.coord);
         if x == -1 && y == -1 {

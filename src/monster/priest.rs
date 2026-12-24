@@ -12,7 +12,7 @@
 //! C: priest.c
 
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
-use crate::game::{Game, MonsterId};
+use crate::game::{Catalog, Game, MonsterId};
 use crate::monster::MinionInfo;
 use crate::monster::Monster;
 use crate::monster::movement::MonsterMove;
@@ -44,31 +44,6 @@ pub(crate) enum SpecialMove {
 }
 
 impl Game {
-    /// The alignment of `monster`: lawful (1), neutral (0), chaotic (-1) or
-    /// `A_NONE`.
-    /// C: priest.c:mon_aligntyp()
-    pub(crate) fn alignment_type_of(&self, monster: &crate::monster::Monster) -> i8 {
-        let extensions = monster.extensions.as_ref();
-        let alignment = if monster.is_priest {
-            extensions
-                .and_then(|x| x.priest.as_ref())
-                .expect("a priest has its extension")
-                .shrine_alignment
-        } else if monster.is_minion {
-            extensions
-                .and_then(|x| x.minion.as_ref())
-                .expect("a minion has its extension")
-                .alignment
-        } else {
-            self.catalog.monster_types[monster.species.index()].alignment
-        };
-        if alignment == crate::game::A_NONE {
-            alignment
-        } else {
-            alignment.signum()
-        }
-    }
-
     /// The name of priest or minion `monster`, with `article` and the god it
     /// serves. Only with `reveal_high_priest` does it give away whom a high
     /// priest on the Astral Plane serves. C's caller turns hallucination and
@@ -937,6 +912,33 @@ impl Game {
             self.set_malign(monster);
         }
         self.update_location(x, y);
+    }
+}
+
+impl Catalog {
+    /// The alignment of `monster`: lawful (1), neutral (0), chaotic (-1) or
+    /// `A_NONE`.
+    /// C: priest.c:mon_aligntyp()
+    pub(crate) fn alignment_type_of(&self, monster: &crate::monster::Monster) -> i8 {
+        let extensions = monster.extensions.as_ref();
+        let alignment = if monster.is_priest {
+            extensions
+                .and_then(|x| x.priest.as_ref())
+                .expect("a priest has its extension")
+                .shrine_alignment
+        } else if monster.is_minion {
+            extensions
+                .and_then(|x| x.minion.as_ref())
+                .expect("a minion has its extension")
+                .alignment
+        } else {
+            self.monster_types[monster.species.index()].alignment
+        };
+        if alignment == crate::game::A_NONE {
+            alignment
+        } else {
+            alignment.signum()
+        }
     }
 }
 

@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use crate::game::{Game, HeroExtras};
+use crate::game::{Catalog, Game, HeroExtras};
 use crate::hero::role::alignment_text;
 use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
@@ -282,8 +282,12 @@ impl Game {
             b'x' => if self.blind() { "sense" } else { "see" }.to_owned(),
             b'Z' => self.topology.dungeons[0].definition.name.clone(),
             b'%' => "%".to_owned(),
-            b'l' => self.quest_figure_name(self.hero_extras.role.leader_species),
-            b'n' => self.quest_figure_name(self.hero_extras.role.nemesis_species),
+            b'l' => self
+                .catalog
+                .quest_figure_name(self.hero_extras.role.leader_species),
+            b'n' => self
+                .catalog
+                .quest_figure_name(self.hero_extras.role.nemesis_species),
             b'g' => {
                 let guard =
                     &self.catalog.monster_types[self.hero_extras.role.guard_species.index()];
@@ -315,12 +319,14 @@ impl Game {
             _ => String::new(),
         }
     }
+}
 
+impl Catalog {
     /// What the quest's texts call its leader or nemesis, a `species`.
     /// C: questpgr.c:ldrname()
     /// C: questpgr.c:neminame()
     pub(super) fn quest_figure_name(&self, species: Species) -> String {
-        let t = &self.catalog.monster_types[species.index()];
+        let t = &self.monster_types[species.index()];
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
     }

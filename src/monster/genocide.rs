@@ -14,7 +14,7 @@
 use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::game::{Catalog, Game, HeroExtras, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
@@ -104,7 +104,7 @@ impl Game {
                 attempt -= 1; // Don't count this as one of the tries.
                 continue;
             }
-            let class = self.name_to_monster_class(&answer).0.or_else(|| {
+            let class = self.catalog.name_to_monster_class(&answer).0.or_else(|| {
                 let species = crate::monster::monster_type::name_to_monster(&answer, None);
                 (species != NON_PM).then(|| self.catalog.monster_types[species.index()].symbol)
             });
@@ -119,7 +119,7 @@ impl Game {
             };
             let any = members
                 .iter()
-                .any(|&s| allowed(self, s) && !self.genocided(s));
+                .any(|&s| allowed(self, s) && !self.catalog.genocided(s));
             let own = [self.hero_extras.role.species, self.hero_extras.race.species]
                 .iter()
                 .any(|&s| Some(self.catalog.monster_types[s.index()].symbol) == class);
@@ -166,7 +166,7 @@ impl Game {
             let name = t.names[2].unwrap_or_default();
             let names = plural(name);
             if self.hero_extras.is_own_kind(species)
-                || (t.generation_flags.intersects(G_GENO) && !self.genocided(species))
+                || (t.generation_flags.intersects(G_GENO) && !self.catalog.genocided(species))
             {
                 // This check must be first since player monsters might have
                 // been genocided or not be allowed to be.
@@ -176,7 +176,7 @@ impl Game {
                         nethack_data::tables::DEF_MONSYMS[class as usize].symbol as u8 as char;
                     self.log_genocide(&format!("class {symbol}"), &format!("(class {symbol})"));
                 }
-                self.mark_genocided(species);
+                self.catalog.mark_genocided(species);
                 self.kill_genocided_monsters();
                 self.update_inventory(); // Eggs & tins.
                 self.print_message(&format!("Wiped out all {names}."));
@@ -219,7 +219,7 @@ impl Game {
                 }
             } else if game_over {
                 // No more feedback.
-            } else if self.genocided(species) {
+            } else if self.catalog.genocided(species) {
                 let names = capitalized(names);
                 self.print_message(&format!("{names} are already nonexistent."));
             } else {
@@ -245,17 +245,12 @@ impl Game {
 
     /// Logs that the hero wipes out `whom`, or `first` if nothing was before.
     fn log_genocide(&mut self, whom: &str, first: &str) {
-        if self.count_wiped_out(G_GENOD) == 0 {
+        if self.catalog.count_wiped_out(G_GENOD) == 0 {
             let text = format!("performed {} first genocide {first}", self.hero_his());
             self.live_log(LOG_CONDUCT | LOG_GENOCIDE, &text);
         } else {
             self.live_log(LOG_GENOCIDE, &format!("genocided {whom}"));
         }
-    }
-
-    /// Setting no-corpse affects wishing and random tin generation.
-    fn mark_genocided(&mut self, species: Species) {
-        self.catalog.monster_vitals[species.index()].flags |= G_GENOD | STATUS_NO_CORPSE;
     }
 
     /// Which species goes, and whether the hero is of it; `None` if nothing
@@ -305,7 +300,7 @@ impl Game {
                 continue;
             }
             let species = crate::monster::monster_type::name_to_monster(&answer, None);
-            if species == NON_PM || self.genocided(species) {
+            if species == NON_PM || self.catalog.genocided(species) {
                 let how = if species == NON_PM {
                     "do not"
                 } else {
@@ -390,7 +385,7 @@ impl Game {
         }
         let real = plural(name);
         self.log_genocide(&real, &format!("({real})"));
-        self.mark_genocided(species);
+        self.catalog.mark_genocided(species);
         let what = if which == "all " {
             plural(&shown)
         } else {
@@ -469,8 +464,8 @@ impl Game {
             let m = self.monsters.get(monster);
             let (species, changer) = (m.species, m.shapeshifter_species);
             let is_changer = changer >= LOW_PM;
-            let changer_gone = is_changer && self.genocided(changer);
-            if self.genocided(species) || changer_gone {
+            let changer_gone = is_changer && self.catalog.genocided(changer);
+            if self.catalog.genocided(species) || changer_gone {
                 if is_changer && !changer_gone {
                     self.change_shape(monster, None, true, false);
                 } else {
@@ -493,7 +488,7 @@ impl Game {
         for object in self.objects.object_chain(first) {
             let o = self.objects.get(object);
             if o.kind == EGG {
-                if self.dead_species(o.corpse_species, true) {
+                if self.catalog.dead_species(o.corpse_species, true) {
                     self.kill_egg(object);
                 }
             } else if let Some(contents) = o.contents {
@@ -631,6 +626,13 @@ impl Game {
                 (false, false) => Genocide::Chosen,
             });
         }
+    }
+}
+
+impl Catalog {
+    /// Setting no-corpse affects wishing and random tin generation.
+    fn mark_genocided(&mut self, species: Species) {
+        self.monster_vitals[species.index()].flags |= G_GENOD | STATUS_NO_CORPSE;
     }
 }
 

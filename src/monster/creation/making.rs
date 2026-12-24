@@ -699,7 +699,7 @@ impl Game {
             }
         };
         let chosen_species = self.catalog.monster_types[monster_type.index()];
-        self.propagate(species_index, count_birth, false);
+        self.catalog.propagate(species_index, count_birth, false);
 
         let m_id = self.next_id();
         let mut monster_record = crate::monster::Monster {

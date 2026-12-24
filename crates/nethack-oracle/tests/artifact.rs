@@ -184,13 +184,13 @@ fn existence_and_discoveries_match_c() {
             let c_undiscovered = unsafe { c::undiscovered_artifact(m) } != 0;
             assert_eq!(
                 c_undiscovered,
-                game.undiscovered_artifact(ArtifactNumber(m)),
+                game.catalog.undiscovered_artifact(ArtifactNumber(m)),
                 "undiscovered {m}"
             );
             if i % 3 != 0 {
                 // SAFETY: as above.
                 unsafe { c::discover_artifact(m) };
-                game.discover_artifact(ArtifactNumber(m));
+                game.catalog.discover_artifact(ArtifactNumber(m));
             }
             assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: disco {m}");
         }

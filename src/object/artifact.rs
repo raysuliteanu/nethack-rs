@@ -15,7 +15,7 @@
 //! C: questpgr.c
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
-use crate::game::{A_NONE, Game, ObjectId};
+use crate::game::{A_NONE, Catalog, Game, ObjectId};
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
@@ -121,32 +121,6 @@ impl Game {
         self.catalog.artifacts.states.fill(ArtifactState::default());
         self.catalog.artifacts.discovered.fill(None);
         self.customize_artifacts();
-    }
-
-    /// How many artifacts exist.
-    /// C: artifact.c:nartifact_exist()
-    pub(crate) fn artifact_count(&self) -> i32 {
-        self.catalog.artifacts.states[1..]
-            .iter()
-            .filter(|info| info.exists)
-            .count() as i32
-    }
-
-    /// Whether the artifact of type `object_type` named `name` exists.
-    /// C: artifact.c:exist_artifact()
-    pub(crate) fn exist_artifact(&self, object_type: ObjectTypeId, name: &str) -> bool {
-        if object_type == ObjectTypeId(0) || name.is_empty() {
-            return false;
-        }
-        self.catalog
-            .artifacts
-            .list
-            .iter()
-            .enumerate()
-            .skip(1)
-            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
-            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
-            .is_some_and(|(m, _)| self.catalog.artifacts.states[m].exists)
     }
 
     /// Records that object `object` named `name` became (`made`) or stopped
@@ -429,7 +403,7 @@ impl Game {
             name
         };
         let o = self.objects.get(object);
-        if o.artifact != 0 || (!name.is_empty() && self.exist_artifact(o.kind, name)) {
+        if o.artifact != 0 || (!name.is_empty() && self.catalog.exist_artifact(o.kind, name)) {
             return object;
         }
         let o = self.objects.get_mut(object);
@@ -478,6 +452,33 @@ impl Game {
     }
 }
 
+impl Catalog {
+    /// How many artifacts exist.
+    /// C: artifact.c:nartifact_exist()
+    pub(crate) fn artifact_count(&self) -> i32 {
+        self.artifacts.states[1..]
+            .iter()
+            .filter(|info| info.exists)
+            .count() as i32
+    }
+
+    /// Whether the artifact of type `object_type` named `name` exists.
+    /// C: artifact.c:exist_artifact()
+    pub(crate) fn exist_artifact(&self, object_type: ObjectTypeId, name: &str) -> bool {
+        if object_type == ObjectTypeId(0) || name.is_empty() {
+            return false;
+        }
+        self.artifacts
+            .list
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
+            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
+            .is_some_and(|(m, _)| self.artifacts.states[m].exists)
+    }
+}
+
 /// The name of artifact `artifact_number`, or "" for none.
 /// C: artifact.c:artiname()
 pub fn artifact_name(list: &[Artifact], artifact_number: i32) -> &'static str {
@@ -521,24 +522,12 @@ pub fn find_artifact_by_name(
 }
 
 impl Game {
-    /// Marks artifact `a` as found.
-    /// C: artifact.c:found_artifact()
-    fn found_artifact(&mut self, a: i32) {
-        if a < 1 || a > i32::from(NROFARTIFACTS) {
-            panic!("found_artifact: invalid artifact index! ({a})");
-        } else if !self.catalog.artifacts.states[a as usize].exists {
-            panic!("found_artifact: artifact doesn't exist yet? ({a})");
-        } else {
-            self.catalog.artifacts.states[a as usize].found = true;
-        }
-    }
-
     /// Marks artifact `object` as found if it was not yet, and logs it.
     /// C: artifact.c:find_artifact()
     pub fn find_artifact(&mut self, object: ObjectId) {
         let a = i32::from(self.objects.get(object).artifact);
         if a != 0 && !self.catalog.artifacts.states[a as usize].found {
-            self.found_artifact(a);
+            self.catalog.found_artifact(a);
             let o = self.objects.get(object);
             let place = match o.location {
                 crate::object::OBJ_FLOOR if self.shop_room_inside(o.position) != 0 => " in a shop",
@@ -622,38 +611,6 @@ impl Game {
             return true;
         }
         o.artifact != 0 && self.has_special_ability(object, SPFX_LUCK)
-    }
-
-    /// Adds artifact `m` to the discoveries, if it is not there yet.
-    /// C: artifact.c:discover_artifact()
-    pub fn discover_artifact(&mut self, m: ArtifactNumber) {
-        // Artifact 0 is stored as the empty slot it is in C.
-        let entry = (m.0 != 0).then_some(m);
-        match self
-            .catalog
-            .artifacts
-            .discovered
-            .iter_mut()
-            .find(|d| d.is_none() || **d == entry)
-        {
-            Some(slot) => *slot = entry,
-            None => panic!("couldn't discover artifact ({})", m.0),
-        }
-    }
-
-    /// Whether artifact `m` is not yet among the discoveries.
-    /// C: artifact.c:undiscovered_artifact()
-    pub fn undiscovered_artifact(&self, m: ArtifactNumber) -> bool {
-        // Artifact 0 matches the first empty slot, as in C.
-        let entry = (m.0 != 0).then_some(m);
-        for &d in &self.catalog.artifacts.discovered {
-            if d == entry {
-                return false;
-            } else if d.is_none() {
-                break;
-            }
-        }
-        true
     }
 
     /// C: artifact.c:get_artifact()
@@ -869,12 +826,57 @@ impl Game {
                 && number as usize != ART_EXCALIBUR;
             bad_alignment = artifact.special_effects.contains(SPFX_RESTR)
                 && artifact.alignment != A_NONE
-                && artifact.alignment != self.alignment_type_of(self.monsters.get(monster));
+                && artifact.alignment != self.catalog.alignment_type_of(self.monsters.get(monster));
         }
         // Weapons which attack specific categories of monsters are bad for
         // them even if their alignments happen to match.
         bad_alignment |= self.bane_applies_to_monster(artifact, monster);
         !(bad_alignment || (bad_class && self_willed))
+    }
+}
+
+impl Catalog {
+    /// Marks artifact `a` as found.
+    /// C: artifact.c:found_artifact()
+    fn found_artifact(&mut self, a: i32) {
+        if a < 1 || a > i32::from(NROFARTIFACTS) {
+            panic!("found_artifact: invalid artifact index! ({a})");
+        } else if !self.artifacts.states[a as usize].exists {
+            panic!("found_artifact: artifact doesn't exist yet? ({a})");
+        } else {
+            self.artifacts.states[a as usize].found = true;
+        }
+    }
+
+    /// Adds artifact `m` to the discoveries, if it is not there yet.
+    /// C: artifact.c:discover_artifact()
+    pub fn discover_artifact(&mut self, m: ArtifactNumber) {
+        // Artifact 0 is stored as the empty slot it is in C.
+        let entry = (m.0 != 0).then_some(m);
+        match self
+            .artifacts
+            .discovered
+            .iter_mut()
+            .find(|d| d.is_none() || **d == entry)
+        {
+            Some(slot) => *slot = entry,
+            None => panic!("couldn't discover artifact ({})", m.0),
+        }
+    }
+
+    /// Whether artifact `m` is not yet among the discoveries.
+    /// C: artifact.c:undiscovered_artifact()
+    pub fn undiscovered_artifact(&self, m: ArtifactNumber) -> bool {
+        // Artifact 0 matches the first empty slot, as in C.
+        let entry = (m.0 != 0).then_some(m);
+        for &d in &self.artifacts.discovered {
+            if d == entry {
+                return false;
+            } else if d.is_none() {
+                break;
+            }
+        }
+        true
     }
 }
 

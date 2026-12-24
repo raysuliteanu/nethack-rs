@@ -786,7 +786,7 @@ impl Game {
             crate::monster::names::SUPPRESS_IT | crate::monster::names::SUPPRESS_INVISIBLE,
             false,
         );
-        let alignment = crate::hero::role::alignment_text(self.alignment_type_of(&m));
+        let alignment = crate::hero::role::alignment_text(self.catalog.alignment_type_of(&m));
         let size = size_name(t.size);
         let armor_class = self.monster_armor_class(monster);
         self.print_message(&format!(

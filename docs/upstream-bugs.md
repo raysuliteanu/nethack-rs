@@ -1043,7 +1043,7 @@ Move an entry here with a link to its report once it is filed.
   molds; "a slime mold" is then looked up as "uit".
 - **Fix:** copy to `givenname`, as is done for " called ".
 - **Reported:** 2026-12-23, [NetHack#1872](https://github.com/NetHack/NetHack/issues/1872).
-- **Port:** bug-compatible: `Game::look_up_names()`.
+- **Port:** bug-compatible: `Catalog::look_up_names()`.
 
 ### UB-062: the Staff of Aesculapius says "You feel better." twice
 

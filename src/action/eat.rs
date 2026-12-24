@@ -13,7 +13,7 @@
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Context, Game, HeroExtras, ObjectId};
+use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -378,12 +378,14 @@ fn tin_open_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// C macro: eat.c:nonrotting_corpse()
-fn non_rotting_corpse(g: &Game, species: i32) -> bool {
-    species == i32::from(PM_LIZARD.0)
-        || species == i32::from(PM_LICHEN.0)
-        || g.catalog.monster_types[species as usize].is_rider()
-        || species == i32::from(PM_ACID_BLOB.0)
+impl Catalog {
+    /// C macro: eat.c:nonrotting_corpse()
+    fn non_rotting_corpse(&self, species: i32) -> bool {
+        species == i32::from(PM_LIZARD.0)
+            || species == i32::from(PM_LICHEN.0)
+            || self.monster_types[species as usize].is_rider()
+            || species == i32::from(PM_ACID_BLOB.0)
+    }
 }
 
 // Eating. A polymorphed hero's diet is in `eat/non_food.rs`.
@@ -861,7 +863,7 @@ impl Game {
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
                 dangerous = !self.unchanging() && !you.slimeproof();
             }
-            if cadaver && !non_rotting_corpse(self, species) {
+            if cadaver && !self.catalog.non_rotting_corpse(species) {
                 rotted = (self.clock.moves - self.peek_at_iced_corpse_age(object)) / 10;
                 if cursed {
                     rotted += 2;

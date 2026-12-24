@@ -21,7 +21,7 @@
 //! C: hack.c
 //! C: invent.c
 
-use crate::game::Game;
+use crate::game::{Catalog, Game};
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ObjectTypeId;
@@ -270,45 +270,6 @@ impl Game {
         }
     }
 
-    /// The more the hero has abused their alignment, the fiercer erinyes are.
-    /// C: mon.c:adj_erinys()
-    pub(crate) fn enrage_erinyes(&mut self, abuse: u32) {
-        let t = &mut self.catalog.monster_types[PM_ERINYS.index()];
-        for (limit, flag) in [
-            (5, M1_SEE_INVIS),
-            (10, M1_AMPHIBIOUS),
-            (15, M1_FLY),
-            (25, M1_REGEN),
-            (30, M1_TPORT_CNTRL),
-            (40, M1_TPORT),
-        ] {
-            if abuse > limit {
-                t.flags1 |= flag;
-            }
-        }
-        if abuse > 20 {
-            t.attacks[0].dice_count = 3; // More powerful attack.
-        }
-        let mut attack = |index: usize, kind: AttackKind, damage_type: DamageType| {
-            t.attacks[index] = nethack_data::tables::Attack {
-                kind,
-                damage_type: damage_type as _,
-                dice_count: 3,
-                dice_sides: 4,
-            };
-        };
-        if abuse > 35 {
-            attack(1, AT_WEAP, AD_DRST);
-        }
-        if abuse > 50 {
-            attack(2, AT_MAGC, AD_SPEL);
-        }
-        // Also adjust level and difficulty; a level of 50 or more has a
-        // special meaning, so don't exceed 49.
-        t.level = (7 + abuse).min(49) as i8;
-        t.difficulty = (10 + abuse / 3).min(25) as _;
-    }
-
     /// Changes the hero's sex.
     /// C: polyself.c:change_sex()
     pub(crate) fn change_sex(&mut self) {
@@ -437,5 +398,46 @@ impl Game {
         if updated {
             self.update_inventory();
         }
+    }
+}
+
+impl Catalog {
+    /// The more the hero has abused their alignment, the fiercer erinyes are.
+    /// C: mon.c:adj_erinys()
+    pub(crate) fn enrage_erinyes(&mut self, abuse: u32) {
+        let t = &mut self.monster_types[PM_ERINYS.index()];
+        for (limit, flag) in [
+            (5, M1_SEE_INVIS),
+            (10, M1_AMPHIBIOUS),
+            (15, M1_FLY),
+            (25, M1_REGEN),
+            (30, M1_TPORT_CNTRL),
+            (40, M1_TPORT),
+        ] {
+            if abuse > limit {
+                t.flags1 |= flag;
+            }
+        }
+        if abuse > 20 {
+            t.attacks[0].dice_count = 3; // More powerful attack.
+        }
+        let mut attack = |index: usize, kind: AttackKind, damage_type: DamageType| {
+            t.attacks[index] = nethack_data::tables::Attack {
+                kind,
+                damage_type: damage_type as _,
+                dice_count: 3,
+                dice_sides: 4,
+            };
+        };
+        if abuse > 35 {
+            attack(1, AT_WEAP, AD_DRST);
+        }
+        if abuse > 50 {
+            attack(2, AT_MAGC, AD_SPEL);
+        }
+        // Also adjust level and difficulty; a level of 50 or more has a
+        // special meaning, so don't exceed 49.
+        t.level = (7 + abuse).min(49) as i8;
+        t.difficulty = (10 + abuse / 3).min(25) as _;
     }
 }

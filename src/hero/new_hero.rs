@@ -1112,7 +1112,7 @@ impl Game {
     /// Whether the role cannot learn the school of spellbook `object_type`.
     /// C: u_init.c:restricted_spell_discipline()
     fn restricted_spell_discipline(&self, object_type: ObjectTypeId) -> bool {
-        let this_skill = self.spell_skill_type(object_type);
+        let this_skill = self.catalog.spell_skill_type(object_type);
         !self
             .hero_extras
             .skills_for_role()
@@ -1708,8 +1708,9 @@ impl Game {
                 s.advance = (level * level * 20) as u16;
             }
         }
-        let special =
-            self.spell_skill_type(ObjectTypeId(self.hero_extras.role.special_spell as i16));
+        let special = self
+            .catalog
+            .spell_skill_type(ObjectTypeId(self.hero_extras.role.special_spell as i16));
         self.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
@@ -1728,7 +1729,7 @@ impl Game {
         let last = self.catalog.object_types.bases[SPBOOK_CLASS as usize + 1];
         for book_type in first..last {
             let book_type = ObjectTypeId(book_type as i16);
-            let skill = self.spell_skill_type(book_type);
+            let skill = self.catalog.spell_skill_type(book_type);
             if skill == P_NONE {
                 continue;
             }

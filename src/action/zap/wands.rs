@@ -1029,7 +1029,7 @@ impl Game {
     /// C: zap.c:revive_egg()
     pub(crate) fn revive_egg(&mut self, object: ObjectId) {
         let species = self.objects.get(object).corpse_species;
-        if species != i32::from(NON_PM.0) && !self.dead_species(species, true) {
+        if species != i32::from(NON_PM.0) && !self.catalog.dead_species(species, true) {
             self.attach_egg_hatch_timeout(object, 0);
         }
     }

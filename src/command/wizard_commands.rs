@@ -904,7 +904,7 @@ impl Game {
             request.species = species;
             return Some(request);
         }
-        let (class, species) = self.name_to_monster_class(name);
+        let (class, species) = self.catalog.name_to_monster_class(name);
         if species != NON_PM {
             request.species = species;
             return Some(request);

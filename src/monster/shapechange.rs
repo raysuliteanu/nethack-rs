@@ -15,7 +15,7 @@
 //!
 //! C: mon.c
 
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
@@ -106,12 +106,6 @@ fn monster_symbol_upper(monster_type: &MonsterType) -> bool {
 }
 
 impl Game {
-    pub(crate) fn genocided(&self, species: Species) -> bool {
-        self.catalog.monster_vitals[species.index()]
-            .flags
-            .intersects(G_GENOD)
-    }
-
     /// A random nasty monster type, below difficulty `difficulty_cap` if possible.
     /// C: wizard.c:pick_nasty()
     pub(super) fn pick_nasty(&mut self, difficulty_cap: i32) -> Species {
@@ -129,7 +123,7 @@ impl Game {
                 G_HELL
             }
             != GenerationFlags::empty();
-        let alt = if self.genocided(result)
+        let alt = if self.catalog.genocided(result)
             || (difficulty_cap > 0 && i32::from(m.difficulty) >= difficulty_cap)
             || wrong_place
         {
@@ -137,7 +131,7 @@ impl Game {
         } else {
             result
         };
-        if alt != result && !self.genocided(alt) {
+        if alt != result && !self.catalog.genocided(alt) {
             let name = self.catalog.monster_types[alt.index()].names[2].unwrap_or_default();
             let last = name.rsplit_once(' ').map(|(_, l)| l);
             if !name.starts_with("baby ") && !matches!(last, Some("hatchling" | "pup" | "cub")) {
@@ -220,7 +214,7 @@ impl Game {
                 PM_VAMPIRE_BAT
             };
         }
-        if self.genocided(species) || (!in_own_form && self.rng.below(4) == 0) {
+        if self.catalog.genocided(species) || (!in_own_form && self.rng.below(4) == 0) {
             return shifter_species;
         }
         species
@@ -417,7 +411,7 @@ impl Game {
             }
             species = crate::monster::monster_type::name_to_monster(&answer, None);
             if species == NON_PM {
-                (class, species) = self.name_to_monster_class(&answer);
+                (class, species) = self.catalog.name_to_monster_class(&answer);
                 if let Some(class) = class
                     && species == NON_PM
                 {
@@ -448,7 +442,7 @@ impl Game {
     /// Monster type `species` if shapechanger `monster` may take that form.
     /// C: mon.c:accept_newcham_form()
     fn accept_new_form(&self, monster: MonsterId, species: Species) -> Option<Species> {
-        if species == NON_PM || self.genocided(species) {
+        if species == NON_PM || self.catalog.genocided(species) {
             return None;
         }
         let monster_kind = &self.catalog.monster_types[species.index()];
@@ -596,7 +590,7 @@ impl Game {
         // Take on the new form...
         m.set_monster_species(&self.catalog.monster_types, new_species);
         if self.monsters.get(monster).leashed {
-            if self.is_leashable_species(new_species) {
+            if self.catalog.is_leashable_species(new_species) {
                 self.update_inventory();
             } else {
                 self.unleash_monster(monster, true);
@@ -677,7 +671,7 @@ impl Game {
     /// C: mon.c:newcham()
     fn choose_new_form(&mut self, monster: MonsterId, species: Option<Species>) -> Option<Species> {
         if let Some(species) = species {
-            return Some(species).filter(|&s| !self.genocided(s));
+            return Some(species).filter(|&s| !self.catalog.genocided(s));
         }
         // select_new_form() loops when resorting to random but it doesn't
         // always pick that so we still retry here too.
@@ -1146,5 +1140,13 @@ impl Game {
             }
             self.dismount(crate::monster::death::DismountReason::Fell);
         }
+    }
+}
+
+impl Catalog {
+    pub(crate) fn genocided(&self, species: Species) -> bool {
+        self.monster_vitals[species.index()]
+            .flags
+            .intersects(G_GENOD)
     }
 }

@@ -1076,7 +1076,7 @@ impl Game {
             i32::from(sword.0),
         );
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
-        let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
+        let exists = alignment != A_LAWFUL && self.catalog.exist_artifact(sword_kind, sword_name);
         use crate::command::chronicle::{
             ChronicleEvents, LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER,
         };
@@ -1183,7 +1183,7 @@ impl Game {
         if object.is_some_and(|object| {
             ArtifactNumber(i16::from(self.objects.get(object).artifact)) == sword
         }) {
-            self.discover_artifact(sword);
+            self.catalog.discover_artifact(sword);
         }
         // Enhance weapon regardless of alignment or artifact status.
         if let Some(object) = object.filter(|&object| self.is_weapon(Some(object))) {
@@ -1224,7 +1224,7 @@ impl Game {
                 !self.catalog.object_types.types[kind.index()].name_known
                     || self.carrying(MAGIC_MARKER).is_some()
             } else {
-                let skill = self.spell_skill_type(kind);
+                let skill = self.catalog.spell_skill_type(kind);
                 matches!(
                     self.hero_extras.spell_knowledge(kind),
                     SpellKnowledge::Unknown | SpellKnowledge::Forgotten
@@ -2346,7 +2346,7 @@ impl Game {
     /// whether it does.
     /// C: pray.c:bestow_artifact()
     fn god_gives_artifact(&mut self, value: i32) -> bool {
-        let count = self.artifact_count();
+        let count = self.catalog.artifact_count();
         if self.hero.experience_level <= 2 || self.hero.luck < 0 {
             return false;
         }
@@ -2408,7 +2408,7 @@ impl Game {
             let o = self.objects.get(gift);
             let (kind, artifact) = (o.kind, ArtifactNumber(i16::from(o.artifact)));
             self.make_known(kind);
-            self.discover_artifact(artifact);
+            self.catalog.discover_artifact(artifact);
         }
         true
     }
