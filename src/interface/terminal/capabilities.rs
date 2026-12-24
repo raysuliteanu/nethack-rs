@@ -287,14 +287,19 @@ impl Capabilities {
 
     /// Works out how to start each color.
     /// C: termcap.c:init_hilite()
+    /// C: termcap.c:indexed_color_count()
     fn set_up_colors(&mut self, dark_gray: bool) {
         /// The terminal's number for each of the game's colors that are neither
         /// black, gray nor white; the bright one is 8 more.
         const COLORS: [i32; 6] = [1, 2, 3, 4, 5, 6];
         const BRIGHT: i32 = 8;
         const WHITE: i32 = 7;
-        let count = number("Co");
-        self.color_count = count;
+        self.color_count = number("Co");
+        // A terminal of 24-bit colors can have fewer that go by number, which
+        // ncurses gives as "CO".
+        let count = Some(number("CO"))
+            .filter(|&count| count > 0)
+            .unwrap_or(self.color_count);
         self.colors = vec![self.emphasis.clone(); COLOR_COUNT as usize];
         self.colors[GRAY as usize] = CString::default();
         self.colors[NO_COLOR as usize] = CString::default();

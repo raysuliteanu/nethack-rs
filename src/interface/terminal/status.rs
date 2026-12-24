@@ -416,7 +416,7 @@ impl TerminalWindowPort {
     fn write_status(&mut self, text: &[u8], x: i32, y: i32) {
         let id = self.status_window.expect("there are status lines");
         let (columns, rows) = (self.window(id).columns, self.window(id).used_rows);
-        if x >= columns || y >= rows {
+        if !(1..columns).contains(&x) || !(0..rows).contains(&y) {
             return;
         }
         if (x, y) != (self.window(id).x, self.window(id).y) {

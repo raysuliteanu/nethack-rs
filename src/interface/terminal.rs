@@ -596,8 +596,10 @@ impl TerminalWindowPort {
             if color != self.color && self.color != NO_COLOR {
                 self.end_color();
             }
-            if map.custom_color != 0 && self.capabilities.color_count >= 256 {
-                if map.custom_color & BASIC_COLOR == 0 {
+            if map.custom_color != 0 {
+                if map.custom_color & BASIC_COLOR != 0 {
+                    color = (map.custom_color & !BASIC_COLOR) as i32;
+                } else if self.capabilities.color_count >= 256 {
                     let text = if self.capabilities.color_count == 256 {
                         format!("\x1b[38;5;{}m", map.terminal_color)
                     } else {
@@ -606,8 +608,6 @@ impl TerminalWindowPort {
                     };
                     self.send(text.as_bytes());
                     has_custom_color = true;
-                } else {
-                    color = (map.custom_color & !BASIC_COLOR) as i32;
                 }
             }
             if !has_custom_color {
@@ -1226,15 +1226,9 @@ impl TerminalWindowPort {
         if let Some(message) = self.message {
             self.window(message).stopped = false;
         }
+        // A change of size while waiting shows only before the next key.
+        let asks_for_key = modes::take_resize() && self.resize();
         let key = loop {
-            if modes::take_resize() && self.resize() {
-                // The player pressed a key because the screen says so.
-                let _ = modes::read_byte();
-                if let Some(message) = self.message {
-                    self.clear(message);
-                }
-                break ESC;
-            }
             match modes::read_byte() {
                 Ok(Some(0)) => break ESC,
                 Ok(Some(key)) => break key,
@@ -1252,6 +1246,15 @@ impl TerminalWindowPort {
                     break ESC;
                 }
             }
+        };
+        // The player pressed a key because the screen said so.
+        let key = if asks_for_key {
+            if let Some(message) = self.message {
+                self.clear(message);
+            }
+            ESC
+        } else {
+            key
         };
         self.show_cursor(false);
         if self.top_line == TopLine::Unseen {
@@ -1312,7 +1315,8 @@ impl TerminalWindowPort {
 
     /// C: wintty.c:getret()
     fn wait_for_return(&mut self) {
-        if self.is_cut_off() {
+        // SAFETY: isatty() only asks about a descriptor.
+        if unsafe { libc::isatty(libc::STDIN_FILENO) } == 0 || self.is_cut_off() {
             return;
         }
         self.put(b'\n');

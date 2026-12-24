@@ -95,7 +95,7 @@ impl TerminalWindowPort {
         let mut skips = self.skips_messages();
         let is_death = text.starts_with(b"You die");
         let length = (text.len() + self.top_text.len() + 3) as i32;
-        let has_room = length < self.columns - MORE.len() as i32;
+        let has_room = length < (self.columns - MORE.len() as i32).min(MESSAGE_SIZE as i32);
         if (self.top_line == TopLine::Unseen || skips)
             && self.window(id).y == 0
             && has_room
@@ -462,11 +462,8 @@ impl TerminalWindowPort {
             self.history.is_restoring = true;
         }
         if let Some(text) = text {
-            if self.top_line == TopLine::Unseen {
-                self.top_line = TopLine::Seen;
-            }
             self.remember_message();
-            self.top_text = text.to_vec();
+            self.top_text = text[..text.len().min(MESSAGE_SIZE - 1)].to_vec();
         } else if let Some(messages) = self.history.messages.take() {
             for message in messages {
                 self.remember_message();
@@ -542,6 +539,7 @@ impl TerminalWindowPort {
         };
         self.top_text = prompt;
         self.top_text.extend(answer.bytes());
+        self.top_text.truncate(MESSAGE_SIZE - 1);
         self.reading -= 1;
         self.top_line = TopLine::Seen;
         let id = self.message_window();
@@ -691,6 +689,7 @@ impl TerminalWindowPort {
             self.top_text = prompt.clone();
             self.top_text.extend(&line);
             self.top_text.extend(&guess);
+            self.top_text.truncate(MESSAGE_SIZE - 1);
             let key = self.next_key();
             if key == ESC {
                 if (line.is_empty() && guess.is_empty()) || self.is_cut_off() {
@@ -771,6 +770,7 @@ impl TerminalWindowPort {
         line.extend(guess);
         self.top_text = prompt;
         self.top_text.extend(&line);
+        self.top_text.truncate(MESSAGE_SIZE - 1);
         self.top_line = TopLine::Seen;
         self.reading -= 1;
         self.clear(id);
