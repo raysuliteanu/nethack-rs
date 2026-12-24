@@ -148,6 +148,7 @@ impl Game {
         // formatting routines which ignore any user-supplied name.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
+        let is_remnant = m.extensions.as_ref().is_some_and(|x| x.remnant.is_some());
         let title = crate::object::names::grammar::capitalized(name.clone());
         if t.generation_flags.intersects(G_UNIQ) && !m.is_priest {
             if !self.is_already_named(monster, &name, &given) {
@@ -162,7 +163,7 @@ impl Game {
             || m.is_minion
             || m.is_shopkeeper
             || m.species == PM_GHOST
-            || m.extensions.as_ref().is_some_and(|x| x.remnant.is_some())
+            || is_remnant
         {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} will not accept the name {given}."));

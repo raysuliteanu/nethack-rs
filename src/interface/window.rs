@@ -938,12 +938,11 @@ impl WindowPort for HeadlessWindowPort {
         } else {
             None
         };
+        let picked = picks.as_ref().map_or(-1, |p| p.len() as i32);
         self.record(WindowEvent::SelectMenu {
             id,
             how,
-            picked: self
-                .scripted_prompts
-                .then(|| picks.as_ref().map_or(-1, |p| p.len() as i32)),
+            picked: self.scripted_prompts.then_some(picked),
         });
         Ok(picks)
     }
