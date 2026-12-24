@@ -96,7 +96,7 @@ impl Game {
         let eats_metal =
             self.catalog.monster_types[self.hero.current_species.index()].metallivorous();
         let tin = self.context.action.tin.tin.expect("a tin");
-        let r = self.tin_variety(tin, false);
+        let r = self.objects.tin_variety(&mut self.rng, tin, false);
         let o = self.objects.get(tin);
         let (cursed, blessed, species) = (o.cursed, o.blessed, o.corpse_species);
         if o.trapped || (cursed && r != HOMEMADE_TIN && self.rng.below(8) == 0) {

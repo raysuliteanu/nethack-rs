@@ -754,7 +754,7 @@ impl Game {
             .carrying(SPE_NOVEL)
             .filter(|_| death && !self.context.action.tribute.death_notice);
         if let Some(book) = novel {
-            let title = self.title_of_novel(book);
+            let title = self.objects.title_of_novel(&mut self.rng, book);
             self.context.action.tribute.death_notice = true;
             let mut text = format!("Ah, so you have a copy of /{title}/.");
             // No Death featured in these two, so exclude them.

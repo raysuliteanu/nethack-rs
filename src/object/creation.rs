@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from mkobj.c, shk.c, mon.c, objnam.c, eat.c,
-// read.c, do_name.c, do.c, invent.c, light.c and rnd.c. The Git history
+// do_name.c, do.c, invent.c, light.c, rnd.c and read.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -722,7 +722,7 @@ impl Game {
                         let quantity = i64::from(self.rng.roll(2));
                         self.object_mut(object).quantity = quantity;
                     }
-                    CANDY_BAR => self.assign_candy_wrapper(object),
+                    CANDY_BAR => self.objects.assign_candy_wrapper(&mut self.rng, object),
                     _ => {}
                 }
                 if Self::is_pudding(object_type) {
@@ -1126,26 +1126,6 @@ impl Game {
         }
     }
 
-    /// The turns after which a Rider's corpse revives.
-    /// C: mkobj.c:rider_revival_time()
-    pub(crate) fn rider_revival_time(&mut self, object: ObjectId, retry: bool) -> i64 {
-        let min_turn = if retry {
-            3
-        } else if self.object(object).corpse_species == i32::from(PM_DEATH.0) {
-            12
-        } else {
-            18
-        };
-        let mut when = min_turn;
-        while when < 67 {
-            if self.rng.below(4) == 0 {
-                break;
-            }
-            when += 1;
-        }
-        when
-    }
-
     /// Starts the timer that makes corpse `body` rot away, revive or rise
     /// as a zombie.
     /// C: mkobj.c:start_corpse_timeout()
@@ -1172,7 +1152,7 @@ impl Game {
         let monster_type = self.catalog.monster_types[corpse_species as usize];
         if monster_type.is_rider() {
             action = REVIVE_MON;
-            when = self.rider_revival_time(body, false);
+            when = self.objects.rider_revival_time(&mut self.rng, body, false);
         } else if monster_type.symbol == S_TROLL {
             for age in 2..=TAINT_AGE {
                 if self.rng.below(TROLL_REVIVE_CHANCE) == 0 {
@@ -1226,7 +1206,7 @@ impl Game {
             o.special = 1;
             return;
         } else if forced_type == HEALTHY_TIN {
-            let mut r = self.tin_variety(object, false);
+            let mut r = self.objects.tin_variety(&mut self.rng, object, false);
             if !(0..TTSZ).contains(&r) {
                 r = ROTTEN_TIN; // shouldn't happen
             }
@@ -1244,42 +1224,6 @@ impl Game {
             r
         };
         self.object_mut(object).special = -(r + 1) as i8;
-    }
-
-    /// How tin `object` was prepared, perhaps rolling one; `display` only looks.
-    /// C: eat.c:tin_variety()
-    pub(crate) fn tin_variety(&mut self, object: ObjectId, display: bool) -> i32 {
-        let o = self.object(object);
-        let (species, special, cursed, blessed) =
-            (o.corpse_species, o.special, o.cursed, o.blessed);
-        let mut r = if special == 1 {
-            SPINACH_TIN
-        } else if cursed {
-            ROTTEN_TIN // always rotten if cursed
-        } else if special < 0 {
-            -i32::from(special) - 1 // remove the offset
-        } else {
-            self.rng.below(TTSZ - 1)
-        };
-        if !display && r == HOMEMADE_TIN && !blessed && self.rng.below(7) == 0 {
-            r = ROTTEN_TIN; // some homemade tins go bad
-        }
-        if r == ROTTEN_TIN
-            && (0..i32::from(NUMMONS)).contains(&species)
-            && non_rotting_corpse_type(species)
-        {
-            r = HOMEMADE_TIN; // lizards don't rot
-        }
-        r
-    }
-
-    /// Picks candy bar `object`'s wrapper.
-    /// C: read.c:assign_candy_wrapper()
-    fn assign_candy_wrapper(&mut self, object: ObjectId) {
-        if self.object(object).kind == CANDY_BAR {
-            let special = 1 + self.rng.below(CANDY_WRAPPERS - 1);
-            self.object_mut(object).special = special as i8;
-        }
     }
 
     /// The index and title of the novel called `name`, perhaps with another
@@ -2678,6 +2622,67 @@ impl ObjectStore {
         }
         assert!(current.is_some(), "extract_nexthere: object lost");
         self.get_mut(object).next_here = None;
+    }
+
+    /// The turns after which a Rider's corpse revives.
+    /// C: mkobj.c:rider_revival_time()
+    pub(crate) fn rider_revival_time(
+        &self,
+        rng: &mut GameRng,
+        object: ObjectId,
+        retry: bool,
+    ) -> i64 {
+        let min_turn = if retry {
+            3
+        } else if self.get(object).corpse_species == i32::from(PM_DEATH.0) {
+            12
+        } else {
+            18
+        };
+        let mut when = min_turn;
+        while when < 67 {
+            if rng.below(4) == 0 {
+                break;
+            }
+            when += 1;
+        }
+        when
+    }
+
+    /// How tin `object` was prepared, perhaps rolling one; `display` only looks.
+    /// C: eat.c:tin_variety()
+    pub(crate) fn tin_variety(&self, rng: &mut GameRng, object: ObjectId, display: bool) -> i32 {
+        let o = self.get(object);
+        let (species, special, cursed, blessed) =
+            (o.corpse_species, o.special, o.cursed, o.blessed);
+        let mut r = if special == 1 {
+            SPINACH_TIN
+        } else if cursed {
+            ROTTEN_TIN // always rotten if cursed
+        } else if special < 0 {
+            -i32::from(special) - 1 // remove the offset
+        } else {
+            rng.below(TTSZ - 1)
+        };
+        if !display && r == HOMEMADE_TIN && !blessed && rng.below(7) == 0 {
+            r = ROTTEN_TIN; // some homemade tins go bad
+        }
+        if r == ROTTEN_TIN
+            && (0..i32::from(NUMMONS)).contains(&species)
+            && non_rotting_corpse_type(species)
+        {
+            r = HOMEMADE_TIN; // lizards don't rot
+        }
+        r
+    }
+
+    /// Picks candy bar `object`'s wrapper.
+    /// C: read.c:assign_candy_wrapper()
+    fn assign_candy_wrapper(&mut self, rng: &mut GameRng, object: ObjectId) {
+        if self.get(object).kind == CANDY_BAR {
+            let special = 1 + rng.below(CANDY_WRAPPERS - 1);
+            self.get_mut(object).special = special as i8;
+        }
     }
 }
 

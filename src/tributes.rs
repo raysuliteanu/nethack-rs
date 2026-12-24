@@ -17,6 +17,7 @@
 use crate::game::Context;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
+use crate::object::ObjectStore;
 use crate::object::creation::novel_title;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
@@ -152,20 +153,11 @@ impl Game {
         lines.into_iter().next().filter(|line| !line.is_empty())
     }
 
-    /// The title of novel `book`, which is now settled.
-    pub(crate) fn title_of_novel(&mut self, book: ObjectId) -> &'static str {
-        // C `novelidx` is `corpse_species`.
-        let mut index = self.objects.get(book).corpse_species;
-        let title = novel_title(&mut self.rng, &mut index);
-        self.objects.get_mut(book).corpse_species = index;
-        title
-    }
-
     /// The hero reads novel `book`.
     /// C: spell.c:study_book(), for a novel
     pub(crate) fn read_novel(&mut self, book: ObjectId) {
         const ACH_NOVL: i8 = 20;
-        let title = self.title_of_novel(book);
+        let title = self.objects.title_of_novel(&mut self.rng, book);
         let book_id = self.objects.get(book).id;
         if !self.read_book_passage(title, book_id) {
             return;
@@ -180,6 +172,17 @@ impl Game {
             self.check_new_experience_level();
             self.hero.events.read_tribute = true; // Only once.
         }
+    }
+}
+
+impl ObjectStore {
+    /// The title of novel `book`, which is now settled.
+    pub(crate) fn title_of_novel(&mut self, rng: &mut GameRng, book: ObjectId) -> &'static str {
+        // C `novelidx` is `corpse_species`.
+        let mut index = self.get(book).corpse_species;
+        let title = novel_title(rng, &mut index);
+        self.get_mut(book).corpse_species = index;
+        title
     }
 }
 

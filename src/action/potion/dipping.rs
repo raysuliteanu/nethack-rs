@@ -19,9 +19,11 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
 
@@ -389,7 +391,7 @@ impl Game {
         }
         self.objects.get_mut(potion).in_use = false;
         if (object_type == UNICORN_HORN || object_type == AMETHYST)
-            && let Some(mixture) = self.mix_type(object, potion)
+            && let Some(mixture) = self.objects.mix_type(&mut self.rng, object, potion)
         {
             self.neutralize_potion(object, potion, mixture);
             return ECMD_TIME;
@@ -644,7 +646,7 @@ impl Game {
         let o = self.objects.get(object);
         let (quantity, diluted, object_type) = (o.quantity, o.erosion != 0, o.kind);
         let mut amount = quantity as i32;
-        let mixture = self.mix_type(object, potion);
+        let mixture = self.objects.mix_type(&mut self.rng, object, potion);
         let is_magic = |g: &Game, t: ObjectTypeId| g.catalog.object_types.types[t.index()].magic;
         let magic = if let Some(mixture) = mixture {
             is_magic(self, mixture)
@@ -857,12 +859,14 @@ impl Game {
         function(self, object);
         true
     }
+}
 
+impl ObjectStore {
     /// What dipping `o1` into potion `o2` makes, if anything (C's
     /// `STRANGE_OBJECT` is `None`).
     /// C: potion.c:mixtype()
-    fn mix_type(&mut self, o1: ObjectId, o2: ObjectId) -> Option<ObjectTypeId> {
-        let (a, b) = (self.objects.get(o1), self.objects.get(o2));
+    fn mix_type(&self, rng: &mut GameRng, o1: ObjectId, o2: ObjectId) -> Option<ObjectTypeId> {
+        let (a, b) = (self.get(o1), self.get(o2));
         let (mut first_type, mut second_type) = (a.kind, b.kind);
         if a.class == POTION_CLASS
             && matches!(
@@ -891,7 +895,7 @@ impl Game {
             ) => POT_WATER,
             (AMETHYST, POT_BOOZE) => POT_FRUIT_JUICE,
             (POT_GAIN_LEVEL | POT_GAIN_ENERGY, POT_CONFUSION) => {
-                if self.rng.below(3) != 0 {
+                if rng.below(3) != 0 {
                     POT_BOOZE
                 } else {
                     POT_ENLIGHTENMENT
@@ -905,7 +909,7 @@ impl Game {
             (POT_FRUIT_JUICE, POT_SICKNESS) => POT_SICKNESS,
             (POT_FRUIT_JUICE, POT_ENLIGHTENMENT | POT_SPEED) => POT_BOOZE,
             (POT_FRUIT_JUICE, POT_GAIN_LEVEL | POT_GAIN_ENERGY) => POT_SEE_INVISIBLE,
-            (POT_ENLIGHTENMENT, POT_LEVITATION) if self.rng.below(3) != 0 => POT_GAIN_LEVEL,
+            (POT_ENLIGHTENMENT, POT_LEVITATION) if rng.below(3) != 0 => POT_GAIN_LEVEL,
             (POT_ENLIGHTENMENT, POT_FRUIT_JUICE) => POT_BOOZE,
             (POT_ENLIGHTENMENT, POT_BOOZE) => POT_CONFUSION,
             _ => return None,

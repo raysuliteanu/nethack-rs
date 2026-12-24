@@ -686,7 +686,10 @@ impl Game {
         let arg = TimerArg::Object(corpse);
         let (action, when) = if t.is_rider() && self.rng.below(99) != 0 {
             // Rider usually tries again.
-            (REVIVE_MON, self.rider_revival_time(corpse, true))
+            (
+                REVIVE_MON,
+                self.objects.rider_revival_time(&mut self.rng, corpse, true),
+            )
         } else {
             // Rot this corpse away.
             if self.level_extras.peek_timer(ROT_CORPSE, arg) == 0 {

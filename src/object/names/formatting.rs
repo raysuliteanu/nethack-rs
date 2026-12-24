@@ -585,7 +585,7 @@ impl Game {
         const ROTTEN_TIN: i32 = 0;
         const HOMEMADE_TIN: i32 = 1;
         const SPINACH_TIN: i32 = -1;
-        let r = self.tin_variety(object, true);
+        let r = self.objects.tin_variety(&mut self.rng, object, true);
         if r == SPINACH_TIN {
             buf.push_str(" of spinach");
         } else if species == i32::from(NON_PM.0) {

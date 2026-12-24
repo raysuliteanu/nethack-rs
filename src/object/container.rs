@@ -563,25 +563,6 @@ impl Game {
         self.use_container(contained, false, more_containers)
     }
 
-    /// Whether putting `object` into a magic bag makes it explode.
-    /// C: pickup.c:mbag_explodes()
-    fn magic_bag_explodes(&mut self, object: ObjectId, depth_in: i32) -> bool {
-        let o = self.objects.get(object);
-        let (object_type, special, contained) = (o.kind, o.special, o.contents);
-        if (object_type == WAN_CANCELLATION || object_type == BAG_OF_TRICKS) && special <= 0 {
-            return false;
-        }
-        if (Self::is_magic_bag(object_type) || object_type == WAN_CANCELLATION)
-            && self.rng.below(1 << depth_in.min(7)) <= depth_in
-        {
-            return true;
-        }
-        self.objects
-            .object_chain(contained)
-            .into_iter()
-            .any(|o| self.magic_bag_explodes(o, depth_in + 1))
-    }
-
     /// Loses some of what cursed magic bag `container` holds.
     /// C: pickup.c:boh_loss()
     fn bag_of_holding_loss(&mut self, container: ObjectId, held: bool) -> i64 {
@@ -812,7 +793,7 @@ impl Game {
                 self.stop_timer(crate::timer::SHRINK_GLOB, arg);
             }
         } else if Self::is_magic_bag(self.objects.get(container).kind)
-            && self.magic_bag_explodes(object, 0)
+            && self.objects.magic_bag_explodes(&mut self.rng, object, 0)
         {
             self.object_blows_up_container(object, container, on_floor, was_unpaid);
             self.update_status_lines();
@@ -1918,7 +1899,7 @@ impl Game {
             self.options.instance_flags.suppress_price += unpriced;
             if let Some(t) = target {
                 if Self::is_magic_bag(self.objects.get(t).kind)
-                    && self.magic_bag_explodes(object, 0)
+                    && self.objects.magic_bag_explodes(&mut self.rng, object, 0)
                 {
                     let his = self.flags.hero_his();
                     let text = format!("just blew up {his} bag of holding via tipping");
@@ -2223,6 +2204,24 @@ impl ObjectStore {
     pub(crate) fn is_schroedingers_box(&self, object: ObjectId) -> bool {
         let o = self.get(object);
         o.kind == LARGE_BOX && o.special == 1
+    }
+
+    /// Whether putting `object` into a magic bag makes it explode.
+    /// C: pickup.c:mbag_explodes()
+    fn magic_bag_explodes(&self, rng: &mut GameRng, object: ObjectId, depth_in: i32) -> bool {
+        let o = self.get(object);
+        let (object_type, special, contained) = (o.kind, o.special, o.contents);
+        if (object_type == WAN_CANCELLATION || object_type == BAG_OF_TRICKS) && special <= 0 {
+            return false;
+        }
+        if (Game::is_magic_bag(object_type) || object_type == WAN_CANCELLATION)
+            && rng.below(1 << depth_in.min(7)) <= depth_in
+        {
+            return true;
+        }
+        self.object_chain(contained)
+            .into_iter()
+            .any(|o| self.magic_bag_explodes(rng, o, depth_in + 1))
     }
 }
 
