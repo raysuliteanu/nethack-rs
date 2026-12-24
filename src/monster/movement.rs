@@ -451,6 +451,7 @@ impl Game {
         }
         m.frozen_timeout = delay;
         m.can_move = false;
+        m.timed_sleep = false;
         Some(false)
     }
 

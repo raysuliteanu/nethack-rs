@@ -202,6 +202,7 @@ impl Game {
             m.frozen_timeout -= 1;
             if m.frozen_timeout == 0 {
                 m.can_move = true;
+                m.timed_sleep = false;
             }
         }
         if m.flee_timeout != 0 {

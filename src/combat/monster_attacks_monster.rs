@@ -1619,6 +1619,7 @@ impl Game {
                 // Sleep for N turns.
                 m.can_move = false;
                 m.frozen_timeout = amount.min(127) as _;
+                m.timed_sleep = true;
             } else {
                 m.sleeping = true; // Sleep until awakened.
             }

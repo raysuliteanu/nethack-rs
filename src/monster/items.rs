@@ -297,6 +297,7 @@ impl Game {
         let m = self.monsters.get_mut(monster);
         m.can_move = false;
         m.frozen_timeout = turns.min(127) as _;
+        m.timed_sleep = false;
         m.eating_timeout = 0; // Terminate any meal-in-progress.
         m.strategy &= !(STRAT_WAITFORU);
     }

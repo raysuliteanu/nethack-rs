@@ -69,6 +69,12 @@ impl Monster {
         self.sleeping || !self.can_move
     }
 
+    /// Asleep for a time (from a sleep attack, say), not paralysed.
+    /// C macro: monst.h:timed_sleep()
+    pub(crate) fn is_timed_asleep(&self) -> bool {
+        self.timed_sleep && self.frozen_timeout != 0 && !self.can_move
+    }
+
     /// Not on the map: dead, or on its way to another level.
     /// C macro: monst.h:mon_offmap()
     pub(crate) fn is_off_map(&self) -> bool {
@@ -393,7 +399,11 @@ impl Game {
             Creature::Hero => self.blind() || self.unaware(),
             Creature::Monster(id) => {
                 let m = self.monsters.get(id);
-                m.blinded_timeout != 0 || !m.can_see || !monster_type.has_eyes() || m.sleeping
+                m.blinded_timeout != 0
+                    || !m.can_see
+                    || !monster_type.has_eyes()
+                    || m.sleeping
+                    || m.is_timed_asleep()
             }
         };
         // Yellow lights and Archons blind others, not themselves.
