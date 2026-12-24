@@ -944,7 +944,7 @@ impl Game {
             WAN_DIGGING | SPE_DIG | SPE_DETECT_UNSEEN | WAN_NOTHING => learn_it = false,
             WAN_PROBING => {
                 let things = self.objects.object_chain(self.hero_extras.inventory);
-                self.probe_objects(&things);
+                self.probing_shows_objects(&things);
                 self.update_inventory();
                 self.report_hero_status();
             }

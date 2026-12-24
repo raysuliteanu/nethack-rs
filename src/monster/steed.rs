@@ -1051,7 +1051,7 @@ impl Game {
         match self.objects.get(object).kind {
             // Default processing is as for other monsters.
             WAN_PROBING => {
-                self.probe_monster(steed);
+                self.probing_shows_monster(steed);
                 self.learn_wand(object);
             }
             WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {

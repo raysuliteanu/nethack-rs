@@ -256,7 +256,7 @@ impl Game {
             WAN_PROBING => {
                 out.wakes = false;
                 out.reveals = true;
-                self.probe_monster(monster);
+                self.probing_shows_monster(monster);
                 out.learns = true;
             }
             WAN_OPENING | SPE_KNOCK => {
@@ -620,7 +620,7 @@ impl Game {
 
     /// Shows the hero what `monster` is like and carries.
     /// C: zap.c:probe_monster()
-    pub(crate) fn probe_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn probing_shows_monster(&mut self, monster: MonsterId) {
         self.report_monster_status(monster);
         if self.context.not_on_head {
             return; // Not for a long worm's tail.
@@ -637,13 +637,13 @@ impl Game {
             self.print_message(&format!("{name} is not carrying anything{besides}."));
             return;
         }
-        self.probe_objects(&objects);
+        self.probing_shows_objects(&objects);
         self.show_monster_inventory(monster);
     }
 
     /// Probing shows what `objects` are, and that what holds things is known.
     /// C: zap.c:probe_objchain()
-    pub(super) fn probe_objects(&mut self, objects: &[ObjectId]) {
+    pub(super) fn probing_shows_objects(&mut self, objects: &[ObjectId]) {
         for &object in objects {
             self.observe_object(object); // Treat as "seen".
             let kind = self.objects.get(object).kind;

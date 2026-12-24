@@ -169,7 +169,7 @@ impl Game {
                 result = i32::from(!self.objects.get(object).description_known);
                 self.observe_object(object);
                 if Self::is_container(object_type) || object_type == STATUE {
-                    self.probe_container(object);
+                    self.probing_shows_container(object);
                     result = 1;
                 } else if object_type == TIN {
                     let o = self.objects.get_mut(object);
@@ -270,7 +270,7 @@ impl Game {
     /// Probing shows what is in `object`.
     /// C: zap.c:bhito()
     /// C: invent.c:display_cinventory()
-    fn probe_container(&mut self, object: ObjectId) {
+    fn probing_shows_container(&mut self, object: ObjectId) {
         let o = self.objects.get_mut(object);
         o.contents_known = true;
         o.lock_known = true;

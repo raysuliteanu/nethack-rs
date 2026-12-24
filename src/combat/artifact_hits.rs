@@ -510,7 +510,7 @@ impl Game {
                 if hero_attacks && (special == 0 || self.rng.below(3 * special.abs()) == 0) {
                     self.print_message_the(&format!("{verb} is insightful."));
                     if let Creature::Monster(m) = hit.defender {
-                        self.probe_monster(m); // Status before the damage.
+                        self.probing_shows_monster(m); // Status before the damage.
                     }
                 }
             }
