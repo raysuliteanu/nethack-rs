@@ -104,15 +104,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-07 | [UB-084](day-07/UB-084.md) | A bad pickup_types is reported without the bad part | |
 | day-07 | [UB-085](day-07/UB-085.md) | #saveoptions reverses some lists | |
 | day-07 | [UB-087](day-07/UB-087.md) | A saved roguesymset can't be read back | |
-| day-08 | [UB-086](day-08/UB-086.md) | A symbol line can read past its comma | |
-| day-08 | [UB-089](day-08/UB-089.md) | A class of objects customizes one object | |
-| day-08 | [UB-088](day-08/UB-088.md) | The glyph of water is called "flask of nwater" | |
-| day-08 | [UB-092](day-08/UB-092.md) | >-1% and <101% are refused | |
-| day-08 | [UB-093](day-08/UB-093.md) | The menu gives some highlights the wrong attributes | |
-| day-08 | [UB-094](day-08/UB-094.md) | The symbol for pets is looked up twice | |
-| day-08 | [UB-095](day-08/UB-095.md) | number_pad loses the commands of meta keys | |
-| day-08 | [UB-043-053-056-070](day-08/UB-043-053-056-070.md) | Four small message typos | |
-| day-08 | [UB-050-064-065](day-08/UB-050-064-065.md) | Three wizard-mode display bugs | |
+| day-08 | [UB-086](day-08/UB-086.md) | A symbol line can read past its comma | 2026-12-24, [#1890](https://github.com/NetHack/NetHack/issues/1890) |
+| day-08 | [UB-089](day-08/UB-089.md) | A class of objects customizes one object | 2026-12-24, [#1891](https://github.com/NetHack/NetHack/issues/1891) |
+| day-08 | [UB-088](day-08/UB-088.md) | The glyph of water is called "flask of nwater" | 2026-12-24, [#1892](https://github.com/NetHack/NetHack/issues/1892) |
+| day-08 | [UB-092](day-08/UB-092.md) | >-1% and <101% are refused | 2026-12-24, [#1893](https://github.com/NetHack/NetHack/issues/1893) |
+| day-08 | [UB-093](day-08/UB-093.md) | The menu gives some highlights the wrong attributes | 2026-12-24, [#1894](https://github.com/NetHack/NetHack/issues/1894) |
+| day-08 | [UB-094](day-08/UB-094.md) | The symbol for pets is looked up twice | 2026-12-24, [#1895](https://github.com/NetHack/NetHack/issues/1895) |
+| day-08 | [UB-095](day-08/UB-095.md) | number_pad loses the commands of meta keys | 2026-12-24, [#1896](https://github.com/NetHack/NetHack/issues/1896) |
+| day-08 | [UB-043-053-056-070](day-08/UB-043-053-056-070.md) | Four small message typos | 2026-12-24, [#1897](https://github.com/NetHack/NetHack/issues/1897) |
+| day-08 | [UB-050-064-065](day-08/UB-050-064-065.md) | Three wizard-mode display bugs | 2026-12-24, [#1898](https://github.com/NetHack/NetHack/issues/1898) |
 | day-09 | [UB-001](day-09/UB-001.md) | Groff check treats "no nroff" as groff | |
 | day-09 | [UB-100](day-09/UB-100.md) | linux.501 archives liblua.a as a member of libnh.a | |
 | day-09 | [UB-005](day-09/UB-005.md) | pmatchz() is declared but not defined | |

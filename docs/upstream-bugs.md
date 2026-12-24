@@ -250,17 +250,6 @@ fix-up working.
 - **Port:** bug-compatible: `Game::gain_experience_level()`.
 - Fixed in NetHack 5.0.1 (by that commit); the port does the same.
 
-### UB-043: a monster's burning oil is drunk without a full stop
-
-- **Where:** `src/muse.c`, `muse_unslime()`, the `POT_OIL` branch.
-- **Bug:** the format is `"%s quaffs a burning %s"`, without the period that
-  every other message of this kind ends in.
-- **Reproduction:** let a green slime hit a monster that carries a potion of
-  oil, in view of the hero.
-- **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
-- **Fix:** add the period.
-- **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
-
 ### UB-046: a vault guard who leaves the map is redrawn at <0,0>
 
 - **Where:** `src/vault.c`, `gd_move_cleanup()`, and `src/monmove.c`,
@@ -300,56 +289,6 @@ fix-up working.
 - Fixed in NetHack 5.0.1 (by that commit: `getlev()` sets
   `level_status.shkready` and calls `find_lev_obj()` after the monster loop,
   which brought UB-115); the port does the same.
-
-### UB-050: two wounded legs are asked about as one
-
-- **Where:** `src/steed.c`, `mount_steed()`.
-- **Bug:** the wizard-mode question "Heal your leg%s?" adds the "s" if
-  `HWounded_legs & BOTH_SIDES` says that both legs are hurt. The sides are
-  bits of `EWounded_legs`; `HWounded_legs` is the time left.
-- **Reproduction:** in wizard mode, wound both legs and `#ride`.
-- **Symptom:** the question has "leg" or "legs" depending on the time left.
-- **Fix:** test `EWounded_legs`.
-- **Port:** bug-compatible: `Game::hero_is_fit_to_ride()`.
-
-### UB-053: "seeems" in a message of Vlad's throne
-
-- **Where:** `src/sit.c`, `special_throne_effect()`, effect 9.
-- **Bug:** "The throne seeems to be calling for help!" has an "e" too many.
-- **Reproduction:** sit on the throne in Vlad's Tower until it happens.
-- **Fix:** "seems".
-- **Port:** bug-compatible: `Game::vlads_throne_acts()`.
-
-### UB-056: no space before "due to goop covering your face"
-
-- **Where:** `src/attrib.c`, `from_what()`.
-- **Bug:** every reason starts with a space but this one.
-- **Reproduction:** in wizard mode, get a cream pie in the face and look at the
-  attributes (`^X`).
-- **Symptom:** "You are temporarily blinddue to goop covering your face."
-- **Fix:** start the format with a space.
-- **Port:** bug-compatible: `Game::source_of_property()`.
-
-### UB-064: wizard mode's spell list mixes up the turns of sorted spells
-
-- **Where:** `src/spell.c`, `dospellmenu()`.
-- **Bug:** every column is of spell `splnum`, its place in the sorted order, but
-  the last one, `turns`, is `spellknow(i)`, of the `i`th spell learned.
-- **Reproduction:** in wizard mode with two or more spells, sort them (`+`,
-  then `+`) and list them again.
-- **Symptom:** "turns" is that of another spell and contradicts "Retention".
-- **Fix:** `spellknow(splnum)`.
-- **Port:** bug-compatible: `Game::spell_menu()`.
-
-### UB-065: `#wizborn` leaves out the totals
-
-- **Where:** `src/insight.c`, `doborn()`.
-- **Bug:** the line with the totals is formatted into `buf` but never put into
-  the window.
-- **Reproduction:** `#wizborn` in wizard mode.
-- **Symptom:** the list ends with an empty line.
-- **Fix:** `putstr(datawin, 0, buf)` before showing the window.
-- **Port:** bug-compatible: `Game::show_births_command()`.
 
 ### UB-067: throwing at a distant spot from the `#therecmdmenu` menu reads before the direction keys
 
@@ -402,17 +341,6 @@ fix-up working.
 - Fixed in NetHack 5.0.1 (the new `uasmon_light()` changes the light right
   after `set_uasmon()` in `polyman()` and `polymon()`); the port does the
   same.
-
-### UB-070: "Disarm this chest" has no question mark
-
-- **Where:** `src/trap.c`, `untrap()`.
-- **Bug:** `safe_qbuf()` gets a null suffix where the other question has
-  " here.  Check it for traps?".
-- **Reproduction:** `#untrap` a box whose trap is known, with nothing to
-  force.
-- **Symptom:** "Disarm this chest [ynq] (q)".
-- **Fix:** pass "?" as the suffix.
-- **Port:** bug-compatible: `Game::untrap()`.
 
 ### UB-072: probing a trapped box calls it "trapped trapped"
 
@@ -512,16 +440,6 @@ fix-up working.
   `#saveoptions`, which 5.0.1 builds only with `SAVECONFIG`, off by default;
   so the game cannot show it. The port keeps `Game::options_file()` unused.
 
-### UB-086: a symbol line can read past its comma
-
-- **Where:** `src/symbols.c`, `parsesymbols()`.
-- **Bug:** it looks for the first colon in all of the text, not in the part before
-  the comma.
-- **Reproduction:** `SYMBOLS=S_pool=~,S_fountain:{`.
-- **Symptom:** both symbols become `{`.
-- **Fix:** look for the colon before the comma only.
-- **Port:** bug-compatible: `Game::parse_symbols()`.
-
 ### UB-087: a saved `roguesymset` can't be read back
 
 - **Where:** `src/options.c`, `optfn_roguesymset()`.
@@ -534,25 +452,6 @@ fix-up working.
   (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
   `#saveoptions`, which needs `SAVECONFIG` (UB-085); so the game cannot show
   it.
-
-### UB-088: the glyph of water is called "flask of nwater"
-
-- **Where:** `src/glyphs.c`, where it names the glyphs of objects.
-- **Bug:** the prefix for a potion of water is `flask of n`.
-- **Reproduction:** run `nethack --dumpglyphids`.
-- **Symptom:** `G_flask_of_nwater` is the only name that works in a `SYMBOLS` line.
-- **Fix:** drop the `n`.
-- **Port:** bug-compatible: `object_glyph_name()`.
-
-### UB-089: a class of objects customizes one object
-
-- **Where:** `src/glyphs.c`, which finds what a customization names.
-- **Bug:** for an `S_` name of an object class, it compares the class's number
-  with the numbers of objects.
-- **Reproduction:** customize `S_weapon` and drop weapons.
-- **Symptom:** one unrelated type of object changes.
-- **Fix:** compare with the object's class.
-- **Port:** bug-compatible: `Game::named_glyphs()`.
 
 ### ~~UB-090: files for macOS are looked for on every Unix~~
 
@@ -574,48 +473,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible: `STATUS_FIELDS`.
 - Fixed in NetHack 5.0.1 (`initblstats[]` is in the order of the field
   numbers); the port does the same.
-
-### UB-092: `>-1%` and `<101%` are refused
-
-- **Where:** `src/botl.c`, `parse_status_hl2()`.
-- **Bug:** it means to allow these two thresholds, but compares the number where
-  it means the relation.
-- **Reproduction:** `OPTIONS=hilite_status:hitpoints/<101%/red`.
-- **Symptom:** the rule is refused as out of range.
-- **Fix:** test the relation.
-- **Port:** bug-compatible: `Game::read_highlight_condition()`.
-
-### UB-093: the menu gives some highlights the wrong attributes
-
-- **Where:** `src/botl.c`, `status_hilite_menu_add()`.
-- **Bug:** where only one attribute can be chosen, its `ATR_` number is used as if
-  it were a set of `HL_` bits.
-- **Reproduction:** add a highlight for critically low hit points with the menu
-  and choose blink.
-- **Symptom:** the highlight has other attributes than the one chosen.
-- **Fix:** convert the number.
-- **Port:** bug-compatible: `Game::ask_highlight_attributes()`.
-
-### UB-094: the symbol for pets is looked up twice
-
-- **Where:** `src/display.c`, `reset_glyphmap()`.
-- **Bug:** with `ACCESSIBILITY=1`, it uses the symbol that the player chose for
-  pets as a place in the table of symbols.
-- **Reproduction:** set `S_pet_override`, with a value whose place in the table
-  holds a blank.
-- **Symptom:** pets keep their own symbols.
-- **Fix:** test the value itself.
-- **Port:** bug-compatible: `Game::reset_glyph_map()`.
-
-### UB-095: `number_pad` loses the commands of meta keys
-
-- **Where:** `src/cmd.c`, `reset_commands()`.
-- **Bug:** with `number_pad`, two of the ways to move use the same meta key. The
-  command that the key had is remembered twice, the second time as none.
-- **Reproduction:** turn `number_pad` on and off again.
-- **Symptom:** the meta keys of the digits have lost their commands.
-- **Fix:** remember each key once.
-- **Port:** bug-compatible: `Game::reset_commands()`.
 
 ### UB-096: changing a key says nothing, or garbage
 
@@ -908,6 +765,163 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-086: a symbol line can read past its comma
+
+- **Where:** `src/symbols.c`, `parsesymbols()`.
+- **Bug:** it looks for the first colon in all of the text, not in the part before
+  the comma.
+- **Reproduction:** `SYMBOLS=S_pool=~,S_fountain:{`.
+- **Symptom:** both symbols become `{`.
+- **Fix:** look for the colon before the comma only.
+- **Reported:** 2026-12-24, [NetHack#1890](https://github.com/NetHack/NetHack/issues/1890).
+- **Port:** bug-compatible: `Game::parse_symbols()`.
+
+### UB-089: a class of objects customizes one object
+
+- **Where:** `src/glyphs.c`, which finds what a customization names.
+- **Bug:** for an `S_` name of an object class, it compares the class's number
+  with the numbers of objects.
+- **Reproduction:** customize `S_weapon` and drop weapons.
+- **Symptom:** one unrelated type of object changes.
+- **Fix:** compare with the object's class.
+- **Reported:** 2026-12-24, [NetHack#1891](https://github.com/NetHack/NetHack/issues/1891).
+- **Port:** bug-compatible: `Game::named_glyphs()`.
+
+### UB-088: the glyph of water is called "flask of nwater"
+
+- **Where:** `src/glyphs.c`, where it names the glyphs of objects.
+- **Bug:** the prefix for a potion of water is `flask of n`.
+- **Reproduction:** run `nethack --dumpglyphids`.
+- **Symptom:** `G_flask_of_nwater` is the only name that works in a `SYMBOLS` line.
+- **Fix:** drop the `n`.
+- **Reported:** 2026-12-24, [NetHack#1892](https://github.com/NetHack/NetHack/issues/1892).
+- **Port:** bug-compatible: `object_glyph_name()`.
+
+### UB-092: `>-1%` and `<101%` are refused
+
+- **Where:** `src/botl.c`, `parse_status_hl2()`.
+- **Bug:** it means to allow these two thresholds, but compares the number where
+  it means the relation.
+- **Reproduction:** `OPTIONS=hilite_status:hitpoints/<101%/red`.
+- **Symptom:** the rule is refused as out of range.
+- **Fix:** test the relation.
+- **Reported:** 2026-12-24, [NetHack#1893](https://github.com/NetHack/NetHack/issues/1893).
+- **Port:** bug-compatible: `Game::read_highlight_condition()`.
+
+### UB-093: the menu gives some highlights the wrong attributes
+
+- **Where:** `src/botl.c`, `status_hilite_menu_add()`.
+- **Bug:** where only one attribute can be chosen, its `ATR_` number is used as if
+  it were a set of `HL_` bits.
+- **Reproduction:** add a highlight for critically low hit points with the menu
+  and choose blink.
+- **Symptom:** the highlight has other attributes than the one chosen.
+- **Fix:** convert the number.
+- **Reported:** 2026-12-24, [NetHack#1894](https://github.com/NetHack/NetHack/issues/1894).
+- **Port:** bug-compatible: `Game::ask_highlight_attributes()`.
+
+### UB-094: the symbol for pets is looked up twice
+
+- **Where:** `src/display.c`, `reset_glyphmap()`.
+- **Bug:** with `ACCESSIBILITY=1`, it uses the symbol that the player chose for
+  pets as a place in the table of symbols.
+- **Reproduction:** set `S_pet_override`, with a value whose place in the table
+  holds a blank.
+- **Symptom:** pets keep their own symbols.
+- **Fix:** test the value itself.
+- **Reported:** 2026-12-24, [NetHack#1895](https://github.com/NetHack/NetHack/issues/1895).
+- **Port:** bug-compatible: `Game::reset_glyph_map()`.
+
+### UB-095: `number_pad` loses the commands of meta keys
+
+- **Where:** `src/cmd.c`, `reset_commands()`.
+- **Bug:** with `number_pad`, two of the ways to move use the same meta key. The
+  command that the key had is remembered twice, the second time as none.
+- **Reproduction:** turn `number_pad` on and off again.
+- **Symptom:** the meta keys of the digits have lost their commands.
+- **Fix:** remember each key once.
+- **Reported:** 2026-12-24, [NetHack#1896](https://github.com/NetHack/NetHack/issues/1896).
+- **Port:** bug-compatible: `Game::reset_commands()`.
+
+### UB-043: a monster's burning oil is drunk without a full stop
+
+- **Where:** `src/muse.c`, `muse_unslime()`, the `POT_OIL` branch.
+- **Bug:** the format is `"%s quaffs a burning %s"`, without the period that
+  every other message of this kind ends in.
+- **Reproduction:** let a green slime hit a monster that carries a potion of
+  oil, in view of the hero.
+- **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
+- **Fix:** add the period.
+- **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
+
+### UB-053: "seeems" in a message of Vlad's throne
+
+- **Where:** `src/sit.c`, `special_throne_effect()`, effect 9.
+- **Bug:** "The throne seeems to be calling for help!" has an "e" too many.
+- **Reproduction:** sit on the throne in Vlad's Tower until it happens.
+- **Fix:** "seems".
+- **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Port:** bug-compatible: `Game::vlads_throne_acts()`.
+
+### UB-056: no space before "due to goop covering your face"
+
+- **Where:** `src/attrib.c`, `from_what()`.
+- **Bug:** every reason starts with a space but this one.
+- **Reproduction:** in wizard mode, get a cream pie in the face and look at the
+  attributes (`^X`).
+- **Symptom:** "You are temporarily blinddue to goop covering your face."
+- **Fix:** start the format with a space.
+- **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Port:** bug-compatible: `Game::source_of_property()`.
+
+### UB-070: "Disarm this chest" has no question mark
+
+- **Where:** `src/trap.c`, `untrap()`.
+- **Bug:** `safe_qbuf()` gets a null suffix where the other question has
+  " here.  Check it for traps?".
+- **Reproduction:** `#untrap` a box whose trap is known, with nothing to
+  force.
+- **Symptom:** "Disarm this chest [ynq] (q)".
+- **Fix:** pass "?" as the suffix.
+- **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Port:** bug-compatible: `Game::untrap()`.
+
+### UB-050: two wounded legs are asked about as one
+
+- **Where:** `src/steed.c`, `mount_steed()`.
+- **Bug:** the wizard-mode question "Heal your leg%s?" adds the "s" if
+  `HWounded_legs & BOTH_SIDES` says that both legs are hurt. The sides are
+  bits of `EWounded_legs`; `HWounded_legs` is the time left.
+- **Reproduction:** in wizard mode, wound both legs and `#ride`.
+- **Symptom:** the question has "leg" or "legs" depending on the time left.
+- **Fix:** test `EWounded_legs`.
+- **Reported:** 2026-12-24, [NetHack#1898](https://github.com/NetHack/NetHack/issues/1898).
+- **Port:** bug-compatible: `Game::hero_is_fit_to_ride()`.
+
+### UB-064: wizard mode's spell list mixes up the turns of sorted spells
+
+- **Where:** `src/spell.c`, `dospellmenu()`.
+- **Bug:** every column is of spell `splnum`, its place in the sorted order, but
+  the last one, `turns`, is `spellknow(i)`, of the `i`th spell learned.
+- **Reproduction:** in wizard mode with two or more spells, sort them (`+`,
+  then `+`) and list them again.
+- **Symptom:** "turns" is that of another spell and contradicts "Retention".
+- **Fix:** `spellknow(splnum)`.
+- **Reported:** 2026-12-24, [NetHack#1898](https://github.com/NetHack/NetHack/issues/1898).
+- **Port:** bug-compatible: `Game::spell_menu()`.
+
+### UB-065: `#wizborn` leaves out the totals
+
+- **Where:** `src/insight.c`, `doborn()`.
+- **Bug:** the line with the totals is formatted into `buf` but never put into
+  the window.
+- **Reproduction:** `#wizborn` in wizard mode.
+- **Symptom:** the list ends with an empty line.
+- **Fix:** `putstr(datawin, 0, buf)` before showing the window.
+- **Reported:** 2026-12-24, [NetHack#1898](https://github.com/NetHack/NetHack/issues/1898).
+- **Port:** bug-compatible: `Game::show_births_command()`.
 
 ### UB-027: slippery fingers update the status line backwards
 
