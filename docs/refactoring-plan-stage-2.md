@@ -165,6 +165,87 @@ Unit tests of the subsystems that phase C made borrowable. They are the
 reason to do C at all, beyond readability: today a test of one rule needs
 a whole game.
 
+## Phase A as designed
+
+Seven tasks, serial (each changes `use` lines across the tree).
+
+1. `WornSlots` from `object/worn.rs` to `tables/mod.rs`, beside `Species`
+   and the other types the tables already define.
+2. `SkillKind` from `hero/new_hero.rs` to `tables/mod.rs`.
+3. `MonsterCreationFlags` and `MonsterStrategy` from `monster.rs` to
+   `tables/mod.rs`.
+4. `SpeciesStatus` from `game.rs` to `tables/mod.rs`.
+5. `Coord` from `dungeon/level.rs` to a new `support/coord.rs`.
+6. The crate: `tables/`, `rng.rs` and `support/` become
+   `crates/nethack-data`. The table generator writes there. The game's 220
+   files that name `crate::tables`, `crate::rng` or `crate::support`, and
+   the 32 in the other crates, name the new crate.
+7. Exit: the crate builds and tests alone; the graph, rebuilt, has no edge
+   from it to the game; `just verify` on every lane; `just gen-tables`
+   reproduces the generated files byte for byte.
+
+Each of 1 to 5 is a move-only commit, with its constants and `impl`
+blocks. The generator's source printers name the types by path, so they
+change in the same commit, and `just gen-tables` must reproduce the
+regenerated files.
+
+**To decide (6):** the "no `pub use` at the old path" rule says the game's
+files name `nethack_data::tables` and not `crate::tables`. That is the
+recommendation: about 250 files change one line each, mechanically, and
+the code then says where a thing lives. The alternative, re-exporting the
+three modules from the game's crate root, changes nothing else and hides
+the boundary.
+
+## Phase B as proposed
+
+Not yet approved: the grouping decides the names every later phase uses.
+
+What a group struct buys: a function that uses several fields of one group
+can become a method of that group, borrowing nothing else. Rust already
+lets two fields of `Game` be borrowed apart, so a field that is a
+subsystem by itself gains nothing from a wrapper. The proposal therefore
+leaves the busiest single fields where they are and groups what sits
+around them.
+
+| Struct (name proposed) | Fields | Holds | Functions that name it today |
+| --- | ---: | --- | ---: |
+| stay at the top of `Game` | 8 | `hero`, `level`, `objects`, `monsters`, `rng`, `flags`, `topology`, `window` | 1,616 / 827 / 1,286 / 1,026 / 1,019 / 354 / 289 / 240 |
+| `LevelGeneration` | 18 | the state of a level being made: maze bounds, the map origin, the current room, the Lua slots | 91 |
+| `LuaCore` | 4 | the kept Lua state and its callbacks | 13 |
+| `Program` | 13 | the playground, data files, lock and process facts, exit status | 116 |
+| `Clock` | 5 | the move counter, the time of day, the game's start, play time | 163 |
+| `Interface` | 10 | the windows, status lines, message state, hooks | about 110 without `window` |
+| `Display` | 11 | vision, what the map shows, symbols, glyph buffers | 498 |
+| `Options` | 11 | instance flags, the options table, key bindings, system options | about 420 without `flags` |
+| `Context` | 17 | the loop's and the current action's state (C's `context`, `gm`, `gn`) | 647 |
+| `Catalog` | 9 | what the game knows of types: monster and object types, vitals, artifacts, fruits | 680 |
+| `DungeonState` | 4 | seen levels, level info, the oracle's offsets | about 25 without `topology` |
+| `LevelExtras` | 9 | what belongs to the current level beside the map: lights, timers, stair destinations | about 60 without `level` |
+| `Party` (or in `Hero`) | 26 | what belongs to the hero beside C's `u`: worn items, inventory, role, race, the spellbook, names, the track | about 700 without `hero` |
+| `Travellers` | 4 | migrating monsters and objects, the bill, following pets | about 45 |
+
+Order: the groups few functions use first (`LuaCore`, `LevelGeneration`,
+`Program`, `Clock`), which try the method where a mistake is cheap; the
+hero's group last. One commit per group: the fields move, every
+`game.field` becomes `game.group.field`, nothing else. The save codec
+names fields one by one and keeps its order.
+
+**To decide before B starts:**
+
+1. Whether the eight busiest fields stay at the top (recommended), or
+   every field goes into a group for uniformity. Moving them would rewrite
+   several thousand lines for no borrow that is not possible today.
+2. The names. `Party`, `Travellers`, `LevelExtras` and `DungeonState` are
+   placeholders for groups that have no word in the game's vocabulary.
+3. Whether the hero's 26 satellite fields should instead move into `Hero`
+   itself. `Hero` is C's `struct you`, which the save codec and the oracle
+   copy field by field, so they would have to be told apart there.
+   Recommended: a separate struct.
+
+The field list per group is in
+`tmp/dependency-graph-stage1-end/game_fields.out`; the design record for
+each commit is written from it when the grouping is approved.
+
 ## Carried over from stage 1
 
 Small items stage 1 left, each with its reason in the stage 1 plan:

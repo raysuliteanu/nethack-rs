@@ -85,6 +85,16 @@ hold for any refactoring, planned there or not.
 - Run `just check` and the sweep nearest the change for each commit, and
   `just verify` on every lane before saying a group of changes is done.
 
+Stage 2 (`docs/refactoring-plan-stage-2.md`) adds, by ADRs 0016 to 0019:
+
+- A function need not follow the body of one C function, and state need
+  not sit in one `Game`. The order of effects stays C's wherever it shows:
+  RNG draws, messages and display flushes, list order, file bytes.
+- When a function is split, each part that carries C behaviour gets the
+  `C:` marker; when functions are joined, the result carries all of them.
+  `just port-coverage` must not fall.
+- No integer width, signedness or fixed capacity changes.
+
 ## Changelog
 
 `just changelog VERSION` writes a release's section of `CHANGELOG.md` with
