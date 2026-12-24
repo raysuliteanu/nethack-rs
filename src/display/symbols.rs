@@ -656,6 +656,19 @@ impl Game {
         };
         let name = crate::interface::colors::collapsed(name);
         let value = crate::interface::colors::collapsed(value);
+        // The saved statement must fit the line that reads it back.
+        const SAVED_LINE_LIMIT: usize = 4 * nethack_data::support::util::BUFSZ - 1;
+        if name.len() + value.len() + "ROGUESYMBOLS=:\n\0".len() > SAVED_LINE_LIMIT {
+            let option = match set {
+                GraphicsSet::Primary => "SYMBOLS",
+                GraphicsSet::Rogue => "ROGUESYMBOLS",
+            };
+            self.config_error(&format!(
+                "{option}={name}: value ({} chars) is too long",
+                value.len()
+            ));
+            return false;
+        }
         let symbol = find_symbol(&name);
         if symbol.is_none() && !(name.starts_with("G_") && self.add_glyph_customization(&name)) {
             return false;
@@ -759,12 +772,17 @@ impl Game {
         let names = offered.iter().filter_map(|entry| entry.name.as_deref());
         let width = names.clone().map(str::len).max().unwrap_or(0);
         let width = width.max(DEFAULT_NAME.len()) + 2;
+        let tab_separated = self.options.instance_flags.menu_tab_sep;
         let lines: Vec<String> = offered
             .iter()
             .map(|entry| {
                 let name = entry.name.as_deref().unwrap_or_default();
                 let description = entry.description.as_deref().unwrap_or_default();
-                format!("{name:<width$} {description}")
+                if tab_separated {
+                    format!("{name}\t{description}")
+                } else {
+                    format!("{name:<width$} {description}")
+                }
             })
             .collect();
         // The line after the default's for each set. If names repeat, C
@@ -865,8 +883,13 @@ fn restrict(entry: &mut SymbolSet, value: &str) {
     }
 }
 
-/// The symbol that `text` starts with, up to a colon or equals sign.
+/// The symbol that `text` starts with, up to a colon or equals sign. Of the
+/// two symbols called `S_invisible`, C's sorted search finds the monster
+/// class, as a search from the start does.
 /// C: symbols.c:match_sym()
+/// C: symbols.c:search_loadsyms()
+/// C: symbols.c:symparse_compare()
+/// C: symbols.c:symparse_find()
 fn find_symbol(text: &str) -> Option<&'static nethack_data::tables::SymbolParse> {
     /// Other names; the explosions are numbered like the keys of a telephone.
     const OTHER_NAMES: [(&str, &str); 10] = [
