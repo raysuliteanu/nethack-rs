@@ -86,15 +86,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-05 | [UB-071](day-05/UB-071.md) | Force-fighting marks the wrong spot after the hero is teleported | 2026-12-23, [#1860](https://github.com/NetHack/NetHack/issues/1860) |
 | day-05 | [UB-073](day-05/UB-073.md) | The hero is asked about level teleporters that can't work | 2026-12-23, [#1861](https://github.com/NetHack/NetHack/issues/1861) |
 | day-05 | [UB-061](day-05/UB-061.md) | A question during queued commands swallows one of them | 2026-12-23, [#1862](https://github.com/NetHack/NetHack/issues/1862) |
-| day-06 | [UB-027](day-06/UB-027.md) | Slippery fingers update the status line backwards | |
-| day-06 | [UB-038](day-06/UB-038.md) | A cancelled Medusa never "doesn't look all that ugly" | |
-| day-06 | [UB-039](day-06/UB-039.md) | Looking around inside an engulfer shows the hero as the engulfer | |
-| day-06 | [UB-048](day-06/UB-048.md) | Slippery gloves are named "(being worn); slippery)" | |
-| day-06 | [UB-051](day-06/UB-051.md) | A second death under a drawbridge passes an empty message | |
-| day-06 | [UB-052](day-06/UB-052.md) | Floating up while in a web is told as if in a bear trap | |
-| day-06 | [UB-057](day-06/UB-057.md) | "more info" about a marauding orc cannot be asked for directly | |
-| day-06 | [UB-059](day-06/UB-059.md) | Looking up a fruit garbles its name | |
-| day-06 | [UB-062](day-06/UB-062.md) | The Staff of Aesculapius says "You feel better." twice | |
+| day-06 | [UB-027](day-06/UB-027.md) | Slippery fingers update the status line backwards | 2026-12-23, [#1865](https://github.com/NetHack/NetHack/issues/1865) |
+| day-06 | [UB-038](day-06/UB-038.md) | A cancelled Medusa never "doesn't look all that ugly" | 2026-12-23, [#1866](https://github.com/NetHack/NetHack/issues/1866) |
+| day-06 | [UB-039](day-06/UB-039.md) | Looking around inside an engulfer shows the hero as the engulfer | 2026-12-23, [#1867](https://github.com/NetHack/NetHack/issues/1867) |
+| day-06 | [UB-048](day-06/UB-048.md) | Slippery gloves are named "(being worn); slippery)" | 2026-12-23, [#1868](https://github.com/NetHack/NetHack/issues/1868) |
+| day-06 | [UB-051](day-06/UB-051.md) | A second death under a drawbridge passes an empty message | 2026-12-23, [#1869](https://github.com/NetHack/NetHack/issues/1869) |
+| day-06 | [UB-052](day-06/UB-052.md) | Floating up while in a web is told as if in a bear trap | 2026-12-23, [#1870](https://github.com/NetHack/NetHack/issues/1870) |
+| day-06 | [UB-057](day-06/UB-057.md) | "more info" about a marauding orc cannot be asked for directly | 2026-12-23, [#1871](https://github.com/NetHack/NetHack/issues/1871) |
+| day-06 | [UB-059](day-06/UB-059.md) | Looking up a fruit garbles its name | 2026-12-23, [#1872](https://github.com/NetHack/NetHack/issues/1872) |
+| day-06 | [UB-062](day-06/UB-062.md) | The Staff of Aesculapius says "You feel better." twice | 2026-12-23, [#1873](https://github.com/NetHack/NetHack/issues/1873) |
 | day-07 | [UB-072](day-07/UB-072.md) | cinv_ansimpleoname() tests strncmp() backwards | |
 | day-07 | [UB-074](day-07/UB-074.md) | A lone thing in use has no heading | |
 | day-07 | [UB-023](day-07/UB-023.md) | A checkpoint brings back an engraving's worn-off start | |

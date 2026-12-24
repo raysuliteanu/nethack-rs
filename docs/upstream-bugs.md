@@ -211,19 +211,6 @@ fix-up working.
 - **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
   back where C saves the current level.
 
-### UB-027: slippery fingers update the status line backwards
-
-- **Where:** `src/potion.c`, `make_glib()`.
-- **Bug:** `disp.botl |= (!Glib ^ !!xtime)` is true when the hero's fingers
-  stay as they were (slippery and slippery still, or neither), and false
-  when they change, because one side is negated and the other is not.
-- **Reproduction:** with the `cond_slippery` status condition on, apply an
-  uncursed can of grease to the hands (`-`).
-- **Symptom:** the condition does not appear until something else redraws
-  the status line, and the line is redrawn for nothing at other times.
-- **Fix:** `!Glib ^ !xtime`.
-- **Port:** bug-compatible: `Game::make_glib()`.
-
 ### UB-029: a pyrolisk egg eaten by a monster never explodes
 
 - **Where:** `src/mon.c`, `m_consume_obj()`.
@@ -237,34 +224,6 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `9de45e513` (2026-10-27,
   "Fix: eaten pyrolisk eggs never explode."). No report needed.
 - **Port:** bug-compatible: `Game::monster_consumes()`.
-
-### UB-038: a cancelled Medusa never "doesn't look all that ugly"
-
-- **Where:** `src/mhitu.c`, `gazemu()`, case `AD_STON`.
-- **Bug:** the message for a gaze that fails is chosen by
-  `is_medusa && mtmp->mcan && !react`. `react` is -1 there, since nothing
-  has set it yet, so `!react` is always false and the test never succeeds.
-- **Reproduction:** cancel Medusa, then let her gaze at a hero who can see
-  her: "Medusa gazes ineffectually."
-- **Symptom:** the message "Medusa doesn't look all that ugly." never
-  appears.
-- **Fix:** test `react < 0`, or drop the test.
-- **Port:** bug-compatible. `monster_gazes_at_hero()` only has the message
-  that C can give.
-
-### UB-039: looking around inside an engulfer shows the hero as the engulfer
-
-- **Where:** `src/invent.c`, `display_minventory()`, with `src/pickup.c`,
-  `query_objlist()`.
-- **Bug:** to say "weapon in claw" and the like, `display_minventory()` sets
-  `gy.youmonst.data` to the engulfer's type while the menu is built. The
-  entry that `INCLUDE_HERO` adds for the hero takes its glyph from
-  `mon_to_glyph(&gy.youmonst)`, which then shows the engulfer.
-- **Reproduction:** get engulfed by something that has swallowed an item, and
-  use `:` with menu glyphs shown.
-- **Symptom:** the hero's line has the right name, but the engulfer's symbol.
-- **Fix:** compute the hero's glyph before changing `gy.youmonst.data`.
-- **Port:** bug-compatible: `Game::query_object_list()`.
 
 ### UB-041: gaining a level in another form gives its hit points nothing
 
@@ -326,20 +285,6 @@ fix-up working.
   `set_residency()`. No report needed.
 - **Port:** bug-compatible: `Game::load_saved_level()`.
 
-### UB-048: slippery gloves are named "(being worn); slippery)"
-
-- **Where:** `src/objnam.c`, the `Concat()` macro, and `doname_base()`.
-- **Bug:** `Concat(bp, 1, text)` is meant to put `text` over the last
-  character. It calls `Strncat(bp_eos - 1, ...)`, which appends to the end of
-  the string that starts there, so nothing is replaced. `ConcatF1()` and
-  `ConcatF2()` use `Snprintf()` and do replace it.
-- **Reproduction:** eat a tin of something french fried while wearing gloves,
-  then look at the inventory.
-- **Symptom:** "a pair of leather gloves (being worn); slippery)", where
-  "(being worn; slippery)" is meant.
-- **Fix:** have `Concat()` copy instead of append.
-- **Port:** bug-compatible: `Game::full_object_name()`.
-
 ### UB-050: two wounded legs are asked about as one
 
 - **Where:** `src/steed.c`, `mount_steed()`.
@@ -350,31 +295,6 @@ fix-up working.
 - **Symptom:** the question has "leg" or "legs" depending on the time left.
 - **Fix:** test `EWounded_legs`.
 - **Port:** bug-compatible: `Game::hero_is_fit_to_ride()`.
-
-### UB-051: a second death under a drawbridge passes an empty message
-
-- **Where:** `src/dbridge.c`, `e_died()`.
-- **Bug:** a monster that survives its death under the bridge (with an amulet
-  of life saving) is killed again, with `XKILL_NOMSG`. The first
-  `monkilled()` call turns that flag into a null message, but the second
-  always passes `""`, which still tells of the death.
-- **Reproduction:** have a monster close a drawbridge on another monster that
-  wears an amulet of life saving.
-- **Symptom:** the second death is told of although it is meant to be silent.
-- **Fix:** use `mk_message(xkill_flags)` in the second call too.
-- **Port:** bug-compatible: `Game::bridge_kills_monster()`.
-
-### UB-052: floating up while in a web is told as if in a bear trap
-
-- **Where:** `src/trap.c`, `float_up()`.
-- **Bug:** the branch for webs tests `u.utraptype == WEB`, the kind of trap,
-  where `TT_WEB`, the kind of hold, is meant. `utraptype` never has the value
-  `WEB`.
-- **Reproduction:** get stuck in a web and put on a ring of levitation.
-- **Symptom:** "You float up slightly, but your leg is still stuck."; the
-  text about the web never shows.
-- **Fix:** test `TT_WEB`.
-- **Port:** bug-compatible: `Game::trap_holds_floating_hero()`.
 
 ### UB-053: "seeems" in a message of Vlad's throne
 
@@ -393,40 +313,6 @@ fix-up working.
 - **Symptom:** "You are temporarily blinddue to goop covering your face."
 - **Fix:** start the format with a space.
 - **Port:** bug-compatible: `Game::source_of_property()`.
-
-### UB-057: "more info" about a marauding orc cannot be asked for directly
-
-- **Where:** `src/pager.c`, `do_supplemental_info()`.
-- **Bug:** `yes_to_moreinfo` is set only by the answer to the question, and
-  the question is skipped when `without_asking`. `checkfile()` tests
-  `without_asking || yes_to_moreinfo`; this function tests only the latter.
-- **Reproduction:** look with `/` at an orc called "Foo of Bar", and pick the
-  spot with `:`.
-- **Symptom:** the orc's entry is shown, but not the text about its horde.
-- **Fix:** test `without_asking || yes_to_moreinfo`.
-- **Port:** bug-compatible: `Game::tell_of_marauder()`.
-
-### UB-059: looking up a fruit garbles its name
-
-- **Where:** `src/pager.c`, `checkfile()`, at `fruit_from_name()`.
-- **Bug:** for a fruit, `strcpy(newstr, obj_descr[SLIME_MOLD].oc_name)` sets
-  the alternate name to "fruit". `dbase_str`, the name itself, points into the
-  same buffer, behind any article, so it becomes what is left of "fruit".
-- **Reproduction:** look with `/` at a slime mold, or ask for "slime mold".
-- **Symptom:** only the entry for fruits is shown, never the one for slime
-  molds; "a slime mold" is then looked up as "uit".
-- **Fix:** copy to `givenname`, as is done for " called ".
-- **Port:** bug-compatible: `Game::look_up_names()`.
-
-### UB-062: the Staff of Aesculapius says "You feel better." twice
-
-- **Where:** `src/artifact.c`, `invoke_healing()`.
-- **Bug:** the first `if`, which the second one replaced, was not removed; it
-  also compares `Blinded`, a truth value, with a number of turns.
-- **Reproduction:** `#invoke` the Staff while hurt.
-- **Symptom:** "You feel better." is said twice.
-- **Fix:** remove the first `if`.
-- **Port:** bug-compatible: `Game::invoke_healing()`.
 
 ### UB-064: wizard mode's spell list mixes up the turns of sorted spells
 
@@ -784,6 +670,129 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-027: slippery fingers update the status line backwards
+
+- **Where:** `src/potion.c`, `make_glib()`.
+- **Bug:** `disp.botl |= (!Glib ^ !!xtime)` is true when the hero's fingers
+  stay as they were (slippery and slippery still, or neither), and false
+  when they change, because one side is negated and the other is not.
+- **Reproduction:** with the `cond_slippery` status condition on, apply an
+  uncursed can of grease to the hands (`-`).
+- **Symptom:** the condition does not appear until something else redraws
+  the status line, and the line is redrawn for nothing at other times.
+- **Fix:** `!Glib ^ !xtime`.
+- **Reported:** 2026-12-23, [NetHack#1865](https://github.com/NetHack/NetHack/issues/1865).
+- **Port:** bug-compatible: `Game::make_glib()`.
+
+### UB-038: a cancelled Medusa never "doesn't look all that ugly"
+
+- **Where:** `src/mhitu.c`, `gazemu()`, case `AD_STON`.
+- **Bug:** the message for a gaze that fails is chosen by
+  `is_medusa && mtmp->mcan && !react`. `react` is -1 there, since nothing
+  has set it yet, so `!react` is always false and the test never succeeds.
+- **Reproduction:** cancel Medusa, then let her gaze at a hero who can see
+  her: "Medusa gazes ineffectually."
+- **Symptom:** the message "Medusa doesn't look all that ugly." never
+  appears.
+- **Fix:** test `react < 0`, or drop the test.
+- **Reported:** 2026-12-23, [NetHack#1866](https://github.com/NetHack/NetHack/issues/1866).
+- **Port:** bug-compatible. `monster_gazes_at_hero()` only has the message
+  that C can give.
+
+### UB-039: looking around inside an engulfer shows the hero as the engulfer
+
+- **Where:** `src/invent.c`, `display_minventory()`, with `src/pickup.c`,
+  `query_objlist()`.
+- **Bug:** to say "weapon in claw" and the like, `display_minventory()` sets
+  `gy.youmonst.data` to the engulfer's type while the menu is built. The
+  entry that `INCLUDE_HERO` adds for the hero takes its glyph from
+  `mon_to_glyph(&gy.youmonst)`, which then shows the engulfer.
+- **Reproduction:** get engulfed by something that has swallowed an item, and
+  use `:` with menu glyphs shown.
+- **Symptom:** the hero's line has the right name, but the engulfer's symbol.
+- **Fix:** compute the hero's glyph before changing `gy.youmonst.data`.
+- **Reported:** 2026-12-23, [NetHack#1867](https://github.com/NetHack/NetHack/issues/1867).
+- **Port:** bug-compatible: `Game::query_object_list()`.
+
+### UB-048: slippery gloves are named "(being worn); slippery)"
+
+- **Where:** `src/objnam.c`, the `Concat()` macro, and `doname_base()`.
+- **Bug:** `Concat(bp, 1, text)` is meant to put `text` over the last
+  character. It calls `Strncat(bp_eos - 1, ...)`, which appends to the end of
+  the string that starts there, so nothing is replaced. `ConcatF1()` and
+  `ConcatF2()` use `Snprintf()` and do replace it.
+- **Reproduction:** eat a tin of something french fried while wearing gloves,
+  then look at the inventory.
+- **Symptom:** "a pair of leather gloves (being worn); slippery)", where
+  "(being worn; slippery)" is meant.
+- **Fix:** have `Concat()` copy instead of append.
+- **Reported:** 2026-12-23, [NetHack#1868](https://github.com/NetHack/NetHack/issues/1868).
+- **Port:** bug-compatible: `Game::full_object_name()`.
+
+### UB-051: a second death under a drawbridge passes an empty message
+
+- **Where:** `src/dbridge.c`, `e_died()`.
+- **Bug:** a monster that survives its death under the bridge (with an amulet
+  of life saving) is killed again, with `XKILL_NOMSG`. The first
+  `monkilled()` call turns that flag into a null message, but the second
+  always passes `""`, which still tells of the death.
+- **Reproduction:** have a monster close a drawbridge on another monster that
+  wears an amulet of life saving.
+- **Symptom:** the second death is told of although it is meant to be silent.
+- **Fix:** use `mk_message(xkill_flags)` in the second call too.
+- **Reported:** 2026-12-23, [NetHack#1869](https://github.com/NetHack/NetHack/issues/1869).
+- **Port:** bug-compatible: `Game::bridge_kills_monster()`.
+
+### UB-052: floating up while in a web is told as if in a bear trap
+
+- **Where:** `src/trap.c`, `float_up()`.
+- **Bug:** the branch for webs tests `u.utraptype == WEB`, the kind of trap,
+  where `TT_WEB`, the kind of hold, is meant. `utraptype` never has the value
+  `WEB`.
+- **Reproduction:** get stuck in a web and put on a ring of levitation.
+- **Symptom:** "You float up slightly, but your leg is still stuck."; the
+  text about the web never shows.
+- **Fix:** test `TT_WEB`.
+- **Reported:** 2026-12-23, [NetHack#1870](https://github.com/NetHack/NetHack/issues/1870).
+- **Port:** bug-compatible: `Game::trap_holds_floating_hero()`.
+
+### UB-057: "more info" about a marauding orc cannot be asked for directly
+
+- **Where:** `src/pager.c`, `do_supplemental_info()`.
+- **Bug:** `yes_to_moreinfo` is set only by the answer to the question, and
+  the question is skipped when `without_asking`. `checkfile()` tests
+  `without_asking || yes_to_moreinfo`; this function tests only the latter.
+- **Reproduction:** look with `/` at an orc called "Foo of Bar", and pick the
+  spot with `:`.
+- **Symptom:** the orc's entry is shown, but not the text about its horde.
+- **Fix:** test `without_asking || yes_to_moreinfo`.
+- **Reported:** 2026-12-23, [NetHack#1871](https://github.com/NetHack/NetHack/issues/1871).
+- **Port:** bug-compatible: `Game::tell_of_marauder()`.
+
+### UB-059: looking up a fruit garbles its name
+
+- **Where:** `src/pager.c`, `checkfile()`, at `fruit_from_name()`.
+- **Bug:** for a fruit, `strcpy(newstr, obj_descr[SLIME_MOLD].oc_name)` sets
+  the alternate name to "fruit". `dbase_str`, the name itself, points into the
+  same buffer, behind any article, so it becomes what is left of "fruit".
+- **Reproduction:** look with `/` at a slime mold, or ask for "slime mold".
+- **Symptom:** only the entry for fruits is shown, never the one for slime
+  molds; "a slime mold" is then looked up as "uit".
+- **Fix:** copy to `givenname`, as is done for " called ".
+- **Reported:** 2026-12-23, [NetHack#1872](https://github.com/NetHack/NetHack/issues/1872).
+- **Port:** bug-compatible: `Game::look_up_names()`.
+
+### UB-062: the Staff of Aesculapius says "You feel better." twice
+
+- **Where:** `src/artifact.c`, `invoke_healing()`.
+- **Bug:** the first `if`, which the second one replaced, was not removed; it
+  also compares `Blinded`, a truth value, with a number of turns.
+- **Reproduction:** `#invoke` the Staff while hurt.
+- **Symptom:** "You feel better." is said twice.
+- **Fix:** remove the first `if`.
+- **Reported:** 2026-12-23, [NetHack#1873](https://github.com/NetHack/NetHack/issues/1873).
+- **Port:** bug-compatible: `Game::invoke_healing()`.
 
 ### UB-105: shopkeepers rarely block a broken shop door
 
