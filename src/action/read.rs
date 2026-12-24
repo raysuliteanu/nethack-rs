@@ -38,7 +38,7 @@ use nethack_data::tables::ids::*;
 
 /// What T-shirts say.
 /// C: shirt_msgs[]
-const SHIRT_MSGS: [&str; 70] = [
+const SHIRT_MSGS: [&str; 71] = [
     "I explored the Dungeons of Doom and all I got was this lousy T-shirt!",
     "Is that Mjollnir in your pocket or are you just happy to see me?",
     "It's not the size of your sword, it's how #enhance'd you are with it.",
@@ -109,6 +109,7 @@ const SHIRT_MSGS: [&str; 70] = [
     "It is easier to curse the darkness than to light a candle",
     "rock--paper--scissors--lizard--Spock!",
     "/Valar morghulis/ -- /Valar dohaeris/",
+    "Asidonhopo once said: the namesake of my enemy is my enemy",
 ];
 
 /// What Hawaiian shirts are patterned with.
