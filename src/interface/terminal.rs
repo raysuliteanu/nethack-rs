@@ -120,6 +120,9 @@ struct Window {
     pages: Vec<usize>,
     /// How many items the player can pick.
     how: i32,
+    /// The menu commands whose keys items of this menu have.
+    /// C: cmd_overrides
+    command_overrides: [bool; menus::MOST_MENU_COMMANDS],
 }
 
 /// What the message line holds.
@@ -760,6 +763,7 @@ impl TerminalWindowPort {
             items: Vec::new(),
             pages: Vec::new(),
             how: 0,
+            command_overrides: [false; menus::MOST_MENU_COMMANDS],
         };
         match kind {
             Kind::Base => window.rows = self.rows,
@@ -1705,9 +1709,11 @@ impl WindowPort for TerminalWindowPort {
     }
 
     /// C: wintty.c:tty_start_menu()
+    /// C: wintty.c:clear_menu_key_cmd_overrides()
     fn start_menu(&mut self, id: WindowId, _behavior: u64) {
         let id = self.known_place(id);
         self.clear(id);
+        self.window(id).command_overrides = [false; menus::MOST_MENU_COMMANDS];
     }
 
     fn add_menu(

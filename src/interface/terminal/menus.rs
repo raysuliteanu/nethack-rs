@@ -18,24 +18,31 @@ use crate::interface::window_helpers::{
 };
 use crate::options::{
     MENU_FIRST_PAGE, MENU_INVERT_ALL, MENU_INVERT_PAGE, MENU_LAST_PAGE, MENU_NEXT_PAGE,
-    MENU_PREVIOUS_PAGE, MENU_SEARCH, MENU_SELECT_ALL, MENU_SELECT_PAGE, MENU_UNSELECT_ALL,
-    MENU_UNSELECT_PAGE,
+    MENU_PREVIOUS_PAGE, MENU_SEARCH, MENU_SELECT_ALL, MENU_SELECT_PAGE, MENU_SHIFT_LEFT,
+    MENU_SHIFT_RIGHT, MENU_UNSELECT_ALL, MENU_UNSELECT_PAGE,
 };
 
-/// Keys that menus know, whatever the player has chosen.
-/// C: default_menu_cmds[]
-const MENU_KEYS: [u8; 11] = [
-    MENU_FIRST_PAGE,
-    MENU_LAST_PAGE,
+/// How many keys menus can give commands to.
+/// C: MAX_MENU_MAPPED_CMDS
+pub(super) const MOST_MENU_COMMANDS: usize = 32;
+
+/// The commands of menus, each named by its standard key, in the order that C
+/// gives them their keys.
+/// C: default_menu_cmd_info[]
+const MENU_COMMANDS: [u8; 13] = [
     MENU_NEXT_PAGE,
     MENU_PREVIOUS_PAGE,
+    MENU_FIRST_PAGE,
+    MENU_LAST_PAGE,
     MENU_SELECT_ALL,
-    MENU_UNSELECT_ALL,
     MENU_INVERT_ALL,
+    MENU_UNSELECT_ALL,
     MENU_SELECT_PAGE,
-    MENU_UNSELECT_PAGE,
     MENU_INVERT_PAGE,
+    MENU_UNSELECT_PAGE,
     MENU_SEARCH,
+    MENU_SHIFT_RIGHT,
+    MENU_SHIFT_LEFT,
 ];
 
 /// One line of a menu.
@@ -69,10 +76,61 @@ enum Change {
 }
 
 impl TerminalWindowPort {
+    /// The keys of the menu commands, each with its command: the standard
+    /// keys, each replaced by the last key that the player gave its command.
+    /// C: gm.mapped_menu_cmds
+    fn menu_command_keys(&self) -> Vec<(u8, u8)> {
+        let mut keys: Vec<(u8, u8)> = MENU_COMMANDS
+            .iter()
+            .map(|&command| (command, command))
+            .collect();
+        for &(key, command) in &self.menu_keys {
+            if let Some(entry) = keys.iter_mut().find(|(_, known)| *known == command) {
+                entry.0 = key;
+            } else if keys.len() < MOST_MENU_COMMANDS {
+                keys.push((key, command));
+            }
+        }
+        keys
+    }
+
+    /// The command that `key` gives in menus.
+    /// C: options.c:get_menu_key_cmd()
+    fn menu_command_of(keys: &[(u8, u8)], key: u8) -> Option<u8> {
+        keys.iter()
+            .find(|&&(known, _)| known == key)
+            .map(|&(_, command)| command)
+    }
+
+    /// Where `key` is among the menu commands; for no key, the first unused
+    /// place; else [`MOST_MENU_COMMANDS`].
+    /// C: options.c:get_menu_key_cmd_idx_by_key()
+    fn menu_command_place_of_key(keys: &[(u8, u8)], key: u8) -> usize {
+        match keys.iter().position(|&(known, _)| known == key) {
+            Some(place) => place,
+            None if key == 0 => keys.len(),
+            None => MOST_MENU_COMMANDS,
+        }
+    }
+
+    /// Where `command` is among the menu commands, or
+    /// [`MOST_MENU_COMMANDS`].
+    /// C: options.c:get_menu_key_cmd_idx_by_cmd()
+    fn menu_command_place(keys: &[(u8, u8)], command: u8) -> usize {
+        keys.iter()
+            .position(|&(_, known)| known == command)
+            .unwrap_or(MOST_MENU_COMMANDS)
+    }
+
     /// C: wintty.c:tty_add_menu()
     pub(super) fn add_item(&mut self, id: usize, mut item: MenuItem) {
         if self.is_cut_off() {
             return;
+        }
+        // An item's own key takes the place of the menu command that has it.
+        let place = Self::menu_command_place_of_key(&self.menu_command_keys(), item.selector);
+        if place < MOST_MENU_COMMANDS {
+            self.window(id).command_overrides[place] = true;
         }
         if item.selectable {
             let key = if item.selector != 0 {
@@ -357,7 +415,6 @@ impl TerminalWindowPort {
 
     /// Shows a menu, and lets the player pick from it.
     /// C: wintty.c:process_menu_window()
-    /// C: options.c:map_menu_cmd()
     pub(super) fn run_menu(&mut self, id: usize) {
         let (how, left, top, rows) = {
             let window = self.window(id);
@@ -379,6 +436,8 @@ impl TerminalWindowPort {
         let mut explicit = 0;
         let mut count = 0i64;
         let mut is_counting = false;
+        let commands = self.menu_command_keys();
+        let overrides = self.window(id).command_overrides;
         loop {
             if self.is_cut_off() {
                 self.closing_key = ESC;
@@ -425,8 +484,7 @@ impl TerminalWindowPort {
                     explicit = keys.len();
                 }
                 keys.extend(b" 0123456789\x1b\n\r");
-                keys.extend(self.menu_keys.iter().map(|&(key, _)| key));
-                keys.extend(MENU_KEYS);
+                keys.extend(commands.iter().map(|&(key, _)| key));
                 let end = if starts.len() > 1 {
                     format!("({} of {})", page_number + 1, starts.len()).into_bytes()
                 } else {
@@ -443,22 +501,20 @@ impl TerminalWindowPort {
                 self.wait_for_key(&keys);
             }
 
-            // An item's own key comes before what the key does in menus.
+            // A key of an item on the page skips the keys that do something
+            // else.
             let typed = self.closing_key;
             let is_item = keys
                 .iter()
                 .position(|&key| key == typed)
                 .is_some_and(|at| at < explicit);
-            let mapped = self.menu_keys.iter().find(|&&(key, _)| key == typed);
-            let key = match mapped {
-                Some(&(_, standard)) if !is_item => standard,
-                _ => typed,
-            };
+            let key = typed;
             let counted = is_counting.then_some(count);
             let mut keeps_count = false;
-            let mut picks_item = is_item;
+            let mut picks_item = false;
             let mut turns_to = None;
             let last = starts.len().saturating_sub(1);
+            let mut is_other = is_item;
             if !is_item {
                 match key {
                     b'0'..=b'9' if is_counting || !groups.contains(&key) => {
@@ -479,7 +535,22 @@ impl TerminalWindowPort {
                         }
                     }
                     0 | b'\n' | b'\r' => break,
-                    b' ' | MENU_NEXT_PAGE => {
+                    _ => is_other = true,
+                }
+            }
+            if is_other {
+                // A command that an item's own key has taken is no command
+                // here; the space bar always turns the page.
+                let mut command = Self::menu_command_of(&commands, key).filter(|&command| {
+                    let place = Self::menu_command_place(&commands, command);
+                    !(place < MOST_MENU_COMMANDS && overrides[place])
+                });
+                if key == b' ' {
+                    command = Some(MENU_NEXT_PAGE);
+                }
+                match command {
+                    None => picks_item = true,
+                    Some(MENU_NEXT_PAGE) => {
                         if page_number < last {
                             previous_rows = page.len() as i32;
                             turns_to = Some(page_number + 1);
@@ -487,37 +558,37 @@ impl TerminalWindowPort {
                             break;
                         }
                     }
-                    MENU_PREVIOUS_PAGE => turns_to = page_number.checked_sub(1),
-                    MENU_FIRST_PAGE => turns_to = (page_number != 0).then_some(0),
-                    MENU_LAST_PAGE => turns_to = (page_number != last).then_some(last),
-                    MENU_SELECT_PAGE | MENU_SELECT_ALL => {
+                    Some(MENU_PREVIOUS_PAGE) => turns_to = page_number.checked_sub(1),
+                    Some(MENU_FIRST_PAGE) => turns_to = (page_number != 0).then_some(0),
+                    Some(MENU_LAST_PAGE) => turns_to = (page_number != last).then_some(last),
+                    Some(command @ (MENU_SELECT_PAGE | MENU_SELECT_ALL)) => {
                         if how == PICK_ANY {
-                            let all = key == MENU_SELECT_ALL;
+                            let all = command == MENU_SELECT_ALL;
                             self.change_many(id, &page, all, Change::Select, 0, -1);
                         }
                     }
-                    MENU_UNSELECT_PAGE | MENU_UNSELECT_ALL => {
-                        let all = key == MENU_UNSELECT_ALL;
+                    Some(command @ (MENU_UNSELECT_PAGE | MENU_UNSELECT_ALL)) => {
+                        let all = command == MENU_UNSELECT_ALL;
                         self.change_many(id, &page, all, Change::Unselect, 0, -1);
                     }
-                    MENU_INVERT_PAGE | MENU_INVERT_ALL => {
+                    Some(command @ (MENU_INVERT_PAGE | MENU_INVERT_ALL)) => {
                         if how == PICK_ANY {
-                            let all = key == MENU_INVERT_ALL;
+                            let all = command == MENU_INVERT_ALL;
                             self.change_many(id, &page, all, Change::Invert, 0, -1);
                         }
                     }
-                    MENU_SEARCH => {
+                    Some(MENU_SEARCH) => {
                         if how == PICK_NONE {
                             self.ring_menu_bell();
                         } else if self.search_menu(id, &page, how, counted) {
                             break;
                         }
                     }
-                    _ => picks_item = true,
+                    // Shifting is for a permanent inventory window.
+                    Some(_) => {}
                 }
             }
             if picks_item {
-                let key = if is_item { typed } else { key };
                 if how == PICK_NONE || !keys.contains(&key) {
                     self.ring_menu_bell();
                 } else if groups.contains(&key) {
@@ -609,5 +680,36 @@ impl TerminalWindowPort {
         } else {
             0
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chosen_key_takes_the_place_of_the_standard_one() {
+        let mut port = TerminalWindowPort::new(Default::default());
+        port.menu_keys = vec![(b'n', MENU_NEXT_PAGE), (b'}', MENU_PREVIOUS_PAGE)];
+        let keys = port.menu_command_keys();
+        assert_eq!(keys.len(), MENU_COMMANDS.len());
+        assert_eq!(keys[0], (b'n', MENU_NEXT_PAGE));
+        // The first command on a key is the one it gives.
+        assert_eq!(
+            TerminalWindowPort::menu_command_of(&keys, b'}'),
+            Some(MENU_PREVIOUS_PAGE)
+        );
+        assert_eq!(
+            TerminalWindowPort::menu_command_of(&keys, MENU_NEXT_PAGE),
+            None
+        );
+        assert_eq!(
+            TerminalWindowPort::menu_command_of(&keys, MENU_SHIFT_LEFT),
+            Some(MENU_SHIFT_LEFT)
+        );
+        assert_eq!(
+            TerminalWindowPort::menu_command_place_of_key(&keys, 0),
+            keys.len()
+        );
     }
 }

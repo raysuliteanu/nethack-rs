@@ -313,13 +313,13 @@ const fn menu_command(name: &'static str, key: u8, _description: &'static str) -
 }
 
 /// The standard keys of menus.
-/// C: MENU_FIRST_PAGE, MENU_LAST_PAGE, MENU_NEXT_PAGE and so on
+/// C: DEF_MENUCH_FIRST_PAGE, DEF_MENUCH_LAST_PAGE, DEF_MENUCH_NEXT_PAGE and so on
 pub(crate) const MENU_FIRST_PAGE: u8 = b'^';
 pub(crate) const MENU_LAST_PAGE: u8 = b'|';
 pub(crate) const MENU_NEXT_PAGE: u8 = b'>';
 pub(crate) const MENU_PREVIOUS_PAGE: u8 = b'<';
-const MENU_SHIFT_RIGHT: u8 = b'}';
-const MENU_SHIFT_LEFT: u8 = b'{';
+pub(crate) const MENU_SHIFT_RIGHT: u8 = b'}';
+pub(crate) const MENU_SHIFT_LEFT: u8 = b'{';
 pub(crate) const MENU_SELECT_ALL: u8 = b'.';
 pub(crate) const MENU_UNSELECT_ALL: u8 = b'-';
 pub(crate) const MENU_INVERT_ALL: u8 = b'@';
