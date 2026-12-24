@@ -374,6 +374,7 @@ impl Game {
             // Didn't move after all.
             self.hero.position.x = self.hero.previous_position.x;
             self.hero.position.y = self.hero.previous_position.y;
+            self.set_multi_turn(0);
         }
         let (new_x, new_y) = (self.hero.position.x, self.hero.position.y);
         self.hero_on_new_position(new_x, new_y);
