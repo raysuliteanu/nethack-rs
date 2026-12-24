@@ -12,8 +12,9 @@
 //!
 //! C: extralev.c
 
-use crate::dungeon::level::{Coord, D_NODOOR, Terrain};
+use crate::dungeon::level::{D_NODOOR, Terrain};
 use crate::game::Game;
+use crate::support::coord::Coord;
 use crate::tables::ids::{
     ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
     RING_MAIL, TWO_HANDED_SWORD,

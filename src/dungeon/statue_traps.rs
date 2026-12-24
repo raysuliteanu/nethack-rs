@@ -10,10 +10,10 @@
 //!
 //! C: trap.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::OBJ_INVENT;
 use crate::object::names::grammar::capitalized;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

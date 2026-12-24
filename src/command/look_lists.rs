@@ -14,7 +14,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::interface::pick_position::{
     GPCOORDS_COMPASS, GPCOORDS_MAP, GPCOORDS_NONE, GPCOORDS_SCREEN, glyph_is_object,
@@ -22,6 +22,7 @@ use crate::interface::pick_position::{
 };
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::DEF_WARNSYMS;
 use crate::tables::ids::*;
 

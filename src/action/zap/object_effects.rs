@@ -19,10 +19,10 @@
 //! C: teleport.c
 //! C: worn.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::WornSlots;

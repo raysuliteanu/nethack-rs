@@ -16,7 +16,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, ROWNO, Terrain};
+use crate::dungeon::level::{ROWNO, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
@@ -26,6 +26,7 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
+use crate::support::coord::Coord;
 use crate::support::util::distance_squared;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

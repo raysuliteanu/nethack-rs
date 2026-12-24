@@ -178,7 +178,7 @@ impl Game {
                     self.pool_effects(false);
                 } else {
                     self.pickup(1);
-                    if let Some(trap) = self.trap_at(crate::dungeon::level::Coord {
+                    if let Some(trap) = self.trap_at(crate::support::coord::Coord {
                         x: hero_x,
                         y: hero_y,
                     }) {
@@ -192,7 +192,7 @@ impl Game {
             return ECMD_TIME;
         }
         if !stairs_down && !ladder_down {
-            let trap = self.trap_at(crate::dungeon::level::Coord {
+            let trap = self.trap_at(crate::support::coord::Coord {
                 x: hero_x,
                 y: hero_y,
             });
@@ -504,7 +504,7 @@ impl Game {
         // lock stays.
         self.abandon_lock_of(None);
         self.loop_state.trap_setting.object = None;
-        self.instance_flags.travel_destination = crate::dungeon::level::Coord { x: 0, y: 0 };
+        self.instance_flags.travel_destination = crate::support::coord::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.

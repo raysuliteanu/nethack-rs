@@ -28,7 +28,7 @@ use crate::display::symbols::GraphicsSet;
 use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -38,6 +38,7 @@ use crate::interface::window_helpers::{
 use crate::monster::monster_type::NEUTRAL;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::plural_suffix;
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 

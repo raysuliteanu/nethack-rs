@@ -25,11 +25,11 @@ pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 
-use crate::dungeon::level::Coord;
 use crate::game::Game;
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
+use crate::support::coord::Coord;
 use crate::tables::EXTCMDLIST;
 
 /// A command no key may be bound to.
@@ -386,7 +386,7 @@ impl Game {
                 self.action_context.hero_moved = true;
                 if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
-                    self.loop_state.kicked_location = crate::dungeon::level::Coord { x: 0, y: 0 };
+                    self.loop_state.kicked_location = crate::support::coord::Coord { x: 0, y: 0 };
                 }
             }
             return;
@@ -478,7 +478,7 @@ impl Game {
             return ECMD_OK;
         } else if self.hero_at(destination.x, destination.y) {
             self.you("are already here.");
-            self.instance_flags.travel_destination = crate::dungeon::level::Coord { x: 0, y: 0 };
+            self.instance_flags.travel_destination = crate::support::coord::Coord { x: 0, y: 0 };
             return ECMD_OK;
         }
         self.instance_flags.location_travel_mode = false;
@@ -1346,7 +1346,7 @@ impl Game {
             };
         }
         if let Input::Click { .. } = input {
-            self.loop_state.click_position = crate::dungeon::level::Coord { x: -1, y: -1 };
+            self.loop_state.click_position = crate::support::coord::Coord { x: -1, y: -1 };
         }
         input
     }

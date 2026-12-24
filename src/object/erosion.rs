@@ -12,11 +12,11 @@
 //!
 //! C: trap.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
+use crate::support::coord::Coord;
 use crate::tables::DamageType;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

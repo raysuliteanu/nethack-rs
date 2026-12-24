@@ -12,9 +12,10 @@
 //! C: zap.c
 //! C: trap.c
 
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::{
     BEAR_TRAP, BEARTRAP, BOULDER, LAND_MINE, LANDMINE, MAGIC_PORTAL, VIBRATING_SQUARE,

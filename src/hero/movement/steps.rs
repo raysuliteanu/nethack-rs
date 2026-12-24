@@ -23,9 +23,9 @@ use super::{
     DIRS_ORD, DO_MOVE, DOMOVE_RUSH, DOMOVE_WALK, MOD_ENCUMBER, OVERLOADED, SLT_ENCUMBER, TEST_MOVE,
     TRAVP_GUESS, TRAVP_TRAVEL,
 };
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::NO_MM_FLAGS;
@@ -77,7 +77,7 @@ impl Game {
             self.hero_pushes_bubble();
         }
         self.move_attempt = 0;
-        self.loop_state.kicked_location = crate::dungeon::level::Coord { x: 0, y: 0 };
+        self.loop_state.kicked_location = crate::support::coord::Coord { x: 0, y: 0 };
     }
 
     /// C: hack.c:maybe_smudge_engr()
@@ -316,7 +316,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = hero_x;
         self.hero.previous_position.y = hero_y;
-        self.projectile_position = crate::dungeon::level::Coord { x, y };
+        self.projectile_position = crate::support::coord::Coord { x, y };
         let glyph = self.glyph_at(x, y);
         let mut displaces = false;
         if let Some(monster) = monster {
@@ -334,7 +334,7 @@ impl Game {
         }
         let location = self
             .level
-            .cell(crate::dungeon::level::Coord { x, y })
+            .cell(crate::support::coord::Coord { x, y })
             .expect("on the map")
             .terrain;
         if !displaces && !self.may_step_to(x, y, location) {
@@ -532,7 +532,7 @@ impl Game {
                 return false;
             }
             let web = self
-                .trap_at(crate::dungeon::level::Coord { x, y })
+                .trap_at(crate::support::coord::Coord { x, y })
                 .filter(|&t| {
                     let trap = &self.level.traps[t];
                     trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
@@ -833,17 +833,17 @@ impl Game {
         // Seemimic/newsym should be done before moving hero, otherwise the
         // display code will draw the hero here before we possibly cancel the
         // swap below.
-        self.hero.position = crate::dungeon::level::Coord { x: old_x, y: old_y };
+        self.hero.position = crate::support::coord::Coord { x: old_x, y: old_y };
         self.monsters.get_mut(monster).undetected = false;
         if self.monsters.get(monster).appearance_kind()
             != crate::monster::creation::APPEARANCE_NOTHING
         {
             self.reveal_mimic(monster);
         }
-        self.hero.position = crate::dungeon::level::Coord { x, y }; // Resume swapping positions.
+        self.hero.position = crate::support::coord::Coord { x, y }; // Resume swapping positions.
         let t = self.monster_type_of(monster);
         let trap = self
-            .trap_at(crate::dungeon::level::Coord { x, y })
+            .trap_at(crate::support::coord::Coord { x, y })
             .filter(|_| self.monsters.get(monster).trapped);
         if trap.is_none() {
             self.monsters.get_mut(monster).trapped = false;
@@ -894,7 +894,7 @@ impl Game {
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), NO_MM_FLAGS)
                 || self
-                    .trap_at(crate::dungeon::level::Coord { x: old_x, y: old_y })
+                    .trap_at(crate::support::coord::Coord { x: old_x, y: old_y })
                     .is_some()
                 || fixed
         } {
@@ -1019,7 +1019,7 @@ impl Game {
             && !self.confusion()
             && reckless
             && let Some(trap) = self
-                .trap_at(crate::dungeon::level::Coord { x, y })
+                .trap_at(crate::support::coord::Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
         {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -1085,7 +1085,7 @@ impl Game {
     /// `msg`.
     /// C: hack.c:avoid_moving_on_trap()
     fn avoid_moving_on_trap(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let Some(t) = self.trap_at(crate::dungeon::level::Coord { x, y }) else {
+        let Some(t) = self.trap_at(crate::support::coord::Coord { x, y }) else {
             return false;
         };
         let trap = &self.level.traps[t];
@@ -1119,7 +1119,7 @@ impl Game {
         {
             return false;
         }
-        let at = crate::dungeon::level::Coord { x, y };
+        let at = crate::support::coord::Coord { x, y };
         if !(pool || lava) || self.level.seen_angles_at(at) == 0 {
             return false;
         }
@@ -1145,7 +1145,7 @@ impl Game {
             && !self.confusion()
             && self
                 .level
-                .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                .seen_angles_at(crate::support::coord::Coord { x, y })
                 != 0
             && (self.is_pool(x, y) || self.is_lava(x, y) || liquid_wall)
             && ((self.is_pool(x, y) && !self.known_water_walking())
@@ -1479,7 +1479,7 @@ impl Game {
             } else if solid {
                 if self
                     .level
-                    .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                    .seen_angles_at(crate::support::coord::Coord { x, y })
                     != 0
                     || terrain <= Terrain::DrawbridgeWall
                     || matches!(terrain, Terrain::SecretDoor | Terrain::SecretCorridor)

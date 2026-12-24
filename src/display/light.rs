@@ -9,8 +9,8 @@
 //! around them.
 //! C: light.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::ids::CANDELABRUM_OF_INVOCATION;
 use crate::tables::ids::TALLOW_CANDLE;
 use crate::tables::ids::WAX_CANDLE;

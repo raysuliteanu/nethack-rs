@@ -18,7 +18,7 @@
 
 use crate::action::potion::thrown::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{ARM, EYE, FACE, FOOT, HAND};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
@@ -28,6 +28,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionType};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ObjectTypeId;

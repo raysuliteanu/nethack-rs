@@ -13,7 +13,6 @@
 //! C: mhitu.c
 
 use crate::combat::monster_attacks_monster::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
-use crate::dungeon::level::Coord;
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -21,6 +20,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::Species;

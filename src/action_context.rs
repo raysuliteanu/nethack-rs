@@ -9,8 +9,8 @@
 //! The game context: C `svc.context`, saved with the game.
 
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;

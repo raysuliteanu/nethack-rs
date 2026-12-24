@@ -16,12 +16,12 @@
 //! C: wizard.c
 
 use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
-use crate::dungeon::level::Coord;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::{EYE, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::GenerationFlags;

@@ -26,7 +26,7 @@
 
 use std::path::Path;
 
-use crate::dungeon::level::{Coord, Level};
+use crate::dungeon::level::Level;
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::hero::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::lua::LuaEngine;
@@ -34,6 +34,7 @@ use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use crate::object::types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::SpeciesStatus;
@@ -727,7 +728,7 @@ pub struct Game {
     pub pet_name_used: i32,
     /// Where a thrown, zapped or kicked thing is now.
     /// C: gb.bhitpos
-    pub(crate) projectile_position: crate::dungeon::level::Coord,
+    pub(crate) projectile_position: crate::support::coord::Coord,
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub(crate) not_on_head: bool,
@@ -741,7 +742,7 @@ pub struct Game {
     pub(crate) defer_see_monsters: bool,
     /// The hero's trail.
     /// C: utrack
-    pub(crate) hero_track: [crate::dungeon::level::Coord; crate::game_loop::UTSZ],
+    pub(crate) hero_track: [crate::support::coord::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
     pub(crate) hero_track_count: i32,
     /// C: utpnt
@@ -976,7 +977,7 @@ pub struct Game {
     pub saved_file_hook: Option<SavedFileHook>,
     /// Where the vibrating square is.
     /// C: svi.inv_pos
-    pub(crate) invocation_position: crate::dungeon::level::Coord,
+    pub(crate) invocation_position: crate::support::coord::Coord,
     /// The save file was converted by C's `sfctool`.
     /// C: gc.converted_savefile_loaded
     pub(crate) converted_save_loaded: bool,
@@ -1053,12 +1054,12 @@ impl Game {
             cat_name: String::new(),
             horse_name: String::new(),
             pet_name_used: 0,
-            projectile_position: crate::dungeon::level::Coord { x: 0, y: 0 },
+            projectile_position: crate::support::coord::Coord { x: 0, y: 0 },
             not_on_head: false,
             last_encumbrance: 0,
             donning_initial_gear: false,
             defer_see_monsters: false,
-            hero_track: [crate::dungeon::level::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
+            hero_track: [crate::support::coord::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
             hero_track_count: 0,
             hero_track_index: 0,
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
@@ -1145,7 +1146,7 @@ impl Game {
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
-            invocation_position: crate::dungeon::level::Coord { x: 0, y: 0 },
+            invocation_position: crate::support::coord::Coord { x: 0, y: 0 },
             converted_save_loaded: false,
             bones_fruits: Vec::new(),
             bones_ids: Default::default(),

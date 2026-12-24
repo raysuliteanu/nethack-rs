@@ -11,7 +11,7 @@
 //! C: spell.c
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
@@ -22,6 +22,7 @@ use crate::interface::window_helpers::{
 use crate::monster::body_parts::{FACE, HEAD};
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::SkillKind;
 use crate::tables::ids::*;

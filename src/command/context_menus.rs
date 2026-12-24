@@ -17,7 +17,7 @@ use crate::command::{
 };
 use crate::display::{GLYPH_UNEXPLORED, object_glyph};
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
 use crate::dungeon::level::{D_CLOSED, D_ISOPEN, D_LOCKED};
 use crate::game::Game;
 use crate::hero::movement::TEST_MOVE;
@@ -26,6 +26,7 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::lua::selection::Selection;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
+use crate::support::coord::Coord;
 use crate::tables::ids::{
     BOULDER, CREDIT_CARD, FOOD_CLASS, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
 };

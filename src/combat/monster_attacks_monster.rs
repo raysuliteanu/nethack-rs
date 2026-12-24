@@ -14,7 +14,7 @@
 //! C: mhitm.c
 
 use crate::combat::attack_effects::AttackResult;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
@@ -26,6 +26,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::support::util::chebyshev_distance;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;

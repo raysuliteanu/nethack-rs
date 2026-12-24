@@ -33,6 +33,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{MonsterId, ObjectId};
 use crate::rng::GameRng;
+use crate::support::coord::Coord;
 
 pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
@@ -56,14 +57,6 @@ pub(crate) const MAX_ROOMS: usize = 40;
 /// `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]` in C, so subroom
 /// `i` has C room index `SUBROOM_BASE + i`.
 pub(crate) const SUBROOM_BASE: usize = MAX_ROOMS + 1;
-
-/// A map position; each axis is C's `int16_t` coordinate type.
-/// C: coordxy
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Coord {
-    pub x: i16,
-    pub y: i16,
-}
 
 /// Location types in `rm.h`.
 ///
@@ -1791,7 +1784,7 @@ impl crate::game::Game {
     /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
     /// C: dbridge.c:is_ice()
     pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
+        let Ok(cell) = self.level.cell(crate::support::coord::Coord { x, y }) else {
             return false;
         };
         cell.terrain == crate::dungeon::level::Terrain::Ice
@@ -1872,7 +1865,7 @@ impl crate::game::Game {
             .level
             .stairs
             .iter()
-            .any(|s| s.position == crate::dungeon::level::Coord { x, y })
+            .any(|s| s.position == crate::support::coord::Coord { x, y })
         {
             "stairs"
         } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
@@ -1891,7 +1884,7 @@ impl crate::game::Game {
     /// The terrain at (`x`, `y`).
     pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
         self.level
-            .cell(crate::dungeon::level::Coord { x, y })
+            .cell(crate::support::coord::Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
@@ -1973,7 +1966,7 @@ impl crate::game::Game {
         self.level
             .stairs
             .iter()
-            .position(|s| s.position == crate::dungeon::level::Coord { x, y })
+            .position(|s| s.position == crate::support::coord::Coord { x, y })
     }
 
     /// The terrain, or what is under a raised drawbridge.

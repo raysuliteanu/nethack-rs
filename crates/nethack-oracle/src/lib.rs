@@ -30,9 +30,10 @@ use std::sync::Mutex;
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals::{self as g, MAX_SUBROOMS, MAXNROFROOMS};
 use nethack_rs::dungeon::level::{
-    COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
+    COLNO, Cell, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
+use nethack_rs::support::coord::Coord;
 use nethack_rs::tables::Species;
 use nethack_rs::tables::WornSlots;
 use nethack_verification::rng_trace::RngDraw;
@@ -900,7 +901,7 @@ impl Oracle {
             level
                 .engravings
                 .push(nethack_rs::action::engrave::Engraving {
-                    position: nethack_rs::dungeon::level::Coord {
+                    position: nethack_rs::support::coord::Coord {
                         x: e.engr_x,
                         y: e.engr_y,
                     },

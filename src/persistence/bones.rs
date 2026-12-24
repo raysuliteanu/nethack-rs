@@ -17,7 +17,7 @@
 //! C: bones.c
 //! C: end.c
 
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -27,6 +27,7 @@ use crate::persistence::save::GAME_ID_SIZE;
 use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
 use crate::persistence::save_structs::DeadHero;
 use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

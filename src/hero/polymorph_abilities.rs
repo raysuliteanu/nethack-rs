@@ -12,7 +12,7 @@
 //! C: polyself.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Game;
@@ -20,6 +20,7 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARA
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::DamageType;
 use crate::tables::ids::*;
 

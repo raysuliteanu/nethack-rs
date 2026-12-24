@@ -17,8 +17,9 @@ use super::{
     APPEARANCE_FURNITURE, APPEARANCE_OBJECT, GLYPH_UNEXPLORED, GlyphInfo, NO_COLOR, NUL_GBUF,
     glyph_is_generic_object, glyph_is_trap,
 };
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 impl Game {

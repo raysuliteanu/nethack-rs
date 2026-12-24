@@ -19,11 +19,12 @@
 
 use std::path::Path;
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
 use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::WornSlots;

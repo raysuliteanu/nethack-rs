@@ -1295,7 +1295,7 @@ impl Game {
         let feeding = !tin && !offering;
         self.loop_state.allow_other_choice = false;
         let t = self.creature_type(Creature::Hero);
-        let crate::dungeon::level::Coord { x, y } = self.hero.position;
+        let crate::support::coord::Coord { x, y } = self.hero.position;
         // If we can't touch floor objects then use invent food only; same when
         // over water or lava, since what is there is out of sight.
         let over_liquid = self.is_pool_or_lava(x, y)

@@ -14,8 +14,8 @@ use super::{
     BACKTRACK, DISP_ALL, DISP_ALWAYS, DISP_BEAM, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_FREEMEM,
     DISP_TETHER, GLYPH_UNEXPLORED, TMP_AT_MAX_GLYPHS, TemporaryGlyph, zap_direction_glyph,
 };
-use crate::dungeon::level::Coord;
 use crate::game::Game;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

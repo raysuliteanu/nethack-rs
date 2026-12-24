@@ -15,7 +15,6 @@
 
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::{
@@ -28,6 +27,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
+use crate::support::coord::Coord;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
@@ -898,7 +898,7 @@ impl Game {
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll;
-            self.projectile_position = crate::dungeon::level::Coord { x, y };
+            self.projectile_position = crate::support::coord::Coord { x, y };
             let m = self.monsters.get(monster);
             self.not_on_head = m.position != (Coord { x, y });
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);

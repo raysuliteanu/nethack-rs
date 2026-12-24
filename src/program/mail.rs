@@ -16,7 +16,7 @@
 //! `SIMPLE_MAIL`, `SERVER_ADMIN_MSG`) are not ported.
 //! C: mail.c
 
-use crate::dungeon::level::Coord;
+use crate::support::coord::Coord;
 use std::path::PathBuf;
 use std::time::SystemTime;
 

@@ -24,10 +24,11 @@
 
 use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
-    Coord, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
+    D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
 };
 use crate::game::{Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
+use crate::support::coord::Coord;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;

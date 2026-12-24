@@ -13,7 +13,6 @@
 //! C: steed.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, N_DIRS, XDIR, YDIR, direction_from_delta};
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
@@ -30,6 +29,7 @@ use crate::monster::names::{
 };
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

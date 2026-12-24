@@ -3,9 +3,10 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use nethack_rs::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use nethack_rs::dungeon::level::{COLNO, ROWNO, Terrain};
 use nethack_rs::game::Game;
 use nethack_rs::interface::window::HeadlessWindowPort;
+use nethack_rs::support::coord::Coord;
 use nethack_rs::tables::ObjectTypeId;
 use nethack_rs::tables::ids::{
     AMULET_CLASS, ARMOR_CLASS, BELL_OF_OPENING, CANDELABRUM_OF_INVOCATION, COIN_CLASS, FOOD_CLASS,

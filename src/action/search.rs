@@ -14,9 +14,10 @@
 //! C: do.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// What came of looking for a hidden monster.

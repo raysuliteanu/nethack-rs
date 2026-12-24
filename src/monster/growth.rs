@@ -11,13 +11,13 @@
 //!
 //! C: makemon.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterExtensions;
 use crate::monster::monster_type::little_to_big;
 use crate::monster::names::species_name;
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

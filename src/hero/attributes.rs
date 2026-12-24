@@ -24,9 +24,9 @@
 //! C: potion.c
 //! C: trap.c
 
-use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::object::names::grammar::plural;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::SkillKind;
 use crate::tables::Species;

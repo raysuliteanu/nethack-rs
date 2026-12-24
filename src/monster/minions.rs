@@ -14,7 +14,6 @@
 //! C: minion.c
 //! C: priest.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::A_NONE;
 use crate::game::{Game, MonsterId};
@@ -22,6 +21,7 @@ use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural_suffix;
+use crate::support::coord::Coord;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
 use crate::tables::Species;

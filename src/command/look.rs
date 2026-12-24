@@ -16,7 +16,7 @@
 
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::interface::window::TextAttribute;
@@ -26,6 +26,7 @@ use crate::monster::creation::{
 };
 use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;

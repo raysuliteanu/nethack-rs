@@ -22,8 +22,9 @@ use super::{
     glyph_is_generic_object, glyph_is_invisible, glyph_is_map_symbol, glyph_species,
     map_symbol_terrain, monster_glyph, object_glyph, pet_glyph, warning_to_glyph,
 };
-use crate::dungeon::level::{Coord, ROWNO, Terrain};
+use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;
@@ -313,7 +314,7 @@ impl Game {
                         .as_ref()
                         .map_or(i32::from(NON_PM.0), |e| e.corpse_species);
                     let fake = self.objects.insert(crate::object::Object {
-                        position: crate::dungeon::level::Coord { x, y },
+                        position: crate::support::coord::Coord { x, y },
                         kind: ObjectTypeId(m.appearance as i16),
                         corpse_species: if species == i32::from(NON_PM.0) {
                             i32::from(PM_TENGU.0)

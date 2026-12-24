@@ -23,7 +23,7 @@
 //!
 //! C: hacklib.c
 
-use crate::dungeon::level::Coord;
+use crate::support::coord::Coord;
 
 /// The size of NetHack's standard text buffers.
 /// C: BUFSZ

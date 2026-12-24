@@ -20,8 +20,8 @@ use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
 };
+use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -30,6 +30,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
+use crate::support::coord::Coord;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;

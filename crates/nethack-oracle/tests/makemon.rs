@@ -2,7 +2,7 @@
 //! monster list (with groups), each monster's inventory and worn armor,
 //! the RNG draws, the timers, light sources, artifacts and counters.
 
-use nethack_rs::dungeon::level::Coord;
+use nethack_rs::support::coord::Coord;
 use std::path::Path;
 
 use nethack_oracle::tables::c_artiexist;

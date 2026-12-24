@@ -1637,7 +1637,7 @@ impl Game {
         level.floor_objects = Some(object);
         level.objects.push(crate::dungeon::level::LevelObject {
             kind: crate::dungeon::level::ObjectKind::Boulder,
-            position: crate::dungeon::level::Coord { x, y },
+            position: crate::support::coord::Coord { x, y },
         });
     }
 

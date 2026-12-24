@@ -12,9 +12,10 @@
 //!
 //! C: mkmaze.c
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::{
@@ -732,7 +733,7 @@ impl Game {
         let mut padded_mask = [0; crate::dungeon::level::MAX_BMASK + 2];
         padded_mask[..mask.len()].copy_from_slice(mask);
         self.level.bubbles.push(crate::dungeon::level::Bubble {
-            top_left: crate::dungeon::level::Coord { x, y },
+            top_left: crate::support::coord::Coord { x, y },
             dx,
             dy,
             bitmap: padded_mask,

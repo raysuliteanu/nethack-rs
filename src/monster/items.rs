@@ -18,8 +18,8 @@
 //! C: muse.c
 //! C: steal.c
 
+use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -28,6 +28,7 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;

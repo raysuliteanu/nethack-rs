@@ -15,7 +15,6 @@
 //!
 //! C: shk.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::monster::{BILLSZ, BillEntry, BillState};
@@ -23,6 +22,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE, OBJ_INVENT, OBJ_MINVENT, OBJ_ONBILL,
 };
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
 use crate::tables::Species;

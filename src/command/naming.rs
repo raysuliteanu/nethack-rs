@@ -14,7 +14,6 @@
 //! C: do_name.c
 
 use crate::command::{ECMD_OK, QueuedCommand};
-use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
@@ -23,6 +22,7 @@ use crate::interface::window_helpers::{
 use crate::object::artifact::PL_PSIZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 

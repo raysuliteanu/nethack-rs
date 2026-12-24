@@ -14,7 +14,7 @@ use super::{CANT_REACH, CANT_SEE_SPOT, NOT_ENOUGH_ROOM, WHERE_TO_HIT, display_po
 use crate::command::look::{glyph_is_statue, glyph_object};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
@@ -22,6 +22,7 @@ use crate::monster::body_parts::{FOOT, HAND};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
+use crate::support::coord::Coord;
 use crate::support::util::integer_sqrt;
 use crate::tables::ids::*;
 

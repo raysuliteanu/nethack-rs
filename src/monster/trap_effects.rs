@@ -14,7 +14,6 @@
 //! C: trap.c
 //! C: teleport.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
@@ -24,6 +23,7 @@ use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;

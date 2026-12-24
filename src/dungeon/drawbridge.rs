@@ -14,13 +14,14 @@
 
 use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::level::{Terrain, cell_index};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::teleport::MOVE_QUIETLY;
 use crate::level_generation::caves::ICED_MOAT;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::traits::Creature;
+use crate::support::coord::Coord;
 use crate::tables::MonsterType;
 use crate::tables::Species;
 use crate::tables::ids::*;

@@ -287,7 +287,7 @@ fn write_option_defaults(src: &Path) -> std::io::Result<()> {
          use crate::dungeon::LevelAddress;\n\
          use crate::flags::*;\n\
          use crate::game::{{MonsterId, ObjectId}};\n\
-         use crate::dungeon::level::Coord;\n\
+         use crate::support::coord::Coord;\n\
          use crate::tables::WornSlots;\n\
          use crate::tables::{{MonsterFlags2, ObjectTypeId, Species}};\n\n{}\n{}\n{}\n{}",
         function("flags", "Flags", &flags_source),

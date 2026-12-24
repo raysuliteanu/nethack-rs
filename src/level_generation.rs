@@ -24,9 +24,10 @@ mod special_rooms;
 
 use std::path::Path;
 
-use crate::dungeon::level::{Coord, Level, LevelError};
+use crate::dungeon::level::{Level, LevelError};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::lua::LuaEngine;
+use crate::support::coord::Coord;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -94,7 +95,7 @@ pub struct LevelGeneration {
     /// A teleport trap destination a level script gave,
     /// relative to the map being placed.
     /// C: gl.launchplace
-    pub(crate) launch_place: crate::dungeon::level::Coord,
+    pub(crate) launch_place: crate::support::coord::Coord,
     /// The maze area's far corner.
     /// C: gx.x_maze_max
     pub(crate) maze_max_x: i16,
@@ -120,7 +121,7 @@ impl Default for LevelGeneration {
             map_origin_y: 0,
             map_width: 0,
             map_height: 0,
-            launch_place: crate::dungeon::level::Coord { x: 0, y: 0 },
+            launch_place: crate::support::coord::Coord { x: 0, y: 0 },
             maze_max_x: (crate::dungeon::level::COLNO as i16 - 1) & !1,
             maze_max_y: (crate::dungeon::level::ROWNO as i16 - 1) & !1,
         }

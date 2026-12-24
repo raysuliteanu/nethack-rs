@@ -15,11 +15,12 @@
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind};
+use crate::dungeon::level::{COLNO, ROWNO, RoomKind};
 use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
+use crate::support::coord::Coord;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
 

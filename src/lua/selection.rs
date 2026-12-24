@@ -570,7 +570,7 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
                     for x in room.low_x..=room.high_x {
                         let cell = game
                             .level
-                            .cell(crate::dungeon::level::Coord { x, y })
+                            .cell(crate::support::coord::Coord { x, y })
                             .expect("room cell");
                         if crate::dungeon::level::is_on_map(x, y)
                             && !cell.edge
@@ -867,12 +867,12 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
             if crate::dungeon::level::is_on_map(x, y) {
                 let under = game
                     .level
-                    .cell(crate::dungeon::level::Coord { x, y })
+                    .cell(crate::support::coord::Coord { x, y })
                     .expect("isok")
                     .terrain;
                 let check = |game: &Game, x: i16, y: i16| {
                     game.level
-                        .cell(crate::dungeon::level::Coord { x, y })
+                        .cell(crate::support::coord::Coord { x, y })
                         .expect("isok")
                         .terrain
                         == under
@@ -1165,7 +1165,7 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                 for y in bounds.low_y..=bounds.high_y {
                     let cell = *game
                         .level
-                        .cell(crate::dungeon::level::Coord { x, y })
+                        .cell(crate::support::coord::Coord { x, y })
                         .expect("map cell");
                     if !source.get(x, y)
                         || !super::des::rooms_and_maps::match_map_types(terrain, cell.terrain)

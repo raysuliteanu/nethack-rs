@@ -13,7 +13,7 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
@@ -22,6 +22,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
+use crate::support::coord::Coord;
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::Species;
 use crate::tables::ids::*;

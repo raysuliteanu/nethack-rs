@@ -11,12 +11,12 @@
 //!
 //! C: wizard.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags3;
 use crate::tables::MonsterStrategy;

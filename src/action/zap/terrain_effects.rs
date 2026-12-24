@@ -14,8 +14,9 @@ use super::{
     D_BROKEN, D_NODOOR, ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_POISON_GAS,
     zap_position,
 };
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::Game;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 

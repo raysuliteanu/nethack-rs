@@ -14,9 +14,10 @@
 //! C: mon.c
 //! C: steed.c
 
-use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

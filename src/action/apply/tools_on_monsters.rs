@@ -13,7 +13,6 @@
 //! C: apply.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -23,6 +22,7 @@ use crate::monster::creation::{
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
 use crate::object::names::grammar::capitalized;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 

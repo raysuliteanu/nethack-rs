@@ -54,7 +54,7 @@ what: they depend on one another freely
 | `options/`, `options.rs` | The options table, parsing and the options menu |
 | `persistence/` | Saves, restores, bones and the score file |
 | `program/` | The program around the game: startup, the command line, configuration, the playground, Unix |
-| `support/` | Helpers with nothing of the game in them: strings, the C library's sort, the calendar, regular expressions |
+| `support/` | Helpers with nothing of the game in them: strings, map positions (`Coord`), the C library's sort, the calendar, regular expressions |
 | `rumors.rs`, `tributes.rs` | Texts read from the data files |
 | `tables/` | The static tables, generated from the compiled C tables, and the types they hold (`Species`, `WornSlots`, ...), written by hand |
 

@@ -15,12 +15,12 @@
 //!
 //! C: mon.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;

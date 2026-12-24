@@ -12,9 +12,9 @@
 //!
 //! C: dog.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 
@@ -277,7 +277,7 @@ impl Game {
             pet_memory.drop_distance = 10000;
             pet_memory.training = charisma;
             pet_memory.whistle_time = 0;
-            pet_memory.previous_goal = crate::dungeon::level::Coord { x: -1, y: -1 };
+            pet_memory.previous_goal = crate::support::coord::Coord { x: -1, y: -1 };
             pet_memory.abuse = 0;
             pet_memory.revivals = 0;
             pet_memory.max_hit_points_penalty = 0;

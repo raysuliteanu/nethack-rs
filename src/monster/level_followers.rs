@@ -17,13 +17,14 @@
 
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{COLNO, Coord, ROWNO};
+use crate::dungeon::level::{COLNO, ROWNO};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::{MON_LIMBO, MON_MIGRATING};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// C: MON_STILL_ARRIVING

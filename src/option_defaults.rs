@@ -13,9 +13,9 @@
 
 use crate::action_context::*;
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::Coord;
 use crate::flags::*;
 use crate::game::{MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::WornSlots;
 use crate::tables::{MonsterFlags2, ObjectTypeId, Species};
 

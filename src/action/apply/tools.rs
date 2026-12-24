@@ -28,7 +28,7 @@
 use super::{OBJ_COLORS, TrapSetting, grease_ok, is_gray_stone, jelly_ok, rub_ok, touchstone_ok};
 use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
@@ -37,6 +37,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
+use crate::support::coord::Coord;
 use crate::tables::GenerationFlags;
 use crate::tables::SpeciesStatus;
 use crate::tables::WornSlots;

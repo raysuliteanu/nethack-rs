@@ -31,10 +31,10 @@ pub mod worn;
 
 use std::collections::HashMap;
 
-use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 
 /// C `sizeof(struct obj)` on the 64-bit lanes; the oracle tests record

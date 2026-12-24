@@ -12,8 +12,9 @@
 //! C: trap.c
 
 use super::BoulderInTrap;
-use crate::dungeon::level::{Coord, RoomKind, Terrain};
+use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::WornSlots;
 use crate::tables::ids::NO_MM_FLAGS;
 
@@ -136,7 +137,7 @@ impl Game {
                     || self.doorless_door(beyond_x, beyond_y))
                 && !self.object_kind_at(BOULDER, beyond_x, beyond_y)
             {
-                let beyond_trap = self.trap_at(crate::dungeon::level::Coord {
+                let beyond_trap = self.trap_at(crate::support::coord::Coord {
                     x: beyond_x,
                     y: beyond_y,
                 });
@@ -265,7 +266,7 @@ impl Game {
     ) -> BoulderInTrap {
         use crate::dungeon::trap::Launch;
         use crate::tables::ids::*;
-        let crate::dungeon::level::Coord { x, y } = self.level.traps[trap].position;
+        let crate::support::coord::Coord { x, y } = self.level.traps[trap].position;
         match i32::from(self.level.traps[trap].kind) {
             LANDMINE => {
                 if self.rng.below(10) == 0 {
@@ -332,7 +333,7 @@ impl Game {
                 self.bury_objects(x, y);
                 let cell = self
                     .level
-                    .cell_mut(crate::dungeon::level::Coord { x, y })
+                    .cell_mut(crate::support::coord::Coord { x, y })
                     .expect("on the map");
                 cell.door_flags &= !crate::dungeon::level::W_NONDIGGABLE;
                 cell.can_dig = true;
@@ -405,7 +406,7 @@ impl Game {
                 let what = self.the_object_with_verb(boulder, Some("suddenly roll"));
                 self.print_message(&format!("{what} away from you!"));
                 self.feel_trap(trap);
-                let at = |(x, y)| crate::dungeon::level::Coord { x, y };
+                let at = |(x, y)| crate::support::coord::Coord { x, y };
                 self.roll_boulder(at(from), at(to), Launch::Known);
             }
             _ => return BoulderInTrap::Unaffected,

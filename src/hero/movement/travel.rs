@@ -12,9 +12,9 @@
 //! C: teleport.c
 
 use super::{DIRS_ORD, TEST_MOVE, TEST_TRAP, TEST_TRAV, TRAVP_GUESS, TRAVP_TRAVEL, TRAVP_VALID};
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
+use crate::support::coord::Coord;
 
 impl Game {
     /// Whether the hero could stand at (`x`, `y`), or fly over it if
@@ -137,7 +137,7 @@ impl Game {
                     self.hero.dy = i32::from(travel_y - here_y);
                     self.set_multi_turn(0);
                     self.instance_flags.travel_destination =
-                        crate::dungeon::level::Coord { x: 0, y: 0 };
+                        crate::support::coord::Coord { x: 0, y: 0 };
                 }
                 return true;
             }
@@ -206,7 +206,7 @@ impl Game {
                             }
                         }
                         if self.test_move(x, y, next_x - x, next_y - y, TEST_TRAV)
-                            && (self.level.seen_angles_at(crate::dungeon::level::Coord {
+                            && (self.level.seen_angles_at(crate::support::coord::Coord {
                                 x: next_x,
                                 y: next_y,
                             }) != 0
@@ -234,7 +234,7 @@ impl Game {
                                             self.you("stop, unsure which way to go.");
                                         } else {
                                             self.instance_flags.travel_destination =
-                                                crate::dungeon::level::Coord { x: 0, y: 0 };
+                                                crate::support::coord::Coord { x: 0, y: 0 };
                                         }
                                     }
                                     let (path_x, path_y) =
@@ -372,7 +372,7 @@ impl Game {
             && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_stone
             && self
                 .level
-                .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                .seen_angles_at(crate::support::coord::Coord { x, y })
                 == 0
         {
             return false;

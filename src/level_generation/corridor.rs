@@ -10,10 +10,11 @@
 //! Corridor and door generation.
 
 use crate::dungeon::level::{
-    COLNO, Coord, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ObjectKind,
-    ROOM_OFFSET, ROWNO, Room, Terrain,
+    COLNO, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ObjectKind, ROOM_OFFSET,
+    ROWNO, Room, Terrain,
 };
 use crate::rng::GameRng;
+use crate::support::coord::Coord;
 use crate::tables::GenerationFlags;
 
 /// How much C's room for doors grows at a time.

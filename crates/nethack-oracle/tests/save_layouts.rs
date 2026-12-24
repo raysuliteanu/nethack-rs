@@ -6,13 +6,14 @@ use std::collections::BTreeMap;
 use nethack_oracle_sys as c;
 use nethack_rs::display::light::{LS_OBJECT, LightId, LightSource};
 use nethack_rs::dungeon::init::{Branch, BranchType, PlacedLevel};
-use nethack_rs::dungeon::level::{Bubble, Coord, Damage, Level, Room, Stairway};
+use nethack_rs::dungeon::level::{Bubble, Damage, Level, Room, Stairway};
 use nethack_rs::dungeon::trap::Trap;
 use nethack_rs::dungeon::{Dungeon, DungeonDefinition, DungeonTopology, LevelAddress, LevelFlags};
 use nethack_rs::game::{Hero, MonsterVitals, ObjectId};
 use nethack_rs::object::artifact::ArtifactState;
 use nethack_rs::persistence::save_layout::{SavedLayout, field_offsets};
 use nethack_rs::persistence::save_structs::*;
+use nethack_rs::support::coord::Coord;
 use nethack_rs::timer::{TIMER_LEVEL, Timer, TimerArg};
 
 /// The offset of every field of C struct `name`, from the checks that bindgen

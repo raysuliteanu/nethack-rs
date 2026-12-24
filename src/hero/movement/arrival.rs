@@ -116,7 +116,7 @@ impl Game {
     pub(crate) fn hero_hide_under(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monster_types[self.hero.current_species.index()];
-        let at = crate::dungeon::level::Coord { x, y };
+        let at = crate::support::coord::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.
         // Holding or being held does not matter to the hero.
@@ -158,7 +158,7 @@ impl Game {
     /// C: hack.c:spoteffects()
     pub(crate) fn spot_effects(&mut self, pick: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let at = crate::dungeon::level::Coord {
+        let at = crate::support::coord::Coord {
             x: hero_x,
             y: hero_y,
         };
@@ -192,7 +192,7 @@ impl Game {
         arriving.depth -= 1;
         if arriving.depth == 0 {
             arriving.terrain = None;
-            arriving.at = crate::dungeon::level::Coord::default();
+            arriving.at = crate::support::coord::Coord::default();
         }
     }
 
@@ -457,7 +457,7 @@ const MAX_TYPE: i32 = 37;
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ArrivalGuard {
     depth: i32,
-    at: crate::dungeon::level::Coord,
+    at: crate::support::coord::Coord,
     terrain: Option<Terrain>,
     /// The kind of the trap that is going off.
     trap: Option<u8>,

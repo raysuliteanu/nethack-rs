@@ -16,9 +16,10 @@
 //! C: monmove.c
 //! C: mon.c
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::monster::Monster;
+use crate::support::coord::Coord;
 use crate::tables::MonsterCreationFlags;
 use crate::tables::Species;
 use crate::tables::ids::*;

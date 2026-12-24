@@ -15,7 +15,7 @@
 
 use crate::command::{XDIR, YDIR};
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::TT_LAVA;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
@@ -25,6 +25,7 @@ use crate::interface::message::PLNMSG_BACK_ON_GROUND;
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// C: lava_killer[]

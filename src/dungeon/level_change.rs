@@ -122,7 +122,7 @@ impl Game {
             crate::dungeon::level::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
-        self.hero.position = crate::dungeon::level::Coord { x, y };
+        self.hero.position = crate::support::coord::Coord { x, y };
         self.clip_around(x, y);
         self.hero.undetected = false;
         self.steed_shares_position();

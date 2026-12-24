@@ -18,7 +18,6 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::monster_type::NATTK;
@@ -29,6 +28,7 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::Species;

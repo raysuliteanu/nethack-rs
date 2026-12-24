@@ -14,8 +14,8 @@
 //!
 //! C: makemon.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
+use crate::support::coord::Coord;
 use crate::support::util::sign_of;
 use crate::tables::MonsterSound;
 use crate::tables::MonsterType;

@@ -11,7 +11,7 @@
 //!
 //! C: priest.c
 
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::MinionInfo;
 use crate::monster::Monster;
@@ -19,6 +19,7 @@ use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL, StepPermissions};
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// An alignment record of "sinned" or worse gets no sanctuary.
@@ -865,7 +866,7 @@ impl Game {
         self.ray_flies(crate::combat::rays::Ray {
             kind: -15, // A monster's lightning bolt.
             dice: 6,
-            from: crate::dungeon::level::Coord { x, y },
+            from: crate::support::coord::Coord { x, y },
             direction: (dx.into(), dy.into()),
             report_hits: true,
             report_misses: false,
@@ -957,7 +958,7 @@ impl Game {
                     .map_or(0, |e| e.corpse_species.max(0) as u8);
             }
         }
-        match self.level.cell(crate::dungeon::level::Coord { x, y }) {
+        match self.level.cell(crate::support::coord::Coord { x, y }) {
             Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
             _ => 0,
         }

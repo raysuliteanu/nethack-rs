@@ -13,7 +13,6 @@
 //! C: trap.c
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
-use crate::dungeon::level::Coord;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
@@ -29,6 +28,7 @@ use crate::monster::trap_effects::{
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// Whether one steps into a trap of `kind`, not onto it.

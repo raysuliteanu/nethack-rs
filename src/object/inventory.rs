@@ -21,7 +21,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
 use crate::dungeon::level::ROWNO;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId};
@@ -30,6 +30,7 @@ use crate::interface::window_helpers::{
     PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::{an, verb_tense};
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::DEFSYMS;
 use crate::tables::ObjectTypeId;

@@ -259,7 +259,7 @@ impl Game {
         if self.level.has_town
             && !self.action_context.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
-            && self.level.in_town(crate::dungeon::level::Coord {
+            && self.level.in_town(crate::support::coord::Coord {
                 x: hero_x,
                 y: hero_y,
             })
@@ -427,7 +427,7 @@ impl Game {
                     && (!room.irregular
                         || self
                             .level
-                            .cell(crate::dungeon::level::Coord { x, y })
+                            .cell(crate::support::coord::Coord { x, y })
                             .is_ok_and(|c| {
                                 !c.edge
                                     && usize::from(c.room_no)

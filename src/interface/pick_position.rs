@@ -20,7 +20,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, command_function, direction_from_delta, visible_control,
 };
 use crate::display::{glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::interface::key_bindings::SpecialKey;
 use crate::interface::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
@@ -28,6 +28,7 @@ use crate::interface::window::{Input, TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
+use crate::support::coord::Coord;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 

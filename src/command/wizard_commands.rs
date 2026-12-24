@@ -20,7 +20,7 @@
 
 use crate::command::wizard_reports::TIMED_PROPERTIES;
 use crate::command::{ECMD_CANCEL, ECMD_OK};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::attributes::TIMEOUT;
@@ -32,6 +32,7 @@ use crate::monster::body_parts::ARM;
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object::names::grammar::{capitalized, plural_suffix};
+use crate::support::coord::Coord;
 use crate::tables::DEFSYMS;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;

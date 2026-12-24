@@ -19,7 +19,7 @@
 //! `lua_reference_count`, and collecting the last reference to a free object frees
 //! it.
 
-use crate::dungeon::level::Coord;
+use crate::support::coord::Coord;
 use std::ffi::{CStr, c_char, c_int};
 
 use super::des::rooms_and_maps::set_int;

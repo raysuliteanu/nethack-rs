@@ -17,7 +17,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::menu_styles::{ClassChoice, Task};
@@ -25,6 +25,7 @@ use crate::interface::window_helpers::PICK_ANY;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop::dealings::SellMode;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;

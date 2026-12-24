@@ -11,10 +11,10 @@
 //!
 //! C: were.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
 use crate::monster::names::species_name;
 use crate::monster::pet_movement::FULL_MOON;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

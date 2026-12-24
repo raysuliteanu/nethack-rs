@@ -16,9 +16,10 @@
 //! C: mon.c
 //! C: timeout.c
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// What a bubble carries along as it moves.

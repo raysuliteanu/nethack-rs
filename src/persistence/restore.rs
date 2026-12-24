@@ -27,7 +27,7 @@
 
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
+use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
@@ -42,6 +42,7 @@ use crate::persistence::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::program::playground::MAX_LEVELS;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};

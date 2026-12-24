@@ -15,11 +15,12 @@
 //! C: trap.c
 
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::{Coord, D_BROKEN, Terrain};
+use crate::dungeon::level::{D_BROKEN, Terrain};
 use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::DEFSYMS;
 use crate::tables::Species;
 use crate::tables::WornSlots;
@@ -512,7 +513,7 @@ impl Game {
                 ) =>
             {
                 // C `teledest` is `launch`.
-                trap.launch = crate::dungeon::level::Coord {
+                trap.launch = crate::support::coord::Coord {
                     x: self.level_generation.map_origin_x + self.level_generation.launch_place.x,
                     y: self.level_generation.map_origin_y + self.level_generation.launch_place.y,
                 };

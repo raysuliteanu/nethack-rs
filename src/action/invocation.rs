@@ -17,9 +17,10 @@
 //! C: mklev.c
 
 use crate::display::vision::{COULD_SEE, IN_SIGHT};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, SPINE};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// C: ACH_INVK

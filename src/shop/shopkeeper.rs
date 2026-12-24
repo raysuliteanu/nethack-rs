@@ -16,8 +16,8 @@
 //! C: shk.c
 //! C: shknam.c
 
-use crate::dungeon::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::level::{D_BROKEN, D_CLOSED};
+use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -27,6 +27,7 @@ use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
 use crate::tables::Species;

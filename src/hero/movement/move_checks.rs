@@ -15,9 +15,10 @@
 
 use super::{DO_MOVE, TEST_TRAP, TEST_TRAV};
 use crate::dungeon::level::Terrain;
-use crate::dungeon::level::{Coord, D_BROKEN, D_NODOOR};
+use crate::dungeon::level::{D_BROKEN, D_NODOOR};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 
 impl Game {
@@ -151,7 +152,7 @@ impl Game {
     /// A doorway with no door or a broken one.
     /// C: hack.c:doorless_door()
     pub(crate) fn doorless_door(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
+        let Ok(cell) = self.level.cell(crate::support::coord::Coord { x, y }) else {
             return false;
         };
         if cell.terrain != Terrain::Door {
@@ -169,7 +170,7 @@ impl Game {
     /// C: shk.c:block_entry()
     fn block_entry(&mut self, x: i16, y: i16) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let here = self.level.cell(crate::dungeon::level::Coord {
+        let here = self.level.cell(crate::support::coord::Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -195,7 +196,7 @@ impl Game {
         let t = self.terrain_at(x, y);
         let flags = self
             .level
-            .cell(crate::dungeon::level::Coord { x, y })
+            .cell(crate::support::coord::Coord { x, y })
             .map_or(0, |c| c.door_flags);
         !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
     }
@@ -220,7 +221,7 @@ impl Game {
         }
         let location = *self
             .level
-            .cell(crate::dungeon::level::Coord { x, y })
+            .cell(crate::support::coord::Coord { x, y })
             .expect("on the map");
         let mut test_diagonal = false;
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
@@ -432,7 +433,7 @@ impl Game {
         }
         // A travel path that crosses no known trap and no water or lava.
         if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
-            let at = crate::dungeon::level::Coord { x, y };
+            let at = crate::support::coord::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
                 if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {

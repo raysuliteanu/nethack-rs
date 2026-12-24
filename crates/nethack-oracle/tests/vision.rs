@@ -10,8 +10,9 @@ use std::path::Path;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use nethack_rs::dungeon::level::{COLNO, ROWNO, Terrain};
 use nethack_rs::game::Game;
+use nethack_rs::support::coord::Coord;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 

@@ -12,10 +12,10 @@
 //!
 //! C: do_name.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{GENDERS, Gender, MonsterType};

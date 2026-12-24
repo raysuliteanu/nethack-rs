@@ -3,12 +3,13 @@
 //! the move loop, and the supplies that a replay's hero is given before the
 //! first command. It builds on the game's own [`StartupOptions`].
 
-use nethack_rs::dungeon::level::{Coord, Terrain};
+use nethack_rs::dungeon::level::Terrain;
 use nethack_rs::game::{Game, NewGameError};
 use nethack_rs::interface::window::{HeadlessWindowPort, WindowPort};
 use nethack_rs::object::names::wish_parsing::Wish;
 use nethack_rs::program::startup::StartupOptions;
 use nethack_rs::rng::RngObserver;
+use nethack_rs::support::coord::Coord;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 
 /// The C oracle's game options. An empty role, race, gender or alignment

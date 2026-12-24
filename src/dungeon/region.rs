@@ -156,7 +156,7 @@ impl Game {
     /// way than walking.
     /// C: region.c:update_player_regions()
     pub(crate) fn update_hero_regions(&mut self) {
-        let crate::dungeon::level::Coord { x, y } = self.hero.position;
+        let crate::support::coord::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
                 region.player_flags |= REG_HERO_INSIDE;

@@ -12,12 +12,12 @@
 //!
 //! C: trap.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
 use crate::game::Game;
 use crate::monster::trap_effects::FORCETRAP;
+use crate::support::coord::Coord;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 

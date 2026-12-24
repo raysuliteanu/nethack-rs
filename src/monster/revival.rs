@@ -19,7 +19,7 @@
 //! C: mkobj.c
 //! C: read.c
 
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::Article;
@@ -28,6 +28,7 @@ use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;

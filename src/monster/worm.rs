@@ -11,8 +11,9 @@
 //! (`worm_number`) and a chain of segments behind its head.
 //! C: worm.c
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO};
+use crate::dungeon::level::{COLNO, ROWNO};
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::ids::NO_MM_FLAGS;
 
 /// The most long worms a level can hold, plus one.

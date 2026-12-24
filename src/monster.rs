@@ -53,8 +53,8 @@ pub(crate) mod worm;
 
 use std::collections::HashMap;
 
-use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
+use crate::support::coord::Coord;
 use crate::tables::MonsterStrategy;
 use crate::tables::MonsterType;
 use crate::tables::Species;
@@ -722,15 +722,15 @@ impl crate::game::Game {
         m.state |= MON_MIGRATING;
         m.worm_number = num_segs;
         m.last_move = moves;
-        m.track[2] = crate::dungeon::level::Coord {
+        m.track[2] = crate::support::coord::Coord {
             x: hero_level.dungeon,
             y: hero_level.level,
         };
-        m.track[1] = crate::dungeon::level::Coord {
+        m.track[1] = crate::support::coord::Coord {
             x: place.map_or(monster_x, |p| p.x),
             y: place.map_or(monster_y, |p| p.y),
         };
-        m.track[0] = crate::dungeon::level::Coord {
+        m.track[0] = crate::support::coord::Coord {
             x: arrival_kind,
             y: position_flags,
         };

@@ -19,8 +19,7 @@ use crate::combat::monster_attacks_monster::{
 };
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{
-    COLNO, Coord, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROWNO, RoomKind,
-    Terrain,
+    COLNO, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROWNO, RoomKind, Terrain,
 };
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -33,6 +32,7 @@ use crate::monster::positions::*;
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized, make_plural};
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;

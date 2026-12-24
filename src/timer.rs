@@ -14,9 +14,9 @@
 //!
 //! C: timeout.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::WornSlots;
 

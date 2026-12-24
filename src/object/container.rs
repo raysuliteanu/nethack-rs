@@ -15,7 +15,6 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
@@ -30,6 +29,7 @@ use crate::interface::window_helpers::{
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::LOST_DROPPED;
 use crate::tables::ids::*;

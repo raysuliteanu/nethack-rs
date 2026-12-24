@@ -16,7 +16,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::display::{AM_SANCTUM, AM_SHRINE};
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, MonsterId, ObjectId};
@@ -32,6 +32,7 @@ use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;

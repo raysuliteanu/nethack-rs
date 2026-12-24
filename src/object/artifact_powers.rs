@@ -15,10 +15,11 @@
 //! C: artifact.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;

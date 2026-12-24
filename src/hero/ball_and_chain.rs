@@ -15,7 +15,7 @@
 
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
-use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
@@ -24,6 +24,7 @@ use crate::game::{Game, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
 use crate::monster::body_parts::{HEAD, LEG};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, distance_squared};
 use crate::tables::ids::*;
 

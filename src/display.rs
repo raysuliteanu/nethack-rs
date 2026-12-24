@@ -36,12 +36,13 @@ pub(crate) mod vision;
 mod wall_angles;
 
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
-use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::object::OBJ_FLOOR;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;

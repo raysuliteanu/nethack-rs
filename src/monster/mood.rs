@@ -12,12 +12,12 @@
 //!
 //! C: mon.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::RoomKind;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::verb_tense;
+use crate::support::coord::Coord;
 use crate::tables::Species;
 use crate::tables::ids::*;
 

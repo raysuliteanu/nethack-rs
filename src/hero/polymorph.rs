@@ -32,7 +32,6 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT,
 };
 use crate::display::light::{LS_MONSTER, LightId};
-use crate::dungeon::level::Coord;
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -44,6 +43,7 @@ use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::WornSlots;

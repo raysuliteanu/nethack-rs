@@ -747,7 +747,7 @@ impl Game {
         {
             let room = self
                 .level
-                .cell(crate::dungeon::level::Coord { x, y })
+                .cell(crate::support::coord::Coord { x, y })
                 .map_or(0, |c| c.room_no);
             let hero = self.hero.position;
             if self

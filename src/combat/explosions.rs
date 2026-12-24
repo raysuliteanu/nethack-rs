@@ -12,8 +12,8 @@
 //!
 //! C: explode.c
 
+use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_NOTHING;
@@ -21,6 +21,7 @@ use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKIL
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
+use crate::support::coord::Coord;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::ObjectTypeId;

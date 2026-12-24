@@ -17,7 +17,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
@@ -28,6 +28,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::SkillKind;

@@ -15,11 +15,11 @@
 //! C: apply.c
 //! C: mthrowu.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::OBJ_INVENT;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
+use crate::support::coord::Coord;
 use crate::tables::DamageType;
 use crate::tables::ids::*;
 

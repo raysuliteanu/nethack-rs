@@ -9,12 +9,12 @@
 //! Special-level placement, branch construction, and dungeon fixups.
 //! C: dungeon.c
 
-use crate::dungeon::level::Coord;
 use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
 };
 use crate::rng::GameRng;
+use crate::support::coord::Coord;
 
 const MAX_LEVEL: i32 = 32;
 const MAX_DUNGEONS: i64 = 16;

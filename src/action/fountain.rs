@@ -13,7 +13,7 @@
 //! C: fountain.c
 
 use crate::command::enlightenment::LookedAt;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
@@ -23,6 +23,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
 use crate::object::names::grammar::make_plural;
 use crate::object::names::grammar::plural;
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 

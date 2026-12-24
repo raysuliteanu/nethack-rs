@@ -25,9 +25,9 @@ use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::dungeon::level::Coord;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::support::util::sign_of;
 use crate::tables::MonsterCreationFlags;
 use crate::tables::MonsterFlags2;
@@ -165,7 +165,7 @@ impl Game {
         let (monster_x, monster_y) = (m.position.x, m.position.y);
         let cell = self
             .level
-            .cell(crate::dungeon::level::Coord {
+            .cell(crate::support::coord::Coord {
                 x: monster_x,
                 y: monster_y,
             })
@@ -199,7 +199,7 @@ impl Game {
             appearance_type = APPEARANCE_FURNITURE;
             let left = if monster_x != 0 {
                 self.level
-                    .cell(crate::dungeon::level::Coord {
+                    .cell(crate::support::coord::Coord {
                         x: monster_x - 1,
                         y: monster_y,
                     })
@@ -233,7 +233,7 @@ impl Game {
             appear = STATUE.0 as u32;
         } else if room_number < 0
             && self
-                .trap_at(crate::dungeon::level::Coord {
+                .trap_at(crate::support::coord::Coord {
                     x: monster_x,
                     y: monster_y,
                 })
@@ -404,7 +404,7 @@ impl Game {
         let mut verb = None;
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self
-            .trap_at(crate::dungeon::level::Coord { x, y })
+            .trap_at(crate::support::coord::Coord { x, y })
             .is_some_and(|t| {
                 !matches!(
                     i32::from(self.level.traps[t].kind),
@@ -528,7 +528,7 @@ impl Game {
         &mut self,
         monster: Option<&crate::monster::Monster>,
         flags: MonsterCreationFlags,
-    ) -> Option<crate::dungeon::level::Coord> {
+    ) -> Option<crate::support::coord::Coord> {
         let mut flags = flags | GP_AVOID_MONPOS;
         let (mut near_x, mut near_y);
         let mut tries = 0;
@@ -540,7 +540,7 @@ impl Game {
             let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
             tries += 1;
             if good {
-                return Some(crate::dungeon::level::Coord {
+                return Some(crate::support::coord::Coord {
                     x: near_x,
                     y: near_y,
                 });
@@ -569,7 +569,7 @@ impl Game {
                         continue;
                     }
                     if self.good_position(x as i16, y as i16, monster, flags) {
-                        return Some(crate::dungeon::level::Coord {
+                        return Some(crate::support::coord::Coord {
                             x: x as i16,
                             y: y as i16,
                         });
@@ -587,7 +587,7 @@ impl Game {
                     }
                 }
                 if self.good_position(near_x, near_y, monster, flags) {
-                    return Some(crate::dungeon::level::Coord {
+                    return Some(crate::support::coord::Coord {
                         x: near_x,
                         y: near_y,
                     });

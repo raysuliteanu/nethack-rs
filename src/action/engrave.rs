@@ -13,12 +13,12 @@
 //! C: engrave.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
@@ -922,7 +922,7 @@ impl Game {
         // In a grave, C's `disturbed` is the same bit as `horizontal`.
         let cell = self
             .level
-            .cell_mut(crate::dungeon::level::Coord { x, y })
+            .cell_mut(crate::support::coord::Coord { x, y })
             .expect("a grave");
         cell.horizontal = true;
         self.make_monster(Some(PM_GHOUL), Coord { x, y }, NO_MM_FLAGS);

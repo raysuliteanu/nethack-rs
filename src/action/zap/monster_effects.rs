@@ -17,7 +17,6 @@
 //! C: zap.c
 
 use crate::combat::monster_missiles::exclamation;
-use crate::dungeon::level::Coord;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
@@ -29,6 +28,7 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;

@@ -10,10 +10,11 @@
 //!
 //! C: dothrow.c
 
-use crate::dungeon::level::{Coord, D_ISOPEN, Terrain};
+use crate::dungeon::level::{D_ISOPEN, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::support::coord::Coord;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
 

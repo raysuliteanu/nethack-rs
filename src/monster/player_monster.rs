@@ -9,8 +9,8 @@
 //!
 //! C: mplayer.c
 
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;

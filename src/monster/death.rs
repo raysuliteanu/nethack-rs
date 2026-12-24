@@ -14,7 +14,7 @@
 //!
 //! C: mon.c
 
-use crate::dungeon::level::{Coord, ROWNO};
+use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::{D_NODOOR, D_TRAPPED};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -25,6 +25,7 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::support::coord::Coord;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::WornSlots;

@@ -15,7 +15,7 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT,
 };
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{COLNO, Coord, ROWNO};
+use crate::dungeon::level::{COLNO, ROWNO};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -28,6 +28,7 @@ use crate::monster::positions::*;
 use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, PetMemory};
 use crate::object::names::grammar::{an, verb_tense};
+use crate::support::coord::Coord;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;

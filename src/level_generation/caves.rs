@@ -10,8 +10,9 @@
 //!
 //! C: mkmap.c
 
-use crate::dungeon::level::{COLNO, Coord, Level, ROWNO, Room, Terrain};
+use crate::dungeon::level::{COLNO, Level, ROWNO, Room, Terrain};
 use crate::game::Game;
+use crate::support::coord::Coord;
 
 /// The area a map fills.
 /// C: HEIGHT, WIDTH

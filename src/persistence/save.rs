@@ -24,7 +24,7 @@
 //! C: save.c
 
 use crate::display::light::{LightId, LightSource};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, cell_index};
+use crate::dungeon::level::{COLNO, ROWNO, Room, cell_index};
 use crate::game::{Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
@@ -35,6 +35,7 @@ use crate::persistence::save_structs::{
 };
 use crate::program::playground::VISITED;
 use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::support::coord::Coord;
 use crate::tables::WornSlots;
 use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};

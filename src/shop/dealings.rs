@@ -13,8 +13,8 @@
 //! C: shk.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::RoomKind;
 use crate::dungeon::level::Terrain;
-use crate::dungeon::level::{Coord, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
@@ -23,6 +23,7 @@ use crate::monster::{BILLSZ, BillState};
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL};
 use crate::shop::goods::UnpaidPrice;
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// How the hero comes to part with something in a shop.

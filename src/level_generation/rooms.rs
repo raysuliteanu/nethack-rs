@@ -12,9 +12,10 @@
 //! Ordinary room generation and free-rectangle management.
 
 use crate::dungeon::level::{
-    COLNO, Coord, Level, LevelError, MAX_ROOMS, ROOM_OFFSET, ROWNO, Room, RoomKind, Terrain,
+    COLNO, Level, LevelError, MAX_ROOMS, ROOM_OFFSET, ROWNO, Room, RoomKind, Terrain,
 };
 use crate::rng::GameRng;
+use crate::support::coord::Coord;
 
 const XLIM: i16 = 4;
 

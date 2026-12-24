@@ -22,7 +22,7 @@
 //!
 //! C: allmain.c
 
-use crate::dungeon::level::Coord;
+use crate::support::coord::Coord;
 use std::path::Path;
 
 use crate::game::{Game, NewGameError, ObjectId};
@@ -320,7 +320,7 @@ impl Game {
         }
         self.display_state.redraw_status = true;
         if resuming {
-            let crate::dungeon::level::Coord { x, y } = self.hero.position;
+            let crate::support::coord::Coord { x, y } = self.hero.position;
             self.read_engraving_at(x, y); // Subset of pickup().
             self.catch_up_shop_repairs();
         }
@@ -945,7 +945,7 @@ impl Game {
     pub(crate) fn init_hero_track(&mut self) {
         self.hero_track_count = 0;
         self.hero_track_index = 0;
-        self.hero_track = [crate::dungeon::level::Coord { x: 0, y: 0 }; UTSZ];
+        self.hero_track = [crate::support::coord::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 
@@ -1032,7 +1032,7 @@ pub(crate) struct LoopState {
     /// Where the player clicked, or looked through a menu; not on the map if
     /// nowhere.
     /// C: gc.clicklook_cc
-    pub(crate) click_position: crate::dungeon::level::Coord,
+    pub(crate) click_position: crate::support::coord::Coord,
     /// The parameter that the key typed last gives its command.
     /// C: gc.cmd_bind->param
     pub(crate) command_parameter: Option<String>,
@@ -1084,7 +1084,7 @@ pub(crate) struct LoopState {
     /// C: gd.domove_succeeded
     pub(crate) move_succeeded: i64,
     /// C: gk.kickedloc
-    pub(crate) kicked_location: crate::dungeon::level::Coord,
+    pub(crate) kicked_location: crate::support::coord::Coord,
     /// C: gi.in_doagain
     pub(crate) repeating_command: bool,
     /// Oldest first: what `^A` repeats (`CQ_REPEAT`), and commands to run
@@ -1121,13 +1121,13 @@ pub(crate) struct LoopState {
     pub(crate) first_sale: bool,
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
-    pub(crate) repossessor: Option<(crate::game::MonsterId, crate::dungeon::level::Coord)>,
+    pub(crate) repossessor: Option<(crate::game::MonsterId, crate::support::coord::Coord)>,
     /// The lock that the hero works on.
     /// C: gx.xlock
     pub(crate) lock_work: crate::action::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
-    pub(crate) rolling_boulder: Option<(crate::game::ObjectId, crate::dungeon::level::Coord)>,
+    pub(crate) rolling_boulder: Option<(crate::game::ObjectId, crate::support::coord::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
     pub(crate) did_dig_message: bool,
@@ -1214,7 +1214,7 @@ pub(crate) struct LoopState {
     pub(crate) acid_booms: Option<(u32, u32)>,
     /// Where `erode_object()` takes the object to be.
     /// C: gb.bhitpos
-    pub(crate) erode_spot: Option<crate::dungeon::level::Coord>,
+    pub(crate) erode_spot: Option<crate::support::coord::Coord>,
     /// Whether `eat_ok()` and `drink_ok()` let the hero choose something
     /// else.
     /// C: getobj_else

@@ -11,8 +11,8 @@
 //! session only). Their defaults are what `initoptions_init()` sets; the
 //! options module sets them from the player's options.
 
-use crate::dungeon::level::Coord;
 use crate::game::ObjectId;
+use crate::support::coord::Coord;
 
 /// The original C type is `flag`.
 #[derive(Clone, Debug, Eq, PartialEq)]

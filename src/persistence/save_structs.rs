@@ -18,7 +18,7 @@ use crate::action_context::{
 use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 use crate::dungeon::init::{Branch, BranchType, PlacedLevel};
 use crate::dungeon::level::{
-    Bubble, Cell, Coord, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
+    Bubble, Cell, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
 };
 use crate::dungeon::trap::{TRAP_C_SIZE, Trap};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
@@ -43,6 +43,7 @@ use crate::object::names::Fruit;
 use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
+use crate::support::coord::Coord;
 use crate::tables::MonsterFlags2;
 use crate::tables::MonsterStrategy;
 use crate::tables::SpeciesStatus;

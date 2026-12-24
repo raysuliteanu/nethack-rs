@@ -12,7 +12,7 @@
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::D_NODOOR;
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -20,6 +20,7 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, plural_suffix};
+use crate::support::coord::Coord;
 use crate::tables::ids::*;
 
 /// C: beats

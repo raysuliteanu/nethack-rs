@@ -11,7 +11,7 @@
 //! C: trap.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
+use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
@@ -23,6 +23,7 @@ use crate::monster::trap_effects::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
+use crate::support::coord::Coord;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;

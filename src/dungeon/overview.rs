@@ -13,7 +13,7 @@
 
 use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
-use crate::dungeon::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{COLNO, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::interface::window::{WindowId, WindowKind};
@@ -22,6 +22,7 @@ use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
 };
+use crate::support::coord::Coord;
 use crate::tables::SHTYPES;
 
 /// Features of a level, each counted up to 3 ("many").

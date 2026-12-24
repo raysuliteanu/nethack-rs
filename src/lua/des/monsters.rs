@@ -16,13 +16,13 @@ use super::{
     location_coord, optional_table_string, script_alignment_mask, script_current_room, table_align,
     table_boolean, table_boolean_or, table_coord_at, table_int, table_position,
 };
-use crate::dungeon::level::Coord;
 use crate::dungeon::level::ROWNO;
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
+use crate::support::coord::Coord;
 use crate::tables::MonsterCreationFlags;
 use crate::tables::Species;
 use crate::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
@@ -378,7 +378,7 @@ fn create_monster(
     if let Some(room) = room
         && !game
             .level
-            .inside_ref(room, crate::dungeon::level::Coord { x, y })
+            .inside_ref(room, crate::support::coord::Coord { x, y })
     {
         return Ok(());
     }
