@@ -60,7 +60,7 @@ impl Game {
     /// behind a head segment at the worm.
     /// C: worm.c:initworm()
     /// C: worm.c:create_worm_tail()
-    pub(super) fn init_worm(&mut self, worm: MonsterId, segment_count: i32) {
+    pub(crate) fn init_worm(&mut self, worm: MonsterId, segment_count: i32) {
         let m = self.monsters.get(worm);
         let worm_number = m.worm_number as usize;
         let len = if segment_count > 0 {

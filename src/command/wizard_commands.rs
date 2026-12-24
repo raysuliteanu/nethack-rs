@@ -65,6 +65,9 @@ struct MonsterRequest {
     gender_conflict: bool,
     /// C: randmonst
     random: bool,
+    /// How many segments a long worm's tail gets, if the player said so.
+    /// C: worm_segs
+    worm_segments: i32,
     tame: bool,
     /// Peaceful or hostile, if the player said so.
     /// C: makepeaceful, makehostile
@@ -821,31 +824,39 @@ impl Game {
     /// What the player means by `text`, such as "3 hostile invisible orcs".
     /// C: read.c:create_particular_parse()
     fn parse_monster_request(&mut self, text: &str) -> Option<MonsterRequest> {
+        let first_count = 1 + self.context.multi_turn.max(0);
         let mut request = MonsterRequest {
-            count: 1 + self.context.multi_turn.max(0),
+            count: first_count,
             species: self.hero_extras.role.species,
             ..Default::default()
         };
-        let mut text = text;
-        if text.starts_with(|c: char| c.is_ascii_digit()) {
-            request.count = nethack_data::support::util::leading_integer(text);
-            text = text
-                .trim_start_matches(|c: char| c.is_ascii_digit())
-                .trim_start_matches(' ');
-        }
-        let most = ((COLNO - 1) * ROWNO) as i32;
-        if !(1..=most).contains(&request.count) {
-            request.count = most - self.monster_census(false);
-        }
         // Blank out `word` where it first is, whatever it is part of.
-        let mut text = text.to_owned();
-        let mut take = |word: &str| {
+        let take_from = |text: &mut String, word: &str| {
             let Some(at) = text.to_ascii_lowercase().find(word) else {
                 return false;
             };
             text.replace_range(at..at + word.len(), &" ".repeat(word.len()));
             true
         };
+        let mut text = text.to_owned();
+        // A quantity, or the segments of a long worm's tail.
+        if text.starts_with(|c: char| c.is_ascii_digit()) {
+            request.count = nethack_data::support::util::leading_integer(&text);
+            let rest = text
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .trim_start_matches(' ');
+            let rest = rest.strip_prefix('-').unwrap_or(rest);
+            text = rest.to_owned();
+            if take_from(&mut text, "segment ") {
+                request.worm_segments = request.count;
+                request.count = first_count;
+            }
+        }
+        let most = ((COLNO - 1) * ROWNO) as i32;
+        if !(1..=most).contains(&request.count) {
+            request.count = most - self.monster_census(false);
+        }
+        let mut take = |word: &str| take_from(&mut text, word);
         request.saddled = take("saddled ");
         request.sleeping = take("sleeping ");
         request.invisible = take("invisible ");
@@ -960,6 +971,10 @@ impl Game {
             if request.invisible {
                 flags |= MM_MINVIS;
             }
+            let worm = request.species == PM_LONG_WORM && request.worm_segments != 0;
+            if worm {
+                flags |= MM_NOTAIL;
+            }
             let hero = self.hero.position;
             let Some(monster) = self.make_monster(species, hero, flags) else {
                 // Quit trying if creation failed and is going to repeat.
@@ -968,6 +983,11 @@ impl Game {
                 }
                 continue;
             };
+            if worm {
+                let at = self.monsters.get(monster).position;
+                self.init_worm(monster, request.worm_segments);
+                self.place_worm_tail_randomly(monster, at);
+            }
             self.adjust_requested_monster(monster, &request);
             any = true;
             let shapeshifter = self.monsters.get(monster).shapeshifter_species;
