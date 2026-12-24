@@ -606,7 +606,7 @@ impl Game {
             crate::timer::TimerArg::Object(cat_corpse),
         );
         self.add_to_container(object, cat_corpse);
-        self.objects.get_mut(object).weight = self.weight(object) as u32;
+        self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         object
     }
 
@@ -656,7 +656,7 @@ impl Game {
                         self.give_monster_object(monster, LEATHER_ARMOR)
                     };
                     if let Some(object) = object {
-                        armor_class += self.armor_bonus(object);
+                        armor_class += self.objects.armor_bonus(&self.catalog, object);
                     }
                     for (first, second) in [
                         (HELMET, DENTED_POT),
@@ -672,7 +672,7 @@ impl Game {
                             None
                         };
                         if let Some(object) = object {
-                            armor_class += self.armor_bonus(object);
+                            armor_class += self.objects.armor_bonus(&self.catalog, object);
                         }
                     }
                     if species == PM_WATCH_CAPTAIN {
@@ -763,7 +763,8 @@ impl Game {
                         let object = self.make_object(object_type, false, false);
                         let quantity = i64::from(self.rng.range(2, 3));
                         self.objects.get_mut(object).quantity = quantity;
-                        self.objects.get_mut(object).weight = self.weight(object) as u32;
+                        self.objects.get_mut(object).weight =
+                            self.objects.weight(&self.catalog, object) as u32;
                         self.monster_pick_up(monster, object);
                         count -= 1;
                     }
@@ -852,7 +853,8 @@ impl Game {
                     };
                     let object = self.make_object(object_type, true, false);
                     self.objects.get_mut(object).quantity = 1;
-                    self.objects.get_mut(object).weight = self.weight(object) as u32;
+                    self.objects.get_mut(object).weight =
+                        self.objects.weight(&self.catalog, object) as u32;
                     let m = self.monster(monster);
                     let lit = self.level.cell(m.position).is_ok_and(|c| c.lit);
                     if !self.monster_pick_up(monster, object) && !lit {

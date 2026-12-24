@@ -14,8 +14,10 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Level, Terrain};
+use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
 use nethack_data::rng::GameRng;
@@ -798,7 +800,7 @@ impl Game {
             WEAPON_CLASS => {
                 if ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_FIRE_BRAND {
                     attempt.kind = BURN; // Doesn't dull the weapon.
-                } else if self.is_blade(object) {
+                } else if self.objects.is_blade(&self.catalog, object) {
                     if self.welded(object) {
                         let name = self.your_object_name_capitalized(object);
                         let what = self.surface(x, y);
@@ -853,15 +855,6 @@ impl Game {
             _ => {}
         }
         true
-    }
-
-    /// Whether `object` is a blade.
-    /// C macro: obj.h:is_blade()
-    pub(crate) fn is_blade(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.class == WEAPON_CLASS
-            && (P_DAGGER.0..=P_SABER.0)
-                .contains(&self.catalog.object_types.types[o.kind.index()].subtype)
     }
 
     /// Dries towel `object`: to wetness `amount`, or by `-amount`.
@@ -1216,7 +1209,7 @@ impl Game {
                 Some(o) if attempt.zapping_wand => {
                     if !self.hero.blind() {
                         let name = self.the_object_with_verb(o, Some("glow"));
-                        let fade = self.object_tense(o, "fade");
+                        let fade = self.objects.object_tense(&self.catalog, o, "fade");
                         self.print_message(&format!("{name}, then {fade}."));
                     }
                     attempt.result = ECMD_TIME;
@@ -1495,5 +1488,16 @@ impl Game {
             ),
         };
         self.make_engraving_at(x, y, &text, None, 0, crate::action::engrave::HEADSTONE);
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is a blade.
+    /// C macro: obj.h:is_blade()
+    pub(crate) fn is_blade(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.class == WEAPON_CLASS
+            && (P_DAGGER.0..=P_SABER.0)
+                .contains(&catalog.object_types.types[o.kind.index()].subtype)
     }
 }

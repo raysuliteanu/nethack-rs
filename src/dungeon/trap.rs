@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from trap.c, mklev.c, dungeon.c, zap.c,
-// dig.c, sp_lev.c and dothrow.c. The Git history records each change and its
+// from 2026. This file is derived from trap.c, mklev.c, dungeon.c, dig.c,
+// sp_lev.c, zap.c and dothrow.c. The Git history records each change and its
 // date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -16,9 +16,11 @@
 
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{D_BROKEN, Level, Terrain};
+use crate::game::Catalog;
 use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::an;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -521,34 +523,6 @@ impl Game {
         }
     }
 
-    /// Whether `object` resists destruction: never for the invocation items
-    /// and Rider corpses, otherwise with `other_chance` percent (`animal_chance` for
-    /// an artifact).
-    /// C: zap.c:obj_resists()
-    pub(crate) fn object_resists(
-        &mut self,
-        object: crate::game::ObjectId,
-        other_chance: i32,
-        animal_chance: i32,
-    ) -> bool {
-        let o = self.objects.get(object);
-        if o.kind == AMULET_OF_YENDOR
-            || o.kind == SPE_BOOK_OF_THE_DEAD
-            || o.kind == CANDELABRUM_OF_INVOCATION
-            || o.kind == BELL_OF_OPENING
-            || (o.kind == CORPSE
-                && self.catalog.monster_types[o.corpse_species as usize].is_rider())
-        {
-            return true;
-        }
-        let chance = if o.artifact != 0 {
-            animal_chance
-        } else {
-            other_chance
-        };
-        self.rng.below(100) < chance
-    }
-
     /// Buries object `object` where it is: rocks and boulders merge into the
     /// ground and are freed (the result is then true), organic objects
     /// start to rot, and the hero's ball holds them from below.
@@ -561,7 +535,11 @@ impl Game {
             self.set_hero_trapped(turns, TT_BURIEDBALL);
             self.print_message_the("iron ball gets buried!");
         }
-        if Some(object) == self.hero_extras.worn.chain || self.object_resists(object, 0, 0) {
+        if Some(object) == self.hero_extras.worn.chain
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
+        {
             return false;
         }
         let o = self.objects.get(object);
@@ -590,7 +568,11 @@ impl Game {
             } else {
                 self.catalog.object_types.types[o.kind.index()].material <= WOOD
             };
-            if rots && !self.object_resists(object, 5, 95) {
+            if rots
+                && !self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 5, 95)
+            {
                 let when = if under_ice { 0 } else { 250 } + i64::from(self.rng.roll(250));
                 self.start_timer(
                     when,
@@ -846,7 +828,7 @@ impl Game {
         if success {
             let boulder = self.make_object(BOULDER, true, false);
             self.objects.get_mut(boulder).quantity = 1;
-            let weight = self.weight(boulder) as u32;
+            let weight = self.objects.weight(&self.catalog, boulder) as u32;
             self.objects.get_mut(boulder).weight = weight;
             self.place_object(boulder, launch.x, launch.y);
             self.stack_object(boulder);
@@ -895,7 +877,11 @@ impl Game {
             };
             let object = self.make_random_object(class, false);
             self.curse(object);
-            if kind == PIT as u8 && self.break_test(object) {
+            if kind == PIT as u8
+                && self
+                    .objects
+                    .break_test(&self.catalog, &mut self.rng, object)
+            {
                 self.free_object(object);
             } else {
                 self.place_object(object, position.x, position.y);
@@ -924,7 +910,7 @@ impl Game {
                     };
                     let candle = self.make_object(candle, true, false);
                     self.objects.get_mut(candle).quantity = 1;
-                    let weight = self.weight(candle) as u32;
+                    let weight = self.objects.weight(&self.catalog, candle) as u32;
                     self.objects.get_mut(candle).weight = weight;
                     self.curse(candle);
                     self.place_object(candle, position.x, position.y);
@@ -945,35 +931,6 @@ impl Game {
         let corpse =
             self.make_corpse_or_statue(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
         self.objects.get_mut(corpse).age -= 51; // INEDIBLE_AGE + 1
-    }
-
-    /// C: dothrow.c:breaktest()
-    pub(crate) fn break_test(&mut self, object: crate::game::ObjectId) -> bool {
-        let o = self.objects.get(object);
-        let glass_armor = o.class == ARMOR_CLASS
-            && self.catalog.object_types.types[o.kind.index()].material == 19;
-        let resistance_chance = if glass_armor { 90 } else { 1 };
-        if self.object_resists(object, resistance_chance, 99) {
-            return false;
-        }
-        let o = self.objects.get(object);
-        if self.catalog.object_types.types[o.kind.index()].material == 19
-            && o.artifact == 0
-            && o.class != GEM_CLASS
-        {
-            return true;
-        }
-        o.class == POTION_CLASS
-            || matches!(
-                o.kind,
-                EXPENSIVE_CAMERA
-                    | POT_WATER
-                    | EGG
-                    | CREAM_PIE
-                    | MELON
-                    | ACID_VENOM
-                    | BLINDING_VENOM
-            )
     }
 
     /// C: trap.c:mk_trap_statue()
@@ -1010,9 +967,74 @@ impl Game {
             self.extract_object(object);
             self.add_to_container(statue, object);
         }
-        let weight = self.weight(statue) as u32;
+        let weight = self.objects.weight(&self.catalog, statue) as u32;
         self.objects.get_mut(statue).weight = weight;
         self.remove_monster(temporary);
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` resists destruction: never for the invocation items
+    /// and Rider corpses, otherwise with `other_chance` percent (`animal_chance` for
+    /// an artifact).
+    /// C: zap.c:obj_resists()
+    pub(crate) fn object_resists(
+        &self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        object: crate::game::ObjectId,
+        other_chance: i32,
+        animal_chance: i32,
+    ) -> bool {
+        let o = self.get(object);
+        if o.kind == AMULET_OF_YENDOR
+            || o.kind == SPE_BOOK_OF_THE_DEAD
+            || o.kind == CANDELABRUM_OF_INVOCATION
+            || o.kind == BELL_OF_OPENING
+            || (o.kind == CORPSE && catalog.monster_types[o.corpse_species as usize].is_rider())
+        {
+            return true;
+        }
+        let chance = if o.artifact != 0 {
+            animal_chance
+        } else {
+            other_chance
+        };
+        rng.below(100) < chance
+    }
+
+    /// C: dothrow.c:breaktest()
+    pub(crate) fn break_test(
+        &self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        object: crate::game::ObjectId,
+    ) -> bool {
+        let o = self.get(object);
+        let glass_armor =
+            o.class == ARMOR_CLASS && catalog.object_types.types[o.kind.index()].material == 19;
+        let resistance_chance = if glass_armor { 90 } else { 1 };
+        if self.object_resists(catalog, rng, object, resistance_chance, 99) {
+            return false;
+        }
+        let o = self.get(object);
+        if catalog.object_types.types[o.kind.index()].material == 19
+            && o.artifact == 0
+            && o.class != GEM_CLASS
+        {
+            return true;
+        }
+        o.class == POTION_CLASS
+            || matches!(
+                o.kind,
+                EXPENSIVE_CAMERA
+                    | POT_WATER
+                    | EGG
+                    | CREAM_PIE
+                    | MELON
+                    | ACID_VENOM
+                    | BLINDING_VENOM
+            )
     }
 }
 
@@ -1186,7 +1208,7 @@ impl Game {
         let damage = self.rng.roll(16);
         let shod = self
             .creature_armor(creature, W_ARMF)
-            .is_some_and(|boots| self.material(boots) == IRON);
+            .is_some_and(|boots| self.objects.material(&self.catalog, boots) == IRON);
         if shod { (damage + 3) / 4 } else { damage }
     }
 

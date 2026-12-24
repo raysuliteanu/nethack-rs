@@ -415,7 +415,9 @@ impl Game {
             (worn.left_ring, worn.right_ring)
         };
         (Some(object) == main && self.welded(weapon))
-            || (Some(object) == other && self.welded(weapon) && self.bimanual(weapon))
+            || (Some(object) == other
+                && self.welded(weapon)
+                && self.objects.bimanual(&self.catalog, weapon))
     }
 
     /// Monster `monster` steals something from the hero.
@@ -710,7 +712,13 @@ impl Game {
     ) {
         if [self.hero_extras.worn.ball, self.hero_extras.worn.chain].contains(&Some(object))
             || self.objects.get(object).class == ROCK_CLASS
-            || self.object_resists(object, 100 - chance, 100 - artifact_chance)
+            || self.objects.object_resists(
+                &self.catalog,
+                &mut self.rng,
+                object,
+                100 - chance,
+                100 - artifact_chance,
+            )
             || !self.monster_can_touch_artifact(monster, object)
         {
             return;
@@ -732,10 +740,10 @@ impl Game {
                 ));
             } else {
                 let mut hands = self.body_part(crate::monster::body_parts::HAND).to_owned();
-                if self.bimanual(object) {
+                if self.objects.bimanual(&self.catalog, object) {
                     hands = crate::object::names::grammar::plural(&hands);
                 }
-                let are = self.object_tense(object, "are");
+                let are = self.objects.object_tense(&self.catalog, object, "are");
                 let what = crate::object::names::grammar::capitalized(what);
                 self.print_message(&format!("{what} {are} pulled from your {hands}!"));
             }

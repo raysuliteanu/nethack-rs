@@ -154,8 +154,10 @@ impl Game {
     fn report_swing_at_hero(&mut self, monster: MonsterId, weapon: ObjectId, bash: bool) {
         if self.flags.verbose && !self.hero.blind() && self.monster_visible(monster) {
             let name = self.monster_name_upper(monster);
-            let (verb, his) =
-                self.in_call_order(|g| g.swing_verb(weapon, bash), |g| g.monster_his(monster));
+            let (verb, his) = self.in_call_order(
+                |g| g.objects.swing_verb(&g.catalog, &mut g.rng, weapon, bash),
+                |g| g.monster_his(monster),
+            );
             let one_of = if self.objects.get(weapon).quantity > 1 {
                 "one of "
             } else {
@@ -423,7 +425,7 @@ impl Game {
             return; // Lurkers don't attack.
         }
         let helmet = self.which_armor(monster, W_ARMH);
-        if self.hard_helmet(helmet) {
+        if self.objects.hard_helmet(&self.catalog, helmet) {
             let whose = possessive(&self.monster_name(monster));
             let name = self.armor_simple_name(helmet.expect("a hard helmet"));
             self.your(&format!("blow glances off {whose} {name}."));
@@ -816,7 +818,7 @@ impl Game {
         self.context.fight_state.weapon = weapon;
         let mut bonus = 0;
         if let Some(w) = weapon {
-            let bash = self.is_polearm(w)
+            let bash = self.objects.is_polearm(&self.catalog, w)
                 && ArtifactNumber(self.objects.get(w).artifact as i16) != ART_SNICKERSNEE
                 && self.monster_next_to_hero(monster);
             bonus = self.weapon_to_hit(w, Creature::Hero);

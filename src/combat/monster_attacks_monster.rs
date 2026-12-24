@@ -16,6 +16,7 @@
 use crate::combat::attack_effects::AttackResult;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::is_pit;
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::monster::MonsterStore;
@@ -24,9 +25,11 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON, NO_TRAP_FLAGS, TrapResult};
 use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::chebyshev_distance;
 use nethack_data::tables::ArtifactNumber;
@@ -522,7 +525,9 @@ impl Game {
             && kind == AT_WEAP
             && damage_type != AD_PHYS
             && !(t.attacks[1].kind == AT_WEAP && t.attacks[1].damage_type == AD_PHYS)
-            && (m.cancelled || m.weapon.is_some_and(|w| self.overrides_weapon_attack(w)))
+            && (m.cancelled
+                || m.weapon
+                    .is_some_and(|w| self.objects.overrides_weapon_attack(&self.catalog, w)))
         {
             // Cancelled monsters, and those that wield something with an
             // effect of its own, use the weapon's.
@@ -551,17 +556,6 @@ impl Game {
             attack: a,
             table_index: (!changed && !substituted).then_some(index),
         }
-    }
-
-    /// Whether a monster that wields `weapon` uses its effect, not its own.
-    fn overrides_weapon_attack(&self, weapon: ObjectId) -> bool {
-        let o = self.objects.get(weapon);
-        (o.kind == CORPSE
-            && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies())
-            || matches!(
-                ArtifactNumber(o.artifact as i16),
-                ART_STORMBRINGER | ART_VORPAL_BLADE
-            )
     }
 
     /// Whether `creature` is in a pit, and cannot kick.
@@ -930,7 +924,8 @@ impl Game {
     ) -> bool {
         let d = self.monsters.get(defender);
         if !matches!(d.species, PM_BLACK_PUDDING | PM_BROWN_PUDDING)
-            || !weapon.is_some_and(|w| matches!(self.material(w), IRON | METAL))
+            || !weapon
+                .is_some_and(|w| matches!(self.objects.material(&self.catalog, w), IRON | METAL))
             || d.hit_points <= 1
             || d.cancelled
         {
@@ -1007,7 +1002,8 @@ impl Game {
         let kind = attack.kind;
         // C also counts claw attacks with a weapon, but passes none for them.
         let with_weapon = kind == AT_WEAP || (kind == AT_CLAW && weapon.is_some());
-        let silver = weapon.filter(|&w| with_weapon && self.material(w) == SILVER);
+        let silver =
+            weapon.filter(|&w| with_weapon && self.objects.material(&self.catalog, w) == SILVER);
         self.reveal_fighters(aggressor, defender);
         let seduction = if self.monsters.get(aggressor).cancelled {
             0
@@ -1659,14 +1655,14 @@ impl Game {
             return;
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
-        let bash = self.is_polearm(weapon)
+        let bash = self.objects.is_polearm(&self.catalog, weapon)
             && ArtifactNumber(self.objects.get(weapon).artifact as i16) != ART_SNICKERSNEE
             && nethack_data::support::util::distance_squared(a.position, d.position) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {
                 g.in_call_order(
                     |g| g.monster_name_upper(aggressor),
-                    |g| g.swing_verb(weapon, bash),
+                    |g| g.objects.swing_verb(&g.catalog, &mut g.rng, weapon, bash),
                 )
             },
             |g| g.in_call_order(|g| g.monster_his(aggressor), |g| g.monster_name(defender)),
@@ -1678,29 +1674,6 @@ impl Game {
         };
         let what = self.object_name(weapon);
         self.print_message(&format!("{name} {verb} {one_of}{his} {what} at {other}."));
-    }
-
-    /// How a monster swings `weapon`.
-    /// C: mhitu.c:mswings_verb()
-    pub(super) fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
-        const PIERCE: u8 = 1;
-        let o = self.objects.get(weapon);
-        let t = &self.catalog.object_types.types[o.kind.index()];
-        let lash = t.subtype == P_WHIP.0 || (o.kind == TOWEL && o.special > 0);
-        // Some weapons can have more than one strike type; for those, give a
-        // mix of thrust and swing.
-        let direction = t.direction;
-        let thrust =
-            direction & PIERCE != 0 && (direction & !PIERCE == 0 || self.rng.below(2) == 0);
-        if bash {
-            "bashes with" // Sword|polearm used as club.
-        } else if lash {
-            "lashes"
-        } else if thrust {
-            "thrusts"
-        } else {
-            "swings"
-        }
     }
 
     /// Passive responses by monster `defender` to `aggressor`'s attack, which
@@ -1964,6 +1937,46 @@ impl Game {
             2
         } else {
             0
+        }
+    }
+}
+
+impl ObjectStore {
+    /// Whether a monster that wields `weapon` uses its effect, not its own.
+    fn overrides_weapon_attack(&self, catalog: &Catalog, weapon: ObjectId) -> bool {
+        let o = self.get(weapon);
+        (o.kind == CORPSE && catalog.monster_types[o.corpse_species as usize].touch_petrifies())
+            || matches!(
+                ArtifactNumber(o.artifact as i16),
+                ART_STORMBRINGER | ART_VORPAL_BLADE
+            )
+    }
+
+    /// How a monster swings `weapon`.
+    /// C: mhitu.c:mswings_verb()
+    pub(super) fn swing_verb(
+        &self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        weapon: ObjectId,
+        bash: bool,
+    ) -> &'static str {
+        const PIERCE: u8 = 1;
+        let o = self.get(weapon);
+        let t = &catalog.object_types.types[o.kind.index()];
+        let lash = t.subtype == P_WHIP.0 || (o.kind == TOWEL && o.special > 0);
+        // Some weapons can have more than one strike type; for those, give a
+        // mix of thrust and swing.
+        let direction = t.direction;
+        let thrust = direction & PIERCE != 0 && (direction & !PIERCE == 0 || rng.below(2) == 0);
+        if bash {
+            "bashes with" // Sword|polearm used as club.
+        } else if lash {
+            "lashes"
+        } else if thrust {
+            "thrusts"
+        } else {
+            "swings"
         }
     }
 }

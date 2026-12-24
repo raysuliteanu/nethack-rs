@@ -126,77 +126,6 @@ impl Game {
         self.customize_artifacts();
     }
 
-    /// Records that object `object` named `name` became (`made`) or stopped
-    /// being an artifact, with the origin in `flags` (C `ONAME_*`).
-    /// C: artifact.c:artifact_exists()
-    pub(crate) fn artifact_exists(&mut self, object: ObjectId, name: &str, made: bool, flags: u32) {
-        if name.is_empty() {
-            return;
-        }
-        let object_type = self.objects.get(object).kind;
-        let Some(m) = self
-            .catalog
-            .artifacts
-            .list
-            .iter()
-            .enumerate()
-            .skip(1)
-            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
-            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
-            .map(|(m, _)| m)
-        else {
-            return;
-        };
-        let o = self.objects.get_mut(object);
-        o.artifact = if made { m as i8 } else { 0 };
-        o.age = 0;
-        if o.kind == nethack_data::tables::ids::RIN_INCREASE_DAMAGE {
-            o.special = 0;
-        }
-        if made {
-            let mut flags = flags;
-            if flags
-                & (ONAME_VIA_NAMING
-                    | ONAME_WISH
-                    | ONAME_GIFT
-                    | ONAME_VIA_DIP
-                    | ONAME_LEVEL_DEF
-                    | ONAME_BONES
-                    | ONAME_RANDOM)
-                == 0
-            {
-                flags |= ONAME_RANDOM;
-            }
-            self.artifact_origin(object, flags);
-        } else {
-            self.catalog.artifacts.states[m] = ArtifactState::default();
-        }
-    }
-
-    /// Marks the artifact that object `object` is as existing, with the
-    /// origin in `origin_flags` (C `ONAME_*`).
-    ///
-    /// C reports an origin other than exactly one with impossible().
-    /// C: artifact.c:artifact_origin()
-    pub(crate) fn artifact_origin(&mut self, object: ObjectId, origin_flags: u32) {
-        let a = self.objects.get(object).artifact;
-        if a == 0 {
-            return;
-        }
-        let has = |flag: u32| origin_flags & flag != 0;
-        self.catalog.artifacts.states[a as usize] = ArtifactState {
-            exists: true,
-            found: has(ONAME_KNOW_ARTI),
-            wish: has(ONAME_WISH),
-            gift: has(ONAME_GIFT),
-            via_dip: has(ONAME_VIA_DIP),
-            named: has(ONAME_VIA_NAMING),
-            level_defined: has(ONAME_LEVEL_DEF),
-            bones: has(ONAME_BONES),
-            random: has(ONAME_RANDOM),
-        };
-    }
-
     /// The first thing the hero has that gives them property `p`.
     /// C: artifact.c:what_gives()
     /// C: artifact.c:abil_to_adtyp()
@@ -377,7 +306,8 @@ impl Game {
             nethack_data::tables::ids::ONAME_NO_FLAGS,
         );
         self.objects.get_mut(object).artifact = m as i8;
-        self.artifact_origin(object, ONAME_RANDOM);
+        self.catalog
+            .artifact_origin(&self.objects, object, ONAME_RANDOM);
         let o = self.objects.get_mut(object);
         let new_special = i32::from(o.special) + i32::from(art.generation_bonus);
         if adjust_special && (-10..10).contains(&new_special) {
@@ -413,7 +343,8 @@ impl Game {
         let extensions = o.extensions.get_or_insert_with(Default::default);
         extensions.name = (!name.is_empty()).then(|| name.to_owned());
         if !name.is_empty() {
-            self.artifact_exists(object, name, true, origin_flags);
+            self.objects
+                .artifact_exists(&mut self.catalog, object, name, true, origin_flags);
         }
         if self.objects.get(object).artifact != 0 {
             // Can't dual-wield with artifact as secondary weapon.
@@ -452,6 +383,92 @@ impl Game {
             self.update_inventory();
         }
         object
+    }
+}
+
+impl ObjectStore {
+    /// Records that object `object` named `name` became (`made`) or stopped
+    /// being an artifact, with the origin in `flags` (C `ONAME_*`).
+    /// C: artifact.c:artifact_exists()
+    pub(crate) fn artifact_exists(
+        &mut self,
+        catalog: &mut Catalog,
+        object: ObjectId,
+        name: &str,
+        made: bool,
+        flags: u32,
+    ) {
+        if name.is_empty() {
+            return;
+        }
+        let object_type = self.get(object).kind;
+        let Some(m) = catalog
+            .artifacts
+            .list
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
+            .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
+            .map(|(m, _)| m)
+        else {
+            return;
+        };
+        let o = self.get_mut(object);
+        o.artifact = if made { m as i8 } else { 0 };
+        o.age = 0;
+        if o.kind == nethack_data::tables::ids::RIN_INCREASE_DAMAGE {
+            o.special = 0;
+        }
+        if made {
+            let mut flags = flags;
+            if flags
+                & (ONAME_VIA_NAMING
+                    | ONAME_WISH
+                    | ONAME_GIFT
+                    | ONAME_VIA_DIP
+                    | ONAME_LEVEL_DEF
+                    | ONAME_BONES
+                    | ONAME_RANDOM)
+                == 0
+            {
+                flags |= ONAME_RANDOM;
+            }
+            catalog.artifact_origin(self, object, flags);
+        } else {
+            catalog.artifacts.states[m] = ArtifactState::default();
+        }
+    }
+}
+
+impl Catalog {
+    /// Marks the artifact that object `object` is as existing, with the
+    /// origin in `origin_flags` (C `ONAME_*`).
+    ///
+    /// C reports an origin other than exactly one with impossible().
+    /// C: artifact.c:artifact_origin()
+    pub(crate) fn artifact_origin(
+        &mut self,
+        objects: &ObjectStore,
+        object: ObjectId,
+        origin_flags: u32,
+    ) {
+        let a = objects.get(object).artifact;
+        if a == 0 {
+            return;
+        }
+        let has = |flag: u32| origin_flags & flag != 0;
+        self.artifacts.states[a as usize] = ArtifactState {
+            exists: true,
+            found: has(ONAME_KNOW_ARTI),
+            wish: has(ONAME_WISH),
+            gift: has(ONAME_GIFT),
+            via_dip: has(ONAME_VIA_DIP),
+            named: has(ONAME_VIA_NAMING),
+            level_defined: has(ONAME_LEVEL_DEF),
+            bones: has(ONAME_BONES),
+            random: has(ONAME_RANDOM),
+        };
     }
 }
 
@@ -524,6 +541,36 @@ pub fn find_artifact_by_name(
         .map(|a| (a.name.unwrap_or_default(), a.object_type))
 }
 
+/// Whether dragon armor of type `kind` protects from `damage_type`.
+/// C: artifact.c:defends()
+/// C macro: obj.h:Is_dragon_mail()
+/// C macro: obj.h:Is_dragon_scales()
+pub(crate) fn dragon_armor_defends(damage_type: DamageType, kind: ObjectTypeId) -> bool {
+    use nethack_data::tables::ids::*;
+    let mut object_type = kind;
+    let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
+    if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
+        return false;
+    }
+    // Mail as scales, to simplify the tests.
+    if mail {
+        object_type.0 += GRAY_DRAGON_SCALES.0 - GRAY_DRAGON_SCALE_MAIL.0;
+    }
+    match damage_type {
+        AD_MAGM => object_type == GRAY_DRAGON_SCALES,
+        AD_HALU => object_type == GOLD_DRAGON_SCALES,
+        AD_FIRE => object_type == RED_DRAGON_SCALES,
+        AD_COLD => object_type == WHITE_DRAGON_SCALES,
+        AD_DRST | AD_DISE => object_type == GREEN_DRAGON_SCALES,
+        AD_SLEE | AD_PLYS => object_type == ORANGE_DRAGON_SCALES,
+        AD_DISN | AD_DRLI => object_type == BLACK_DRAGON_SCALES,
+        AD_ELEC | AD_SLOW => object_type == BLUE_DRAGON_SCALES,
+        AD_ACID | AD_STON => object_type == YELLOW_DRAGON_SCALES,
+        // Silver dragon scales resist no particular attack.
+        _ => false,
+    }
+}
+
 impl Game {
     /// Marks artifact `object` as found if it was not yet, and logs it.
     /// C: artifact.c:find_artifact()
@@ -546,142 +593,6 @@ impl Game {
             let name = self.bare_artifact_name(object);
             self.live_log(LOG_ARTIFACT, &format!("found {name}{place}"));
         }
-    }
-
-    /// Whether `name` is an artifact's name that object `object` may not be
-    /// given: a restricted or never-generated artifact of a type the hero
-    /// cannot tell from `object`'s, or any artifact for a stack.
-    /// C: artifact.c:restrict_name()
-    pub fn restrict_name(&self, object: ObjectId, name: &[u8]) -> bool {
-        if name.is_empty() {
-            return false;
-        }
-        let name = skip_the(name);
-        let o = self.objects.get(object);
-        let object_type = o.kind.index();
-        let object_class = self.catalog.object_types.types[object_type].class;
-        let mut same_type = vec![false; NUM_OBJECTS as usize];
-        same_type[object_type] = true;
-        if !self.catalog.object_types.types[object_type].name_known
-            && let Some(description) = self.catalog.object_types.description(object_type)
-        {
-            let (low, high) = self.catalog.object_types.shuffle_range(object_type);
-            for i in self.catalog.object_types.bases[object_class as usize] as usize
-                ..NUM_OBJECTS as usize
-            {
-                if self.catalog.object_types.types[i].class != object_class {
-                    break;
-                }
-                if !self.catalog.object_types.types[i].name_known
-                    && let Some(other) = self.catalog.object_types.description(i)
-                    && (description == other || (low..=high).contains(&i))
-                {
-                    same_type[i] = true;
-                }
-            }
-        }
-        for a in self.catalog.artifacts.list[1..]
-            .iter()
-            .take_while(|a| a.object_type != ObjectTypeId(0))
-        {
-            if !same_type[a.object_type.index()] {
-                continue;
-            }
-            let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
-            if artifact_name == name {
-                return a.special_effects.intersects(SPFX_NOGEN | SPFX_RESTR) || o.quantity > 1;
-            }
-        }
-        false
-    }
-
-    /// Whether artifact `object` has special ability `ability` (`SPFX_*`).
-    /// C: artifact.c:spec_ability()
-    pub fn has_special_ability(&self, object: ObjectId, ability: ArtifactEffects) -> bool {
-        let artifact_index = self.objects.get(object).artifact as i16;
-        let is_artifact =
-            artifact_index > 0 && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
-        is_artifact
-            && self
-                .artifact_entry(object)
-                .special_effects
-                .intersects(ability)
-    }
-
-    /// Whether carrying `object` changes luck.
-    /// C: artifact.c:confers_luck()
-    pub fn confers_luck(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        if o.kind == nethack_data::tables::ids::LUCKSTONE {
-            return true;
-        }
-        o.artifact != 0 && self.has_special_ability(object, SPFX_LUCK)
-    }
-
-    /// C: artifact.c:get_artifact()
-    pub(crate) fn artifact_entry(&self, object: ObjectId) -> &Artifact {
-        let artifact_index = self.objects.get(object).artifact as i16;
-        let index = if artifact_index > 0
-            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
-        {
-            artifact_index as usize
-        } else {
-            0
-        };
-        &self.catalog.artifacts.list[index]
-    }
-
-    /// Whether object `object`, wielded or worn, protects from damage type
-    /// `damage_type`: an artifact's defense, or dragon armor's.
-    /// C: artifact.c:defends()
-    pub(crate) fn defends(&self, damage_type: DamageType, object: ObjectId) -> bool {
-        use nethack_data::tables::ids::*;
-        if self.objects.get(object).artifact as i16 > 0
-            && (self.objects.get(object).artifact as i16) < AFTER_LAST_ARTIFACT
-        {
-            return self.artifact_entry(object).defense.damage_type == damage_type;
-        }
-        self.dragon_armor_defends(damage_type, self.objects.get(object).kind)
-    }
-
-    /// Whether dragon armor of type `kind` protects from `damage_type`.
-    /// C: artifact.c:defends()
-    /// C macro: obj.h:Is_dragon_mail()
-    /// C macro: obj.h:Is_dragon_scales()
-    pub(crate) fn dragon_armor_defends(&self, damage_type: DamageType, kind: ObjectTypeId) -> bool {
-        use nethack_data::tables::ids::*;
-        let mut object_type = kind;
-        let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
-        if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
-            return false;
-        }
-        // Mail as scales, to simplify the tests.
-        if mail {
-            object_type.0 += GRAY_DRAGON_SCALES.0 - GRAY_DRAGON_SCALE_MAIL.0;
-        }
-        match damage_type {
-            AD_MAGM => object_type == GRAY_DRAGON_SCALES,
-            AD_HALU => object_type == GOLD_DRAGON_SCALES,
-            AD_FIRE => object_type == RED_DRAGON_SCALES,
-            AD_COLD => object_type == WHITE_DRAGON_SCALES,
-            AD_DRST | AD_DISE => object_type == GREEN_DRAGON_SCALES,
-            AD_SLEE | AD_PLYS => object_type == ORANGE_DRAGON_SCALES,
-            AD_DISN | AD_DRLI => object_type == BLACK_DRAGON_SCALES,
-            AD_ELEC | AD_SLOW => object_type == BLUE_DRAGON_SCALES,
-            AD_ACID | AD_STON => object_type == YELLOW_DRAGON_SCALES,
-            // Silver dragon scales resist no particular attack.
-            _ => false,
-        }
-    }
-
-    /// Whether artifact `object` protects its carrier from damage type
-    /// `damage_type`.
-    /// C: artifact.c:defends_when_carried()
-    pub(crate) fn defends_when_carried(&self, damage_type: DamageType, object: ObjectId) -> bool {
-        let artifact_index = self.objects.get(object).artifact as i16;
-        artifact_index > 0
-            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
-            && self.artifact_entry(object).carried_defense.damage_type == damage_type
     }
 
     /// Whether artifact `artifact` is made to harm monsters like `monster`.
@@ -721,7 +632,7 @@ impl Game {
         if number <= 0 || number >= AFTER_LAST_ARTIFACT {
             return ArtifactTouch::Accepted;
         }
-        let artifact = *self.artifact_entry(object);
+        let artifact = *self.objects.artifact_entry(&self.catalog, object);
         let effects = artifact.special_effects;
         // All quest artifacts are self-willed.
         let self_willed = effects.contains(SPFX_INTEL);
@@ -822,7 +733,7 @@ impl Game {
         if number <= 0 || number >= nethack_data::tables::ids::AFTER_LAST_ARTIFACT {
             return true;
         }
-        let artifact = self.artifact_entry(object);
+        let artifact = self.objects.artifact_entry(&self.catalog, object);
         // All quest artifacts are self-willed.
         let self_willed = artifact.special_effects.contains(SPFX_INTEL);
         let t = self.monster_type_of(monster);
@@ -841,6 +752,137 @@ impl Game {
         // them even if their alignments happen to match.
         bad_alignment |= self.bane_applies_to_monster(artifact, monster);
         !(bad_alignment || (bad_class && self_willed))
+    }
+}
+
+impl ObjectStore {
+    /// Whether `name` is an artifact's name that object `object` may not be
+    /// given: a restricted or never-generated artifact of a type the hero
+    /// cannot tell from `object`'s, or any artifact for a stack.
+    /// C: artifact.c:restrict_name()
+    pub fn restrict_name(&self, catalog: &Catalog, object: ObjectId, name: &[u8]) -> bool {
+        if name.is_empty() {
+            return false;
+        }
+        let name = skip_the(name);
+        let o = self.get(object);
+        let object_type = o.kind.index();
+        let object_class = catalog.object_types.types[object_type].class;
+        let mut same_type = vec![false; NUM_OBJECTS as usize];
+        same_type[object_type] = true;
+        if !catalog.object_types.types[object_type].name_known
+            && let Some(description) = catalog.object_types.description(object_type)
+        {
+            let (low, high) = catalog.object_types.shuffle_range(object_type);
+            for i in
+                catalog.object_types.bases[object_class as usize] as usize..NUM_OBJECTS as usize
+            {
+                if catalog.object_types.types[i].class != object_class {
+                    break;
+                }
+                if !catalog.object_types.types[i].name_known
+                    && let Some(other) = catalog.object_types.description(i)
+                    && (description == other || (low..=high).contains(&i))
+                {
+                    same_type[i] = true;
+                }
+            }
+        }
+        for a in catalog.artifacts.list[1..]
+            .iter()
+            .take_while(|a| a.object_type != ObjectTypeId(0))
+        {
+            if !same_type[a.object_type.index()] {
+                continue;
+            }
+            let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
+            if artifact_name == name {
+                return a.special_effects.intersects(SPFX_NOGEN | SPFX_RESTR) || o.quantity > 1;
+            }
+        }
+        false
+    }
+
+    /// Whether artifact `object` has special ability `ability` (`SPFX_*`).
+    /// C: artifact.c:spec_ability()
+    pub fn has_special_ability(
+        &self,
+        catalog: &Catalog,
+        object: ObjectId,
+        ability: ArtifactEffects,
+    ) -> bool {
+        let artifact_index = self.get(object).artifact as i16;
+        let is_artifact =
+            artifact_index > 0 && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
+        is_artifact
+            && self
+                .artifact_entry(catalog, object)
+                .special_effects
+                .intersects(ability)
+    }
+
+    /// Whether carrying `object` changes luck.
+    /// C: artifact.c:confers_luck()
+    pub fn confers_luck(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        if o.kind == nethack_data::tables::ids::LUCKSTONE {
+            return true;
+        }
+        o.artifact != 0 && self.has_special_ability(catalog, object, SPFX_LUCK)
+    }
+
+    /// C: artifact.c:get_artifact()
+    pub(crate) fn artifact_entry<'a>(
+        &self,
+        catalog: &'a Catalog,
+        object: ObjectId,
+    ) -> &'a Artifact {
+        let artifact_index = self.get(object).artifact as i16;
+        let index = if artifact_index > 0
+            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
+        {
+            artifact_index as usize
+        } else {
+            0
+        };
+        &catalog.artifacts.list[index]
+    }
+
+    /// Whether object `object`, wielded or worn, protects from damage type
+    /// `damage_type`: an artifact's defense, or dragon armor's.
+    /// C: artifact.c:defends()
+    pub(crate) fn defends(
+        &self,
+        catalog: &Catalog,
+        damage_type: DamageType,
+        object: ObjectId,
+    ) -> bool {
+        use nethack_data::tables::ids::*;
+        if self.get(object).artifact as i16 > 0
+            && (self.get(object).artifact as i16) < AFTER_LAST_ARTIFACT
+        {
+            return self.artifact_entry(catalog, object).defense.damage_type == damage_type;
+        }
+        dragon_armor_defends(damage_type, self.get(object).kind)
+    }
+
+    /// Whether artifact `object` protects its carrier from damage type
+    /// `damage_type`.
+    /// C: artifact.c:defends_when_carried()
+    pub(crate) fn defends_when_carried(
+        &self,
+        catalog: &Catalog,
+        damage_type: DamageType,
+        object: ObjectId,
+    ) -> bool {
+        let artifact_index = self.get(object).artifact as i16;
+        artifact_index > 0
+            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
+            && self
+                .artifact_entry(catalog, object)
+                .carried_defense
+                .damage_type
+                == damage_type
     }
 }
 
@@ -939,25 +981,21 @@ impl Game {
             // Say first that the hero has arrived, if that is pending.
             self.report_materializing();
             if !blind {
-                let glows = self.object_tense(blade, glow_verb(count));
+                let glows = self
+                    .objects
+                    .object_tense(&self.catalog, blade, glow_verb(count));
                 let color = self.hero.glow_color(&mut self.rng, artifact);
                 let end = if new > old { '!' } else { '.' };
                 self.print_message(&format!("{name} {glows} {color}{end}"));
             } else if old == 0 {
-                let quivers = self.object_tense(blade, glow_verb(0));
+                let quivers = self
+                    .objects
+                    .object_tense(&self.catalog, blade, glow_verb(0));
                 self.print_message(&format!("{name} {quivers} slightly."));
             }
         } else if count == 0 && warned > 0 {
             self.print_message(&format!("{name} stops {was}ing."));
         }
-    }
-
-    /// The artifact that `object` is, if it is one.
-    /// C: artifact.c:get_artifact()
-    pub(crate) fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
-        let number = self.objects.get(object).artifact as i16;
-        (number > 0 && number < AFTER_LAST_ARTIFACT)
-            .then(|| self.catalog.artifacts.list[number as usize])
     }
 
     /// C macro: obj.h:u_wield_art()
@@ -975,6 +1013,16 @@ impl Game {
         let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
             && artifact == self.hero_extras.role.quest_artifact
+    }
+}
+
+impl ObjectStore {
+    /// The artifact that `object` is, if it is one.
+    /// C: artifact.c:get_artifact()
+    pub(crate) fn artifact_of(&self, catalog: &Catalog, object: ObjectId) -> Option<Artifact> {
+        let number = self.get(object).artifact as i16;
+        (number > 0 && number < AFTER_LAST_ARTIFACT)
+            .then(|| catalog.artifacts.list[number as usize])
     }
 }
 

@@ -83,7 +83,7 @@ impl Game {
                     .objects
                     .next_here_chain(Some(top))
                     .into_iter()
-                    .any(|o| !self.is_petrifying_corpse(o))
+                    .any(|o| !self.objects.is_petrifying_corpse(&self.catalog, o))
         } else {
             false
         };
@@ -251,7 +251,7 @@ impl Game {
             let hero = self.hero.position;
             let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
             for object in self.objects.next_here_chain(pile) {
-                if self.is_weapon_or_tool(object) {
+                if self.objects.is_weapon_or_tool(&self.catalog, object) {
                     let name = self.full_object_name(object);
                     self.you(&format!("fell on {name}."));
                     let damage = self.rng.roll(3);

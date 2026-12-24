@@ -20,6 +20,7 @@ use super::JAPANESE_ITEMS;
 use super::grammar::{
     an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
 };
+use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::object::ObjectStore;
@@ -182,7 +183,7 @@ impl Game {
             return false;
         }
         if !self.program.state.game_over && self.options.instance_flags.override_id == 0 {
-            return !self.not_fully_identified(object);
+            return !self.objects.not_fully_identified(&self.catalog, object);
         }
         true
     }
@@ -270,7 +271,10 @@ impl Game {
                 };
             }
             WEAPON_CLASS | VENOM_CLASS | TOOL_CLASS => {
-                if o.class == WEAPON_CLASS && self.is_poisonable(object) && o.poisoned() {
+                if o.class == WEAPON_CLASS
+                    && self.objects.is_poisonable(&self.catalog, object)
+                    && o.poisoned()
+                {
                     buf.push_str("poisoned ");
                 }
                 let wet_towel = object_type == TOWEL && o.special > 0;
@@ -290,7 +294,7 @@ impl Game {
                     }),
                 }
                 if object_type == FIGURINE && species != i32::from(NON_PM.0) {
-                    let monster_name = self.object_monster_name(object);
+                    let monster_name = self.objects.object_monster_name(&self.catalog, object);
                     buf.push_str(&format!(" of {}{monster_name}", just_an(monster_name)));
                 } else if wet_towel && self.options.wizard_mode {
                     buf.push_str(&format!(" ({})", o.special));
@@ -368,7 +372,8 @@ impl Game {
             COIN_CLASS | CHAIN_CLASS => buf = actual_name.to_owned(),
             ROCK_CLASS => {
                 if object_type == STATUE && species != i32::from(NON_PM.0) {
-                    let statue_species_name = self.object_monster_name(object);
+                    let statue_species_name =
+                        self.objects.object_monster_name(&self.catalog, object);
                     let monster_type = &self.catalog.monster_types[species as usize];
                     let article = if monster_type.type_is_proper_name() {
                         ""
@@ -636,7 +641,7 @@ impl Game {
         } else {
             true
         };
-        if !self.is_damageable(object) && !is_crysknife {
+        if !self.objects.is_damageable(&self.catalog, object) && !is_crysknife {
             return;
         }
         let degree = |n: u8| match n {
@@ -646,9 +651,9 @@ impl Game {
         };
         if o.erosion != 0 && !is_crysknife {
             prefix.push_str(degree(o.erosion));
-            prefix.push_str(if self.is_rust_prone(object) {
+            prefix.push_str(if self.objects.is_rust_prone(&self.catalog, object) {
                 "rusty "
-            } else if self.is_crackable(object) {
+            } else if self.objects.is_crackable(&self.catalog, object) {
                 "cracked "
             } else {
                 "burnt "
@@ -656,7 +661,7 @@ impl Game {
         }
         if o.corrosion != 0 && !is_crysknife {
             prefix.push_str(degree(o.corrosion));
-            prefix.push_str(if self.is_corrodeable(object) {
+            prefix.push_str(if self.objects.is_corrodeable(&self.catalog, object) {
                 "corroded "
             } else {
                 "rotted "
@@ -665,15 +670,15 @@ impl Game {
         if rust_known && o.erosion_proof {
             prefix.push_str(if is_crysknife {
                 "fixed "
-            } else if self.is_rust_prone(object) {
+            } else if self.objects.is_rust_prone(&self.catalog, object) {
                 "rustproof "
-            } else if self.is_corrodeable(object) {
+            } else if self.objects.is_corrodeable(&self.catalog, object) {
                 "corrodeproof "
-            } else if self.is_flammable(object) {
+            } else if self.objects.is_flammable(&self.catalog, object) {
                 "fireproof "
-            } else if self.is_crackable(object) {
+            } else if self.objects.is_crackable(&self.catalog, object) {
                 "tempered "
-            } else if self.is_rottable(object) {
+            } else if self.objects.is_rottable(&self.catalog, object) {
                 "rotproof "
             } else {
                 ""
@@ -833,7 +838,7 @@ impl Game {
             ));
         }
 
-        let class = if self.is_weapon_tool(object) {
+        let class = if self.objects.is_weapon_tool(&self.catalog, object) {
             WEAPON_CLASS
         } else {
             o.class
@@ -955,7 +960,12 @@ impl Game {
                     {
                         corpse_name_flags |= CXN_ADDGNDR;
                     }
-                    let corpse_text = self.corpse_name(object, Some(&prefix), corpse_name_flags);
+                    let corpse_text = self.objects.corpse_name(
+                        &self.catalog,
+                        object,
+                        Some(&prefix),
+                        corpse_name_flags,
+                    );
                     prefix = format!("{corpse_text} ");
                 } else if o.kind == EGG {
                     if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
@@ -1025,16 +1035,17 @@ impl Game {
             let tethered = o.kind == AKLYS;
             if (o.quantity != 1
                 || if o.class == WEAPON_CLASS {
-                    self.is_ammo(object) || self.is_missile(object)
+                    self.objects.is_ammo(&self.catalog, object)
+                        || self.objects.is_missile(&self.catalog, object)
                 } else {
-                    !self.is_weapon_tool(object)
+                    !self.objects.is_weapon_tool(&self.catalog, object)
                 })
                 && !two_weapon_primary
             {
                 base.push_str(" (wielded)");
             } else {
                 let hand = self.body_part(HAND);
-                let hand_s = if self.bimanual(object) {
+                let hand_s = if self.objects.bimanual(&self.catalog, object) {
                     String::from_utf8_lossy(&make_plural(hand.as_bytes())).into_owned()
                 } else {
                     format!(
@@ -1096,7 +1107,7 @@ impl Game {
         if o.worn_mask.contains(W_QUIVER) {
             let quantity_type = match o.class {
                 WEAPON_CLASS => {
-                    if !self.is_ammo(object) {
+                    if !self.objects.is_ammo(&self.catalog, object) {
                         3
                     } else if self.catalog.object_types.types[o.kind.index()].subtype != -P_BOW.0 {
                         2
@@ -1150,44 +1161,6 @@ impl Game {
         let mut out = prefix + &base;
         out.truncate(crate::interface::message::BUFSZ - 1);
         out
-    }
-
-    /// Whether the hero lacks some knowledge of `object`.
-    /// C: objnam.c:not_fully_identified()
-    pub(crate) fn not_fully_identified(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        if o.class == COIN_CLASS {
-            return false;
-        }
-        if !o.known
-            || !o.description_known
-            || (!o.buc_known && o.kind != SCR_MAIL)
-            || !self.catalog.object_types.types[o.kind.index()].name_known
-        {
-            return true;
-        }
-        if (!o.contents_known && (Self::is_container(o.kind) || o.kind == STATUE))
-            || (!o.lock_known && (LARGE_BOX..=CHEST).contains(&o.kind))
-        {
-            return true;
-        }
-        if o.artifact != 0
-            && self
-                .catalog
-                .undiscovered_artifact(ArtifactNumber(i16::from(o.artifact)))
-        {
-            return true;
-        }
-        if o.erosion_proof_known
-            || (o.class != ARMOR_CLASS
-                && o.class != WEAPON_CLASS
-                && !self.is_weapon_tool(object)
-                && o.class != BALL_CLASS)
-        {
-            false
-        } else {
-            self.is_damageable(object)
-        }
     }
 
     /// `function`'s name for `object` as if there were only one; a corpse's
@@ -1284,102 +1257,13 @@ impl Game {
         capitalized(self.the(s))
     }
 
-    /// The name of corpse (or glob) `object` with its monster type,
-    /// `adjective` (C's curse state, "partly eaten" and the like) placed
-    /// to suit the name, and the article `name_flags` asks for.
-    /// C: objnam.c:corpse_xname()
-    pub(crate) fn corpse_name(
-        &self,
-        object: ObjectId,
-        adjective: Option<&str>,
-        name_flags: u32,
-    ) -> String {
-        let o = self.objects.get(object);
-        let species = o.corpse_species;
-        let ignore_quan = name_flags & CXN_SINGULAR != 0;
-        let mut no_prefix = name_flags & CXN_NO_PFX != 0;
-        let mut the_prefix = name_flags & CXN_PFX_THE != 0;
-        let mut any_prefix = name_flags & CXN_ARTICLE != 0;
-        let omit_corpse = name_flags & CXN_NOCORPSE != 0;
-        let gender_prefix = name_flags & CXN_ADDGNDR != 0;
-        let glob = o.kind != CORPSE && o.globby;
-        let mut possessive = false;
-        let monster_name = if glob {
-            self.catalog.object_types.types[o.kind.index()]
-                .name
-                .unwrap_or("")
-                .to_owned()
-        } else if species == i32::from(NON_PM.0) {
-            "thing".to_owned()
-        } else {
-            let mut monster_name = self.object_monster_name(object).to_owned();
-            let monster_type = &self.catalog.monster_types[species as usize];
-            if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
-                monster_name = String::from_utf8_lossy(&nethack_data::support::util::s_suffix(
-                    monster_name.as_bytes(),
-                ))
-                .into_owned();
-                possessive = true;
-                if monster_type.type_is_proper_name() {
-                    no_prefix = true;
-                } else if the_unique_monster(monster_type) && !no_prefix {
-                    the_prefix = true;
-                }
-            }
-            monster_name
-        };
-        if no_prefix {
-            the_prefix = false;
-            any_prefix = false;
-        } else if the_prefix {
-            any_prefix = false;
-        }
-        let mut name_text = String::new();
-        if the_prefix {
-            name_text.push_str("the ");
-        }
-        let gender = if gender_prefix && o.special & CORPSTAT_MALE != 0 {
-            "male "
-        } else if gender_prefix && o.special & CORPSTAT_FEMALE != 0 {
-            "female "
-        } else {
-            ""
-        };
-        match adjective.filter(|a| !a.is_empty()) {
-            None => name_text.push_str(&format!("{gender}{monster_name}")),
-            Some(adj) => {
-                if possessive {
-                    name_text.push_str(&format!("{monster_name} {gender}{adj}"));
-                } else {
-                    name_text.push_str(&format!("{adj} {gender}{monster_name}"));
-                }
-                name_text = String::from_utf8_lossy(&nethack_data::support::util::collapse_spaces(
-                    name_text.as_bytes(),
-                ))
-                .into_owned();
-                if adj.as_bytes()[0].is_ascii_digit() {
-                    any_prefix = false;
-                }
-            }
-        }
-        if !glob && !omit_corpse {
-            name_text.push_str(" corpse");
-            if o.quantity > 1 && !ignore_quan {
-                name_text.push('s');
-                any_prefix = false;
-            }
-        }
-        if any_prefix {
-            name_text = an(&name_text);
-        }
-        name_text
-    }
-
     /// [`Game::object_name`] with a corpse's monster type.
     /// C: objnam.c:cxname()
     pub fn object_name_with_corpse(&mut self, object: ObjectId) -> String {
         if self.objects.get(object).kind == CORPSE {
-            return self.corpse_name(object, None, CXN_NORMAL);
+            return self
+                .objects
+                .corpse_name(&self.catalog, object, None, CXN_NORMAL);
         }
         self.object_name(object)
     }
@@ -1391,7 +1275,9 @@ impl Game {
         object: ObjectId,
     ) -> String {
         if self.objects.get(object).kind == CORPSE {
-            return self.corpse_name(object, None, CXN_SINGULAR);
+            return self
+                .objects
+                .corpse_name(&self.catalog, object, None, CXN_SINGULAR);
         }
         self.object_name_with_flags(object, true)
     }
@@ -1427,7 +1313,8 @@ impl Game {
         let saved_name_known = self.catalog.object_types.types[object_type.index()].name_known;
         self.catalog.object_types.types[object_type.index()].name_known = true;
         let mut buf = if object_type == CORPSE {
-            self.corpse_name(object, None, CXN_NORMAL)
+            self.objects
+                .corpse_name(&self.catalog, object, None, CXN_NORMAL)
         } else if object_type == SLIME_MOLD {
             format!("deadly slime mold{}", plural_suffix(saved_object.quantity))
         } else {
@@ -1456,7 +1343,7 @@ impl Game {
         }
         if let Some(verb) = verb {
             // The name is shortened if need be so that the verb fits.
-            let tense = self.object_tense(object, verb);
+            let tense = self.objects.object_tense(&self.catalog, object, verb);
             let room = crate::interface::message::BUFSZ.saturating_sub(2 + tense.len());
             base.truncate(base.floor_char_boundary(room));
             base.push(' ');
@@ -1472,29 +1359,9 @@ impl Game {
         let mut base = self.the_upper(&x);
         if let Some(verb) = verb {
             base.push(' ');
-            base.push_str(&self.object_tense(object, verb));
+            base.push_str(&self.objects.object_tense(&self.catalog, object, verb));
         }
         base
-    }
-
-    /// More than one, or the Eyes of the Overworld once known.
-    /// C macro: obj.h:is_plural()
-    pub(crate) fn is_plural(&self, o: ObjectId) -> bool {
-        let o = self.objects.get(o);
-        o.quantity != 1
-            || (ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
-                && !self
-                    .catalog
-                    .undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
-    }
-
-    /// `verb` (given in the plural) in the tense `object` takes.
-    /// C: objnam.c:otense()
-    pub(crate) fn object_tense(&self, object: ObjectId, verb: &str) -> String {
-        if !self.is_plural(object) {
-            return verb_tense(None, verb);
-        }
-        verb.to_owned()
     }
 
     /// The most basic name of `object`: its type's description or, if
@@ -1807,34 +1674,6 @@ impl Game {
         result
     }
 
-    /// The monster type named by corpse, statue or figurine `object`, in its
-    /// recorded gender.
-    /// C: do_name.c:obj_pmname()
-    pub(crate) fn object_monster_name(&self, object: ObjectId) -> &'static str {
-        let o = self.objects.get(object);
-        if (o.kind == CORPSE || o.kind == STATUE || o.kind == FIGURINE)
-            && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
-        {
-            let gender_bits = o.special & CORPSTAT_GENDER;
-            let gender = if gender_bits == CORPSTAT_MALE {
-                MALE
-            } else if gender_bits == CORPSTAT_FEMALE {
-                FEMALE
-            } else {
-                NEUTRAL
-            };
-            let mut species = o.corpse_species;
-            if species == i32::from(PM_ALIGNED_CLERIC.0) && gender_bits == CORPSTAT_RANDOM {
-                species = i32::from(PM_CLERIC.0);
-            }
-            let names = &self.catalog.monster_types[species as usize].names;
-            return names[gender as usize]
-                .or(names[NEUTRAL as usize])
-                .expect("a name");
-        }
-        panic!("obj_pmname otyp:{},corpsenm:{}", o.kind.0, o.corpse_species);
-    }
-
     /// What armor `armor` is called simply: "suit", "cloak", "helm" and
     /// so on.
     /// C: objnam.c:armor_simple_name()
@@ -2024,6 +1863,180 @@ impl Game {
             }
         }
         self.catalog.capitalized_monsters = Some(names);
+    }
+}
+
+impl ObjectStore {
+    /// Whether the hero lacks some knowledge of `object`.
+    /// C: objnam.c:not_fully_identified()
+    pub(crate) fn not_fully_identified(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        if o.class == COIN_CLASS {
+            return false;
+        }
+        if !o.known
+            || !o.description_known
+            || (!o.buc_known && o.kind != SCR_MAIL)
+            || !catalog.object_types.types[o.kind.index()].name_known
+        {
+            return true;
+        }
+        if (!o.contents_known && (Game::is_container(o.kind) || o.kind == STATUE))
+            || (!o.lock_known && (LARGE_BOX..=CHEST).contains(&o.kind))
+        {
+            return true;
+        }
+        if o.artifact != 0 && catalog.undiscovered_artifact(ArtifactNumber(i16::from(o.artifact))) {
+            return true;
+        }
+        if o.erosion_proof_known
+            || (o.class != ARMOR_CLASS
+                && o.class != WEAPON_CLASS
+                && !self.is_weapon_tool(catalog, object)
+                && o.class != BALL_CLASS)
+        {
+            false
+        } else {
+            self.is_damageable(catalog, object)
+        }
+    }
+
+    /// The name of corpse (or glob) `object` with its monster type,
+    /// `adjective` (C's curse state, "partly eaten" and the like) placed
+    /// to suit the name, and the article `name_flags` asks for.
+    /// C: objnam.c:corpse_xname()
+    pub(crate) fn corpse_name(
+        &self,
+        catalog: &Catalog,
+        object: ObjectId,
+        adjective: Option<&str>,
+        name_flags: u32,
+    ) -> String {
+        let o = self.get(object);
+        let species = o.corpse_species;
+        let ignore_quan = name_flags & CXN_SINGULAR != 0;
+        let mut no_prefix = name_flags & CXN_NO_PFX != 0;
+        let mut the_prefix = name_flags & CXN_PFX_THE != 0;
+        let mut any_prefix = name_flags & CXN_ARTICLE != 0;
+        let omit_corpse = name_flags & CXN_NOCORPSE != 0;
+        let gender_prefix = name_flags & CXN_ADDGNDR != 0;
+        let glob = o.kind != CORPSE && o.globby;
+        let mut possessive = false;
+        let monster_name = if glob {
+            catalog.object_types.types[o.kind.index()]
+                .name
+                .unwrap_or("")
+                .to_owned()
+        } else if species == i32::from(NON_PM.0) {
+            "thing".to_owned()
+        } else {
+            let mut monster_name = self.object_monster_name(catalog, object).to_owned();
+            let monster_type = &catalog.monster_types[species as usize];
+            if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
+                monster_name = String::from_utf8_lossy(&nethack_data::support::util::s_suffix(
+                    monster_name.as_bytes(),
+                ))
+                .into_owned();
+                possessive = true;
+                if monster_type.type_is_proper_name() {
+                    no_prefix = true;
+                } else if the_unique_monster(monster_type) && !no_prefix {
+                    the_prefix = true;
+                }
+            }
+            monster_name
+        };
+        if no_prefix {
+            the_prefix = false;
+            any_prefix = false;
+        } else if the_prefix {
+            any_prefix = false;
+        }
+        let mut name_text = String::new();
+        if the_prefix {
+            name_text.push_str("the ");
+        }
+        let gender = if gender_prefix && o.special & CORPSTAT_MALE != 0 {
+            "male "
+        } else if gender_prefix && o.special & CORPSTAT_FEMALE != 0 {
+            "female "
+        } else {
+            ""
+        };
+        match adjective.filter(|a| !a.is_empty()) {
+            None => name_text.push_str(&format!("{gender}{monster_name}")),
+            Some(adj) => {
+                if possessive {
+                    name_text.push_str(&format!("{monster_name} {gender}{adj}"));
+                } else {
+                    name_text.push_str(&format!("{adj} {gender}{monster_name}"));
+                }
+                name_text = String::from_utf8_lossy(&nethack_data::support::util::collapse_spaces(
+                    name_text.as_bytes(),
+                ))
+                .into_owned();
+                if adj.as_bytes()[0].is_ascii_digit() {
+                    any_prefix = false;
+                }
+            }
+        }
+        if !glob && !omit_corpse {
+            name_text.push_str(" corpse");
+            if o.quantity > 1 && !ignore_quan {
+                name_text.push('s');
+                any_prefix = false;
+            }
+        }
+        if any_prefix {
+            name_text = an(&name_text);
+        }
+        name_text
+    }
+
+    /// More than one, or the Eyes of the Overworld once known.
+    /// C macro: obj.h:is_plural()
+    pub(crate) fn is_plural(&self, catalog: &Catalog, o: ObjectId) -> bool {
+        let o = self.get(o);
+        o.quantity != 1
+            || (ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
+                && !catalog.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
+    }
+
+    /// `verb` (given in the plural) in the tense `object` takes.
+    /// C: objnam.c:otense()
+    pub(crate) fn object_tense(&self, catalog: &Catalog, object: ObjectId, verb: &str) -> String {
+        if !self.is_plural(catalog, object) {
+            return verb_tense(None, verb);
+        }
+        verb.to_owned()
+    }
+
+    /// The monster type named by corpse, statue or figurine `object`, in its
+    /// recorded gender.
+    /// C: do_name.c:obj_pmname()
+    pub(crate) fn object_monster_name(&self, catalog: &Catalog, object: ObjectId) -> &'static str {
+        let o = self.get(object);
+        if (o.kind == CORPSE || o.kind == STATUE || o.kind == FIGURINE)
+            && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+        {
+            let gender_bits = o.special & CORPSTAT_GENDER;
+            let gender = if gender_bits == CORPSTAT_MALE {
+                MALE
+            } else if gender_bits == CORPSTAT_FEMALE {
+                FEMALE
+            } else {
+                NEUTRAL
+            };
+            let mut species = o.corpse_species;
+            if species == i32::from(PM_ALIGNED_CLERIC.0) && gender_bits == CORPSTAT_RANDOM {
+                species = i32::from(PM_CLERIC.0);
+            }
+            let names = &catalog.monster_types[species as usize].names;
+            return names[gender as usize]
+                .or(names[NEUTRAL as usize])
+                .expect("a name");
+        }
+        panic!("obj_pmname otyp:{},corpsenm:{}", o.kind.0, o.corpse_species);
     }
 }
 

@@ -666,7 +666,8 @@ impl Game {
             MS_NURSE => {
                 let worn = self.hero_extras.worn;
                 let armed = worn.weapon.is_some_and(|w| {
-                    self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_tool(w)
+                    self.objects.get(w).class == WEAPON_CLASS
+                        || self.objects.is_weapon_tool(&self.catalog, w)
                 });
                 let dressed = [
                     worn.cloak,

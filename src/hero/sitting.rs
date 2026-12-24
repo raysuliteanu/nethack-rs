@@ -415,7 +415,7 @@ impl Game {
         let o = self.objects.get_mut(egg);
         o.special = 1;
         o.quantity = 1;
-        let weight = self.weight(egg);
+        let weight = self.objects.weight(&self.catalog, egg);
         self.objects.get_mut(egg).weight = weight as u32;
         // This sets hatch timers if appropriate.
         let species = egg_species_of_parent(&mut self.rng, self.hero.current_species, false);

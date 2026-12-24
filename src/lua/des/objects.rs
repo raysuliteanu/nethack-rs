@@ -421,7 +421,7 @@ fn create_object(
     let object_type = item.kind;
     if o.quantity > 0 && game.catalog.object_types.types[object_type.index()].merge {
         game.objects.get_mut(object).quantity = o.quantity;
-        game.objects.get_mut(object).weight = game.weight(object) as u32;
+        game.objects.get_mut(object).weight = game.objects.weight(&game.catalog, object) as u32;
     }
     if o.containment & SP_OBJ_CONTENT == 0
         && game.level_generation.filling_containers.is_empty()
@@ -444,7 +444,8 @@ fn create_object(
         match contained {
             Some(contained) => {
                 object = game.add_to_container(contained, object);
-                game.objects.get_mut(contained).weight = game.weight(contained) as u32;
+                game.objects.get_mut(contained).weight =
+                    game.objects.weight(&game.catalog, contained) as u32;
             }
             None => {
                 // The container was freed.
@@ -456,7 +457,8 @@ fn create_object(
                         .given_name()
                         .unwrap_or_default()
                         .to_owned();
-                    game.artifact_exists(
+                    game.objects.artifact_exists(
+                        &mut game.catalog,
                         object,
                         &name,
                         false,

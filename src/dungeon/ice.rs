@@ -158,7 +158,7 @@ impl Game {
         if kind != nethack_data::tables::ids::DART {
             o.trapped = false;
         }
-        let weight = self.weight(object);
+        let weight = self.objects.weight(&self.catalog, object);
         self.objects.get_mut(object).weight = weight as u32;
         self.place_object(object, x, y);
         if buries {

@@ -19,6 +19,7 @@
 use crate::action::potion::thrown::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, EYE, FACE, FOOT, HAND};
@@ -26,6 +27,7 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_GREASE, ErosionType};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
@@ -160,7 +162,7 @@ impl Game {
         } else {
             self.you(&format!("are hit by {what}{mark}"));
         }
-        let stony = object.is_some_and(|o| self.is_stone_missile(o));
+        let stony = object.is_some_and(|o| self.objects.is_stone_missile(&self.catalog, o));
         if acid && self.resists_acid(Creature::Hero) {
             self.print_message("It doesn't seem to hurt you.");
             self.monsters_notice_resistance(M_SEEN_ACID);
@@ -171,7 +173,9 @@ impl Game {
                 "It doesn't harm you."
             });
         } else {
-            if object.is_some_and(|o| self.material(o) == SILVER) && self.hero_hates_silver() {
+            if object.is_some_and(|o| self.objects.material(&self.catalog, o) == SILVER)
+                && self.hero_hates_silver()
+            {
                 self.print_message_the("silver sears your flesh!");
                 self.exercise(A_CON, false);
             }
@@ -190,12 +194,6 @@ impl Game {
         true
     }
 
-    /// C macro: obj.h:stone_missile()
-    pub(super) fn is_stone_missile(&self, object: ObjectId) -> bool {
-        matches!(self.material(object), GEMSTONE | MINERAL)
-            && self.objects.get(object).class != RING_CLASS
-    }
-
     /// Whether `object` breaks for having hit something.
     /// C: dothrow.c:should_mulch_missile()
     pub(super) fn missile_breaks(&mut self, object: ObjectId) -> bool {
@@ -204,7 +202,11 @@ impl Game {
         let t = &self.catalog.object_types.types[kind.index()];
         let (magic, tough) = (t.magic, t.tough);
         // Only ammo (excluding magic stones) or missiles will break.
-        if !(self.is_ammo(object) || self.is_missile(object)) || kind == BOOMERANG || magic {
+        if !(self.objects.is_ammo(&self.catalog, object)
+            || self.objects.is_missile(&self.catalog, object))
+            || kind == BOOMERANG
+            || magic
+        {
             return false;
         }
         let chance = 3 + self.objects.greatest_erosion(object) - special;
@@ -333,9 +335,12 @@ impl Game {
         let o = self.objects.get(object);
         let (kind, class, quantity, cursed) = (o.kind, o.class, o.quantity, o.cursed);
         let t = self.monster_type_of(monster);
-        let matching = weapon.is_some_and(|w| self.object_skill(object) == -self.object_skill(w));
-        let fires = self.is_ammo(object) && matching;
-        let able = if self.is_ammo(object) {
+        let matching = weapon.is_some_and(|w| {
+            self.objects.object_skill(&self.catalog, object)
+                == -self.objects.object_skill(&self.catalog, w)
+        });
+        let fires = self.objects.is_ammo(&self.catalog, object) && matching;
+        let able = if self.objects.is_ammo(&self.catalog, object) {
             matching
         } else {
             class == WEAPON_CLASS
@@ -366,7 +371,12 @@ impl Game {
             // Some randomness.
             count = self.rng.roll(count);
             let launcher_kind = launcher.map(|l| l.0);
-            count += self.volley_bonus(Species(t.index as i16), object, launcher_kind);
+            count += self.objects.volley_bonus(
+                &self.catalog,
+                Species(t.index as i16),
+                object,
+                launcher_kind,
+            );
             // Racial bonus.
             if (t.is_elf() && kind == ELVEN_ARROW && launcher_kind == Some(ELVEN_BOW))
                 || (t.is_orc() && kind == ORCISH_ARROW && launcher_kind == Some(ORCISH_BOW))
@@ -407,28 +417,6 @@ impl Game {
         true
     }
 
-    /// C: dothrow.c:multishot_class_bonus()
-    pub(super) fn volley_bonus(
-        &self,
-        species: Species,
-        object: ObjectId,
-        launcher: Option<ObjectTypeId>,
-    ) -> i32 {
-        let skill = self.object_skill(object);
-        let samurai = self.objects.get(object).kind == YA && launcher == Some(YUMI);
-        match species {
-            PM_CAVE_DWELLER => i32::from(skill == -P_SLING.0 || skill == P_SPEAR.0),
-            PM_MONK => i32::from(skill == -P_SHURIKEN.0),
-            PM_RANGER => i32::from(skill != P_DAGGER.0),
-            PM_ROGUE => i32::from(skill == P_DAGGER.0),
-            PM_NINJA => {
-                i32::from(skill == -P_SHURIKEN.0 || skill == -P_DART.0) + i32::from(samurai)
-            }
-            PM_SAMURAI => i32::from(samurai),
-            _ => 0,
-        }
-    }
-
     /// Monster `monster` throws `object`, or shoots it with `weapon`, at
     /// `target` or at the hero.
     /// C: mthrowu.c:monshoot()
@@ -467,7 +455,9 @@ impl Game {
                 let name = self.singular(object, Game::object_name);
                 self.with_article(object, &name)
             };
-            volley.shot = self.ammo_and_launcher(object, weapon);
+            volley.shot = self
+                .objects
+                .ammo_and_launcher(&self.catalog, object, weapon);
             let at = match target {
                 Some(target) => format!(" at {}", self.monster_name_or_someone(target)),
                 None => String::new(),
@@ -560,7 +550,7 @@ impl Game {
             return true;
         }
         let t = self.monster_type_of(monster);
-        let harmless = self.is_stone_missile(object) && t.passes_rocks();
+        let harmless = self.objects.is_stone_missile(&self.catalog, object) && t.passes_rocks();
         let mut damage = self.weapon_damage(object, creature);
         if kind == ACID_VENOM && self.resists_acid(creature) {
             damage = 0;
@@ -596,7 +586,8 @@ impl Game {
             let mark = exclamation(damage);
             self.print_message(&format!("{splat}{name} is hit{mark}"));
         }
-        if self.objects.get(object).poisoned() && self.is_poisonable(object) {
+        if self.objects.get(object).poisoned() && self.objects.is_poisonable(&self.catalog, object)
+        {
             if self.resists_poison(creature) {
                 if visible {
                     let name = self.monster_name(monster);
@@ -611,7 +602,9 @@ impl Game {
                 damage = self.monsters.get(monster).hit_points;
             }
         }
-        if self.material(object) == SILVER && self.creature_hates_silver(creature) {
+        if self.objects.material(&self.catalog, object) == SILVER
+            && self.creature_hates_silver(creature)
+        {
             let flesh = !t.noncorporeal() && !t.amorphous();
             if visible {
                 let mut name = self.monster_name(monster);
@@ -793,7 +786,7 @@ impl Game {
             BOULDER => bonus += 6,
             _ => {
                 if matches!(self.objects.get(object).class, WEAPON_CLASS | GEM_CLASS)
-                    || self.is_weapon_or_tool(object)
+                    || self.objects.is_weapon_or_tool(&self.catalog, object)
                 {
                     bonus += self.weapon_to_hit(object, Creature::Monster(monster));
                 }
@@ -835,67 +828,11 @@ impl Game {
     /// C: mthrowu.c:hits_bars(), for a monster's missile
     pub(crate) fn missile_hits_bars(&mut self, object: ObjectId, at: Coord, always: bool) -> bool {
         let Coord { x, y } = at;
-        let hits = self.hits_bars(object, always);
+        let hits = self.objects.hits_bars(&self.catalog, object, always);
         if hits {
             self.missile_strikes_bars(object, x, y);
         }
         hits
-    }
-
-    /// Whether `object` is too big to fly between iron bars, or hits them
-    /// `always`.
-    /// C: mthrowu.c:hits_bars()
-    pub(super) fn hits_bars(&self, object: ObjectId, always: bool) -> bool {
-        let o = self.objects.get(object);
-        let (kind, class, species) = (o.kind, o.class, o.corpse_species);
-        let bigger_than_tiny =
-            || species >= 0 && self.catalog.monster_types[species as usize].size > MZ_TINY;
-        let skill = self.object_skill(object);
-        always
-            || match class {
-                WEAPON_CLASS => {
-                    // But not dagger.
-                    skill != -P_BOW.0
-                        && skill != -P_CROSSBOW.0
-                        && skill != -P_DART.0
-                        && skill != -P_SHURIKEN.0
-                        && skill != P_SPEAR.0
-                        && skill != P_KNIFE.0
-                }
-                ARMOR_CLASS => skill != ARM_GLOVES,
-                TOOL_CLASS => !matches!(
-                    kind,
-                    SKELETON_KEY
-                        | LOCK_PICK
-                        | CREDIT_CARD
-                        | TALLOW_CANDLE
-                        | WAX_CANDLE
-                        | LENSES
-                        | TIN_WHISTLE
-                        | MAGIC_WHISTLE
-                ),
-                ROCK_CLASS => kind != STATUE || bigger_than_tiny(),
-                FOOD_CLASS => {
-                    (kind == CORPSE && bigger_than_tiny())
-                        || matches!(kind, MEAT_STICK | ENORMOUS_MEATBALL)
-                }
-                SPBOOK_CLASS | WAND_CLASS | BALL_CLASS | CHAIN_CLASS => true,
-                _ => false,
-            }
-    }
-
-    /// Whether `object` does no harm when it hits.
-    /// C: dothrow.c:harmless_missile()
-    pub(super) fn is_harmless_missile(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        match o.kind {
-            SLING | EUCALYPTUS_LEAF | KELP_FROND | SPRIG_OF_WOLFSBANE | FORTUNE_COOKIE
-            | PANCAKE => true,
-            RUBBER_HOSE | BAG_OF_TRICKS => o.special < 1,
-            SACK | OILSKIN_SACK | BAG_OF_HOLDING => o.contents.is_none(),
-            // Scrolls but not all paper objects.
-            _ => o.class == SCROLL_CLASS || self.material(object) == CLOTH,
-        }
     }
 
     /// Monster's missile `object` hits iron bars at (`x`, `y`); false if it
@@ -903,7 +840,10 @@ impl Game {
     /// C: mthrowu.c:hit_bars(), for a monster's missile
     /// C: dothrow.c:breaks()
     fn missile_strikes_bars(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
-        if self.break_test(object) {
+        if self
+            .objects
+            .break_test(&self.catalog, &mut self.rng, object)
+        {
             let acid = self.objects.get(object).kind == POT_ACID;
             let Coord {
                 x: from_x,
@@ -949,9 +889,9 @@ impl Game {
     /// C: mthrowu.c:hit_bars()
     pub(crate) fn bars_clang(&mut self, object: ObjectId) -> bool {
         let kind = self.objects.get(object).kind;
-        let material = self.material(object);
-        let harmless = self.is_harmless_missile(object);
-        let flimsy = self.is_flimsy(object);
+        let material = self.objects.material(&self.catalog, object);
+        let harmless = self.objects.is_harmless_missile(&self.catalog, object);
+        let flimsy = self.objects.is_flimsy(&self.catalog, object);
         if !self.hero.deaf() {
             let sound = if matches!(kind, BOULDER | HEAVY_IRON_BALL) {
                 "Whang"
@@ -1007,12 +947,12 @@ impl Game {
         self.context.loop_state.thrown_object = Some(missile);
         self.objects.get_mut(missile).worn_mask = WornSlots::empty();
         if !self.can_see_monster(monster) {
-            self.clear_description_known(missile);
+            self.objects.clear_description_known(&self.catalog, missile);
         }
         let o = self.objects.get(missile);
         if (o.cursed || o.greased) && (dx != 0 || dy != 0) && self.rng.below(7) == 0 {
             if self.can_see_monster(monster) && self.flags.verbose {
-                if self.is_ammo(missile) {
+                if self.objects.is_ammo(&self.catalog, missile) {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} misfires!"));
                 } else {
@@ -1135,7 +1075,7 @@ impl Game {
             };
             let name = self.missile_name(missile);
             let the = self.the_upper(&name);
-            let verb = self.object_tense(missile, verb);
+            let verb = self.objects.object_tense(&self.catalog, missile, verb);
             self.print_message(&format!("{the} {verb} onto the sink."));
         } else if self.context.fight_state.volley.count > 1
             && (!self.context.fight_state.missile_reported || !self.hero.hero_at(at.x, at.y))
@@ -1207,7 +1147,8 @@ impl Game {
                     },
                 ))
                 .max(-4);
-                if self.monster_type_of(monster).is_elf() && self.object_skill(missile) == -P_BOW.0
+                if self.monster_type_of(monster).is_elf()
+                    && self.objects.object_skill(&self.catalog, missile) == -P_BOW.0
                 {
                     chance += 1;
                     if weapon.is_some_and(|w| self.objects.get(w).kind == ELVEN_BOW) {
@@ -1231,7 +1172,9 @@ impl Game {
         if !hit {
             return false;
         }
-        if self.objects.get(missile).poisoned() && self.is_poisonable(missile) {
+        if self.objects.get(missile).poisoned()
+            && self.objects.is_poisonable(&self.catalog, missile)
+        {
             let name = self.object_name(missile);
             let killer = self.killer_object_name(missile);
             // If the damage triggered life-saving, the poison only weakens.
@@ -1373,7 +1316,7 @@ impl Game {
             missile = self.stack_object(missile);
         }
         if !self.hero.deaf() && !self.underwater() && self.is_pool(x, y) {
-            let heavy = self.weight(missile) > 9;
+            let heavy = self.objects.weight(&self.catalog, missile) > 9;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
         if self.display.vision.can_see_location(x, y) {
@@ -1396,7 +1339,9 @@ impl Game {
         let Some(object) = self.select_ranged_weapon(thrower) else {
             return false;
         };
-        if self.is_polearm(object) || !self.line_to_monster(thrower, target).is_some() {
+        if self.objects.is_polearm(&self.catalog, object)
+            || !self.line_to_monster(thrower, target).is_some()
+        {
             return false;
         }
         let (m, t) = (self.monsters.get(thrower), self.monsters.get(target));
@@ -1419,7 +1364,9 @@ impl Game {
         if t.fleeing && self.rng.below(chance) != 0 {
             return false;
         }
-        if self.ammo_and_launcher(object, weapon)
+        if self
+            .objects
+            .ammo_and_launcher(&self.catalog, object, weapon)
             && distance_squared(
                 Coord { x, y },
                 Coord {
@@ -1478,7 +1425,7 @@ impl Game {
             },
         );
         let mut always = false;
-        if self.is_polearm(object) {
+        if self.objects.is_polearm(&self.catalog, object) {
             if Some(object) != weapon {
                 return; // Polearm must be wielded.
             }
@@ -1488,7 +1435,7 @@ impl Game {
             self.polearm_reaches_hero(monster, object, range);
             return;
         } else if let Some(returning) = self.objects.returning_weapon(object)
-            && !self.is_welded_to_monster(object)
+            && !self.objects.is_welded_to_monster(&self.catalog, object)
         {
             if range > returning.range || !self.display.vision.could_see(x, y) {
                 return;
@@ -1528,7 +1475,9 @@ impl Game {
             let what = self.object_name(weapon);
             let what = self.with_article(weapon, &what);
             let name = self.monster_name_upper(monster);
-            let verb = self.swing_verb(weapon, range <= 2);
+            let verb = self
+                .objects
+                .swing_verb(&self.catalog, &mut self.rng, weapon, range <= 2);
             self.print_monster_message(Some(monster), &format!("{name} {verb} {what}."));
         }
         let damage = self.weapon_damage(weapon, Creature::Hero).max(1);
@@ -1686,6 +1635,93 @@ impl Game {
         }
         // Reached target position without encountering obstacle.
         (boulders == 1 || self.rng.below(2 + boulder_spots) < 2).then_some((dx, dy))
+    }
+}
+
+impl ObjectStore {
+    /// C macro: obj.h:stone_missile()
+    pub(super) fn is_stone_missile(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        matches!(self.material(catalog, object), GEMSTONE | MINERAL)
+            && self.get(object).class != RING_CLASS
+    }
+
+    /// C: dothrow.c:multishot_class_bonus()
+    pub(super) fn volley_bonus(
+        &self,
+        catalog: &Catalog,
+        species: Species,
+        object: ObjectId,
+        launcher: Option<ObjectTypeId>,
+    ) -> i32 {
+        let skill = self.object_skill(catalog, object);
+        let samurai = self.get(object).kind == YA && launcher == Some(YUMI);
+        match species {
+            PM_CAVE_DWELLER => i32::from(skill == -P_SLING.0 || skill == P_SPEAR.0),
+            PM_MONK => i32::from(skill == -P_SHURIKEN.0),
+            PM_RANGER => i32::from(skill != P_DAGGER.0),
+            PM_ROGUE => i32::from(skill == P_DAGGER.0),
+            PM_NINJA => {
+                i32::from(skill == -P_SHURIKEN.0 || skill == -P_DART.0) + i32::from(samurai)
+            }
+            PM_SAMURAI => i32::from(samurai),
+            _ => 0,
+        }
+    }
+
+    /// Whether `object` is too big to fly between iron bars, or hits them
+    /// `always`.
+    /// C: mthrowu.c:hits_bars()
+    pub(super) fn hits_bars(&self, catalog: &Catalog, object: ObjectId, always: bool) -> bool {
+        let o = self.get(object);
+        let (kind, class, species) = (o.kind, o.class, o.corpse_species);
+        let bigger_than_tiny =
+            || species >= 0 && catalog.monster_types[species as usize].size > MZ_TINY;
+        let skill = self.object_skill(catalog, object);
+        always
+            || match class {
+                WEAPON_CLASS => {
+                    // But not dagger.
+                    skill != -P_BOW.0
+                        && skill != -P_CROSSBOW.0
+                        && skill != -P_DART.0
+                        && skill != -P_SHURIKEN.0
+                        && skill != P_SPEAR.0
+                        && skill != P_KNIFE.0
+                }
+                ARMOR_CLASS => skill != ARM_GLOVES,
+                TOOL_CLASS => !matches!(
+                    kind,
+                    SKELETON_KEY
+                        | LOCK_PICK
+                        | CREDIT_CARD
+                        | TALLOW_CANDLE
+                        | WAX_CANDLE
+                        | LENSES
+                        | TIN_WHISTLE
+                        | MAGIC_WHISTLE
+                ),
+                ROCK_CLASS => kind != STATUE || bigger_than_tiny(),
+                FOOD_CLASS => {
+                    (kind == CORPSE && bigger_than_tiny())
+                        || matches!(kind, MEAT_STICK | ENORMOUS_MEATBALL)
+                }
+                SPBOOK_CLASS | WAND_CLASS | BALL_CLASS | CHAIN_CLASS => true,
+                _ => false,
+            }
+    }
+
+    /// Whether `object` does no harm when it hits.
+    /// C: dothrow.c:harmless_missile()
+    pub(super) fn is_harmless_missile(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        match o.kind {
+            SLING | EUCALYPTUS_LEAF | KELP_FROND | SPRIG_OF_WOLFSBANE | FORTUNE_COOKIE
+            | PANCAKE => true,
+            RUBBER_HOSE | BAG_OF_TRICKS => o.special < 1,
+            SACK | OILSKIN_SACK | BAG_OF_HOLDING => o.contents.is_none(),
+            // Scrolls but not all paper objects.
+            _ => o.class == SCROLL_CLASS || self.material(catalog, object) == CLOTH,
+        }
     }
 }
 

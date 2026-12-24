@@ -17,12 +17,14 @@
 use crate::command::naming::{call_ok, name_ok};
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::dungeon::level::Terrain;
+use crate::game::Catalog;
 use crate::game::{Context, Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
 use crate::monster::body_parts::HAND;
+use crate::object::ObjectStore;
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
@@ -48,7 +50,7 @@ impl Game {
             };
             let which = if unique {
                 "the"
-            } else if !self.is_plural(object) {
+            } else if !self.objects.is_plural(&self.catalog, object) {
                 "this specific"
             } else {
                 "this stack of"
@@ -63,7 +65,7 @@ impl Game {
             let mut called_name = self.simple_object_names(object);
             if unique {
                 called_name = self.the(&called_name);
-            } else if !self.is_plural(object) {
+            } else if !self.objects.is_plural(&self.catalog, object) {
                 called_name = plural(&called_name);
             }
             let verb = if self.catalog.object_types.called_names
@@ -187,7 +189,7 @@ impl Game {
             }
             POT_OIL if known => return Some(("apply", format!("{light} this oil"))),
             _ if class == POTION_CLASS => {
-                let which = if self.is_plural(object) {
+                let which = if self.objects.is_plural(&self.catalog, object) {
                     "one of these"
                 } else {
                     "this"
@@ -214,14 +216,6 @@ impl Game {
         Some(("apply", text.to_owned()))
     }
 
-    /// Whether `a` is ammunition for launcher `l`.
-    /// C macro: obj.h:ammo_and_launcher()
-    pub(crate) fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
-        let skill =
-            |o: ObjectId| self.catalog.object_types.types[self.objects.get(o).kind.index()].subtype;
-        self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
-    }
-
     /// Whether the hero could eat `object`.
     /// C: eat.c:is_edible()
     pub(crate) fn is_edible(&self, object: ObjectId) -> bool {
@@ -232,11 +226,11 @@ impl Game {
         }
         let species = self.hero.current_species;
         let t = &self.catalog.monster_types[species.index()];
-        if species == PM_FIRE_ELEMENTAL && self.is_flammable(object) {
+        if species == PM_FIRE_ELEMENTAL && self.objects.is_flammable(&self.catalog, object) {
             return true;
         }
         if t.metallivorous()
-            && self.is_metallic(object)
+            && self.objects.is_metallic(&self.catalog, object)
             && (species != PM_RUST_MONSTER || class.material == IRON)
         {
             return true;
@@ -247,7 +241,10 @@ impl Game {
                 && !self.catalog.monster_types[o.corpse_species as usize].vegan())
                 || o.kind == EGG;
         }
-        if species == PM_GELATINOUS_CUBE && self.is_organic(object) && o.contents.is_none() {
+        if species == PM_GELATINOUS_CUBE
+            && self.objects.is_organic(&self.catalog, object)
+            && o.contents.is_none()
+        {
             return true;
         }
         o.class == FOOD_CLASS
@@ -275,7 +272,7 @@ impl Game {
         let is_wielded = Some(object) == weapon;
         let is_swap = Some(object) == self.hero_extras.worn.swap_weapon;
         let is_quiver = Some(object) == self.hero_extras.worn.quiver;
-        let is_weapon_tool = self.is_weapon_tool(object);
+        let is_weapon_tool = self.objects.is_weapon_tool(&self.catalog, object);
         let already_worn = o.worn_mask.intersects(W_ARMOR | W_ACCESSORY);
         let stack = if one { "item" } else { "stack" };
         let mut add = |g: &mut Game, commands: &[&'static str], keys: &[u8], ch: u8, text: &str| {
@@ -304,7 +301,7 @@ impl Game {
             } else {
                 "item"
             };
-            let (which, what) = if self.is_plural(object) {
+            let (which, what) = if self.objects.is_plural(&self.catalog, object) {
                 ("these", plural(what))
             } else {
                 ("this", what.to_owned())
@@ -380,7 +377,9 @@ impl Game {
             let text = format!("{verb} on the {floor} with {which}");
             add(self, &["engrave"], &[letter], b'E', &text);
         }
-        let shoot = self.ammo_and_launcher(object, weapon);
+        let shoot = self
+            .objects
+            .ammo_and_launcher(&self.catalog, object, weapon);
         let shoot_verb = if shoot { "Shoot" } else { "Throw" };
         if is_quiver {
             let which = if one { "this" } else { "one of these" };
@@ -593,10 +592,12 @@ impl Game {
         let maybe = |g: &Game, w: Option<ObjectId>| {
             w.is_some_and(|w| {
                 (if g.objects.get(w).class == WEAPON_CLASS {
-                    !(g.is_launcher(w) || g.is_ammo(w) || g.is_missile(w))
+                    !(g.objects.is_launcher(&g.catalog, w)
+                        || g.objects.is_ammo(&g.catalog, w)
+                        || g.objects.is_missile(&g.catalog, w))
                 } else {
-                    g.is_weapon_tool(w)
-                }) && !g.bimanual(w)
+                    g.objects.is_weapon_tool(&g.catalog, w)
+                }) && !g.objects.bimanual(&g.catalog, w)
             })
         };
         if (is_wielded || is_swap)
@@ -636,6 +637,20 @@ impl Game {
         }
         self.destroy_window(win);
         ECMD_OK
+    }
+}
+
+impl ObjectStore {
+    /// Whether `a` is ammunition for launcher `l`.
+    /// C macro: obj.h:ammo_and_launcher()
+    pub(crate) fn ammo_and_launcher(
+        &self,
+        catalog: &Catalog,
+        a: ObjectId,
+        l: Option<ObjectId>,
+    ) -> bool {
+        let skill = |o: ObjectId| catalog.object_types.types[self.get(o).kind.index()].subtype;
+        self.is_ammo(catalog, a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 }
 

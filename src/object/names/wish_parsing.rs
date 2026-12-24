@@ -875,7 +875,7 @@ impl Game {
             }
             let object = self.make_object(GOLD_PIECE, false, false);
             self.objects.get_mut(object).quantity = i64::from(d.count);
-            self.objects.get_mut(object).weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             return Ok(Next::Return(Wish::Object(object)));
         }
         // A single-character class ("/" for wand, &c).
@@ -1128,7 +1128,7 @@ impl Game {
             // Asking for two globs or for two small globs produces one small
             // glob weighing 40 instead of normal 20.
             self.objects.get_mut(object).quantity = 1;
-            let mut weight = self.weight(object) as u32;
+            let mut weight = self.objects.weight(&self.catalog, object) as u32;
             if d.glob_size > 1 {
                 weight += (5 + (d.glob_size as u32 - 2) * 10) * weight;
             }
@@ -1265,13 +1265,14 @@ impl Game {
         } else if d.enchantment_sign < 0 {
             self.curse(object);
         }
-        if self.erosion_matters(object) {
-            let flammable_or_so = self.is_flammable(object)
-                || self.is_rust_prone(object)
-                || self.is_crackable(object);
-            let corrodeable_or_so = self.is_corrodeable(object) || self.is_rottable(object);
-            let damageable =
-                self.is_damageable(object) || self.objects.get(object).kind == CRYSKNIFE;
+        if self.objects.erosion_matters(&self.catalog, object) {
+            let flammable_or_so = self.objects.is_flammable(&self.catalog, object)
+                || self.objects.is_rust_prone(&self.catalog, object)
+                || self.objects.is_crackable(&self.catalog, object);
+            let corrodeable_or_so = self.objects.is_corrodeable(&self.catalog, object)
+                || self.objects.is_rottable(&self.catalog, object);
+            let damageable = self.objects.is_damageable(&self.catalog, object)
+                || self.objects.get(object).kind == CRYSKNIFE;
             let wizard = self.options.wizard_mode;
             let o = self.objects.get_mut(object);
             o.erosion = 0;
@@ -1294,7 +1295,7 @@ impl Game {
             self.objects.get_mut(object).recharge_count = d.recharged as u8;
         }
         if d.poisoned {
-            if self.is_poisonable(object) {
+            if self.objects.is_poisonable(&self.catalog, object) {
                 // C `opoisoned`, which shares `trapped`.
                 self.objects.get_mut(object).trapped = luck >= 0;
             } else if d.class == FOOD_CLASS {
@@ -1314,7 +1315,8 @@ impl Game {
                 }
             } else if o.contents.is_some() {
                 self.delete_contents(object);
-                self.objects.get_mut(object).weight = self.weight(object) as u32;
+                self.objects.get_mut(object).weight =
+                    self.objects.weight(&self.catalog, object) as u32;
             }
         }
         if is_box {
@@ -1342,7 +1344,8 @@ impl Game {
             && d.tin_variety >= 0
             && (self.rng.below(4) != 0 || self.options.wizard_mode)
         {
-            self.set_tin_variety(object, d.tin_variety);
+            self.objects
+                .set_tin_variety(&self.catalog, &mut self.rng, object, d.tin_variety);
         }
         let mut object = object;
         let given = d
@@ -1390,7 +1393,8 @@ impl Game {
                 .given_name()
                 .unwrap_or_default()
                 .to_owned();
-            self.artifact_exists(object, &name, false, 0);
+            self.objects
+                .artifact_exists(&mut self.catalog, object, &name, false, 0);
             self.free_object_tree(object);
             let hands =
                 String::from_utf8_lossy(&make_plural(self.body_part(HAND).as_bytes())).into_owned();
@@ -1403,13 +1407,13 @@ impl Game {
         if d.half_eaten && self.objects.get(object).class == FOOD_CLASS {
             // Skip "partly eaten" for food that couldn't take more than one
             // bite.
-            let nutrition = self.object_nutrition(object);
+            let nutrition = self.objects.object_nutrition(&self.catalog, object);
             if nutrition > 1 {
                 self.objects.get_mut(object).nutrition_left = nutrition;
                 self.consume_eaten_nutrition(object, 1);
             }
         }
-        let object_weight = self.weight(object) as u32;
+        let object_weight = self.objects.weight(&self.catalog, object) as u32;
         let o = self.objects.get_mut(object);
         o.weight = object_weight;
         if d.very != 0 && o.kind == HEAVY_IRON_BALL {

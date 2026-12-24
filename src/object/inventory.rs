@@ -23,6 +23,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
+use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId};
@@ -248,7 +249,7 @@ impl Game {
                     2
                 } else if k == P_SPEAR.0 || k == P_DAGGER.0 || k == P_KNIFE.0 {
                     4
-                } else if !self.is_polearm(object) {
+                } else if !self.objects.is_polearm(&self.catalog, object) {
                     5
                 } else {
                     6
@@ -405,36 +406,6 @@ impl Game {
         result
     }
 
-    /// Orders two objects of the same name for a loot menu, most
-    /// interesting first.
-    /// C: invent.c:sortloot_cmp()
-    fn compare_loot_quality(&self, first: ObjectId, second: ObjectId) -> i32 {
-        let (o1, o2) = (self.objects.get(first), self.objects.get(second));
-        let buc_unknown = |o: &crate::object::Object| match (o.buc_known, o.blessed, o.cursed) {
-            (false, ..) => 0,
-            (_, true, _) => 3,
-            (_, _, false) => 2,
-            _ => 1,
-        };
-        let erosion = |o: &crate::object::Object| i32::from(o.erosion.max(o.corrosion));
-        let proof = |o: &crate::object::Object| i32::from(o.erosion_proof_known && o.erosion_proof);
-        let diffs = [
-            buc_unknown(o2) - buc_unknown(o1),
-            i32::from(o2.greased) - i32::from(o1.greased),
-            erosion(o1) - erosion(o2),
-            proof(o2) - proof(o1),
-        ];
-        if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
-            return d;
-        }
-        if self.catalog.object_types.types[o1.kind.index()].uses_known && o1.class != FOOD_CLASS {
-            let special =
-                |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
-            return special(o2) - special(o1);
-        }
-        0
-    }
-
     /// Objects `objects`, in sorted order.
     /// C: invent.c:sortloot()
     /// C: invent.c:sortloot_cmp()
@@ -507,7 +478,9 @@ impl Game {
                     if d != 0 {
                         return d;
                     }
-                    let d = g.compare_loot_quality(a.object, b.object);
+                    let d = g
+                        .objects
+                        .compare_loot_quality(&g.catalog, a.object, b.object);
                     if d != 0 {
                         return d;
                     }
@@ -806,7 +779,7 @@ impl Game {
                 };
                 if class.is_some_and(|c| object_class != c)
                     || (!lets.is_empty() && !lets.contains(&letter))
-                    || (identifies && !self.not_fully_identified(object))
+                    || (identifies && !self.objects.not_fully_identified(&self.catalog, object))
                 {
                     continue;
                 }
@@ -891,7 +864,7 @@ impl Game {
             .objects
             .object_chain(self.hero_extras.inventory)
             .into_iter()
-            .filter(|&o| self.not_fully_identified(o))
+            .filter(|&o| self.objects.not_fully_identified(&self.catalog, o))
             .count();
         if unknown == 0 {
             self.add_menu_text(win, "Debug Identify");
@@ -943,7 +916,7 @@ impl Game {
                     break;
                 }
                 Some(object) => {
-                    if self.not_fully_identified(object) {
+                    if self.objects.not_fully_identified(&self.catalog, object) {
                         self.identify(object);
                     }
                 }
@@ -2077,8 +2050,12 @@ impl Game {
                 } else {
                     "It's"
                 };
-                let name =
-                    self.corpse_name(felt, None, crate::object::names::formatting::CXN_ARTICLE);
+                let name = self.objects.corpse_name(
+                    &self.catalog,
+                    felt,
+                    None,
+                    crate::object::names::formatting::CXN_ARTICLE,
+                );
                 self.print_message(&format!("{its} {name}, unfortunately."));
                 self.feel_cockatrice(felt);
             }
@@ -2248,6 +2225,38 @@ impl Game {
         let result = self.look_here(0, 0);
         self.options.suspend_message_rules(false, HIDING);
         result
+    }
+}
+
+impl ObjectStore {
+    /// Orders two objects of the same name for a loot menu, most
+    /// interesting first.
+    /// C: invent.c:sortloot_cmp()
+    fn compare_loot_quality(&self, catalog: &Catalog, first: ObjectId, second: ObjectId) -> i32 {
+        let (o1, o2) = (self.get(first), self.get(second));
+        let buc_unknown = |o: &crate::object::Object| match (o.buc_known, o.blessed, o.cursed) {
+            (false, ..) => 0,
+            (_, true, _) => 3,
+            (_, _, false) => 2,
+            _ => 1,
+        };
+        let erosion = |o: &crate::object::Object| i32::from(o.erosion.max(o.corrosion));
+        let proof = |o: &crate::object::Object| i32::from(o.erosion_proof_known && o.erosion_proof);
+        let diffs = [
+            buc_unknown(o2) - buc_unknown(o1),
+            i32::from(o2.greased) - i32::from(o1.greased),
+            erosion(o1) - erosion(o2),
+            proof(o2) - proof(o1),
+        ];
+        if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
+            return d;
+        }
+        if catalog.object_types.types[o1.kind.index()].uses_known && o1.class != FOOD_CLASS {
+            let special =
+                |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
+            return special(o2) - special(o1);
+        }
+        0
     }
 }
 
@@ -2772,7 +2781,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.in_use = false;
             o.quantity -= 1;
-            self.objects.get_mut(object).weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             self.update_inventory();
         } else {
             self.use_up_all(object);
@@ -2873,9 +2882,13 @@ impl Game {
                 if self.flags.autoquiver
                     && worn.quiver.is_none()
                     && self.objects.get(object).worn_mask.is_empty()
-                    && (self.is_missile(object)
-                        || self.ammo_and_launcher(object, worn.weapon)
-                        || self.ammo_and_launcher(object, worn.swap_weapon))
+                    && (self.objects.is_missile(&self.catalog, object)
+                        || self
+                            .objects
+                            .ammo_and_launcher(&self.catalog, object, worn.weapon)
+                        || self
+                            .objects
+                            .ammo_and_launcher(&self.catalog, object, worn.swap_weapon))
                 {
                     self.set_quiver(Some(object));
                 }
@@ -2938,7 +2951,7 @@ impl Game {
             self.display.state.update_status = true;
         } else if object_type == LOADSTONE {
             self.curse(object);
-        } else if self.confers_luck(object) {
+        } else if self.objects.confers_luck(&self.catalog, object) {
             self.set_luck_bonus();
             self.display.state.update_status = true;
         } else if object_type == FIGURINE && timed != 0 {
@@ -2957,7 +2970,10 @@ impl Game {
     /// C: invent.c:delobj()
     /// C: invent.c:delobj_core()
     pub(crate) fn destroy_object(&mut self, object: ObjectId) {
-        if self.object_resists(object, 0, 0) {
+        if self
+            .objects
+            .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
+        {
             self.objects.get_mut(object).in_use = false;
             return;
         }
@@ -3083,7 +3099,7 @@ impl Game {
     /// The side effects of carrying `object` once it is in the inventory.
     /// C: invent.c:addinv_core2()
     pub(crate) fn note_item_now_carried(&mut self, object: ObjectId) {
-        if self.confers_luck(object) {
+        if self.objects.confers_luck(&self.catalog, object) {
             self.set_luck_bonus();
         }
         let o = self.objects.get(object);

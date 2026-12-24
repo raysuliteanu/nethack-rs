@@ -192,7 +192,7 @@ impl Game {
                 let rocks = self.make_object_at(ROCK, x, y, false, false);
                 let quantity = i64::from(self.rng.below(20) + 50);
                 self.objects.get_mut(rocks).quantity = quantity;
-                let weight = self.weight(rocks) as u32;
+                let weight = self.objects.weight(&self.catalog, rocks) as u32;
                 self.objects.get_mut(rocks).weight = weight;
                 object = Some(rocks);
                 self.monsters.remove_monster_given_name(monster);
@@ -299,7 +299,7 @@ impl Game {
         // Avoid "It was hidden under a green mold corpse!" during Blind
         // combat.
         if self.hero.blind() && !self.senses_monster(monster) {
-            self.clear_description_known(object);
+            self.objects.clear_description_known(&self.catalog, object);
         }
         let object = self.stack_object(object);
         self.update_location(x, y);
@@ -721,7 +721,11 @@ impl Game {
             let mut kept = Vec::new();
             while let Some(object) = self.monsters.get(monster).inventory {
                 self.extract_from_monster_inventory(monster, object, true);
-                if self.objects.get(object).kind == BOULDER || self.object_resists(object, 0, 0) {
+                if self.objects.get(object).kind == BOULDER
+                    || self
+                        .objects
+                        .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
+                {
                     if !self.floor_effects_with(object, x, y, "fall") {
                         self.place_object(object, x, y);
                     }
@@ -753,7 +757,7 @@ impl Game {
             while let Some(object) = kept.pop() {
                 self.add_to_container(statue, object);
             }
-            let weight = self.weight(statue) as u32;
+            let weight = self.objects.weight(&self.catalog, statue) as u32;
             self.objects.get_mut(statue).weight = weight;
             statue
         } else {
@@ -1129,7 +1133,13 @@ impl Game {
                         .given_name()
                         .unwrap_or_default()
                         .to_owned();
-                    self.artifact_exists(object, &name, false, ONAME_NO_FLAGS);
+                    self.objects.artifact_exists(
+                        &mut self.catalog,
+                        object,
+                        &name,
+                        false,
+                        ONAME_NO_FLAGS,
+                    );
                 }
                 self.destroy_object(object);
             } else if !self.floor_effects_with(object, x, y, if no_message { "" } else { "fall" }) {
@@ -1278,7 +1288,7 @@ impl Game {
         let level = i32::from(dead.level);
         let mut experience = 1 + level * level;
         // For higher ac values, give extra experience.
-        let armor_class = self.armor_class_of(dead);
+        let armor_class = self.objects.armor_class_of(&self.catalog, dead);
         if armor_class < 3 {
             experience += (7 - armor_class) * if armor_class < 0 { 2 } else { 1 };
         }
@@ -1520,7 +1530,9 @@ impl Game {
             } else {
                 self.monster_name_upper(monster)
             };
-            let what = self.corpse_name(corpse, None, CXN_PFX_THE);
+            let what = self
+                .objects
+                .corpse_name(&self.catalog, corpse, None, CXN_PFX_THE);
             let prefix = prefix.unwrap_or_default();
             self.print_monster_message(Some(monster), &format!("{prefix}{name} touches {what}."));
         }

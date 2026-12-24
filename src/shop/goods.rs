@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from shk.c, zap.c, shknam.c, artifact.c,
-// objnam.c, mkobj.c and invent.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from shk.c, zap.c, shknam.c, objnam.c,
+// mkobj.c, artifact.c and invent.c. The Git history records each change and
+// its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -238,69 +238,13 @@ impl Game {
             .take_while(|item| item.probability != 0)
             .any(|item| {
                 if item.item_type == VEGETARIAN_CLASS {
-                    self.is_vegetarian_goods(object)
+                    self.objects.is_vegetarian_goods(&self.catalog, object)
                 } else if item.item_type < 0 {
                     item.item_type == -i32::from(o.kind.0)
                 } else {
                     item.item_type == i32::from(o.class)
                 }
             })
-    }
-
-    /// How much more tins, eggs and corpses cost for the powers their kind may
-    /// give.
-    /// C: shk.c:corpsenm_price_adj()
-    fn species_price(&self, object: ObjectId) -> i64 {
-        const POWERS: [(u8, i64); 11] = [
-            (FIRE_RES, 2),
-            (SLEEP_RES, 3),
-            (COLD_RES, 2),
-            (DISINT_RES, 5),
-            (SHOCK_RES, 4),
-            (POISON_RES, 2),
-            (ACID_RES, 1),
-            (STONE_RES, 3),
-            (TELEPORT, 2),
-            (TELEPORT_CONTROL, 3),
-            (TELEPAT, 5),
-        ];
-        let o = self.objects.get(object);
-        if !matches!(o.kind, TIN | EGG | CORPSE)
-            || !(0..i32::from(NUMMONS)).contains(&o.corpse_species)
-        {
-            return 0;
-        }
-        let species = Species(o.corpse_species as i16);
-        let t = &self.catalog.monster_types[species.index()];
-        let mut factor = 1;
-        for (power, cost) in POWERS {
-            if self.catalog.intrinsic_possible(power, species) {
-                factor += cost;
-            }
-        }
-        // C macro: mondata.h:unique_corpstat()
-        if t.generation_flags.intersects(G_UNIQ) {
-            factor += 50;
-        }
-        let mut value = ((i64::from(t.level) - 1) * 2).max(1);
-        if o.kind == CORPSE {
-            value += (i64::from(t.corpse_nutrition) / 30).max(1);
-        }
-        value * factor
-    }
-
-    /// What `object` is worth, with more for an artifact.
-    /// C: artifact.c:arti_cost()
-    pub(crate) fn artifact_value(&self, object: ObjectId) -> i64 {
-        let o = self.objects.get(object);
-        let base = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
-        if o.artifact == 0 {
-            return base;
-        }
-        match nethack_data::tables::ARTIFACTS[o.artifact as usize].cost {
-            0 => 100 * base,
-            cost => cost,
-        }
     }
 
     /// The base price of `object`, before haggling.
@@ -310,14 +254,14 @@ impl Game {
         let base = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
         let mut price = base;
         if o.artifact != 0 {
-            price = self.artifact_value(object);
+            price = self.objects.artifact_value(&self.catalog, object);
             if buying {
                 price /= 4;
             }
         }
         match o.class {
             FOOD_CLASS => {
-                price += self.species_price(object);
+                price += self.objects.species_price(&self.catalog, object);
                 let hunger = self.hero.hunger_state as i64;
                 if hunger >= HUNGRY as i64 && !buying {
                     price *= hunger;
@@ -414,28 +358,11 @@ impl Game {
         price
     }
 
-    /// How many units of `object` to pay for: its count, or a glob's weight.
-    /// C: shk.c:get_pricing_units()
-    pub(super) fn pricing_units(&self, object: ObjectId) -> i64 {
-        let o = self.objects.get(object);
-        if o.globby {
-            let unit = i64::from(self.catalog.object_types.types[o.kind.index()].weight);
-            let weight = if o.weight > 0 {
-                i64::from(o.weight)
-            } else {
-                i64::from(self.weight(object))
-            };
-            if unit != 0 {
-                return (weight + unit - 1) / unit;
-            }
-        }
-        o.quantity
-    }
-
     /// What `shopkeeper` pays for `object`, all of it.
     /// C: shk.c:set_cost()
     pub(super) fn buying_price(&self, object: ObjectId, shopkeeper: MonsterId) -> i64 {
-        let mut price = self.pricing_units(object) * self.base_price(object, true);
+        let mut price =
+            self.objects.pricing_units(&self.catalog, object) * self.base_price(object, true);
         let (mut multiplier, mut divisor) = (1, 1);
         if self.wears_dunce_cap() || self.looks_gullible() {
             divisor *= 3;
@@ -515,7 +442,8 @@ impl Game {
             } else {
                 o.unpaid || !unpaid_only
             } {
-                price += self.selling_price(item, Some(shopkeeper)) * self.pricing_units(item);
+                price += self.selling_price(item, Some(shopkeeper))
+                    * self.objects.pricing_units(&self.catalog, item);
             }
             if o.contents.is_some() {
                 price += self.contents_price(item, shopkeeper, to_sell, unpaid_only);
@@ -560,7 +488,8 @@ impl Game {
         };
         let mut price = 0;
         if owed {
-            price = self.pricing_units(object) * self.selling_price(object, Some(shopkeeper));
+            price = self.objects.pricing_units(&self.catalog, object)
+                * self.selling_price(object, Some(shopkeeper));
         }
         if o.contents.is_some() && !free_spot {
             price += self.contents_price(object, shopkeeper, false, true);
@@ -755,7 +684,7 @@ impl Game {
         }
         let mut price = self.selling_price(object, Some(shopkeeper));
         if self.objects.get(object).globby {
-            price *= self.pricing_units(object);
+            price *= self.objects.pricing_units(&self.catalog, object);
             // For obfree(): the weight, in case it's used up.
             let weight = self.objects.get(object).weight;
             self.objects
@@ -860,7 +789,7 @@ impl Game {
         if !no_charge {
             price = self.selling_price(object, Some(shopkeeper));
             if globby {
-                price *= self.pricing_units(object);
+                price *= self.objects.pricing_units(&self.catalog, object);
             }
         } else if !container {
             self.objects.get_mut(object).no_charge = false;
@@ -1136,7 +1065,8 @@ impl Game {
             if billed != 0 {
                 price += billed;
             } else if owed {
-                price += self.pricing_units(item) * self.selling_price(item, Some(shopkeeper));
+                price += self.objects.pricing_units(&self.catalog, item)
+                    * self.selling_price(item, Some(shopkeeper));
             }
             if nested {
                 price += self.stolen_contents(item, shopkeeper, in_inventory);
@@ -1193,7 +1123,8 @@ impl Game {
             if billed != 0 {
                 value += billed;
             } else if !no_charge {
-                value += self.pricing_units(object) * self.selling_price(object, Some(shopkeeper));
+                value += self.objects.pricing_units(&self.catalog, object)
+                    * self.selling_price(object, Some(shopkeeper));
             }
             if has_contents {
                 let in_inventory = location == OBJ_INVENT || location == OBJ_FREE;
@@ -1670,14 +1601,14 @@ impl Game {
             }
         }
         if kept_index.is_none() && absorbed_index.is_none() && !kept_no_charge {
-            let amount = self.pricing_units(absorbed) * unit_price;
+            let amount = self.objects.pricing_units(&self.catalog, absorbed) * unit_price;
             if self.is_saleable(shopkeeper, absorbed) {
                 let kind = self.objects.get(absorbed).kind;
                 let name = self.object_type_name(kind);
                 self.credit_donated_glob(shopkeeper, &name, amount);
             }
         } else if let Some(index) = kept_index {
-            let amount = unit_price * self.pricing_units(absorbed);
+            let amount = unit_price * self.objects.pricing_units(&self.catalog, absorbed);
             self.monsters.shop_of_mut(shopkeeper).bill[index].price += amount;
         } else if let Some(index) = absorbed_index
             && (kept_no_charge || (on_floor && !self.is_costly_spot(x, y)))
@@ -1779,6 +1710,82 @@ impl Game {
         self.monsters.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.monsters.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl ObjectStore {
+    /// How much more tins, eggs and corpses cost for the powers their kind may
+    /// give.
+    /// C: shk.c:corpsenm_price_adj()
+    fn species_price(&self, catalog: &Catalog, object: ObjectId) -> i64 {
+        const POWERS: [(u8, i64); 11] = [
+            (FIRE_RES, 2),
+            (SLEEP_RES, 3),
+            (COLD_RES, 2),
+            (DISINT_RES, 5),
+            (SHOCK_RES, 4),
+            (POISON_RES, 2),
+            (ACID_RES, 1),
+            (STONE_RES, 3),
+            (TELEPORT, 2),
+            (TELEPORT_CONTROL, 3),
+            (TELEPAT, 5),
+        ];
+        let o = self.get(object);
+        if !matches!(o.kind, TIN | EGG | CORPSE)
+            || !(0..i32::from(NUMMONS)).contains(&o.corpse_species)
+        {
+            return 0;
+        }
+        let species = Species(o.corpse_species as i16);
+        let t = &catalog.monster_types[species.index()];
+        let mut factor = 1;
+        for (power, cost) in POWERS {
+            if catalog.intrinsic_possible(power, species) {
+                factor += cost;
+            }
+        }
+        // C macro: mondata.h:unique_corpstat()
+        if t.generation_flags.intersects(G_UNIQ) {
+            factor += 50;
+        }
+        let mut value = ((i64::from(t.level) - 1) * 2).max(1);
+        if o.kind == CORPSE {
+            value += (i64::from(t.corpse_nutrition) / 30).max(1);
+        }
+        value * factor
+    }
+
+    /// What `object` is worth, with more for an artifact.
+    /// C: artifact.c:arti_cost()
+    pub(crate) fn artifact_value(&self, catalog: &Catalog, object: ObjectId) -> i64 {
+        let o = self.get(object);
+        let base = i64::from(catalog.object_types.types[o.kind.index()].cost);
+        if o.artifact == 0 {
+            return base;
+        }
+        match nethack_data::tables::ARTIFACTS[o.artifact as usize].cost {
+            0 => 100 * base,
+            cost => cost,
+        }
+    }
+
+    /// How many units of `object` to pay for: its count, or a glob's weight.
+    /// C: shk.c:get_pricing_units()
+    pub(super) fn pricing_units(&self, catalog: &Catalog, object: ObjectId) -> i64 {
+        let o = self.get(object);
+        if o.globby {
+            let unit = i64::from(catalog.object_types.types[o.kind.index()].weight);
+            let weight = if o.weight > 0 {
+                i64::from(o.weight)
+            } else {
+                i64::from(self.weight(catalog, object))
+            };
+            if unit != 0 {
+                return (weight + unit - 1) / unit;
+            }
+        }
+        o.quantity
     }
 }
 

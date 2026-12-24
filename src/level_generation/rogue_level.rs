@@ -14,7 +14,9 @@
 
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{D_NODOOR, Terrain};
+use crate::game::Catalog;
 use crate::game::Game;
+use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::{
@@ -287,7 +289,7 @@ impl Game {
             let o = self.make_object_at(FOOD_RATION, x, y, false, false);
             let quantity = i64::from(self.rng.roll(7));
             self.objects.get_mut(o).quantity = quantity;
-            self.reweigh(o);
+            self.objects.reweigh(&self.catalog, o);
         }
         let (weapon, spe_of) = if self.rng.below(2) != 0 {
             (MACE, 0)
@@ -311,7 +313,7 @@ impl Game {
         self.objects.get_mut(o).special = 0;
         let quantity = i64::from(self.rng.range(10, 25));
         self.objects.get_mut(o).quantity = quantity;
-        self.reweigh(o);
+        self.objects.reweigh(&self.catalog, o);
         self.maybe_curse(o);
 
         let (armor, ring) = if self.rng.below(2) != 0 {
@@ -337,16 +339,18 @@ impl Game {
         }
     }
 
-    fn reweigh(&mut self, o: crate::game::ObjectId) {
-        let weight = self.weight(o) as u32;
-        self.objects.get_mut(o).weight = weight;
-    }
-
     /// Curses `o` three times in four.
     fn maybe_curse(&mut self, o: crate::game::ObjectId) {
         if self.rng.below(4) != 0 {
             self.curse(o);
         }
+    }
+}
+
+impl ObjectStore {
+    fn reweigh(&mut self, catalog: &Catalog, o: crate::game::ObjectId) {
+        let weight = self.weight(catalog, o) as u32;
+        self.get_mut(o).weight = weight;
     }
 }
 

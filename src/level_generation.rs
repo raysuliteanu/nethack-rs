@@ -921,7 +921,7 @@ impl Game {
             let gold = self.make_object(GOLD_PIECE, true, false);
             let quantity = self.rng.roll(20) + self.level_difficulty() * self.rng.roll(5);
             self.objects.get_mut(gold).quantity = i64::from(quantity);
-            let weight = self.weight(gold) as u32;
+            let weight = self.objects.weight(&self.catalog, gold) as u32;
             let o = self.objects.get_mut(gold);
             o.weight = weight;
             o.position = Coord { x: m.x, y: m.y };
@@ -1186,7 +1186,8 @@ impl Game {
             let object = self.make_object(object_type, true, false);
             if object_type == POT_HEALING && self.rng.below(2) != 0 {
                 self.objects.get_mut(object).quantity = 2;
-                self.objects.get_mut(object).weight = self.weight(object) as u32;
+                self.objects.get_mut(object).weight =
+                    self.objects.weight(&self.catalog, object) as u32;
             }
             let cursed = self.objects.get(object).cursed;
             self.add_to_container(supply_chest, object);
@@ -1241,7 +1242,8 @@ impl Game {
             self.add_to_container(supply_chest, object);
         }
         // add_to_container() leaves the container's weight alone.
-        self.objects.get_mut(supply_chest).weight = self.weight(supply_chest) as u32;
+        self.objects.get_mut(supply_chest).weight =
+            self.objects.weight(&self.catalog, supply_chest) as u32;
         // No second chest in this room.
         true
     }
@@ -1525,7 +1527,7 @@ impl Game {
                         let o = self.objects.get_mut(object);
                         o.position = Coord { x, y };
                         o.quantity = i64::from(quantity);
-                        let weight = self.weight(object) as u32;
+                        let weight = self.objects.weight(&self.catalog, object) as u32;
                         self.objects.get_mut(object).weight = weight;
                         if self.rng.below(3) == 0 {
                             self.add_to_buried(object);

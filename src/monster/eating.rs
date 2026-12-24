@@ -12,6 +12,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::{ROWNO, RoomKind};
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
@@ -33,40 +34,6 @@ impl Game {
         let id = self.objects.get(object).id;
         let prizes = &self.context.action.achievements;
         id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
-    }
-
-    /// C macro: objclass.h:is_organic()
-    pub(crate) fn is_organic(&self, object: ObjectId) -> bool {
-        self.material(object) <= WOOD
-    }
-
-    /// Whether eating `object` would change the eater's shape.
-    /// C macro: obj.h:polyfood()
-    pub(crate) fn is_polymorphing_food(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        let species = o.corpse_species;
-        matches!(o.kind, CORPSE | EGG | TIN)
-            && species >= i32::from(LOW_PM.0)
-            && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)).is_some()
-                || self.catalog.monster_types[species as usize].has_damage_type(AD_POLY))
-    }
-
-    /// C macro: objclass.h:is_metallic()
-    pub(crate) fn is_metallic(&self, object: ObjectId) -> bool {
-        (IRON..=MITHRIL).contains(&self.material(object))
-    }
-
-    fn species_of_corpse(&self, object: ObjectId) -> &nethack_data::tables::MonsterType {
-        &self.catalog.monster_types[self.objects.get(object).corpse_species as usize]
-    }
-
-    /// Whether eating `object` turns the eater to stone.
-    /// C macro: mon.c:mstoning()
-    fn is_petrifying_food(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        matches!(o.kind, CORPSE | TIN | EGG)
-            && o.corpse_species >= i32::from(LOW_PM.0)
-            && self.species_of_corpse(object).flesh_petrifies()
     }
 
     /// What was in container `container`, which monster `monster` has eaten,
@@ -143,7 +110,7 @@ impl Game {
         let grows = of_species(PM_WRAITH);
         let heals = of_species(PM_NURSE);
         let restores_sight = kind == CARROT;
-        let petrifies = self.is_petrifying_food(object);
+        let petrifies = self.objects.is_petrifying_food(&self.catalog, object);
         self.destroy_object(object); // Munch.
         if polymorphs || slimer {
             let form = slimer.then_some(PM_GREEN_SLIME);
@@ -298,14 +265,16 @@ impl Game {
         for object in self.objects.next_here_chain(here) {
             let o = self.objects.get(object);
             // Don't eat indigestible/choking/inappropriate objects.
-            if (rust_monster && !self.is_rust_prone(object))
+            if (rust_monster && !self.objects.is_rust_prone(&self.catalog, object))
                 || matches!(o.kind, AMULET_OF_STRANGULATION | RIN_SLOW_DIGESTION)
                 || (o.poisoned() && !self.resists_poison(creature))
             {
                 continue;
             }
-            if !self.is_metallic(object)
-                || self.object_resists(object, 5, 95)
+            if !self.objects.is_metallic(&self.catalog, object)
+                || self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 5, 95)
                 || !self.monster_can_touch_artifact(monster, object)
             {
                 continue;
@@ -374,7 +343,12 @@ impl Game {
             let o = self.objects.get(object);
             let (kind, class) = (o.kind, o.class);
             // Touch sensitive items.
-            if kind == CORPSE && self.species_of_corpse(object).is_rider() {
+            if kind == CORPSE
+                && self
+                    .objects
+                    .species_of_corpse(&self.catalog, object)
+                    .is_rider()
+            {
                 // Rider corpse isn't just inedible; can't engulf it either.
                 let revived = self.revive_corpse(object);
                 self.update_location(x, y);
@@ -383,7 +357,7 @@ impl Game {
                 }
                 break;
             } else if (kind == CORPSE
-                && self.species_of_corpse(object).touch_petrifies()
+                && self.objects.species_of_corpse(&self.catalog, object).touch_petrifies()
                 && !self.resists_stoning(creature))
                 // Don't engulf boulders and statues or ball and chain.
                 || class == ROCK_CLASS
@@ -393,14 +367,14 @@ impl Game {
             {
                 // Do nothing -- neither eaten nor engulfed.
                 continue;
-            } else if !self.is_organic(object)
-                || self.object_resists(object, 5, 95)
+            } else if !self.objects.is_organic(&self.catalog, object)
+                || self.objects.object_resists(&self.catalog, &mut self.rng, object, 5, 95)
                 || !self.monster_can_touch_artifact(monster, object)
                 // Redundant due to non-organic composition but included for
                 // emphasis.
                 || matches!(kind, AMULET_OF_STRANGULATION | RIN_SLOW_DIGESTION)
                 || (self.objects.get(object).poisoned() && !self.resists_poison(creature))
-                || (self.is_petrifying_food(object) && !self.resists_stoning(creature))
+                || (self.objects.is_petrifying_food(&self.catalog, object) && !self.resists_stoning(creature))
                 || (kind == GLOB_OF_GREEN_SLIME
                     && !self.monster_type_of(monster).slimeproof())
             {
@@ -487,7 +461,7 @@ impl Game {
             if self.objects.get(object).kind != CORPSE {
                 continue;
             }
-            let corpse = *self.species_of_corpse(object);
+            let corpse = *self.objects.species_of_corpse(&self.catalog, object);
             // Skip some corpses.
             if corpse.vegan()
                 || (corpse.flesh_petrifies() && !self.resists_stoning(Creature::Monster(monster)))
@@ -533,7 +507,7 @@ impl Game {
         let Some(gold) = self.gold_at(x, y) else {
             return;
         };
-        let is_gold = self.material(gold) == GOLD;
+        let is_gold = self.objects.material(&self.catalog, gold) == GOLD;
         self.extract_object(gold);
         self.add_to_monster_inventory(monster, gold);
         if self.display.vision.can_see_location(x, y) {
@@ -578,9 +552,9 @@ impl Game {
             if o.kind == CORPSE
                 && self.monster_type_of(monster).symbol != S_NYMPH
                 // Let a handful of corpse types thru to can_carry().
-                && !self.species_of_corpse(object).touch_petrifies()
+                && !self.objects.species_of_corpse(&self.catalog, object).touch_petrifies()
                 && o.corpse_species != i32::from(PM_LIZARD.0)
-                && !self.species_of_corpse(object).acidic()
+                && !self.objects.species_of_corpse(&self.catalog, object).acidic()
             {
                 continue;
             }
@@ -657,7 +631,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let o = self.objects.get(object);
         if o.kind == CORPSE {
-            let corpse = self.species_of_corpse(object);
+            let corpse = self.objects.species_of_corpse(&self.catalog, object);
             if corpse.is_rider()
                 || (corpse.touch_petrifies()
                     && !m.worn_mask.contains(W_ARMG)
@@ -666,7 +640,7 @@ impl Game {
                 return false;
             }
         }
-        if self.material(object) == SILVER
+        if self.objects.material(&self.catalog, object) == SILVER
             && self.monsters.get(monster).hates_silver()
             && (o.kind != BELL_OF_OPENING || !self.monster_type_of(monster).is_covetous())
         {
@@ -841,6 +815,46 @@ impl Game {
     pub(super) fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
         let part = self.monster_body_part(monster, part);
         String::from_utf8_lossy(&make_plural(part.as_bytes())).into_owned()
+    }
+}
+
+impl ObjectStore {
+    /// C macro: objclass.h:is_organic()
+    pub(crate) fn is_organic(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.material(catalog, object) <= WOOD
+    }
+
+    /// Whether eating `object` would change the eater's shape.
+    /// C macro: obj.h:polyfood()
+    pub(crate) fn is_polymorphing_food(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        let species = o.corpse_species;
+        matches!(o.kind, CORPSE | EGG | TIN)
+            && species >= i32::from(LOW_PM.0)
+            && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)).is_some()
+                || catalog.monster_types[species as usize].has_damage_type(AD_POLY))
+    }
+
+    /// C macro: objclass.h:is_metallic()
+    pub(crate) fn is_metallic(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        (IRON..=MITHRIL).contains(&self.material(catalog, object))
+    }
+
+    fn species_of_corpse<'a>(
+        &self,
+        catalog: &'a Catalog,
+        object: ObjectId,
+    ) -> &'a nethack_data::tables::MonsterType {
+        &catalog.monster_types[self.get(object).corpse_species as usize]
+    }
+
+    /// Whether eating `object` turns the eater to stone.
+    /// C macro: mon.c:mstoning()
+    fn is_petrifying_food(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        matches!(o.kind, CORPSE | TIN | EGG)
+            && o.corpse_species >= i32::from(LOW_PM.0)
+            && self.species_of_corpse(catalog, object).flesh_petrifies()
     }
 }
 

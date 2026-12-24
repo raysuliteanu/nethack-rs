@@ -19,6 +19,7 @@
 
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::RemnantInfo;
@@ -165,7 +166,7 @@ impl Game {
                 self.end_burn(object, true); // Smother in statue.
             }
             self.objects.get_mut(object).worn_mask = WornSlots::empty();
-            self.keep_fruit(object);
+            self.catalog.keep_fruit(&self.objects, object);
             if self.rng.below(5) != 0 {
                 self.curse(object);
             }
@@ -180,7 +181,7 @@ impl Game {
             }
         }
         if let Some(container) = container {
-            let weight = self.weight(container) as u32;
+            let weight = self.objects.weight(&self.catalog, container) as u32;
             self.objects.get_mut(container).weight = weight;
         }
     }
@@ -661,7 +662,13 @@ impl Game {
                         x.name = None;
                     }
                 } else {
-                    self.artifact_exists(object, &name, true, ONAME_BONES);
+                    self.objects.artifact_exists(
+                        &mut self.catalog,
+                        object,
+                        &name,
+                        true,
+                        ONAME_BONES,
+                    );
                 }
             } else if let Some(x) = self.objects.get_mut(object).extensions.as_mut()
                 && let Some(name) = x.name.as_mut()
@@ -720,18 +727,6 @@ impl Game {
         }
     }
 
-    /// If `object` is a slime mold, the bones need the name of its fruit.
-    /// C: bones.c:goodfruit()
-    fn keep_fruit(&mut self, object: ObjectId) {
-        let o = self.objects.get(object);
-        let id = i32::from(o.special);
-        if o.kind == SLIME_MOLD
-            && let Some(fruit) = self.catalog.fruits.iter_mut().find(|fruit| fruit.id == -id)
-        {
-            fruit.id = id;
-        }
-    }
-
     /// Makes the things of the chain from `head` new to the next hero, and
     /// those that must be unique ordinary.
     /// C: bones.c:resetobjs()
@@ -772,7 +767,7 @@ impl Game {
 
     /// C: bones.c:resetobjs()
     fn make_ordinary(&mut self, object: ObjectId) {
-        self.keep_fruit(object);
+        self.catalog.keep_fruit(&self.objects, object);
         let prizes = &self.context.action.achievements;
         let is_prize = [prizes.mines_prize_id, prizes.sokoban_prize_id].contains(&object.0);
         let o = self.objects.get_mut(object);
@@ -825,7 +820,7 @@ impl Game {
                     o.quantity = i64::from(o.special);
                 }
                 o.special = 0;
-                let weight = self.weight(object);
+                let weight = self.objects.weight(&self.catalog, object);
                 self.objects.get_mut(object).weight = weight as _;
                 self.curse(object);
             }
@@ -838,6 +833,20 @@ impl Game {
                 self.curse(object);
             }
             _ => {}
+        }
+    }
+}
+
+impl Catalog {
+    /// If `object` is a slime mold, the bones need the name of its fruit.
+    /// C: bones.c:goodfruit()
+    fn keep_fruit(&mut self, objects: &ObjectStore, object: ObjectId) {
+        let o = objects.get(object);
+        let id = i32::from(o.special);
+        if o.kind == SLIME_MOLD
+            && let Some(fruit) = self.fruits.iter_mut().find(|fruit| fruit.id == -id)
+        {
+            fruit.id = id;
         }
     }
 }

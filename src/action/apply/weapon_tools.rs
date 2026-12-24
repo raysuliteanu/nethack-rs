@@ -325,13 +325,13 @@ impl Game {
         let mut hand = String::new();
         if pulls {
             hand = self.monster_body_part(monster, HAND).to_owned();
-            if self.bimanual(weapon) {
+            if self.objects.bimanual(&self.catalog, weapon) {
                 hand = plural(&hand);
             }
         }
         let whose = self.your_object_name(weapon);
         self.you(&format!("wrap your bullwhip around {whose}."));
-        if pulls && self.is_welded_to_monster(weapon) {
+        if pulls && self.objects.is_welded_to_monster(&self.catalog, weapon) {
             let o = self.objects.get(weapon);
             let (one, known) = (o.quantity == 1, o.buc_known);
             let it = if one { "It is" } else { "They are" };
@@ -362,7 +362,7 @@ impl Game {
                 // Right into your inventory.
                 let whose = self.your_object_name(weapon);
                 self.you(&format!("snatch {whose}!"));
-                if self.is_petrifying_corpse(weapon)
+                if self.objects.is_petrifying_corpse(&self.catalog, weapon)
                     && self.hero_extras.worn.gloves.is_none()
                     && !self.resists_stoning(Creature::Hero)
                     && !self.stone_makes_golem()

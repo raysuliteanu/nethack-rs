@@ -1348,7 +1348,7 @@ impl Game {
         if t.has_horns()
             && let Some(helmet) = self.hero_extras.worn.helmet
         {
-            if self.is_flimsy(helmet) && !self.donning(helmet) {
+            if self.objects.is_flimsy(&self.catalog, helmet) && !self.donning(helmet) {
                 // Future possibilities: This could damage/destroy helmet.
                 let horns = if t.horn_count() == 1 { "horn" } else { "horns" };
                 let pierce = verb_tense(Some(horns), "pierce");
@@ -1458,10 +1458,10 @@ impl Game {
                 "release"
             };
             let kind = |g: &Self, w: ObjectId| {
-                if g.is_sword(w) {
+                if g.objects.is_sword(&g.catalog, w) {
                     "sword".to_owned()
                 } else {
-                    g.weapon_description(w)
+                    g.objects.weapon_description(&g.catalog, w)
                 }
             };
             let mut which = kind(self, weapon);
@@ -1522,7 +1522,7 @@ impl Game {
                 .filter(|&a| self.objects.get(a).kind == AMULET_OF_UNCHANGING)
             {
                 let name = self.simple_object_names(amulet);
-                let fails = self.object_tense(amulet, "fail");
+                let fails = self.objects.object_tense(&self.catalog, amulet, "fail");
                 self.your(&format!("{name} {fails}!"));
                 self.observe_object(amulet);
                 self.make_known(AMULET_OF_UNCHANGING);

@@ -451,7 +451,8 @@ impl Game {
         if self.objects.get(boots).blessed && self.monsters.get(monster).hates_blessings() {
             bonus += self.rng.roll(4);
         }
-        if self.material(boots) == SILVER && self.creature_hates_silver(Creature::Monster(monster))
+        if self.objects.material(&self.catalog, boots) == SILVER
+            && self.creature_hates_silver(Creature::Monster(monster))
         {
             bonus += self.rng.roll(20);
         }
@@ -662,7 +663,7 @@ impl Game {
             // Too light to do real damage.
             if self.can_see_monster(monster) {
                 let what = self.object_name(gold);
-                let hit = self.object_tense(gold, "hit");
+                let hit = self.objects.object_tense(&self.catalog, gold, "hit");
                 let whom = self.monster_name(monster);
                 self.print_message_the(&format!("{what} harmlessly {hit} {whom}."));
                 return false;
@@ -818,7 +819,9 @@ impl Game {
                 .touch_petrifies()
             && !self.resists_stoning(Creature::Hero)
         {
-            let corpse = self.corpse_name(object, None, CXN_PFX_THE);
+            let corpse = self
+                .objects
+                .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
             let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
             self.you(&format!("kick {corpse} with your bare {feet}."));
             // If the hero turns into a golem, the kick continues.
@@ -890,7 +893,7 @@ impl Game {
         }
         if slides && !self.hero.blind() {
             let what = self.full_object_name_capitalized(object);
-            let slide = self.object_tense(object, "slide");
+            let slide = self.objects.object_tense(&self.catalog, object, "slide");
             let surface = self.surface(x, y);
             self.print_message(&format!("Whee!  {what} {slide} across the {surface}."));
         }
@@ -921,7 +924,7 @@ impl Game {
         let quantity = self.objects.get(object).quantity;
         let weight = if quantity > 1 && !is_gold {
             self.objects.get_mut(object).quantity = 1;
-            let weight = self.weight(object);
+            let weight = self.objects.weight(&self.catalog, object);
             self.objects.get_mut(object).quantity = quantity;
             weight
         } else {
@@ -988,7 +991,7 @@ impl Game {
                 self.print_message("It doesn't come loose.");
             } else {
                 let what = name(self);
-                let does = self.object_tense(object, "do");
+                let does = self.objects.object_tense(&self.catalog, object, "do");
                 self.print_message(&format!("{what} {does}n't come loose."));
             }
             return self.rng.below(3) == 0 || martial;
@@ -997,7 +1000,7 @@ impl Game {
             self.print_message("It comes loose.");
         } else {
             let what = name(self);
-            let come = self.object_tense(object, "come");
+            let come = self.objects.object_tense(&self.catalog, object, "come");
             self.print_message(&format!("{what} {come} loose."));
         }
         self.extract_object(object);
@@ -1515,7 +1518,7 @@ impl Game {
             let count = i64::from(8 - self.rng.luck_adjusted(7, luck));
             let kind = self.objects.get(fruit).kind;
             self.objects.get_mut(fruit).quantity = count;
-            let weight = self.weight(fruit);
+            let weight = self.objects.weight(&self.catalog, fruit);
             self.objects.get_mut(fruit).weight = weight as u32;
             let name = self.object_name(fruit);
             if count == 1 {

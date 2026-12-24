@@ -1081,7 +1081,9 @@ impl Game {
             }
         }
         let enchanted = special != 0
-            && (class == ARMOR_CLASS || class == WEAPON_CLASS || self.is_weapon_tool(object));
+            && (class == ARMOR_CLASS
+                || class == WEAPON_CLASS
+                || self.objects.is_weapon_tool(&self.catalog, object));
         if self.catalog.object_types.types[object_type.index()].magic
             || enchanted
             || object_type == POT_ACID
@@ -1131,7 +1133,7 @@ impl Game {
                 {
                     o.kind = SPE_BLANK_PAPER;
                     if object_type == SPE_NOVEL {
-                        self.blank_novel(object);
+                        self.objects.blank_novel(&self.catalog, object);
                     }
                 }
                 POTION_CLASS => {
@@ -1320,7 +1322,9 @@ impl Game {
     /// A rock falls on the hero's head.
     pub(in crate::action) fn rock_falls(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let hard = self.hard_helmet(self.hero_extras.worn.helmet);
+        let hard = self
+            .objects
+            .hard_helmet(&self.catalog, self.hero_extras.worn.helmet);
         let damage = self.rng.roll(if hard { 2 } else { 6 });
         let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "falling rock");

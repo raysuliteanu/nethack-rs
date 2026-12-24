@@ -13,6 +13,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
 use crate::monster::body_parts::{ARM, FINGER, HAND};
@@ -20,6 +21,7 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FAILEDUNTRAP, NOWEBMSG};
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
@@ -95,7 +97,7 @@ impl Game {
                 .hero_extras
                 .worn
                 .weapon
-                .is_some_and(|w| self.welded(w) && self.bimanual(w))
+                .is_some_and(|w| self.welded(w) && self.objects.bimanual(&self.catalog, w))
         {
             let hands = plural(self.body_part(HAND));
             format!("Your {hands} seem to be too busy for that.")
@@ -117,20 +119,13 @@ impl Game {
         self.hero_extras
             .worn
             .weapon
-            .filter(|&w| self.is_blade(w))
+            .filter(|&w| self.objects.is_blade(&self.catalog, w))
             .or_else(|| {
                 self.hero_extras
                     .worn
                     .swap_weapon
-                    .filter(|&w| self.hero.two_weapon && self.is_blade(w))
+                    .filter(|&w| self.hero.two_weapon && self.objects.is_blade(&self.catalog, w))
             })
-    }
-
-    /// Whether `weapon` is an artifact that attacks with fire.
-    /// C: artifact.c:attacks(), for AD_FIRE
-    fn attacks_with_fire(&self, weapon: ObjectId) -> bool {
-        self.artifact_of(weapon)
-            .is_some_and(|a| a.attack.damage_type == AD_FIRE)
     }
 
     /// The chance of failure is not negligible: 0 if the hero disarms `trap`.
@@ -145,7 +140,9 @@ impl Game {
             if let Some(blade) =
                 blade.filter(|_| self.level.monster_at_position(at.x, at.y).is_none())
             {
-                if self.wields_artifact(ART_STING) || self.attacks_with_fire(blade) {
+                if self.wields_artifact(ART_STING)
+                    || self.objects.attacks_with_fire(&self.catalog, blade)
+                {
                     chance = 1;
                 }
             } else if !self.creature_type(Creature::Hero).webmaker() {
@@ -371,7 +368,7 @@ impl Game {
             let sting = self.wields_artifact(ART_STING);
             if let Some(blade) = blade
                 && self.objects.get(blade).artifact != 0
-                && (sting || self.attacks_with_fire(blade))
+                && (sting || self.objects.attacks_with_fire(&self.catalog, blade))
             {
                 let wielded = self.hero_extras.worn.weapon.unwrap_or(blade);
                 let name = self.bare_artifact_name(wielded);
@@ -937,6 +934,15 @@ impl Game {
             self.check_new_experience_level();
         }
         true
+    }
+}
+
+impl ObjectStore {
+    /// Whether `weapon` is an artifact that attacks with fire.
+    /// C: artifact.c:attacks(), for AD_FIRE
+    fn attacks_with_fire(&self, catalog: &Catalog, weapon: ObjectId) -> bool {
+        self.artifact_of(catalog, weapon)
+            .is_some_and(|a| a.attack.damage_type == AD_FIRE)
     }
 }
 

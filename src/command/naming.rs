@@ -269,7 +269,7 @@ impl Game {
         // A known artifact is called by its name alone.
         let which = if artifact.0 != 0 && !self.catalog.undiscovered_artifact(artifact) {
             ""
-        } else if self.is_plural(object) {
+        } else if self.objects.is_plural(&self.catalog, object) {
             "these "
         } else {
             "this "
@@ -302,7 +302,9 @@ impl Game {
             buf.as_bytes(),
             true,
         ) {
-            if self.restrict_name(object, artifact_name.as_bytes())
+            if self
+                .objects
+                .restrict_name(&self.catalog, object, artifact_name.as_bytes())
                 || self.catalog.exist_artifact(object_type, artifact_name)
             {
                 // The hero's hand slips on an artifact's name.

@@ -16,6 +16,7 @@
 //! C: weapon.c
 //! C: artifact.c
 
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
@@ -119,7 +120,7 @@ impl Game {
     /// The bonus to hit `creature` of artifact `object`.
     /// C: artifact.c:spec_abon()
     pub(super) fn artifact_to_hit_bonus(&mut self, object: ObjectId, creature: Creature) -> i32 {
-        match self.artifact_of(object) {
+        match self.objects.artifact_of(&self.catalog, object) {
             // NO_ATTK has no dice.
             Some(a) if a.attack.dice_count != 0 && self.artifact_attack_applies(&a, creature) => {
                 self.rng.roll(i32::from(a.attack.dice_count))
@@ -137,7 +138,7 @@ impl Game {
         creature: Creature,
         damage: i32,
     ) -> Option<i32> {
-        let artifact = self.artifact_of(object)?;
+        let artifact = self.objects.artifact_of(&self.catalog, object)?;
         let attack = artifact.attack;
         if attack.damage_type == AD_PHYS && attack.dice_count == 0 && attack.dice_sides == 0 {
             return None; // NO_ATTK
@@ -155,17 +156,6 @@ impl Game {
         })
     }
 
-    /// Whether `object` can hurt shades.
-    /// C: artifact.c:shade_glare()
-    pub(super) fn hurts_shades(&self, object: ObjectId) -> bool {
-        // Any silver object is effective, and non-silver artifacts with bonus
-        // against undead.
-        self.material(object) == SILVER
-            || self.artifact_of(object).is_some_and(|a| {
-                a.special_effects.contains(SPFX_DFLAG2) && a.target == M2_UNDEAD.bits()
-            })
-    }
-
     /// How much `object` adds to the chance to hit `creature`.
     /// C: weapon.c:hitval()
     pub(super) fn weapon_to_hit(&mut self, object: ObjectId, creature: Creature) -> i32 {
@@ -176,7 +166,7 @@ impl Game {
         let object_type = &self.catalog.object_types.types[kind.index()];
         let mut bonus = i32::from(object_type.to_hit_bonus());
         let is_spear = class == WEAPON_CLASS && object_type.subtype == P_SPEAR.0;
-        if self.is_weapon_or_tool(object) {
+        if self.objects.is_weapon_or_tool(&self.catalog, object) {
             bonus += special;
             // Check specific weapon against specific monster: blessed weapons
             // used against undead or demons.
@@ -197,7 +187,7 @@ impl Game {
             }
         }
         // Picks used against xorns and earth elementals.
-        if self.is_pick(object) && t.passes_walls() && t.thick_skinned() {
+        if self.objects.is_pick(&self.catalog, object) && t.passes_walls() && t.thick_skinned() {
             bonus += 2;
         }
         if is_artifact {
@@ -245,7 +235,7 @@ impl Game {
                 _ => 0,
             }
         };
-        let is_weapon = self.is_weapon_or_tool(object);
+        let is_weapon = self.objects.is_weapon_or_tool(&self.catalog, object);
         if is_weapon {
             // Negative enchantment mustn't produce negative damage.
             damage = (damage + special).max(0);
@@ -253,7 +243,7 @@ impl Game {
         if material <= LEATHER && t.thick_skinned() {
             damage = 0; // Thick skinned/scaled creatures don't feel it.
         }
-        if t.index == i32::from(PM_SHADE.0) && !self.hurts_shades(object) {
+        if t.index == i32::from(PM_SHADE.0) && !self.objects.hurts_shades(&self.catalog, object) {
             damage = 0;
         }
         // "Very heavy iron ball"; weight increase is in increments.
@@ -267,7 +257,7 @@ impl Game {
             if blessed && self.hates_blessings(creature) {
                 bonus += self.rng.roll(4);
             }
-            if self.is_axe(object) && t.is_wooden() {
+            if self.objects.is_axe(&self.catalog, object) && t.is_wooden() {
                 bonus += self.rng.roll(4);
             }
             if material == SILVER && self.creature_hates_silver(creature) {
@@ -478,10 +468,12 @@ impl Game {
             }
             // Omit W_SWAPWEP+W_QUIVER; W_ART+W_ARTI handled by protects().
             let mut mask = W_ARMOR | W_ACCESSORY;
-            if self.is_weapon_or_tool(id) {
+            if self.objects.is_weapon_or_tool(&self.catalog, id) {
                 mask |= W_WEP;
             }
-            protected = self.object_protects(id, o.worn_mask.intersects(mask));
+            protected =
+                self.objects
+                    .object_protects(&self.catalog, id, o.worn_mask.intersects(mask));
         }
         if protected {
             // Extrinsic Protection increases mc by 1 (2 for amulet).
@@ -500,18 +492,30 @@ impl Game {
         }
         negation
     }
+}
+
+impl ObjectStore {
+    /// Whether `object` can hurt shades.
+    /// C: artifact.c:shade_glare()
+    pub(super) fn hurts_shades(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        // Any silver object is effective, and non-silver artifacts with bonus
+        // against undead.
+        self.material(catalog, object) == SILVER
+            || self.artifact_of(catalog, object).is_some_and(|a| {
+                a.special_effects.contains(SPFX_DFLAG2) && a.target == M2_UNDEAD.bits()
+            })
+    }
 
     /// Whether `object` protects whoever wears it, or carries it.
     /// C: artifact.c:protects()
-    fn object_protects(&self, object: ObjectId, worn: bool) -> bool {
-        let o = self.objects.get(object);
+    fn object_protects(&self, catalog: &Catalog, object: ObjectId, worn: bool) -> bool {
+        let o = self.get(object);
         if worn
-            && i32::from(self.catalog.object_types.types[o.kind.index()].property)
-                == PROTECTION as i32
+            && i32::from(catalog.object_types.types[o.kind.index()].property) == PROTECTION as i32
         {
             return true;
         }
-        self.artifact_of(object).is_some_and(|a| {
+        self.artifact_of(catalog, object).is_some_and(|a| {
             a.carried_special_effects.contains(SPFX_PROTECT)
                 || (worn && a.special_effects.contains(SPFX_PROTECT))
         })

@@ -88,7 +88,9 @@ impl Game {
     /// C: artifact.c:invoke_untrap()
     pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
         let power = if self.objects.is_artifact(object) {
-            self.artifact_entry(object).invoke_property
+            self.objects
+                .artifact_entry(&self.catalog, object)
+                .invoke_property
         } else {
             0
         };
@@ -148,7 +150,7 @@ impl Game {
     fn artifact_ignores_hero(&mut self, object: ObjectId) {
         let name = self.object_name(object);
         let name = self.the(&name);
-        let are = self.object_tense(object, "are");
+        let are = self.objects.object_tense(&self.catalog, object, "are");
         self.you_feel(&format!("that {name} {are} ignoring you."));
         let more = self.rng.dice(3, 10);
         self.objects.get_mut(object).age += i64::from(more);
@@ -310,7 +312,7 @@ impl Game {
 
     /// C: artifact.c:invoke_charge_obj()
     fn invoke_charging(&mut self, object: ObjectId) -> i32 {
-        let role = self.artifact_entry(object).role;
+        let role = self.objects.artifact_entry(&self.catalog, object).role;
         let Some(Chosen::Object(charged)) =
             self.get_object("charge", crate::action::read::charge_ok, true, true)
         else {
@@ -407,7 +409,7 @@ impl Game {
         } else {
             a.quantity += i64::from(self.rng.roll(5));
         }
-        self.objects.get_mut(arrows).weight = self.weight(arrows) as u32;
+        self.objects.get_mut(arrows).weight = self.objects.weight(&self.catalog, arrows) as u32;
         let fall = self.object_name_with_verb(arrows, Some("fall"));
         self.hold_another_object(arrows, Some(&format!("Suddenly {fall} out.")), None);
     }
@@ -564,7 +566,11 @@ impl Game {
     pub(crate) fn object_keeps_hero_afloat(&mut self, object: ObjectId) -> bool {
         if !self.hero.levitation()
             || !self.objects.is_artifact(object)
-            || self.artifact_entry(object).invoke_property != LEVITATION
+            || self
+                .objects
+                .artifact_entry(&self.catalog, object)
+                .invoke_property
+                != LEVITATION
             || !self.hero.properties[LEVITATION].extrinsic.contains(W_ARTI)
         {
             return false;
@@ -585,7 +591,11 @@ impl Game {
     pub(crate) fn tire_floating_artifacts(&mut self) {
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.is_artifact(object)
-                && self.artifact_entry(object).invoke_property == LEVITATION
+                && self
+                    .objects
+                    .artifact_entry(&self.catalog, object)
+                    .invoke_property
+                    == LEVITATION
             {
                 let rest = i64::from(self.hero.random_around(&mut self.rng, 100));
                 let moves = self.clock.moves;

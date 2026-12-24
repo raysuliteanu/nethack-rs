@@ -293,7 +293,7 @@ impl Game {
         let in_sight = self.sees_monster_in_trap(monster);
         let iron_shoes = self
             .which_armor(monster, W_ARMF)
-            .filter(|&b| self.material(b) == IRON);
+            .filter(|&b| self.objects.material(&self.catalog, b) == IRON);
         if let Some(shoes) = iron_shoes {
             // Remove and readd the shoes to forcibly unwear them.
             self.extract_from_monster_inventory(monster, shoes, true);
@@ -328,7 +328,7 @@ impl Game {
     /// C: trap.c:wearing_iron_shoes()
     fn wears_iron_shoes(&self, monster: MonsterId) -> bool {
         self.which_armor(monster, W_ARMF)
-            .is_some_and(|boots| self.material(boots) == IRON)
+            .is_some_and(|boots| self.objects.material(&self.catalog, boots) == IRON)
     }
 
     /// An arrow, dart or rock trap, whose missile `kind` hits as if from level
@@ -384,7 +384,7 @@ impl Game {
             self.level.traps[trap].position.y,
         );
         self.objects.get_mut(missile).quantity = 1;
-        let weight = self.weight(missile) as u32;
+        let weight = self.objects.weight(&self.catalog, missile) as u32;
         let o = self.objects.get_mut(missile);
         o.weight = weight;
         o.set_poisoned(false);
@@ -425,8 +425,10 @@ impl Game {
             }
         } else {
             let harmless = missile.is_some_and(|missile| {
-                matches!(self.material(missile), GEMSTONE | MINERAL)
-                    && self.objects.get(missile).class != RING_CLASS
+                matches!(
+                    self.objects.material(&self.catalog, missile),
+                    GEMSTONE | MINERAL
+                ) && self.objects.get(missile).class != RING_CLASS
             }) && self.monster_type_of(monster).passes_rocks();
             if let Some(missile) = missile.filter(|_| seen) {
                 let name = self.monster_name_upper(monster);
@@ -612,7 +614,9 @@ impl Game {
             1 => {
                 if !self.water_damages_armor(monster, W_ARMS) {
                     let weapon = self.monsters.get(monster).weapon;
-                    if let Some(weapon) = weapon.filter(|&w| self.bimanual(w)) {
+                    if let Some(weapon) =
+                        weapon.filter(|&w| self.objects.bimanual(&self.catalog, w))
+                    {
                         self.water_damage(weapon, true);
                     }
                     self.water_damages_armor(monster, W_ARMG);
@@ -1144,10 +1148,10 @@ impl Game {
         {
             damage += self.rng.roll(4);
         }
-        let carries_resistance =
-            self.objects.object_chain(inventory).into_iter().any(|o| {
-                self.objects.get(o).artifact != 0 && self.defends_when_carried(AD_MAGM, o)
-            });
+        let carries_resistance = self.objects.object_chain(inventory).into_iter().any(|o| {
+            self.objects.get(o).artifact != 0
+                && self.objects.defends_when_carried(&self.catalog, AD_MAGM, o)
+        });
         if carries_resistance {
             damage += self.rng.roll(4);
         }

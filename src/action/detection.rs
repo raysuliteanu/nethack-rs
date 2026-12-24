@@ -17,6 +17,7 @@
 
 use crate::dungeon::level::D_TRAPPED;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain, cell_index};
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
@@ -140,32 +141,12 @@ impl Game {
             .collect()
     }
 
-    /// `object`, or something in it, that is made of `material`.
-    /// C: detect.c:o_material()
-    fn object_of_material(&self, object: ObjectId, material: u8) -> Option<ObjectId> {
-        let o = self.objects.get(object);
-        if self.catalog.object_types.types[o.kind.index()].material == material {
-            return Some(object);
-        }
-        self.objects
-            .object_chain(o.contents)
-            .into_iter()
-            .find_map(|inside| self.object_of_material(inside, material))
-    }
-
-    fn object_sought(&self, object: ObjectId, sought: Sought) -> Option<ObjectId> {
-        match sought {
-            Sought::Class(class) => self.objects.object_of_class(object, class),
-            Sought::Gold => self.object_of_material(object, GOLD),
-        }
-    }
-
     /// The first of what is `sought` that `monster` carries.
     fn monster_carries_sought(&self, monster: MonsterId, sought: Sought) -> Option<ObjectId> {
         self.objects
             .object_chain(self.monsters.get(monster).inventory)
             .into_iter()
-            .find_map(|object| self.object_sought(object, sought))
+            .find_map(|object| self.objects.object_sought(&self.catalog, object, sought))
     }
 
     /// The hero gets to know the looks of `object` and what is in it.
@@ -204,7 +185,11 @@ impl Game {
             .objects
             .next_here_chain(pile)
             .into_iter()
-            .any(|object| self.object_sought(object, sought).is_some())
+            .any(|object| {
+                self.objects
+                    .object_sought(&self.catalog, object, sought)
+                    .is_some()
+            })
             && monster.is_none_or(|m| self.monster_carries_sought(m, sought).is_none())
     }
 
@@ -274,7 +259,7 @@ impl Game {
         }
         let gold_in = |g: &Self, object: ObjectId| {
             (if blessed {
-                g.object_sought(object, Sought::Gold)
+                g.objects.object_sought(&g.catalog, object, Sought::Gold)
             } else {
                 None
             })
@@ -1777,6 +1762,37 @@ impl Game {
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
+        }
+    }
+}
+
+impl ObjectStore {
+    /// `object`, or something in it, that is made of `material`.
+    /// C: detect.c:o_material()
+    fn object_of_material(
+        &self,
+        catalog: &Catalog,
+        object: ObjectId,
+        material: u8,
+    ) -> Option<ObjectId> {
+        let o = self.get(object);
+        if catalog.object_types.types[o.kind.index()].material == material {
+            return Some(object);
+        }
+        self.object_chain(o.contents)
+            .into_iter()
+            .find_map(|inside| self.object_of_material(catalog, inside, material))
+    }
+
+    fn object_sought(
+        &self,
+        catalog: &Catalog,
+        object: ObjectId,
+        sought: Sought,
+    ) -> Option<ObjectId> {
+        match sought {
+            Sought::Class(class) => self.object_of_class(object, class),
+            Sought::Gold => self.object_of_material(catalog, object, GOLD),
         }
     }
 }

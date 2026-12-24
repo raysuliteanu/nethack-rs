@@ -1177,14 +1177,16 @@ impl Game {
                 for object in self.objects.next_here_chain(pile) {
                     if Some(object) == self.hero_extras.worn.ball
                         || Some(object) == self.hero_extras.worn.chain
-                        || self.object_resists(object, 1, 99)
+                        || self
+                            .objects
+                            .object_resists(&self.catalog, &mut self.rng, object, 1, 99)
                     {
                         continue;
                     }
                     if !self.hero.blind() {
                         let (name, vanish) = self.in_call_order(
                             |g| g.full_object_name(object),
-                            |g| g.object_tense(object, "vanish"),
+                            |g| g.objects.object_tense(&g.catalog, object, "vanish"),
                         );
                         self.print_message(&format!("Suddenly, {name} {vanish} from the sink!"));
                         tells = true;

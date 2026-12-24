@@ -961,9 +961,13 @@ impl Game {
         }
         // 1 in 10 chance of destruction of obj; glass, egg destruction.
         let fragile = self.rng.below(10) == 0
-            || self.material(object) == GLASS
+            || self.objects.material(&self.catalog, object) == GLASS
             || self.objects.get(object).kind == EGG;
-        if !fragile || !self.break_test(object) {
+        if !fragile
+            || !self
+                .objects
+                .break_test(&self.catalog, &mut self.rng, object)
+        {
             return false;
         }
         let in_view = !self.hero.blind() && seen;

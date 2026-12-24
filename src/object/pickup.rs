@@ -15,6 +15,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::flags::Flags;
+use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
@@ -821,7 +822,9 @@ impl Game {
                     self.look_here(0, 0);
                     return Some(Vec::new());
                 }
-                if flags.unidentified_only && !self.not_fully_identified(object) {
+                if flags.unidentified_only
+                    && !self.objects.not_fully_identified(&self.catalog, object)
+                {
                     continue;
                 }
                 if let Some(c) = class
@@ -1262,7 +1265,7 @@ impl Game {
                 o.special = 1;
             } else {
                 let s = if quantity == 1 { "" } else { "s" };
-                let turn = self.object_tense(object, "turn");
+                let turn = self.objects.object_tense(&self.catalog, object, "turn");
                 let verb = if telekinesis { "raise" } else { "pick" };
                 let it = if self.objects.get(object).quantity == 1 {
                     "it"
@@ -1469,11 +1472,11 @@ impl Game {
         let before = weight_over;
         if count != saved_quantity {
             self.objects.get_mut(object).quantity = count;
-            self.objects.get_mut(object).weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         }
         let mut weight = weight_over + self.objects.get(object).weight as i32;
         if let Some(c) = carried {
-            weight -= self.weight_change(c, object);
+            weight -= self.objects.weight_change(&self.catalog, c, object);
         }
         if is_gold {
             weight -=
@@ -1499,8 +1502,8 @@ impl Game {
                     let o = self.objects.get_mut(object);
                     o.quantity = gold_count;
                     o.weight = gold_weight(gold_count) as u32;
-                    let gold_weight_now =
-                        gold_weight(hero_money + gold_count) - self.weight_change(c, object);
+                    let gold_weight_now = gold_weight(hero_money + gold_count)
+                        - self.objects.weight_change(&self.catalog, c, object);
                     if weight_over + gold_weight_now >= 0 {
                         break;
                     }
@@ -1521,10 +1524,10 @@ impl Game {
             gold_count = 1;
             while gold_count <= count {
                 self.objects.get_mut(object).quantity = gold_count;
-                let mut gold_weight_now = self.weight(object);
+                let mut gold_weight_now = self.objects.weight(&self.catalog, object);
                 self.objects.get_mut(object).weight = gold_weight_now as u32;
                 if let Some(c) = carried {
-                    gold_weight_now -= self.weight_change(c, object);
+                    gold_weight_now -= self.objects.weight_change(&self.catalog, c, object);
                 }
                 if weight_over + gold_weight_now >= 0 {
                     break;
@@ -1567,7 +1570,7 @@ impl Game {
             }
             return (gold_count, before, weight);
         }
-        let are = self.object_tense(object, "are");
+        let are = self.objects.object_tense(&self.catalog, object, "are");
         let here = in_container.as_deref().unwrap_or("here");
         if self.hero_extras.inventory.is_some() || hero_money != 0 {
             self.there(&format!(
@@ -1586,33 +1589,6 @@ impl Game {
         (0, before, weight)
     }
 
-    /// How much lighter `container` is without `object`.
-    /// C: pickup.c:delta_cwt()
-    fn weight_change(&mut self, container: ObjectId, object: ObjectId) -> i32 {
-        let c = self.objects.get(container);
-        if c.kind != BAG_OF_HOLDING {
-            return self.objects.get(object).weight as i32;
-        }
-        let (weight, head) = (c.weight as i32, c.contents);
-        let next = self.objects.get(object).next;
-        let previous = self
-            .objects
-            .object_chain(head)
-            .into_iter()
-            .find(|&o| self.objects.get(o).next == Some(object));
-        // Take it out for a moment.
-        match previous {
-            Some(p) => self.objects.get_mut(p).next = next,
-            None => self.objects.get_mut(container).contents = next,
-        }
-        let new_weight = self.weight(container);
-        match previous {
-            Some(p) => self.objects.get_mut(p).next = Some(object),
-            None => self.objects.get_mut(container).contents = Some(object),
-        }
-        weight - new_weight
-    }
-
     /// The carried stack `object` would merge into.
     /// C: invent.c:merge_choice()
     pub(crate) fn merge_choice(&self, object: ObjectId) -> Option<ObjectId> {
@@ -1623,6 +1599,34 @@ impl Game {
             .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.mergeable(o, object))
+    }
+}
+
+impl ObjectStore {
+    /// How much lighter `container` is without `object`.
+    /// C: pickup.c:delta_cwt()
+    fn weight_change(&mut self, catalog: &Catalog, container: ObjectId, object: ObjectId) -> i32 {
+        let c = self.get(container);
+        if c.kind != BAG_OF_HOLDING {
+            return self.get(object).weight as i32;
+        }
+        let (weight, head) = (c.weight as i32, c.contents);
+        let next = self.get(object).next;
+        let previous = self
+            .object_chain(head)
+            .into_iter()
+            .find(|&o| self.get(o).next == Some(object));
+        // Take it out for a moment.
+        match previous {
+            Some(p) => self.get_mut(p).next = next,
+            None => self.get_mut(container).contents = next,
+        }
+        let new_weight = self.weight(catalog, container);
+        match previous {
+            Some(p) => self.get_mut(p).next = Some(object),
+            None => self.get_mut(container).contents = Some(object),
+        }
+        weight - new_weight
     }
 }
 

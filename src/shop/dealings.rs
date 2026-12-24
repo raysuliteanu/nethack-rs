@@ -15,6 +15,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::RoomKind;
 use crate::dungeon::level::Terrain;
+use crate::game::Catalog;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
@@ -23,6 +24,7 @@ use crate::monster::{BILLSZ, BillState, MonsterStore};
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL, ObjectStore};
 use crate::shop::goods::UnpaidPrice;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -2035,7 +2037,7 @@ impl Game {
                 cost += self.contents_price(object, shopkeeper, false, false);
             }
             if globby {
-                cost *= self.pricing_units(object);
+                cost *= self.objects.pricing_units(&self.catalog, object);
             }
             let price = if cost == 0 {
                 contents_only = false;
@@ -2084,7 +2086,7 @@ impl Game {
                         if contents_only {
                             "."
                         } else {
-                            g.sales_talk(first, cost)
+                            g.objects.sales_talk(&g.catalog, &mut g.rng, first, cost)
                         }
                     },
                 );
@@ -2092,52 +2094,6 @@ impl Game {
             }
         }
         self.destroy_window(window);
-    }
-
-    /// A shopkeeper's praise for `object`.
-    /// C: shk.c:shk_embellish()
-    fn sales_talk(&mut self, object: ObjectId, cost: i64) -> &'static str {
-        let o = self.objects.get(object);
-        let (kind, class, artifact) = (o.kind, o.class, o.artifact != 0);
-        if self.rng.below(3) != 0 {
-            return if artifact { ", one of a kind!" } else { "." };
-        }
-        let mut choice = self.rng.below(5);
-        if choice == 0 {
-            choice = match cost {
-                ..100 => 1,
-                100..500 => 2,
-                _ => 3,
-            };
-        }
-        match choice {
-            4 if cost < 10 => ".",
-            4 if class == FOOD_CLASS => ", gourmets' delight!",
-            4 => {
-                let t = &self.catalog.object_types.types[kind.index()];
-                let magic = if t.name_known {
-                    t.magic
-                } else {
-                    matches!(
-                        class,
-                        AMULET_CLASS
-                            | RING_CLASS
-                            | WAND_CLASS
-                            | POTION_CLASS
-                            | SCROLL_CLASS
-                            | SPBOOK_CLASS
-                    )
-                };
-                if magic {
-                    ", painstakingly developed!"
-                } else {
-                    ", superb craftsmanship!"
-                }
-            }
-            3 => ", finest quality.",
-            2 => ", an excellent choice.",
-            _ => ", a real bargain.",
-        }
     }
 
     /// The hero chats with `shopkeeper`.
@@ -2310,6 +2266,60 @@ impl Game {
         if !self.level_generation.making_level && self.display.vision.can_see_location(x, y) {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
+        }
+    }
+}
+
+impl ObjectStore {
+    /// A shopkeeper's praise for `object`.
+    /// C: shk.c:shk_embellish()
+    fn sales_talk(
+        &self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        object: ObjectId,
+        cost: i64,
+    ) -> &'static str {
+        let o = self.get(object);
+        let (kind, class, artifact) = (o.kind, o.class, o.artifact != 0);
+        if rng.below(3) != 0 {
+            return if artifact { ", one of a kind!" } else { "." };
+        }
+        let mut choice = rng.below(5);
+        if choice == 0 {
+            choice = match cost {
+                ..100 => 1,
+                100..500 => 2,
+                _ => 3,
+            };
+        }
+        match choice {
+            4 if cost < 10 => ".",
+            4 if class == FOOD_CLASS => ", gourmets' delight!",
+            4 => {
+                let t = &catalog.object_types.types[kind.index()];
+                let magic = if t.name_known {
+                    t.magic
+                } else {
+                    matches!(
+                        class,
+                        AMULET_CLASS
+                            | RING_CLASS
+                            | WAND_CLASS
+                            | POTION_CLASS
+                            | SCROLL_CLASS
+                            | SPBOOK_CLASS
+                    )
+                };
+                if magic {
+                    ", painstakingly developed!"
+                } else {
+                    ", superb craftsmanship!"
+                }
+            }
+            3 => ", finest quality.",
+            2 => ", an excellent choice.",
+            _ => ", a real bargain.",
         }
     }
 }

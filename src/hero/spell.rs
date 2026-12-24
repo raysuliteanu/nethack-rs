@@ -201,7 +201,9 @@ impl Game {
                 }
                 let (blessed, artifact) = (o.blessed, o.artifact != 0);
                 if artifact
-                    && self.has_special_ability(object, SPFX_INTEL)
+                    && self
+                        .objects
+                        .has_special_ability(&self.catalog, object, SPFX_INTEL)
                     && self.rng.below(10) < 8
                 {
                     let resists = self.the_object_with_verb(object, Some("resist"));
@@ -1613,7 +1615,9 @@ impl Game {
         }
         chance = chance.clamp(0, 120);
         let small = self.catalog.object_types.types[SMALL_SHIELD.index()].weight as i32;
-        if w.shield.is_some_and(|s| self.weight(s) > small) {
+        if w.shield
+            .is_some_and(|s| self.objects.weight(&self.catalog, s) > small)
+        {
             chance /= if special { 2 } else { 4 };
         }
         chance = chance * (20 - caster_penalty) / 15 - caster_penalty;

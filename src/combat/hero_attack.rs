@@ -490,12 +490,12 @@ impl Game {
             } else {
                 self.simple_object_names(object)
             };
-            let that = if self.is_plural(object) {
+            let that = if self.objects.is_plural(&self.catalog, object) {
                 "Those"
             } else {
                 "That"
             };
-            let are = self.object_tense(object, "are");
+            let are = self.objects.object_tense(&self.catalog, object, "are");
             if fake {
                 self.delete_shown_object(object);
             }
@@ -605,7 +605,7 @@ impl Game {
 
     /// The skill that counts for hitting with `weapon`, and the level of it.
     fn fighting_skill(&self, weapon: Option<ObjectId>) -> (SkillKind, i8) {
-        let own = self.weapon_type(weapon);
+        let own = self.objects.weapon_type(&self.catalog, weapon);
         // Use two weapon skill only if attacking with one of the wielded
         // weapons.
         let both = self.hero.two_weapon
@@ -962,13 +962,16 @@ impl Game {
             self.hero_misses(monster, attack, needed > roll);
             return true;
         }
-        let cuts = weapon.is_some_and(|w| self.is_blade(w) || self.is_axe(w));
+        let cuts = weapon.is_some_and(|w| {
+            self.objects.is_blade(&self.catalog, w) || self.objects.is_axe(&self.catalog, w)
+        });
         let before = self.monsters.get(monster).hit_points;
         let weapon_hits = self.hero.conduct.weapon_hits;
         // KMH, conduct.
-        if weapon
-            .is_some_and(|w| self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_or_tool(w))
-        {
+        if weapon.is_some_and(|w| {
+            self.objects.get(w).class == WEAPON_CLASS
+                || self.objects.is_weapon_or_tool(&self.catalog, w)
+        }) {
             self.hero.conduct.weapon_hits += 1;
         }
         // We hit the monster; be careful: it might die or be knocked into a
@@ -1075,8 +1078,10 @@ impl Game {
         let w = &self.hero_extras.worn;
         // Not strictly 'unarmed', since armor counts too.
         let unarmed = w.weapon.is_none() && w.body_armor.is_none() && w.shield.is_none();
-        let hand_to_hand =
-            melee || (kind == BlowKind::Applied && w.weapon.is_some_and(|w| self.is_polearm(w)));
+        let hand_to_hand = melee
+            || (kind == BlowKind::Applied
+                && w.weapon
+                    .is_some_and(|w| self.objects.is_polearm(&self.catalog, w)));
         let mut blow = Blow {
             kind,
             damage: 0,
@@ -1167,7 +1172,8 @@ impl Game {
             && let Some(object) = object
             && (Some(object) == self.hero_extras.worn.weapon
                 || (Some(object) == self.hero_extras.worn.swap_weapon && self.hero.two_weapon))
-            && (self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_or_tool(object))
+            && (self.objects.get(object).class == WEAPON_CLASS
+                || self.objects.is_weapon_or_tool(&self.catalog, object))
         {
             self.log_first_weapon_hit(object);
         }
@@ -1284,7 +1290,10 @@ impl Game {
         // Stone missile does not hurt xorn or earth elemental, but doesn't
         // pass all the way through and continue on to some further target.
         if matches!(blow.kind, BlowKind::Thrown | BlowKind::Kicked)
-            && matches!(self.material(object), GEMSTONE | MINERAL)
+            && matches!(
+                self.objects.material(&self.catalog, object),
+                GEMSTONE | MINERAL
+            )
             && class != RING_CLASS
             && blow.target.passes_rocks()
         {
@@ -1301,7 +1310,9 @@ impl Game {
         } else {
             self.object_name_with_corpse(object)
         };
-        if matches!(class, WEAPON_CLASS | GEM_CLASS) || self.is_weapon_or_tool(object) {
+        if matches!(class, WEAPON_CLASS | GEM_CLASS)
+            || self.objects.is_weapon_or_tool(&self.catalog, object)
+        {
             self.strike_with_weapon(monster, object, hand_to_hand, blow);
         } else if class == POTION_CLASS {
             self.strike_with_potion(monster, object, blow);
@@ -1310,7 +1321,7 @@ impl Game {
                 self.objects.get(object).kind,
                 BOULDER | HEAVY_IRON_BALL | IRON_CHAIN | MIRROR | CLOVE_OF_GARLIC
             )
-            && self.material(object) != SILVER
+            && self.objects.material(&self.catalog, object) != SILVER
         {
             blow.damage = 0;
         } else {
@@ -1369,13 +1380,13 @@ impl Game {
             if self.objects.get(gloves).blessed && self.monsters.get(monster).hates_blessings() {
                 bonus += self.rng.roll(4);
             }
-            if self.material(gloves) == SILVER && hates_silver {
+            if self.objects.material(&self.catalog, gloves) == SILVER && hates_silver {
                 bonus += self.rng.roll(20);
             }
             return (bonus, false, false);
         }
         let silver = |g: &Self, ring: Option<ObjectId>| {
-            hates_silver && ring.is_some_and(|r| g.material(r) == SILVER)
+            hates_silver && ring.is_some_and(|r| g.objects.material(&g.catalog, r) == SILVER)
         };
         let seared_left = left && silver(self, self.hero_extras.worn.left_ring);
         let seared_right = right && silver(self, self.hero_extras.worn.right_ring);
@@ -1395,22 +1406,22 @@ impl Game {
         blow: &mut Blow,
     ) {
         let thrown = !matches!(blow.kind, BlowKind::Melee);
-        let is_ammo = self.is_ammo(object);
+        let is_ammo = self.objects.is_ammo(&self.catalog, object);
         let snickersnee =
             ArtifactNumber(self.objects.get(object).artifact as i16) == ART_SNICKERSNEE;
         // Is it not a melee weapon?
-        let improper = self.is_launcher(object) // If you strike with a bow...
+        let improper = self.objects.is_launcher(&self.catalog, object) // If you strike with a bow...
             // Or strike with a missile in your hand...
-            || (!thrown && (self.is_missile(object) || is_ammo))
+            || (!thrown && (self.objects.is_missile(&self.catalog, object) || is_ammo))
             // Or use a pole at short range and not mounted...
             || (!thrown
                 && self.hero.steed.is_none()
-                && self.is_polearm(object)
+                && self.objects.is_polearm(&self.catalog, object)
                 && !snickersnee)
             // Or throw a missile without the proper bow...
             || (is_ammo
                 && (blow.kind != BlowKind::Thrown
-                    || !self.ammo_and_launcher(object, self.hero_extras.worn.weapon)));
+                    || !self.objects.ammo_and_launcher(&self.catalog, object, self.hero_extras.worn.weapon)));
         if improper {
             self.strike_improperly(monster, object, blow);
         } else {
@@ -1422,12 +1433,13 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_weapon_ranged()
     fn strike_improperly(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
         let shade = blow.target.index == i32::from(PM_SHADE.0);
-        blow.damage = if shade && !self.hurts_shades(object) {
+        blow.damage = if shade && !self.objects.hurts_shades(&self.catalog, object) {
             0
         } else {
             self.rng.roll(2)
         };
-        if self.material(object) == SILVER && self.creature_hates_silver(Creature::Monster(monster))
+        if self.objects.material(&self.catalog, object) == SILVER
+            && self.creature_hates_silver(Creature::Monster(monster))
         {
             blow.silver = true;
             blow.silver_object = true;
@@ -1500,7 +1512,7 @@ impl Game {
         if role == PM_HEALER
             && hand_to_hand
             && class == WEAPON_CLASS
-            && self.object_skill(object) == P_KNIFE.0
+            && self.objects.object_skill(&self.catalog, object) == P_KNIFE.0
         {
             // Healer who has killed enough of this type knows its anatomy.
             let killed = i32::from(
@@ -1529,7 +1541,7 @@ impl Game {
         } else if blow.die_roll == 2
             && self.hero_extras.worn.weapon == Some(object)
             && class == WEAPON_CLASS
-            && (self.bimanual(object)
+            && (self.objects.bimanual(&self.catalog, object)
                 || (role == PM_SAMURAI && kind == KATANA && self.hero_extras.worn.shield.is_none()))
         {
             self.maybe_shatter_weapon(monster, object, blow);
@@ -1556,7 +1568,9 @@ impl Game {
             }
             blow.reported = true;
         }
-        if self.material(object) == SILVER && self.creature_hates_silver(creature) {
+        if self.objects.material(&self.catalog, object) == SILVER
+            && self.creature_hates_silver(creature)
+        {
             blow.silver = true;
             blow.silver_object = true;
         }
@@ -1569,16 +1583,22 @@ impl Game {
         if self.hero.steed.is_some()
             && blow.kind == BlowKind::Melee
             && blow.damage > 0
-            && self.weapon_type(Some(object)) == P_LANCE
+            && self.objects.weapon_type(&self.catalog, Some(object)) == P_LANCE
             && Some(monster) != self.hero.stuck_to
         {
             blow.joust = self.jousts(monster, object);
             // Exercise skill even for minimal damage hits.
             blow.trains_skill |= blow.joust.is_some();
         }
-        if blow.kind == BlowKind::Thrown && (self.is_ammo(object) || self.is_missile(object)) {
+        if blow.kind == BlowKind::Thrown
+            && (self.objects.is_ammo(&self.catalog, object)
+                || self.objects.is_missile(&self.catalog, object))
+        {
             let launcher = self.hero_extras.worn.weapon;
-            if self.ammo_and_launcher(object, launcher) {
+            if self
+                .objects
+                .ammo_and_launcher(&self.catalog, object, launcher)
+            {
                 // Elves and samurai do extra damage using their own bows with
                 // their own arrows; they're highly trained.
                 let with = launcher.map(|l| self.objects.get(l).kind);
@@ -1591,7 +1611,9 @@ impl Game {
                 }
                 blow.trains_skill = blow.damage > 0;
             }
-            if self.objects.get(object).poisoned() && self.is_poisonable(object) {
+            if self.objects.get(object).poisoned()
+                && self.objects.is_poisonable(&self.catalog, object)
+            {
                 blow.poisoned = true;
             }
         }
@@ -1610,11 +1632,14 @@ impl Game {
         let Some(weapon) = self.monsters.get(monster).weapon else {
             return;
         };
-        if self.is_flimsy(weapon) {
+        if self.objects.is_flimsy(&self.catalog, weapon) {
             return;
         }
         let erosion = self.objects.greatest_erosion(object) - self.objects.greatest_erosion(weapon);
-        if self.object_resists(weapon, 50 + 15 * erosion, 100) {
+        if self
+            .objects
+            .object_resists(&self.catalog, &mut self.rng, weapon, 50 + 15 * erosion, 100)
+        {
             return;
         }
         // 2.5% chance of shattering defender's weapon when using a two-handed
@@ -1630,7 +1655,7 @@ impl Game {
             } else {
                 "s"
             };
-            let shatter = self.object_tense(weapon, "shatter");
+            let shatter = self.objects.object_tense(&self.catalog, weapon, "shatter");
             format!("{whose} weapon{s} {shatter}")
         };
         self.print_message(&format!("{what} from the force of your blow!"));
@@ -1656,7 +1681,10 @@ impl Game {
                 blow.damage = self.weapon_damage(object, creature);
             }
             MIRROR => {
-                if self.break_test(object) {
+                if self
+                    .objects
+                    .break_test(&self.catalog, &mut self.rng, object)
+                {
                     let what = self.your_simple_name(object);
                     self.you(&format!("break {what}.  That's bad luck!"));
                     self.hero.change_luck(-2);
@@ -1685,7 +1713,7 @@ impl Game {
                     } else {
                         crate::object::names::formatting::CXN_ARTICLE
                     };
-                    let corpse = self.corpse_name(object, None, how);
+                    let corpse = self.objects.corpse_name(&self.catalog, object, None, how);
                     self.you(&format!("hit {name} with {corpse}."));
                     self.observe_object(object);
                     if self.blow_petrifies(monster, blow) {
@@ -1724,7 +1752,9 @@ impl Game {
             _ => {
                 // Non-weapons can damage because of their weight (but not too
                 // much).
-                if matches!(self.material(object), VEGGY | PAPER) && class != SPBOOK_CLASS {
+                if matches!(self.objects.material(&self.catalog, object), VEGGY | PAPER)
+                    && class != SPBOOK_CLASS
+                {
                     blow.damage = 0;
                     blow.has_bonus = false;
                     return;
@@ -1745,7 +1775,9 @@ impl Game {
                 }
                 // Things like silver wands can arrive here so we need another
                 // silver check; blessed check too.
-                if self.material(object) == SILVER && self.creature_hates_silver(creature) {
+                if self.objects.material(&self.catalog, object) == SILVER
+                    && self.creature_hates_silver(creature)
+                {
                     blow.damage += self.rng.roll(20);
                     blow.silver = true;
                     blow.silver_object = true;
@@ -1856,7 +1888,7 @@ impl Game {
             o.known = false;
             o.description_known = false;
             o.buc_known = false;
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
             if blow.kind != BlowKind::Melee {
                 self.place_object(object, x, y);
@@ -1934,7 +1966,8 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_dmg_recalc()
     fn add_damage_bonuses(&mut self, object: Option<ObjectId>, blow: &mut Blow) {
         let weapon = self.hero_extras.worn.weapon;
-        let fired = object.is_some_and(|o| self.ammo_and_launcher(o, weapon));
+        let fired =
+            object.is_some_and(|o| self.objects.ammo_and_launcher(&self.catalog, o, weapon));
         let mut bonus = 0;
         // Potential bonus (or penalty) from worn ring of increase damage
         // (or intrinsic bonus from eating same) or from strength.
@@ -1947,7 +1980,9 @@ impl Game {
                 let size = strength.abs();
                 if blow.hand != 0 {
                     strength = (3 * size + 2) / 4 * sign_of(strength);
-                } else if blow.kind == BlowKind::Melee && weapon.is_some_and(|w| self.bimanual(w)) {
+                } else if blow.kind == BlowKind::Melee
+                    && weapon.is_some_and(|w| self.objects.bimanual(&self.catalog, w))
+                {
                     strength = (3 * size + 1) / 2 * sign_of(strength);
                 }
                 bonus += strength;
@@ -1964,7 +1999,7 @@ impl Game {
                 let skill = if blow.kind == BlowKind::Melee {
                     self.wielded_weapon_skill_type()
                 } else {
-                    self.weapon_type(skilled_with)
+                    self.objects.weapon_type(&self.catalog, skilled_with)
                 };
                 self.use_skill(skill, 1);
             }
@@ -2042,7 +2077,9 @@ impl Game {
             return None;
         }
         // If using two weapons, use worse of lance and two-weapon skills.
-        let mut skill = self.hero.skill_level(self.weapon_type(Some(object)));
+        let mut skill = self
+            .hero
+            .skill_level(self.objects.weapon_type(&self.catalog, Some(object)));
         if self.hero.two_weapon {
             skill = skill.min(self.hero.skill_level(P_TWO_WEAPON_COMBAT));
         }
@@ -2057,7 +2094,9 @@ impl Game {
         let breaks = roll == 0
             && self.rng.luck_adjusted(50, luck) == 50 - 1
             && !self.monster_type_of(monster).unsolid()
-            && !self.object_resists(object, 0, 100);
+            && !self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 0, 100);
         Some(if breaks {
             Joust::BreaksLance
         } else {
@@ -2152,10 +2191,10 @@ impl Game {
             // also allow either or both weapons to cause split when twoweap].
             || !(self.hero_extras.worn.weapon == Some(object)
                 || (self.hero.two_weapon && self.hero_extras.worn.swap_weapon == Some(object)))
-            || !matches!(self.material(object), IRON | METAL)
+            || !matches!(self.objects.material(&self.catalog, object), IRON | METAL)
             // But not bashing with darts, arrows or ya.
-            || self.is_ammo(object)
-            || self.is_missile(object)
+            || self.objects.is_ammo(&self.catalog, object)
+            || self.objects.is_missile(&self.catalog, object)
         {
             return;
         }
@@ -2201,11 +2240,13 @@ impl Game {
         } else {
             let kind = object.map(|o| self.objects.get(o).kind);
             let shield = object.is_some_and(|o| {
-                self.objects.get(o).class == ARMOR_CLASS && self.object_skill(o) == ARM_SHIELD
+                self.objects.get(o).class == ARMOR_CLASS
+                    && self.objects.object_skill(&self.catalog, o) == ARM_SHIELD
             });
             let lash = object.is_some_and(|o| {
                 let o2 = self.objects.get(o);
-                self.object_skill(o) == P_WHIP.0 || (o2.kind == TOWEL && o2.special > 0)
+                self.objects.object_skill(&self.catalog, o) == P_WHIP.0
+                    || (o2.kind == TOWEL && o2.special > 0)
             });
             let verb = if shield || kind == Some(HEAVY_IRON_BALL) {
                 "bash"

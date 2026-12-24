@@ -94,7 +94,7 @@ impl Game {
             let head = self.body_part(HEAD);
             self.print_message_the(&format!("iron ball falls on your {head}."));
             if let Some(helmet) = self.hero_extras.worn.helmet {
-                if self.hard_helmet(Some(helmet)) {
+                if self.objects.hard_helmet(&self.catalog, Some(helmet)) {
                     self.print_message("Fortunately, you are wearing a hard helmet.");
                     damage = 3;
                 } else if self.flags.verbose {
@@ -862,7 +862,7 @@ impl Game {
             } else {
                 "they"
             };
-            let fall = self.object_tense(object, "fall");
+            let fall = self.objects.object_tense(&self.catalog, object, "fall");
             self.you(&format!(
                 "drop {name} and {it} {fall} down the stairs with you."
             ));

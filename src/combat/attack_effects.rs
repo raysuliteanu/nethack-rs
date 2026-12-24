@@ -23,11 +23,13 @@ use crate::combat::monster_attacks_monster::{
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
+use crate::game::Catalog;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
@@ -1036,7 +1038,7 @@ impl Game {
             .hero_extras
             .worn
             .weapon
-            .is_some_and(|w| self.defends(AD_DRIN, w));
+            .is_some_and(|w| self.objects.defends(&self.catalog, AD_DRIN, w));
         if defends || !self.creature_type(Creature::Hero).has_head() {
             self.you("don't seem harmed.");
             // Attacker should skip remaining AT_TENT+AD_DRIN attacks.
@@ -1829,7 +1831,7 @@ impl Game {
         // Weapon might wear off poison or be destroyed.
         let poisoned = o.poisoned() || self.objects.is_permanently_poisoned(weapon);
         let is_artifact = o.artifact != 0;
-        if self.is_petrifying_corpse(weapon) {
+        if self.objects.is_petrifying_corpse(&self.catalog, weapon) {
             result.damage = 1;
             let name = self.monster_name_upper(aggressor);
             let species = self.objects.get(weapon).corpse_species;
@@ -1862,7 +1864,7 @@ impl Game {
         if result.damage == 0 {
             return;
         }
-        if self.material(weapon) == SILVER && self.hero_hates_silver() {
+        if self.objects.material(&self.catalog, weapon) == SILVER && self.hero_hates_silver() {
             self.print_message_the("silver sears your flesh!");
             self.exercise(A_CON, false);
         }
@@ -1875,7 +1877,7 @@ impl Game {
         }
         let taken = self.hero.maybe_half_physical_damage(taken.max(1));
         if self.hero.polymorph_hit_points - taken > 1
-            && matches!(self.material(weapon), IRON | METAL)
+            && matches!(self.objects.material(&self.catalog, weapon), IRON | METAL)
             && matches!(
                 self.hero.current_species,
                 PM_BLACK_PUDDING | PM_BROWN_PUDDING
@@ -2051,7 +2053,7 @@ impl Game {
                 .hero_extras
                 .worn
                 .weapon
-                .is_some_and(|w| self.defends(AD_WERE, w))
+                .is_some_and(|w| self.objects.defends(&self.catalog, AD_WERE, w))
             && !self.magic_attack_negated(aggressor, defender, true)
         {
             self.urgent_message("You feel feverish.");
@@ -2083,7 +2085,9 @@ impl Game {
         }
         // Weapon in hand, or armor, prevents healing.
         let w = &self.hero_extras.worn;
-        let armed = w.weapon.is_some_and(|w| self.is_weapon_or_tool(w));
+        let armed = w
+            .weapon
+            .is_some_and(|w| self.objects.is_weapon_or_tool(&self.catalog, w));
         let dressed = [
             w.shirt,
             w.body_armor,
@@ -2538,7 +2542,7 @@ impl Game {
                 matches!(
                     self.objects.get(o).kind,
                     BOULDER | HEAVY_IRON_BALL | IRON_CHAIN | MIRROR | CLOVE_OF_GARLIC
-                ) || self.material(o) == SILVER
+                ) || self.objects.material(&self.catalog, o) == SILVER
             });
             let what = match object {
                 Some(o) if !aware => self.object_name_with_corpse(o),
@@ -2851,7 +2855,10 @@ impl Game {
             return false;
         }
         // No knockback with a flimsy or non-blunt weapon.
-        if weapon.is_some_and(|w| self.is_flimsy(w) || !self.is_blunt_weapon(w)) {
+        if weapon.is_some_and(|w| {
+            self.objects.is_flimsy(&self.catalog, w)
+                || !self.objects.is_blunt_weapon(&self.catalog, w)
+        }) {
             return false;
         }
         // Needs a solid physical hit.
@@ -2983,18 +2990,20 @@ impl Game {
         }
         true
     }
+}
 
+impl ObjectStore {
     /// C macro: obj.h:is_flimsy()
-    pub(crate) fn is_flimsy(&self, object: ObjectId) -> bool {
-        self.material(object) <= LEATHER || self.objects.get(object).kind == RUBBER_HOSE
+    pub(crate) fn is_flimsy(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.material(catalog, object) <= LEATHER || self.get(object).kind == RUBBER_HOSE
     }
 
     /// C macro: obj.h:is_blunt_weapon()
-    fn is_blunt_weapon(&self, object: ObjectId) -> bool {
+    fn is_blunt_weapon(&self, catalog: &Catalog, object: ObjectId) -> bool {
         const WHACK: u8 = 4;
-        let o = self.objects.get(object);
-        self.is_weapon_or_tool(object)
-            && self.catalog.object_types.types[o.kind.index()].direction & WHACK != 0
+        let o = self.get(object);
+        self.is_weapon_or_tool(catalog, object)
+            && catalog.object_types.types[o.kind.index()].direction & WHACK != 0
     }
 }
 

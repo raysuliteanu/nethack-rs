@@ -892,7 +892,7 @@ impl Game {
                 self.you(&format!("trip over {what}."));
             }
             if self.hero_extras.worn.boots.is_none()
-                && self.is_petrifying_corpse(object)
+                && self.objects.is_petrifying_corpse(&self.catalog, object)
                 && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let species = self.objects.get(object).corpse_species;
@@ -1092,7 +1092,7 @@ impl Game {
                     || self.catalog.monster_types[species as usize].acidic()
             }
             // Polymorph into a fiery monster.
-            SLIMED => self.is_polymorphing_food(tin),
+            SLIMED => self.objects.is_polymorphing_food(&self.catalog, tin),
             _ => false,
         }
     }
@@ -1249,7 +1249,7 @@ impl Game {
                     }
                 }
                 if let Some(container) = container {
-                    self.container_weight(container);
+                    self.objects.container_weight(&self.catalog, container);
                 }
                 self.start_glob_timeout(object, left_over);
             }
@@ -1299,7 +1299,7 @@ impl Game {
                 outer = self.objects.get(outer).container.expect("contained");
             }
             let old_weight = self.objects.get(outer).weight;
-            self.container_weight(container);
+            self.objects.container_weight(&self.catalog, container);
             if self.objects.get(outer).location == OBJ_INVENT {
                 let lighter = self.objects.get(outer).weight != old_weight;
                 // For a bag of holding the total weight might not change.
@@ -1530,12 +1530,13 @@ impl Game {
                 let worn = o.worn_mask;
                 if self.flags.verbose {
                     let wielded = self.hero_extras.worn.weapon == Some(object);
-                    let name = self.corpse_name(
+                    let name = self.objects.corpse_name(
+                        &self.catalog,
                         object,
                         None,
                         crate::object::names::formatting::CXN_NO_PFX,
                     );
-                    let rot = self.object_tense(object, "rot");
+                    let rot = self.objects.object_tense(&self.catalog, object, "rot");
                     let (w, end) = if wielded {
                         ("wielded ", '!')
                     } else {
@@ -1745,7 +1746,8 @@ impl Game {
                 self.end_burn(object, false);
                 if menorah {
                     self.objects.get_mut(object).special = 0;
-                    self.objects.get_mut(object).weight = self.weight(object) as u32;
+                    self.objects.get_mut(object).weight =
+                        self.objects.weight(&self.catalog, object) as u32;
                 } else if candle || object_type == POT_OIL {
                     self.burnt_up(object);
                 }
@@ -1921,7 +1923,8 @@ impl Game {
                         self.end_burn(object, false);
                         if menorah {
                             self.objects.get_mut(object).special = 0;
-                            self.objects.get_mut(object).weight = self.weight(object) as u32;
+                            self.objects.get_mut(object).weight =
+                                self.objects.weight(&self.catalog, object) as u32;
                             need_inventory_update |= where_ == OBJ_INVENT;
                         } else {
                             self.burnt_up(object);

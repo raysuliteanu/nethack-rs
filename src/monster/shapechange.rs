@@ -1087,7 +1087,7 @@ impl Game {
         if (no_hands || t.has_horns())
             && let Some(helmet) = self.which_armor(monster, W_ARMH)
             // Flimsy test for horns matches polyself handling.
-            && (no_hands || !self.is_flimsy(helmet))
+            && (no_hands || !self.objects.is_flimsy(&self.catalog, helmet))
         {
             if seen {
                 let surface = self.surface(x, y);

@@ -137,7 +137,7 @@ impl Game {
             None => true,
             Some(weapon) => {
                 !self.welded(weapon)
-                    || (!self.bimanual(weapon)
+                    || (!self.objects.bimanual(&self.catalog, weapon)
                         && self
                             .hero_extras
                             .worn
@@ -280,7 +280,7 @@ impl Game {
             self.verbalize("Thank you for your contribution to reduce the debt.");
             self.remove_from_inventory(gold);
             self.add_to_container(coffers, gold);
-            let weight = self.weight(coffers) as u32;
+            let weight = self.objects.weight(&self.catalog, coffers) as u32;
             let o = self.objects.get_mut(coffers);
             o.weight = weight;
             o.contents_known = false;
@@ -587,7 +587,7 @@ impl Game {
             // No message.
         } else if self.objects.get(item).description_known {
             let name = self.full_object_name_capitalized(item);
-            let have = self.object_tense(item, "have");
+            let have = self.objects.object_tense(&self.catalog, item, "have");
             self.print_message(&format!("{name} {have} vanished!"));
         } else {
             let name = self.full_object_name(item);
@@ -803,7 +803,8 @@ impl Game {
         let name = self.full_object_name(object);
         self.you(&format!("put {name} into {into}."));
         self.add_to_container(container, object);
-        self.objects.get_mut(container).weight = self.weight(container) as u32;
+        self.objects.get_mut(container).weight =
+            self.objects.weight(&self.catalog, container) as u32;
         self.update_status_lines();
         1
     }
@@ -819,7 +820,7 @@ impl Game {
             .expect("using a container");
         let is_gold = self.objects.get(item).class == COIN_CLASS;
         if is_gold {
-            self.objects.get_mut(item).weight = self.weight(item) as u32;
+            self.objects.get_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
         }
         if self.hero_touches_artifact(item) == crate::object::artifact::ArtifactTouch::Evaded {
             return 0;
@@ -838,7 +839,8 @@ impl Game {
             item = self.split_object(item, count);
         }
         self.extract_object(item);
-        self.objects.get_mut(container).weight = self.weight(container) as u32;
+        self.objects.get_mut(container).weight =
+            self.objects.weight(&self.catalog, container) as u32;
         if self.objects.get(container).kind == ICE_BOX {
             self.removed_from_icebox(item);
         }
@@ -855,7 +857,7 @@ impl Game {
             };
             self.add_to_bill(item, false, false, false);
         }
-        if self.is_pick(item) {
+        if self.objects.is_pick(&self.catalog, item) {
             self.shopkeeper_sees_pick(item);
         }
         let object = self.add_to_inventory(item);
@@ -935,7 +937,7 @@ impl Game {
                     self.extract_object(dead);
                     self.free_object_tree(dead);
                 }
-                let weight = self.weight(box_) as u32;
+                let weight = self.objects.weight(&self.catalog, box_) as u32;
                 let o = self.objects.get_mut(box_);
                 o.weight = weight;
                 o.special = 0;
@@ -1026,7 +1028,7 @@ impl Game {
             if loss != 0 {
                 used = ECMD_TIME;
                 self.report_lost_goods(loss);
-                self.objects.get_mut(item).weight = self.weight(item) as u32;
+                self.objects.get_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
             }
         }
         let mut may_put_in = self.carries_besides(item);
@@ -1763,7 +1765,7 @@ impl Game {
         }
         if self.objects.get(contained).class == POTION_CLASS {
             let name = self.object_name(contained);
-            let are = self.object_tense(contained, "are");
+            let are = self.objects.object_tense(&self.catalog, contained, "are");
             self.print_message_the(&format!("{name} {are} securely sealed."));
         } else if Some(contained) == self.hero_extras.worn.helmet {
             return if self.hero_tips_hat() {
@@ -1906,7 +1908,7 @@ impl Game {
                     self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
                     // Explicitly mention what item is triggering explosion.
                     let name = self.full_object_name(object);
-                    let tumble = self.object_tense(object, "tumble");
+                    let tumble = self.objects.object_tense(&self.catalog, object, "tumble");
                     self.urgent_message(&format!(
                         "As {name} {tumble} inside, you are blasted by a magical explosion!"
                     ));
@@ -1940,7 +1942,7 @@ impl Game {
                 self.altar_object(object);
             } else if !terse {
                 let name = self.full_object_name_capitalized(object);
-                let drop = self.object_tense(object, "drop");
+                let drop = self.objects.object_tense(&self.catalog, object, "drop");
                 let floor = self.surface(object_x, object_y);
                 self.print_message(&format!("{name} {drop} to the {floor}."));
             } else {
@@ -1956,9 +1958,9 @@ impl Game {
             self.options.instance_flags.suppress_price -= unpriced;
         }
         self.report_lost_goods(loss);
-        self.objects.get_mut(box_).weight = self.weight(box_) as u32;
+        self.objects.get_mut(box_).weight = self.objects.weight(&self.catalog, box_) as u32;
         if let Some(t) = target {
-            self.objects.get_mut(t).weight = self.weight(t) as u32;
+            self.objects.get_mut(t).weight = self.objects.weight(&self.catalog, t) as u32;
         }
         if source_held || destination_held {
             self.encumbrance_message();

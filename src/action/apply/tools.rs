@@ -252,7 +252,7 @@ impl Game {
             };
             if quivers {
                 let name = self.object_name(egg);
-                let quiver = self.object_tense(egg, "quiver");
+                let quiver = self.objects.object_tense(&self.catalog, egg, "quiver");
                 let how = if cursed { "feebly" } else { "briefly" };
                 self.print_message(&format!("The {name} {quiver} {how}."));
             } else {
@@ -385,7 +385,7 @@ impl Game {
         let o = self.objects.get_mut(object);
         o.blessed = blessed;
         o.cursed = cursed;
-        let weight = self.weight(object) as u32;
+        let weight = self.objects.weight(&self.catalog, object) as u32;
         self.objects.get_mut(object).weight = weight;
         // Using a shop's horn of plenty entails a usage fee and also confers
         // ownership of the created item to the shopkeeper.
@@ -414,7 +414,7 @@ impl Game {
             self.hold_another_object(object, Some(&format!("Oops!  {name} {where_}!")), None);
         } else if let Some(target) = target {
             self.add_to_container(target, object);
-            let weight = self.weight(target) as u32;
+            let weight = self.objects.weight(&self.catalog, target) as u32;
             self.objects.get_mut(target).weight = weight;
             if self.objects.carried(target) {
                 self.encumbrance_message();
@@ -427,7 +427,7 @@ impl Game {
                 self.altar_object(object);
             } else {
                 let name = self.full_object_name_capitalized(object);
-                let drop = self.object_tense(object, "drop");
+                let drop = self.objects.object_tense(&self.catalog, object, "drop");
                 let floor = self.surface(x, y);
                 self.print_message(&format!("{name} {drop} to the {floor}."));
             }
@@ -538,7 +538,9 @@ impl Game {
             && cursed
             && class == GEM_CLASS
             && !is_gray_stone(object_type)
-            && !self.object_resists(object, 80, 100)
+            && !self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 80, 100)
         {
             if self.hero.blind() {
                 self.you_feel("something shatter.");
@@ -665,11 +667,12 @@ impl Game {
         o.corpse_species = corpse_species;
         o.cursed = cursed;
         o.blessed = blessed;
-        let weight = self.weight(can) as u32;
+        let weight = self.objects.weight(&self.catalog, can) as u32;
         let o = self.objects.get_mut(can);
         o.weight = weight;
         o.known = true;
-        self.set_tin_variety(can, HOMEMADE_TIN);
+        self.objects
+            .set_tin_variety(&self.catalog, &mut self.rng, can, HOMEMADE_TIN);
         let carried = self.objects.carried(corpse);
         let o = self.objects.get(corpse);
         let (unpaid, free, x, y) = (o.unpaid, o.no_charge, o.position.x, o.position.y);
@@ -954,7 +957,7 @@ impl Game {
                 format!("{that} {kind}")
             } else {
                 let is_proper_name = monster_type.type_is_proper_name();
-                let name = self.object_monster_name(object);
+                let name = self.objects.object_monster_name(&self.catalog, object);
                 if is_proper_name {
                     name.to_owned()
                 } else {
@@ -1162,7 +1165,10 @@ impl Game {
             if let Some(nymph) = nymph {
                 let name = self.a_monster_name(nymph);
                 self.you(&format!("summon {name}!"));
-                if !self.object_resists(object, 93, 100) {
+                if !self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 93, 100)
+                {
                     let what = self.the_object_with_verb(object, Some("have"));
                     self.print_message(&format!("{what} shattered!"));
                     self.use_up(object);

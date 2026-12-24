@@ -992,7 +992,7 @@ impl Game {
             {
                 let sides = match self.hero_extras.worn.helmet {
                     None => 10,
-                    Some(h) if !self.hard_helmet(Some(h)) => 6,
+                    Some(h) if !self.objects.hard_helmet(&self.catalog, Some(h)) => 6,
                     Some(_) => 3,
                 };
                 let damage = self.rng.roll(sides);

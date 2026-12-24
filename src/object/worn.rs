@@ -12,6 +12,7 @@
 //! monster carries, and the speed and properties that armor gives.
 //! C: worn.c
 
+use crate::game::Catalog;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::object::ObjectStore;
 use nethack_data::tables::ArtifactNumber;
@@ -84,11 +85,6 @@ pub(crate) fn resistance_to_monster_resistance(r: u8) -> u16 {
 }
 
 impl Game {
-    fn armor_category(&self, object: ObjectId) -> Option<i8> {
-        let o = self.objects.get(object);
-        (o.class == ARMOR_CLASS).then(|| self.catalog.object_types.types[o.kind.index()].subtype)
-    }
-
     /// The property `object` blocks when worn in `mask`.
     /// C macro: worn.c:w_blocks()
     pub(crate) fn worn_blocks(&self, object: ObjectId, mask: WornSlots) -> u8 {
@@ -203,7 +199,7 @@ impl Game {
         // Resistance from a wielded artifact.
         if let Some(w) = m.weapon
             && self.objects.get(w).artifact != 0
-            && self.defends(damage_type, w)
+            && self.objects.defends(&self.catalog, damage_type, w)
         {
             return true;
         }
@@ -216,7 +212,10 @@ impl Game {
                 || (o.worn_mask.contains(W_ARMC)
                     && o.kind == ALCHEMY_SMOCK
                     && (property == POISON_RES || property == ACID_RES))
-                || (o.artifact != 0 && self.defends_when_carried(damage_type, id))
+                || (o.artifact != 0
+                    && self
+                        .objects
+                        .defends_when_carried(&self.catalog, damage_type, id))
             {
                 return true;
             }
@@ -274,7 +273,7 @@ impl Game {
                 let what = self.the_upper(&what);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monster_body_part(monster, crate::monster::body_parts::HAND);
-                let stops = self.object_tense(object, "stop");
+                let stops = self.objects.object_tense(&self.catalog, object, "stop");
                 self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
             }
         }
@@ -303,7 +302,8 @@ impl Game {
                     .as_ref()
                     .and_then(|x| x.name.clone())
                     .unwrap_or_default();
-                self.artifact_exists(
+                self.objects.artifact_exists(
+                    &mut self.catalog,
                     object,
                     &name,
                     false,
@@ -511,7 +511,7 @@ impl Game {
         let mut best = old;
         for object in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(object);
-            let armor_category = self.armor_category(object);
+            let armor_category = self.objects.armor_category(&self.catalog, object);
             match flag {
                 W_AMUL => {
                     if o.class != AMULET_CLASS
@@ -597,8 +597,9 @@ impl Game {
                 continue;
             }
             if let Some(b) = best
-                && self.armor_bonus(b) + self.extra_preference(monster, b)
-                    >= self.armor_bonus(object) + self.extra_preference(monster, object)
+                && self.objects.armor_bonus(&self.catalog, b) + self.extra_preference(monster, b)
+                    >= self.objects.armor_bonus(&self.catalog, object)
+                        + self.extra_preference(monster, object)
             {
                 continue;
             }
@@ -666,12 +667,12 @@ impl Game {
                 let line = if saw_monster {
                     // Could already see monster.
                     let what = self.your_object_name_capitalized(best);
-                    let begin = self.object_tense(best, "begin");
+                    let begin = self.objects.object_tense(&self.catalog, best, "begin");
                     format!("{what} {begin} to shine {how}.")
                 } else if self.can_see_monster(monster) {
                     // Didn't see it until new light.
                     let what = self.your_object_name_capitalized(best);
-                    let are = self.object_tense(best, "are");
+                    let are = self.objects.object_tense(&self.catalog, best, "are");
                     format!("{what} {are} shining {how}.")
                 } else if saw_place {
                     // Saw location but not invisible monster.
@@ -732,16 +733,9 @@ impl Game {
             );
             let whose = crate::object::names::grammar::possessive(&name);
             let what = self.simple_object_names(new);
-            let glow = self.object_tense(new, "glow");
+            let glow = self.objects.object_tense(&self.catalog, new, "glow");
             self.print_message(&format!("{whose} {what} {glow} {black} for a moment."));
         }
-    }
-
-    /// C macro: hack.h:ARM_BONUS()
-    pub(crate) fn armor_bonus(&self, object: ObjectId) -> i32 {
-        let o = self.objects.get(object);
-        let armor_bonus = i32::from(self.catalog.object_types.types[o.kind.index()].armor_class());
-        armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
 
     /// Takes `object` out of whatever equipment slots it is in.
@@ -838,7 +832,10 @@ impl Game {
                 self.objects.get_mut(o).worn_mask |= slot_mask;
                 if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
                     let item = self.objects.get(o);
-                    if item.class == WEAPON_CLASS || self.is_weapon_tool(o) || mask != W_WEP {
+                    if item.class == WEAPON_CLASS
+                        || self.objects.is_weapon_tool(&self.catalog, o)
+                        || mask != W_WEP
+                    {
                         let p = self.catalog.object_types.types[item.kind.index()].property;
                         self.hero.properties[p].extrinsic |= slot_mask;
                         let p = self.worn_blocks(o, mask);
@@ -985,6 +982,20 @@ impl Game {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
+    }
+}
+
+impl ObjectStore {
+    fn armor_category(&self, catalog: &Catalog, object: ObjectId) -> Option<i8> {
+        let o = self.get(object);
+        (o.class == ARMOR_CLASS).then(|| catalog.object_types.types[o.kind.index()].subtype)
+    }
+
+    /// C macro: hack.h:ARM_BONUS()
+    pub(crate) fn armor_bonus(&self, catalog: &Catalog, object: ObjectId) -> i32 {
+        let o = self.get(object);
+        let armor_bonus = i32::from(catalog.object_types.types[o.kind.index()].armor_class());
+        armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
 }
 

@@ -1173,7 +1173,7 @@ impl Game {
     /// `object`.
     /// C: shk.c:pick_pick()
     pub(crate) fn shopkeeper_sees_pick(&mut self, object: ObjectId) {
-        if self.objects.get(object).unpaid || !self.is_pick(object) {
+        if self.objects.get(object).unpaid || !self.objects.is_pick(&self.catalog, object) {
             return;
         }
         let Some(shopkeeper) = self.attending_shopkeeper() else {
@@ -1459,7 +1459,7 @@ impl Game {
                 };
                 let item = self.make_object(item, true, false);
                 self.objects.get_mut(item).quantity = 1;
-                let weight = self.weight(item) as u32;
+                let weight = self.objects.weight(&self.catalog, item) as u32;
                 self.objects.get_mut(item).weight = weight;
                 if !catch_up {
                     let m = self.monsters.get(shopkeeper);

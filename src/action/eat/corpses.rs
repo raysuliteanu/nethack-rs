@@ -570,7 +570,9 @@ impl Game {
                 if sick != 0 && time > sick {
                     time = (sick - 1).max(1);
                 }
-                let name = self.corpse_name(object, Some("rotted"), CXN_NORMAL);
+                let name =
+                    self.objects
+                        .corpse_name(&self.catalog, object, Some("rotted"), CXN_NORMAL);
                 self.make_sick(time, Some(&name), true, SICK_VOMITABLE);
                 self.print_message("(It must have died too long ago to be safe to eat.)");
             }

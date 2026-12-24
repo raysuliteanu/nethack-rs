@@ -117,7 +117,10 @@ impl Game {
         // The effect is felt even if not seen.
         let held = matches!(defender, Creature::Monster(m) if self.hero.stuck_to == Some(m));
         let realizes = defender.is_hero() || visible || (hero_attacks && held);
-        let element = self.artifact_of(artifact).map(|a| a.attack.damage_type);
+        let element = self
+            .objects
+            .artifact_of(&self.catalog, artifact)
+            .map(|a| a.attack.damage_type);
         if let Some(element @ (AD_FIRE | AD_COLD | AD_ELEC | AD_MAGM)) = element {
             self.elemental_artifact_hits(&hit, element, realizes, damage);
             return realizes;
@@ -129,12 +132,17 @@ impl Game {
             // No further attacks have side-effects on inventory.
             return false;
         }
-        if self.has_special_ability(artifact, SPFX_BEHEAD)
+        if self
+            .objects
+            .has_special_ability(&self.catalog, artifact, SPFX_BEHEAD)
             && let Some(told) = self.artifact_cuts(&hit, damage)
         {
             return told;
         }
-        if self.has_special_ability(artifact, SPFX_DRLI) {
+        if self
+            .objects
+            .has_special_ability(&self.catalog, artifact, SPFX_DRLI)
+        {
             return self.artifact_drains_life(&hit, damage);
         }
         false
@@ -265,7 +273,8 @@ impl Game {
             return Some(false);
         }
         let blade = self
-            .artifact_of(hit.artifact)
+            .objects
+            .artifact_of(&self.catalog, hit.artifact)
             .and_then(|a| a.name)
             .unwrap_or_default();
         let bodiless = t.noncorporeal() || t.amorphous();

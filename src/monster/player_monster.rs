@@ -302,7 +302,7 @@ impl Game {
                 let more = self.rng.below(if spear { 4 } else { 8 });
                 self.objects.get_mut(object).quantity += i64::from(more);
             }
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
             // Player monsters know better than to overenchant Magicbane.
             if self.objects.get(object).artifact == ART_MAGICBANE.0 as i8 {

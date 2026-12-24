@@ -1217,7 +1217,7 @@ impl Game {
                 self.objects.get_mut(object).blessed = item.blessing != 0;
             }
         }
-        let weight = self.weight(object) as u32;
+        let weight = self.objects.weight(&self.catalog, object) as u32;
         self.objects.get_mut(object).weight = weight;
         stop
     }
@@ -1242,7 +1242,9 @@ impl Game {
         let armor_category = class.subtype;
         if o.class == ARMOR_CLASS {
             let w = self.hero_extras.worn;
-            let weapon_bimanual = w.weapon.is_some_and(|u| self.bimanual(u));
+            let weapon_bimanual = w
+                .weapon
+                .is_some_and(|u| self.objects.bimanual(&self.catalog, u));
             if armor_category == ARM_SHIELD && w.shield.is_none() && !weapon_bimanual {
                 self.set_two_weapon(false);
                 self.set_worn(Some(object), W_ARMS);
@@ -1261,17 +1263,20 @@ impl Game {
             }
         }
         if o.class == WEAPON_CLASS
-            || self.is_weapon_tool(object)
+            || self.objects.is_weapon_tool(&self.catalog, object)
             || o.kind == TIN_OPENER
             || o.kind == FLINT
             || o.kind == ROCK
         {
-            if self.is_ammo(object) || self.is_missile(object) {
+            if self.objects.is_ammo(&self.catalog, object)
+                || self.objects.is_missile(&self.catalog, object)
+            {
                 if self.hero_extras.worn.quiver.is_none() {
                     self.set_quiver(Some(object));
                 }
             } else if self.hero_extras.worn.weapon.is_none()
-                && (self.hero_extras.worn.shield.is_none() || !self.bimanual(object))
+                && (self.hero_extras.worn.shield.is_none()
+                    || !self.objects.bimanual(&self.catalog, object))
             {
                 self.set_weapon(Some(object));
             } else if self.hero_extras.worn.swap_weapon.is_none() {
@@ -1553,7 +1558,8 @@ impl Game {
                 && self.hero_extras.worn.quiver.is_none()
                 && ArtifactNumber(i16::from(self.objects.get(item).artifact)) != ART_MJOLLNIR
                 && self.objects.get(item).kind != AKLYS
-                && (self.is_throwing_weapon(item) || self.is_ammo(item))
+                && (self.objects.is_throwing_weapon(&self.catalog, item)
+                    || self.objects.is_ammo(&self.catalog, item))
             {
                 self.set_quiver(Some(item));
             }
@@ -1587,7 +1593,7 @@ impl Game {
     pub(crate) fn stone_luck(&self, include_uncursed: bool) -> i64 {
         let mut bonus_chance = 0;
         for object in self.objects.object_chain(self.hero_extras.inventory) {
-            if self.confers_luck(object) {
+            if self.objects.confers_luck(&self.catalog, object) {
                 let o = self.objects.get(object);
                 if o.cursed {
                     bonus_chance -= o.quantity;
@@ -1629,8 +1635,8 @@ impl Game {
         }
         let mut object = self.hero_extras.inventory;
         while let Some(o) = object {
-            if !self.is_ammo(o) {
-                let skill = self.weapon_type(Some(o));
+            if !self.objects.is_ammo(&self.catalog, o) {
+                let skill = self.objects.weapon_type(&self.catalog, Some(o));
                 if skill != P_NONE {
                     self.hero.weapon_skills[skill.index()].skill = P_BASIC.into();
                 }

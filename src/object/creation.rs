@@ -1,14 +1,14 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mkobj.c, shk.c, mon.c, objnam.c, eat.c,
-// do_name.c, do.c, invent.c, light.c, rnd.c and read.c. The Git history
+// from 2026. This file is derived from mkobj.c, shk.c, mon.c, do_name.c, do.c,
+// invent.c, light.c, objnam.c, eat.c, rnd.c and read.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Dean Luick, 1994
+// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) 2004 by Robert Patrick Rankin
 // NetHack may be freely redistributed.  See license for details.
 
@@ -235,18 +235,6 @@ impl Game {
         self.objects.get_mut(id)
     }
 
-    /// C macro: obj.h:is_multigen()
-    fn is_multi_generated(&self, object: ObjectId) -> bool {
-        let o = self.object(object);
-        let skill = self.catalog.class_of_type(o.kind).subtype;
-        o.class == WEAPON_CLASS && (-P_SHURIKEN.0..=-P_BOW.0).contains(&skill)
-    }
-
-    /// C macro: obj.h:is_poisonable()
-    pub(crate) fn is_poisonable(&self, object: ObjectId) -> bool {
-        self.is_multi_generated(object) || self.objects.is_permanently_poisoned(object)
-    }
-
     /// C macro: obj.h:Is_pudding()
     fn is_pudding(object_type: ObjectTypeId) -> bool {
         matches!(
@@ -270,67 +258,6 @@ impl Game {
         object_type == BAG_OF_HOLDING || object_type == BAG_OF_TRICKS
     }
 
-    pub(crate) fn material(&self, object: ObjectId) -> u8 {
-        self.catalog
-            .class_of_type(self.object(object).kind)
-            .material
-    }
-
-    /// C: mkobj.c:is_flammable()
-    pub(crate) fn is_flammable(&self, object: ObjectId) -> bool {
-        let object_type = self.object(object).kind;
-        if Self::is_candle(object_type) {
-            return false;
-        }
-        if self.catalog.class_of_type(object_type).property == FIRE_RES || object_type == WAN_FIRE {
-            return false;
-        }
-        let old_material = self.material(object);
-        (old_material <= WOOD && old_material != LIQUID) || old_material == PLASTIC
-    }
-
-    /// C: mkobj.c:is_rottable()
-    pub(crate) fn is_rottable(&self, object: ObjectId) -> bool {
-        let old_material = self.material(object);
-        (old_material <= WOOD && old_material != LIQUID) || old_material == DRAGON_HIDE
-    }
-
-    /// C macro: objclass.h:is_rustprone()
-    pub(crate) fn is_rust_prone(&self, object: ObjectId) -> bool {
-        self.material(object) == IRON
-    }
-
-    /// C macro: objclass.h:is_crackable()
-    pub(crate) fn is_crackable(&self, object: ObjectId) -> bool {
-        self.material(object) == GLASS && self.object(object).class == ARMOR_CLASS
-    }
-
-    /// C macro: objclass.h:is_corrodeable()
-    pub(crate) fn is_corrodeable(&self, object: ObjectId) -> bool {
-        let old_material = self.material(object);
-        old_material == COPPER || old_material == IRON
-    }
-
-    /// C macro: objclass.h:is_damageable()
-    pub(crate) fn is_damageable(&self, object: ObjectId) -> bool {
-        self.is_rust_prone(object)
-            || self.is_flammable(object)
-            || self.is_rottable(object)
-            || self.is_corrodeable(object)
-            || self.is_crackable(object)
-    }
-
-    /// Whether erosion shows in the object's name.
-    /// C: objnam.c:erosion_matters()
-    pub(crate) fn erosion_matters(&self, object: ObjectId) -> bool {
-        let o = self.object(object);
-        match o.class {
-            TOOL_CLASS => self.catalog.class_of_type(o.kind).subtype != P_NONE.0,
-            WEAPON_CLASS | ARMOR_CLASS | BALL_CLASS | CHAIN_CLASS => true,
-            _ => false,
-        }
-    }
-
     /// Whether a new object may start eroded or erodeproof.
     /// C: mkobj.c:may_generate_eroded()
     fn may_generate_eroded(&self, object: ObjectId) -> bool {
@@ -338,7 +265,10 @@ impl Game {
             return false;
         }
         let o = self.object(object);
-        if o.erosion_proof || !self.erosion_matters(object) || !self.is_damageable(object) {
+        if o.erosion_proof
+            || !self.objects.erosion_matters(&self.catalog, object)
+            || !self.objects.is_damageable(&self.catalog, object)
+        {
             return false;
         }
         o.kind != WORM_TOOTH && o.kind != UNICORN_HORN && o.artifact == 0
@@ -354,9 +284,9 @@ impl Game {
             self.object_mut(object).erosion_proof = true;
         } else {
             if self.rng.below(80) == 0
-                && (self.is_flammable(object)
-                    || self.is_rust_prone(object)
-                    || self.is_crackable(object))
+                && (self.objects.is_flammable(&self.catalog, object)
+                    || self.objects.is_rust_prone(&self.catalog, object)
+                    || self.objects.is_crackable(&self.catalog, object))
             {
                 loop {
                     self.object_mut(object).erosion += 1;
@@ -365,7 +295,9 @@ impl Game {
                     }
                 }
             }
-            if self.rng.below(80) == 0 && (self.is_rottable(object) || self.is_corrodeable(object))
+            if self.rng.below(80) == 0
+                && (self.objects.is_rottable(&self.catalog, object)
+                    || self.objects.is_corrodeable(&self.catalog, object))
             {
                 loop {
                     self.object_mut(object).corrosion += 1;
@@ -512,7 +444,8 @@ impl Game {
                     let difficulty = self.level_difficulty();
                     let quantity = i64::from(self.rng.roll(difficulty + 2) * self.rng.roll(75));
                     self.object_mut(object).quantity = quantity;
-                    self.object_mut(object).weight = self.weight(object) as u32;
+                    self.object_mut(object).weight =
+                        self.objects.weight(&self.catalog, object) as u32;
                 } else {
                     while self.object(object).kind == ROCK {
                         let object_type = self.catalog.random_type_in_range(
@@ -525,7 +458,8 @@ impl Game {
                         if o.quantity > 2 {
                             o.quantity = 1;
                         }
-                        self.object_mut(object).weight = self.weight(object) as u32;
+                        self.object_mut(object).weight =
+                            self.objects.weight(&self.catalog, object) as u32;
                     }
                 }
                 if box_type == BAG_OF_HOLDING {
@@ -533,7 +467,8 @@ impl Game {
                         let o = self.object_mut(object);
                         o.kind = SACK;
                         o.special = 0;
-                        self.object_mut(object).weight = self.weight(object) as u32;
+                        self.object_mut(object).weight =
+                            self.objects.weight(&self.catalog, object) as u32;
                     } else {
                         while self.object(object).kind == WAN_CANCELLATION {
                             let object_type = self.catalog.random_type_in_range(
@@ -586,41 +521,6 @@ impl Game {
         }
     }
 
-    /// Forgets what the hero knows about object `object`'s description.
-    /// C: mkobj.c:clear_dknown()
-    pub(crate) fn clear_description_known(&mut self, object: ObjectId) {
-        let o = self.object(object);
-        let object_type = o.kind;
-        let mut description_known = !DKNOWNS.contains(&o.class);
-        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type)
-            || object_type == SHIELD_OF_REFLECTION
-            || self.catalog.class_of_type(object_type).merge
-        {
-            description_known = false;
-        }
-        if Self::is_pudding(object_type) {
-            description_known = true;
-        }
-        self.object_mut(object).description_known = description_known;
-    }
-
-    /// Forgets what the hero knows about object `object`.
-    /// C: mkobj.c:unknow_object()
-    pub(crate) fn unknow_object(&mut self, object: ObjectId) {
-        self.clear_description_known(object);
-        let uses_known = self
-            .catalog
-            .class_of_type(self.object(object).kind)
-            .uses_known;
-        let o = self.object_mut(object);
-        o.buc_known = false;
-        o.erosion_proof_known = false;
-        o.contents_known = false;
-        o.lock_known = false;
-        o.trap_known = false;
-        o.known = !uses_known;
-    }
-
     /// Initializes a new object of its type: quantity, enchantment,
     /// blessing, contents and so on. An artifact may replace it.
     /// C: mkobj.c:mksobj_init()
@@ -630,7 +530,7 @@ impl Game {
         let let_ = self.catalog.class_of_type(object_type).class;
         match let_ {
             WEAPON_CLASS => {
-                let quantity = if self.is_multi_generated(object) {
+                let quantity = if self.objects.is_multi_generated(&self.catalog, object) {
                     i64::from(self.rng.range(6, 6))
                 } else {
                     1
@@ -649,7 +549,7 @@ impl Game {
                 } else {
                     self.bless_or_curse(object, 10);
                 }
-                if self.is_poisonable(object) && self.rng.below(100) == 0 {
+                if self.objects.is_poisonable(&self.catalog, object) && self.rng.below(100) == 0 {
                     self.object_mut(object).trapped = true;
                 }
                 if allow_artifact && self.rng.below(20 + 10 * self.catalog.artifact_count()) == 0 {
@@ -695,7 +595,12 @@ impl Game {
                     TIN => {
                         self.object_mut(object).corpse_species = i32::from(NON_PM.0);
                         if self.rng.below(6) == 0 {
-                            self.set_tin_variety(object, SPINACH_TIN);
+                            self.objects.set_tin_variety(
+                                &self.catalog,
+                                &mut self.rng,
+                                object,
+                                SPINACH_TIN,
+                            );
                         } else {
                             for _ in 0..200 {
                                 let species = undead_to_corpse(self.random_monster_species());
@@ -706,7 +611,12 @@ impl Game {
                                         .intersects(STATUS_NO_CORPSE)
                                 {
                                     self.object_mut(object).corpse_species = species;
-                                    self.set_tin_variety(object, RANDOM_TIN);
+                                    self.objects.set_tin_variety(
+                                        &self.catalog,
+                                        &mut self.rng,
+                                        object,
+                                        RANDOM_TIN,
+                                    );
                                     break;
                                 }
                             }
@@ -992,7 +902,7 @@ impl Game {
             location: OBJ_FREE,
             ..Object::default()
         });
-        self.unknow_object(object);
+        self.objects.unknow_object(&self.catalog, object);
         let o = self.object_mut(object);
         o.corpse_species = i32::from(NON_PM.0);
         o.lua_reference_count = 0;
@@ -1075,7 +985,7 @@ impl Game {
         {
             object = self.make_artifact(object, 99, false);
         }
-        self.object_mut(object).weight = self.weight(object) as u32;
+        self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         object
     }
 
@@ -1108,21 +1018,21 @@ impl Game {
         match self.object(object).kind {
             CORPSE => {
                 self.start_corpse_timeout(object);
-                self.object_mut(object).weight = self.weight(object) as u32;
+                self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             }
             FIGURINE => {
                 let carried = matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT);
                 if id != i32::from(NON_PM.0) && !self.catalog.dead_species(id, true) && carried {
                     self.attach_figurine_transform_timeout(object);
                 }
-                self.object_mut(object).weight = self.weight(object) as u32;
+                self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             }
             EGG => {
                 if id != i32::from(NON_PM.0) && !self.catalog.dead_species(id, true) {
                     self.attach_egg_hatch_timeout(object, when);
                 }
             }
-            _ => self.object_mut(object).weight = self.weight(object) as u32,
+            _ => self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32,
         }
     }
 
@@ -1190,42 +1100,6 @@ impl Game {
         self.start_timer(when, TIMER_OBJECT, SHRINK_GLOB, TimerArg::Object(object));
     }
 
-    /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
-    /// C: eat.c:set_tin_variety()
-    pub(crate) fn set_tin_variety(&mut self, object: ObjectId, forced_type: i32) {
-        let species = self.object(object).corpse_species;
-        let is_species = (0..i32::from(NUMMONS)).contains(&species);
-        let r = if forced_type == SPINACH_TIN
-            || (forced_type == HEALTHY_TIN
-                // Empty or already spinach, or replace meat.
-                && (species == i32::from(NON_PM.0)
-                    || !self.catalog.monster_types[species as usize].vegetarian()))
-        {
-            let o = self.object_mut(object);
-            o.corpse_species = i32::from(NON_PM.0);
-            o.special = 1;
-            return;
-        } else if forced_type == HEALTHY_TIN {
-            let mut r = self.objects.tin_variety(&mut self.rng, object, false);
-            if !(0..TTSZ).contains(&r) {
-                r = ROTTEN_TIN; // shouldn't happen
-            }
-            while (r == ROTTEN_TIN && !self.object(object).cursed) || !TIN_FODDER[r as usize] {
-                r = self.rng.below(TTSZ - 1);
-            }
-            r
-        } else if (0..TTSZ - 1).contains(&forced_type) {
-            forced_type
-        } else {
-            let mut r = self.rng.below(TTSZ - 1);
-            if r == ROTTEN_TIN && is_species && non_rotting_corpse_type(species) {
-                r = HOMEMADE_TIN;
-            }
-            r
-        };
-        self.object_mut(object).special = -(r + 1) as i8;
-    }
-
     /// The index and title of the novel called `name`, perhaps with another
     /// spelling; else of novel `index`, if that is one.
     /// C: do_name.c:lookup_novel()
@@ -1270,10 +1144,10 @@ impl Game {
     /// C: mkobj.c:bless()
     fn blessing_changed(&mut self, object: ObjectId, old_light: i16) {
         let o = self.object(object);
-        if o.location == OBJ_INVENT && self.confers_luck(object) {
+        if o.location == OBJ_INVENT && self.objects.confers_luck(&self.catalog, object) {
             self.set_luck_bonus();
         } else if o.kind == BAG_OF_HOLDING {
-            self.object_mut(object).weight = self.weight(object) as u32;
+            self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         }
         if self.object(object).lit {
             self.adjust_artifact_light(object, old_light);
@@ -1306,7 +1180,9 @@ impl Game {
         let already_cursed = o.cursed;
         o.blessed = false;
         o.cursed = true;
-        if self.hero_extras.worn.weapon == Some(object) && self.bimanual(object) {
+        if self.hero_extras.worn.weapon == Some(object)
+            && self.objects.bimanual(&self.catalog, object)
+        {
             self.context.reset_take_off();
         }
         if self.hero_extras.worn.swap_weapon == Some(object) && self.hero.two_weapon {
@@ -1358,71 +1234,6 @@ impl Game {
             } else {
                 self.bless(object);
             }
-        }
-    }
-
-    /// The object's weight, contents included.
-    ///
-    /// C reports a quantity below 1 with impossible() and returns 0.
-    /// C: mkobj.c:weight()
-    pub fn weight(&self, object: ObjectId) -> i32 {
-        let o = self.object(object);
-        let mut total_weight = self.catalog.class_of_type(o.kind).weight as i32;
-        if o.quantity < 1 {
-            return 0;
-        }
-        if o.globby {
-            return o.weight as i32;
-        }
-        let is_species = (0..i32::from(NUMMONS)).contains(&o.corpse_species);
-        if Self::is_container(o.kind) || o.kind == STATUE {
-            if o.kind == STATUE && is_species {
-                let m = &self.catalog.monster_types[o.corpse_species as usize];
-                let monster_size = i32::from(m.size);
-                let min_weight = (monster_size + monster_size + 1) * 100;
-                total_weight = (3 * m.corpse_weight as i32 / 2).max(min_weight);
-                total_weight *= o.quantity as i32;
-            }
-            let mut container_weight: i32 = self
-                .objects
-                .object_chain(o.contents)
-                .into_iter()
-                .map(|c| self.weight(c))
-                .sum();
-            if o.kind == BAG_OF_HOLDING {
-                container_weight = if o.cursed {
-                    container_weight * 2
-                } else if o.blessed {
-                    (container_weight + 3) / 4
-                } else {
-                    (container_weight + 1) / 2
-                };
-            }
-            return total_weight + container_weight;
-        }
-        if o.kind == CORPSE && is_species {
-            let long_weight = o.quantity
-                * i64::from(self.catalog.monster_types[o.corpse_species as usize].corpse_weight);
-            let total_weight = long_weight.min(LARGEST_INT) as i32;
-            return if o.nutrition_left != 0 {
-                self.eaten_portion(total_weight, object)
-            } else {
-                total_weight
-            };
-        } else if o.class == FOOD_CLASS && o.nutrition_left != 0 {
-            return self.eaten_portion(o.quantity as i32 * total_weight, object);
-        } else if o.class == COIN_CLASS {
-            return (((o.quantity + 50) / 100) as i32).max(1);
-        } else if o.kind == HEAVY_IRON_BALL && o.weight != 0 {
-            return o.weight as i32;
-        } else if o.kind == CANDELABRUM_OF_INVOCATION && o.special != 0 {
-            return total_weight
-                + i32::from(o.special) * self.catalog.class_of_type(TALLOW_CANDLE).weight as i32;
-        }
-        if total_weight != 0 {
-            total_weight * o.quantity as i32
-        } else {
-            (o.quantity as i32 + 1) >> 1
         }
     }
 
@@ -1642,7 +1453,7 @@ impl Game {
                 let mut head = self.object(container).contents;
                 self.objects.extract_from_chain(object, &mut head);
                 self.object_mut(container).contents = head;
-                self.container_weight(container);
+                self.objects.container_weight(&self.catalog, container);
                 self.object_mut(object).container = None;
             }
             OBJ_MINVENT => {
@@ -1779,17 +1590,6 @@ impl Game {
         self.level.buried_objects = Some(object);
     }
 
-    /// Recomputes `object`'s weight and that of the containers it is in.
-    /// C: mkobj.c:container_weight()
-    pub(crate) fn container_weight(&mut self, object: ObjectId) {
-        let total_weight = self.weight(object) as u32;
-        self.object_mut(object).weight = total_weight;
-        if self.object(object).location == OBJ_CONTAINED {
-            let container = self.object(object).container.expect("contained");
-            self.container_weight(container);
-        }
-    }
-
     /// Whether free object `object` can join stack `otmp`.
     /// C: invent.c:mergable()
     pub(crate) fn mergeable(&self, object: ObjectId, item: ObjectId) -> bool {
@@ -1839,7 +1639,7 @@ impl Game {
         {
             return false;
         }
-        if self.erosion_matters(item)
+        if self.objects.erosion_matters(&self.catalog, item)
             && (b.erosion_proof != a.erosion_proof
                 || (b.erosion_proof_known != a.erosion_proof_known && blind))
         {
@@ -1925,7 +1725,7 @@ impl Game {
             a.buc_known = false;
         }
         if !globs {
-            self.object_mut(object).weight = self.weight(object) as u32;
+            self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         }
         let artifact_name = self
             .object(object)
@@ -2284,8 +2084,8 @@ impl Game {
         }
         let object = self.objects.insert(new);
         self.object_mut(item).quantity -= count;
-        self.object_mut(item).weight = self.weight(item) as u32;
-        self.object_mut(object).weight = self.weight(object) as u32;
+        self.object_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
+        self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         self.context.action.object_split.parent_id = o.id;
         self.context.action.object_split.child_id = object_id;
         self.object_mut(item).next = Some(object);
@@ -2388,7 +2188,7 @@ impl Game {
         if let Some(monster_type) = monster_type {
             let old_species = self.object(object).corpse_species;
             self.object_mut(object).corpse_species = i32::from(monster_type.0);
-            self.object_mut(object).weight = self.weight(object) as u32;
+            self.object_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             let special = |game: &Self, count: i32| {
                 count >= 0
                     && (count == i32::from(PM_LIZARD.0)
@@ -2514,7 +2314,7 @@ impl Game {
                 gold
             }
         };
-        self.object_mut(gold).weight = self.weight(gold) as u32;
+        self.object_mut(gold).weight = self.objects.weight(&self.catalog, gold) as u32;
         gold
     }
 
@@ -2541,6 +2341,228 @@ impl Game {
         while let Some(content) = self.objects.get(object).contents {
             self.extract_object(content);
             self.free_object_tree(content);
+        }
+    }
+}
+
+impl ObjectStore {
+    /// C macro: obj.h:is_multigen()
+    fn is_multi_generated(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        let skill = catalog.class_of_type(o.kind).subtype;
+        o.class == WEAPON_CLASS && (-P_SHURIKEN.0..=-P_BOW.0).contains(&skill)
+    }
+
+    /// C macro: obj.h:is_poisonable()
+    pub(crate) fn is_poisonable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.is_multi_generated(catalog, object) || self.is_permanently_poisoned(object)
+    }
+
+    pub(crate) fn material(&self, catalog: &Catalog, object: ObjectId) -> u8 {
+        catalog.class_of_type(self.get(object).kind).material
+    }
+
+    /// C: mkobj.c:is_flammable()
+    pub(crate) fn is_flammable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let object_type = self.get(object).kind;
+        if Game::is_candle(object_type) {
+            return false;
+        }
+        if catalog.class_of_type(object_type).property == FIRE_RES || object_type == WAN_FIRE {
+            return false;
+        }
+        let old_material = self.material(catalog, object);
+        (old_material <= WOOD && old_material != LIQUID) || old_material == PLASTIC
+    }
+
+    /// C: mkobj.c:is_rottable()
+    pub(crate) fn is_rottable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let old_material = self.material(catalog, object);
+        (old_material <= WOOD && old_material != LIQUID) || old_material == DRAGON_HIDE
+    }
+
+    /// C macro: objclass.h:is_rustprone()
+    pub(crate) fn is_rust_prone(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.material(catalog, object) == IRON
+    }
+
+    /// C macro: objclass.h:is_crackable()
+    pub(crate) fn is_crackable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.material(catalog, object) == GLASS && self.get(object).class == ARMOR_CLASS
+    }
+
+    /// C macro: objclass.h:is_corrodeable()
+    pub(crate) fn is_corrodeable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let old_material = self.material(catalog, object);
+        old_material == COPPER || old_material == IRON
+    }
+
+    /// C macro: objclass.h:is_damageable()
+    pub(crate) fn is_damageable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.is_rust_prone(catalog, object)
+            || self.is_flammable(catalog, object)
+            || self.is_rottable(catalog, object)
+            || self.is_corrodeable(catalog, object)
+            || self.is_crackable(catalog, object)
+    }
+
+    /// Whether erosion shows in the object's name.
+    /// C: objnam.c:erosion_matters()
+    pub(crate) fn erosion_matters(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        match o.class {
+            TOOL_CLASS => catalog.class_of_type(o.kind).subtype != P_NONE.0,
+            WEAPON_CLASS | ARMOR_CLASS | BALL_CLASS | CHAIN_CLASS => true,
+            _ => false,
+        }
+    }
+
+    /// Forgets what the hero knows about object `object`'s description.
+    /// C: mkobj.c:clear_dknown()
+    pub(crate) fn clear_description_known(&mut self, catalog: &Catalog, object: ObjectId) {
+        let o = self.get(object);
+        let object_type = o.kind;
+        let mut description_known = !DKNOWNS.contains(&o.class);
+        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type)
+            || object_type == SHIELD_OF_REFLECTION
+            || catalog.class_of_type(object_type).merge
+        {
+            description_known = false;
+        }
+        if Game::is_pudding(object_type) {
+            description_known = true;
+        }
+        self.get_mut(object).description_known = description_known;
+    }
+
+    /// Forgets what the hero knows about object `object`.
+    /// C: mkobj.c:unknow_object()
+    pub(crate) fn unknow_object(&mut self, catalog: &Catalog, object: ObjectId) {
+        self.clear_description_known(catalog, object);
+        let uses_known = catalog.class_of_type(self.get(object).kind).uses_known;
+        let o = self.get_mut(object);
+        o.buc_known = false;
+        o.erosion_proof_known = false;
+        o.contents_known = false;
+        o.lock_known = false;
+        o.trap_known = false;
+        o.known = !uses_known;
+    }
+
+    /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
+    /// C: eat.c:set_tin_variety()
+    pub(crate) fn set_tin_variety(
+        &mut self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        object: ObjectId,
+        forced_type: i32,
+    ) {
+        let species = self.get(object).corpse_species;
+        let is_species = (0..i32::from(NUMMONS)).contains(&species);
+        let r = if forced_type == SPINACH_TIN
+            || (forced_type == HEALTHY_TIN
+                // Empty or already spinach, or replace meat.
+                && (species == i32::from(NON_PM.0)
+                    || !catalog.monster_types[species as usize].vegetarian()))
+        {
+            let o = self.get_mut(object);
+            o.corpse_species = i32::from(NON_PM.0);
+            o.special = 1;
+            return;
+        } else if forced_type == HEALTHY_TIN {
+            let mut r = self.tin_variety(rng, object, false);
+            if !(0..TTSZ).contains(&r) {
+                r = ROTTEN_TIN; // shouldn't happen
+            }
+            while (r == ROTTEN_TIN && !self.get(object).cursed) || !TIN_FODDER[r as usize] {
+                r = rng.below(TTSZ - 1);
+            }
+            r
+        } else if (0..TTSZ - 1).contains(&forced_type) {
+            forced_type
+        } else {
+            let mut r = rng.below(TTSZ - 1);
+            if r == ROTTEN_TIN && is_species && non_rotting_corpse_type(species) {
+                r = HOMEMADE_TIN;
+            }
+            r
+        };
+        self.get_mut(object).special = -(r + 1) as i8;
+    }
+
+    /// The object's weight, contents included.
+    ///
+    /// C reports a quantity below 1 with impossible() and returns 0.
+    /// C: mkobj.c:weight()
+    pub fn weight(&self, catalog: &Catalog, object: ObjectId) -> i32 {
+        let o = self.get(object);
+        let mut total_weight = catalog.class_of_type(o.kind).weight as i32;
+        if o.quantity < 1 {
+            return 0;
+        }
+        if o.globby {
+            return o.weight as i32;
+        }
+        let is_species = (0..i32::from(NUMMONS)).contains(&o.corpse_species);
+        if Game::is_container(o.kind) || o.kind == STATUE {
+            if o.kind == STATUE && is_species {
+                let m = &catalog.monster_types[o.corpse_species as usize];
+                let monster_size = i32::from(m.size);
+                let min_weight = (monster_size + monster_size + 1) * 100;
+                total_weight = (3 * m.corpse_weight as i32 / 2).max(min_weight);
+                total_weight *= o.quantity as i32;
+            }
+            let mut container_weight: i32 = self
+                .object_chain(o.contents)
+                .into_iter()
+                .map(|c| self.weight(catalog, c))
+                .sum();
+            if o.kind == BAG_OF_HOLDING {
+                container_weight = if o.cursed {
+                    container_weight * 2
+                } else if o.blessed {
+                    (container_weight + 3) / 4
+                } else {
+                    (container_weight + 1) / 2
+                };
+            }
+            return total_weight + container_weight;
+        }
+        if o.kind == CORPSE && is_species {
+            let long_weight = o.quantity
+                * i64::from(catalog.monster_types[o.corpse_species as usize].corpse_weight);
+            let total_weight = long_weight.min(LARGEST_INT) as i32;
+            return if o.nutrition_left != 0 {
+                self.eaten_portion(catalog, total_weight, object)
+            } else {
+                total_weight
+            };
+        } else if o.class == FOOD_CLASS && o.nutrition_left != 0 {
+            return self.eaten_portion(catalog, o.quantity as i32 * total_weight, object);
+        } else if o.class == COIN_CLASS {
+            return (((o.quantity + 50) / 100) as i32).max(1);
+        } else if o.kind == HEAVY_IRON_BALL && o.weight != 0 {
+            return o.weight as i32;
+        } else if o.kind == CANDELABRUM_OF_INVOCATION && o.special != 0 {
+            return total_weight
+                + i32::from(o.special) * catalog.class_of_type(TALLOW_CANDLE).weight as i32;
+        }
+        if total_weight != 0 {
+            total_weight * o.quantity as i32
+        } else {
+            (o.quantity as i32 + 1) >> 1
+        }
+    }
+
+    /// Recomputes `object`'s weight and that of the containers it is in.
+    /// C: mkobj.c:container_weight()
+    pub(crate) fn container_weight(&mut self, catalog: &Catalog, object: ObjectId) {
+        let total_weight = self.weight(catalog, object) as u32;
+        self.get_mut(object).weight = total_weight;
+        if self.get(object).location == OBJ_CONTAINED {
+            let container = self.get(object).container.expect("contained");
+            self.container_weight(catalog, container);
         }
     }
 }

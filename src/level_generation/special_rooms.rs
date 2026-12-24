@@ -28,6 +28,7 @@ use crate::dungeon::level::{
 };
 use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
+use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
@@ -759,7 +760,8 @@ impl Game {
                                 let object = self.make_random_object(RANDOM_CLASS, false);
                                 self.add_to_container(scroll, object);
                             }
-                            self.objects.get_mut(scroll).weight = self.weight(scroll) as u32;
+                            self.objects.get_mut(scroll).weight =
+                                self.objects.weight(&self.catalog, scroll) as u32;
                         }
                     }
                     K::Anthole if self.rng.below(3) == 0 => {
@@ -782,11 +784,12 @@ impl Game {
                 let gold = self.make_object(GOLD_PIECE, true, false);
                 let quantity = self.rng.range(50 * self.level_difficulty(), 10);
                 self.objects.get_mut(gold).quantity = i64::from(quantity);
-                self.objects.get_mut(gold).weight = self.weight(gold) as u32;
+                self.objects.get_mut(gold).weight = self.objects.weight(&self.catalog, gold) as u32;
                 // The royal coffers.
                 let chest = self.make_object_at(CHEST, spot.x, spot.y, true, false);
                 self.add_to_container(chest, gold);
-                self.objects.get_mut(chest).weight = self.weight(chest) as u32;
+                self.objects.get_mut(chest).weight =
+                    self.objects.weight(&self.catalog, chest) as u32;
                 // So it can be found later.
                 self.objects.get_mut(chest).special = 2;
                 self.level.has_court = true;
@@ -1148,17 +1151,39 @@ impl Game {
         }
     }
 
+    /// A random item for a health food store.
+    /// C: shknam.c:mkveggy_at()
+    fn make_vegetarian_object_at(&mut self, spot_x: i16, spot_y: i16) {
+        let object_type =
+            ObjectTypeId(self.catalog.shopkeeper_vegetarian_food(&mut self.rng) as i16);
+        let object = self.make_object_at(object_type, spot_x, spot_y, true, true);
+        if self.objects.get(object).kind == TIN {
+            self.objects.set_tin_variety(
+                &self.catalog,
+                &mut self.rng,
+                object,
+                crate::object::creation::HEALTHY_TIN,
+            );
+        }
+    }
+}
+
+impl ObjectStore {
     /// Whether `object` is something a health food store deals in.
     /// C: shknam.c:veggy_item(), for an actual object
-    pub(crate) fn is_vegetarian_goods(&self, object: crate::game::ObjectId) -> bool {
-        let o = self.objects.get(object);
+    pub(crate) fn is_vegetarian_goods(
+        &self,
+        catalog: &Catalog,
+        object: crate::game::ObjectId,
+    ) -> bool {
+        let o = self.get(object);
         if o.class != FOOD_CLASS {
             return false;
         }
-        let class = &self.catalog.object_types.types[o.kind.index()];
+        let class = &catalog.object_types.types[o.kind.index()];
         let vegetarian = usize::try_from(o.corpse_species)
             .ok()
-            .and_then(|species| self.catalog.monster_types.get(species))
+            .and_then(|species| catalog.monster_types.get(species))
             .is_some_and(|t| t.vegetarian());
         match o.kind {
             _ if class.material == VEGGY => true,
@@ -1168,17 +1193,6 @@ impl Game {
             }
             TIN | CORPSE => vegetarian,
             _ => false,
-        }
-    }
-
-    /// A random item for a health food store.
-    /// C: shknam.c:mkveggy_at()
-    fn make_vegetarian_object_at(&mut self, spot_x: i16, spot_y: i16) {
-        let object_type =
-            ObjectTypeId(self.catalog.shopkeeper_vegetarian_food(&mut self.rng) as i16);
-        let object = self.make_object_at(object_type, spot_x, spot_y, true, true);
-        if self.objects.get(object).kind == TIN {
-            self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
         }
     }
 }

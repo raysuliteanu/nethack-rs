@@ -1413,7 +1413,7 @@ impl Game {
                 let what = match kind {
                     SHIELD_OF_REFLECTION => self.armor_simple_name(weapon),
                     TOWEL if wet => "wet towel".to_owned(),
-                    _ => self.weapon_description(weapon),
+                    _ => self.objects.weapon_description(&self.catalog, weapon),
                 };
                 if ["armor", "food", "venom"]
                     .iter()
@@ -1431,12 +1431,14 @@ impl Game {
 
         // Skill with current weapon. Might help players who've never noticed
         // #enhance or decided that it was pointless.
-        let skill = self.weapon_type(self.hero_extras.worn.weapon);
+        let skill = self
+            .objects
+            .weapon_type(&self.catalog, self.hero_extras.worn.weapon);
         let ammunition = self
             .hero_extras
             .worn
             .weapon
-            .is_some_and(|w| self.is_ammo(w));
+            .is_some_and(|w| self.objects.is_ammo(&self.catalog, w));
         if skill == P_NONE || ammunition {
             return;
         }
@@ -1473,7 +1475,9 @@ impl Game {
     /// hero is as `text` tells.
     /// C: insight.c:weapon_insight()
     fn report_two_weapon_skill(&mut self, report: &Report, first: SkillKind, text: &str) {
-        let second = self.weapon_type(self.hero_extras.worn.swap_weapon);
+        let second = self
+            .objects
+            .weapon_type(&self.catalog, self.hero_extras.worn.swap_weapon);
         let level_name = |g: &Self, skill: SkillKind| g.hero.skill_level_name(skill).to_lowercase();
         let both = self.hero.skill_level(P_TWO_WEAPON_COMBAT);
         let (both, both_name) = if both == P_ISRESTRICTED {
@@ -2027,7 +2031,7 @@ impl Game {
                 .hero_extras
                 .worn
                 .body_armor
-                .is_some_and(|suit| self.is_metallic(suit));
+                .is_some_and(|suit| self.objects.is_metallic(&self.catalog, suit));
             let robe = self
                 .hero_extras
                 .worn

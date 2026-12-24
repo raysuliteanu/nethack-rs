@@ -1,17 +1,18 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from weapon.c, wield.c, light.c and
+// from 2026. This file is derived from weapon.c, light.c, wield.c and
 // mondata.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) Robert Patrick Rankin, 2009.
 // Copyright (c) Dean Luick, 1994
+// Copyright (c) Robert Patrick Rankin, 2009.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Which weapons monsters choose, and how they wield them (`weapon.c`).
 //!
 //! C: weapon.c
 
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
@@ -153,38 +154,6 @@ enum Propellor {
 }
 
 impl Game {
-    /// Whether `object` is welded to the monster that wields it.
-    /// C: wield.c:mwelded()
-    pub(crate) fn is_welded_to_monster(&self, object: ObjectId) -> bool {
-        self.objects.get(object).worn_mask.contains(W_WEP) && self.will_weld(object)
-    }
-
-    /// The skill that `object` uses, if it is a weapon or a tool used as one.
-    fn weapon_skill_of(&self, object: ObjectId) -> Option<SkillKind> {
-        let o = self.objects.get(object);
-        matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
-            .then(|| SkillKind(self.catalog.object_types.types[o.kind.index()].subtype))
-    }
-
-    /// C macro: obj.h:is_pick()
-    pub(crate) fn is_pick(&self, object: ObjectId) -> bool {
-        self.weapon_skill_of(object) == Some(P_PICK_AXE)
-    }
-
-    /// C macro: obj.h:is_axe()
-    pub(crate) fn is_axe(&self, object: ObjectId) -> bool {
-        self.weapon_skill_of(object) == Some(P_AXE)
-    }
-
-    /// C macro: obj.h:is_pole()
-    pub(crate) fn is_polearm(&self, object: ObjectId) -> bool {
-        match self.weapon_skill_of(object) {
-            Some(P_POLEARMS | P_LANCE) => true,
-            Some(_) => ArtifactNumber(self.objects.get(object).artifact as i16) == ART_SNICKERSNEE,
-            None => false,
-        }
-    }
-
     /// The first object of type `kind` that monster `monster` can use.
     /// C: weapon.c:oselect()
     fn select_monster_object(
@@ -245,7 +214,7 @@ impl Game {
         }
         let m = self.monsters.get(monster).clone();
         let wielded = m.weapon;
-        let welded = wielded.is_some_and(|w| self.is_welded_to_monster(w));
+        let welded = wielded.is_some_and(|w| self.objects.is_welded_to_monster(&self.catalog, w));
         let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
         let distance = distance_squared(m.position, m.believed_hero_position);
         let in_view = self.display.vision.could_see(m.position.x, m.position.y);
@@ -446,7 +415,7 @@ impl Game {
         // polymorphed into a stronger/weaker monster with a different choice
         // of weapons. This has no parallel for players. It can be handled by
         // waiting until mon_wield_item is called again.
-        if !(self.is_welded_to_monster(wielded)
+        if !(self.objects.is_welded_to_monster(&self.catalog, wielded)
             && self.monsters.get(monster).weapon_check == NO_WEAPON_WANTED)
         {
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
@@ -512,7 +481,7 @@ impl Game {
             // Actually, this isn't necessary--as soon as the monster wields
             // the weapon, the weapon welds itself, so the monster can know
             // it's cursed and needn't even bother trying.
-            if self.is_welded_to_monster(old) {
+            if self.objects.is_welded_to_monster(&self.catalog, old) {
                 self.report_welded_weapon(monster, old, object);
                 self.monsters.get_mut(monster).weapon_check = NO_WEAPON_WANTED;
                 return true;
@@ -545,12 +514,12 @@ impl Game {
             // appended; so we set it for the mwelded test and then clear it,
             // until finally setting it for good below.
             self.objects.get_mut(object).worn_mask |= W_WEP;
-            let newly_welded = self.is_welded_to_monster(object);
+            let newly_welded = self.objects.is_welded_to_monster(&self.catalog, object);
             self.objects.get_mut(object).worn_mask &= !W_WEP;
             if newly_welded {
                 let hand = self.wielding_hand(monster, object);
                 let what = self.the_object_with_verb(object, Some("weld"));
-                let itself = if self.is_plural(object) {
+                let itself = if self.objects.is_plural(&self.catalog, object) {
                     "themselves"
                 } else {
                     "itself"
@@ -614,7 +583,7 @@ impl Game {
 
     /// The hand or hands that monster `monster` holds `object` in.
     fn wielding_hand(&self, monster: MonsterId, object: ObjectId) -> String {
-        if self.bimanual(object) {
+        if self.objects.bimanual(&self.catalog, object) {
             self.monster_body_parts(monster, HAND)
         } else {
             self.monster_body_part(monster, HAND).to_owned()
@@ -629,7 +598,7 @@ impl Game {
             return;
         }
         let hand = self.wielding_hand(monster, welded);
-        let are = self.object_tense(welded, "are");
+        let are = self.objects.object_tense(&self.catalog, welded, "are");
         let his = self.monster_his(monster);
         let how = format!("{are} welded to {his} {hand}");
         if self.objects.get(wanted).kind == PICK_AXE {
@@ -659,6 +628,40 @@ impl Game {
         if let Some(weapon) = self.monsters.get(monster).weapon {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+        }
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is welded to the monster that wields it.
+    /// C: wield.c:mwelded()
+    pub(crate) fn is_welded_to_monster(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.get(object).worn_mask.contains(W_WEP) && self.will_weld(catalog, object)
+    }
+
+    /// The skill that `object` uses, if it is a weapon or a tool used as one.
+    fn weapon_skill_of(&self, catalog: &Catalog, object: ObjectId) -> Option<SkillKind> {
+        let o = self.get(object);
+        matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
+            .then(|| SkillKind(catalog.object_types.types[o.kind.index()].subtype))
+    }
+
+    /// C macro: obj.h:is_pick()
+    pub(crate) fn is_pick(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.weapon_skill_of(catalog, object) == Some(P_PICK_AXE)
+    }
+
+    /// C macro: obj.h:is_axe()
+    pub(crate) fn is_axe(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.weapon_skill_of(catalog, object) == Some(P_AXE)
+    }
+
+    /// C macro: obj.h:is_pole()
+    pub(crate) fn is_polearm(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        match self.weapon_skill_of(catalog, object) {
+            Some(P_POLEARMS | P_LANCE) => true,
+            Some(_) => ArtifactNumber(self.get(object).artifact as i16) == ART_SNICKERSNEE,
+            None => false,
         }
     }
 }

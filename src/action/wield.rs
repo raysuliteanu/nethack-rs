@@ -11,7 +11,9 @@
 //! C: wield.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::game::Catalog;
 use crate::game::{Context, Game, ObjectId};
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
 use nethack_data::tables::ArtifactNumber;
@@ -33,7 +35,7 @@ fn wield_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match game.objects.get(object).class {
         COIN_CLASS => ObjectSuitability::Exclude,
         WEAPON_CLASS => ObjectSuitability::Suggest,
-        _ if game.is_weapon_tool(object) => ObjectSuitability::Suggest,
+        _ if game.objects.is_weapon_tool(&game.catalog, object) => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Downplay,
     }
 }
@@ -55,44 +57,21 @@ fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     if object == w.weapon || (object == w.swap_weapon && game.hero.two_weapon) {
         return suggest(game.objects.get(o).quantity != 1);
     }
-    if game.is_ammo(o) {
+    if game.objects.is_ammo(&game.catalog, o) {
         return suggest(
-            game.ammo_and_launcher(o, w.weapon) || game.ammo_and_launcher(o, w.swap_weapon),
+            game.objects.ammo_and_launcher(&game.catalog, o, w.weapon)
+                || game
+                    .objects
+                    .ammo_and_launcher(&game.catalog, o, w.swap_weapon),
         );
     }
-    suggest(!game.is_launcher(o) && matches!(game.objects.get(o).class, WEAPON_CLASS | COIN_CLASS))
+    suggest(
+        !game.objects.is_launcher(&game.catalog, o)
+            && matches!(game.objects.get(o).class, WEAPON_CLASS | COIN_CLASS),
+    )
 }
 
 impl Game {
-    /// `object` can be one of two weapons.
-    /// C macro: wield.c:TWOWEAPOK()
-    fn two_weapon_ok(&self, object: ObjectId) -> bool {
-        if self.objects.get(object).class == WEAPON_CLASS {
-            !(self.is_launcher(object) || self.is_ammo(object) || self.is_missile(object))
-        } else {
-            self.is_weapon_tool(object)
-        }
-    }
-
-    /// C macro: obj.h:is_sword()
-    pub(crate) fn is_sword(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.class == WEAPON_CLASS
-            && (P_SHORT_SWORD.0..=P_SABER.0)
-                .contains(&self.catalog.object_types.types[o.kind.index()].subtype)
-    }
-
-    /// "sword", "axe" or "weapon".
-    pub(super) fn two_handed_kind(&self, object: ObjectId) -> &'static str {
-        if self.is_sword(object) {
-            "sword"
-        } else if self.objects.get(object).kind == BATTLE_AXE {
-            "axe"
-        } else {
-            "weapon"
-        }
-    }
-
     /// Wields `new_weapon`, or nothing.
     /// C: wield.c:ready_weapon()
     fn ready_weapon(&mut self, new_weapon: Option<ObjectId>) -> i32 {
@@ -122,8 +101,10 @@ impl Game {
             return ECMD_TIME;
         };
         self.wield_corpse_bare_handed(new_weapon);
-        if self.hero_extras.worn.shield.is_some() && self.bimanual(new_weapon) {
-            let what = self.two_handed_kind(new_weapon);
+        if self.hero_extras.worn.shield.is_some()
+            && self.objects.bimanual(&self.catalog, new_weapon)
+        {
+            let what = self.objects.two_handed_kind(&self.catalog, new_weapon);
             self.you(&format!(
                 "cannot wield a two-handed {what} while wearing a shield."
             ));
@@ -132,7 +113,7 @@ impl Game {
         if !self.retouch_object(new_weapon, false) {
             return ECMD_TIME; // Takes a turn even though it doesn't get wielded.
         }
-        if self.will_weld(new_weapon) {
+        if self.objects.will_weld(&self.catalog, new_weapon) {
             let name = self.object_name(new_weapon);
             let the = if !name.starts_with("The ") && self.the_upper(&name).starts_with("The ") {
                 "The "
@@ -145,7 +126,7 @@ impl Game {
             } else {
                 "themselves"
             };
-            let both = self.bimanual(new_weapon);
+            let both = self.objects.bimanual(&self.catalog, new_weapon);
             let hand = self.hands(both);
             let which = if both {
                 ""
@@ -174,7 +155,9 @@ impl Game {
         {
             self.you(&format!(
                 "{}.",
-                if self.two_weapon_ok(weapon) && !self.bimanual(weapon) {
+                if self.objects.two_weapon_ok(&self.catalog, weapon)
+                    && !self.objects.bimanual(&self.catalog, weapon)
+                {
                     ARE_NO_LONGER_TWOWEAP
                 } else {
                     CAN_NO_LONGER_TWOWEAP
@@ -234,15 +217,6 @@ impl Game {
     /// C macro: hack.h:ynq()
     pub(super) fn yes_no_quit(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "ynq", b'q', true)
-    }
-
-    /// Whether `object` is a pair of something.
-    /// C macro: obj.h:pair_of()
-    pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        let subtype = self.catalog.object_types.types[o.kind.index()].subtype;
-        o.kind == LENSES
-            || (o.class == ARMOR_CLASS && (subtype == ARM_GLOVES || subtype == ARM_BOOTS))
     }
 
     /// The `w` command.
@@ -307,7 +281,7 @@ impl Game {
                 }
                 "Wield all of them instead?".to_owned()
             } else {
-                let (that, it) = self.that_it(w);
+                let (that, it) = self.objects.that_it(&self.catalog, w);
                 format!("You have {that} readied.  Wield {it} instead?")
             };
             if self.yes_no_quit(&query) != b'y' {
@@ -327,20 +301,11 @@ impl Game {
         self.wield_it(new_weapon)
     }
 
-    /// "that" and "it", or "those" and "them", for `object`.
-    fn that_it(&self, object: ObjectId) -> (&'static str, &'static str) {
-        if self.is_plural(object) || self.pair_of(object) {
-            ("those", "them")
-        } else {
-            ("that", "it")
-        }
-    }
-
     /// "Your darts remain `how`."
     fn remains(&mut self, object: ObjectId, how: &str) {
         let your = crate::object::names::grammar::capitalized(self.shopkeeper_your(object));
         let name = self.simple_object_names(object);
-        let remain = self.object_tense(object, "remain");
+        let remain = self.objects.object_tense(&self.catalog, object, "remain");
         self.print_message(&format!("{your}{name} {remain} {how}."));
     }
 
@@ -348,7 +313,9 @@ impl Game {
     fn already_wielding(&mut self, new_weapon: ObjectId) -> i32 {
         self.you("are already wielding that!");
         let o = self.objects.get(new_weapon);
-        if self.is_weapon_tool(new_weapon) || (o.kind == TOWEL && o.special > 0) {
+        if self.objects.is_weapon_tool(&self.catalog, new_weapon)
+            || (o.kind == TOWEL && o.special > 0)
+        {
             self.hero_extras.wielding_non_weapon = false;
         }
         ECMD_FAIL
@@ -490,7 +457,7 @@ impl Game {
                 }
                 "Ready all of them instead?".to_owned()
             } else {
-                let (that, it) = self.that_it(new);
+                let (that, it) = self.objects.that_it(&self.catalog, new);
                 if primary {
                     format!("You are wielding {that}.  Ready {it} instead?")
                 } else {
@@ -562,7 +529,7 @@ impl Game {
             && self.welded(weapon)
         {
             if self.flags.verbose {
-                let hand = self.hands(self.bimanual(weapon));
+                let hand = self.hands(self.objects.bimanual(&self.catalog, weapon));
                 if pair {
                     more = false;
                 }
@@ -580,7 +547,7 @@ impl Game {
             self.you_cant(&format!("hold {them} strongly enough."));
             return false;
         }
-        if self.hero_extras.worn.shield.is_some() && self.bimanual(object) {
+        if self.hero_extras.worn.shield.is_some() && self.objects.bimanual(&self.catalog, object) {
             let kind = if self.objects.get(object).class == WEAPON_CLASS {
                 "weapon"
             } else {
@@ -601,7 +568,7 @@ impl Game {
             }
         } else {
             let old_weapon = self.hero_extras.worn.weapon;
-            if self.will_weld(object) {
+            if self.objects.will_weld(&self.catalog, object) {
                 self.ready_weapon(Some(object));
             } else {
                 let name = self.full_object_name(object);
@@ -667,10 +634,10 @@ impl Game {
         };
         if let Some(&bad) = [weapon, swap_weapon]
             .iter()
-            .find(|&&o| !self.two_weapon_ok(o))
+            .find(|&&o| !self.objects.two_weapon_ok(&self.catalog, o))
         {
             let name = self.your_object_name_capitalized(bad);
-            let is_not = if self.is_plural(bad) {
+            let is_not = if self.objects.is_plural(&self.catalog, bad) {
                 "aren't"
             } else {
                 "isn't a"
@@ -686,7 +653,10 @@ impl Game {
                 "s"
             };
             self.print_message(&format!("{name} {is_not} suitable {which} weapon{s}."));
-        } else if let Some(&big) = [weapon, swap_weapon].iter().find(|&&o| self.bimanual(o)) {
+        } else if let Some(&big) = [weapon, swap_weapon]
+            .iter()
+            .find(|&&o| self.objects.bimanual(&self.catalog, o))
+        {
             let name = self.your_object_name_capitalized(big);
             self.print_message(&format!("{name} isn't one-handed."));
         } else if self.hero_extras.worn.shield.is_some() {
@@ -719,7 +689,7 @@ impl Game {
             self.print_message(&format!("{name} from your left {hand}!"));
         } else if !self.hero.two_weapon {
             let name = self.your_object_with_verb_capitalized(object, Some("evade"));
-            let drop = self.object_tense(object, "drop");
+            let drop = self.objects.object_tense(&self.catalog, object, "drop");
             self.print_message(&format!(
                 "{name} your grasp and {drop} from your left {hand}!"
             ));
@@ -806,15 +776,16 @@ impl Game {
                 let item = self.objects.get(o);
                 if item.class == WEAPON_CLASS {
                     let skill = self.catalog.object_types.types[item.kind.index()].subtype;
-                    self.is_launcher(o)
-                        || self.is_ammo(o)
-                        || self.is_missile(o)
+                    self.objects.is_launcher(&self.catalog, o)
+                        || self.objects.is_ammo(&self.catalog, o)
+                        || self.objects.is_missile(&self.catalog, o)
                         || ((skill == P_POLEARMS.0 || skill == P_LANCE.0)
                             && self.hero.steed.is_none()
                             && self.hero.saved_steed.is_none()
                             && ArtifactNumber(i16::from(item.artifact)) != ART_SNICKERSNEE)
                 } else {
-                    !self.is_weapon_tool(o) && !(item.kind == TOWEL && item.special > 0)
+                    !self.objects.is_weapon_tool(&self.catalog, o)
+                        && !(item.kind == TOWEL && item.special > 0)
                 }
             }
             None => true,
@@ -828,7 +799,7 @@ impl Game {
         if Some(object) != self.hero_extras.worn.weapon {
             return false;
         }
-        let welded = self.will_weld(object);
+        let welded = self.objects.will_weld(&self.catalog, object);
         if welded {
             self.set_buc_known(object, true);
         }
@@ -857,20 +828,71 @@ impl Game {
 
     /// C: wield.c:weldmsg()
     pub(crate) fn weld_message(&mut self, object: ObjectId) {
-        let hand = self.hands(self.bimanual(object));
+        let hand = self.hands(self.objects.bimanual(&self.catalog, object));
         let saved_worn_mask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
         let name = self.your_object_with_verb_capitalized(object, Some("are"));
         self.print_message(&format!("{name} welded to your {hand}!"));
         self.objects.get_mut(object).worn_mask = saved_worn_mask;
     }
+}
+
+impl ObjectStore {
+    /// `object` can be one of two weapons.
+    /// C macro: wield.c:TWOWEAPOK()
+    fn two_weapon_ok(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        if self.get(object).class == WEAPON_CLASS {
+            !(self.is_launcher(catalog, object)
+                || self.is_ammo(catalog, object)
+                || self.is_missile(catalog, object))
+        } else {
+            self.is_weapon_tool(catalog, object)
+        }
+    }
+
+    /// C macro: obj.h:is_sword()
+    pub(crate) fn is_sword(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.class == WEAPON_CLASS
+            && (P_SHORT_SWORD.0..=P_SABER.0)
+                .contains(&catalog.object_types.types[o.kind.index()].subtype)
+    }
+
+    /// "sword", "axe" or "weapon".
+    pub(super) fn two_handed_kind(&self, catalog: &Catalog, object: ObjectId) -> &'static str {
+        if self.is_sword(catalog, object) {
+            "sword"
+        } else if self.get(object).kind == BATTLE_AXE {
+            "axe"
+        } else {
+            "weapon"
+        }
+    }
+
+    /// Whether `object` is a pair of something.
+    /// C macro: obj.h:pair_of()
+    pub(crate) fn pair_of(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        let subtype = catalog.object_types.types[o.kind.index()].subtype;
+        o.kind == LENSES
+            || (o.class == ARMOR_CLASS && (subtype == ARM_GLOVES || subtype == ARM_BOOTS))
+    }
+
+    /// "that" and "it", or "those" and "them", for `object`.
+    fn that_it(&self, catalog: &Catalog, object: ObjectId) -> (&'static str, &'static str) {
+        if self.is_plural(catalog, object) || self.pair_of(catalog, object) {
+            ("those", "them")
+        } else {
+            ("that", "it")
+        }
+    }
 
     /// Whether `object` welds itself to a hand that wields it.
     /// C macro: wield.c:will_weld()
-    pub(crate) fn will_weld(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
+    pub(crate) fn will_weld(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
         o.cursed
             && (o.class == WEAPON_CLASS
-                || self.is_weapon_tool(object)
+                || self.is_weapon_tool(catalog, object)
                 || matches!(o.kind, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
     }
 }

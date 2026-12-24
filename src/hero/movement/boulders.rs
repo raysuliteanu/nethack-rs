@@ -322,7 +322,7 @@ impl Game {
                         ("fall", " into", "hole")
                     };
                     let what = self.the_object_with_verb(boulder, Some(verb));
-                    let plugs = self.object_tense(boulder, "plug");
+                    let plugs = self.objects.object_tense(&self.catalog, boulder, "plug");
                     let surface = self.surface(x, y);
                     self.print_message(&format!(
                         "{what}{into} and {plugs} a {hole} in the {surface}!"

@@ -96,7 +96,7 @@ impl Game {
             }
         }
         if let Some(w) = wielded {
-            if self.is_pick(w) {
+            if self.objects.is_pick(&self.catalog, w) {
                 pick = Kept::Object(w);
             }
             if self.objects.get(w).kind == UNICORN_HORN {
@@ -212,8 +212,8 @@ impl Game {
                 _ => 5,
             };
             if self.objects.get(object).nutrition_left != 0 {
-                time = self.eaten_portion(time, object);
-                nutrition = self.eaten_portion(nutrition, object);
+                time = self.objects.eaten_portion(&self.catalog, time, object);
+                nutrition = self.objects.eaten_portion(&self.catalog, nutrition, object);
             }
         } else if class == COIN_CLASS {
             time = ((quantity / 2000) as i32 + 1).max(1);

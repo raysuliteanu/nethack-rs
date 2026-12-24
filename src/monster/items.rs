@@ -1,13 +1,13 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from muse.c, steal.c, o_init.c, mthrowu.c,
-// mhitu.c, mondata.c, trap.c, music.c, artifact.c and mhitm.c. The Git history
-// records each change and its date.
+// from 2026. This file is derived from muse.c, steal.c, mthrowu.c, mhitu.c,
+// mondata.c, trap.c, music.c, artifact.c, o_init.c and mhitm.c. The Git
+// history records each change and its date.
 //
 // Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Pasi Kallinen, 2016.
+// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 1989 by Jean-Christophe Collet
 // NetHack may be freely redistributed.  See license for details.
@@ -22,11 +22,13 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
+use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
 use nethack_data::support::coord::Coord;
@@ -142,15 +144,6 @@ pub(crate) enum Mishap {
 }
 
 impl Game {
-    /// Whether `object`'s appearance is `description`.
-    /// C: o_init.c:objdescr_is()
-    pub(crate) fn looks_like(&self, object: ObjectId, description: &str) -> bool {
-        self.catalog
-            .object_types
-            .description(self.objects.get(object).kind.index())
-            == Some(description)
-    }
-
     /// Whether monster `monster` sounds near, for what the hero hears.
     pub(crate) fn sounds_near(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
@@ -176,7 +169,7 @@ impl Game {
         if class == POTION_CLASS {
             for (look, species) in [("milky", PM_GHOST), ("smoky", PM_DJINNI)] {
                 let vitals = self.catalog.monster_vitals[species.index()];
-                if !self.looks_like(object, look)
+                if !self.objects.looks_like(&self.catalog, object, look)
                     || vitals.flags.intersects(G_GONE)
                     || self.rng.below(13 + 2 * i32::from(vitals.born)) != 0
                 {
@@ -313,7 +306,7 @@ impl Game {
                 "distant"
             };
             self.you_hear(&format!("a {how} zap."));
-            self.unknow_object(wand); // Hero loses info when unseen obj is used.
+            self.objects.unknow_object(&self.catalog, wand); // Hero loses info when unseen obj is used.
         } else if at_itself {
             let name = self.monster_name_upper(monster);
             let action = self.monster_verb_itself(monster, &name, "zap", None);
@@ -1567,7 +1560,7 @@ impl Game {
             // We can safely put this scroll here since the locations that are
             // in a 1 square radius are a subset of the locations that are in
             // wand or throwing range (in other words, always lined_up()).
-            let sheltered = self.hard_helmet(helmet)
+            let sheltered = self.objects.hard_helmet(&self.catalog, helmet)
                 || m.confused
                 || t.amorphous()
                 || t.passes_walls()
@@ -1680,12 +1673,11 @@ impl Game {
     pub(super) fn has_launcher_and_ammunition(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         m.weapon.is_some_and(|launcher| {
-            self.is_launcher(launcher)
-                && self
-                    .objects
-                    .object_chain(m.inventory)
-                    .into_iter()
-                    .any(|o| self.ammo_and_launcher(o, Some(launcher)))
+            self.objects.is_launcher(&self.catalog, launcher)
+                && self.objects.object_chain(m.inventory).into_iter().any(|o| {
+                    self.objects
+                        .ammo_and_launcher(&self.catalog, o, Some(launcher))
+                })
         })
     }
 
@@ -1856,7 +1848,7 @@ impl Game {
         let diagonals = !cannot_go_diagonally(m.species);
         let iron_shoes = self
             .which_armor(monster, W_ARMF)
-            .is_some_and(|b| self.material(b) == IRON);
+            .is_some_and(|b| self.objects.material(&self.catalog, b) == IRON);
         for xx in x - 1..=x + 1 {
             for yy in y - 1..=y + 1 {
                 let spot = Coord { x: xx, y: yy };
@@ -1950,7 +1942,7 @@ impl Game {
         let name = self.object_name(target);
         let weapon = self.the(&name);
         let mut hand = self.body_part(HAND).to_owned();
-        if self.bimanual(target) {
+        if self.objects.bimanual(&self.catalog, target) {
             hand = String::from_utf8_lossy(&crate::object::names::grammar::make_plural(
                 hand.as_bytes(),
             ))
@@ -1970,7 +1962,7 @@ impl Game {
         self.urgent_message(&format!("{whip} wraps around {weapon} you're wielding!"));
         if self.welded(target) {
             let o = self.objects.get(target);
-            let they = if self.is_plural(target) {
+            let they = if self.objects.is_plural(&self.catalog, target) {
                 "They are"
             } else {
                 "It is"
@@ -1985,7 +1977,7 @@ impl Game {
         }
         if where_to == 3
             && self.monsters.get(monster).hates_silver()
-            && self.material(target) == SILVER
+            && self.objects.material(&self.catalog, target) == SILVER
         {
             // This monster won't want to catch a silver weapon; drop it at
             // hero's feet instead.
@@ -2378,7 +2370,7 @@ impl Game {
                 if could_merge {
                     self.objects.get_mut(object).no_merge = false;
                 }
-                let weight = self.weight(container) as u32;
+                let weight = self.objects.weight(&self.catalog, container) as u32;
                 self.objects.get_mut(container).weight = weight;
                 if was_alone {
                     break;
@@ -2497,10 +2489,10 @@ impl Game {
         let m = self.monsters.get(monster);
         if worn_kind(W_ARMS) == Some(SHIELD_OF_REFLECTION) {
             Some(("shield", Some(SHIELD_OF_REFLECTION)))
-        } else if m
-            .weapon
-            .is_some_and(|w| self.has_special_ability(w, SPFX_REFLECT))
-        {
+        } else if m.weapon.is_some_and(|w| {
+            self.objects
+                .has_special_ability(&self.catalog, w, SPFX_REFLECT)
+        }) {
             // Due to wielded artifact weapon.
             Some(("weapon", None))
         } else if worn_kind(W_AMUL) == Some(AMULET_OF_REFLECTION) {
@@ -2563,7 +2555,9 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        let welded = m.weapon.filter(|&w| self.is_welded_to_monster(w));
+        let welded = m
+            .weapon
+            .filter(|&w| self.objects.is_welded_to_monster(&self.catalog, w));
         // This is different from the player; tin opener or dagger doesn't have
         // to be wielded, and knife can be used instead of dagger.
         self.objects
@@ -2729,7 +2723,7 @@ impl Game {
             // If the monster is unseen, some info the hero knows about this
             // object becomes lost.
             if !self.can_see_monster(monster) && self.hero.stuck_to != Some(monster) {
-                self.unknow_object(object);
+                self.objects.unknow_object(&self.catalog, object);
             }
             let o = self.objects.get_mut(object);
             if o.how_lost == LOST_THROWN {
@@ -2886,7 +2880,7 @@ impl Game {
         {
             0 => {
                 let helmet = self.which_armor(monster, W_ARMH);
-                if self.hard_helmet(helmet)
+                if self.objects.hard_helmet(&self.catalog, helmet)
                     || monster_type.amorphous()
                     || monster_type.passes_walls()
                     || monster_type.noncorporeal()
@@ -2922,7 +2916,11 @@ impl Game {
                 let a = self.objects.get(object).artifact;
                 a != 0 && ArtifactNumber(i16::from(a)) == self.hero_extras.role.quest_artifact
             };
-            if self.object_resists(object, 0, 0) || quest_artifact {
+            if self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
+                || quest_artifact
+            {
                 if self.monsters.get(monster).position.x != 0 {
                     self.monster_drops(monster, object, false);
                 } else {
@@ -2932,6 +2930,22 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object`'s appearance is `description`.
+    /// C: o_init.c:objdescr_is()
+    pub(crate) fn looks_like(
+        &self,
+        catalog: &Catalog,
+        object: ObjectId,
+        description: &str,
+    ) -> bool {
+        catalog
+            .object_types
+            .description(self.get(object).kind.index())
+            == Some(description)
     }
 }
 

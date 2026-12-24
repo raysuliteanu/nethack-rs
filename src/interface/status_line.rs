@@ -662,11 +662,14 @@ impl Game {
             .to_owned();
         };
         let mounted = self.hero.steed.is_some();
-        let skill = self.weapon_type(Some(weapon));
+        let skill = self.objects.weapon_type(&self.catalog, Some(weapon));
         if self.hero.two_weapon {
             let jousts = mounted
                 && (skill == P_LANCE
-                    || self.weapon_type(self.hero_extras.worn.swap_weapon) == P_LANCE);
+                    || self
+                        .objects
+                        .weapon_type(&self.catalog, self.hero_extras.worn.swap_weapon)
+                        == P_LANCE);
             return if jousts { "Dual+joust" } else { "Dual-weps" }.to_owned();
         }
         let kind = self.objects.get(weapon).kind;
@@ -674,7 +677,7 @@ impl Game {
             "joust".to_owned()
         } else if kind == AKLYS {
             "aklys".to_owned()
-        } else if self.is_sword(weapon) {
+        } else if self.objects.is_sword(&self.catalog, weapon) {
             "sword".to_owned()
         } else {
             match skill {
@@ -683,7 +686,7 @@ impl Game {
                 P_POLEARMS => "pole".to_owned(),
                 P_UNICORN_HORN => "unihorn".to_owned(),
                 _ => {
-                    let description = self.weapon_description(weapon);
+                    let description = self.objects.weapon_description(&self.catalog, weapon);
                     if description.eq_ignore_ascii_case("food") && kind == CREAM_PIE {
                         "pie".to_owned()
                     } else {
@@ -692,10 +695,10 @@ impl Game {
                 }
             }
         };
-        let is_weapon =
-            self.objects.get(weapon).class == WEAPON_CLASS || self.is_weapon_tool(weapon);
+        let is_weapon = self.objects.get(weapon).class == WEAPON_CLASS
+            || self.objects.is_weapon_tool(&self.catalog, weapon);
         let needs_prefix = is_weapon
-            && self.bimanual(weapon)
+            && self.objects.bimanual(&self.catalog, weapon)
             && !what.starts_with('2')
             && !what
                 .get(..3)

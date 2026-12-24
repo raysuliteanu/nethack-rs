@@ -171,8 +171,10 @@ impl Game {
             chance -= 20;
         } else if w
             .gloves
-            .is_some_and(|g| self.looks_like(g, "riding gloves"))
-            || (w.boots.is_some_and(|b| self.looks_like(b, "riding boots")))
+            .is_some_and(|g| self.objects.looks_like(&self.catalog, g, "riding gloves"))
+            || (w
+                .boots
+                .is_some_and(|b| self.objects.looks_like(&self.catalog, b, "riding boots")))
         {
             // Bonus for wearing "riding" (but not fumbling) gloves or "riding
             // boots".
@@ -349,7 +351,7 @@ impl Game {
             .hero_extras
             .worn
             .weapon
-            .is_some_and(|w| self.is_polearm(w))
+            .is_some_and(|w| self.objects.is_polearm(&self.catalog, w))
         {
             self.hero_extras.wielding_non_weapon = false;
         }
@@ -450,7 +452,7 @@ impl Game {
         }
         if let Some(armor) = self.hero_extras.worn.body_armor.filter(|&armor| {
             let o = self.objects.get(armor);
-            self.is_metallic(armor) && o.erosion.max(o.corrosion) != 0
+            self.objects.is_metallic(&self.catalog, armor) && o.erosion.max(o.corrosion) != 0
         }) {
             let how = if self.objects.get(armor).erosion != 0 {
                 "rusty"
@@ -747,7 +749,7 @@ impl Game {
             .hero_extras
             .worn
             .weapon
-            .is_some_and(|w| self.is_polearm(w))
+            .is_some_and(|w| self.objects.is_polearm(&self.catalog, w))
         {
             self.hero_extras.wielding_non_weapon = true;
         }

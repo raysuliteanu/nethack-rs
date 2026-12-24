@@ -22,25 +22,21 @@
 
 use crate::dungeon::level::cell_index;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::formatting::{CXN_ARTICLE, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::an;
 use nethack_data::tables::ids::*;
 
 impl Game {
-    /// Whether `object` is a corpse that turns whoever touches it to stone.
-    pub(crate) fn is_petrifying_corpse(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.kind == CORPSE && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
-    }
-
     /// Whether touching `object` with the hand petrifies the hero.
     pub(crate) fn hand_is_petrified_by(&self, object: ObjectId) -> bool {
         self.hero_extras.worn.gloves.is_none()
-            && self.is_petrifying_corpse(object)
+            && self.objects.is_petrifying_corpse(&self.catalog, object)
             && !self.resists_stoning(Creature::Hero)
     }
 
@@ -154,14 +150,14 @@ impl Game {
             .hero_extras
             .worn
             .weapon
-            .filter(|&w| self.is_petrifying_corpse(w))
+            .filter(|&w| self.objects.is_petrifying_corpse(&self.catalog, w))
         else {
             return;
         };
         if self.resists_stoning(Creature::Hero) {
             return;
         }
-        let name = self.object_monster_name(weapon);
+        let name = self.objects.object_monster_name(&self.catalog, weapon);
         self.print_message(&format!("{who} touch the {name} corpse."));
         let cause = format!("{} corpse", an(name));
         self.petrify_hero(&cause);
@@ -180,7 +176,9 @@ impl Game {
             self.window.display_window(messages, false); // --More--
             return false;
         }
-        let what = self.corpse_name(object, None, CXN_SINGULAR | CXN_ARTICLE);
+        let what =
+            self.objects
+                .corpse_name(&self.catalog, object, None, CXN_SINGULAR | CXN_ARTICLE);
         self.print_message(&format!("Touching {what} is a fatal mistake."));
         let cause = self.killer_object_name(object);
         self.petrify_hero(&cause);
@@ -193,7 +191,9 @@ impl Game {
         if !self.hand_is_petrified_by(object) {
             return;
         }
-        let what = self.corpse_name(object, None, CXN_PFX_THE);
+        let what = self
+            .objects
+            .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
         let hands = crate::object::names::grammar::plural(self.body_part(HAND));
         self.you(&format!("wield {what} in your bare {hands}."));
         let cause = self.killer_object_name(object);
@@ -218,7 +218,9 @@ impl Game {
             self.catalog.object_types.types[kind].subtype == ARM_GLOVES
         });
         let verb = if gloves { "now wield" } else { "are wielding" };
-        let what = self.corpse_name(object, None, CXN_ARTICLE);
+        let what = self
+            .objects
+            .corpse_name(&self.catalog, object, None, CXN_ARTICLE);
         let hands = crate::object::names::grammar::plural(self.body_part(HAND));
         self.you(&format!("{verb} {what} in your bare {hands}."));
         let loss = match how {
@@ -271,7 +273,9 @@ impl Game {
 
     /// C: invent.c:feel_cockatrice()
     fn petrified_by_touching(&mut self, object: ObjectId) {
-        let what = self.corpse_name(object, None, CXN_PFX_THE);
+        let what = self
+            .objects
+            .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
         if self.becomes_golem_when_stoned(Creature::Hero) {
             let hands = crate::object::names::grammar::plural(self.body_part(HAND));
             self.you(&format!("touched {what} with your bare {hands}."));
@@ -281,5 +285,13 @@ impl Game {
         // Normalize body shape here; hand, not body_part(HAND).
         let cause = self.killer_object_name(object);
         self.petrify_hero(&format!("touching {cause} bare-handed"));
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is a corpse that turns whoever touches it to stone.
+    pub(crate) fn is_petrifying_corpse(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.kind == CORPSE && catalog.monster_types[o.corpse_species as usize].touch_petrifies()
     }
 }

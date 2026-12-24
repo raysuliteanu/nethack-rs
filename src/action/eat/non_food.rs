@@ -85,7 +85,7 @@ impl Game {
             // Gold weighs 1 for each 100 pieces, so gold and non-gold is
             // consistent.
             COIN_CLASS => (quantity / 100).min(2000) as i32,
-            BALL_CLASS | CHAIN_CLASS => self.weight(object),
+            BALL_CLASS | CHAIN_CLASS => self.objects.weight(&self.catalog, object),
             _ if kind == SCR_MAIL => 0,
             // This is usually weight anyway.
             _ => i32::from(self.catalog.object_types.types[kind.index()].nutrition),

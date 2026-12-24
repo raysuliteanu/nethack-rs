@@ -19,9 +19,11 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{ARM, FACE, FOOT, HAND, HEAD};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
@@ -84,7 +86,7 @@ fn throw_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let o = game.objects.get(object);
     let wielded = game.hero_extras.worn.weapon == Some(object);
     // Not a candidate if known to be stuck.
-    if o.buc_known && wielded && game.will_weld(object) {
+    if o.buc_known && wielded && game.objects.will_weld(&game.catalog, object) {
         return ObjectSuitability::Downplay;
     }
     let slinging = game.is_slinging();
@@ -119,7 +121,7 @@ impl Game {
         self.hero_extras
             .worn
             .weapon
-            .is_some_and(|w| self.object_skill(w) == P_SLING.0)
+            .is_some_and(|w| self.objects.object_skill(&self.catalog, w) == P_SLING.0)
     }
 
     /// Whether `object`, thrown when worn as `worn_mask` says, comes back.
@@ -185,8 +187,14 @@ impl Game {
             let worthless = o.kind == ROCK
                 || (o.kind == FLINT && t.name_known)
                 || (o.class == GEM_CLASS && t.material == GLASS && t.name_known);
-            let fits = self.ammo_and_launcher(object, self.hero_extras.worn.weapon);
-            let fits_other = self.ammo_and_launcher(object, self.hero_extras.worn.swap_weapon);
+            let fits =
+                self.objects
+                    .ammo_and_launcher(&self.catalog, object, self.hero_extras.worn.weapon);
+            let fits_other = self.objects.ammo_and_launcher(
+                &self.catalog,
+                object,
+                self.hero_extras.worn.swap_weapon,
+            );
             if !o.worn_mask.is_empty() || o.artifact != 0 || !o.description_known {
                 // Skip it.
             } else if worthless {
@@ -201,7 +209,7 @@ impl Game {
             } else if o.class == GEM_CLASS {
                 // Skip non-rock gems; they're ammo but player has to select
                 // them explicitly.
-            } else if self.is_ammo(object) {
+            } else if self.objects.is_ammo(&self.catalog, object) {
                 if fits {
                     // Ammo matched with launcher (bow+arrow, crossbow+bolt).
                     ammo = Some(object);
@@ -211,10 +219,12 @@ impl Game {
                     // Mismatched ammo (no better than an ordinary weapon).
                     other = Some(object);
                 }
-            } else if self.is_missile(object) {
+            } else if self.objects.is_missile(&self.catalog, object) {
                 // Missile (dart, shuriken, etc.).
                 missile = Some(object);
-            } else if o.class == WEAPON_CLASS && self.is_throwing_weapon(object) {
+            } else if o.class == WEAPON_CLASS
+                && self.objects.is_throwing_weapon(&self.catalog, object)
+            {
                 // Ordinary weapon.
                 if t.subtype == P_DAGGER.0 && missile.is_none() {
                     missile = Some(object);
@@ -235,7 +245,11 @@ impl Game {
         let mut found = None;
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             let o = self.objects.get(object);
-            if (o.cursed && o.buc_known) || !self.ammo_and_launcher(ammo, Some(object)) {
+            if (o.cursed && o.buc_known)
+                || !self
+                    .objects
+                    .ammo_and_launcher(&self.catalog, ammo, Some(object))
+            {
                 continue;
             }
             if o.buc_known {
@@ -261,7 +275,7 @@ impl Game {
         let returning = wielded.filter(|&w| {
             self.comes_back(w, self.objects.get(w).worn_mask) && self.can_throw_hammer(w)
         });
-        if returning.is_some() && object.is_none_or(|o| self.is_ammo(o)) {
+        if returning.is_some() && object.is_none_or(|o| self.objects.is_ammo(&self.catalog, o)) {
             object = returning;
             skips_assistance = true;
         } else if object.is_none() {
@@ -276,14 +290,16 @@ impl Game {
                 } else {
                     self.you("have nothing appropriate for your quiver.");
                 }
-            } else if let Some(pole) = wielded.filter(|&w| self.is_polearm(w)) {
+            } else if let Some(pole) =
+                wielded.filter(|&w| self.objects.is_polearm(&self.catalog, w))
+            {
                 return self.use_pole(pole, true);
             } else if let Some(whip) = wielded.filter(|&w| self.objects.get(w).kind == BULLWHIP) {
                 return self.use_whip(whip);
             } else if self.options.instance_flags.fireassist
                 && self.hero_extras.worn.swap_weapon.is_some_and(|w| {
                     let o = self.objects.get(w);
-                    self.is_polearm(w) && !(o.cursed && o.buc_known)
+                    self.objects.is_polearm(&self.catalog, w) && !(o.cursed && o.buc_known)
                 })
             {
                 // We have a known not-cursed polearm as alternate weapon. Swap
@@ -307,20 +323,31 @@ impl Game {
             }
             object = self.hero_extras.worn.quiver;
         }
-        if let Some(quiver) = self.hero_extras.worn.quiver.filter(|&q| self.is_ammo(q))
+        if let Some(quiver) = self
+            .hero_extras
+            .worn
+            .quiver
+            .filter(|&q| self.objects.is_ammo(&self.catalog, q))
             && self.options.instance_flags.fireassist
             && !skips_assistance
         {
             let wielded = self.hero_extras.worn.weapon;
-            if let Some(pole) = wielded.filter(|&w| self.is_polearm(w))
+            if let Some(pole) = wielded.filter(|&w| self.objects.is_polearm(&self.catalog, w))
                 && self.could_hit_with_polearm()
             {
                 return self.use_pole(pole, true);
             }
             // Try to find a launcher.
-            if self.ammo_and_launcher(quiver, wielded) {
+            if self
+                .objects
+                .ammo_and_launcher(&self.catalog, quiver, wielded)
+            {
                 object = Some(quiver);
-            } else if self.ammo_and_launcher(quiver, self.hero_extras.worn.swap_weapon) {
+            } else if self.objects.ammo_and_launcher(
+                &self.catalog,
+                quiver,
+                self.hero_extras.worn.swap_weapon,
+            ) {
                 // Swap weapons and retry fire.
                 self.context.queue_extended_command("swap");
                 self.context.queue_extended_command("fire");
@@ -408,7 +435,9 @@ impl Game {
                 .touch_petrifies()
             && !self.resists_stoning(Creature::Hero)
         {
-            let corpse = self.corpse_name(object, None, CXN_PFX_THE);
+            let corpse = self
+                .objects
+                .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
             let hands = crate::object::names::grammar::plural(self.body_part(HAND));
             self.you(&format!("throw {corpse} with your bare {hands}."));
             // Throwing a stack of them is no different from throwing one.
@@ -423,7 +452,9 @@ impl Game {
             self.dry_a_towel(object, -1, false);
         }
         let count = self.volley_count(object, limit);
-        let shot = self.ammo_and_launcher(object, self.hero_extras.worn.weapon);
+        let shot =
+            self.objects
+                .ammo_and_launcher(&self.catalog, object, self.hero_extras.worn.weapon);
         // Give a message if shooting more than one, or if player attempted to
         // specify a count.
         if count > 1 || limit > 0 {
@@ -478,10 +509,12 @@ impl Game {
         };
         let launcher = self.hero_extras.worn.weapon;
         let launcher_kind = launcher.map(|w| self.objects.get(w).kind);
-        let shoots = self.ammo_and_launcher(object, launcher);
+        let shoots = self
+            .objects
+            .ammo_and_launcher(&self.catalog, object, launcher);
         // Ammo requires corresponding launcher be wielded; otherwise any
         // stackable (non-ammo) weapon.
-        let stackable = if self.is_ammo(object) {
+        let stackable = if self.objects.is_ammo(&self.catalog, object) {
             shoots
         } else {
             class == WEAPON_CLASS
@@ -490,7 +523,7 @@ impl Game {
         if quantity <= 1 || !stackable || self.hero.confusion() || self.hero.stunned() {
             return 1;
         }
-        let skill = self.object_skill(object);
+        let skill = self.objects.object_skill(&self.catalog, object);
         // Some roles don't get a volley bonus until becoming expert.
         let role = self.hero_extras.role.species;
         let weak = matches!(role, PM_WIZARD | PM_CLERIC)
@@ -501,14 +534,16 @@ impl Game {
             || self.current_attribute(A_DEX) <= 6;
         // Bonus if the player is proficient in this weapon...
         let mut count = 1;
-        let weapon_type = self.weapon_type(Some(object));
+        let weapon_type = self.objects.weapon_type(&self.catalog, Some(object));
         match self.hero.skill_level(weapon_type) {
             P_EXPERT => count += if weak { 1 } else { 2 },
             P_SKILLED if !weak => count += 1,
             _ => {}
         }
         // ...or is using a special weapon for their role...
-        count += self.volley_bonus(role, object, launcher_kind);
+        count += self
+            .objects
+            .volley_bonus(&self.catalog, role, object, launcher_kind);
         // ...or using their race's special bow; no bonus for spears.
         if !weak {
             let racial = match self.hero_extras.race.species {
@@ -668,7 +703,7 @@ impl Game {
             if toss == Toss::LauncherFiredAmmo {
                 let misfires = self.the_object_with_verb(object, Some("misfire"));
                 self.print_message(&format!("{misfires}!"));
-            } else if greased || self.is_throwing_weapon(object) {
+            } else if greased || self.objects.is_throwing_weapon(&self.catalog, object) {
                 // Only slip if it's greased or meant to be thrown.
                 let what = self.the_object_with_verb(object, Some("slip"));
                 self.print_message(&format!("{what} as you throw it!"));
@@ -737,9 +772,9 @@ impl Game {
             }
         } else {
             if toss == Toss::HandTossedAmmo && class != GEM_CLASS {
-                let weapon_type = self.weapon_type(Some(object));
+                let weapon_type = self.objects.weapon_type(&self.catalog, Some(object));
                 let needed = an(self.hero_extras.skill_name(weapon_type));
-                let what = self.weapon_description(object);
+                let what = self.objects.weapon_description(&self.catalog, object);
                 let hand = self.body_part(HAND);
                 self.print_message(&format!(
                     "You aren't wielding {needed}, so you throw your {what} by {hand}."
@@ -849,9 +884,13 @@ impl Game {
     /// How the hero throws `object`, with what they wield.
     /// C: dothrow.c:throwit()
     pub fn toss_kind(&self, object: ObjectId) -> Toss {
-        if !self.is_ammo(object) {
+        if !self.objects.is_ammo(&self.catalog, object) {
             Toss::HandTossedObject
-        } else if self.ammo_and_launcher(object, self.hero_extras.worn.weapon) {
+        } else if self.objects.ammo_and_launcher(
+            &self.catalog,
+            object,
+            self.hero_extras.worn.weapon,
+        ) {
             Toss::LauncherFiredAmmo
         } else {
             Toss::HandTossedAmmo
@@ -869,7 +908,10 @@ impl Game {
         };
         let is_ball = self.hero_extras.worn.ball == Some(object);
         let crossbow = toss == Toss::LauncherFiredAmmo
-            && self.weapon_type(self.hero_extras.worn.weapon) == P_CROSSBOW;
+            && self
+                .objects
+                .weapon_type(&self.catalog, self.hero_extras.worn.weapon)
+                == P_CROSSBOW;
         // Crossbow range is independent of strength.
         let strength = if crossbow {
             18
@@ -1080,7 +1122,12 @@ impl Game {
         let soft = |g: &Self| {
             matches!(g.level.terrain_at(x, y), Terrain::Air | Terrain::Cloud) || g.is_pool(x, y)
         };
-        if (!soft(self) && self.break_test(object)) || class == VENOM_CLASS {
+        if (!soft(self)
+            && self
+                .objects
+                .break_test(&self.catalog, &mut self.rng, object))
+            || class == VENOM_CLASS
+        {
             let glyph = self.object_to_glyph(object);
             self.temporary_glyph_at(DISP_FLASH, glyph as i16);
             self.temporary_glyph_at(x, y);
@@ -1096,9 +1143,11 @@ impl Game {
         // Some sound effects when item lands in water or lava.
         if !self.hero.deaf()
             && !self.underwater()
-            && (self.is_pool(x, y) || (self.level.is_lava(x, y) && !self.is_flammable(object)))
+            && (self.is_pool(x, y)
+                || (self.level.is_lava(x, y) && !self.objects.is_flammable(&self.catalog, object)))
         {
-            let heavy = self.weight(object) > crate::action::drop::SPLASH_WEIGHT;
+            let heavy =
+                self.objects.weight(&self.catalog, object) > crate::action::drop::SPLASH_WEIGHT;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
         if self.floor_effects_with(object, x, y, "fall") {
@@ -1108,7 +1157,7 @@ impl Game {
         self.object_no_longer_held(object);
         if let Some(shopkeeper) = monster
             && self.monsters.get(shopkeeper).is_shopkeeper
-            && self.is_pick(object)
+            && self.objects.is_pick(&self.catalog, object)
         {
             if self.display.vision.can_see_location(x, y) {
                 let who = self.monster_name_upper(shopkeeper);
@@ -1362,7 +1411,7 @@ impl Game {
                 break;
             }
             self.context.projectile_position = at;
-            if self.is_pick(object)
+            if self.objects.is_pick(&self.catalog, object)
                 && self.level.inside_shop(Coord { x, y })
                 && let Some(shopkeeper) = self.shopkeeper_catches(object, Coord { x, y })
             {
@@ -1381,7 +1430,7 @@ impl Game {
             if terrain == Terrain::IronBars {
                 let always = !point_blank && self.rng.below(5) == 0;
                 self.context.projectile_position = previous;
-                if self.hits_bars(object, always) {
+                if self.objects.hits_bars(&self.catalog, object, always) {
                     gone = self.hero_object_strikes_bars(object, previous, at);
                     at = previous;
                     break;
@@ -1418,7 +1467,7 @@ impl Game {
                         self.you_hear(&format!("{what} skip."));
                     } else {
                         let what = self.your_object_name_capitalized(object);
-                        let skip = self.object_tense(object, "skip");
+                        let skip = self.objects.object_tense(&self.catalog, object, "skip");
                         let again = if skips != 0 { " again" } else { "" };
                         self.print_message(&format!("{what} {skip}{again}."));
                     }
@@ -1440,7 +1489,7 @@ impl Game {
                 }) {
                     if !self.hero.blind() && self.can_spot_monster(swimmer) {
                         let what = self.your_object_name_capitalized(object);
-                        let pass = self.object_tense(object, "pass");
+                        let pass = self.objects.object_tense(&self.catalog, object, "pass");
                         let whom = self.monster_name(swimmer);
                         self.print_message(&format!("{what} {pass} over {whom}."));
                     }
@@ -1596,7 +1645,10 @@ impl Game {
         y: i16,
         from_inventory: bool,
     ) -> bool {
-        if !self.break_test(object) {
+        if !self
+            .objects
+            .break_test(&self.catalog, &mut self.rng, object)
+        {
             return false;
         }
         let in_view =
@@ -1729,7 +1781,10 @@ impl Game {
         let action = if !self.topology.has_ceiling(self.hero.level) {
             "flies up into" // Into "the sky" or "the water above".
         } else if hits_roof {
-            if self.break_test(object) {
+            if self
+                .objects
+                .break_test(&self.catalog, &mut self.rng, object)
+            {
                 let what = self.full_object_name_capitalized(object);
                 self.print_message(&format!("{what} hits the {ceiling}."));
                 let in_view = !self.hero.blind();
@@ -1754,9 +1809,12 @@ impl Game {
         // Object now hits you.
         if class == POTION_CLASS {
             self.potion_hits(Creature::Hero, object, PotionSource::Hero);
-        } else if self.break_test(object) {
+        } else if self
+            .objects
+            .break_test(&self.catalog, &mut self.rng, object)
+        {
             return self.fragile_object_hits_head(object, kind, petrifies);
-        } else if self.is_harmless_missile(object) {
+        } else if self.objects.is_harmless_missile(&self.catalog, object) {
             self.print_message("It doesn't hurt.");
             self.hit_floor(object, false);
             self.context.loop_state.thrown_object = None;
@@ -1856,9 +1914,9 @@ impl Game {
         let silver = self.catalog.object_types.types[kind.index()].material == SILVER;
         let seared = silver && self.hero_hates_silver();
         let helmet = self.hero_extras.worn.helmet;
-        let less_damage = self.hard_helmet(helmet) && !seared;
+        let less_damage = self.objects.hard_helmet(&self.catalog, helmet) && !seared;
         let t = self.creature_type(Creature::Hero);
-        let mut harmless = self.is_stone_missile(object) && t.passes_rocks();
+        let mut harmless = self.objects.is_stone_missile(&self.catalog, object) && t.passes_rocks();
         let mut artifact_told = false;
         let mut damage = self.weapon_damage(object, Creature::Hero);
         if self.objects.get(object).artifact != 0 && !harmless {
@@ -1997,7 +2055,8 @@ impl Game {
 
         let roll = self.rng.roll(20);
         self.check_dishonor(monster);
-        let is_weapon = matches!(class, WEAPON_CLASS | GEM_CLASS) || self.is_weapon_tool(object);
+        let is_weapon = matches!(class, WEAPON_CLASS | GEM_CLASS)
+            || self.objects.is_weapon_tool(&self.catalog, object);
         if is_weapon {
             return self.weapon_flies_at_monster(monster, object, kind, bonus, roll);
         }
@@ -2088,7 +2147,7 @@ impl Game {
         // Gloves are a hindrance to proper use of bows.
         if let (Some(gloves), Some(weapon)) =
             (self.hero_extras.worn.gloves, self.hero_extras.worn.weapon)
-            && self.object_skill(weapon) == P_BOW.0
+            && self.objects.object_skill(&self.catalog, weapon) == P_BOW.0
         {
             bonus -= match self.objects.get(gloves).kind {
                 GAUNTLETS_OF_POWER => 2, // Metal.
@@ -2116,17 +2175,15 @@ impl Game {
         mut bonus: i32,
         roll: i32,
     ) -> bool {
-        let is_ammo = self.is_ammo(object);
+        let is_ammo = self.objects.is_ammo(&self.catalog, object);
         if kind == BlowKind::Kicked {
             // Throwing adjustments and weapon skill bonus don't apply.
             bonus -= if is_ammo { 5 } else { 3 };
         } else if is_ammo {
-            match self
-                .hero_extras
-                .worn
-                .weapon
-                .filter(|&w| self.ammo_and_launcher(object, Some(w)))
-            {
+            match self.hero_extras.worn.weapon.filter(|&w| {
+                self.objects
+                    .ammo_and_launcher(&self.catalog, object, Some(w))
+            }) {
                 None => bonus -= 4,
                 Some(launcher) => {
                     let o = self.objects.get(launcher);
@@ -2144,7 +2201,10 @@ impl Game {
                         || self
                             .creature_type(Creature::Hero)
                             .your_race(self.hero_extras.race.self_mask);
-                    if (elf || samurai) && own_form && self.object_skill(launcher) == P_BOW.0 {
+                    if (elf || samurai)
+                        && own_form
+                        && self.objects.object_skill(&self.catalog, launcher) == P_BOW.0
+                    {
                         bonus += 1;
                         if (elf && launcher_kind == ELVEN_BOW) || (samurai && launcher_kind == YUMI)
                         {
@@ -2157,7 +2217,7 @@ impl Game {
             // Thrown non-ammo or applied polearm/grapnel.
             if self.objects.get(object).kind == BOOMERANG {
                 bonus += 4; // Arbitrary.
-            } else if self.is_throwing_weapon(object) {
+            } else if self.objects.is_throwing_weapon(&self.catalog, object) {
                 bonus += 2; // Meant to be thrown.
             } else if self.context.loop_state.thrown_object == Some(object) {
                 bonus -= 2; // Not meant to be thrown.
@@ -2174,7 +2234,7 @@ impl Game {
             return false;
         }
         let was_thrown = self.context.loop_state.thrown_object.is_some();
-        let chops = self.is_axe(object);
+        let chops = self.objects.is_axe(&self.catalog, object);
         if kind == BlowKind::Applied {
             // Ranged hit with wielded polearm.
             self.hero.conduct.weapon_hits += 1;
@@ -2252,7 +2312,7 @@ impl Game {
         );
         if !self.can_see_monster(monster) || disguised {
             let what = self.the_upper(&what);
-            let miss = self.object_tense(object, "miss");
+            let miss = self.objects.object_tense(&self.catalog, object, "miss");
             self.print_message(&format!("{what} {miss}."));
         } else {
             self.report_missile(&what, monster, "miss", ".");
@@ -2406,17 +2466,19 @@ impl Game {
         }
         taken
     }
+}
 
+impl ObjectStore {
     /// Whether `object` is a weapon meant to be thrown.
     /// C: dothrow.c:throwing_weapon()
-    pub(crate) fn is_throwing_weapon(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_throwing_weapon(&self, catalog: &Catalog, object: ObjectId) -> bool {
         const PIERCE: u8 = 1;
-        let o = self.objects.get(object);
-        let t = &self.catalog.object_types.types[o.kind.index()];
-        self.is_missile(object)
+        let o = self.get(object);
+        let t = &catalog.object_types.types[o.kind.index()];
+        self.is_missile(catalog, object)
             || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR.0)
             // Daggers and knife (excludes scalpel).
-            || (self.is_blade(object) && !self.is_sword(object) && t.direction & PIERCE != 0)
+            || (self.is_blade(catalog, object) && !self.is_sword(catalog, object) && t.direction & PIERCE != 0)
             || matches!(o.kind, WAR_HAMMER | AKLYS)
     }
 }

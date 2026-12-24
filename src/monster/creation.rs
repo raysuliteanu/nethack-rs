@@ -246,7 +246,7 @@ impl Game {
             o.erosion_proof = true;
             o.erosion = 0;
             o.corrosion = 0;
-        } else if monster_type.is_player_monster() && self.is_sword(object) {
+        } else if monster_type.is_player_monster() && self.objects.is_sword(&self.catalog, object) {
             let special = 3 + self.rng.below(4);
             self.objects.get_mut(object).special = special as i8;
         }
@@ -294,7 +294,7 @@ impl Game {
         let object = self.make_object(object_type, true, false);
         let quantity = i64::from(self.rng.range(old_quantity, 3));
         self.objects.get_mut(object).quantity = quantity;
-        self.objects.get_mut(object).weight = self.weight(object) as u32;
+        self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         if object_type == ORCISH_ARROW {
             self.objects.get_mut(object).trapped = true;
         }
@@ -307,7 +307,7 @@ impl Game {
         if amount > 0 {
             let gold = self.make_object(GOLD_PIECE, false, false);
             self.objects.get_mut(gold).quantity = amount;
-            self.objects.get_mut(gold).weight = self.weight(gold) as u32;
+            self.objects.get_mut(gold).weight = self.objects.weight(&self.catalog, gold) as u32;
             self.add_to_monster_inventory(monster, gold);
         }
     }

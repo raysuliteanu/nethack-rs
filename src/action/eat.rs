@@ -1,5 +1,5 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from eat.c, apply.c, invent.c and hack.c.
+// from 2026. This file is derived from eat.c, invent.c, apply.c and hack.c.
 // The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -16,6 +16,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::{CXN_PFX_THE, CXN_SINGULAR};
 use nethack_data::rng::GameRng;
@@ -328,22 +329,13 @@ fn eat_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// Whether `object` is a corpse that can be tinned.
-/// C: apply.c:tinnable()
-fn tinnable(game: &Game, object: ObjectId) -> bool {
-    let o = game.objects.get(object);
-    o.kind == CORPSE
-        && o.nutrition_left == 0
-        && game.catalog.monster_types[o.corpse_species as usize].corpse_nutrition != 0
-}
-
 /// C: eat.c:tin_ok()
 fn tin_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
         None if game.context.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         None => ObjectSuitability::Exclude,
         Some(o) if game.objects.get(o).class != FOOD_CLASS => ObjectSuitability::Exclude,
-        Some(o) if tinnable(game, o) => ObjectSuitability::Suggest,
+        Some(o) if game.objects.tinnable(&game.catalog, o) => ObjectSuitability::Suggest,
         Some(_) => ObjectSuitability::ExcludeSelectable,
     }
 }
@@ -407,32 +399,6 @@ impl Game {
         }
     }
 
-    /// The nutrition of `object`.
-    /// C: eat.c:obj_nutrition()
-    pub(crate) fn object_nutrition(&self, object: ObjectId) -> u32 {
-        let o = self.objects.get(object);
-        if o.kind == CORPSE {
-            u32::from(self.catalog.monster_types[o.corpse_species as usize].corpse_nutrition)
-        } else if o.globby {
-            o.weight
-        } else {
-            u32::from(self.catalog.object_types.types[o.kind.index()].nutrition)
-        }
-    }
-
-    /// The part of `base` that is left of partly eaten `object`.
-    /// C: eat.c:eaten_stat()
-    pub(crate) fn eaten_portion(&self, base: i32, object: ObjectId) -> i32 {
-        let full = i64::from(self.object_nutrition(object));
-        let uneaten = i64::from(self.objects.get(object).nutrition_left).min(full);
-        let left = if full == 0 {
-            0
-        } else {
-            i64::from(base) * uneaten / full
-        };
-        (left as i32).max(1)
-    }
-
     /// The name of `food`, with "the" if `with_the`.
     /// C: eat.c:food_xname()
     pub(super) fn food_name(&mut self, food: ObjectId, with_the: bool) -> String {
@@ -443,7 +409,7 @@ impl Game {
                 self.catalog.monster_types[o.corpse_species as usize].type_is_proper_name();
             let flags = CXN_SINGULAR | if with_the { CXN_PFX_THE } else { 0 };
             with_the &= !is_proper_name;
-            self.corpse_name(food, None, flags)
+            self.objects.corpse_name(&self.catalog, food, None, flags)
         } else {
             self.singular(food, Game::object_name)
         };
@@ -523,7 +489,7 @@ impl Game {
     /// C: eat.c:recalc_wt()
     fn recalculate_weight(&mut self) {
         if let Some(piece) = self.context.action.meal.piece {
-            self.objects.get_mut(piece).weight = self.weight(piece) as u32;
+            self.objects.get_mut(piece).weight = self.objects.weight(&self.catalog, piece) as u32;
         }
     }
 
@@ -562,7 +528,7 @@ impl Game {
         }
         if self.objects.get(object).nutrition_left == 0 {
             self.pay_for_alteration(object, crate::shop::goods::Alteration::Bite);
-            let nut = self.object_nutrition(object);
+            let nut = self.objects.object_nutrition(&self.catalog, object);
             self.objects.get_mut(object).nutrition_left = nut;
         }
         if self.objects.carried(object) {
@@ -689,7 +655,7 @@ impl Game {
     /// The first bite of rotten food `object`: whether the hero passes out.
     /// C: eat.c:rottenfood()
     pub(super) fn rotten_food(&mut self, object: ObjectId) -> bool {
-        let how = if self.is_rottable(object) {
+        let how = if self.objects.is_rottable(&self.catalog, object) {
             "Rotten"
         } else {
             "Awful"
@@ -887,7 +853,7 @@ impl Game {
         } else if cadaver && is(|p| p.acidic()) && !self.hero.has_property(ACID_RES) {
             "rather acidic.".to_owned()
         } else if self.hero.current_species == PM_RUST_MONSTER
-            && self.is_metallic(object)
+            && self.objects.is_metallic(&self.catalog, object)
             && self.objects.get(object).erosion_proof
         {
             "disgusting to you right now.".to_owned()
@@ -952,7 +918,7 @@ impl Game {
         if !self.may_eat_artifact(object) {
             return ECMD_TIME; // Got blasted so use a turn.
         }
-        if self.is_metallic(object)
+        if self.objects.is_metallic(&self.catalog, object)
             && self.hero.current_species == PM_RUST_MONSTER
             && self.objects.get(object).erosion_proof
         {
@@ -1021,7 +987,7 @@ impl Game {
             return ECMD_TIME;
         }
         let object = self.context.action.meal.piece.unwrap_or(object);
-        let base_nutrition = self.object_nutrition(object) as i32;
+        let base_nutrition = self.objects.object_nutrition(&self.catalog, object) as i32;
         let nutrition_left = self.objects.get(object).nutrition_left as i32;
         let v = &mut self.context.action.meal;
         v.required_time = if base_nutrition == 0 {
@@ -1041,7 +1007,7 @@ impl Game {
         };
         v.can_choke = self.hero.hunger_state == SATIATED;
         if dont_start {
-            self.objects.get_mut(object).weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
         } else {
             self.start_eating(object, already_partly_eaten);
         }
@@ -1312,7 +1278,7 @@ impl Game {
                 let ok = if offering {
                     self.objects.get(object).kind == CORPSE
                 } else if tin {
-                    tinnable(self, object)
+                    self.objects.tinnable(&self.catalog, object)
                 } else {
                     self.objects.get(object).class != COIN_CLASS && self.is_edible(object)
                 };
@@ -1324,7 +1290,7 @@ impl Game {
                     self.feel_cockatrice(object);
                     return None;
                 }
-                let are = self.object_tense(object, "are");
+                let are = self.objects.object_tense(&self.catalog, object, "are");
                 let it = if one { "it" } else { "one" };
                 let rest = format!("There {are}  here; {verb} {it}?").len();
                 let name = self
@@ -1361,7 +1327,9 @@ impl Game {
                 self.you_cant("sacrifice that!");
                 None
             }
-            Some(Chosen::Object(object)) if tin && !tinnable(self, object) => {
+            Some(Chosen::Object(object))
+                if tin && !self.objects.tinnable(&self.catalog, object) =>
+            {
                 self.you_cant("tin that!");
                 None
             }
@@ -1423,7 +1391,7 @@ impl Game {
     /// C: eat.c:consume_oeaten()
     pub(crate) fn consume_eaten_nutrition(&mut self, object: ObjectId, amount: i32) {
         assert!(
-            self.object_nutrition(object) != 0,
+            self.objects.object_nutrition(&self.catalog, object) != 0,
             "oeaten: attempting to set 0 nutrition food partially eaten"
         );
         let o = self.objects.get_mut(object);
@@ -1438,6 +1406,43 @@ impl Game {
                 self.context.action.meal.required_time = self.context.action.meal.used_time;
             }
         }
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is a corpse that can be tinned.
+    /// C: apply.c:tinnable()
+    fn tinnable(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.kind == CORPSE
+            && o.nutrition_left == 0
+            && catalog.monster_types[o.corpse_species as usize].corpse_nutrition != 0
+    }
+
+    /// The nutrition of `object`.
+    /// C: eat.c:obj_nutrition()
+    pub(crate) fn object_nutrition(&self, catalog: &Catalog, object: ObjectId) -> u32 {
+        let o = self.get(object);
+        if o.kind == CORPSE {
+            u32::from(catalog.monster_types[o.corpse_species as usize].corpse_nutrition)
+        } else if o.globby {
+            o.weight
+        } else {
+            u32::from(catalog.object_types.types[o.kind.index()].nutrition)
+        }
+    }
+
+    /// The part of `base` that is left of partly eaten `object`.
+    /// C: eat.c:eaten_stat()
+    pub(crate) fn eaten_portion(&self, catalog: &Catalog, base: i32, object: ObjectId) -> i32 {
+        let full = i64::from(self.object_nutrition(catalog, object));
+        let uneaten = i64::from(self.get(object).nutrition_left).min(full);
+        let left = if full == 0 {
+            0
+        } else {
+            i64::from(base) * uneaten / full
+        };
+        (left as i32).max(1)
     }
 }
 

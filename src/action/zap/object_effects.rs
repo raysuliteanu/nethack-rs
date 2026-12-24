@@ -19,8 +19,10 @@
 //! C: teleport.c
 //! C: worn.c
 
+use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -209,7 +211,9 @@ impl Game {
                     }
                 } else {
                     let by_hero = !self.context.action.monster_moving;
-                    let mut broke = self.break_test(object);
+                    let mut broke = self
+                        .objects
+                        .break_test(&self.catalog, &mut self.rng, object);
                     if broke {
                         let in_view =
                             !self.hero.blind() && self.display.vision.can_see_location(x, y);
@@ -360,7 +364,7 @@ impl Game {
             self.kill_egg(new);
         } else {
             self.objects.get_mut(new).kind = EGG;
-            let weight = self.weight(new) as u32;
+            let weight = self.objects.weight(&self.catalog, new) as u32;
             self.objects.get_mut(new).weight = weight;
         }
         let o = self.objects.get_mut(new);
@@ -412,7 +416,7 @@ impl Game {
         o.extensions = None;
         let (x, y, floor) = (o.position.x, o.position.y, o.location == OBJ_FLOOR);
         let known = !self.catalog.object_types.types[ROCK.index()].uses_known;
-        let weight = self.weight(object) as u32;
+        let weight = self.objects.weight(&self.catalog, object) as u32;
         let o = self.objects.get_mut(object);
         o.weight = weight;
         o.known = known;
@@ -464,13 +468,18 @@ impl Game {
     pub(crate) fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
         let o = self.objects.get(object);
         let object_class = self.catalog.object_types.types[o.kind.index()];
-        let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
+        let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS)
+            || self.objects.is_weapon_tool(&self.catalog, object);
         if (!object_class.charged && !weapon) || o.special <= 0 {
             return false;
         }
-        if self.defends(AD_DRLI, object)
-            || self.defends_when_carried(AD_DRLI, object)
-            || self.object_resists(object, 10, 90)
+        if self.objects.defends(&self.catalog, AD_DRLI, object)
+            || self
+                .objects
+                .defends_when_carried(&self.catalog, AD_DRLI, object)
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 10, 90)
         {
             return false;
         }
@@ -620,7 +629,9 @@ impl Game {
             self.objects.get(object).kind,
             WAN_POLYMORPH | SPE_POLYMORPH | POT_POLYMORPH | AMULET_OF_UNCHANGING
         ) || Some(object) == self.hero_extras.worn.ball
-            || self.object_resists(object, 5, 95)
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 5, 95)
     }
 
     /// Whether polymorphing `object` destroys it.
@@ -737,7 +748,9 @@ impl Game {
             let (object_type, quantity) = (o.kind, o.quantity);
             if (bypasses && o.bypass)
                 || [self.hero_extras.worn.ball, self.hero_extras.worn.chain].contains(&Some(object))
-                || self.object_resists(object, 0, 0)
+                || self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
                 || object_type == SCR_MAIL
             {
                 continue;
@@ -839,14 +852,19 @@ impl Game {
         n.recharge_count = o.recharge_count;
         n.cursed = o.cursed;
         n.blessed = o.blessed;
-        if self.erosion_matters(new) {
-            if self.is_flammable(new) || self.is_rust_prone(new) || self.is_crackable(new) {
+        if self.objects.erosion_matters(&self.catalog, new) {
+            if self.objects.is_flammable(&self.catalog, new)
+                || self.objects.is_rust_prone(&self.catalog, new)
+                || self.objects.is_crackable(&self.catalog, new)
+            {
                 self.objects.get_mut(new).erosion = o.erosion;
             }
-            if self.is_corrodeable(new) || self.is_rottable(new) {
+            if self.objects.is_corrodeable(&self.catalog, new)
+                || self.objects.is_rottable(&self.catalog, new)
+            {
                 self.objects.get_mut(new).corrosion = o.corrosion;
             }
-            if self.is_damageable(new) {
+            if self.objects.is_damageable(&self.catalog, new) {
                 self.objects.get_mut(new).erosion_proof = o.erosion_proof;
             }
         }
@@ -854,7 +872,7 @@ impl Game {
         let new_type = self.objects.get(new).kind;
         if o.trapped
             && ((matches!(o.kind, LARGE_BOX | CHEST) && matches!(new_type, LARGE_BOX | CHEST))
-                || self.is_poisonable(new))
+                || self.objects.is_poisonable(&self.catalog, new))
         {
             self.objects.get_mut(new).trapped = true;
         }
@@ -975,7 +993,7 @@ impl Game {
             }
             _ => {}
         }
-        let weight = self.weight(new) as u32;
+        let weight = self.objects.weight(&self.catalog, new) as u32;
         self.objects.get_mut(new).weight = weight;
         let old_worn_mask = o.worn_mask & !(W_ART | W_ARTI);
         self.replace_object(object, new);
@@ -1054,16 +1072,19 @@ impl Game {
         new: ObjectId,
         old_worn_mask: WornSlots,
     ) -> Option<ObjectId> {
-        let was_two_handed = self.bimanual(object);
+        let was_two_handed = self.objects.bimanual(&self.catalog, object);
         let was_two_weapon = self.hero.two_weapon;
         let new_worn_mask = if old_worn_mask.intersects(W_WEP | W_SWAPWEP | W_QUIVER) {
             old_worn_mask
         } else {
-            self.wear_slot(new) & old_worn_mask
+            self.objects.wear_slot(&self.catalog, new) & old_worn_mask
         };
         self.remove_worn_item_or_chain(object, true);
         if new_worn_mask.contains(W_WEP) {
-            if was_two_handed || !self.bimanual(new) || self.hero_extras.worn.shield.is_none() {
+            if was_two_handed
+                || !self.objects.bimanual(&self.catalog, new)
+                || self.hero_extras.worn.shield.is_none()
+            {
                 self.set_weapon(Some(new));
             }
             if was_two_weapon
@@ -1071,12 +1092,12 @@ impl Game {
                     .hero_extras
                     .worn
                     .weapon
-                    .is_some_and(|w| !self.bimanual(w))
+                    .is_some_and(|w| !self.objects.bimanual(&self.catalog, w))
             {
                 self.set_two_weapon(true);
             }
         } else if new_worn_mask.contains(W_SWAPWEP) {
-            if was_two_handed || !self.bimanual(new) {
+            if was_two_handed || !self.objects.bimanual(&self.catalog, new) {
                 self.set_swap_weapon(Some(new));
             }
             if was_two_weapon && self.hero_extras.worn.swap_weapon.is_some() {
@@ -1092,32 +1113,6 @@ impl Game {
             }
         }
         Some(new)
-    }
-
-    /// Where `object` can be worn; C `W_*`.
-    /// C: worn.c:wearslot()
-    fn wear_slot(&self, object: ObjectId) -> WornSlots {
-        let o = self.objects.get(object);
-        let object_class = &self.catalog.object_types.types[o.kind.index()];
-        match o.class {
-            AMULET_CLASS => W_AMUL,
-            RING_CLASS => W_RING,
-            ARMOR_CLASS => match object_class.subtype {
-                ARM_SUIT => W_ARM,
-                ARM_SHIELD => W_ARMS,
-                ARM_HELM => W_ARMH,
-                ARM_GLOVES => W_ARMG,
-                ARM_BOOTS => W_ARMF,
-                ARM_CLOAK => W_ARMC,
-                ARM_SHIRT => W_ARMU,
-                _ => WornSlots::empty(),
-            },
-            TOOL_CLASS if matches!(o.kind, BLINDFOLD | TOWEL | LENSES) => W_TOOL,
-            FOOD_CLASS if o.kind == MEAT_RING => W_RING,
-            // C also tells what can be wielded and quivered, which its
-            // callers handle themselves.
-            _ => WornSlots::empty(),
-        }
     }
 
     /// `new` takes `object`'s place.
@@ -1242,7 +1237,9 @@ impl Game {
         let object_type = o.kind;
         let object_class = self.catalog.object_types.types[object_type.index()];
         if !matches!(object_class.material, MINERAL | GEMSTONE)
-            || self.object_resists(object, 2, 98)
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 2, 98)
         {
             return 0;
         }
@@ -1279,5 +1276,33 @@ impl Game {
             self.update_location(x, y);
         }
         1
+    }
+}
+
+impl ObjectStore {
+    /// Where `object` can be worn; C `W_*`.
+    /// C: worn.c:wearslot()
+    fn wear_slot(&self, catalog: &Catalog, object: ObjectId) -> WornSlots {
+        let o = self.get(object);
+        let object_class = &catalog.object_types.types[o.kind.index()];
+        match o.class {
+            AMULET_CLASS => W_AMUL,
+            RING_CLASS => W_RING,
+            ARMOR_CLASS => match object_class.subtype {
+                ARM_SUIT => W_ARM,
+                ARM_SHIELD => W_ARMS,
+                ARM_HELM => W_ARMH,
+                ARM_GLOVES => W_ARMG,
+                ARM_BOOTS => W_ARMF,
+                ARM_CLOAK => W_ARMC,
+                ARM_SHIRT => W_ARMU,
+                _ => WornSlots::empty(),
+            },
+            TOOL_CLASS if matches!(o.kind, BLINDFOLD | TOWEL | LENSES) => W_TOOL,
+            FOOD_CLASS if o.kind == MEAT_RING => W_RING,
+            // C also tells what can be wielded and quivered, which its
+            // callers handle themselves.
+            _ => WornSlots::empty(),
+        }
     }
 }

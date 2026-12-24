@@ -19,9 +19,11 @@
 //! C: mondata.c
 //! C: mon.c
 
+use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::monster_type::NATTK;
 use crate::monster::{Monster, MonsterStore};
+use crate::object::ObjectStore;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
@@ -221,8 +223,9 @@ impl Game {
     /// C: mondata.c:defended()
     pub(crate) fn is_defended(&self, creature: Creature, damage_type: DamageType) -> bool {
         let weapon = self.creature_weapon(creature);
-        if weapon.is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(damage_type, w))
-        {
+        if weapon.is_some_and(|w| {
+            self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, damage_type, w)
+        }) {
             return true;
         }
         // A dragon form has the protection of its scales.
@@ -230,10 +233,10 @@ impl Game {
         if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) {
             let scales = ObjectTypeId(GRAY_DRAGON_SCALES.0 + (species.0 - PM_GRAY_DRAGON.0));
 
-            return self.dragon_armor_defends(damage_type, scales);
+            return crate::object::artifact::dragon_armor_defends(damage_type, scales);
         }
         self.creature_armor(creature, W_ARM).is_some_and(|armor| {
-            self.dragon_armor_defends(damage_type, self.objects.get(armor).kind)
+            crate::object::artifact::dragon_armor_defends(damage_type, self.objects.get(armor).kind)
         })
     }
 
@@ -253,7 +256,8 @@ impl Game {
                 let damage_type = DamageType(property + 1);
                 self.hero.has_property(property)
                     || self.hero_extras.worn.weapon.is_some_and(|w| {
-                        self.objects.get(w).artifact != 0 && self.defends(damage_type, w)
+                        self.objects.get(w).artifact != 0
+                            && self.objects.defends(&self.catalog, damage_type, w)
                     })
                     || self
                         .objects
@@ -261,7 +265,9 @@ impl Game {
                         .into_iter()
                         .any(|o| {
                             self.objects.get(o).artifact != 0
-                                && self.defends_when_carried(damage_type, o)
+                                && self
+                                    .objects
+                                    .defends_when_carried(&self.catalog, damage_type, o)
                         })
             }
         }
@@ -334,10 +340,9 @@ impl Game {
         {
             return true;
         }
-        if self
-            .creature_weapon(creature)
-            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_MAGM, w))
-        {
+        if self.creature_weapon(creature).is_some_and(|w| {
+            self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_MAGM, w)
+        }) {
             return true;
         }
         let mut slots = W_ARMOR | W_ACCESSORY;
@@ -346,7 +351,7 @@ impl Game {
                 .hero_extras
                 .worn
                 .weapon
-                .is_some_and(|w| self.is_weapon_or_tool(w));
+                .is_some_and(|w| self.objects.is_weapon_or_tool(&self.catalog, w));
         if weapon_counts {
             slots |= W_WEP;
         }
@@ -360,7 +365,10 @@ impl Game {
                 let o = self.objects.get(id);
                 (o.worn_mask.intersects(slots)
                     && self.catalog.object_types.types[o.kind.index()].property == ANTIMAGIC)
-                    || (o.artifact != 0 && self.defends_when_carried(AD_MAGM, id))
+                    || (o.artifact != 0
+                        && self
+                            .objects
+                            .defends_when_carried(&self.catalog, AD_MAGM, id))
             })
     }
 
@@ -400,13 +408,13 @@ impl Game {
     /// Whether an artifact keeps light from blinding creature `creature`.
     /// C: mondata.c:resists_blnd_by_arti()
     pub(crate) fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
-        self.creature_weapon(creature)
-            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_BLND, w))
-            || self
-                .objects
-                .object_chain(self.creature_inventory(creature))
-                .into_iter()
-                .any(|o| self.defends_when_carried(AD_BLND, o))
+        self.creature_weapon(creature).is_some_and(|w| {
+            self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_BLND, w)
+        }) || self
+            .objects
+            .object_chain(self.creature_inventory(creature))
+            .into_iter()
+            .any(|o| self.objects.defends_when_carried(&self.catalog, AD_BLND, o))
     }
 
     /// Whether `attacker` (or nobody in particular) can blind `defender` with
@@ -569,11 +577,6 @@ impl Game {
     /// C: mondata.c:can_track()
     pub(super) fn can_track(&self, monster_type: &MonsterType) -> bool {
         self.hero_wields_artifact(ART_EXCALIBUR) || monster_type.has_eyes()
-    }
-
-    /// Whether `object` is made to fight with: a weapon or a weapon-tool.
-    pub(crate) fn is_weapon_or_tool(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_tool(object)
     }
 
     /// Whether the hero wields artifact `artifact`.
@@ -764,24 +767,8 @@ impl Game {
     /// Monster `monster`'s armor class, with what it wears.
     /// C: worn.c:find_mac()
     pub(crate) fn monster_armor_class(&self, monster: MonsterId) -> i32 {
-        self.armor_class_of(self.monsters.get(monster))
-    }
-
-    /// See [`Game::monster_armor_class`]; for a copy of a monster.
-    pub(super) fn armor_class_of(&self, m: &Monster) -> i32 {
-        let mut base = i32::from(self.catalog.monster_types[m.species.index()].armor_class);
-        for id in self.objects.object_chain(m.inventory) {
-            let o = self.objects.get(id);
-            if o.worn_mask.intersects(m.worn_mask) {
-                // An amulet of guarding has no armor class of its own.
-                base -= if o.kind == AMULET_OF_GUARDING {
-                    2
-                } else {
-                    self.armor_bonus(id)
-                };
-            }
-        }
-        base.clamp(-AC_MAX, AC_MAX)
+        self.objects
+            .armor_class_of(&self.catalog, self.monsters.get(monster))
     }
 
     /// Makes monster `monster` invisible for good (or, from a cursed potion,
@@ -808,6 +795,30 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is made to fight with: a weapon or a weapon-tool.
+    pub(crate) fn is_weapon_or_tool(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.get(object).class == WEAPON_CLASS || self.is_weapon_tool(catalog, object)
+    }
+
+    /// See [`Game::monster_armor_class`]; for a copy of a monster.
+    pub(super) fn armor_class_of(&self, catalog: &Catalog, m: &Monster) -> i32 {
+        let mut base = i32::from(catalog.monster_types[m.species.index()].armor_class);
+        for id in self.object_chain(m.inventory) {
+            let o = self.get(id);
+            if o.worn_mask.intersects(m.worn_mask) {
+                // An amulet of guarding has no armor class of its own.
+                base -= if o.kind == AMULET_OF_GUARDING {
+                    2
+                } else {
+                    self.armor_bonus(catalog, id)
+                };
+            }
+        }
+        base.clamp(-AC_MAX, AC_MAX)
     }
 }
 

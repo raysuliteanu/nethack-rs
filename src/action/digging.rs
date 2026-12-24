@@ -175,16 +175,18 @@ impl Game {
                     .level
                     .pits_are_joined(trap, self.level.trap_at(self.hero.position));
             }
-            return self.bimanual(pick);
+            return self.objects.bimanual(&self.catalog, pick);
         }
-        self.bimanual(pick) || self.flying() || !target_in_pit
+        self.objects.bimanual(&self.catalog, pick) || self.flying() || !target_in_pit
     }
 
     /// What `tool` can dig at (`x`, `y`), if anything.
     /// C: dig.c:dig_typ()
     fn dig_target(&self, tool: ObjectId, x: i16, y: i16) -> Option<DigTarget> {
-        let axe = self.is_axe(tool);
-        if !crate::dungeon::level::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
+        let axe = self.objects.is_axe(&self.catalog, tool);
+        if !crate::dungeon::level::is_on_map(x, y)
+            || (!self.objects.is_pick(&self.catalog, tool) && !axe)
+        {
             return None;
         }
         let terrain = self.level.terrain_at(x, y);
@@ -224,7 +226,11 @@ impl Game {
         if self.hero_extras.worn.weapon != Some(tool) {
             return self.wield_to_apply(tool, "swing");
         }
-        let verb = if self.is_pick(tool) { "dig" } else { "chop" };
+        let verb = if self.objects.is_pick(&self.catalog, tool) {
+            "dig"
+        } else {
+            "chop"
+        };
         if self.hero.trap_turns != 0 && self.hero.trap_type == TT_WEB {
             self.print_message(&format!(
                 "Unfortunately, you can't {verb} while entangled in a web."
@@ -265,7 +271,7 @@ impl Game {
     /// C: dig.c:use_pick_axe2()
     pub(crate) fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
         let hero = self.hero.position;
-        let pick = self.is_pick(tool);
+        let pick = self.objects.is_pick(&self.catalog, tool);
         let digging_verb = if pick { "digging" } else { "chopping" };
         if self.hero.swallowed
             && let Some(holder) = self.hero.stuck_to
@@ -396,7 +402,7 @@ impl Game {
             self.you("need a pick to dig rock.");
         } else if boulder || self.object_kind_at(STATUE, x, y) {
             let what = if boulder { "boulder" } else { "statue" };
-            if self.is_pick(tool) {
+            if self.objects.is_pick(&self.catalog, tool) {
                 self.you_cant(&format!("reach the {what}."));
                 return;
             }
@@ -459,7 +465,9 @@ impl Game {
             if self.hero.trap_turns == 0 {
                 self.cant_reach_floor(hero.x, hero.y, true, false);
             }
-        } else if !self.is_pick(tool) && !matches!(kind, Some(LANDMINE | BEAR_TRAP)) {
+        } else if !self.objects.is_pick(&self.catalog, tool)
+            && !matches!(kind, Some(LANDMINE | BEAR_TRAP))
+        {
             // An axe can only dig down when that triggers or disarms a trap.
             let what = self.your_object_with_verb_capitalized(tool, None);
             let surface = self.surface(hero.x, hero.y);
@@ -544,7 +552,11 @@ impl Game {
     /// C: dig.c:digcheck_fail_message()
     fn report_dig_check(&mut self, result: DigCheck, at: Coord) {
         let Coord { x, y } = at;
-        let axe = self.hero_extras.worn.weapon.is_some_and(|w| self.is_axe(w));
+        let axe = self
+            .hero_extras
+            .worn
+            .weapon
+            .is_some_and(|w| self.objects.is_axe(&self.catalog, w));
         let verb = if axe { "chop" } else { "dig in" };
         match result {
             DigCheck::AirLevel => self.you(&format!("cannot {verb} thin air.")),
@@ -580,12 +592,9 @@ impl Game {
         let hero = self.hero.position;
         // Perhaps a nymph stole your pick-axe while you were busy digging, or
         // perhaps you teleported away.
-        let Some(tool) = self
-            .hero_extras
-            .worn
-            .weapon
-            .filter(|&w| self.is_pick(w) || self.is_axe(w))
-        else {
+        let Some(tool) = self.hero_extras.worn.weapon.filter(|&w| {
+            self.objects.is_pick(&self.catalog, w) || self.objects.is_axe(&self.catalog, w)
+        }) else {
             return false;
         };
         let near = if down {
@@ -596,7 +605,7 @@ impl Game {
         if self.hero.swallowed || self.context.action.digging.level != self.hero.level || !near {
             return false;
         }
-        let pick = self.is_pick(tool);
+        let pick = self.objects.is_pick(&self.catalog, tool);
         let verb = if pick { "dig into" } else { "chop through" };
         let mut check = DigCheck::Passed;
         if down {
@@ -677,7 +686,7 @@ impl Game {
             0 => {
                 if self.welded(tool) {
                     let bounces = self.your_object_with_verb_capitalized(tool, Some("bounce"));
-                    let hits = self.object_tense(tool, "hit");
+                    let hits = self.objects.object_tense(&self.catalog, tool, "hit");
                     if let Some(steed) = self.hero.steed {
                         let name = self.monster_name(steed);
                         self.print_message(&format!("{bounces} and {hits} {name}!"));
@@ -753,7 +762,7 @@ impl Game {
                 let t = &self.level.traps[trap];
                 let (kind, seen) = (t.kind, t.seen);
                 let name = self.trap_name(kind, false);
-                if self.is_pick(tool) {
+                if self.objects.is_pick(&self.catalog, tool) {
                     let name = if seen { self.the(&name) } else { an(&name) };
                     let what = self.your_object_with_verb(tool, None);
                     self.you(&format!("destroy {name} with {what}."));

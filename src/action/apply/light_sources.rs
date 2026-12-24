@@ -69,7 +69,7 @@ impl Game {
                 self.print_message("Nothing seems to happen.");
             } else {
                 let flickers = self.the_object_with_verb(object, Some("flicker"));
-                let dies = self.object_tense(object, "die");
+                let dies = self.objects.object_tense(&self.catalog, object, "die");
                 self.print_message(&format!("{flickers} for a moment, then {dies}."));
             }
             return;
@@ -85,7 +85,7 @@ impl Game {
                 let name = self.your_object_name_capitalized(object);
                 let whose = String::from_utf8_lossy(&s_suffix(name.as_bytes())).into_owned();
                 let flames = plural_suffix(self.objects.get(object).quantity);
-                let burn = self.object_tense(object, "burn");
+                let burn = self.objects.object_tense(&self.catalog, object, "burn");
                 let end = if self.hero.blind() { "." } else { " brightly!" };
                 self.print_message(&format!("{whose} flame{flames} {burn}{end}"));
                 let hero = self.hero.position;
@@ -241,7 +241,7 @@ impl Game {
             self.object_merge_light_sources(holder, holder);
         }
         self.use_up_all(object);
-        let weight = self.weight(holder) as u32;
+        let weight = self.objects.weight(&self.catalog, holder) as u32;
         self.objects.get_mut(holder).weight = weight;
         self.update_inventory();
     }
@@ -317,7 +317,7 @@ impl Game {
         if matches!(object_type, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL) {
             if self.sees_light_go_out(object) {
                 let name = self.your_object_name_capitalized(object);
-                let go = self.object_tense(object, "go");
+                let go = self.objects.object_tense(&self.catalog, object, "go");
                 self.print_message(&format!("{name} {go} out!"));
             }
             self.end_burn(object, true);

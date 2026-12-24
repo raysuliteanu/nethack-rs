@@ -87,7 +87,7 @@ impl Game {
             self.change_shape(engulfer, Some(PM_GREEN_SLIME), true, false);
         } else if polymorphs {
             self.change_shape(engulfer, None, false, false);
-        } else if self.is_petrifying_corpse(object) {
+        } else if self.objects.is_petrifying_corpse(&self.catalog, object) {
             self.petrify_monster(engulfer, true);
         } else if corpse && species == PM_WRAITH {
             self.grow_up_monster(engulfer, None);

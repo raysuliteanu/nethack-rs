@@ -44,7 +44,7 @@ impl Game {
         if !self.objects.is_artifact(object) {
             return;
         }
-        let artifact = *self.artifact_entry(object);
+        let artifact = *self.objects.artifact_entry(&self.catalog, object);
         let carrying = mask == W_ART;
         // What other artifacts that the hero carries give is left alone.
         let others: Vec<_> = if carrying && !on {
@@ -52,7 +52,7 @@ impl Game {
                 .object_chain(self.hero_extras.inventory)
                 .into_iter()
                 .filter(|&o| o != object && self.objects.is_artifact(o))
-                .map(|o| *self.artifact_entry(o))
+                .map(|o| *self.objects.artifact_entry(&self.catalog, o))
                 .collect()
         } else {
             Vec::new()
@@ -191,9 +191,10 @@ impl Game {
         }
         let touch = self.hero_touches_artifact(object);
         if touch != ArtifactTouch::Evaded {
-            let silver = self.material(object) == SILVER && self.hero_hates_silver();
+            let silver =
+                self.objects.material(&self.catalog, object) == SILVER && self.hero_hates_silver();
             let bane = self.objects.is_artifact(object) && {
-                let artifact = *self.artifact_entry(object);
+                let artifact = *self.objects.artifact_entry(&self.catalog, object);
                 self.bane_applies_to_hero(&artifact)
             };
             // Nothing else to do if hero can successfully handle this object.
@@ -276,13 +277,16 @@ impl Game {
                     || (o.kind == LEASH && o.corpse_species != 0)
                     || (Self::is_container(o.kind) && o.contents.is_some())));
         let powers = self.objects.is_artifact(object) && {
-            let artifact = self.artifact_entry(object);
+            let artifact = self.objects.artifact_entry(&self.catalog, object);
             artifact.carried_defense.damage_type != DamageType(0)
                 || !artifact.carried_special_effects.is_empty()
         };
         // It is giving a power that was invoked.
         let invoked = self.objects.is_artifact(object) && {
-            let property = self.artifact_entry(object).invoke_property;
+            let property = self
+                .objects
+                .artifact_entry(&self.catalog, object)
+                .invoke_property;
             property != 0
                 && property <= LAST_PROP
                 && self.hero.properties[property].extrinsic.contains(W_ARTI)
@@ -359,7 +363,8 @@ impl Game {
     pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
         if !self.objects.is_artifact(object)
             || !self
-                .artifact_entry(object)
+                .objects
+                .artifact_entry(&self.catalog, object)
                 .special_effects
                 .contains(SPFX_SPEAK)
         {
@@ -455,7 +460,7 @@ impl Game {
             } else {
                 return;
             };
-            let shine = self.object_tense(object, "shine");
+            let shine = self.objects.object_tense(&self.catalog, object, "shine");
             let much = if delta.abs() > 1 { "much " } else { "" };
             let how = if delta > 0 {
                 "brighter"

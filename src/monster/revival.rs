@@ -264,7 +264,11 @@ impl Game {
                 && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.level.terrain_at(x, y)))
         {
             if self.display.vision.can_see_location(x, y) {
-                let name = capitalized(self.corpse_name(corpse, None, CXN_PFX_THE));
+                let name =
+                    capitalized(
+                        self.objects
+                            .corpse_name(&self.catalog, corpse, None, CXN_PFX_THE),
+                    );
                 self.print_message(&format!("{name} twitches feebly."));
             }
             return None;
@@ -334,7 +338,11 @@ impl Game {
         }
         // Partially eaten corpse yields wounded monster.
         if self.objects.get(corpse).nutrition_left != 0 {
-            let left = self.eaten_portion(self.monsters.get(monster).hit_points, corpse);
+            let left = self.objects.eaten_portion(
+                &self.catalog,
+                self.monsters.get(monster).hit_points,
+                corpse,
+            );
             self.monsters.get_mut(monster).hit_points = left;
         }
         // Track that this monster was revived at least once.
@@ -387,7 +395,9 @@ impl Game {
             if one_of {
                 self.objects.get_mut(corpse).quantity += 1; // Force plural.
             }
-            let name = self.corpse_name(corpse, None, CXN_NO_PFX);
+            let name = self
+                .objects
+                .corpse_name(&self.catalog, corpse, None, CXN_NO_PFX);
             if one_of {
                 self.objects.get_mut(corpse).quantity -= 1;
             }
@@ -510,7 +520,9 @@ impl Game {
         let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
         let adjective = chewed.then_some("bite-covered");
-        let name = self.corpse_name(corpse, adjective, CXN_SINGULAR);
+        let name = self
+            .objects
+            .corpse_name(&self.catalog, corpse, adjective, CXN_SINGULAR);
         let outer = self.objects.outermost_container(corpse).0;
         let position = match self.objects.get(outer).location {
             OBJ_BURIED => {
@@ -817,7 +829,7 @@ impl Game {
             // hatch timer.
             let when = i64::from(self.rng.roll(12));
             self.attach_egg_hatch_timeout(egg, when);
-            self.container_weight(egg);
+            self.objects.container_weight(&self.catalog, egg);
         } else if self.objects.carried(egg) {
             self.use_up(egg);
         } else {
@@ -942,7 +954,9 @@ impl Game {
             // Save the name; the object is liable to go away.
             let (mut owner, mut name) = (String::new(), String::new());
             if seen {
-                name = self.corpse_name(object, None, CXN_NORMAL);
+                name = self
+                    .objects
+                    .corpse_name(&self.catalog, object, None, CXN_NORMAL);
                 let whose = self.shopkeeper_your(object);
                 owner = if self.objects.get(object).quantity > 1 {
                     format!("One of {whose}")
@@ -1003,7 +1017,9 @@ impl Game {
         let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());
         let species = traits.map_or(Species(o.corpse_species as i16), |m| m.species);
         let t = self.catalog.monster_types[species.index()];
-        let name = self.corpse_name(corpse, None, CXN_SINGULAR);
+        let name = self
+            .objects
+            .corpse_name(&self.catalog, corpse, None, CXN_SINGULAR);
         // Explicit revival magic overrides timer-based no-revive.
         let never = std::mem::take(&mut self.objects.get_mut(corpse).corrosion);
         let Some(monster) = self.revive(corpse, true) else {

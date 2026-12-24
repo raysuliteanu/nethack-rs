@@ -94,7 +94,9 @@ impl Game {
                 || object_type == GLOB_OF_GREEN_SLIME)
                 || object_type == SCR_FIRE
                 || object_type == SPE_FIREBALL
-                || self.object_resists(object, 2, 100)
+                || self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 2, 100)
             {
                 continue;
             }
@@ -126,7 +128,7 @@ impl Game {
                 self.use_up_count(object, destroyed_count);
             } else if destroyed_count < count {
                 self.objects.get_mut(object).quantity -= destroyed_count;
-                let weight = self.weight(object) as u32;
+                let weight = self.objects.weight(&self.catalog, object) as u32;
                 self.objects.get_mut(object).weight = weight;
             } else {
                 self.destroy_object(object);
@@ -196,9 +198,15 @@ impl Game {
         if carried || self.display.vision.can_see_location(x, y) {
             let name = self.your_object_name_capitalized(object);
             let msg = if self.hero.blind() {
-                format!("{name} {} warm.", self.object_tense(object, "feel"))
+                format!(
+                    "{name} {} warm.",
+                    self.objects.object_tense(&self.catalog, object, "feel")
+                )
             } else {
-                format!("{name} {} light!", self.object_tense(object, "catch"))
+                format!(
+                    "{name} {} light!",
+                    self.objects.object_tense(&self.catalog, object, "catch")
+                )
             };
             self.print_message(&msg);
         }
@@ -578,7 +586,7 @@ impl Game {
     pub(crate) fn monster_uses_up(&mut self, monster: MonsterId, object: ObjectId) {
         if self.objects.get(object).quantity > 1 {
             self.objects.get_mut(object).quantity -= 1;
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
         } else {
             self.extract_from_monster_inventory(monster, object, true);

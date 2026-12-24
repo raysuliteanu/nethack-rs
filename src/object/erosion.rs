@@ -12,7 +12,9 @@
 //!
 //! C: trap.c
 
+use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
+use crate::object::ObjectStore;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
@@ -95,20 +97,20 @@ impl Game {
                     return ErosionOutcome::Nothing;
                 }
                 check_grease = false;
-                self.is_flammable(object)
+                self.objects.is_flammable(&self.catalog, object)
             }
-            ErosionType::Rust => self.is_rust_prone(object),
+            ErosionType::Rust => self.objects.is_rust_prone(&self.catalog, object),
             ErosionType::Rot => {
                 check_grease = false;
-                self.is_rottable(object)
+                self.objects.is_rottable(&self.catalog, object)
             }
             ErosionType::Corrode => {
                 if hero_is_victim && self.inventory_resistance_check(AD_ACID) {
                     return ErosionOutcome::Nothing;
                 }
-                self.is_corrodeable(object)
+                self.objects.is_corrodeable(&self.catalog, object)
             }
-            ErosionType::Crack => self.is_crackable(object),
+            ErosionType::Crack => self.objects.is_crackable(&self.catalog, object),
         };
         let primary = !matches!(kind, ErosionType::Rot | ErosionType::Corrode);
         let o = self.objects.get(object);
@@ -159,7 +161,7 @@ impl Game {
             self.grease_protect(object, Some(object_text));
             return ErosionOutcome::Greased;
         }
-        if !self.erosion_matters(object) {
+        if !self.objects.erosion_matters(&self.catalog, object) {
             return ErosionOutcome::Nothing;
         }
         let o = self.objects.get(object);
@@ -483,7 +485,7 @@ impl Game {
                 }
                 self.objects.get_mut(object).description_known = false;
                 if object_type == SPE_NOVEL {
-                    self.blank_novel(object);
+                    self.objects.blank_novel(&self.catalog, object);
                 }
             }
             POTION_CLASS => {
@@ -626,7 +628,11 @@ impl Game {
     pub(crate) fn lava_damage(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
         let kind = self.objects.get(object).kind;
         // The Amulet, invocation items, and Rider corpses are never destroyed.
-        if self.object_resists(object, 0, 0) && kind != SPE_BOOK_OF_THE_DEAD {
+        if self
+            .objects
+            .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
+            && kind != SPE_BOOK_OF_THE_DEAD
+        {
             return false;
         }
         let o = self.objects.get(object);
@@ -648,8 +654,12 @@ impl Game {
             if self.context.loop_state.thrown_object == Some(object)
                 || self.context.loop_state.kicked_object == Some(object)
             {
-                let which = if self.is_plural(object) { "They" } else { "It" };
-                let burn = self.object_tense(object, "burn");
+                let which = if self.objects.is_plural(&self.catalog, object) {
+                    "They"
+                } else {
+                    "It"
+                };
+                let burn = self.objects.object_tense(&self.catalog, object, "burn");
                 self.print_message(&format!("{which} {burn} up!"));
             } else {
                 let name = self.full_object_name(object);
@@ -711,7 +721,7 @@ impl Game {
             .is_some_and(|(seen, unseen)| if description_known { seen } else { unseen } > 0);
         if described {
             let s = if one { "" } else { "s" };
-            let explode = self.object_tense(object, "explode");
+            let explode = self.objects.object_tense(&self.catalog, object, "explode");
             self.print_message_the(&format!("potion{s} {explode}!"));
         } else {
             let name = self.simple_object_names(object);
@@ -792,16 +802,18 @@ impl Game {
             self.finish_towel_change(object, new_special);
         }
     }
+}
 
+impl ObjectStore {
     /// Novel `object` has become a blank spellbook.
     /// C: zap.c:blank_novel()
-    pub(crate) fn blank_novel(&mut self, object: ObjectId) {
-        let o = self.objects.get_mut(object);
+    pub(crate) fn blank_novel(&mut self, catalog: &Catalog, object: ObjectId) {
+        let o = self.get_mut(object);
         // C `novelidx`
         o.corpse_species = 0;
         if let Some(extra) = &mut o.extensions {
             extra.name = None;
         }
-        self.container_weight(object);
+        self.container_weight(catalog, object);
     }
 }

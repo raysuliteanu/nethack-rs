@@ -249,7 +249,7 @@ pub(crate) fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabil
     let known = o.description_known && object_class.name_known;
     if o.class == WAND_CLASS || (o.class == RING_CLASS && object_class.charged && known) {
         ObjectSuitability::Suggest
-    } else if game.is_weapon_tool(object) {
+    } else if game.objects.is_weapon_tool(&game.catalog, object) {
         ObjectSuitability::Exclude
     } else if o.class == TOOL_CLASS {
         if matches!(o.kind, BRASS_LANTERN | OIL_LAMP)
@@ -734,7 +734,7 @@ impl Game {
             let special = i32::from(self.objects.get(object).special);
             if special > self.rng.below(7) || special <= -5 {
                 let name = self.your_object_with_verb_capitalized(object, Some("pulsate"));
-                let explode = self.object_tense(object, "explode");
+                let explode = self.objects.object_tense(&self.catalog, object, "explode");
                 self.print_message(&format!("{name} momentarily, then {explode}!"));
                 if is_on {
                     self.ring_off(object, true);
@@ -1058,7 +1058,10 @@ impl Game {
             if i < 3 && resisted {
                 continue;
             }
-            if !self.object_resists(o, 0, 90) {
+            if !self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, o, 0, 90)
+            {
                 doomed = Some((i, o));
                 break;
             }
@@ -1124,21 +1127,21 @@ impl Game {
         let mut result = false;
         for _ in 0..hits {
             let object = armors[self.rng.below(armors.len() as i32) as usize];
-            if !self.erosion_matters(object)
-                || !self.is_damageable(object)
+            if !self.objects.erosion_matters(&self.catalog, object)
+                || !self.objects.is_damageable(&self.catalog, object)
                 || self.objects.get(object).erosion_proof
             {
                 continue;
             }
-            let kind = if self.is_flammable(object) {
+            let kind = if self.objects.is_flammable(&self.catalog, object) {
                 ErosionType::Burn
-            } else if self.is_rust_prone(object) {
+            } else if self.objects.is_rust_prone(&self.catalog, object) {
                 ErosionType::Rust
-            } else if self.is_crackable(object) {
+            } else if self.objects.is_crackable(&self.catalog, object) {
                 ErosionType::Crack
-            } else if self.is_rottable(object) {
+            } else if self.objects.is_rottable(&self.catalog, object) {
                 ErosionType::Rot
-            } else if self.is_corrodeable(object) {
+            } else if self.objects.is_corrodeable(&self.catalog, object) {
                 ErosionType::Corrode
             } else {
                 continue;
@@ -1480,8 +1483,10 @@ impl Game {
             self.objects.get_mut(object).in_use = true;
             let color = color(self);
             let name = self.your_object_name_capitalized(object);
-            let glow = self.object_tense(object, glow);
-            let evaporate = self.object_tense(object, "evaporate");
+            let glow = self.objects.object_tense(&self.catalog, object, glow);
+            let evaporate = self
+                .objects
+                .object_tense(&self.catalog, object, "evaporate");
             self.print_message(&format!(
                 "{name} violently {glow}{color} for a while, then {evaporate}."
             ));
@@ -1535,7 +1540,7 @@ impl Game {
         let color = color(self);
         let name = self.your_object_name_capitalized(object);
         let violently = if s == 0 { "violently " } else { "" };
-        let glow = self.object_tense(object, glow);
+        let glow = self.objects.object_tense(&self.catalog, object, glow);
         let time = if s * s > 1 { "while" } else { "moment" };
         self.print_message(&format!("{name} {violently}{glow}{color} for a {time}."));
         if s < 0 {
@@ -1776,11 +1781,9 @@ impl Game {
                             WEAPON_CLASS => {
                                 self.catalog.object_types.types[picked_type.index()].merge
                             }
-                            GEM_CLASS => self
-                                .hero_extras
-                                .worn
-                                .weapon
-                                .is_some_and(|w| self.weapon_type(Some(w)) == P_SLING),
+                            GEM_CLASS => self.hero_extras.worn.weapon.is_some_and(|w| {
+                                self.objects.weapon_type(&self.catalog, Some(w)) == P_SLING
+                            }),
                             _ => false,
                         };
                     }
@@ -1844,7 +1847,7 @@ impl Game {
         let weapon = self.hero_extras.worn.weapon;
         if self.hero.confusion()
             && let Some(object) = weapon
-            && self.erosion_matters(object)
+            && self.objects.erosion_matters(&self.catalog, object)
             && self.objects.get(object).class != ARMOR_CLASS
         {
             self.confused_enchanting(object, !scroll_cursed, "purple", "shield");
@@ -1873,14 +1876,13 @@ impl Game {
             &mut self.rng,
             Some(if amount < 0 { "black" } else { "blue" }),
         );
-        let weapon = self
-            .hero_extras
-            .worn
-            .weapon
-            .filter(|&w| self.objects.get(w).class == WEAPON_CLASS || self.is_weapon_tool(w));
+        let weapon = self.hero_extras.worn.weapon.filter(|&w| {
+            self.objects.get(w).class == WEAPON_CLASS
+                || self.objects.is_weapon_tool(&self.catalog, w)
+        });
         let Some(object) = weapon else {
             let msg = match self.hero_extras.worn.weapon {
-                Some(w) if amount >= 0 && self.will_weld(w) => {
+                Some(w) if amount >= 0 && self.objects.will_weld(&self.catalog, w) => {
                     let msg = if self.hero.blind() {
                         let hand = self.body_part(HAND);
                         format!("Your right {hand} tingles.")
@@ -1929,7 +1931,7 @@ impl Game {
             o.erosion_proof = false;
             if multiple {
                 o.quantity = 1;
-                let weight = self.weight(object) as u32;
+                let weight = self.objects.weight(&self.catalog, object) as u32;
                 self.objects.get_mut(object).weight = weight;
             }
             if sharpens {
@@ -1951,7 +1953,12 @@ impl Game {
         let blind = self.hero.blind();
         let o = self.objects.get(object);
         let given = o.given_name().unwrap_or_default().to_owned();
-        if amount < 0 && o.artifact != 0 && self.restrict_name(object, given.as_bytes()) {
+        if amount < 0
+            && o.artifact != 0
+            && self
+                .objects
+                .restrict_name(&self.catalog, object, given.as_bytes())
+        {
             if !blind {
                 let name = self.your_object_with_verb_capitalized(object, Some("faintly glow"));
                 self.print_message(&format!("{name} {color}."));
@@ -1967,7 +1974,9 @@ impl Game {
                 )
             } else {
                 let name = self.your_object_with_verb_capitalized(object, Some("violently glow"));
-                let evaporate = self.object_tense(object, "evaporate");
+                let evaporate = self
+                    .objects
+                    .object_tense(&self.catalog, object, "evaporate");
                 format!("{name} {color} for a while and then {evaporate}.")
             };
             self.print_message(&msg);
@@ -2226,7 +2235,11 @@ impl Game {
     fn scroll_changes_artifact_light(&mut self, object: ObjectId, worsen: bool) {
         let o = self.objects.get(object);
         // If already worst or best it can be, do nothing.
-        if (if worsen { o.cursed } else { o.blessed }) || self.object_resists(object, 25, 75) {
+        if (if worsen { o.cursed } else { o.blessed })
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 25, 75)
+        {
             return;
         }
         let water = self.make_object(POT_WATER, true, false);
@@ -2431,7 +2444,7 @@ impl Game {
         let object = self.make_object(if confused { ROCK } else { BOULDER }, false, false);
         let quantity = if confused { self.rng.range(5, 2) } else { 1 };
         self.objects.get_mut(object).quantity = i64::from(quantity);
-        let weight = self.weight(object) as u32;
+        let weight = self.objects.weight(&self.catalog, object) as u32;
         self.objects.get_mut(object).weight = weight;
         object
     }
@@ -2493,7 +2506,7 @@ impl Game {
                 * self.objects.get(rock).quantity as i32;
             if let Some(helmet) = helmet {
                 let spotted = self.can_spot_monster(monster);
-                if self.hard_helmet(Some(helmet)) {
+                if self.objects.hard_helmet(&self.catalog, Some(helmet)) {
                     if spotted {
                         let name = self.monster_name(monster);
                         self.print_message(&format!(
@@ -2561,7 +2574,7 @@ impl Game {
             .helmet
             .filter(|_| helmet_protects && hits)
         {
-            if self.hard_helmet(Some(helm)) {
+            if self.objects.hard_helmet(&self.catalog, Some(helm)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
                 damage = damage.min(2);
             } else if self.flags.verbose {
@@ -2633,7 +2646,7 @@ impl Game {
             // too.
             let mut left = unid.len();
             for object in self.objects.object_chain(self.hero_extras.inventory) {
-                if self.not_fully_identified(object) {
+                if self.objects.not_fully_identified(&self.catalog, object) {
                     self.identify(object);
                     left -= 1;
                     if left == 0 {
@@ -2667,7 +2680,7 @@ impl Game {
         self.objects
             .object_chain(self.hero_extras.inventory)
             .into_iter()
-            .filter(|&o| self.not_fully_identified(o))
+            .filter(|&o| self.objects.not_fully_identified(&self.catalog, o))
             .collect()
     }
 

@@ -19,6 +19,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::{
     A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, Hero, HeroExtras, MonsterId, ObjectId,
 };
@@ -255,7 +256,7 @@ impl Game {
             w.right_ring
         };
         if let Some(weapon) = w.weapon.filter(|&weapon| self.welded(weapon))
-            && (Some(ring) == primary || self.bimanual(weapon))
+            && (Some(ring) == primary || self.objects.bimanual(&self.catalog, weapon))
         {
             return Some(weapon);
         }
@@ -415,7 +416,7 @@ impl Game {
         // Weapon takes precedence if it's interfering with taking off a ring or
         // putting on a shield.
         if let Some(weapon) = w.weapon.filter(|&weapon| self.welded(weapon))
-            && (w.right_ring.is_some() || self.bimanual(weapon))
+            && (w.right_ring.is_some() || self.objects.bimanual(&self.catalog, weapon))
         {
             return Some(weapon);
         }
@@ -456,7 +457,7 @@ impl Game {
         // All worn items ought to be handled by now.
         inventory.into_iter().find(|&object| {
             let o = self.objects.get(object);
-            o.cursed && (o.kind == LOADSTONE || self.confers_luck(object))
+            o.cursed && (o.kind == LOADSTONE || self.objects.confers_luck(&self.catalog, object))
         })
     }
 
@@ -979,14 +980,6 @@ impl Game {
         }
     }
 
-    /// Whether `object` is a weapon or a tool used as one.
-    /// C macro: pray.c:ok_wep()
-    fn is_weapon(&self, object: Option<ObjectId>) -> bool {
-        object.is_some_and(|object| {
-            self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_tool(object)
-        })
-    }
-
     /// The hero's god makes `artifact`, of `kind`, out of `object` or anew.
     fn god_makes_artifact(&mut self, object: ObjectId, artifact: ArtifactNumber) -> ObjectId {
         let name = crate::object::artifact::artifact_name(
@@ -1024,7 +1017,7 @@ impl Game {
         } else {
             None
         };
-        let mut object = weapon.filter(|_| self.is_weapon(weapon));
+        let mut object = weapon.filter(|_| self.objects.is_weapon(&self.catalog, weapon));
         // The sword of the hero's god.
         let sword = match alignment {
             A_LAWFUL => ART_EXCALIBUR,
@@ -1090,7 +1083,7 @@ impl Game {
             // When getting a new book for known spell, enhance currently
             // wielded weapon rather than the book.
             if self.hero_extras.spell_knowledge(kind) != SpellKnowledge::Unknown
-                && self.is_weapon(weapon)
+                && self.objects.is_weapon(&self.catalog, weapon)
             {
                 object = weapon; // To be blessed, &c.
             }
@@ -1153,7 +1146,9 @@ impl Game {
             self.catalog.discover_artifact(sword);
         }
         // Enhance weapon regardless of alignment or artifact status.
-        if let Some(object) = object.filter(|&object| self.is_weapon(Some(object))) {
+        if let Some(object) =
+            object.filter(|&object| self.objects.is_weapon(&self.catalog, Some(object)))
+        {
             self.bless(object);
             let o = self.objects.get_mut(object);
             o.erosion = 0;
@@ -1163,7 +1158,7 @@ impl Game {
             o.erosion_proof_known = true;
             o.special = o.special.max(1);
             // Acquire skill in this weapon.
-            let skill = self.weapon_type(Some(object));
+            let skill = self.objects.weapon_type(&self.catalog, Some(object));
             self.hero.unrestrict_weapon_skill(skill);
         } else if book.is_none() {
             // Opportunity knocked, but there was nobody home...
@@ -1423,18 +1418,15 @@ impl Game {
 
     /// C: pray.c:pleased()
     fn god_repairs_weapon(&mut self) {
-        let Some(weapon) = self
-            .hero_extras
-            .worn
-            .weapon
-            .filter(|&weapon| self.welded(weapon) || self.is_weapon(Some(weapon)))
-        else {
+        let Some(weapon) = self.hero_extras.worn.weapon.filter(|&weapon| {
+            self.welded(weapon) || self.objects.is_weapon(&self.catalog, Some(weapon))
+        }) else {
             return;
         };
         let o = self.objects.get(weapon);
         let (eroded, cursed, blessed) = (o.erosion != 0 || o.corrosion != 0, o.cursed, o.blessed);
         let mut repair = if eroded {
-            let are = self.object_tense(weapon, "are");
+            let are = self.objects.object_tense(&self.catalog, weapon, "are");
             format!(" and {are} now as good as new")
         } else {
             String::new()
@@ -1890,6 +1882,16 @@ impl Game {
     }
 }
 
+impl ObjectStore {
+    /// Whether `object` is a weapon or a tool used as one.
+    /// C macro: pray.c:ok_wep()
+    fn is_weapon(&self, catalog: &Catalog, object: Option<ObjectId>) -> bool {
+        object.is_some_and(|object| {
+            self.get(object).class == WEAPON_CLASS || self.is_weapon_tool(catalog, object)
+        })
+    }
+}
+
 impl Hero {
     /// Whether the hero's god is angry.
     /// C macro: pray.c:ugod_is_angry()
@@ -2179,7 +2181,7 @@ impl Game {
         }
         let value = i32::from(self.catalog.monster_types[o.corpse_species as usize].difficulty) + 1;
         if o.nutrition_left != 0 {
-            self.eaten_portion(value, offering)
+            self.objects.eaten_portion(&self.catalog, value, offering)
         } else {
             value
         }
@@ -2245,7 +2247,9 @@ impl Game {
     /// C: pray.c:offer_corpse()
     fn offer_corpse(&mut self, offering: ObjectId, high: bool, altar: i8) {
         if self.hero.first_breach(|c| &mut c.gnostic) {
-            let what = self.corpse_name(offering, None, CXN_ARTICLE);
+            let what = self
+                .objects
+                .corpse_name(&self.catalog, offering, None, CXN_ARTICLE);
             let god = self.altar_god_name();
             let text = format!("rejected atheism by offering {what} on an altar of {god}");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -2419,7 +2423,8 @@ impl Game {
         let Some(gift) = self.make_gift_artifact(alignment, value as u8) else {
             return false;
         };
-        self.artifact_origin(gift, ONAME_GIFT | ONAME_KNOW_ARTI);
+        self.catalog
+            .artifact_origin(&self.objects, gift, ONAME_GIFT | ONAME_KNOW_ARTI);
         let o = self.objects.get_mut(gift);
         o.special = o.special.max(0);
         if o.cursed {
@@ -2456,7 +2461,7 @@ impl Game {
             &format!("was bestowed with {name} by {god}"),
         );
         // Make sure we can use this weapon.
-        let skill = self.weapon_type(Some(gift));
+        let skill = self.objects.weapon_type(&self.catalog, Some(gift));
         self.hero.unrestrict_weapon_skill(skill);
         if !self.hero.hallucination() && !self.hero.blind() {
             self.observe_object(gift);

@@ -16,11 +16,13 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
+use crate::game::Catalog;
 use crate::game::{Context, Game, Hero, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
 use crate::monster::body_parts::{FINGER, HAND};
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
@@ -991,10 +993,9 @@ impl Game {
         let slips = |g: &mut Game, ring: Option<ObjectId>, welded_hand: bool| {
             ring.filter(|&r| {
                 !g.objects.get(r).cursed
-                    && g.hero_extras
-                        .worn
-                        .weapon
-                        .is_none_or(|w| !(g.welded(w) && welded_hand) || !g.bimanual(w))
+                    && g.hero_extras.worn.weapon.is_none_or(|w| {
+                        !(g.welded(w) && welded_hand) || !g.objects.bimanual(&g.catalog, w)
+                    })
             })
         };
         let righty = self.hero.hero_right_handed();
@@ -1034,11 +1035,11 @@ impl Game {
         let mut other_weapon = None;
         let was_two_weapon = self.hero.two_weapon && self.hero_extras.worn.swap_weapon.is_some();
         if let Some(object) = self.hero_extras.worn.swap_weapon.filter(|_| was_two_weapon) {
-            let mut what = self.slipping_name(object);
+            let mut what = self.objects.slipping_name(&self.catalog, object);
             if self.objects.get(object).quantity > 1 {
                 what = plural(&what);
             }
-            let slip = self.object_tense(object, "slip");
+            let slip = self.objects.object_tense(&self.catalog, object, "slip");
             self.your(&format!("{what} {also}{slip} from your {off_hand}{hand}."));
             also = "also ";
             other_weapon = Some(what);
@@ -1055,7 +1056,7 @@ impl Game {
         if self.objects.get(object).kind == AKLYS || self.welded(object) {
             return;
         }
-        let mut what = self.slipping_name(object);
+        let mut what = self.objects.slipping_name(&self.catalog, object);
         let other = if other_weapon.is_some_and(|o| {
             crate::object::names::grammar::make_singular(o.as_bytes()) == what.as_bytes()
         }) {
@@ -1071,7 +1072,7 @@ impl Game {
                 what = plural(&what);
             }
         }
-        let hand = if self.bimanual(object) {
+        let hand = if self.objects.bimanual(&self.catalog, object) {
             plural(hand)
         } else if was_two_weapon {
             format!("{main_hand}{hand}")
@@ -1083,7 +1084,7 @@ impl Game {
         } else {
             "Your"
         };
-        let slip = self.object_tense(object, "slip");
+        let slip = self.objects.object_tense(&self.catalog, object, "slip");
         self.print_message(&format!(
             "{whose} {other}{what} {also}{slip} from your {hand}."
         ));
@@ -1092,16 +1093,6 @@ impl Game {
         self.context.loop_state.canned_queue.clear();
         if self.can_let_go(object, "") {
             self.drop_carried(object);
-        }
-    }
-
-    /// The kind of thing `object` is, as it slips away.
-    /// C: do_wear.c:glibr()
-    fn slipping_name(&self, object: ObjectId) -> String {
-        if self.is_sword(object) {
-            "sword".to_owned()
-        } else {
-            self.weapon_description(object)
         }
     }
 
@@ -1668,10 +1659,18 @@ impl Game {
         if o.worn_mask.intersects(W_ARMOR) {
             return you("are already wearing that!");
         }
-        let welded = w.weapon.filter(|&u| self.will_weld(u));
-        let sword = |u: ObjectId| if self.is_sword(u) { "sword" } else { "weapon" };
+        let welded = w
+            .weapon
+            .filter(|&u| self.objects.will_weld(&self.catalog, u));
+        let sword = |u: ObjectId| {
+            if self.objects.is_sword(&self.catalog, u) {
+                "sword"
+            } else {
+                "weapon"
+            }
+        };
         if let Some(u) = welded
-            && self.bimanual(u)
+            && self.objects.bimanual(&self.catalog, u)
             && matches!(slot, ArmorSlot::Suit | ArmorSlot::Shirt)
         {
             return you(&format!("cannot do that while holding your {}.", sword(u)));
@@ -1682,7 +1681,8 @@ impl Game {
                     return Err(WearProblem::Wearing(h, true));
                 }
                 // Flimsy exception matches polymorph handling.
-                if polymorphed && form.has_horns() && !self.is_flimsy(object) {
+                if polymorphed && form.has_horns() && !self.objects.is_flimsy(&self.catalog, object)
+                {
                     return Err(WearProblem::Horns);
                 }
             }
@@ -1690,10 +1690,13 @@ impl Game {
                 if w.shield.is_some() {
                     return you("are already wearing a shield.");
                 }
-                if let Some(u) = w.weapon.filter(|&u| self.bimanual(u)) {
+                if let Some(u) = w
+                    .weapon
+                    .filter(|&u| self.objects.bimanual(&self.catalog, u))
+                {
                     return you(&format!(
                         "cannot wear a shield while wielding a two-handed {}.",
-                        self.two_handed_kind(u)
+                        self.objects.two_handed_kind(&self.catalog, u)
                     ));
                 }
                 if self.hero.two_weapon {
@@ -1930,7 +1933,7 @@ impl Game {
             } else {
                 W_RINGL
             };
-            let two = self.bimanual(weapon);
+            let two = self.objects.bimanual(&self.catalog, weapon);
             if (mask == main || two) && self.welded(weapon) {
                 let hand = self.hands(two);
                 self.you(&format!(
@@ -2023,7 +2026,7 @@ impl Game {
             };
             if let Some(weapon) = w.weapon
                 && self.welded(weapon)
-                && (is(main) || self.bimanual(weapon))
+                && (is(main) || self.objects.bimanual(&self.catalog, weapon))
             {
                 let hand = self.hands(false);
                 self.you(&format!("cannot free a weapon {hand} to remove the ring."));
@@ -2048,7 +2051,7 @@ impl Game {
             if let Some(weapon) = w.weapon
                 && self.welded(weapon)
             {
-                let what = if self.is_sword(weapon) {
+                let what = if self.objects.is_sword(&self.catalog, weapon) {
                     "sword"
                 } else {
                     "weapon"
@@ -2073,10 +2076,10 @@ impl Game {
                 .objects
                 .object_chain(self.hero_extras.inventory)
                 .into_iter()
-                .find(|&o| self.is_petrifying_corpse(o));
+                .find(|&o| self.objects.is_petrifying_corpse(&self.catalog, o));
             if let Some(corpse) = corpse {
                 let gloves = self.armor_simple_name(object);
-                let dead = self.object_monster_name(corpse);
+                let dead = self.objects.object_monster_name(&self.catalog, corpse);
                 let query = format!("Take off your {gloves} despite carrying a dead {dead}?");
                 if !self.ask_carefully(true, &query) {
                     return;
@@ -2111,9 +2114,9 @@ impl Game {
                 why = Some((suit, "remove your suit".to_owned()));
             } else if let Some(weapon) = w.weapon
                 && self.welded(weapon)
-                && self.bimanual(weapon)
+                && self.objects.bimanual(&self.catalog, weapon)
             {
-                let what = self.two_handed_kind(weapon);
+                let what = self.objects.two_handed_kind(&self.catalog, weapon);
                 why = Some((weapon, format!("release your {what}")));
             }
             if let Some((why, what)) = why {
@@ -2493,7 +2496,7 @@ impl Game {
         .into_iter()
         .flatten()
         {
-            armor_class -= self.armor_bonus(o);
+            armor_class -= self.objects.armor_bonus(&self.catalog, o);
         }
         for ring in [w.left_ring, w.right_ring].into_iter().flatten() {
             let r = self.objects.get(ring);
@@ -2518,14 +2521,31 @@ impl Game {
             self.display.state.update_status = true;
         }
     }
+}
+
+impl ObjectStore {
+    /// The kind of thing `object` is, as it slips away.
+    /// C: do_wear.c:glibr()
+    fn slipping_name(&self, catalog: &Catalog, object: ObjectId) -> String {
+        if self.is_sword(catalog, object) {
+            "sword".to_owned()
+        } else {
+            self.weapon_description(catalog, object)
+        }
+    }
 
     /// C: do_wear.c:hard_helmet()
-    pub(crate) fn hard_helmet(&self, object: Option<crate::game::ObjectId>) -> bool {
+    pub(crate) fn hard_helmet(
+        &self,
+        catalog: &Catalog,
+        object: Option<crate::game::ObjectId>,
+    ) -> bool {
         let Some(object) = object else { return false };
-        let o = self.objects.get(object);
-        let class = &self.catalog.object_types.types[o.kind.index()];
+        let o = self.get(object);
+        let class = &catalog.object_types.types[o.kind.index()];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
-        is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
+        is_helmet
+            && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(catalog, object))
     }
 }
 

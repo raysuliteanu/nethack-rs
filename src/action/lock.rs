@@ -333,7 +333,9 @@ impl Game {
             // attempt to force the lock is (.992)^50 = .67.
             if self.rng.below(1000 - special) > 992 - erosion * 10
                 && !cursed
-                && !self.object_resists(weapon, 0, 99)
+                && !self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, weapon, 0, 99)
             {
                 let name = self.object_name(weapon);
                 let your = if several { "One of your" } else { "Your" };
@@ -845,7 +847,7 @@ impl Game {
             return false;
         };
         let o = self.objects.get(weapon);
-        if o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon) {
+        if o.class != WEAPON_CLASS && !self.objects.is_weapon_tool(&self.catalog, weapon) {
             return o.class == ROCK_CLASS;
         }
         let skill = SkillKind(self.catalog.object_types.types[o.kind.index()].subtype);
@@ -866,7 +868,8 @@ impl Game {
                     let o = self.objects.get(weapon);
                     let several = o.quantity > 1;
                     match (
-                        o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon),
+                        o.class != WEAPON_CLASS
+                            && !self.objects.is_weapon_tool(&self.catalog, weapon),
                         several,
                     ) {
                         (true, true) => "without proper weapons",
@@ -885,7 +888,8 @@ impl Game {
             return ECMD_OK;
         }
         let weapon = self.hero_extras.worn.weapon.expect("a forcing weapon");
-        let pries = self.is_blade(weapon) && !self.is_pick(weapon);
+        let pries = self.objects.is_blade(&self.catalog, weapon)
+            && !self.objects.is_pick(&self.catalog, weapon);
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && work.container.is_some() && i16::from(pries) == work.tool {
             self.you("resume your attempt to force the lock.");

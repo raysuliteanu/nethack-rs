@@ -125,7 +125,7 @@ impl Game {
         if self.welded(object) {
             if !word.is_empty() {
                 let mut hand = self.body_part(crate::monster::body_parts::HAND).to_owned();
-                if self.bimanual(object) {
+                if self.objects.bimanual(&self.catalog, object) {
                     hand = crate::object::names::grammar::plural(&hand);
                 }
                 self.message_no_repeat(&format!(
@@ -173,7 +173,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
         if object_type == CORPSE && self.hand_is_petrified_by(object) {
-            let name = self.object_monster_name(object);
+            let name = self.objects.object_monster_name(&self.catalog, object);
             let hand = self.body_part(crate::monster::body_parts::HAND);
             let query = format!("Drop the {name} corpse without {hand} protection on?");
             if !self.ask_carefully(true, &query) {
@@ -358,7 +358,7 @@ impl Game {
                 }
             }
             let name = self.full_object_name_capitalized(object);
-            let verb = self.object_tense(object, verb);
+            let verb = self.objects.object_tense(&self.catalog, object, verb);
             self.print_message(&format!("{name} {verb} the {surface_name}."));
         }
         if self.hero_breaks(object, x, y, true) || self.ship_object(object, x, y, false) {
@@ -371,7 +371,7 @@ impl Game {
     /// C: dothrow.c:breakmsg()
     pub(crate) fn break_message(&mut self, object: ObjectId, in_view: bool) {
         // Which erode_obj() will say.
-        if self.is_crackable(object) {
+        if self.objects.is_crackable(&self.catalog, object) {
             return;
         }
         let o = self.objects.get(object);
@@ -458,7 +458,7 @@ impl Game {
     ) -> bool {
         let hero_caused = breaker != Breaker::Other;
         use crate::object::erosion::{EF_DESTROY, EF_VERBOSE, ErosionOutcome, ErosionType};
-        if self.is_crackable(object) {
+        if self.objects.is_crackable(&self.catalog, object) {
             let name = self.armor_simple_name(object);
             return self.erode_object(
                 object,
@@ -559,7 +559,12 @@ impl Game {
             let (object_type, class) = (c.kind, c.class);
             let (special, corpse_species, quantity) = (c.special, c.corpse_species, c.quantity);
             let glass = self.catalog.object_types.types[object_type.index()].material == GLASS;
-            let result = if glass && class != GEM_CLASS && !self.object_resists(content, 33, 100) {
+            let result = if glass
+                && class != GEM_CLASS
+                && !self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, content, 33, 100)
+            {
                 "shatter"
             } else if object_type == EGG && self.rng.below(3) == 0 {
                 "cracking"
@@ -591,7 +596,7 @@ impl Game {
             changed = true;
         }
         if changed {
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
         }
         if let Some(shopkeeper) = shopkeeper.filter(|_| loss != 0) {
@@ -662,7 +667,7 @@ impl Game {
             let in_air = self.hero.levitation() || self.flying();
             if (self.hero.blind() || in_air) && !self.hero.deaf() && here {
                 if !self.underwater() {
-                    if self.weight(object) > SPLASH_WEIGHT {
+                    if self.objects.weight(&self.catalog, object) > SPLASH_WEIGHT {
                         self.print_message("Splash!");
                     } else if in_air {
                         self.print_message("Plop!");
@@ -953,7 +958,7 @@ impl Game {
         was_hero_s: bool,
     ) -> bool {
         let seen = self.display.vision.can_see_location(x, y);
-        let plural = self.is_plural(object);
+        let plural = self.objects.is_plural(&self.catalog, object);
         if seen {
             let heats = self.the_object_with_verb(object, Some("heat"));
             let hits = if plural { "they hit" } else { "it hits" };
@@ -967,7 +972,10 @@ impl Game {
         if kind == POT_OIL {
             survival = 100; // Its boiling point is higher than that of water.
         }
-        if self.object_resists(object, survival, 100) {
+        if self
+            .objects
+            .object_resists(&self.catalog, &mut self.rng, object, survival, 100)
+        {
             return false;
         }
         if seen {
@@ -1210,14 +1218,14 @@ impl Game {
                 .hallucination_color(&mut self.rng, Some(if blessed { "amber" } else { "black" }));
             let color = crate::object::names::grammar::an(color);
             let name = self.full_object_name(object);
-            let hit = self.object_tense(object, "hit");
+            let hit = self.objects.object_tense(&self.catalog, object, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
             if !self.hero.hallucination() {
                 self.objects.get_mut(object).buc_known = true;
             }
         } else {
             let name = self.full_object_name_capitalized(object);
-            let land = self.object_tense(object, "land");
+            let land = self.objects.object_tense(&self.catalog, object, "land");
             self.print_message(&format!("{name} {land} on the altar."));
             if !coins {
                 self.objects.get_mut(object).buc_known = true;
@@ -1529,7 +1537,10 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, worn) = (o.kind, o.worn_mask);
         assert!(worn.is_empty(), "things are taken off before they fall");
-        if self.break_test(object) {
+        if self
+            .objects
+            .break_test(&self.catalog, &mut self.rng, object)
+        {
             let o = self.objects.get(object);
             let glass = self.catalog.object_types.types[object_type.index()].material == GLASS;
             let result = if glass || object_type == EXPENSIVE_CAMERA {
@@ -1583,17 +1594,23 @@ impl Game {
     ) {
         let name = if self.objects.get(object).kind == CORPSE {
             let mut name = self
-                .corpse_name(object, None, crate::object::names::formatting::CXN_PFX_THE)
+                .objects
+                .corpse_name(
+                    &self.catalog,
+                    object,
+                    None,
+                    crate::object::names::formatting::CXN_PFX_THE,
+                )
                 .into_bytes();
             nethack_data::support::util::capitalize_first(&mut name);
             String::from_utf8_lossy(&name).into_owned()
         } else {
             self.the_object_with_verb(object, None)
         };
-        let fall = self.object_tense(object, "fall");
+        let fall = self.objects.object_tense(&self.catalog, object, "fall");
         if count != 0 || chain_there {
             let what = if count != 0 {
-                let hit = self.object_tense(object, "hit");
+                let hit = self.objects.object_tense(&self.catalog, object, "hit");
                 let objects = if count == 1 {
                     "another object"
                 } else {
@@ -1601,7 +1618,10 @@ impl Game {
                 };
                 format!("{hit} {objects}")
             } else {
-                format!("{} your chain", self.object_tense(object, "rattle"))
+                format!(
+                    "{} your chain",
+                    self.objects.object_tense(&self.catalog, object, "rattle")
+                )
             };
             let end = if no_drop {
                 ".".to_owned()
@@ -1807,7 +1827,12 @@ impl Game {
                 // A random place; there is no current one to update.
                 let o = self.objects.get_mut(object);
                 o.position = Coord { x: 0, y: 0 };
-                if self.relocate_object(object) && !no_breaking && self.break_test(object) {
+                if self.relocate_object(object)
+                    && !no_breaking
+                    && self
+                        .objects
+                        .break_test(&self.catalog, &mut self.rng, object)
+                {
                     self.destroy_object(object); // It broke before the hero came.
                 }
                 continue;
@@ -1818,14 +1843,20 @@ impl Game {
                 || (Terrain::Pool..=Terrain::Water).contains(&terrain);
             if !no_breaking && !soft {
                 if how == MIGR_WITH_HERO {
-                    if self.break_test(object) {
+                    if self
+                        .objects
+                        .break_test(&self.catalog, &mut self.rng, object)
+                    {
                         let seen = !self.hero.blind() && self.display.vision.can_see_location(x, y);
                         self.break_message(object, seen);
                         if self.break_object(object, x, y, Breaker::Other) {
                             continue;
                         }
                     }
-                } else if self.break_test(object) {
+                } else if self
+                    .objects
+                    .break_test(&self.catalog, &mut self.rng, object)
+                {
                     // It broke before the hero came.
                     self.destroy_object(object);
                     continue;

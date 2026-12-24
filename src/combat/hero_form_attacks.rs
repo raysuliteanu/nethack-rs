@@ -234,7 +234,7 @@ impl Game {
                 .hero_extras
                 .worn
                 .weapon
-                .is_some_and(|w| self.bimanual(w))
+                .is_some_and(|w| self.objects.bimanual(&self.catalog, w))
         {
             return Strike::Skipped;
         }
@@ -300,18 +300,20 @@ impl Game {
         ) else {
             return false;
         };
-        let is_weapon =
-            |o: ObjectId| self.objects.get(o).class == WEAPON_CLASS || self.is_weapon_tool(o);
+        let is_weapon = |o: ObjectId| {
+            self.objects.get(o).class == WEAPON_CLASS
+                || self.objects.is_weapon_tool(&self.catalog, o)
+        };
         is_weapon(first)
-            && !self.bimanual(first)
+            && !self.objects.bimanual(&self.catalog, first)
             // Shield limitation is iffy since still get extra swings if
             // polyform has them, but it matches twoweap behavior.
             && self.hero_extras.worn.shield.is_none()
             && self.objects.get(second).artifact == 0
             && is_weapon(second)
-            && !(self.is_launcher(second) || self.is_ammo(second) || self.is_missile(second))
-            && !self.bimanual(second)
-            && !(self.material(second) == SILVER && self.hero_hates_silver())
+            && !(self.objects.is_launcher(&self.catalog, second) || self.objects.is_ammo(&self.catalog, second) || self.objects.is_missile(&self.catalog, second))
+            && !self.objects.bimanual(&self.catalog, second)
+            && !(self.objects.material(&self.catalog, second) == SILVER && self.hero_hates_silver())
     }
 
     /// C: uhitm.c:hmonas()
@@ -426,7 +428,8 @@ impl Game {
         if self.objects.get(armor).blessed && self.monsters.get(monster).hates_blessings() {
             bonus += self.rng.roll(4);
         }
-        if self.material(armor) == SILVER && self.creature_hates_silver(Creature::Monster(monster))
+        if self.objects.material(&self.catalog, armor) == SILVER
+            && self.creature_hates_silver(Creature::Monster(monster))
         {
             bonus += self.rng.roll(20);
         }
@@ -1449,11 +1452,11 @@ impl Game {
                 continue;
             };
             if self.hero_extras.worn.gloves.is_none()
-                && self.is_petrifying_corpse(object)
+                && self.objects.is_petrifying_corpse(&self.catalog, object)
                 && !self.resists_stoning(Creature::Hero)
             {
                 // Stealing this corpse is fatal...
-                let name = self.object_monster_name(object);
+                let name = self.objects.object_monster_name(&self.catalog, object);
                 self.petrify_hero(&format!("a stolen {name} corpse"));
                 break;
             }

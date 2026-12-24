@@ -1146,7 +1146,7 @@ impl Game {
         }
         let artifacts = self.objects.carried_artifacts(self.hero_extras.inventory);
         for &artifact in &artifacts {
-            let value = self.artifact_value(artifact);
+            let value = self.objects.artifact_value(&self.catalog, artifact);
             self.hero.add_to_score(value * 5 / 2);
         }
 
@@ -1229,7 +1229,7 @@ impl Game {
     /// C: end.c:artifact_score()
     fn list_artifacts(&mut self, window: WindowId, artifacts: &[ObjectId]) {
         for &artifact in artifacts {
-            let value = self.artifact_value(artifact);
+            let value = self.objects.artifact_value(&self.catalog, artifact);
             let kind = self.objects.get(artifact).kind;
             self.discover_object(kind, true, true, false);
             self.objects.mark_as_identified(artifact);

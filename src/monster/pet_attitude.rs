@@ -45,7 +45,11 @@ impl Game {
         if o.poisoned() && !self.resists_poison(creature) {
             return POISON;
         }
-        if self.is_quest_artifact(object) || self.object_resists(object, 0, 95) {
+        if self.is_quest_artifact(object)
+            || self
+                .objects
+                .object_resists(&self.catalog, &mut self.rng, object, 0, 95)
+        {
             return if cursed { TABU } else { APPORT };
         }
         let (carnivorous, herbivorous) = (t.carnivorous(), t.herbivorous());
@@ -53,21 +57,24 @@ impl Game {
             if class == ROCK_CLASS {
                 return UNDEF;
             }
-            let material = self.material(object);
+            let material = self.objects.material(&self.catalog, object);
             if matches!(kind, AMULET_OF_STRANGULATION | RIN_SLOW_DIGESTION)
                 || (material == SILVER && self.monsters.monster_hates_silver_of(monster))
             {
                 return TABU;
             }
-            if m.species == PM_GELATINOUS_CUBE && self.is_organic(object) {
+            if m.species == PM_GELATINOUS_CUBE && self.objects.is_organic(&self.catalog, object) {
                 return ACCFOOD;
             }
             if t.metallivorous()
-                && self.is_metallic(object)
-                && (self.is_rust_prone(object) || m.species != PM_RUST_MONSTER)
+                && self.objects.is_metallic(&self.catalog, object)
+                && (self.objects.is_rust_prone(&self.catalog, object)
+                    || m.species != PM_RUST_MONSTER)
             {
                 // Non-rustproofed ferrous based metals are preferred.
-                return if self.is_rust_prone(object) && !self.objects.get(object).erosion_proof {
+                return if self.objects.is_rust_prone(&self.catalog, object)
+                    && !self.objects.get(object).erosion_proof
+                {
                     DOGFOOD
                 } else {
                     ACCFOOD

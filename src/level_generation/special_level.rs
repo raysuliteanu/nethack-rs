@@ -1021,7 +1021,7 @@ impl Game {
                 self.extract_object(item);
                 self.add_to_container(object, item);
             }
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
             self.remove_monster(w);
         }

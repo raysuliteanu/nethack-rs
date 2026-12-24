@@ -224,7 +224,7 @@ fn splitobj_matches_c() {
             rng_trace::start(&mut game.rng);
             let object = game.make_object_at(object_type, x, y, true, false);
             game.objects.get_mut(object).quantity = 20;
-            game.objects.get_mut(object).weight = game.weight(object) as u32;
+            game.objects.get_mut(object).weight = game.objects.weight(&game.catalog, object) as u32;
             assert_same_creation(&mut game, c_obj, &c_draws, object, &context);
             stacks.push((c_obj, object));
         }

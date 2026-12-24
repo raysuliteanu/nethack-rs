@@ -88,7 +88,8 @@ impl Game {
                     Some(Game::the_simple_object_name),
                     LIMIT,
                 );
-                let many = self.is_plural(object) || self.pair_of(object);
+                let many = self.objects.is_plural(&self.catalog, object)
+                    || self.objects.pair_of(&self.catalog, object);
                 (name, if many { "them" } else { "it" })
             }
         };
@@ -176,7 +177,7 @@ impl Game {
         let Some(Chosen::Object(potion)) = self.get_object("dip", drink_ok, false, false) else {
             return ECMD_CANCEL;
         };
-        let one_of = if self.is_plural(potion) {
+        let one_of = if self.objects.is_plural(&self.catalog, potion) {
             "one of "
         } else {
             ""
@@ -271,7 +272,7 @@ impl Game {
         {
             let name = self.object_name_with_corpse(object);
             let name = self.the_upper(&name);
-            let turn = self.object_tense(object, "turn");
+            let turn = self.objects.object_tense(&self.catalog, object, "turn");
             let color = if self.hero.blind() {
                 "wrinkled"
             } else {
@@ -292,7 +293,7 @@ impl Game {
             self.poof(potion);
             return ECMD_TIME;
         }
-        if self.is_poisonable(object) {
+        if self.objects.is_poisonable(&self.catalog, object) {
             // C `opoisoned`
             let poisoned = self.objects.get(object).trapped;
             if potion_type == POT_SICKNESS && !poisoned {
@@ -331,7 +332,7 @@ impl Game {
             self.poof(potion);
             return ECMD_TIME;
         }
-        let weapon = class == WEAPON_CLASS || self.is_weapon_tool(object);
+        let weapon = class == WEAPON_CLASS || self.objects.is_weapon_tool(&self.catalog, object);
         if potion_type == POT_OIL && self.objects.get(potion).lit {
             let hero = self.hero.position;
             self.fire_damage(object, true, hero.x, hero.y);
@@ -351,22 +352,30 @@ impl Game {
                 self.print_message_the(&format!("potion spills and covers your {what} with oil."));
                 let n = self.hero.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));
                 self.make_glib(n);
-            } else if (!self.is_rust_prone(object) && !self.is_corrodeable(object))
-                || self.is_ammo(object)
+            } else if (!self.objects.is_rust_prone(&self.catalog, object)
+                && !self.objects.is_corrodeable(&self.catalog, object))
+                || self.objects.is_ammo(&self.catalog, object)
                 || (rust == 0 && corrosion == 0)
             {
                 let name = self.your_object_name_capitalized(object);
                 self.print_message(&if self.hero.blind() {
-                    format!("{name} {} oily.", self.object_tense(object, "feel"))
+                    format!(
+                        "{name} {} oily.",
+                        self.objects.object_tense(&self.catalog, object, "feel")
+                    )
                 } else {
                     format!(
                         "{name} {} with an oily sheen.",
-                        self.object_tense(object, "gleam")
+                        self.objects.object_tense(&self.catalog, object, "gleam")
                     )
                 });
             } else {
                 let name = self.your_object_name_capitalized(object);
-                let are = self.object_tense(object, if self.hero.blind() { "feel" } else { "are" });
+                let are = self.objects.object_tense(
+                    &self.catalog,
+                    object,
+                    if self.hero.blind() { "feel" } else { "are" },
+                );
                 let what = match (rust, corrosion) {
                     (1.., 1..) => "corroded and rusty",
                     (1.., _) => "rusty",
@@ -561,7 +570,7 @@ impl Game {
         }
         if o.age > 1000 {
             let name = self.your_object_name_capitalized(object);
-            let are = self.object_tense(object, "are");
+            let are = self.objects.object_tense(&self.catalog, object, "are");
             self.print_message(&format!("{name} {are} full."));
             self.objects.get_mut(potion).in_use = false;
         } else {
@@ -676,7 +685,7 @@ impl Game {
         }
         // C evaluates these arguments before it prints any of them.
         let names = self.simple_object_names(object);
-        let mix = self.object_tense(object, "mix");
+        let mix = self.objects.object_tense(&self.catalog, object, "mix");
         let one_of = if self.objects.get(potion).quantity > 1 {
             "one of "
         } else {

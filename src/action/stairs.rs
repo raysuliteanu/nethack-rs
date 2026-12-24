@@ -193,7 +193,11 @@ impl Game {
             // hero has escaped that one above.
             if self.flags.autodig
                 && !self.context.action.no_pickup
-                && let Some(tool) = self.hero_extras.worn.weapon.filter(|&w| self.is_pick(w))
+                && let Some(tool) = self
+                    .hero_extras
+                    .worn
+                    .weapon
+                    .filter(|&w| self.objects.is_pick(&self.catalog, w))
             {
                 return self.use_digging_tool(tool);
             }

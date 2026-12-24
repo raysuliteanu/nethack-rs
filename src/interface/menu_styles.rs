@@ -231,7 +231,7 @@ impl Game {
     fn suits_task(&self, task: Task, object: ObjectId) -> bool {
         match task {
             Task::TakeOff => self.objects.is_worn(object),
-            Task::Identify => self.not_fully_identified(object),
+            Task::Identify => self.objects.not_fully_identified(&self.catalog, object),
             Task::PutIn => {
                 let container = self.context.loop_state.current_container;
                 container.is_some_and(|container| container != object)

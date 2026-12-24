@@ -285,7 +285,7 @@ impl Game {
                 let what = an(&self.armor_simple_name(helmet));
                 self.print_message(&format!("Unfortunately, you are wearing {what}."));
                 damage = 2;
-            } else if self.hard_helmet(Some(helmet)) {
+            } else if self.objects.hard_helmet(&self.catalog, Some(helmet)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
                 damage = 2;
             } else if self.flags.verbose {
@@ -377,7 +377,7 @@ impl Game {
             .hero_extras
             .worn
             .boots
-            .filter(|&boots| self.material(boots) == IRON)
+            .filter(|&boots| self.objects.material(&self.catalog, boots) == IRON)
         {
             let what = self.your_object_name_capitalized(boots);
             self.print_message(&format!("{what} protects your leg."));
@@ -423,7 +423,7 @@ impl Game {
                     let weapon = self.hero_extras.worn.weapon;
                     if self.hero.two_weapon {
                         self.water_hits_weapon(self.hero_extras.worn.swap_weapon);
-                    } else if weapon.is_some_and(|w| self.bimanual(w)) {
+                    } else if weapon.is_some_and(|w| self.objects.bimanual(&self.catalog, w)) {
                         self.water_hits_weapon(weapon);
                     }
                 } else {
@@ -479,7 +479,7 @@ impl Game {
             .hero_extras
             .worn
             .boots
-            .filter(|&b| self.material(b) == IRON);
+            .filter(|&b| self.objects.material(&self.catalog, b) == IRON);
         if let Some(boots) = iron_shoes {
             self.delete_trap(trap);
             let name = self.your_object_name_capitalized(boots);
@@ -602,12 +602,9 @@ impl Game {
         let mut spikes = spiked;
         if spiked {
             // A ridden steed lands on the spikes whatever the hero wears.
-            if let Some(boots) = self
-                .hero_extras
-                .worn
-                .boots
-                .filter(|&boots| self.hero.steed.is_none() && self.material(boots) == IRON)
-            {
+            if let Some(boots) = self.hero_extras.worn.boots.filter(|&boots| {
+                self.hero.steed.is_none() && self.objects.material(&self.catalog, boots) == IRON
+            }) {
                 let what = self.your_object_name_capitalized(boots);
                 self.print_message(&format!("{what} protects you from the sharp iron spikes."));
                 spikes = false;
@@ -1081,11 +1078,10 @@ impl Game {
     fn anti_magic_field_affects_hero(&mut self, trap: usize) {
         // Iron shoes protect against antimagic traps only if positively
         // enchanted; the trap drains the enchantment rather than the wearer.
-        if let Some(boots) =
-            self.hero_extras.worn.boots.filter(|&boots| {
-                self.material(boots) == IRON && self.objects.get(boots).special > 0
-            })
-        {
+        if let Some(boots) = self.hero_extras.worn.boots.filter(|&boots| {
+            self.objects.material(&self.catalog, boots) == IRON
+                && self.objects.get(boots).special > 0
+        }) {
             self.see_trap(trap);
             let what = self.your_object_name(boots);
             self.print_message(&format!("A lethargic aura surrounds {what}."));
@@ -1115,7 +1111,7 @@ impl Game {
                 .any(|o| {
                     self.objects.get(o).artifact != 0
                         && !self.is_quest_artifact(o)
-                        && self.defends_when_carried(AD_MAGM, o)
+                        && self.objects.defends_when_carried(&self.catalog, AD_MAGM, o)
                 });
             if carries {
                 damage += self.rng.roll(4);
@@ -1415,7 +1411,7 @@ impl Game {
                             let w = &self.hero_extras.worn;
                             let idle = w.quiver == Some(o)
                                 || (w.swap_weapon == Some(o) && !self.hero.two_weapon);
-                            self.is_rust_prone(o)
+                            self.objects.is_rust_prone(&self.catalog, o)
                                 && !self.objects.get(o).worn_mask.is_empty()
                                 && !idle
                         })
@@ -1466,7 +1462,7 @@ impl Game {
             .hero_extras
             .worn
             .helmet
-            .filter(|&h| self.hard_helmet(Some(h)))
+            .filter(|&h| self.objects.hard_helmet(&self.catalog, Some(h)))
         {
             let what = self.armor_simple_name(helmet);
             self.print_message(&format!("Its blow glances off your {what}."));

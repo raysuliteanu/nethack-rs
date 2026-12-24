@@ -450,13 +450,15 @@ impl Game {
             .object_chain(m.inventory)
             .into_iter()
             .find(|&o| {
-                self.is_organic(o) && self.objects.get(o).artifact == 0 && !self.is_branch_prize(o)
+                self.objects.is_organic(&self.catalog, o)
+                    && self.objects.get(o).artifact == 0
+                    && !self.is_branch_prize(o)
             })
         else {
             return false;
         };
         let eating = self.monsters.get(monster).eating_timeout;
-        let eating = self.eaten_portion(eating, meal);
+        let eating = self.objects.eaten_portion(&self.catalog, eating, meal);
         self.monsters.get_mut(monster).eating_timeout = eating;
         self.extract_from_monster_inventory(monster, meal, true);
         self.monster_consumes(monster, meal);
@@ -877,7 +879,9 @@ impl Game {
             // The scared check is necessary. Otherwise a monster that is one
             // square near the player but fleeing into a wall would keep
             // switching between pick-axe and weapon.
-            let holds_pick = m.weapon.is_some_and(|w| self.is_pick(w));
+            let holds_pick = m
+                .weapon
+                .is_some_and(|w| self.objects.is_pick(&self.catalog, w));
             if !(scared && holds_pick)
                 && m.weapon_check == NEED_WEAPON
                 && !(m.trapped && !nearby && self.select_ranged_weapon(monster).is_some())
@@ -1205,13 +1209,13 @@ impl Game {
         if rogue_level
             || !t.tunnels()
             || !t.needs_pick()
-            || weapon.is_some_and(|w| self.is_welded_to_monster(w))
+            || weapon.is_some_and(|w| self.objects.is_welded_to_monster(&self.catalog, w))
             || !(self.level.may_dig(x, y) || door)
         {
             return false;
         }
-        let pick = weapon.is_some_and(|w| self.is_pick(w));
-        let axe = weapon.is_some_and(|w| self.is_axe(w));
+        let pick = weapon.is_some_and(|w| self.objects.is_pick(&self.catalog, w));
+        let axe = weapon.is_some_and(|w| self.objects.is_axe(&self.catalog, w));
         let terrain = self.level.terrain_at(x, y);
         let wanted = if door {
             // C asks for a tool that is both, which none is, so a monster
@@ -1286,7 +1290,7 @@ impl Game {
         }
         if let Some(weapon) = m.weapon {
             // Is using a polearm and in range.
-            if self.is_polearm(weapon) && distance <= MONSTER_POLE_DISTANCE {
+            if self.objects.is_polearm(&self.catalog, weapon) && distance <= MONSTER_POLE_DISTANCE {
                 return (APPROACH_AWAY, 0, 0);
             }
             // Has a throw-and-return weapon.

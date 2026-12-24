@@ -166,12 +166,12 @@ impl Game {
             let things = self.objects.next_here_chain(pile);
             below = things.len();
             if below == 1 {
-                let several = self.is_plural(top);
+                let several = self.objects.is_plural(&self.catalog, top);
                 let name = self.full_object_name(top);
                 let are = if several { "are" } else { "is" };
                 self.there(&format!("{are} {name} under the {liquid} here."));
                 // "Pair of boots" is singular but "beneath it" sounds strange.
-                under_what = if several || self.pair_of(top) {
+                under_what = if several || self.objects.pair_of(&self.catalog, top) {
                     "under them"
                 } else {
                     "beneath it"

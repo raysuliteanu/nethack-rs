@@ -10,12 +10,14 @@
 //! C: weapon.c
 
 use crate::command::ECMD_OK;
+use crate::game::Catalog;
 use crate::game::ObjectId;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
 };
+use crate::object::ObjectStore;
 use crate::object::names::grammar::plural_suffix;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::SkillKind;
@@ -71,7 +73,8 @@ impl Game {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
-            self.weapon_type(self.hero_extras.worn.weapon)
+            self.objects
+                .weapon_type(&self.catalog, self.hero_extras.worn.weapon)
         }
     }
 
@@ -276,10 +279,12 @@ impl Game {
             _ => 6,
         }
     }
+}
 
+impl ObjectStore {
     /// The kind of weapon `object` is, or else the kind of thing.
     /// C: weapon.c:weapon_descr()
-    pub(crate) fn weapon_description(&self, object: ObjectId) -> String {
+    pub(crate) fn weapon_description(&self, catalog: &Catalog, object: ObjectId) -> String {
         // C `skill_names_indices[]`, as far as weapons go, and
         // `odd_skill_names[]` (the Errs).
         const SKILL_NAMES: [Result<ObjectTypeId, &str>; 28] = [
@@ -312,17 +317,17 @@ impl Game {
             Err("whip"),
             Ok(UNICORN_HORN),
         ];
-        let o = self.objects.get(object);
+        let o = self.get(object);
         let object_name = |object_type: ObjectTypeId| {
-            self.catalog.object_types.types[object_type.index()]
+            catalog.object_types.types[object_type.index()]
                 .name
                 .unwrap_or_default()
         };
         let class_name = nethack_data::tables::DEF_OC_SYMS[o.class as usize]
             .name
             .unwrap_or_default();
-        let skill = self.weapon_type(Some(object));
-        let ammo = self.is_ammo(object);
+        let skill = self.weapon_type(catalog, Some(object));
+        let ammo = self.is_ammo(catalog, object);
         let description = match skill {
             P_NONE
                 if matches!(
@@ -356,52 +361,52 @@ impl Game {
     }
 
     /// C macro: obj.h:bimanual()
-    pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
+    pub(crate) fn bimanual(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let o = self.get(object);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-            && self.catalog.object_types.types[o.kind.index()].big
+            && catalog.object_types.types[o.kind.index()].big
     }
 
     /// C macro: obj.h:is_ammo()
-    pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
-        let c = self.objects.get(object).class;
+    pub(crate) fn is_ammo(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let c = self.get(object).class;
         (c == WEAPON_CLASS || c == GEM_CLASS)
-            && (-P_CROSSBOW.0..=-P_BOW.0).contains(&self.object_skill(object))
+            && (-P_CROSSBOW.0..=-P_BOW.0).contains(&self.object_skill(catalog, object))
     }
 
     /// C macro: obj.h:is_launcher()
-    pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == WEAPON_CLASS
-            && (P_BOW.0..=P_CROSSBOW.0).contains(&self.object_skill(object))
+    pub(crate) fn is_launcher(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.get(object).class == WEAPON_CLASS
+            && (P_BOW.0..=P_CROSSBOW.0).contains(&self.object_skill(catalog, object))
     }
 
     /// C macro: obj.h:is_missile()
-    pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
-        let c = self.objects.get(object).class;
+    pub(crate) fn is_missile(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        let c = self.get(object).class;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
-            && (-P_BOOMERANG.0..=-P_DART.0).contains(&self.object_skill(object))
+            && (-P_BOOMERANG.0..=-P_DART.0).contains(&self.object_skill(catalog, object))
     }
 
     /// C macro: obj.h:is_weptool()
-    pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE.0
+    pub(crate) fn is_weapon_tool(&self, catalog: &Catalog, object: ObjectId) -> bool {
+        self.get(object).class == TOOL_CLASS && self.object_skill(catalog, object) != P_NONE.0
     }
 
-    pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
-        self.catalog.object_types.types[self.objects.get(object).kind.index()].subtype
+    pub(crate) fn object_skill(&self, catalog: &Catalog, object: ObjectId) -> i8 {
+        catalog.object_types.types[self.get(object).kind.index()].subtype
     }
 
     /// The skill object `object` is used with.
     /// C: weapon.c:weapon_type()
-    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> SkillKind {
+    pub(crate) fn weapon_type(&self, catalog: &Catalog, object: Option<ObjectId>) -> SkillKind {
         let Some(object) = object else {
             return P_BARE_HANDED_COMBAT;
         };
-        let c = self.objects.get(object).class;
+        let c = self.get(object).class;
         if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
             return P_NONE;
         }
-        SkillKind(self.object_skill(object).abs())
+        SkillKind(self.object_skill(catalog, object).abs())
     }
 }
 

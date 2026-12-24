@@ -802,7 +802,9 @@ impl Game {
         {
             let kind = self.objects.get(object).kind.index();
             let resists = self.catalog.object_types.types[kind].property == DISINT_RES
-                || self.object_resists(object, 5, 50)
+                || self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 5, 50)
                 || self.is_quest_artifact(object)
                 || amulet == Some(object);
             if !resists {
@@ -1258,7 +1260,7 @@ impl Game {
                 "in the distance"
             };
             self.you_hear(&format!("a horn being played {place}."));
-            self.unknow_object(horn); // Hero loses info when unseen obj is used.
+            self.objects.unknow_object(&self.catalog, horn); // Hero loses info when unseen obj is used.
         }
         self.objects.get_mut(horn).special -= 1; // Use a charge.
     }

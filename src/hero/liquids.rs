@@ -517,7 +517,7 @@ impl Game {
         let (mut burnt, mut told) = (0, 0);
         if let Some(boots) = self.hero_extras.worn.boots.filter(|&b| {
             let o = self.objects.get(b);
-            o.in_use || (self.is_organic(b) && !o.erosion_proof)
+            o.in_use || (self.objects.is_organic(&self.catalog, b) && !o.erosion_proof)
         }) {
             let what = self.your_object_with_verb_capitalized(boots, Some("burst"));
             self.print_message(&format!("{what} into flame!"));
@@ -598,12 +598,14 @@ impl Game {
             }
             let (kind, class, proof) = (o.kind, o.class, o.erosion_proof);
             // For invocation items.
-            if (self.is_organic(object) || class == POTION_CLASS)
+            if (self.objects.is_organic(&self.catalog, object) || class == POTION_CLASS)
                 && !proof
                 && self.catalog.object_types.types[kind.index()].property != FIRE_RES
                 && kind != SCR_FIRE
                 && kind != SPE_FIREBALL
-                && !self.object_resists(object, 0, 0)
+                && !self
+                    .objects
+                    .object_resists(&self.catalog, &mut self.rng, object, 0, 0)
             {
                 self.objects.get_mut(object).in_use = true;
             }

@@ -415,7 +415,7 @@ impl Game {
             let object = self.make_object(GOLD_PIECE, true, false);
             let quantity = 1 + i64::from(self.rng.roll(gold_percent));
             self.objects.get_mut(object).quantity = quantity;
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
             self.add_to_monster_inventory(monster, object);
         }
@@ -491,7 +491,7 @@ impl Game {
             }
             let more = i64::from(self.rng.below(3));
             self.objects.get_mut(object).quantity += more;
-            let weight = self.weight(object) as u32;
+            let weight = self.objects.weight(&self.catalog, object) as u32;
             self.objects.get_mut(object).weight = weight;
         }
     }

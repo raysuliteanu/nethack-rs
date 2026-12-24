@@ -181,7 +181,7 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
                 game.level_generation.lua_object_slots[low.slot] = Some(Some(object));
                 game.objects.get_mut(object).lua_reference_count += references;
             }
-            let weight = game.weight(boxobj) as u32;
+            let weight = game.objects.weight(&game.catalog, boxobj) as u32;
             game.objects.get_mut(boxobj).weight = weight;
         }
         0
@@ -341,7 +341,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"oerodeproof", i64::from(o.erosion_proof));
             set_int(state, c"olocked", i64::from(o.locked));
             set_int(state, c"obroken", i64::from(o.lock_broken));
-            if game.is_poisonable(id) {
+            if game.objects.is_poisonable(&game.catalog, id) {
                 set_int(state, c"opoisoned", i64::from(o.trapped));
             } else {
                 set_int(state, c"otrapped", i64::from(o.trapped));

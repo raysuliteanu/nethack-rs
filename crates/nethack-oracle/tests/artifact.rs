@@ -113,7 +113,8 @@ fn restricted_names_match_c() {
                     let c_restricted = unsafe { c::restrict_name(c_obj, cname.as_ptr()) } != 0;
                     assert_eq!(
                         c_restricted,
-                        game.restrict_name(object, name.as_bytes()),
+                        game.objects
+                            .restrict_name(&game.catalog, object, name.as_bytes()),
                         "{role}: restrict_name(type {} x{quan}, {name:?})",
                         object_type.0
                     );
@@ -155,13 +156,21 @@ fn existence_and_discoveries_match_c() {
                 let c_has = unsafe { c::spec_ability(c_obj, abil as _) } != 0;
                 assert_eq!(
                     c_has,
-                    game.has_special_ability(object, ArtifactEffects::from_bits_retain(abil)),
+                    game.objects.has_special_ability(
+                        &game.catalog,
+                        object,
+                        ArtifactEffects::from_bits_retain(abil)
+                    ),
                     "spec_ability"
                 );
             }
             // SAFETY: as above.
             let c_luck = unsafe { c::confers_luck(c_obj) } != 0;
-            assert_eq!(c_luck, game.confers_luck(object), "confers_luck");
+            assert_eq!(
+                c_luck,
+                game.objects.confers_luck(&game.catalog, object),
+                "confers_luck"
+            );
             // SAFETY: as above.
             unsafe { c::find_artifact(c_obj) };
             game.find_artifact(object);
@@ -170,7 +179,10 @@ fn existence_and_discoveries_match_c() {
         let luck = unsafe { c::mksobj(LUCKSTONE.0.into(), 0, 0) };
         let rust_luck = game.make_object(LUCKSTONE, false, false);
         // SAFETY: luck is live.
-        assert!(unsafe { c::confers_luck(luck) } != 0 && game.confers_luck(rust_luck));
+        assert!(
+            unsafe { c::confers_luck(luck) } != 0
+                && game.objects.confers_luck(&game.catalog, rust_luck)
+        );
         assert_eq!(
             c_artiexist(),
             game.catalog.artifacts.states,

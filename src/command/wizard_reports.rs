@@ -432,7 +432,7 @@ impl Game {
                 quantity: 1,
                 ..crate::object::Object::default()
             });
-            let weight = self.weight(object);
+            let weight = self.objects.weight(&self.catalog, object);
             let class = self.catalog.object_types.types[kind.index()].class;
             {
                 let o = self.objects.get_mut(object);
@@ -444,8 +444,8 @@ impl Game {
                 continue;
             }
             let toss = self.toss_kind(object);
-            let crossbow =
-                toss == Toss::LauncherFiredAmmo && self.weapon_type(weapon) == P_CROSSBOW;
+            let crossbow = toss == Toss::LauncherFiredAmmo
+                && self.objects.weapon_type(&self.catalog, weapon) == P_CROSSBOW;
             // Crossbow range is independent of strength.
             let mut units = if crossbow {
                 18

@@ -572,7 +572,10 @@ impl Game {
     fn hero_hits_bars(&mut self, weapon: crate::game::ObjectId, x: i16, y: i16) {
         let hero = self.hero.position;
         let mut object = weapon;
-        if self.break_test(object) {
+        if self
+            .objects
+            .break_test(&self.catalog, &mut self.rng, object)
+        {
             if self.objects.get(object).quantity > 1 {
                 object = self.split_object(object, 1);
             } else {
@@ -650,7 +653,8 @@ impl Game {
         });
         let sting = self.wields_artifact(ART_STING);
         let burns = weapon.is_some_and(|w| {
-            self.artifact_of(w)
+            self.objects
+                .artifact_of(&self.catalog, w)
                 .is_some_and(|a| a.attack.damage_type == AD_FIRE)
         });
         if let Some(weapon) = weapon.filter(|_| sting || burns) {
@@ -659,13 +663,13 @@ impl Game {
             let how = if sting { "cuts" } else { "burns" };
             self.print_message(&format!("{name} {how} through the web!"));
         } else if let Some(weapon) = weapon.filter(|&w| {
-            !self.is_blade(w)
+            !self.objects.is_blade(&self.catalog, w)
                 && (!self.hero.two_weapon
                     || !self
                         .hero_extras
                         .worn
                         .swap_weapon
-                        .is_some_and(|s| self.is_blade(s)))
+                        .is_some_and(|s| self.objects.is_blade(&self.catalog, s)))
         }) {
             let what = self.useless_web_cutters(weapon);
             self.you_cant(&format!("cut a web with {what}!"));
@@ -694,13 +698,18 @@ impl Game {
             String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
                 .into_owned()
         };
-        let first = self.weapon_description(weapon);
+        let first = self.objects.weapon_description(&self.catalog, weapon);
         let second = self
             .hero_extras
             .worn
             .swap_weapon
             .filter(|_| self.hero.two_weapon)
-            .map(|w| (self.weapon_description(w), self.objects.get(w).quantity));
+            .map(|w| {
+                (
+                    self.objects.weapon_description(&self.catalog, w),
+                    self.objects.get(w).quantity,
+                )
+            });
         // Second weapon will only be mentioned if it has a different
         // description from primary.
         let other = second.as_ref().filter(|(name, _)| *name != first);
@@ -1038,7 +1047,7 @@ impl Game {
             self.hero_extras
                 .worn
                 .boots
-                .is_some_and(|b| self.looks_like(b, "snow boots"))
+                .is_some_and(|b| self.objects.looks_like(&self.catalog, b, "snow boots"))
                 || self.resists_cold(skater)
                 || self.flying()
                 || t.is_floater()
