@@ -686,7 +686,7 @@ impl Game {
             }
             self.action_context.polearm.hit_monster = Some(monster);
             let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
-            if snickersnee && self.action_context.snickersnee_turn == self.moves {
+            if snickersnee && self.action_context.snickersnee_turn == self.clock.moves {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;
             }
@@ -696,7 +696,7 @@ impl Game {
             // Snickersnee allows one free hit from a distance per turn.
             if snickersnee {
                 free_hit = true;
-                self.action_context.snickersnee_turn = self.moves;
+                self.action_context.snickersnee_turn = self.clock.moves;
                 if !self.deaf() {
                     self.print_message("Shkinng!");
                 }

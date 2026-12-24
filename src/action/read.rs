@@ -303,7 +303,7 @@ impl Game {
     fn erode_object_text(&mut self, object: ObjectId, text: &str) -> String {
         let o = self.objects.get(object);
         let erosion = o.erosion.max(o.corrosion) as usize;
-        let seed = o.id ^ self.birthday as u32;
+        let seed = o.id ^ self.clock.birthday as u32;
         let mut buf = text.as_bytes().to_vec();
         if erosion != 0 {
             let count = buf.len() * erosion / 6;
@@ -329,14 +329,14 @@ impl Game {
     /// What Hawaiian shirt `object` is patterned with.
     /// C: read.c:hawaiian_motif()
     pub(crate) fn hawaiian_motif(&self, object: ObjectId) -> &'static str {
-        let motif = self.objects.get(object).id ^ self.birthday as u32;
+        let motif = self.objects.get(object).id ^ self.clock.birthday as u32;
         HAWAIIAN_MOTIFS[motif as usize % HAWAIIAN_MOTIFS.len()]
     }
 
     /// The design of Hawaiian shirt `object`.
     /// C: read.c:hawaiian_design()
     fn hawaiian_design(&self, object: ObjectId) -> String {
-        let background = self.objects.get(object).id ^ !(self.birthday as u32);
+        let background = self.objects.get(object).id ^ !(self.clock.birthday as u32);
         let background = an(HAWAIIAN_BGS[background as usize % HAWAIIAN_BGS.len()]);
         format!(
             "{} on {background} background",

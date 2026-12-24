@@ -741,7 +741,7 @@ impl crate::game::Game {
         }) {
             position_flags |= 2;
         }
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let m = self.monsters.get_mut(id);
         m.state |= MON_MIGRATING;
         m.worm_number = num_segs;

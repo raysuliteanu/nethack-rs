@@ -1202,7 +1202,9 @@ impl Game {
     pub(crate) fn set_buc_known(&mut self, object: ObjectId, known: bool) {
         if self.objects.get(object).buc_known != known {
             self.objects.get_mut(object).buc_known = known;
-            if self.objects.get(object).location == crate::object::OBJ_INVENT && self.moves > 1 {
+            if self.objects.get(object).location == crate::object::OBJ_INVENT
+                && self.clock.moves > 1
+            {
                 self.update_inventory();
             }
         }

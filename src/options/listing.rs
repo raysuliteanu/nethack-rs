@@ -92,7 +92,7 @@ impl Game {
     /// C: options.c:all_options_msgtypes()
     /// C: options.c:all_options_apes()
     pub(crate) fn options_file(&mut self) -> String {
-        let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+        let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
         let mut file = format!(
             "# NetHack config, saved {}\n#\n",
             crate::support::calendar::yyyymmddhhmmss(&now)

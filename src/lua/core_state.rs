@@ -241,7 +241,7 @@ impl Game {
         }
         self.last_inventory_letter = 51; // The next is 'a'.
         self.core_script.stored_game = Some(Box::new(StoredGame {
-            moves: self.moves,
+            moves: self.clock.moves,
             inventory,
             hero: self.hero,
             discoveries: self.object_types.discoveries.clone(),
@@ -255,8 +255,8 @@ impl Game {
     /// C: nhlua.c:nhl_gamestate()
     /// C: nhlua.c:free_tutorial()
     fn restore_stored_game(&mut self, stored: StoredGame) {
-        self.moves = stored.moves;
-        self.print_message(&format!("Resetting time to move #{}.", self.moves));
+        self.clock.moves = stored.moves;
+        self.print_message(&format!("Resetting time to move #{}.", self.clock.moves));
         self.last_inventory_letter = 51;
         while let Some(object) = self.inventory {
             self.use_up_all(object);

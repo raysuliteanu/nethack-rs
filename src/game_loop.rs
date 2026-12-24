@@ -286,8 +286,8 @@ impl Game {
             self.explore_mode_command();
         }
         // C starts `hero_sequence` at this too, for turn 1.
-        self.loop_state.hero_sequence = self.moves << 3;
-        let now = LocalTime::from_epoch(self.now);
+        self.loop_state.hero_sequence = self.clock.moves << 3;
+        let now = LocalTime::from_epoch(self.clock.now);
         self.flags.moon_phase = phase_of_the_moon(&now) as u32;
         match self.flags.moon_phase as i32 {
             FULL_MOON => {
@@ -413,7 +413,7 @@ impl Game {
             if self.instance_flags.highlight_delta != 0 {
                 self.end_highlights();
             }
-            if self.moves >= self.action_context.seer_turn {
+            if self.clock.moves >= self.action_context.seer_turn {
                 if (self.hero.special_items.amulet || self.clairvoyant())
                     && !self.topology.in_endgame(self.hero.level)
                     && !self.clairvoyance_blocked()
@@ -421,7 +421,8 @@ impl Game {
                     self.map_vicinity(None);
                 }
                 // On average again 30 turns from now.
-                self.action_context.seer_turn = self.moves + i64::from(self.rng.range(31, 15));
+                self.action_context.seer_turn =
+                    self.clock.moves + i64::from(self.rng.range(31, 15));
             }
             if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
                 self.sink_into_lava();
@@ -536,7 +537,7 @@ impl Game {
             && (if !self.action_context.travel {
                 self.multi_turn % 7 == 0
             } else {
-                self.moves % 7 == 0
+                self.clock.moves % 7 == 0
             })
         {
             if self.flags.time && self.action_context.run_mode != 0 {
@@ -568,15 +569,15 @@ impl Game {
         self.hero_movement_amount(load);
         self.record_hero_track();
 
-        self.moves += 1;
+        self.clock.moves += 1;
         // Never let 'moves' wrap.
-        if self.moves >= 1_000_000_000 {
+        if self.clock.moves >= 1_000_000_000 {
             let messages = self.windows.message;
             self.window.display_window(messages, true);
             self.urgent_message("The dungeon capitulates.");
             self.end_game_alive(crate::end_of_game::Death::Escaped);
         }
-        self.loop_state.hero_sequence = self.moves << 3;
+        self.loop_state.hero_sequence = self.clock.moves << 3;
         if self.flags.time && self.action_context.run_mode == 0 {
             self.display_state.update_status_time = true;
         }
@@ -611,7 +612,7 @@ impl Game {
             } else {
                 10
             };
-            if self.moves % period == 0 {
+            if self.clock.moves % period == 0 {
                 self.overexert_hit_points();
             }
         }
@@ -787,10 +788,10 @@ impl Game {
                 let loses = hit_points > 1
                     && !regenerates
                     && self.rng.below(hit_points) > self.rng.below(8)
-                    && (!halved || self.moves % 2 == 0);
+                    && (!halved || self.clock.moves % 2 == 0);
                 -i32::from(loses)
             } else if hit_points < most
-                && (self.hero_can_regenerate() || (encumbrance_ok && self.moves % 20 == 0))
+                && (self.hero_can_regenerate() || (encumbrance_ok && self.clock.moves % 20 == 0))
             {
                 1
             } else {
@@ -841,7 +842,7 @@ impl Game {
             }
             / 6;
         if self.hero.energy < self.hero.max_energy
-            && ((load < crate::hero::movement::MOD_ENCUMBER && self.moves % period == 0)
+            && ((load < crate::hero::movement::MOD_ENCUMBER && self.clock.moves % period == 0)
                 || self.energy_regeneration())
         {
             let mut upper = (i32::from(self.current_attribute(crate::tables::ids::A_WIS))

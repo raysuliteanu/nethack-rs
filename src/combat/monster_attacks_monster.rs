@@ -151,10 +151,11 @@ impl Game {
     fn hear_fight(&mut self, aggressor: MonsterId, attack: &Attack) {
         let far = self.monster_distance_to_hero(aggressor) > 15;
         if !self.deaf()
-            && (far != self.fight_state.far_noise || self.moves - self.fight_state.noise_time > 10)
+            && (far != self.fight_state.far_noise
+                || self.clock.moves - self.fight_state.noise_time > 10)
         {
             self.fight_state.far_noise = far;
-            self.fight_state.noise_time = self.moves;
+            self.fight_state.noise_time = self.clock.moves;
             let what = if attack.kind == AT_EXPL {
                 "an explosion"
             } else {
@@ -625,7 +626,7 @@ impl Game {
         // monster might get an attack out of sequence (i.e. before its move)
         // in some cases, in which case this still counts as its move for the
         // round and it shouldn't move again.
-        let moves = self.moves;
+        let moves = self.clock.moves;
         self.monsters.get_mut(aggressor).last_move = moves;
         self.fight_state.skip_brain_eating = false;
 

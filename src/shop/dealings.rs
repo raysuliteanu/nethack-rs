@@ -2294,7 +2294,7 @@ impl Game {
                 return;
             }
         }
-        let moves = self.moves;
+        let moves = self.clock.moves;
         if let Some(d) = self
             .level
             .damage

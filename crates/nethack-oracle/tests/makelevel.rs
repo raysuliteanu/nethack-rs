@@ -112,11 +112,12 @@ fn assert_level_matches_c_as(
     // Distinct turns in every game, for every level of every dungeon: C's
     // align_shift() caches the special-level lookup by turn in statics
     // that outlive a game (UB-008).
-    rust.moves = 1 + seed as i64 * 10_000 + i64::from(address.dungeon) * 100 + i64::from(level);
+    rust.clock.moves =
+        1 + seed as i64 * 10_000 + i64::from(address.dungeon) * 100 + i64::from(level);
     oracle.load_game(&rust);
     // SAFETY: the oracle owns the C globals; mklev() sets in_mklev.
     unsafe {
-        (*(&raw mut g::svm)).moves = rust.moves;
+        (*(&raw mut g::svm)).moves = rust.clock.moves;
         (*(&raw mut g::gi)).in_mklev = 1;
     }
     oracle.seed(seed, seed);

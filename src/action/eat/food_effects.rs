@@ -75,7 +75,7 @@ impl Game {
             }
             EGG => {
                 // C stale_egg()
-                if self.moves - age > 2 * 200 {
+                if self.clock.moves - age > 2 * 200 {
                     self.print_message("Ugh.  Rotten egg.");
                     let n = self.intrinsic_timeout_of(VOMITING) + i64::from(self.rng.dice(10, 4));
                     self.make_vomiting(n, true);
@@ -291,7 +291,7 @@ impl Game {
         self.stop_occupation();
         self.set_multi_turn(how_long);
         self.loop_state.multi_reason = Some("sleeping".to_owned());
-        self.hero.fell_asleep_at = self.moves;
+        self.hero.fell_asleep_at = self.clock.moves;
         self.loop_state.can_move_message = Some(
             if wake_message {
                 "You wake up."

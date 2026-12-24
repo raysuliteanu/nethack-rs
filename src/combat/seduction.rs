@@ -377,7 +377,7 @@ impl Game {
     fn seducer_gives_up(&mut self, monster: MonsterId, seen: bool) {
         if !self.deaf() {
             let today = crate::support::calendar::yyyymmdd(
-                &crate::support::calendar::LocalTime::from_epoch(self.now),
+                &crate::support::calendar::LocalTime::from_epoch(self.clock.now),
             );
             let leap_day = today % 10_000 == 229;
             if leap_day && self.monsters.get(monster).female {

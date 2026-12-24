@@ -1030,7 +1030,14 @@ impl Game {
         }
         if !attempt.wand_text.is_empty() {
             let (buf, pristine_text) = (attempt.wand_text.clone(), attempt.pristine_text.clone());
-            self.make_engraving_at(x, y, &buf, Some(&pristine_text), self.moves, attempt.kind);
+            self.make_engraving_at(
+                x,
+                y,
+                &buf,
+                Some(&pristine_text),
+                self.clock.moves,
+                attempt.kind,
+            );
             if !self.blind() {
                 self.print_message_the(&format!("engraving now reads: \"{buf}\"."));
                 let i = self.engraving_at(x, y).expect("just made");
@@ -1399,7 +1406,7 @@ impl Game {
             truncate = false;
         }
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
-        let time = self.moves - i64::from(self.multi_turn);
+        let time = self.clock.moves - i64::from(self.multi_turn);
         self.make_engraving_at(x, y, &buf, None, time, kind);
         let i = self.engraving_at(x, y).expect("just made");
         let engraving = &mut self.level.engravings[i];

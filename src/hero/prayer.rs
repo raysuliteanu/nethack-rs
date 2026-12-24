@@ -1365,8 +1365,8 @@ impl Game {
             self.hero.prayer_timeout += kick * self.random_around(1000);
         }
         // This is for players (using the fuzzer, say) who last very long.
-        if self.moves > 100_000 {
-            let more = (self.moves - 100_000) / 100;
+        if self.clock.moves > 100_000 {
+            let more = (self.clock.moves - 100_000) / 100;
             let most = i64::from(32767 - self.hero.prayer_timeout);
             self.hero.prayer_timeout += more.min(most) as i32;
         }
@@ -2094,7 +2094,7 @@ impl Game {
     fn sacrifice_value(&self, offering: ObjectId) -> i32 {
         let o = self.objects.get(offering);
         if o.corpse_species != i32::from(PM_ACID_BLOB.0)
-            && self.moves > self.peek_at_iced_corpse_age(offering) + 50
+            && self.clock.moves > self.peek_at_iced_corpse_age(offering) + 50
         {
             return 0;
         }
@@ -2141,7 +2141,7 @@ impl Game {
         } else if own == altar {
             // When different from altar, and altar is same as yours, it's a
             // very good action.
-            let limit = (10 + self.moves / 200) as i32;
+            let limit = (10 + self.clock.moves / 200) as i32;
             if self.hero.alignment.record < limit {
                 self.you_feel(&format!("appropriately {}.", alignment_text(own)));
             } else {
@@ -2424,7 +2424,7 @@ impl Game {
         self.consume_offering(offering);
         self.you(&format!("sense a conflict between {god} and {altar_god}."));
         let level = self.hero.experience_level;
-        let limit = (ALIGNLIM_BASE + self.moves / 200) as i32;
+        let limit = (ALIGNLIM_BASE + self.clock.moves / 200) as i32;
         // The altar's god may send help, if the hero has been very good.
         let minion_comes = |g: &mut Self, threshold: i32| {
             let luck = g.luck();

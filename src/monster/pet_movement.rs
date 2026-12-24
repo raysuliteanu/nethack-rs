@@ -258,7 +258,7 @@ impl Game {
         y: i16,
         devour: bool,
     ) -> bool {
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let memory = self.tame_pet_memory_mut(monster).expect("a pet eats");
         memory.hungry_time = memory.hungry_time.max(moves);
         let mut nutrition = self.pet_nutrition(monster, object);
@@ -400,7 +400,7 @@ impl Game {
     /// Hungry pet `monster` weakens, and starves in the end; true if it died.
     /// C: dogmove.c:dog_hunger()
     fn pet_gets_hungry(&mut self, monster: MonsterId) -> bool {
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let Some(memory) = self.tame_pet_memory(monster).copied() else {
             return false;
         };
@@ -467,7 +467,7 @@ impl Game {
                 && self.rng.below(10) < memory.training
             {
                 self.monster_drops_all(monster, invisible, true);
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let memory = self.tame_pet_memory_mut(monster).expect("a pet");
                 if memory.training > 1 {
                     memory.training -= 1;
@@ -615,7 +615,7 @@ impl Game {
         if goal.kind == UNDEF
             || (goal.kind != DOGFOOD
                 && goal.kind != APPORT
-                && memory.is_some_and(|p| self.moves < p.hungry_time))
+                && memory.is_some_and(|p| self.clock.moves < p.hungry_time))
         {
             (goal.x, goal.y) = (hero_x, hero_y);
             if after && hero_distance <= 4 {
@@ -941,7 +941,7 @@ impl Game {
         // How hungry is the pet?
         let hungry = self
             .tame_pet_memory(monster)
-            .is_some_and(|p| self.moves > p.hungry_time + PET_HUNGRY);
+            .is_some_and(|p| self.clock.moves > p.hungry_time + PET_HUNGRY);
         // Identify the best target in a straight line from the pet; if there
         // is such a target, we'll let the pet attempt an attack.
         let target = self.best_pet_target(monster, forced);
@@ -1088,7 +1088,7 @@ impl Game {
                 None => {}
             }
             let memory = self.tame_pet_memory(monster).expect("a pet");
-            whistled = self.moves - memory.whistle_time < 5;
+            whistled = self.clock.moves - memory.whistle_time < 5;
         }
         let Some((goal, approach)) = self.choose_pet_goal(monster, after, hero_distance, whistled)
         else {
@@ -1205,7 +1205,7 @@ impl Game {
                     } else if reachable {
                         let food = self.pet_food_quality(monster, object);
                         let hungry_time = self.tame_pet_memory(monster).expect("a pet").hungry_time;
-                        if food < MANFOOD && (food < ACCFOOD || hungry_time <= self.moves) {
+                        if food < MANFOOD && (food < ACCFOOD || hungry_time <= self.clock.moves) {
                             // Note: our dog likes the food so much that he
                             // might eat it even when it conceals a cursed
                             // object.
@@ -1288,7 +1288,7 @@ impl Game {
         }
         if result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
             && self.rng.below(4) != 0
-            && self.monsters.get(other).last_move != self.moves
+            && self.monsters.get(other).last_move != self.clock.moves
         {
             let m = self.monsters.get(monster);
             let (monster_x, monster_y) = (m.position.x, m.position.y);

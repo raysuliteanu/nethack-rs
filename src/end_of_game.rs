@@ -602,8 +602,8 @@ impl Game {
         self.program_state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
-        self.play_time.total += self.now - self.play_time.counted_until;
-        self.play_time.counted_until = self.now;
+        self.clock.play_time.total += self.clock.now - self.clock.play_time.counted_until;
+        self.clock.play_time.counted_until = self.clock.now;
         // Only show blind and nudist if some tangible progress has been made;
         // always show ascension last.
         if self.hero.achievements[0] != 0 || !self.flags.beginner {
@@ -619,7 +619,7 @@ impl Game {
         }
         self.open_dump_log();
         // Sometimes you die on the first move. Life's not fair.
-        if self.moves <= 1 && how.hero_died() {
+        if self.clock.moves <= 1 && how.hero_died() {
             let zorkmids = self.currency(200);
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
@@ -1057,7 +1057,7 @@ impl Game {
     /// C: rip.c:genl_outrip()
     fn show_tombstone(&mut self, window: WindowId, how: Death, killer: Killer, gold: i64) {
         let story = self.story_of_death(how, killer, false, BUFSZ - 1);
-        let now = LocalTime::from_epoch(self.now);
+        let now = LocalTime::from_epoch(self.clock.now);
         let dumping = self.instance_flags.in_dumplog;
         let mut stone: Vec<Vec<char>> = TOMBSTONE
             .iter()
@@ -1153,7 +1153,7 @@ impl Game {
             self.write_ending(window, &line);
         }
         let (moves, level, most) = (
-            self.moves,
+            self.clock.moves,
             self.hero.experience_level,
             self.hero.max_hit_points,
         );

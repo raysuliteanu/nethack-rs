@@ -2671,7 +2671,7 @@ impl Game {
                 self.print_monster_message(Some(monster), &format!("{name} seems steadier now."));
             }
         }
-        let moves = self.moves;
+        let moves = self.clock.moves;
         if nutrition > 0
             && let Some(memory) = self.tame_pet_memory_mut(monster)
         {

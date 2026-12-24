@@ -377,11 +377,11 @@ impl Game {
             return;
         }
         let last = self.loop_state.besieged_at;
-        if last == 0 || self.moves - last > 200 {
+        if last == 0 || self.clock.moves - last > 200 {
             if last == 0 || self.rng.below(2) != 0 {
                 self.you_feel("besieged.");
             }
-            self.loop_state.besieged_at = self.moves;
+            self.loop_state.besieged_at = self.clock.moves;
         }
         // Elementals first, those not at home before others; then the weakest
         // other monster, any other, and a pet last of all.

@@ -181,7 +181,7 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             (*(&raw mut g::svm)).moves = 0;
             *(&raw mut g::u) = std::mem::zeroed();
         }
-        game.moves = 0;
+        game.clock.moves = 0;
         let context = format!("{role} seed {seed}");
 
         // SAFETY: the game is set up as newgame() leaves it here.

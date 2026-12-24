@@ -111,8 +111,8 @@ impl StartupOptions {
         } else {
             self.player_name.clone()
         };
-        game.birthday = self.birthday;
-        game.now = self.birthday;
+        game.clock.birthday = self.birthday;
+        game.clock.now = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".
         let role = role_from_name(&self.role);
         if role >= 0 {

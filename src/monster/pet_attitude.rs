@@ -30,7 +30,7 @@ impl Game {
     /// C macro: obj.h:stale_egg()
     pub(crate) fn is_stale_egg(&self, object: ObjectId) -> bool {
         const MAX_EGG_HATCH_TIME: i64 = 200;
-        self.moves - self.objects.get(object).age > 2 * MAX_EGG_HATCH_TIME
+        self.clock.moves - self.objects.get(object).age > 2 * MAX_EGG_HATCH_TIME
     }
 
     /// How good `object` is for pet `monster`: `DOGFOOD`, `CADAVER` and so
@@ -115,7 +115,7 @@ impl Game {
         // Even carnivores will eat carrots if they're temporarily blind.
         let blind = !m.can_see && t.has_eyes();
         let old_corpse = |g: &Game| {
-            g.peek_at_iced_corpse_age(object) + 50 <= g.moves
+            g.peek_at_iced_corpse_age(object) + 50 <= g.clock.moves
                 && species != PM_LIZARD
                 && species != PM_LICHEN
         };
@@ -293,7 +293,7 @@ impl Game {
             let quality = self.pet_food_quality(monster, food);
             let hungry = self
                 .tame_pet_memory(monster)
-                .is_some_and(|p| p.hungry_time <= self.moves);
+                .is_some_and(|p| p.hungry_time <= self.clock.moves);
             if quality != DOGFOOD && !(quality <= ACCFOOD && hungry) {
                 return false;
             }
@@ -478,7 +478,7 @@ impl Game {
             }
         } else {
             // It's still a pet; start a clean pet-slate now.
-            let moves = self.moves;
+            let moves = self.clock.moves;
             if let Some(p) = self.tame_pet_memory_mut(monster) {
                 p.revivals += 1;
                 p.killed_by_hero = false;

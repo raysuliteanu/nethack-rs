@@ -159,9 +159,9 @@ impl Game {
     /// C: artifact.c:arti_invoke_cost()
     /// C: artifact.c:arti_invoke_cost_pw()
     fn pay_invoke_cost(&mut self, object: ObjectId, power: u8) -> bool {
-        if self.objects.get(object).age <= self.moves {
+        if self.objects.get(object).age <= self.clock.moves {
             let rest = self.random_around(100);
-            self.objects.get_mut(object).age = self.moves + i64::from(rest);
+            self.objects.get_mut(object).age = self.clock.moves + i64::from(rest);
             return true;
         }
         // As for a level 5 spell.
@@ -182,14 +182,14 @@ impl Game {
         self.hero.properties[property].extrinsic ^= W_ARTI;
         let p = self.hero.properties[property];
         let on = p.extrinsic.contains(W_ARTI);
-        if on && self.objects.get(object).age > self.moves {
+        if on && self.objects.get(object).age > self.clock.moves {
             self.hero.properties[property].extrinsic ^= W_ARTI;
             self.artifact_ignores_hero(object);
             return;
         } else if !on {
             // When turning off property, determine downtime.
             let rest = self.random_around(100);
-            self.objects.get_mut(object).age = self.moves + i64::from(rest);
+            self.objects.get_mut(object).age = self.clock.moves + i64::from(rest);
         }
         if p.extrinsic.intersects(!W_ARTI) || p.intrinsic != 0 {
             // The hero had the property from some other source too.
@@ -487,7 +487,7 @@ impl Game {
     /// No direction was picked for the power of `object`.
     fn invoke_nowhere(&mut self, object: ObjectId) -> i32 {
         self.print_message("Never mind.");
-        self.objects.get_mut(object).age = self.moves;
+        self.objects.get_mut(object).age = self.clock.moves;
         ECMD_CANCEL
     }
 
@@ -585,7 +585,7 @@ impl Game {
             if self.is_artifact(object) && self.artifact_entry(object).invoke_property == LEVITATION
             {
                 let rest = i64::from(self.random_around(100));
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let o = self.objects.get_mut(object);
                 o.age = o.age.max(moves) + rest;
             }

@@ -780,7 +780,7 @@ impl Game {
             self.sell_object(object, hero.x, hero.y);
         }
         if icebox && !Self::age_is_relative(object_type) {
-            let moves = self.moves;
+            let moves = self.clock.moves;
             let o = self.objects.get_mut(object);
             o.age = moves - o.age;
             let (timed, globby) = (o.timer_count != 0, o.globby);
@@ -868,7 +868,7 @@ impl Game {
     /// Lets `object`, out of an ice box, age again.
     /// C: pickup.c:removed_from_icebox()
     pub(crate) fn removed_from_icebox(&mut self, object: ObjectId) {
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let o = self.objects.get_mut(object);
         if Self::age_is_relative(o.kind) {
             return;
@@ -956,7 +956,7 @@ impl Game {
             self.print_message_the(&format!("{cat} inside the box is dead!"));
         }
         if let Some(cat) = self.objects.get(box_).contents {
-            self.objects.get_mut(cat).age = self.moves;
+            self.objects.get_mut(cat).age = self.clock.moves;
             self.set_corpse_species(cat, i32::from(PM_HOUSECAT.0));
             self.name_object(cat, "Schroedinger's Cat", 0);
             if !self.action_context.monster_moving {

@@ -20,7 +20,7 @@ fn new_game_state_matches_c_defaults() {
         game.action_context,
         "context: C left, Rust right"
     );
-    assert_eq!(c_moves(), game.moves, "moves");
+    assert_eq!(c_moves(), game.clock.moves, "moves");
 }
 
 /// The C size that `Game::new_game` writes as a constant.

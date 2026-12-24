@@ -90,7 +90,7 @@ impl Game {
                 // Prepare to take it off the map.
                 let segments = self.monster_leave(monster);
                 self.release_monster(monster);
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let next = self.following_pets;
                 let m = self.monsters.get_mut(monster);
                 m.next = next;
@@ -267,7 +267,7 @@ impl Game {
         // The monster arrived on this level independently of the player. Heal
         // it for time spent in limbo.
         let mut wander = 0;
-        let away = self.moves - 1 - self.monsters.get(monster).last_move;
+        let away = self.clock.moves - 1 - self.monsters.get(monster).last_move;
         if away > 0 {
             self.monster_catches_up(monster, away);
             // Let monster move a bit on new level.
@@ -483,8 +483,8 @@ impl Game {
         let t = self.monster_type_of(monster);
         if (t.carnivorous() || t.herbivorous())
             && let Some(hungry) = self.tame_pet_memory(monster).map(|p| p.hungry_time)
-            && ((self.moves > hungry + 500 && self.monsters.get(monster).hit_points < 3)
-                || self.moves > hungry + 750)
+            && ((self.clock.moves > hungry + 500 && self.monsters.get(monster).hit_points < 3)
+                || self.clock.moves > hungry + 750)
         {
             let m = self.monsters.get_mut(monster);
             m.tameness = 0;
@@ -498,7 +498,7 @@ impl Game {
         // Recover lost hit points.
         let healed = if t.regenerates() { turns } else { turns / 20 };
         self.heal_monster(monster, healed, 0);
-        let moves = self.moves;
+        let moves = self.clock.moves;
         self.monsters.get_mut(monster).last_move = moves;
     }
 

@@ -833,10 +833,10 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         std::process::exit(game.exit_status);
     }));
     game.input_hook = Some(Box::new(|game: &mut Game| {
-        game.now = crate::support::calendar::current_time();
+        game.clock.now = crate::support::calendar::current_time();
     }));
-    game.now = crate::support::calendar::current_time();
-    game.birthday = game.now;
+    game.clock.now = crate::support::calendar::current_time();
+    game.clock.birthday = game.clock.now;
     let directory = ["NETHACKDIR", "HACKDIR"]
         .into_iter()
         .find_map(crate::options::environment_variable);

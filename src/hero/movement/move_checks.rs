@@ -116,7 +116,7 @@ impl Game {
             && self.flags.runmode != RUN_TPORT
         {
             // Leap mode updates every 7th step; walk and crawl every step.
-            if self.flags.runmode != RUN_LEAP || self.moves % 7 == 0 {
+            if self.flags.runmode != RUN_LEAP || self.clock.moves % 7 == 0 {
                 // moveloop() suppresses time_botl while running.
                 self.display_state.update_status_time = self.flags.time;
                 self.cursor_on_hero();

@@ -724,7 +724,7 @@ impl Game {
             if race.initial_random > 0 {
                 hit_points += self.rng.roll(race.initial_random.into());
             }
-            if self.moves == 0 {
+            if self.clock.moves == 0 {
                 self.hero.alignment.kind =
                     crate::tables::ALIGNS[self.flags.initial_alignment as usize].value;
                 self.hero.alignment.record = self.role.initial_alignment_record.into();
@@ -1035,7 +1035,7 @@ impl Game {
             self.hero.attribute_exercise.values[i] =
                 (i32::from(self.hero.attribute_exercise.values[i]) + delta) as i8;
         }
-        if self.moves > 0 && (i == A_STR || i == A_CON) {
+        if self.clock.moves > 0 && (i == A_STR || i == A_CON) {
             self.encumbrance_message();
         }
     }
@@ -1044,7 +1044,7 @@ impl Game {
     /// add up over time.
     /// C: attrib.c:exerper()
     fn periodic_exercise(&mut self) {
-        if self.moves % 10 == 0 {
+        if self.clock.moves % 10 == 0 {
             // Hunger checks.
             let h = self.hero.nutrition;
             let hunger_state = if h > 1000 {
@@ -1092,7 +1092,7 @@ impl Game {
             }
         }
         // Status checks.
-        if self.moves % 5 == 0 {
+        if self.clock.moves % 5 == 0 {
             if self.hero.properties[CLAIRVOYANT].intrinsic & (INTRINSIC | TIMEOUT) != 0
                 && !self.clairvoyance_blocked()
             {
@@ -1120,7 +1120,7 @@ impl Game {
     /// C: attrib.c:exerchk()
     pub(crate) fn check_exercise(&mut self) {
         self.periodic_exercise();
-        if self.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
+        if self.clock.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
             for i in 0..A_MAX {
                 let mut exercised = i32::from(self.hero.attribute_exercise.values[i]);
                 // Nothing to do without exercise or abuse.
@@ -1654,7 +1654,7 @@ impl Game {
             }
         } else if new > align.record {
             // C ALIGNLIM
-            let limit = (10 + self.moves / 200) as i32;
+            let limit = (10 + self.clock.moves / 200) as i32;
             align.record = new.min(limit);
         }
     }

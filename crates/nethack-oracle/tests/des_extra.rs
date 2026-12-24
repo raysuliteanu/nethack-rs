@@ -141,13 +141,13 @@ fn unused_des_functions_match_c() {
         rust.hero.experience_level = 1;
         rust.hero.alignment.kind = 1;
         rust.level_generation.making_level = true;
-        rust.moves = 1 + seed as i64 * 10;
+        rust.clock.moves = 1 + seed as i64 * 10;
         rust.clear_level_structures();
         oracle.load_game(&rust);
         // SAFETY: the oracle owns the C globals.
         unsafe {
             c::clear_level_structures();
-            (*(&raw mut g::svm)).moves = rust.moves;
+            (*(&raw mut g::svm)).moves = rust.clock.moves;
             (*(&raw mut g::gi)).in_mklev = 1;
         }
         oracle.seed(seed, seed);

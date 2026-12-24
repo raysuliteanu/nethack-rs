@@ -583,7 +583,7 @@ impl Game {
             }
         };
         let time = if self.flags.time {
-            format!("T:{}", self.moves)
+            format!("T:{}", self.clock.moves)
         } else {
             String::new()
         };
@@ -702,7 +702,7 @@ impl Game {
         };
         stats[BL_XP].value = i64::from(self.hero.experience_level);
         stats[BL_EXP].value = self.hero.experience;
-        stats[BL_TIME].value = self.moves;
+        stats[BL_TIME].value = self.clock.moves;
         stats[BL_HUNGER].value = i64::from(self.hero.hunger_state);
         stats[BL_HUNGER].text = if self.hero.hunger_state != NOT_HUNGRY {
             HU_STAT[self.hero.hunger_state as usize].to_owned()
@@ -940,7 +940,7 @@ impl Game {
     /// C: botl.c:stat_update_time()
     fn status_update_time(&mut self) {
         let index = self.status_lines.current_index;
-        self.status_lines.fields[index][BL_TIME].value = self.moves;
+        self.status_lines.fields[index][BL_TIME].value = self.clock.moves;
         self.evaluate_status_field(BL_TIME, StatusValueKind::Long, index);
         // Every window port here asks for flushes (C WC2_FLUSH_STATUS).
         self.window

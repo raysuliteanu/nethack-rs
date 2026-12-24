@@ -305,7 +305,7 @@ impl Game {
                 }
                 RoomKind::Leprehall => self.you("enter a leprechaun hall!"),
                 RoomKind::Morgue => {
-                    let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+                    let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
                     if crate::support::calendar::midnight(&now) {
                         let run = self.hero_locomotion("Run");
                         self.print_message(&format!("{run} away!  {run} away!"));

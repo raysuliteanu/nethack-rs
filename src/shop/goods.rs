@@ -422,7 +422,7 @@ impl Game {
                     [FLUORITE, AMETHYST],
                 ];
                 let kind = i32::from(o.kind.0);
-                let pseudorandom = (self.birthday as i32 % kind) >= kind / 2;
+                let pseudorandom = (self.clock.birthday as i32 % kind) >= kind / 2;
                 let real =
                     PASSED_FOR[(o.kind.0 - FIRST_GLASS_GEM.0) as usize][usize::from(pseudorandom)];
                 price = i64::from(self.object_types.types[real.index()].cost);

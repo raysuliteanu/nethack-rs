@@ -378,10 +378,10 @@ impl Game {
             FAST,
             INVIS,
         ];
-        if self.moves <= self.loop_state.wail_message_turn + 50 {
+        if self.clock.moves <= self.loop_state.wail_message_turn + 50 {
             return;
         }
-        self.loop_state.wail_message_turn = self.moves;
+        self.loop_state.wail_message_turn = self.clock.moves;
         let role = self.role.species;
         let namesake = role == PM_WIZARD || role == PM_VALKYRIE;
         let last = self.hero.hit_points == 1;

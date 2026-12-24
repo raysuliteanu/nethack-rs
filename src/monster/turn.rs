@@ -72,9 +72,9 @@ impl Game {
         let m = self.monsters.get(monster);
         // A vault guard that has left the map still extends its corridor.
         if m.is_guard && m.position.x == 0 && m.state & MON_MIGRATING == 0 {
-            if self.moves > m.last_move {
+            if self.clock.moves > m.last_move {
                 self.move_guard(monster);
-                self.monsters.get_mut(monster).last_move = self.moves;
+                self.monsters.get_mut(monster).last_move = self.clock.moves;
             }
             return false;
         }
@@ -215,7 +215,7 @@ impl Game {
     /// on with its meal.
     /// C: monmove.c:mon_regen()
     fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
-        if self.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
+        if self.clock.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
             self.heal_monster(monster, 1, 0);
         }
         let m = self.monsters.get_mut(monster);
@@ -635,6 +635,8 @@ impl Game {
     /// Whether it is night by the clock.
     /// C: calendar.c:night()
     pub(crate) fn night(&self) -> bool {
-        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(self.now))
+        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(
+            self.clock.now,
+        ))
     }
 }

@@ -191,7 +191,7 @@ impl Game {
         let mut first = None;
         let mut previous: Option<ObjectId> = None;
         while reader.another(Object::SIZE)? {
-            let mut object = reader.object(self.moves)?;
+            let mut object = reader.object(self.clock.moves)?;
             let kind = object.kind;
             if usize::try_from(kind.0).map_or(true, |k| k >= self.object_types.types.len()) {
                 return Err(SaveError::Invalid("object type"));
@@ -232,7 +232,7 @@ impl Game {
                     }
                 }
                 if !frozen && !Self::age_is_relative(kind) {
-                    let away = self.moves.wrapping_sub(self.level_left_at);
+                    let away = self.clock.moves.wrapping_sub(self.clock.level_left_at);
                     object.age = object.age.wrapping_add(away);
                 }
             }
@@ -285,7 +285,7 @@ impl Game {
         let mut first = None;
         let mut previous: Option<MonsterId> = None;
         while reader.another(Monster::SIZE)? {
-            let mut monster = reader.monster(self.moves)?;
+            let mut monster = reader.monster(self.clock.moves)?;
             let species = monster.species_index;
             if !(LOW_PM.0..NUMMONS).contains(&species.0) {
                 return Err(SaveError::Invalid("kind of monster"));
@@ -602,7 +602,7 @@ impl Game {
             engraving.pristine = reader.text(size)?;
             engraving.skip_spaces();
             // Finished, as the hero must be to move again.
-            engraving.time = self.moves;
+            engraving.time = self.clock.moves;
             self.level.engravings.insert(0, engraving);
         }
         Ok(())
@@ -622,7 +622,7 @@ impl Game {
         let elapsed = if bones {
             0
         } else {
-            self.moves.wrapping_sub(saved_at)
+            self.clock.moves.wrapping_sub(saved_at)
         };
         let blank = crate::level_generation::rooms::Rect {
             low_x: 0,
@@ -798,8 +798,8 @@ impl Game {
                     terrain.ok_or(SaveError::Invalid("kind of terrain"))?;
             }
         }
-        self.level_left_at = reader.i64()?;
-        let elapsed = self.moves.wrapping_sub(self.level_left_at);
+        self.clock.level_left_at = reader.i64()?;
+        let elapsed = self.clock.moves.wrapping_sub(self.clock.level_left_at);
         let here = self.hero.level;
         let relative = self.program_state.restoring != Restoring::GameState;
         while reader.another(Stairway::SIZE)? {
@@ -818,7 +818,7 @@ impl Game {
         self.up_destination = reader.structure(Default::default())?;
         self.down_destination = reader.structure(Default::default())?;
         reader.structure(FlagsOfLevel(&mut self.level))?;
-        self.level.stasis_until = self.level.stasis_until.wrapping_add(self.moves);
+        self.level.stasis_until = self.level.stasis_until.wrapping_add(self.clock.moves);
         let door_room = reader.count()?;
         let doors = (0..door_room).map(|_| reader.coord());
         self.level.doors = doors.collect::<Result<_, _>>()?;
@@ -1062,7 +1062,7 @@ impl Game {
     fn restore_game_state(&mut self, reader: &mut SaveReader) -> Result<bool, SaveError> {
         let user = reader.u64()?;
         self.game_id = reader.text(GAME_ID_SIZE)?;
-        self.moves = reader.i64()?;
+        self.clock.moves = reader.i64()?;
         if user != u64::from(crate::program::playground::user_id()) {
             let converted = std::mem::take(&mut self.converted_save_loaded);
             if !converted {
@@ -1076,8 +1076,9 @@ impl Game {
         self.action_context = reader.structure(self.action_context.clone())?;
         // C's longs wrap, for a file with impossible turns.
         let context = &mut self.action_context;
-        context.seer_turn = context.seer_turn.wrapping_add(self.moves);
-        context.digging.last_dig_time = context.digging.last_dig_time.wrapping_add(self.moves);
+        context.seer_turn = context.seer_turn.wrapping_add(self.clock.moves);
+        context.digging.last_dig_time =
+            context.digging.last_dig_time.wrapping_add(self.clock.moves);
         let new_flags = self.flags.clone();
         self.flags = reader.structure(self.flags.clone())?;
         // C indexes its names of menu styles with this.
@@ -1117,10 +1118,10 @@ impl Game {
         self.reserved = (reader.i64()?, reader.i32()?);
         self.hero = reader.structure(Hero::default())?;
         self.hero.shapeshifter_species = self.hero.vampire_species;
-        self.birthday = read_time(reader, self.now)?;
-        self.play_time.total = reader.i64()?;
-        read_time(reader, self.now)?;
-        self.play_time.counted_until = self.now;
+        self.clock.birthday = read_time(reader, self.clock.now)?;
+        self.clock.play_time.total = reader.i64()?;
+        read_time(reader, self.clock.now)?;
+        self.clock.play_time.counted_until = self.clock.now;
         // C indexes its table of circles with these; -1 is no X-ray vision.
         let radius = 0..crate::display::vision::CIRCLE_START.len() as i32;
         if !radius.contains(&self.hero.night_vision_range)
@@ -1239,7 +1240,7 @@ impl Game {
             self.wielding_non_weapon = true;
         }
         self.restore_dungeon(reader)?;
-        self.loop_state.hero_sequence = self.moves << 3;
+        self.loop_state.hero_sequence = self.clock.moves << 3;
         self.quest_status = reader.structure(Default::default())?;
         for spell in &mut self.spellbook {
             *spell = reader.structure(Default::default())?;

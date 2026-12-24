@@ -80,11 +80,11 @@ impl Game {
         if self.mail.mailbox.is_none()
             || self.hero.swallowed
             || !self.flags.biff
-            || self.moves < self.mail.last_check + CHECK_INTERVAL
+            || self.clock.moves < self.mail.last_check + CHECK_INTERVAL
         {
             return;
         }
-        self.mail.last_check = self.moves;
+        self.mail.last_check = self.clock.moves;
         let mailbox = self.mail.mailbox.clone().expect("checked above");
         let Ok(data) = std::fs::metadata(&mailbox) else {
             return;

@@ -911,8 +911,8 @@ impl Game {
                         let mut turns_left = o.age;
                         if o.lit {
                             use crate::timer::{BURN_OBJECT, TimerArg};
-                            turns_left +=
-                                self.peek_timer(BURN_OBJECT, TimerArg::Object(object)) - self.moves;
+                            turns_left += self.peek_timer(BURN_OBJECT, TimerArg::Object(object))
+                                - self.clock.moves;
                         }
                         if turns_left < full_burn_time {
                             prefix.push_str("partly used ");

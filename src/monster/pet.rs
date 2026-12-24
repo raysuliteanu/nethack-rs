@@ -253,7 +253,7 @@ impl Game {
     /// has learned.
     /// C: dog.c:initedog()
     pub(crate) fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
-        let min_hungry_time = self.moves + 1000;
+        let min_hungry_time = self.clock.moves + 1000;
         let domestic = self.monster_type_of(monster).is_domestic();
         let min_tameness = if domestic { 10 } else { 5 };
         let m = self.monsters.get_mut(monster);

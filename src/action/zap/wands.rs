@@ -129,7 +129,7 @@ impl Game {
                 self.find_hidden();
             }
             WAN_STASIS => {
-                let until = self.moves + i64::from(self.rng.range(21, 10));
+                let until = self.clock.moves + i64::from(self.rng.range(21, 10));
                 self.level.stasis_until = self.level.stasis_until.max(until);
             }
             WAN_CREATE_MONSTER => {
@@ -1460,7 +1460,7 @@ impl Game {
                     WAN_POLYMORPH | SPE_POLYMORPH => {
                         self.delete_engraving_at(x, y);
                         let (text, pristine) = self.random_engraving();
-                        let moves = self.moves;
+                        let moves = self.clock.moves;
                         self.make_engraving_at(x, y, &text, Some(&pristine), moves, 0);
                     }
                     WAN_CANCELLATION | SPE_CANCELLATION | WAN_MAKE_INVISIBLE => {

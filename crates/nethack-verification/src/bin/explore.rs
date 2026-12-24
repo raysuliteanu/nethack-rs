@@ -795,7 +795,7 @@ impl Player {
             vec![b'a', letter(WAX_CANDLE)?, b'y']
         } else if !candelabrum.lit {
             vec![b'a', candelabrum.inventory_letter as u8]
-        } else if bell.age == 0 || game.moves - bell.age >= 4 {
+        } else if bell.age == 0 || game.clock.moves - bell.age >= 4 {
             vec![b'a', bell.inventory_letter as u8]
         } else {
             vec![b'r', book]

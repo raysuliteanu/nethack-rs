@@ -1301,7 +1301,7 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"uhpmax" => i64::from(hero.max_hit_points),
                 b"uen" => i64::from(hero.energy),
                 b"uenmax" => i64::from(hero.max_energy),
-                b"moves" => game.moves,
+                b"moves" => game.clock.moves,
                 b"uhave_amulet" => i64::from(hero.special_items.amulet),
                 b"depth" => i64::from(game.topology.depth(level)),
                 b"inventory" => {

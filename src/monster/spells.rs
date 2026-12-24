@@ -166,7 +166,7 @@ impl Game {
             };
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} points {how}."));
-        } else if (self.moves % 4 == 0 || self.rng.below(4) == 0) && !self.deaf() {
+        } else if (self.clock.moves % 4 == 0 || self.rng.below(4) == 0) && !self.deaf() {
             self.message_no_repeat("You hear a mumbled curse.");
         }
     }

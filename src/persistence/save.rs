@@ -248,7 +248,7 @@ impl Game {
     /// C: save.c:saveobjchn()
     fn save_objects(&mut self, writer: &mut SaveWriter, head: Option<ObjectId>, free: bool) {
         for id in self.objects.object_chain(head) {
-            writer.object(self.objects.get(id).clone(), self.moves);
+            writer.object(self.objects.get(id).clone(), self.clock.moves);
             let contents = self.objects.get(id).contents;
             if contents.is_some() {
                 self.save_objects(writer, contents, free);
@@ -307,7 +307,7 @@ impl Game {
             if monster.is_priest {
                 self.forget_temple_entry(id);
             }
-            writer.monster(self.monsters.get(id).clone(), self.moves);
+            writer.monster(self.monsters.get(id).clone(), self.clock.moves);
             let carried = self.monsters.get(id).inventory;
             if carried.is_some() {
                 self.save_objects(writer, carried, free);
@@ -436,7 +436,7 @@ impl Game {
                 writer.i8(self.level.memory[cell_index(x, y)].last_seen_terrain as i8);
             }
         }
-        let turn = self.moves;
+        let turn = self.clock.moves;
         writer.i64(turn);
         // Levels of the same dungeon are kept relative to this one, as it may
         // come back in another game's dungeon.
@@ -597,7 +597,7 @@ impl Game {
 
     /// C: region.c:save_regions()
     fn save_regions(&mut self, writer: &mut SaveWriter) {
-        writer.i64(self.moves);
+        writer.i64(self.clock.moves);
         writer.i32(self.level.regions.len() as i32);
         for region in &mut self.level.regions {
             writer.structure(&mut region.bounding_box);
@@ -748,24 +748,24 @@ impl Game {
     fn save_game_state(&mut self, writer: &mut SaveWriter, free: bool) {
         writer.u64(crate::program::playground::user_id().into());
         writer.text(GAME_ID_SIZE, &self.game_id);
-        writer.i64(self.moves);
-        let turn = self.moves;
+        writer.i64(self.clock.moves);
+        let turn = self.clock.moves;
         let mut context = self.action_context.clone();
         context.seer_turn -= turn;
         context.digging.last_dig_time -= turn;
         writer.structure(&mut context);
         self.flags.debug = self.wizard_mode;
         writer.structure(&mut self.flags);
-        let started = self.play_time.counted_until;
-        self.play_time.total += self.now - started;
+        let started = self.clock.play_time.counted_until;
+        self.clock.play_time.total += self.clock.now - started;
         writer.i64(self.reserved.0);
         writer.i32(self.reserved.1);
         writer.structure(&mut self.hero);
         let digits = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
-        writer.bytes(digits(self.birthday).as_bytes());
-        writer.i64(self.play_time.total);
+        writer.bytes(digits(self.clock.birthday).as_bytes());
+        writer.i64(self.clock.play_time.total);
         writer.bytes(digits(started).as_bytes());
-        self.play_time.counted_until = self.now;
+        self.clock.play_time.counted_until = self.clock.now;
 
         // The killer, then those that a property will bring, newest first.
         let delayed = self.loop_state.delayed_killers.iter().rev();
@@ -1040,7 +1040,7 @@ impl Game {
     /// C: dog.c:set_mon_lastmove()
     pub(crate) fn note_last_moves(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
-            self.monsters.get_mut(monster).last_move = self.moves;
+            self.monsters.get_mut(monster).last_move = self.clock.moves;
         }
     }
 }

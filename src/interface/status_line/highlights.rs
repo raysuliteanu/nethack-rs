@@ -533,12 +533,12 @@ impl Game {
     /// Asks for a status update if a temporary highlight has ended.
     /// C: botl.c:status_eval_next_unhilite()
     pub(crate) fn end_highlights(&mut self) {
-        self.status_lines.highlight_turn = self.moves;
+        self.status_lines.highlight_turn = self.clock.moves;
         let mut next = 0;
         for field in 0..MAXBLSTATS {
             if std::mem::take(&mut self.status_lines.reported[field]) {
                 self.status_lines.highlight_ends[field] = if self.has_temporary_highlight(field) {
-                    self.moves + self.instance_flags.highlight_delta
+                    self.clock.moves + self.instance_flags.highlight_delta
                 } else {
                     0
                 };
@@ -550,7 +550,7 @@ impl Game {
             let end = self.status_lines.highlight_ends[field];
             if end > 0 && (next == 0 || end < next) && self.highlight_ends_by(field, end + 1) {
                 next = end;
-                if next < self.moves {
+                if next < self.clock.moves {
                     self.display_state.update_status = true;
                 }
             }

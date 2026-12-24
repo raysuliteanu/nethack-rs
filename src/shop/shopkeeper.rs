@@ -734,7 +734,7 @@ impl Game {
             self.shop_of_mut(shopkeeper).following = false;
             return Some(SpecialMove::Stayed);
         }
-        if self.moves > self.loop_state.dunning_time + 4 {
+        if self.clock.moves > self.loop_state.dunning_time + 4 {
             if self.hears_shopkeeper(shopkeeper) {
                 let hello = self.hello(Some(shopkeeper));
                 self.verbalize(&format!("{hello}, {player}!  Didn't you forget to pay?"));
@@ -746,7 +746,7 @@ impl Game {
                 let hand = self.monster_body_part(shopkeeper, HAND);
                 self.print_message(&format!("{name} holds out {his} upturned {hand}."));
             }
-            self.loop_state.dunning_time = self.moves;
+            self.loop_state.dunning_time = self.clock.moves;
             if self.rng.below(9) == 0 {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} doesn't like customers who don't pay."));
@@ -1251,7 +1251,7 @@ impl Game {
         };
         // If you bring a sack of N picks into a shop to sell, don't repeat
         // this N times when they're taken out.
-        if self.moves != self.loop_state.pick_notice_time {
+        if self.clock.moves != self.loop_state.pick_notice_time {
             if self.hears_shopkeeper(shopkeeper) {
                 let cad = self.shopkeeper_insult();
                 self.verbalize(&format!(
@@ -1267,7 +1267,7 @@ impl Game {
                 self.print_message(&format!("{name} {how} your pick!"));
             }
         }
-        self.loop_state.pick_notice_time = self.moves;
+        self.loop_state.pick_notice_time = self.clock.moves;
     }
 
     /// What a shopkeeper calls a misbehaving hero.
@@ -1380,7 +1380,8 @@ impl Game {
     /// C: shk.c:repairable_damage()
     fn can_repair(&self, damage: &Damage, shopkeeper: MonsterId) -> bool {
         let Coord { x, y } = damage.place;
-        if self.shopkeeper_is_impaired(shopkeeper) || self.moves - damage.when < REPAIR_DELAY {
+        if self.shopkeeper_is_impaired(shopkeeper) || self.clock.moves - damage.when < REPAIR_DELAY
+        {
             return false;
         }
         let monster = self.monster_at_position(x, y);
@@ -1730,7 +1731,7 @@ impl Game {
         let mut nearest_damage = nearest_keeper;
         let mut picks = 0;
         for damage in self.level.damage.clone() {
-            if damage.when != self.moves || damage.cost == 0 {
+            if damage.when != self.clock.moves || damage.cost == 0 {
                 continue;
             }
             cost += damage.cost;

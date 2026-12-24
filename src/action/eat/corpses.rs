@@ -77,10 +77,10 @@ impl Game {
     /// its price.
     /// C: eat.c:maybe_cannibal()
     pub(crate) fn maybe_cannibal(&mut self, species: Species, allow_message: bool) -> bool {
-        if self.moves == self.loop_state.ate_brains {
+        if self.clock.moves == self.loop_state.ate_brains {
             return false;
         }
-        self.loop_state.ate_brains = self.moves;
+        self.loop_state.ate_brains = self.clock.moves;
         // Non-cannibalistic heroes shouldn't eat own species ever and also
         // shouldn't eat current species when polymorphed.
         let eaten = self.monster_types[species.index()];
@@ -557,7 +557,7 @@ impl Game {
         let o = self.objects.get(object);
         let mut age = o.age;
         if o.kind == CORPSE && o.recharge_count != 0 {
-            age += (self.moves - o.age) * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
+            age += (self.clock.moves - o.age) * (ROT_ICE_ADJUSTMENT - 1) / ROT_ICE_ADJUSTMENT;
         }
         age
     }
@@ -596,7 +596,7 @@ impl Game {
         let mut rotted = 0;
         if !nonrotting {
             let age = self.peek_at_iced_corpse_age(object);
-            rotted = (self.moves - age) / (10 + i64::from(self.rng.below(20)));
+            rotted = (self.clock.moves - age) / (10 + i64::from(self.rng.below(20)));
             if cursed {
                 rotted += 2;
             } else if blessed {

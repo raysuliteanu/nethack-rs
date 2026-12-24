@@ -25,7 +25,7 @@ Porting, compatibility, and persistence vocabulary lives in
   abuse counter.
 - **Quest (`QuestStatus`)** — The role-specific dungeon and storyline,
   including its leader, nemesis, artifact, and progress state.
-- **Turn (`Game::moves`)** — The game-time counter used by timers and ongoing
+- **Turn (`Clock::moves`)** — The game-time counter used by timers and ongoing
   actions; not necessarily equivalent to one hero command.
 - **Action Context (`ActionContext`)** — Saved state for ongoing activities such
   as eating, digging, reading, and engraving, plus other cross-subsystem

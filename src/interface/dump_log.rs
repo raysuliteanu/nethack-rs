@@ -280,10 +280,10 @@ impl Game {
             }
             let field = match rest.next() {
                 None | Some('%') => "%".to_owned(),
-                Some('t') => self.birthday.to_string(),
-                Some('T') => self.now.to_string(),
-                Some('d') => date(self.birthday),
-                Some('D') => date(self.now),
+                Some('t') => self.clock.birthday.to_string(),
+                Some('T') => self.clock.now.to_string(),
+                Some('d') => date(self.clock.birthday),
+                Some('D') => date(self.clock.now),
                 Some('v') => crate::program::playground::VERSION.to_owned(),
                 Some('u') => crate::program::playground::user_id().to_string(),
                 Some('n') if self.player_name.is_empty() => "unknown".to_owned(),
@@ -387,7 +387,10 @@ impl Game {
         self.symbols.init_symbols(); // Revert to the default symbol set.
         self.dump_line(&crate::program::version::full_version());
         self.dump_line("");
-        let (began, ended) = (date_and_time(self.birthday), date_and_time(self.now));
+        let (began, ended) = (
+            date_and_time(self.clock.birthday),
+            date_and_time(self.clock.now),
+        );
         self.dump_line(&format!("Game began {began}, ended {ended}."));
         self.dump_line("");
         let character = self.character_summary();
@@ -461,8 +464,8 @@ mod tests {
     fn a_name_is_filled_in_as_in_c() {
         let mut game = Game::new(1, 1);
         game.player_name = "A b/c".to_owned();
-        game.birthday = 1_709_294_400;
-        game.now = game.birthday + 60;
+        game.clock.birthday = 1_709_294_400;
+        game.clock.now = game.clock.birthday + 60;
         let name = |format: &str| game.dump_log_name(format);
         assert_eq!(name("/tmp/a b.%n.%N.%v"), "/tmp/a b.A_b_c.A.5.0.0");
         assert_eq!(name("%t-%T"), "1709294400-1709294460");

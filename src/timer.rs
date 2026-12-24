@@ -118,7 +118,7 @@ impl Game {
             return false;
         }
         let timer = Timer {
-            timeout: self.moves + when,
+            timeout: self.clock.moves + when,
             id: self.next_timer_id,
             kind,
             function_index: index_of_function,
@@ -166,7 +166,7 @@ impl Game {
         if let (BURN_OBJECT, TimerArg::Object(object)) = (doomed.function_index, arg) {
             self.cleanup_burn(object, doomed.timeout);
         }
-        doomed.timeout - self.moves
+        doomed.timeout - self.clock.moves
     }
 
     /// The turn timer `function_index` for `arg` goes off, or 0 if none.
@@ -228,7 +228,7 @@ impl Game {
             .collect();
         for t in copies {
             self.start_timer(
-                t.timeout - self.moves,
+                t.timeout - self.clock.moves,
                 TIMER_OBJECT,
                 t.function_index,
                 TimerArg::Object(destination),
@@ -249,7 +249,7 @@ impl Game {
             .find(|t| {
                 t.kind == TIMER_LEVEL && t.function_index == function_index && t.argument == arg
             })
-            .map_or(0, |t| t.timeout - self.moves)
+            .map_or(0, |t| t.timeout - self.clock.moves)
     }
 
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
@@ -290,7 +290,7 @@ impl Game {
         } else {
             600
         };
-        if self.hero.luck != base_luck && self.moves % period == 0 {
+        if self.hero.luck != base_luck && self.clock.moves % period == 0 {
             // Cursed luckstones stop bad luck from timing out, blessed
             // ones good luck, others both.
             let time_luck = self.stone_luck(false);
@@ -1213,9 +1213,9 @@ impl Game {
             .container
             .filter(|_| self.objects.get(object).location == OBJ_CONTAINED);
         // If shrinkage occurred while we were on another level, catch up now.
-        if expired < self.moves && on_ice != OnIce::Under {
+        if expired < self.clock.moves && on_ice != OnIce::Under {
             // Number of units of weight to remove.
-            let mut delta = (self.moves - expired + 24) / 25;
+            let mut delta = (self.clock.moves - expired + 24) / 25;
             let left_over = 25 - delta % 25;
             if on_ice == OnIce::OnTop {
                 delta = (delta + 2) / 3;
@@ -1235,7 +1235,8 @@ impl Game {
         // When on ice, only shrink every third try, and not at all when buried
         // under it or while the hero eats the glob.
         let eaten = self.eating_now() && self.action_context.meal.piece == Some(object);
-        if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.moves % 3 == 1) {
+        if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.clock.moves % 3 == 1)
+        {
             self.start_glob_timeout(object, 0);
             return;
         }
@@ -1342,7 +1343,7 @@ impl Game {
         // The list is ordered: done when the first timer is in the
         // future. Each function may add or remove timers.
         while let Some(first) = self.timers.first()
-            && first.timeout <= self.moves
+            && first.timeout <= self.clock.moves
         {
             let current = self.timers.remove(0);
             if let TimerArg::Object(o) = current.argument {
@@ -1390,7 +1391,7 @@ impl Game {
             return;
         };
         // It may have happened while the hero was away.
-        let visible = self.vision.can_see_location(x, y) && timeout == self.moves;
+        let visible = self.vision.can_see_location(x, y) && timeout == self.clock.moves;
         let monster = self.make_familiar(Some(object), x, y, true);
         let mut redraw = false;
         if let Some(monster) = monster {
@@ -1651,7 +1652,7 @@ impl Game {
     /// A burning object's timer stopped: it keeps the fuel it had left.
     /// C: timeout.c:cleanup_burn()
     fn cleanup_burn(&mut self, object: ObjectId, expire_time: i64) {
-        let moves = self.moves;
+        let moves = self.clock.moves;
         self.objects.get_mut(object).age += expire_time - moves;
         self.darken(object);
     }
@@ -1710,8 +1711,8 @@ impl Game {
             o.quantity > 1
         };
         // The time passed while the hero was away.
-        if timeout != self.moves {
-            let how_long = self.moves - timeout;
+        if timeout != self.clock.moves {
+            let how_long = self.clock.moves - timeout;
             if how_long >= o.age {
                 self.objects.get_mut(object).age = 0;
                 self.end_burn(object, false);

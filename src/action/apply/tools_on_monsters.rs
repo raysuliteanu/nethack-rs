@@ -318,7 +318,7 @@ impl Game {
         /// C: PLNMSG_enum, no specific message.
         const NO_MESSAGE: i32 = 12;
         // Stasis prevents magic-whistling.
-        if self.level.stasis_until >= self.moves {
+        if self.level.stasis_until >= self.clock.moves {
             return;
         }
         let kind = self.objects.get(whistle).kind;

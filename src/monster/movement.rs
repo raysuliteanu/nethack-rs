@@ -1141,7 +1141,7 @@ impl Game {
             return false;
         };
         let food = self.pet_food_quality(monster, object);
-        food < MANFOOD && (food < ACCFOOD || hungry_time <= self.moves)
+        food < MANFOOD && (food < ACCFOOD || hungry_time <= self.clock.moves)
     }
 
     /// Whether the hero, polymorphed into something sticky, holds monster

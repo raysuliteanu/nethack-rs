@@ -343,9 +343,9 @@ fn rogue_level_vision_matches() {
         let context = format!("seed {seed}, Rogue level {rogue:?}");
         // Distinct turns per game: C's align_shift() caches by turn in
         // statics that outlive a game (UB-008).
-        game.moves = 1 + seed as i64 * 10_000;
+        game.clock.moves = 1 + seed as i64 * 10_000;
         // SAFETY: as above.
-        unsafe { (*(&raw mut g::svm)).moves = game.moves };
+        unsafe { (*(&raw mut g::svm)).moves = game.clock.moves };
         // SAFETY: the game is set up as newgame() leaves it here;
         // u_init_misc() puts the hero on level 1.
         let ((), draws) = oracle.call(|| unsafe {

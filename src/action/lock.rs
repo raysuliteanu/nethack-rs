@@ -282,7 +282,7 @@ impl Game {
                 && self.objects.get(object).kind == CORPSE
             {
                 let o = self.objects.get_mut(object);
-                o.age = self.moves - o.age; // Actual age.
+                o.age = self.clock.moves - o.age; // Actual age.
                 self.start_corpse_timeout(object);
             }
             self.place_object(object, x, y);

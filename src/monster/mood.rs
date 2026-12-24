@@ -122,7 +122,7 @@ impl Game {
                 continue;
             }
             if self.monsters.get(id).tameness != 0 {
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 if let Some(pet) = self.tame_pet_memory_mut(id) {
                     pet.whistle_time = moves;
                 }

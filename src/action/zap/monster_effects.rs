@@ -1047,7 +1047,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y, is_priest) = (m.position.x, m.position.y, m.is_priest);
         let temple = Some(crate::dungeon::level::RoomKind::Temple);
-        if self.level.stasis_until >= self.moves {
+        if self.level.stasis_until >= self.clock.moves {
             if verbosely {
                 let name = self.monster_name(monster);
                 self.print_message(&format!(

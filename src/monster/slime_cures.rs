@@ -217,7 +217,7 @@ impl Game {
             }
         }
         // Use up monster's next move.
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let m = self.monsters.get_mut(monster);
         m.movement -= crate::game_loop::NORMAL_SPEED as i16;
         m.last_move = moves;

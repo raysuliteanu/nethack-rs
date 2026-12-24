@@ -60,7 +60,7 @@ impl Game {
         self.engraving_at(x, y).is_some_and(|i| {
             let engraving = &self.level.engravings[i];
             engraving.kind != crate::action::engrave::HEADSTONE
-                && engraving.time <= self.moves
+                && engraving.time <= self.clock.moves
                 && crate::support::util::compare_ignore_case(
                     engraving.actual.as_bytes(),
                     s.as_bytes(),
@@ -752,6 +752,6 @@ impl Game {
             }
         }
         (self.level.no_teleport && !monster_type.is_covetous())
-            || self.level.stasis_until >= self.moves
+            || self.level.stasis_until >= self.clock.moves
     }
 }

@@ -612,6 +612,40 @@ pub(crate) struct Accessibility {
     pub(crate) map_changes: bool,
 }
 
+/// The game's time: the turn counter, the time of day, when the game started
+/// and how long it has been played.
+pub struct Clock {
+    /// The turn counter.
+    /// C: svm.moves
+    pub moves: i64,
+    /// The clock, in seconds since the epoch. Whoever sets the game up may
+    /// fix it (`StartupOptions::birthday`), so that a new game reads the same
+    /// moment throughout; the program refreshes it from its input hook.
+    /// C: calendar.c:getnow()
+    pub(crate) now: i64,
+    /// When the game started, in seconds since the epoch.
+    /// C: ubirthday
+    pub birthday: i64,
+    /// How long the game has been played, and since when this session is.
+    /// C: urealtime
+    pub(crate) play_time: crate::persistence::save::PlayTime,
+    /// The turn when the level read last was left.
+    /// C: svo.omoves
+    pub(crate) level_left_at: i64,
+}
+
+impl Default for Clock {
+    fn default() -> Self {
+        Self {
+            moves: crate::option_defaults::moves(),
+            now: 0,
+            birthday: 0,
+            play_time: Default::default(),
+            level_left_at: 0,
+        }
+    }
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -632,9 +666,8 @@ pub struct Game {
     pub instance_flags: crate::flags::InstanceFlags,
     /// C: svc.context
     pub action_context: crate::action_context::ActionContext,
-    /// The turn counter.
-    /// C: svm.moves
-    pub moves: i64,
+    /// The turn counter and the time of day.
+    pub clock: Clock,
     /// The object types, with each class's first entry and total
     /// probability.
     /// C: objects
@@ -709,11 +742,6 @@ pub struct Game {
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub(crate) not_on_head: bool,
-    /// The clock, in seconds since the epoch. Whoever sets the game up may
-    /// fix it (`StartupOptions::birthday`), so that a new game reads the same
-    /// moment throughout; the program refreshes it from its input hook.
-    /// C: calendar.c:getnow()
-    pub(crate) now: i64,
     /// The hero's load level when last told.
     /// C: go.oldcap
     pub(crate) last_encumbrance: i32,
@@ -832,9 +860,6 @@ pub struct Game {
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub(crate) fruits: Vec<crate::object::names::Fruit>,
-    /// When the game started, in seconds since the epoch.
-    /// C: ubirthday
-    pub birthday: i64,
     /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
     pub(crate) live_log_kinds: i64,
@@ -918,9 +943,6 @@ pub struct Game {
     /// compatibility baseline).
     /// C: svn.nhuuid
     pub(crate) game_id: String,
-    /// How long the game has been played, and since when this session is.
-    /// C: urealtime
-    pub(crate) play_time: crate::persistence::save::PlayTime,
     /// Numbers that C saves but does not use.
     /// C: svw.wreserve, svw.wtreserved
     pub(crate) reserved: (i64, i32),
@@ -969,9 +991,6 @@ pub struct Game {
     /// The save file was converted by C's `sfctool`.
     /// C: gc.converted_savefile_loaded
     pub(crate) converted_save_loaded: bool,
-    /// The turn when the level read last was left.
-    /// C: svo.omoves
-    pub(crate) level_left_at: i64,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
     pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
@@ -1015,7 +1034,7 @@ impl Game {
             flags: crate::option_defaults::flags(),
             instance_flags: crate::option_defaults::instance_flags(),
             action_context: crate::option_defaults::context(),
-            moves: crate::option_defaults::moves(),
+            clock: Clock::default(),
             object_types: ObjectTypes::default(),
             monster_types: MONSTERS.to_vec(),
             monster_vitals: vec![MonsterVitals::default(); MONSTERS.len() - 1],
@@ -1047,7 +1066,6 @@ impl Game {
             pet_name_used: 0,
             projectile_position: crate::dungeon::level::Coord { x: 0, y: 0 },
             not_on_head: false,
-            now: 0,
             last_encumbrance: 0,
             donning_initial_gear: false,
             defer_see_monsters: false,
@@ -1091,7 +1109,6 @@ impl Game {
             level_message: None,
             up_destination: Default::default(),
             down_destination: Default::default(),
-            birthday: 0,
             live_log_kinds: 0,
             data_dir: std::path::PathBuf::from("."),
             data_files: std::collections::HashMap::new(),
@@ -1124,7 +1141,6 @@ impl Game {
             user_name_length: 0,
             mail: Default::default(),
             game_id: String::new(),
-            play_time: Default::default(),
             reserved: (0, 100),
             player_fruit: "slime mold".to_owned(),
             bones_pools: 0,
@@ -1142,7 +1158,6 @@ impl Game {
             saved_file_hook: None,
             invocation_position: crate::dungeon::level::Coord { x: 0, y: 0 },
             converted_save_loaded: false,
-            level_left_at: 0,
             bones_fruits: Vec::new(),
             bones_ids: Default::default(),
             strong_seed: None,
@@ -1180,9 +1195,9 @@ impl Game {
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
         self.strong_seed = strong_seed;
-        self.play_time = crate::persistence::save::PlayTime {
+        self.clock.play_time = crate::persistence::save::PlayTime {
             total: 0,
-            counted_until: self.now,
+            counted_until: self.clock.now,
         };
         self.new_game_prelude(data_dir, wizard)?;
         self.init_artifacts();

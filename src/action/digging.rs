@@ -370,7 +370,7 @@ impl Game {
                 && target == DigTarget::Rock
                 && !dig.down
                 && dig.position == self.hero.position
-                && (dig.last_dig_time..=dig.last_dig_time + 2).contains(&self.moves)
+                && (dig.last_dig_time..=dig.last_dig_time + 2).contains(&self.clock.moves)
             {
                 // Avoid messages if repeated autodigging.
                 self.loop_state.did_dig_message = true;
@@ -955,7 +955,7 @@ impl Game {
     /// The hero is done digging for now.
     /// C: dig.c:dig(), at cleanup
     fn stop_digging(&mut self) {
-        self.action_context.digging.last_dig_time = self.moves;
+        self.action_context.digging.last_dig_time = self.clock.moves;
         self.action_context.digging.quiet = false;
         self.finish_digging();
     }

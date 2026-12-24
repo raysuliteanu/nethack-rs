@@ -2092,7 +2092,7 @@ impl Game {
         .any(Option::is_some);
         if armed || dressed {
             if self.role.species == PM_HEALER {
-                if !self.deaf() && self.moves % 5 == 0 {
+                if !self.deaf() && self.clock.moves % 5 == 0 {
                     self.verbalize("Doc, I can't help you unless you cooperate.");
                 }
                 result.damage = 0;

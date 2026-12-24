@@ -858,7 +858,7 @@ impl Game {
                 dangerous = !self.unchanging() && !you.slimeproof();
             }
             if cadaver && !non_rotting_corpse(self, species) {
-                rotted = (self.moves - self.peek_at_iced_corpse_age(object)) / 10;
+                rotted = (self.clock.moves - self.peek_at_iced_corpse_age(object)) / 10;
                 if cursed {
                     rotted += 2;
                 } else if blessed {
@@ -1091,7 +1091,7 @@ impl Game {
         if object_type != FORTUNE_COOKIE
             && (cursed
                 || (!keeps
-                    && self.moves - age > if blessed { 50 } else { 30 }
+                    && self.clock.moves - age > if blessed { 50 } else { 30 }
                     && (is_rotten || self.rng.below(7) == 0)))
         {
             if self.rotten_food(object) {

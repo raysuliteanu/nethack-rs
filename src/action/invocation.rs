@@ -93,7 +93,7 @@ impl Game {
         } else if self.hero_can_invoke() {
             let issues = self.the_object_with_verb(bell, Some("issue"));
             self.print_message(&format!("{issues} an unsettling shrill sound..."));
-            self.objects.get_mut(bell).age = self.moves;
+            self.objects.get_mut(bell).age = self.clock.moves;
             (learned, wakes) = (true, true);
         } else if blessed {
             let mut opened = 0;
@@ -197,7 +197,7 @@ impl Game {
                         &mut candles_burn
                     }
                     // The hero rang it recently.
-                    BELL_OF_OPENING if self.moves - o.age < 5 => &mut bell_rung,
+                    BELL_OF_OPENING if self.clock.moves - o.age < 5 => &mut bell_rung,
                     _ => continue,
                 };
                 if o.cursed {

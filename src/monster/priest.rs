@@ -443,7 +443,7 @@ impl Game {
         let sanctum = self.monsters.get(priest).species == PM_HIGH_CLERIC
             && (at_sanctum || self.topology.in_endgame(hero_level));
         let can_speak = !self.monsters.get(priest).is_helpless();
-        if can_speak && !self.deaf() && self.moves >= self.priest_info(priest).intone_time {
+        if can_speak && !self.deaf() && self.clock.moves >= self.priest_info(priest).intone_time {
             let was_priest = self.monsters.get(priest).is_priest;
             // Don't reveal the altar's owner upon entry.
             if sanctum && !self.hallucination() {
@@ -456,7 +456,7 @@ impl Game {
             };
             self.print_message(&format!("{who} intones:"));
             self.monsters.get_mut(priest).is_priest = was_priest;
-            let until = self.moves + i64::from(self.rng.dice(10, 500));
+            let until = self.clock.moves + i64::from(self.rng.dice(10, 500));
             let info = self.priest_info_mut(priest);
             info.intone_time = until;
             // Make sure that the entry message is given too.
@@ -473,7 +473,7 @@ impl Game {
             } else {
                 first = Some("You desecrate this place by your presence!".to_owned());
             }
-        } else if self.moves >= self.priest_info(priest).enter_time {
+        } else if self.clock.moves >= self.priest_info(priest).enter_time {
             let place = if shrined { "sacred" } else { "desecrated" };
             first = Some(format!("Pilgrim, you enter a {place} place!"));
         }
@@ -482,7 +482,7 @@ impl Game {
             if let Some(second) = second {
                 self.verbalize(second);
             }
-            let until = self.moves + i64::from(self.rng.dice(10, 100));
+            let until = self.clock.moves + i64::from(self.rng.dice(10, 100));
             self.priest_info_mut(priest).enter_time = until;
         }
         if !sanctum {
@@ -512,9 +512,9 @@ impl Game {
             };
             // Give the message if it has not been given lately, or if the
             // hero's standing has changed.
-            if self.moves >= this_time || other_time >= this_time {
+            if self.clock.moves >= this_time || other_time >= this_time {
                 self.you(&message);
-                let this_time = self.moves + i64::from(self.rng.dice(10, 20));
+                let this_time = self.clock.moves + i64::from(self.rng.dice(10, 20));
                 // Avoid being tricked by the hero's leaving and returning.
                 let other_time = other_time.min(this_time - 1);
                 let info = self.priest_info_mut(priest);
@@ -735,9 +735,9 @@ impl Game {
         } else {
             self.verbalize("Thy selfless generosity is deeply appreciated.");
             if self.money_count() < offer * 2 && coaligned {
-                if strayed && self.moves - self.hero.cleansed_at > 5000 {
+                if strayed && self.clock.moves - self.hero.cleansed_at > 5000 {
                     self.hero.alignment.record = 0; // Cleanse thee.
-                    self.hero.cleansed_at = self.moves;
+                    self.hero.cleansed_at = self.clock.moves;
                 } else {
                     self.adjust_alignment(2);
                 }

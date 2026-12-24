@@ -154,7 +154,7 @@ fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game 
         level: 1,
     };
     game.level_generation.making_level = true;
-    game.moves = 1;
+    game.clock.moves = 1;
     let mut rng = GameRng::new(level_seed, level_seed);
     let mut level = Level::default();
     level.make_rooms(&mut rng).expect("rooms");

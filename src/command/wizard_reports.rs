@@ -458,7 +458,7 @@ impl Game {
     /// C: timeout.c:kind_name()
     pub(super) fn show_timers_command(&mut self) -> i32 {
         let mut lines = vec![
-            format!("Current time = {}.", self.moves),
+            format!("Current time = {}.", self.clock.moves),
             String::new(),
             "Active timeout queue:".to_owned(),
             String::new(),
@@ -501,7 +501,7 @@ impl Game {
             lines.push(format!("Vault counter is {}.", self.hero.vault_turns));
         }
         self.list_visible_regions(&mut lines);
-        let left = self.level.stasis_until - self.moves;
+        let left = self.level.stasis_until - self.clock.moves;
         if left >= 0 {
             lines.push(String::new());
             let turns = if left > 0 { "turns" } else { "more turn" };

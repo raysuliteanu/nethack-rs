@@ -1282,12 +1282,12 @@ impl Game {
             if !impaired && self.rng.below(100) != 0 {
                 // Monster's weapon returning is mentioned now and then.
                 let last = self.fight_state.return_reported;
-                if last == 0 || self.moves - last > 500 {
+                if last == 0 || self.clock.moves - last > 500 {
                     let returns = self.the_object_with_verb(missile, Some("return"));
                     let whose = possessive(&self.monster_name(monster));
                     let hand = self.monster_body_part(monster, HAND);
                     self.print_message(&format!("{returns} to {whose} {hand}!"));
-                    self.fight_state.return_reported = self.moves;
+                    self.fight_state.return_reported = self.clock.moves;
                 }
                 self.add_to_monster_inventory(monster, missile);
                 self.monsters.get_mut(monster).weapon = Some(missile);

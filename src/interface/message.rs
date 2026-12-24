@@ -330,7 +330,7 @@ impl Game {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
-        self.game_log_add(ll_type, self.moves, &text);
+        self.game_log_add(ll_type, self.clock.moves, &text);
         self.write_live_log(ll_type, &text);
     }
 

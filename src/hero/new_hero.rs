@@ -792,7 +792,7 @@ impl Game {
     /// starts the turn counter here.
     /// C: u_init.c:u_init_role()
     fn hero_init_role(&mut self) {
-        self.moves = 1;
+        self.clock.moves = 1;
         match self.role.species {
             PM_ARCHEOLOGIST => {
                 self.initial_inventory(&INI_ARCHEOLOGIST);

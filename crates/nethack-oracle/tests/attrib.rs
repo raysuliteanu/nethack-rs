@@ -47,7 +47,7 @@ fn new_hero_attributes_match_c() {
             game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
                 .expect("Rust newgame");
             game.init_artifacts();
-            game.moves = 0;
+            game.clock.moves = 0;
             game.hero.current_species = game.role.species;
             game.hero.original_species = game.role.species;
             game.hero.form_speed = game.monster_types[game.role.species.index()].speed.into();

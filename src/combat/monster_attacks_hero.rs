@@ -594,7 +594,7 @@ impl Game {
             // Give player a chance of waking up before dying -kaa.
             if result == ATTACK_HIT
                 && self.hero.fell_asleep_at != 0
-                && self.hero.fell_asleep_at < self.moves
+                && self.hero.fell_asleep_at < self.clock.moves
                 && self.rng.below(10) == 0
             {
                 self.multi_turn = -1;
@@ -941,7 +941,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if (t.is_undead() || m.is_vampire_shapeshifter())
             && crate::support::calendar::midnight(&crate::support::calendar::LocalTime::from_epoch(
-                self.now,
+                self.clock.now,
             ))
         {
             damage += self.rng.dice(count, sides); // Extra damage.

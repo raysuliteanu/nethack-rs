@@ -1342,7 +1342,7 @@ impl Game {
     /// How good the hero's alignment record can be.
     /// C macro: align.h:ALIGNLIM
     fn alignment_limit(&self) -> i32 {
-        (10 + self.moves / 200) as i32
+        (10 + self.clock.moves / 200) as i32
     }
 
     /// Golem `monster` hardens into a stone golem instead of a statue.

@@ -287,7 +287,7 @@ impl Oracle {
         self.load_level(&game.level);
         self.load_hero(&game.hero);
         // SAFETY: the oracle owns the C globals.
-        unsafe { g::ubirthday = game.birthday as _ };
+        unsafe { g::ubirthday = game.clock.birthday as _ };
     }
 
     /// The fields of C `u` that [`Hero`] models.

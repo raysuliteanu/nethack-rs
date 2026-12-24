@@ -486,7 +486,7 @@ impl Game {
             another_follows: !self.level.dead_heroes.is_empty(),
             who: format!("{}-{}", self.player_name, codes.join("-")),
             how: self.story_of_death(how, killer, true, HOW_LENGTH),
-            when: yyyymmddhhmmss(&LocalTime::from_epoch(self.now)),
+            when: yyyymmddhhmmss(&LocalTime::from_epoch(self.clock.now)),
             position: self.hero.previous_position,
             known: false,
         };

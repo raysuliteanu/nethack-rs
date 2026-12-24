@@ -130,7 +130,7 @@ impl Game {
             Some(worm);
         self.update_location(old_head.x, old_head.y);
         let grows_at = self.level.worms.grow_time[number];
-        if grows_at > self.moves {
+        if grows_at > self.clock.moves {
             // The worm doesn't grow, so the last segment goes away.
             self.shrink_worm(number);
             return;
@@ -144,7 +144,7 @@ impl Game {
             let speed = i32::from(self.monster_movement(worm, false));
             self.rng.range(10, 2) * crate::game_loop::NORMAL_SPEED / speed.max(1)
         };
-        self.level.worms.grow_time[number] = self.moves + i64::from(wait);
+        self.level.worms.grow_time[number] = self.clock.moves + i64::from(wait);
         // Increase hit points based on the number of segments; if it has
         // shrunk, it won't gain new ones until regaining its previous length.
         let mut limit = if level == 0 { 4 } else { 8 * level };

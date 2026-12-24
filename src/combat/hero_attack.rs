@@ -279,7 +279,7 @@ impl Game {
         /// C: HVY_ENCUMBER
         const HEAVILY_ENCUMBERED: i32 = 3;
         self.get_hungry();
-        if self.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
+        if self.clock.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
             self.overexert_hit_points();
         }
         self.multi_turn < 0

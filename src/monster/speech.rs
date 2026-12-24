@@ -65,7 +65,9 @@ impl Game {
 
     /// Whether it is night.
     fn is_night(&self) -> bool {
-        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(self.now))
+        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(
+            self.clock.now,
+        ))
     }
 
     /// Whether monster `monster` is a gecko, or looks like one.
@@ -493,8 +495,8 @@ impl Game {
     fn animal_noise(&mut self, monster: MonsterId, sound: MonsterSound) -> Speech {
         let m = self.monsters.get(monster).clone();
         let hungry_time = self.tame_pet_memory(monster).map_or(0, |p| p.hungry_time);
-        let hungry = self.moves > hungry_time;
-        let full = hungry_time > self.moves + 1000;
+        let hungry = self.clock.moves > hungry_time;
+        let full = hungry_time > self.clock.moves + 1000;
         let upset = m.confused || m.fleeing || m.trapped;
         Speech::Does(match sound {
             MS_BARK if self.flags.moon_phase == FULL_MOON && self.is_night() => "howls.",
@@ -774,7 +776,7 @@ impl Game {
     /// Vampires' talk depends on tameness, peacefulness, and time of night.
     /// C: sounds.c:domonnoise()
     fn vampire_talk(&mut self, monster: MonsterId) -> Speech {
-        let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+        let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
         let night = crate::support::calendar::night(&now);
         let form = self.hero.current_species;
         let polymorphed = self.hero_polymorphed();
@@ -876,7 +878,7 @@ impl Game {
         let hungry = !m.is_minion
             && self
                 .tame_pet_memory(monster)
-                .is_some_and(|p| self.moves > p.hungry_time);
+                .is_some_and(|p| self.clock.moves > p.hungry_time);
         if m.fleeing {
             Speech::Does("wants nothing to do with you.")
         } else if m.hit_points < m.max_hit_points / 4 {

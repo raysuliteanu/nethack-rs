@@ -525,7 +525,7 @@ impl Game {
         let mut previous: Option<MonsterId> = None;
         for monster in self.monsters.monster_chain(self.migrating_monsters) {
             let m = self.monsters.get(monster);
-            let elapsed = self.moves - m.last_move;
+            let elapsed = self.clock.moves - m.last_move;
             if m.is_wizard && !self.monster_has_amulet(monster) && elapsed > 0 {
                 self.monster_catches_up(monster, elapsed);
                 let odds = (elapsed.min(i64::from(i16::MAX) - 1) / 50) as i32 + 1;

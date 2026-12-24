@@ -164,12 +164,12 @@ fn mkobj_matches_c_on_many_levels() {
             game.level_generation.making_level = step % 2 == 0;
             // Distinct turns in every game: C's align_shift() caches the
             // special-level lookup by turn in statics that outlive a game.
-            game.moves = 1 + seed as i64 * 100_000 + step as i64 * 37;
+            game.clock.moves = 1 + seed as i64 * 100_000 + step as i64 * 37;
             oracle.load_hero(&game.hero);
             // SAFETY: the oracle owns the C globals.
             unsafe {
                 (*(&raw mut g::gi)).in_mklev = game.level_generation.making_level.into();
-                (*(&raw mut g::svm)).moves = game.moves;
+                (*(&raw mut g::svm)).moves = game.clock.moves;
             }
             for round in 0..40 {
                 let context = format!("seed {seed}, level {level:?}, round {round}");

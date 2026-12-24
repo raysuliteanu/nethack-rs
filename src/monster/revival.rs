@@ -646,7 +646,7 @@ impl Game {
             && o.location == OBJ_FLOOR
             && let (x, y) = (o.position.x, o.position.y)
             && let Some(other) = self.monster_at_position(x, y)
-            && self.level.stasis_until < self.moves
+            && self.level.stasis_until < self.clock.moves
         {
             let noticed = self.can_see_monster(other); // Before rloc().
             let name = self.monster_name_upper(other);
@@ -679,7 +679,7 @@ impl Game {
                 let much = if t.is_rider() { "much " } else { "" };
                 self.you_feel(&format!("{much}less hassled."));
             }
-            let age = self.moves - self.objects.get(corpse).age;
+            let age = self.clock.moves - self.objects.get(corpse).age;
             let when = i64::from(self.rng.dice(5, 50)) - age;
             (ROT_CORPSE, when.max(1))
         };
@@ -736,7 +736,7 @@ impl Game {
         let carried = self.carried(egg);
         // The identity of one's father is learned, not innate.
         let yours = laid_by_hero || (!self.flags.female && carried && self.rng.below(2) == 0);
-        let silent = timeout != self.moves; // Hatched while away.
+        let silent = timeout != self.clock.moves; // Hatched while away.
         let mut hatched = 0;
         let mut monster = None;
         let mut sees_spot = false;

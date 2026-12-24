@@ -565,7 +565,7 @@ impl Game {
     /// levels.
     /// C: mkroom.c:antholemon()
     pub(super) fn anthole_monster(&self) -> Option<Species> {
-        let mut index = (self.birthday % 3) as i32;
+        let mut index = (self.clock.birthday % 3) as i32;
         index += self.level_difficulty();
         let gone = |kind_species: Species| {
             self.monster_vitals[kind_species.index()]
@@ -1185,7 +1185,7 @@ impl Game {
             "+Izchak"
         } else {
             // Variation from game to game, without needing save support.
-            let name_seed = (self.birthday / 257) as i32;
+            let name_seed = (self.clock.birthday / 257) as i32;
             let m_id = self.monsters.get(keeper).id as i32;
             let mut name_wanted =
                 m_id + self.topology.ledger_no(hero_level) + (name_seed % 13) - (name_seed % 5);

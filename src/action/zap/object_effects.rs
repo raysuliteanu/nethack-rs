@@ -901,7 +901,7 @@ impl Game {
                     self.objects.get_mut(new).kind = object_type;
                 }
                 const MAX_OIL_IN_FLASK: i64 = 400;
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let n = self.objects.get_mut(new);
                 if n.kind == POT_OIL {
                     n.age = if o.kind == POT_OIL {

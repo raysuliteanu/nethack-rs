@@ -345,7 +345,7 @@ impl Game {
     /// Whether a new object may start eroded or erodeproof.
     /// C: mkobj.c:may_generate_eroded()
     fn may_generate_eroded(&self, object: ObjectId) -> bool {
-        if self.moves <= 1 && !self.level_generation.making_level {
+        if self.clock.moves <= 1 && !self.level_generation.making_level {
             return false;
         }
         let o = self.object(object);
@@ -516,7 +516,9 @@ impl Game {
                     3
                 }
             }
-            SACK | OILSKIN_SACK if self.moves <= 1 && !self.level_generation.making_level => 0,
+            SACK | OILSKIN_SACK if self.clock.moves <= 1 && !self.level_generation.making_level => {
+                0
+            }
             SACK | OILSKIN_SACK | BAG_OF_HOLDING => 1,
             _ => 0,
         };
@@ -824,7 +826,7 @@ impl Game {
                 let hero_level = self.hero.level;
                 if self.role_is(PM_SAMURAI)
                     && self.object(object).kind == SPLINT_MAIL
-                    && (self.moves <= 1 || self.topology.in_quest(hero_level))
+                    && (self.clock.moves <= 1 || self.topology.in_quest(hero_level))
                 {
                     let o = self.object_mut(object);
                     o.erosion_proof = true;
@@ -1007,7 +1009,7 @@ impl Game {
         let let_ = self.class_of_type(object_type).class;
         let o_id = self.next_id();
         let object = self.objects.insert(Object {
-            age: self.moves.max(1),
+            age: self.clock.moves.max(1),
             id: o_id,
             quantity: 1,
             class: let_,
@@ -1173,7 +1175,7 @@ impl Game {
         } else {
             10
         };
-        let age = self.moves.max(1) - self.object(body).age;
+        let age = self.clock.moves.max(1) - self.object(body).age;
         let mut when = if age > ROT_AGE {
             i64::from(rot_adjust)
         } else {
@@ -1678,7 +1680,7 @@ impl Game {
                 turns_left = self.stop_timer(action, arg);
             }
             if turns_left != 0 {
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let o = self.object_mut(object);
                 o.recharge_count = 1; // C `on_ice`
                 turns_left *= ROT_ICE_ADJUSTMENT;
@@ -1693,7 +1695,7 @@ impl Game {
                 turns_left = self.stop_timer(action, arg);
             }
             if turns_left != 0 {
-                let moves = self.moves;
+                let moves = self.clock.moves;
                 let o = self.object_mut(object);
                 o.recharge_count = 0;
                 turns_left /= ROT_ICE_ADJUSTMENT;

@@ -426,11 +426,11 @@ impl Game {
     ) {
         let o_id = self.objects.get(object).id;
         if o_id != self.loop_state.pushed_boulder_id {
-            self.loop_state.boulder_push_time = self.moves + 1;
+            self.loop_state.boulder_push_time = self.clock.moves + 1;
             self.loop_state.pushed_boulder_id = o_id;
         }
-        let give_message = self.moves > self.loop_state.boulder_push_time + 2
-            || self.moves < self.loop_state.boulder_push_time;
+        let give_message = self.clock.moves > self.loop_state.boulder_push_time + 2
+            || self.clock.moves < self.loop_state.boulder_push_time;
         let what = if give_message {
             let x = self.object_name(object);
             self.the(&x)
@@ -453,7 +453,7 @@ impl Game {
         if !easy_push {
             self.exercise(crate::tables::ids::A_STR, true);
         }
-        self.loop_state.boulder_push_time = self.moves;
+        self.loop_state.boulder_push_time = self.clock.moves;
         // Move the boulder after the message.
         if crate::display::glyph_is_invisible(
             self.level.memory[crate::dungeon::level::cell_index(beyond_x, beyond_y)].glyph,

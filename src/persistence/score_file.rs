@@ -214,8 +214,8 @@ impl Game {
             hit_points: self.hero.hit_points,
             max_hit_points: self.hero.max_hit_points,
             deaths: self.hero.deaths,
-            death_date: date(self.now),
-            birth_date: date(self.birthday),
+            death_date: date(self.clock.now),
+            birth_date: date(self.clock.birthday),
             user: user_id() as i32,
             role: code(self.role.file_code),
             race: code(self.race.file_code),
@@ -700,13 +700,13 @@ impl Game {
         let first_alignment = &ALIGNS[(1 - hero.base_alignments[1]) as usize];
         fields.extend([
             ("conduct", format!("{conducts:#x}")),
-            ("turns", self.moves.to_string()),
+            ("turns", self.clock.moves.to_string()),
             ("achieve", format!("{achieved:#x}")),
             ("achieveX", self.achievement_names()),
             ("conductX", conduct_names),
-            ("realtime", self.play_time.total.to_string()),
-            ("starttime", self.birthday.to_string()),
-            ("endtime", self.now.to_string()),
+            ("realtime", self.clock.play_time.total.to_string()),
+            ("starttime", self.clock.birthday.to_string()),
+            ("endtime", self.clock.now.to_string()),
             (
                 "gender0",
                 first_gender.file_code.unwrap_or_default().to_owned(),
@@ -965,9 +965,9 @@ impl Game {
             self.race.file_code.unwrap_or_default(),
             gender.file_code.unwrap_or_default(),
             alignment.file_code.unwrap_or_default(),
-            self.moves,
-            self.birthday,
-            self.now,
+            self.clock.moves,
+            self.clock.birthday,
+            self.clock.now,
         );
         if self
             .playground

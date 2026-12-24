@@ -346,9 +346,9 @@ impl Game {
     /// How long the game has been played.
     /// C: insight.c:fmt_elapsed_time()
     fn elapsed_time_text(&self) -> String {
-        let mut elapsed = self.play_time.total;
+        let mut elapsed = self.clock.play_time.total;
         if !self.program_state.game_over {
-            elapsed += self.now - self.play_time.counted_until;
+            elapsed += self.clock.now - self.clock.play_time.counted_until;
         }
         let parts = [
             (elapsed / 86_400, "day"),
@@ -597,7 +597,7 @@ impl Game {
             if over { "temporarily " } else { "currently " }
         } else if alignment != original {
             if over { "belatedly " } else { "now " }
-        } else if self.hero.conduct.gnostic == 0 && self.moves > 1000 {
+        } else if self.hero.conduct.gnostic == 0 && self.clock.moves > 1000 {
             "nominally " // Atheist.
         } else {
             ""
@@ -689,7 +689,7 @@ impl Game {
         self.you_were(report, &place);
 
         // This is shown even if the 'time' option is off.
-        let moves = self.moves;
+        let moves = self.clock.moves;
         if moves == 1 {
             self.you_had(report, "just started your adventure");
         } else {
@@ -704,7 +704,7 @@ impl Game {
             );
         }
         // For gameover, these have been obtained in really_done().
-        let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+        let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
         if crate::support::calendar::midnight(&now) {
             self.report_fact(report, "It ", "is ", "was ", "the midnight hour");
         } else if crate::support::calendar::night(&now) {

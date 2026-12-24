@@ -1105,7 +1105,7 @@ impl Game {
     /// `stays` absorbs `goes`, which is gone.
     /// C: mkobj.c:obj_absorb()
     pub(crate) fn absorb_glob(&mut self, stays: ObjectId, goes: ObjectId) {
-        let moves = self.moves;
+        let moves = self.clock.moves;
         let g = self.objects.get(goes).clone();
         let s = self.objects.get_mut(stays);
         if s.buc_known != g.buc_known {
