@@ -498,7 +498,7 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   giant ant corpse to tell it from.
 - **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
   on the floor.
-- **Port:** bug-compatible: `Game::mark_puzzling_corpses()`.
+- **Port:** bug-compatible: `Context::mark_puzzling_corpses()`.
 
 ### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
 

@@ -848,7 +848,7 @@ impl Game {
             // This keeps it from being polymorphed in the same zap as the
             // monster that held it.
             if by_polymorph {
-                self.bypass_object(object);
+                self.objects.bypass_object(&mut self.context, object);
             }
             self.extract_object(object);
             let m = self.monsters.get(monster);
@@ -953,7 +953,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         self.place_object(armor, x, y);
         if by_polymorph {
-            self.bypass_object(armor);
+            self.objects.bypass_object(&mut self.context, armor);
         }
         self.update_location(x, y);
     }

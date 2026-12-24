@@ -405,7 +405,7 @@ impl Game {
             // Might be dropping object into water or lava.
             if !self.floor_effects_with(wielded, x, y, "drop") {
                 if by_polymorph {
-                    self.bypass_object(wielded);
+                    self.objects.bypass_object(&mut self.context, wielded);
                 }
                 self.place_object(wielded, x, y);
                 self.stack_object(wielded);

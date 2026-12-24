@@ -1879,7 +1879,7 @@ impl Game {
             );
             self.object_mut(object).lit = false;
         }
-        self.abandon_lock_of(Some(object));
+        self.context.abandon_lock_of(&self.objects, Some(object));
         for held in [
             &mut self.context.loop_state.thrown_object,
             &mut self.context.loop_state.kicked_object,

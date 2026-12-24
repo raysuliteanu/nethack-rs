@@ -493,7 +493,7 @@ impl Game {
         if matches!(
             self.objects.get(object).class,
             BALL_CLASS | CHAIN_CLASS | ROCK_CLASS
-        ) || self.is_branch_prize(object)
+        ) || self.objects.is_branch_prize(&self.context, object)
         {
             return None;
         }

@@ -20,10 +20,12 @@
 //! C: worn.c
 
 use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -147,7 +149,10 @@ impl Game {
                         let text = format!("polymorphed {} first object", self.flags.hero_his());
                         self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
                     }
-                    if self.object_shudders(object) {
+                    if self
+                        .objects
+                        .object_shudders(&self.context, &mut self.rng, object)
+                    {
                         let hero = self.hero.position;
                         let top = self.level.objects_at
                             [crate::dungeon::level::cell_index(hero.x, hero.y)];
@@ -632,26 +637,6 @@ impl Game {
             || self
                 .objects
                 .object_resists(&self.catalog, &mut self.rng, object, 5, 95)
-    }
-
-    /// Whether polymorphing `object` destroys it.
-    /// C: zap.c:obj_shudders()
-    fn object_shudders(&mut self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        if self.context.action.bypasses && o.bypass {
-            return false;
-        }
-        let mut odds = if o.class == WAND_CLASS || o.cursed {
-            3
-        } else if o.blessed {
-            12
-        } else {
-            8
-        };
-        if o.quantity > 4 {
-            odds /= 2;
-        }
-        self.rng.below(odds) == 0
     }
 
     /// Polymorphing destroys `object`, or some of it.
@@ -1276,6 +1261,28 @@ impl Game {
             self.update_location(x, y);
         }
         1
+    }
+}
+
+impl ObjectStore {
+    /// Whether polymorphing `object` destroys it.
+    /// C: zap.c:obj_shudders()
+    fn object_shudders(&self, context: &Context, rng: &mut GameRng, object: ObjectId) -> bool {
+        let o = self.get(object);
+        if context.action.bypasses && o.bypass {
+            return false;
+        }
+        let mut odds = if o.class == WAND_CLASS || o.cursed {
+            3
+        } else if o.blessed {
+            12
+        } else {
+            8
+        };
+        if o.quantity > 4 {
+            odds /= 2;
+        }
+        rng.below(odds) == 0
     }
 }
 

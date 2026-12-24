@@ -345,7 +345,8 @@ fn object_names_match_c() {
                         },
                         rust.my_your_name(r_obj),
                         {
-                            rust.mark_puzzling_corpses(Some(r_obj));
+                            rust.context
+                                .mark_puzzling_corpses(&rust.objects, Some(r_obj));
                             rust.full_object_name_with_gender(r_obj)
                         },
                         rust.full_object_name_with_price_and_gender(r_obj),

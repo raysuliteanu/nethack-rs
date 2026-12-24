@@ -1351,13 +1351,18 @@ impl Game {
             .collect();
         let mut n_dropped = 0;
         if auto_pick {
-            self.bypass_object_list(self.hero_extras.inventory, false);
-            while let Some(object) = self.next_unbypassed_object(self.hero_extras.inventory) {
+            self.objects
+                .bypass_object_list(&mut self.context, self.hero_extras.inventory, false);
+            while let Some(object) = self
+                .objects
+                .next_unbypassed_object(&mut self.context, self.hero_extras.inventory)
+            {
                 if drop_everything || all_categories || self.allow_category(object) {
                     n_dropped += self.drop_object(object) & ECMD_TIME;
                 }
             }
-            self.bypass_object_list(self.hero_extras.inventory, false);
+            self.objects
+                .bypass_object_list(&mut self.context, self.hero_extras.inventory, false);
         } else if let (Some(quantity), [only]) = (picked_before, &just[..]) {
             n_dropped += self.menu_drop_split(*only, quantity) & ECMD_TIME;
         } else {
@@ -1378,7 +1383,11 @@ impl Game {
                 .unwrap_or_default();
             if !picks.is_empty() {
                 // What is still in the inventory, and was there before.
-                self.bypass_object_list(self.hero_extras.inventory, true);
+                self.objects.bypass_object_list(
+                    &mut self.context,
+                    self.hero_extras.inventory,
+                    true,
+                );
                 for (object, count) in picks {
                     let still = self
                         .objects
@@ -1389,7 +1398,11 @@ impl Game {
                         n_dropped += self.menu_drop_split(object, count) & ECMD_TIME;
                     }
                 }
-                self.bypass_object_list(self.hero_extras.inventory, false);
+                self.objects.bypass_object_list(
+                    &mut self.context,
+                    self.hero_extras.inventory,
+                    false,
+                );
             }
         }
         if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }

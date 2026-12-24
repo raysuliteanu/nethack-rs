@@ -291,7 +291,7 @@ impl Game {
         // If polymorph or undead turning has killed this monster, prevent
         // the same attack beam from hitting its corpse.
         if self.context.action.bypasses {
-            self.bypass_object(object);
+            self.objects.bypass_object(&mut self.context, object);
         }
         if let Some(name) = self.monsters.monster_given_name(monster).map(str::to_owned) {
             object = self.name_object(object, &name, u32::from(ONAME_NO_FLAGS as u16));

@@ -495,7 +495,7 @@ impl Game {
         self.window.mark_synch();
         // Context that applies to the level being left; a carried container's
         // lock stays.
-        self.abandon_lock_of(None);
+        self.context.abandon_lock_of(&self.objects, None);
         self.context.loop_state.trap_setting.object = None;
         self.options.instance_flags.travel_destination =
             nethack_data::support::coord::Coord { x: 0, y: 0 };

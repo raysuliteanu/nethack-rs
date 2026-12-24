@@ -25,6 +25,7 @@ use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
 use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
@@ -570,51 +571,6 @@ impl Game {
         format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
     }
 
-    /// Marks the letters of corpses in the list from `head` on (by `next`,
-    /// even for a pile on the floor) that are of one species but did not
-    /// stack, because their genders differ, so that their names can tell
-    /// them apart. Returns how many pairs there are.
-    /// C: invent.c:check_for_puzzling_nonmerge()
-    pub fn mark_puzzling_corpses(&mut self, head: Option<ObjectId>) -> i32 {
-        const LETTERS: usize = INVLET_BASIC as usize;
-        // Upstream bug UB-109 (docs/upstream-bugs.md): bug-compatible with
-        // C, where a letter with no corpse counts as a giant ant (species 0)
-        // of gender 0, which differs from any corpse's: a giant ant corpse
-        // is always puzzling.
-        let mut species = [0; LETTERS + 1];
-        let mut genders = [0; LETTERS + 1];
-        let mut count = 0;
-        self.context.loop_state.puzzling_letters = 0;
-        let mut at_least_one = false;
-        for object in self.objects.object_chain(head) {
-            let o = self.objects.get(object);
-            if o.kind == CORPSE
-                && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
-                && let Some(index) =
-                    crate::object::names::formatting::inventory_letter_index(o.inventory_letter)
-            {
-                species[index] = o.corpse_species;
-                genders[index] = if o.special & CORPSTAT_MALE != 0 {
-                    CORPSTAT_MALE
-                } else {
-                    CORPSTAT_FEMALE
-                };
-                at_least_one = true;
-            }
-        }
-        if at_least_one {
-            for i in 0..LETTERS {
-                for k in i + 1..LETTERS {
-                    if species[k] == species[i] && genders[k] != genders[i] {
-                        count += 1;
-                        self.context.loop_state.puzzling_letters |= 1 << i | 1 << k;
-                    }
-                }
-            }
-        }
-        count
-    }
-
     /// Shows the inventory, or only `lets` of it (and `extra_choice`, for
     /// bare hands, if `allow_extra`), as a menu to pick from. Returns the
     /// letter picked, 0 for none or ESC when dismissed, and the count
@@ -707,7 +663,10 @@ impl Game {
             self.sort_loot(&invent, sort_flags)
         };
 
-        let puzzling = self.mark_puzzling_corpses(self.hero_extras.inventory) != 0;
+        let puzzling = self
+            .context
+            .mark_puzzling_corpses(&self.objects, self.hero_extras.inventory)
+            != 0;
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The letter each menu line picks.
         let mut lines: Vec<u8> = Vec::new();
@@ -1877,7 +1836,7 @@ impl Game {
 
         let object =
             self.level.objects_at[hero_x as usize * crate::dungeon::level::ROWNO + hero_y as usize];
-        let puzzling = self.mark_puzzling_corpses(object) != 0;
+        let puzzling = self.context.mark_puzzling_corpses(&self.objects, object) != 0;
         let underwater = self.underwater();
         let dungeon_feature = self
             .feature_at(hero_x, hero_y)
@@ -2184,6 +2143,53 @@ impl Game {
         let result = self.look_here(0, 0);
         self.options.suspend_message_rules(false, HIDING);
         result
+    }
+}
+
+impl Context {
+    /// Marks the letters of corpses in the list from `head` on (by `next`,
+    /// even for a pile on the floor) that are of one species but did not
+    /// stack, because their genders differ, so that their names can tell
+    /// them apart. Returns how many pairs there are.
+    /// C: invent.c:check_for_puzzling_nonmerge()
+    pub fn mark_puzzling_corpses(&mut self, objects: &ObjectStore, head: Option<ObjectId>) -> i32 {
+        const LETTERS: usize = INVLET_BASIC as usize;
+        // Upstream bug UB-109 (docs/upstream-bugs.md): bug-compatible with
+        // C, where a letter with no corpse counts as a giant ant (species 0)
+        // of gender 0, which differs from any corpse's: a giant ant corpse
+        // is always puzzling.
+        let mut species = [0; LETTERS + 1];
+        let mut genders = [0; LETTERS + 1];
+        let mut count = 0;
+        self.loop_state.puzzling_letters = 0;
+        let mut at_least_one = false;
+        for object in objects.object_chain(head) {
+            let o = objects.get(object);
+            if o.kind == CORPSE
+                && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+                && let Some(index) =
+                    crate::object::names::formatting::inventory_letter_index(o.inventory_letter)
+            {
+                species[index] = o.corpse_species;
+                genders[index] = if o.special & CORPSTAT_MALE != 0 {
+                    CORPSTAT_MALE
+                } else {
+                    CORPSTAT_FEMALE
+                };
+                at_least_one = true;
+            }
+        }
+        if at_least_one {
+            for i in 0..LETTERS {
+                for k in i + 1..LETTERS {
+                    if species[k] == species[i] && genders[k] != genders[i] {
+                        count += 1;
+                        self.loop_state.puzzling_letters |= 1 << i | 1 << k;
+                    }
+                }
+            }
+        }
+        count
     }
 }
 

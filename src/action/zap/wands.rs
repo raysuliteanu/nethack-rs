@@ -490,7 +490,7 @@ impl Game {
         };
         let changed = self.locks_box(box_, lock);
         if changed {
-            self.abandon_lock_of(Some(box_));
+            self.context.abandon_lock_of(&self.objects, Some(box_));
         }
         changed
     }

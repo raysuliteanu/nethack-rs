@@ -321,11 +321,11 @@ impl Game {
         if self.hero.two_weapon
             && let Some(weapon) = self.hero_extras.worn.swap_weapon
         {
-            self.bypass_object(weapon);
+            self.objects.bypass_object(&mut self.context, weapon);
             self.is_untouchable(weapon, drop);
         }
         if let Some(weapon) = self.hero_extras.worn.weapon {
-            self.bypass_object(weapon);
+            self.objects.bypass_object(&mut self.context, weapon);
             self.is_untouchable(weapon, drop);
         }
         // In case someone is daft enough to add artifact or silver saddle.
@@ -337,7 +337,10 @@ impl Game {
         }
         let drop = dropping == DropUntouchable::Everything;
         // The hero might lose inventory items, so rescan it each time.
-        while let Some(object) = self.next_unbypassed_object(self.hero_extras.inventory) {
+        while let Some(object) = self
+            .objects
+            .next_unbypassed_object(&mut self.context, self.hero_extras.inventory)
+        {
             self.is_untouchable(object, drop);
         }
         let count = |(left, right): (bool, bool)| i32::from(left) + i32::from(right);

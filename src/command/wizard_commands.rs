@@ -1209,7 +1209,7 @@ impl Game {
         }
         // Reset lock picking unless it's for a carried container, and digging
         // if it was taking place on this level.
-        self.abandon_lock_of(None);
+        self.context.abandon_lock_of(&self.objects, None);
         if self.context.action.digging.level == here {
             self.context.action.digging = crate::action_context::DigInfo::default();
         }

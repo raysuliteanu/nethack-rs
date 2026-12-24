@@ -13,6 +13,7 @@
 
 use crate::dungeon::level::{ROWNO, RoomKind};
 use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
@@ -26,16 +27,6 @@ const MAX_CARRYING_CAPACITY: i64 = 1000;
 const HUMAN_WEIGHT: u32 = 1450;
 
 impl Game {
-    /// Whether `object` is the prize of the Gnomish Mines or Sokoban, which
-    /// monsters leave alone.
-    /// C macro: obj.h:is_mines_prize()
-    /// C macro: obj.h:is_soko_prize()
-    pub(super) fn is_branch_prize(&self, object: ObjectId) -> bool {
-        let id = self.objects.get(object).id;
-        let prizes = &self.context.action.achievements;
-        id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
-    }
-
     /// What was in container `container`, which monster `monster` has eaten,
     /// spills out, or into a gelatinous cube.
     /// C: mon.c:meatbox()
@@ -337,7 +328,7 @@ impl Game {
         let mut next = self.level.objects_at[x as usize * ROWNO + y as usize];
         while let Some(object) = next {
             next = self.objects.get(object).next_here;
-            if self.is_branch_prize(object) {
+            if self.objects.is_branch_prize(&self.context, object) {
                 continue;
             }
             let o = self.objects.get(object);
@@ -545,7 +536,9 @@ impl Game {
         for object in self.objects.next_here_chain(here) {
             // Avoid special items; once hero picks them up, they'll cease
             // being special, becoming eligible for normal pickup.
-            if self.is_branch_prize(object) || !self.monster_wants_item(monster, object) {
+            if self.objects.is_branch_prize(&self.context, object)
+                || !self.monster_wants_item(monster, object)
+            {
                 continue;
             }
             let o = self.objects.get(object);
@@ -815,6 +808,18 @@ impl Game {
     pub(super) fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
         let part = self.monster_body_part(monster, part);
         String::from_utf8_lossy(&make_plural(part.as_bytes())).into_owned()
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is the prize of the Gnomish Mines or Sokoban, which
+    /// monsters leave alone.
+    /// C macro: obj.h:is_mines_prize()
+    /// C macro: obj.h:is_soko_prize()
+    pub(super) fn is_branch_prize(&self, context: &Context, object: ObjectId) -> bool {
+        let id = self.get(object).id;
+        let prizes = &context.action.achievements;
+        id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
     }
 }
 

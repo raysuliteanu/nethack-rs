@@ -788,7 +788,7 @@ impl Game {
             return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
         let head = objects.first().and_then(|&o| self.list_head(o));
-        let puzzling = self.mark_puzzling_corpses(head) != 0;
+        let puzzling = self.context.mark_puzzling_corpses(&self.objects, head) != 0;
         let sorted = self.sort_loot_for_menu(objects, flags.use_inventory_letters);
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);

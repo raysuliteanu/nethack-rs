@@ -13,6 +13,7 @@
 //! C: worn.c
 
 use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
@@ -846,39 +847,6 @@ impl Game {
         self.recalculate_telepathy_range();
     }
 
-    /// Marks `object` as already dealt with.
-    /// C: worn.c:bypass_obj()
-    pub(crate) fn bypass_object(&mut self, object: ObjectId) {
-        self.objects.get_mut(object).bypass = true;
-        self.context.action.bypasses = true;
-    }
-
-    /// Marks the objects from `head` as already dealt with, or not.
-    /// C: worn.c:bypass_objlist()
-    pub(crate) fn bypass_object_list(&mut self, head: Option<ObjectId>, on: bool) {
-        if on && head.is_some() {
-            self.context.action.bypasses = true;
-        }
-        for object in self.objects.object_chain(head) {
-            self.objects.get_mut(object).bypass = on;
-        }
-    }
-
-    /// The next object from `head` not dealt with yet, which is now
-    /// marked.
-    /// C: worn.c:nxt_unbypassed_obj()
-    /// C: worn.c:bypass_obj()
-    pub(crate) fn next_unbypassed_object(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
-        let object = self
-            .objects
-            .object_chain(head)
-            .into_iter()
-            .find(|&o| !self.objects.get(o).bypass)?;
-        self.objects.get_mut(object).bypass = true;
-        self.context.action.bypasses = true;
-        Some(object)
-    }
-
     /// C: worn.c:recalc_telepat_range()
     pub(crate) fn recalculate_telepathy_range(&mut self) {
         let mut object_count = 0;
@@ -949,6 +917,49 @@ impl Game {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
+    }
+}
+
+impl ObjectStore {
+    /// Marks `object` as already dealt with.
+    /// C: worn.c:bypass_obj()
+    pub(crate) fn bypass_object(&mut self, context: &mut Context, object: ObjectId) {
+        self.get_mut(object).bypass = true;
+        context.action.bypasses = true;
+    }
+
+    /// Marks the objects from `head` as already dealt with, or not.
+    /// C: worn.c:bypass_objlist()
+    pub(crate) fn bypass_object_list(
+        &mut self,
+        context: &mut Context,
+        head: Option<ObjectId>,
+        on: bool,
+    ) {
+        if on && head.is_some() {
+            context.action.bypasses = true;
+        }
+        for object in self.object_chain(head) {
+            self.get_mut(object).bypass = on;
+        }
+    }
+
+    /// The next object from `head` not dealt with yet, which is now
+    /// marked.
+    /// C: worn.c:nxt_unbypassed_obj()
+    /// C: worn.c:bypass_obj()
+    pub(crate) fn next_unbypassed_object(
+        &mut self,
+        context: &mut Context,
+        head: Option<ObjectId>,
+    ) -> Option<ObjectId> {
+        let object = self
+            .object_chain(head)
+            .into_iter()
+            .find(|&o| !self.get(o).bypass)?;
+        self.get_mut(object).bypass = true;
+        context.action.bypasses = true;
+        Some(object)
     }
 }
 

@@ -364,21 +364,6 @@ impl Game {
         0
     }
 
-    /// The hero gives up on a lock because `container` goes away, or for
-    /// `None` because they leave the level, without the container.
-    /// C: lock.c:maybe_reset_pick()
-    pub(crate) fn abandon_lock_of(&mut self, container: Option<ObjectId>) {
-        let work = self.context.loop_state.lock_work.container;
-        let gone = match (container, work) {
-            (Some(_), _) => container == work,
-            (None, Some(work)) => !self.objects.carried(work),
-            (None, None) => true,
-        };
-        if gone {
-            self.context.reset_lock_work();
-        }
-    }
-
     /// Tells a lock being picked with artifact `object` whether it finds
     /// traps, now that `object` may have been blessed or cursed.
     /// C: lock.c:maybe_reset_magic_key()
@@ -1476,6 +1461,23 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl Context {
+    /// The hero gives up on a lock because `container` goes away, or for
+    /// `None` because they leave the level, without the container.
+    /// C: lock.c:maybe_reset_pick()
+    pub(crate) fn abandon_lock_of(&mut self, objects: &ObjectStore, container: Option<ObjectId>) {
+        let work = self.loop_state.lock_work.container;
+        let gone = match (container, work) {
+            (Some(_), _) => container == work,
+            (None, Some(work)) => !objects.carried(work),
+            (None, None) => true,
+        };
+        if gone {
+            self.reset_lock_work();
+        }
     }
 }
 

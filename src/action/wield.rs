@@ -196,17 +196,6 @@ impl Game {
         self.objects.get_mut(object).no_merge = save;
     }
 
-    /// Whether `object` was just split off a stack.
-    fn just_split(&self, object: ObjectId) -> bool {
-        let id = self.objects.get(object).id;
-        id != 0 && id == self.context.action.object_split.child_id
-    }
-
-    /// Whether stack `slot` is what the last split came from.
-    fn split_from(&self, slot: Option<ObjectId>) -> bool {
-        slot.is_some_and(|s| self.objects.get(s).id == self.context.action.object_split.parent_id)
-    }
-
     /// Whether a stack of `object` can be split, with a letter free.
     fn can_split_off(&mut self, object: ObjectId) -> bool {
         self.objects.get(object).quantity > 1
@@ -244,15 +233,15 @@ impl Game {
         {
             self.weld_message(u);
             self.context.reset_take_off();
-            if let Some(w) = new_weapon.filter(|&w| self.just_split(w)) {
+            if let Some(w) = new_weapon.filter(|&w| self.objects.just_split(&self.context, w)) {
                 self.unsplit_object(w);
             }
             return ECMD_FAIL;
         }
         if let Some(w) = new_weapon
-            && self.just_split(w)
+            && self.objects.just_split(&self.context, w)
         {
-            if self.split_from(weapon) {
+            if self.objects.split_from(&self.context, weapon) {
                 self.unsplit_object(w);
                 return self.already_wielding(weapon.expect("split from"));
             }
@@ -400,8 +389,8 @@ impl Game {
         };
         let mut was_wielded = false;
         let w = self.hero_extras.worn;
-        if self.just_split(new) {
-            if self.split_from(w.quiver) {
+        if self.objects.just_split(&self.context, new) {
+            if self.objects.split_from(&self.context, w.quiver) {
                 self.unsplit_object(new);
                 self.print_message("That ammunition is already readied!");
                 return ECMD_OK;
@@ -833,6 +822,19 @@ impl Game {
         let name = self.your_object_with_verb_capitalized(object, Some("are"));
         self.print_message(&format!("{name} welded to your {hand}!"));
         self.objects.get_mut(object).worn_mask = saved_worn_mask;
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` was just split off a stack.
+    fn just_split(&self, context: &Context, object: ObjectId) -> bool {
+        let id = self.get(object).id;
+        id != 0 && id == context.action.object_split.child_id
+    }
+
+    /// Whether stack `slot` is what the last split came from.
+    fn split_from(&self, context: &Context, slot: Option<ObjectId>) -> bool {
+        slot.is_some_and(|s| self.get(s).id == context.action.object_split.parent_id)
     }
 }
 

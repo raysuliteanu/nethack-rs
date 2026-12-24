@@ -700,14 +700,14 @@ impl Game {
     }
 
     /// [`Game::full_object_name`] with the gender of a corpse that
-    /// [`Game::mark_puzzling_corpses`] marked.
+    /// [`Context::mark_puzzling_corpses`] marked.
     /// C: objnam.c:doname_with_cgender()
     pub fn full_object_name_with_gender(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_FORCE_GENDER)
     }
 
     /// [`Game::full_object_name_with_price`] with the gender of a corpse
-    /// that [`Game::mark_puzzling_corpses`] marked.
+    /// that [`Context::mark_puzzling_corpses`] marked.
     /// C: objnam.c:doname_with_price_and_cgender()
     pub fn full_object_name_with_price_and_gender(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_WITH_PRICE | DONAME_FORCE_GENDER)

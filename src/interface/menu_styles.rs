@@ -443,7 +443,8 @@ impl Game {
             if now.is_some_and(|object| self.objects.get(object).class == COIN_CLASS) {
                 letter -= 1;
             }
-            self.bypass_object_list(now, false);
+            self.objects
+                .bypass_object_list(&mut self.context, now, false);
             // What is done with one object may destroy others.
             loop {
                 let chain = self.objects.object_chain(head(self));
@@ -452,7 +453,7 @@ impl Game {
                     .copied()
                     .find(|object| chain.contains(object) && !self.objects.get(*object).bypass);
                 let Some(object) = next else { break };
-                self.bypass_object(object);
+                self.objects.bypass_object(&mut self.context, object);
                 letter = match letter {
                     b'z' => b'A',
                     b'Z' => NOINVSYM,

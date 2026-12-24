@@ -339,7 +339,7 @@ impl Game {
         for object in carried(self) {
             // The zap that causes this won't hit what falls, nor the corpses
             // it leaves.
-            self.bypass_object(object);
+            self.objects.bypass_object(&mut self.context, object);
             let o = self.objects.get(object);
             if o.artifact != 0 || (o.in_use && o.quantity == 1) {
                 continue;

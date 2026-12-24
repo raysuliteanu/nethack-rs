@@ -428,7 +428,7 @@ impl Game {
             .find(|&o| {
                 self.objects.is_organic(&self.catalog, o)
                     && self.objects.get(o).artifact == 0
-                    && !self.is_branch_prize(o)
+                    && !self.objects.is_branch_prize(&self.context, o)
             })
         else {
             return false;
@@ -1466,7 +1466,7 @@ impl Game {
                         // Monsters may pick rocks up, but won't go out of
                         // their way to grab them.
                         if o.kind == ROCK
-                            || self.is_branch_prize(object)
+                            || self.objects.is_branch_prize(&self.context, object)
                             || (costly && !o.no_charge)
                         {
                             continue;

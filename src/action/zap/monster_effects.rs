@@ -408,7 +408,7 @@ impl Game {
         if by_zap {
             let inventory = self.monsters.get(monster).inventory;
             for object in self.objects.object_chain(inventory) {
-                self.bypass_object(object);
+                self.objects.bypass_object(&mut self.context, object);
             }
         }
         // Natural shapechangers aren't affected by system shock.
