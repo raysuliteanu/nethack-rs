@@ -654,7 +654,7 @@ impl Game {
                 if !quantum {
                     o.contents_known = true;
                 }
-            } else if kind == TIN {
+            } else if kind == TIN || kind == EGG {
                 o.known = true;
             }
         }
