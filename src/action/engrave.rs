@@ -518,6 +518,9 @@ struct EngravingAttempt {
     zapping_wand: bool,
     /// C: disprefresh
     refresh_display: bool,
+    /// The hero was told that the engraving here vanished.
+    /// C: hero_told_it_vanished
+    told_it_vanished: bool,
     kind: i8,
     /// What a wand changed the engraving to, and its pristine text.
     /// C: buf
@@ -659,6 +662,7 @@ impl Game {
                 if kind.is_some_and(|k| k != HEADSTONE) {
                     if !blind {
                         self.print_message_the(&format!("engraving on the {surface} vanishes!"));
+                        attempt.told_it_vanished = true;
                     }
                     attempt.destroying = true;
                 }
@@ -667,6 +671,7 @@ impl Game {
                 if kind.is_some_and(|k| k != HEADSTONE) {
                     if !blind {
                         self.print_message_the(&format!("engraving on the {surface} vanishes!"));
+                        attempt.told_it_vanished = true;
                     }
                     attempt.teleporting = true;
                 }
@@ -1024,10 +1029,18 @@ impl Game {
         if attempt.teleporting {
             let i = self.engraving_at(x, y).expect("an engraving");
             self.relocate_engraving(i);
+            // The old engraving's mark probably still shows (if the hero is
+            // invisible, say): remove it now that the hero was told.
+            if attempt.told_it_vanished {
+                self.update_location(x, y);
+            }
             attempt.refresh_display = true;
         }
         if attempt.destroying {
             self.delete_engraving_at(x, y);
+            if attempt.told_it_vanished {
+                self.update_location(x, y);
+            }
             attempt.refresh_display = true;
         }
         if !attempt.wand_text.is_empty() {
