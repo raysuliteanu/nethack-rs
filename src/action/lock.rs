@@ -185,7 +185,7 @@ impl Game {
                 let (what, locked) = if let Some(container) = work.container {
                     let o = self.objects.get_mut(container);
                     o.trapped = false;
-                    o.trap_known = false;
+                    o.trap_known = true; // Known not to be trapped.
                     (if o.kind == CHEST { "chest" } else { "box" }, o.locked)
                 } else {
                     let door = work.door.expect("a door");
@@ -530,6 +530,11 @@ impl Game {
                 Err(learned) => return learned,
             }
         };
+        if let Some(tool) = tool
+            && self.objects.get(tool).artifact != 0
+        {
+            self.artifact_speaks(tool);
+        }
         self.context.action.hero_moved = false;
         let finds_traps = finds_traps(self);
         let work = &mut self.context.loop_state.lock_work;
@@ -618,7 +623,14 @@ impl Game {
                 let Some(tool) = tool else {
                     return Err(false);
                 };
-                let name = self.your_object_name(tool);
+                let name = self
+                    .fit_name(
+                        tool,
+                        "Unlock it with ?".len(),
+                        Game::your_object_name,
+                        Game::your_simple_name,
+                    )
+                    .unwrap_or_else(|| "that".to_owned());
                 if self.ask_yes_no_quit(&format!("Unlock it with {name}?")) != b'y' {
                     return Err(false);
                 }
@@ -755,7 +767,16 @@ impl Game {
         }
         let how = if locked { "Unlock" } else { "Lock" };
         let with = if automatic {
-            format!(" with {}", self.your_object_name(tool))
+            // A long key name gets shortened to fit.
+            let name = self
+                .fit_name(
+                    tool,
+                    format!("{how} it with ?").len(),
+                    Game::your_object_name,
+                    Game::your_simple_name,
+                )
+                .unwrap_or_else(|| "that".to_owned());
+            format!(" with {name}")
         } else {
             String::new()
         };
