@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # Installs the game as `nethack` in PLAYGROUND, the directory where an installed
-# C NetHack 5.0.0 keeps its files, so that the C game's players can switch to
+# C NetHack 5.0.1 keeps its files, so that the C game's players can switch to
 # this one. The program looks for its files in PLAYGROUND, as C's looks in the
 # HACKDIR that it was built with; build both with the same directory. Without
 # PLAYGROUND, it is where C's `make install` puts the game: ~/nethackdir on
-# macOS, ~/nh/install/games/lib/nethackdir on Linux.
+# macOS, ~/nh/install/games/lib/nethackdir on Linux (where 5.0.1 puts it with
+# WANT_SHARED_INSTALL=1, and 5.0.0 without).
 #
 # If PLAYGROUND is not empty, it asks whether to back up what is there, moving
 # it all into PLAYGROUND/backup (backup.2, ... if that exists), or to overwrite
@@ -14,7 +15,7 @@ set -euo pipefail
 # overwrites without asking. Either way the new game gets the old one's owner,
 # group and mode, setgid and all, which its files expect.
 #
-# A directory without the C game's files gets them, from data/ (C 5.0.0's own,
+# A directory without the C game's files gets them, from data/ (C 5.0.1's own,
 # see docs/adr/0015-game-data-files.md): the data archive, `license`,
 # `symbols`, a `sysconf` like C's, the files of scores and logs, and `save/`.
 # Like `make install`, it leaves the owner, the group and the permissions to

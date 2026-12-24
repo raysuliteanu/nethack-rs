@@ -16,7 +16,7 @@ also calls the C library and the terminal library directly, as C does:
 
 | Module | What it calls | Why |
 | --- | --- | --- |
-| `lua.rs`, `lua/des.rs` and `lua/des/*.rs`, `lua/selection.rs`, `lua/obj.rs`, `lua/core_state.rs`, `lua/quest.rs` | Lua 5.4.8 C API | Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua (ADR 0008) |
+| `lua.rs`, `lua/des.rs` and `lua/des/*.rs`, `lua/selection.rs`, `lua/obj.rs`, `lua/core_state.rs`, `lua/quest.rs` | Lua 5.5.1 C API | Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua (ADR 0008) |
 | `interface/terminal/capabilities.rs` | ncurses `tgetent`, `tgetstr`, `tgoto`, `tparm`, `tputs`, `PC`, `ospeed` | The tty port uses C's terminal library (ADR 0010) |
 | `interface/terminal/modes.rs` | `tcgetattr`, `tcsetattr`, `cfgetospeed`, `ioctl(TIOCGWINSZ)`, `sigaction`, `read` | Terminal modes, window size, signals and input |
 | `program/unix.rs` | `getlogin`, `getpwnam`, `getpwuid`, `setuid`, `setgid`, `seteuid`, `setegid`, `access`, `signal`, `kill`, `atexit`, `ioctl(VT_GETMODE)`, `write`, `pre_exec` | `sys/unix`: the player's name, privileges, the shell and the Linux console |

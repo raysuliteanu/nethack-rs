@@ -1,8 +1,9 @@
 # Compatibility baseline
 
-The port matches the released NetHack 5.0.0 source. It is moving to 5.0.1
-([upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)): the C reference and the
-oracle below are already 5.0.1, and the port catches up phase by phase.
+The port matches the released NetHack 5.0.1 source. It matched 5.0.0 until
+release 0.2.0, and was then moved to 5.0.1
+([upstream-5.0.1-plan.md](upstream-5.0.1-plan.md),
+[ADR 0020](adr/0020-move-to-nethack-5.0.1.md)).
 
 ## Source pins
 
@@ -10,11 +11,11 @@ oracle below are already 5.0.1, and the port catches up phase by phase.
 | --- | --- | --- |
 | NetHack | `NetHack-5.0.1_Release` | `08eef34d844507c0da7366bb3d06edfd60bedc28` |
 | C's Lua | 5.5.1, in NetHack's tree (`nhlua/lua`) | the NetHack commit |
-| The port's Lua | 5.4.8 (`vendor/lua`) | `6e22fedb74cf0c9b6656e9fce8b7331db847c605` |
+| The port's Lua | 5.5.1 (`vendor/lua`, tag `v5.5.1`) | `7579fc9d7ed90240487251dfb69168f8e64e9294` |
 
 Run `just reference` to create or verify a shallow checkout under
-`reference/NetHack-5.0.1/`. The 5.0.0 checkout, `reference/NetHack-5.0.0/`,
-and its builds are kept beside it, but no script uses them any more. The task is idempotent and fails rather than
+`reference/NetHack-5.0.1/`. A 5.0.0 checkout left from before,
+`reference/NetHack-5.0.0/`, and its builds are no longer used. The task is idempotent and fails rather than
 changing an existing checkout that has local edits or an unexpected commit.
 `reference/` is ignored by Git and lives outside `target/`, so `cargo clean`
 leaves the checkout, the builds and the oracle playground in place. The build
@@ -26,9 +27,9 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 `unsigned long` seed to bytes in little-endian order. The in-process oracle
 compares `GameRng` with the C streams draw by draw (see below).
 
-Run `just lua` to build the exact Lua 5.4.8 of the port's `vendor/lua`
-submodule, at the commit C 5.0.0's own submodule pinned, under `target/lua-5.4.8/`
-([ADR 0015](adr/0015-game-data-files.md)). Rust links this library directly;
+Run `just lua` to build the exact Lua 5.5.1 of the port's `vendor/lua`
+submodule (Lua's tag `v5.5.1`, the release C 5.0.1 carries in `nhlua/lua`)
+under `target/lua-5.5.1/` ([ADR 0015](adr/0015-game-data-files.md)). Rust links this library directly;
 it does not substitute a system Lua or another Lua version. `just check`
 performs this step before running Rust checks. `LuaEngine` runs C's own
 scripts (`nhlib.lua`, `dungeon.lua`, `nhcore.lua`, `quest.lua` and every
@@ -233,7 +234,7 @@ every patch in `oracle/patches/` in order.
 `oracle/patches/0006-oracle-lua-names.patch` gives every external name of
 C's Lua 5.5.1 the prefix `nhrs_` (`nhlua/lua/src/nhrs_lua_names.h`, included
 from `luaconf.h`), so that the oracle crates can link it into one program
-with the port's Lua 5.4.8, which has the same names. The oracle build fails
+with the port's Lua 5.5.1, which has the same names. The oracle build fails
 if `libnh.a` defines a Lua name without the prefix, and the tests that call
 C's Lua directly name its functions with it.
 
@@ -351,7 +352,7 @@ The build script completes the archive so that it links without the shim:
 it adds `oracle/libnh_services.c` (the Unix services that the stable
 `libnhmain.c` omits). The crate links libnh's own Lua 5.5.1,
 `nhlua/lua/src/libnhlua.a`, with its names prefixed (patch 0006);
-`nethack-rs` links the port's Lua 5.4.8. `NETHACK_LIBNH_DIR` overrides the
+`nethack-rs` links the port's Lua 5.5.1. `NETHACK_LIBNH_DIR` overrides the
 archive location. The C engine keeps its state in globals that cannot be reset, so
 each test that drives C needs a process to itself. `just oracle-test` runs
 the tests with `cargo nextest`, which starts one process per test, and every

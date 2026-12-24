@@ -1,6 +1,6 @@
 # Compatibility
 
-What the port supports, how it was checked against C NetHack 5.0.0, and where
+What the port supports, how it was checked against C NetHack 5.0.1, and where
 it is known to differ. What changed in each release is in
 [CHANGELOG.md](../CHANGELOG.md).
 
@@ -9,7 +9,7 @@ it is known to differ. What changed in each release is in
 macOS arm64, Linux arm64 and Linux x86-64, the lanes that the comparisons
 run on (on Linux x86-64, those on a terminal run in the nightly job only).
 From a clone, `just install` builds it and installs it where C's
-`make install` would put it, with C 5.0.0's own data files and Lua; it needs
+`make install` would put it, with C 5.0.1's own data files and Lua; it needs
 the Rust toolchain, `just`, a C compiler and ncurses, and no C build.
 [install.md](install.md) says how to install it beside or in place of a C
 game. It takes over:
@@ -66,5 +66,5 @@ is meant to show no difference.
   the port's build date and commit, a failure gives Rust's backtrace, and
   `recover` stays C's.
 
-Bugs of C 5.0.0 that the port keeps, because a fix would make it differ,
+Bugs of C 5.0.1 that the port keeps, because a fix would make it differ,
 are in [upstream-bugs.md](upstream-bugs.md).

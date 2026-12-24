@@ -7,7 +7,8 @@ Status: approved on 2026-12-23. Phases A and B are done (2026-12-23); see
 in line with the C function it ports
 ([summary](refactoring-stage-1-summary.md)). Stage 2 gives the game the
 structure it should have in Rust. The rule that does not change: the game
-matches C NetHack 5.0.0, draw for draw and byte for byte, and `just verify`
+matches C NetHack (5.0.1 since [ADR 0020](adr/0020-move-to-nethack-5.0.1.md),
+5.0.0 before), draw for draw and byte for byte, and `just verify`
 on every lane says so. The rules for every task in the stage 1 plan hold
 here too, except where a decision below replaces one.
 

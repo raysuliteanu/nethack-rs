@@ -6,7 +6,7 @@ here, not upstream.
 ## What is accepted for now
 
 For now, only **bug reports and bug fixes** are accepted: a fix makes the
-port do what C NetHack 5.0.0 does, and passes the compatibility tests. Small
+port do what C NetHack 5.0.1 does, and passes the compatibility tests. Small
 corrections to the documentation count as fixes.
 
 Everything else is on hold: new features, refactoring, and above all changes
@@ -29,14 +29,14 @@ second stage is done.
 
 ## The compatibility rule
 
-The port must play exactly as C NetHack 5.0.0 does: the same rules, random
+The port must play exactly as C NetHack 5.0.1 does: the same rules, random
 numbers, messages, screens and files
 ([ADR 0002](docs/adr/0002-compatibility-scope.md),
 [ADR 0005](docs/adr/0005-platform-lanes.md)). That includes C's own bugs:
 
-- A difference from C 5.0.0 is a bug in the port. Fix it so that the port
+- A difference from C 5.0.1 is a bug in the port. Fix it so that the port
   does what C does.
-- A bug that C 5.0.0 has too is kept on purpose. It belongs in
+- A bug that C 5.0.1 has too is kept on purpose. It belongs in
   [docs/upstream-bugs.md](docs/upstream-bugs.md), with its location, a
   reproduction and how the port handles it, and the Rust code that
   reproduces it names its `UB-NNN` ID. Report it to the DevTeam as well, if
@@ -46,7 +46,7 @@ numbers, messages, screens and files
 
 Use the [bug report form](https://github.com/raysuliteanu/nethack-rs/issues/new/choose).
 It asks for the `--version` line, your system, what happened, your options,
-any save file, and whether C NetHack 5.0.0 does the same. That last answer
+any save file, and whether C NetHack 5.0.1 does the same. That last answer
 decides whether it is the port's bug or a C bug the port keeps.
 
 ## Setting up

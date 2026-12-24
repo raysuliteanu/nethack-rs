@@ -6,7 +6,7 @@
 // Copyright (c) Michael Allison, 2006.
 // NetHack may be freely redistributed.  See license for details.
 
-//! Compatibility-first building blocks for the NetHack 5.0.0 port.
+//! Compatibility-first building blocks for the NetHack 5.0.1 port.
 
 pub mod action;
 pub mod action_context;

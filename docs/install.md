@@ -1,10 +1,10 @@
 # Installing the Rust game
 
-The Rust game is a complete NetHack 5.0.0 on its own: build it, install it
-and play. It needs no C NetHack, built or installed; it brings C 5.0.0's own
+The Rust game is a complete NetHack 5.0.1 on its own: build it, install it
+and play. It needs no C NetHack, built or installed; it brings C 5.0.1's own
 data files and Lua with it.
 
-It is meant as a drop-in replacement for the C `nethack` 5.0.0 program of a
+It is meant as a drop-in replacement for the C `nethack` 5.0.1 program of a
 Unix tty installation ([ADR 0005](adr/0005-platform-lanes.md)). That does not
 mean you have to replace anything. It means the game is the same as C's in
 every respect: the same rules, random numbers, messages and screens, and the
@@ -41,14 +41,14 @@ just install
 ```
 
 builds the game and installs it where C's `make install` would (below). It
-needs no C build. The port runs the game's Lua scripts in the same Lua 5.4.8
-that C uses, from its own submodule `vendor/lua` at the commit C pins, which
-`just lua` (and `just install`) fetches and builds into `target/lua-5.4.8`.
-The game's data files are C 5.0.0's own, in `data/`
+needs no C build. The port runs the game's Lua scripts in the same Lua 5.5.1
+that C carries, from its own submodule `vendor/lua` at Lua's tag `v5.5.1`,
+which `just lua` (and `just install`) fetches and builds into
+`target/lua-5.5.1`. The game's data files are C 5.0.1's own, in `data/`
 ([ADR 0015](adr/0015-game-data-files.md)); NetHack's General Public License,
 in `data/license`, covers them.
 
-Working on the port takes more. `just reference` fetches NetHack 5.0.0 at the
+Working on the port takes more. `just reference` fetches NetHack 5.0.1 at the
 pinned commit into `reference/`, and the comparisons with C need more:
 `just reference-build` builds the C game itself, which also needs the tools
 of C's hints file (on macOS, Homebrew's `bash` and `mandoc`); the checks need
@@ -60,7 +60,7 @@ Docker. [oracle-workflow.md](oracle-workflow.md) describes them.
 
 C's `make install` puts its game and files in one directory, `HACKDIR`, which
 its hints file chooses: `/usr/games/lib/nethackdir` by default, or what
-`sys/unix/hints/macOS.500` and `linux.500` set. The port finds its files the
+`sys/unix/hints/macOS.501` and `linux.501` set. The port finds its files the
 same way, in the directory it was built with:
 
 ```sh
@@ -113,7 +113,8 @@ just install /usr/games/lib/nethackdir
 builds the game for that playground and installs it as `nethack`. Without a
 directory, `just install` installs where C's `make install` puts the game with
 the stock hints: `~/nethackdir` on macOS, `~/nh/install/games/lib/nethackdir`
-on Linux. If the
+on Linux (where 5.0.1 installs with `WANT_SHARED_INSTALL=1`; without it, 5.0.1
+installs into the `playground` of its source tree, where 5.0.0 did not). If the
 directory is not empty, it asks what to do with the files already there:
 
 - **back up**: move them all into `backup/` in the playground (`backup.2`,
@@ -154,9 +155,9 @@ hints give two layouts, and the port needs the same:
 
 - **A system-wide game**, as on most Linux systems: the playground and its
   files belong to a group such as `games`, and the game is setgid that group.
-  `linux.500` installs with `GAMEPERM = 0755` for the program and
+  `linux.501` installs with `GAMEPERM = 0755` for the program and
   `VARFILEPERM = 0600`/`VARDIRPERM = 0755` for the files; a setgid installation
-  uses modes 2755, 0664 and 0775 instead, as `macOS.500` does for root
+  uses modes 2755, 0664 and 0775 instead, as `macOS.501` does for root
   (`GAMEPERM = 02755`, `VARFILEPERM = 0664`, `VARDIRPERM = 0775`).
 - **A game of one user**, which C's hints install in the user's home or the
   source tree (`GAMEPERM = 0500` or `0700`, files `0600`): everything belongs

@@ -3,7 +3,7 @@ name = "nethack-rs"
 version = "0.2.0"
 edition = "2024"
 license = "NGPL"
-description = "A compatibility-first Rust port of NetHack 5.0.0"
+description = "A compatibility-first Rust port of NetHack 5.0.1"
 
 [lib]
 name = "nethack_rs"

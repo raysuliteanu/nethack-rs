@@ -4,6 +4,11 @@
 - Date: 2026-12-18
 - Deciders: project maintainer
 - Supersedes: none
+- Note (2026-12-24): with the move to NetHack 5.0.1
+  ([ADR 0020](0020-move-to-nethack-5.0.1.md)), `vendor/lua` is Lua 5.5.1
+  (tag `v5.5.1`, the release C 5.0.1 carries in `nhlua/lua`), built into
+  `target/lua-5.5.1`, and `data/` holds C 5.0.1's files. The Lua 5.4.8 and
+  the commit C pinned, below, are those of 5.0.0.
 
 ## Context
 

@@ -1,12 +1,12 @@
 This code adopts the Nethack General Public License as defined in LICENSE.nethack.
 
-nethack-rs is a modified version of NetHack 5.0.0 (tag NetHack-5.0.0_Release,
-commit 16ff591): its C source rewritten in Rust, from 2026. Each file derived
+nethack-rs is a modified version of NetHack 5.0.1 (tag NetHack-5.0.1_Release,
+commit 08eef34): its C source rewritten in Rust, from 2026. Each file derived
 from NetHack's source says so at its top, with the copyright lines of the C
 files it comes from; the Git history records each change and its date. The
-files in data/ are NetHack 5.0.0's own, unchanged. The whole work is licensed
+files in data/ are NetHack 5.0.1's own, unchanged. The whole work is licensed
 under the terms in LICENSE.nethack, at no charge.
 
-Lua, which the game links, is Copyright (C) 1994-2025 Lua.org, PUC-Rio, under
+Lua, which the game links, is Copyright (C) 1994-2026 Lua.org, PUC-Rio, under
 the MIT license; it is not in this repository but in the vendor/lua submodule,
 which carries its notice.

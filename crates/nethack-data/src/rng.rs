@@ -14,7 +14,7 @@
 //! NetHack's ISAAC64 random number generator and core dice helpers.
 //!
 //! This is a direct port of `src/isaac64.c` and the applicable parts of
-//! `src/rnd.c` from NetHack 5.0.0. All arithmetic intentionally wraps at 64
+//! `src/rnd.c` from NetHack 5.0.1. All arithmetic intentionally wraps at 64
 //! bits, as it does in the C implementation.
 
 use std::panic::Location;

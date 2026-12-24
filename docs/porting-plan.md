@@ -27,8 +27,9 @@ Related documents:
 
 ## Where the port stands
 
-All 12 phases are complete; what remains is listed under
-[After parity](#after-parity).
+All 12 phases are complete, against NetHack 5.0.0; the port has since moved
+to 5.0.1 ([Following upstream 5.0.1](#following-upstream-501)). What remains
+is listed under [After parity](#after-parity).
 
 | Area | State |
 | --- | --- |
@@ -48,8 +49,8 @@ All 12 phases are complete; what remains is listed under
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, a headless capture that ends the run when its input does (ADR 0011), and C's tty port on ncurses (ADR 0010) |
 | The program | Done on macOS arm64, Linux arm64 and Linux x86-64; startup, the command line, the options file, `NETHACKOPTIONS` and `sysconf`, the data archive, hangups and failures, mail on Linux, and `just install` into a C playground; the C tty game and the port show the same screens under the same seeds, with saves restored across them, on macOS and Linux arm64 (`just compare-tty`) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Hardening | The options parser, the save and bones readers and the Lua API are fuzzed (`just fuzz`); bot games on new seeds every night (`just soak`); benchmarks against C (`just bench-compare`); the terminal output matches C's byte for byte (`just compare-tty --bytes`, ADR 0014); C's `VAR_PLAYGROUND` and `NOCWD_ASSUMPTIONS` layouts, Homebrew's and Fedora's packages and a stock `make install` (`just compare-tty-var`, `just compare-nocwd`, `just compare-fedora`, `just compare-make-install`); the unsafe code audited ([unsafe-audit.md](unsafe-audit.md)); `just install` from a clone, with no C build (ADR 0015, the `standalone` CI job) |
-| Coverage | 4,825 of 5,392 C functions of the game and the Unix tty build have markers, and the other 567 need none, with the reason for each (`just port-coverage`) |
+| Hardening | The options parser, the save and bones readers and the Lua API are fuzzed (`just fuzz`); bot games on new seeds every night (`just soak`); benchmarks against C (`just bench-compare`); the terminal output matches C's byte for byte (`just compare-tty --bytes`, ADR 0014); C's `VAR_PLAYGROUND` and `NOCWD_ASSUMPTIONS` layouts, Homebrew's and Fedora's packages and a stock `make install` (`just compare-tty-var`, `just compare-nocwd`, `just compare-fedora`, which waits for Fedora to package 5.0.1, `just compare-make-install`); the unsafe code audited ([unsafe-audit.md](unsafe-audit.md)); `just install` from a clone, with no C build (ADR 0015, the `standalone` CI job) |
+| Coverage | 4,879 of 5,453 C functions of the game and the Unix tty build have markers, 567 need none, with the reason for each, and 7 that 5.0.1 adds to the saved files are still to come (`just port-coverage`) |
 
 The port covers about 250,000 lines of C in `src/`, plus about 9,500 lines
 of Unix and tty code in `sys/unix` and `win/tty`, and runs the 131 Lua
@@ -873,31 +874,15 @@ mirror C's structure:
 
 ## Following upstream 5.0.1
 
-The port is pinned to the 5.0.0 release ([compatibility-baseline.md](compatibility-baseline.md)).
-Upstream's `NetHack-5.0` branch is 5.0.1 work in progress, which
-[upstream-architecture.md §14](upstream-architecture.md#14-comparison-with-the-later-501-wip-snapshot)
-compares with 5.0.0. Nothing from it goes into the port before 5.0.1 is
-released and the port moves its pin, but when it does, this is known to
-change:
-
-1. **Lua 5.5.1**: 5.0.1 drops the Lua 5.4.8 submodule and carries Lua 5.5.1
-   in `nhlua/lua`, copied from Lua's release tarball by
-   `nhlua/nhlua-update.sh` (`nhlua/README_NHLUA`). Upstream may make local
-   changes to Lua there. The port moves its Lua submodule (item 12.10) to
-   tag `v5.5.1`, diffs that against `nhlua/lua` to find any local change,
-   and carries those changes, or copies `nhlua/lua` as upstream does if
-   they are many. The port's Lua bindings (`src/lua.rs`, `src/lua/`) are
-   checked against the Lua 5.4 to 5.5 changes in the C API and the
-   language, and every Lua-driven sweep (levels, replays, endings) must
-   still match the 5.0.1 oracle.
-2. **The pins**: the NetHack commit and Lua version in
-   `compatibility-baseline.md` and `scripts/prepare-reference.sh`, the Unix
-   hints (`.500` becomes `.501`), the oracle patches, and the data files of
-   item 12.10.
-3. **Gameplay**: the fixes in 5.0.1's `doc/fixes5-0-1.txt`, ported as a
-   phase of their own with the oracle checking each one.
-4. **Saves**: 5.0.1 enables `VERSION_COMPATIBILITY` for 5.0.0, so it
-   restores 5.0.0 saves and bones; the port must do the same.
+The port was pinned to the 5.0.0 release until release 0.2.0. When upstream
+released 5.0.1 (2026-12-23), the port moved to it outright
+([ADR 0020](adr/0020-move-to-nethack-5.0.1.md)): the pins, the oracle and
+its patches, Lua 5.5.1 (the port's submodule `vendor/lua` at tag `v5.5.1`,
+the release that 5.0.1 carries in `nhlua/lua`), the tables and data files,
+the gameplay changes of 5.0.1, its saved files, which restore 5.0.0 saves
+and bones, and the upstream bugs it fixes.
+[upstream-5.0.1-plan.md](upstream-5.0.1-plan.md) is the plan and the record
+of each phase.
 
 ## Phase dependencies
 

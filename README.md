@@ -5,7 +5,7 @@ This is a port of [NetHack](https://github.com/NetHack/NetHack) to Rust.
 It is unofficial: it is not affiliated with or endorsed by the NetHack
 DevTeam. Report problems with it in
 [this repository's issues](https://github.com/raysuliteanu/nethack-rs/issues),
-not to the DevTeam; the issue form asks whether C NetHack 5.0.0 does the same
+not to the DevTeam; the issue form asks whether C NetHack 5.0.1 does the same
 thing. For now, bug fixes are the only contributions accepted:
 see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -38,11 +38,12 @@ has since grouped the modules into directories and given C's constant families
 types ([docs/refactoring-plan.md](docs/refactoring-plan.md)); a second stage, for
 "better" architecture, maintainability and such (with "better" TBD), is planned.
 
-The port is based on the released NetHack 5.0.0 source, tag
-`NetHack-5.0.0_Release` at commit
-[`16ff591`](https://github.com/NetHack/NetHack/tree/16ff59115315917b93185d026aeefea06db9b0f4),
-with its pinned Lua 5.4.8. It is not based on the `NetHack-5.0` branch, which
-is 5.0.1 work in progress. See
+The port is based on the released NetHack 5.0.1 source, tag
+`NetHack-5.0.1_Release` at commit
+[`08eef34`](https://github.com/NetHack/NetHack/tree/08eef34d844507c0da7366bb3d06edfd60bedc28),
+with the Lua 5.5.1 that it carries. It is not based on the `NetHack-5.0`
+branch, which goes on past the release. Release 0.2.0 is the last version of
+the port that matches NetHack 5.0.0. See
 [docs/compatibility-baseline.md](docs/compatibility-baseline.md). I intend to
 only support the 3 most common OSes today - macOS, Linux and Windows - and for
 all, just TTY. On Windows, the Linux build is supported under WSL 2 (WSL 1 is
@@ -54,17 +55,17 @@ may come at some point.
 
 **You don't need C NetHack to play it.** The port is a complete game on its
 own: build it, run it, and play. It brings everything the game needs, C
-5.0.0's own data files and Lua included, and no C NetHack has to be installed.
+5.0.1's own data files and Lua included, and no C NetHack has to be installed.
 Currently it is only buildable from source, described below. If you want to
 do development, that will require some additional dependencies (see
 [docs/install.md](docs/install.md)).
 
-The port is meant as a drop-in replacement for C NetHack 5.0.0, but the point
+The port is meant as a drop-in replacement for C NetHack 5.0.1, but the point
 of that is not that you must replace anything: it is that you are playing the
 same game, not a different one that looks like it. The rules, the monsters,
 the dungeon, the random numbers, the messages and screens, and the options,
 save, bones and score files are all the same as C's. If you notice _any_
-difference from C NetHack 5.0.0, it is a bug in the port. What "drop-in"
+difference from C NetHack 5.0.1, it is a bug in the port. What "drop-in"
 covers is defined in
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md).
 
@@ -102,7 +103,7 @@ builds the game and installs it where C's `make install` would put it:
 data, saved games and scores. Like C's, the program finds that directory from
 the path it was built with, which `just install` sets, so no environment
 variables are needed. It reads your options from `~/.nethackrc` or
-`NETHACKOPTIONS`, as C does. The data files are C 5.0.0's own, under
+`NETHACKOPTIONS`, as C does. The data files are C 5.0.1's own, under
 NetHack's General Public License ([data/license](data/license)).
 
 That is all you need to play. `just install DIRECTORY` installs into
@@ -110,7 +111,7 @@ another directory instead.
 
 ### With a C NetHack you already have (optional)
 
-If you already play C NetHack 5.0.0, the port can use its files: your options
+If you already play C NetHack 5.0.1, the port can use its files: your options
 file as it is, and copies of your saved games, or the originals. To try it
 next to an installed C game without changing that game, give the port its own
 playground, made from the C game's files. With Homebrew's `nethack`:
@@ -150,10 +151,12 @@ first, or next to it under another name, see [docs/install.md](docs/install.md).
 ## Porting status
 
 The port is playable on its own, and can also take the place of the C game
-in an installed NetHack 5.0.0.
+in an installed NetHack 5.0.1.
 All 12 phases of the [porting plan](docs/porting-plan.md) are complete; see
 [docs/compatibility.md](docs/compatibility.md) for what was checked and the
 known differences, and the [changelog](CHANGELOG.md) for each release.
+The port matched NetHack 5.0.0 until release 0.2.0, and was then moved to
+5.0.1 ([docs/upstream-5.0.1-plan.md](docs/upstream-5.0.1-plan.md)).
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -209,9 +212,10 @@ known differences, and the [changelog](CHANGELOG.md) for each release.
   from a clone with no C build, with C's data files and Lua in the
   repository; and an audit of the unsafe code
 
-As of December 2026, 4,825 of the 5,392 C functions of the game and the Unix
-tty build are ported, and the other 567 need no counterpart; run
-`just port-coverage` for the current count. What comes after parity is in the
+As of December 2026, 4,879 of the 5,453 C functions of the game and the Unix
+tty build are ported, 567 need no counterpart, and 7 that NetHack 5.0.1 adds
+to its saved files are still to come; run `just port-coverage` for the
+current count. What comes after parity is in the
 [porting plan](docs/porting-plan.md#after-parity).
 
 The phases and their exit criteria are described in

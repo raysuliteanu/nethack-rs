@@ -1,14 +1,14 @@
 name: Bug report
-description: Something the port does that C NetHack 5.0.0 does not, or a crash.
+description: Something the port does that C NetHack 5.0.1 does not, or a crash.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        The port is meant to behave exactly like C NetHack 5.0.0, bugs and all
+        The port is meant to behave exactly like C NetHack 5.0.1, bugs and all
         ([compatibility.md](https://github.com/raysuliteanu/nethack-rs/blob/main/docs/compatibility.md)
         lists the known differences). A difference from C is a bug here; a bug
-        that C 5.0.0 has too is kept on purpose, and belongs upstream.
+        that C 5.0.1 has too is kept on purpose, and belongs upstream.
   - type: textarea
     id: version
     attributes:
@@ -34,7 +34,7 @@ body:
   - type: dropdown
     id: c-too
     attributes:
-      label: Does C NetHack 5.0.0 do the same?
+      label: Does C NetHack 5.0.1 do the same?
       options:
         - "No: C does something else"
         - "I don't know"
