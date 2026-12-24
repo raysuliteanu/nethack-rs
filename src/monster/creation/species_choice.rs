@@ -196,27 +196,29 @@ impl Game {
     }
 
     /// How much the level's alignment favors monster type `monster_type` (0-5).
-    /// C caches the special-level lookup by turn in statics, which the port
-    /// keeps in `align_shift_cache`. The cache ignores the level, which is
-    /// upstream bug UB-008; this is bug-compatible with C.
+    /// C caches the special-level lookup by turn and level in statics,
+    /// which the port keeps in `align_shift_cache`.
     /// C: makemon.c:align_shift()
     fn align_shift(&mut self, monster_type: &MonsterType) -> i32 {
         let hero_level = self.hero.level;
         let level_address = match self.dungeon_state.align_shift_cache {
-            Some((moves, level_address)) if moves == self.clock.moves => level_address,
+            Some((moves, level, level_address))
+                if moves == self.clock.moves && level == hero_level =>
+            {
+                level_address
+            }
             _ => {
                 let level_address = self
                     .topology
                     .is_special(hero_level)
                     .map(|level| level.address);
-                self.dungeon_state.align_shift_cache = Some((self.clock.moves, level_address));
+                self.dungeon_state.align_shift_cache =
+                    Some((self.clock.moves, hero_level, level_address));
                 level_address
             }
         };
         let align = match level_address {
             Some(level_address) => self.topology.generation_alignment(level_address),
-            // Upstream bug UB-016: bug-compatible with C, whose dungeon
-            // alignment is always none here.
             None => self.topology.dungeon_flags_align(hero_level),
         };
         let alignment = i32::from(monster_type.alignment);

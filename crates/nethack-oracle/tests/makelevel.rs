@@ -110,8 +110,8 @@ fn assert_level_matches_c_as(
     }
     rust.level_generation.making_level = true;
     // Distinct turns in every game, for every level of every dungeon: C's
-    // align_shift() caches the special-level lookup by turn in statics
-    // that outlive a game (UB-008).
+    // align_shift() caches the special-level lookup by turn and level in
+    // statics that outlive a game.
     rust.clock.moves =
         1 + seed as i64 * 10_000 + i64::from(address.dungeon) * 100 + i64::from(level);
     oracle.load_game(&rust);

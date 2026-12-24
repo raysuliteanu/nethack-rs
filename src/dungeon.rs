@@ -35,6 +35,10 @@ use nethack_data::rng::GameRng;
 
 const MAX_DUNGEONS: usize = 16;
 const MAX_LEVEL: i16 = 32;
+/// The most special levels and branches that all dungeons together define.
+/// C: LEV_LIMIT, BRANCH_LIMIT
+const LEVEL_LIMIT: usize = 50;
+const BRANCH_LIMIT: usize = 32;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DungeonError {
@@ -300,6 +304,26 @@ pub struct DungeonDefinition {
 }
 
 impl DungeonDefinition {
+    /// An error if a name is too long for the fields C keeps it in.
+    /// C: dungeon.c:init_dungeon_dungeons()
+    fn check_name_lengths(&self, index: i16) -> Result<(), DungeonError> {
+        let length = |name: &Option<String>| name.as_ref().map_or(0, String::len);
+        let too_long = [
+            ("fill_lvl", length(&self.fill_level), 15),
+            ("dname", self.name.len(), 24),
+            ("proto", length(&self.proto_file), 15),
+            ("themerms", length(&self.theme_rooms), 15),
+        ]
+        .into_iter()
+        .find(|&(_, length, size)| length >= size);
+        match too_long {
+            Some((field, _, _)) => Err(DungeonError::InvalidTopology(format!(
+                "{field} too long for dungeon {index}"
+            ))),
+            None => Ok(()),
+        }
+    }
+
     /// C: dungeon.c:init_dungeon_dungeons()
     fn from_lua(engine: &mut LuaEngine, index: i64) -> Result<Self, DungeonError> {
         let name = engine.table_string_field("dungeon", index, "name")?;
@@ -415,11 +439,10 @@ pub(crate) struct DungeonState {
     /// level.
     /// C: svm.mapseenchn
     pub(crate) seen_levels: BTreeMap<LevelAddress, overview::SeenLevel>,
-    /// The turn `align_shift()` last looked up whether the hero's level is
-    /// special, and the special level it found. Like C, it is not refreshed
-    /// when the hero changes level within a turn.
-    /// C: oldmoves, lev
-    pub(crate) align_shift_cache: Option<(i64, Option<LevelAddress>)>,
+    /// The turn and the hero's level when `align_shift()` last looked up
+    /// whether that level is special, and the special level it found.
+    /// C: oldmoves, old_uz, lev
+    pub(crate) align_shift_cache: Option<(i64, LevelAddress, Option<LevelAddress>)>,
     /// Whether the hero has been on each level, and whether it has a file
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
@@ -465,6 +488,11 @@ impl DungeonTopology {
             let dungeon_index = topology.dungeons.len() as i16;
             let level_start = topology.levels.len();
             let level_count = engine.table_length_at("dungeon", lua_dungeon, "levels")?;
+            if level_start + level_count > LEVEL_LIMIT {
+                return Err(DungeonError::InvalidTopology(
+                    "init_dungeon: too many special levels".to_owned(),
+                ));
+            }
             for lua_level in 1..=level_count as i64 {
                 topology.levels.push(LevelDefinition::from_lua(
                     engine,
@@ -475,6 +503,11 @@ impl DungeonTopology {
                 topology.placed_levels.push(None);
             }
             let branch_count = engine.table_length_at("dungeon", lua_dungeon, "branches")?;
+            if topology.branches.len() + branch_count > BRANCH_LIMIT {
+                return Err(DungeonError::InvalidTopology(
+                    "init_dungeon: too many branches".to_owned(),
+                ));
+            }
             for lua_branch in 1..=branch_count as i64 {
                 topology.branches.push(BranchDefinition::from_lua(
                     engine,
@@ -483,6 +516,7 @@ impl DungeonTopology {
                     lua_branch,
                 )?);
             }
+            definition.check_name_lengths(dungeon_index)?;
 
             let (dungeon, ledger_count) =
                 Dungeon::initialize(dungeon_index, definition, ledger_start, engine.rng_mut());

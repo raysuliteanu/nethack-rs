@@ -1451,6 +1451,9 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-20, [NetHack#1822](https://github.com/NetHack/NetHack/issues/1822).
 - **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
   C's bitfield holds.
+- Fixed in NetHack 5.0.1 (`init_dungeon_dungeons()` stores
+  `(dgn_align & D_ALIGN_MASK) >> 4`); the port returns the dungeon's `AM_*`
+  mask, and save files keep it.
 
 ### UB-018: non-co-aligned altars and monsters draw their alignment twice or three times
 
@@ -1473,6 +1476,9 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-20, [NetHack#1823](https://github.com/NetHack/NetHack/issues/1823).
 - **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
   for each use of the macro's argument.
+- Fixed in NetHack 5.0.1 (`sp_amask_to_amask()` calls `noncoalignment()` once
+  and keeps the result; it now draws that `rn2(2)` on every call, whatever the
+  mask asks for); the port does the same.
 
 ### UB-008: `align_shift()` keeps the previous level's alignment within a turn
 
@@ -1490,6 +1496,9 @@ Move an entry here with a link to its report once it is filed.
 - **Port:** bug-compatible; `DungeonState::align_shift_cache` keeps the same
   turn-only key. The oracle tests give each game distinct turns, since the C
   statics also outlive a game in one process.
+- Fixed in NetHack 5.0.1 (`align_shift()` also keeps `u.uz` in a static and
+  looks the level up again when it changes); the port keys its cache by turn
+  and level.
 
 ### UB-034: a price change hangs with two bills on a level
 

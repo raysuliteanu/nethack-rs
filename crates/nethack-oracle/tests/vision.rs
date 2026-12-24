@@ -342,8 +342,8 @@ fn rogue_level_vision_matches() {
         unsafe { reset_c_game(&game) };
         let rogue = game.topology.named_levels["rogue"];
         let context = format!("seed {seed}, Rogue level {rogue:?}");
-        // Distinct turns per game: C's align_shift() caches by turn in
-        // statics that outlive a game (UB-008).
+        // Distinct turns per game: C's align_shift() caches by turn and
+        // level in statics that outlive a game.
         game.clock.moves = 1 + seed as i64 * 10_000;
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svm)).moves = game.clock.moves };

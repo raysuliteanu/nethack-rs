@@ -782,14 +782,10 @@ impl DungeonTopology {
         }
     }
 
-    /// The dungeon's alignment, as C reads it.
-    ///
-    /// Upstream bug UB-016 (docs/upstream-bugs.md): bug-compatible with C,
-    /// which stores the dungeon's `D_ALIGN_*` value (an `AM_*` mask
-    /// shifted left four bits) in a 3-bit bitfield that keeps none of it.
+    /// The dungeon's alignment, as an `AM_*` mask.
     /// C: svd.dungeons[].flags.align
     pub(crate) fn dungeon_flags_align(&self, level: LevelAddress) -> i32 {
-        (alignment_mask(self.dungeon(level).definition.flags.alignment) << 4) & 0x7
+        alignment_mask(self.dungeon(level).definition.flags.alignment)
     }
 }
 
@@ -802,8 +798,6 @@ impl crate::game::Game {
         {
             return alignment_mask(level.flags.alignment);
         }
-        // Upstream bug UB-016: bug-compatible with C, whose dungeon
-        // alignment here is always none.
         let dungeon_align = self.topology.dungeon_flags_align(self.hero.level);
         if dungeon_align != 0 && self.rng.below(100) < percent {
             return dungeon_align;

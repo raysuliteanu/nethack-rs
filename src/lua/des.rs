@@ -517,21 +517,11 @@ pub fn alignment_to_mask(x: i8) -> i32 {
 
 /// C: sp_lev.c:sp_amask_to_amask()
 fn script_alignment_mask(game: &mut Game, script_mask: i32) -> Result<i32, &'static str> {
+    // C draws the non-co-alignment whatever the mask asks for.
+    let non_coaligned = game.non_coaligned(game.hero.base_alignments[1]);
     match script_mask {
         AM_SPLEV_CO => Ok(alignment_to_mask(game.hero.base_alignments[1])),
-        AM_SPLEV_NONCO => {
-            // Upstream bug UB-018 (docs/upstream-bugs.md): bug-compatible
-            // with C, whose Align2amask() macro calls noncoalignment()
-            // once for each test and once more for its result.
-            let base = game.hero.base_alignments[1];
-            Ok(if game.non_coaligned(base) == crate::game::A_NONE {
-                0
-            } else if game.non_coaligned(base) == 1 {
-                4
-            } else {
-                i32::from(game.non_coaligned(base)) + 2
-            })
-        }
+        AM_SPLEV_NONCO => Ok(alignment_to_mask(non_coaligned)),
         AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
         _ => Ok(script_mask & i32::from(crate::display::AM_MASK)),
     }

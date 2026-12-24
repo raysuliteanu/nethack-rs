@@ -754,11 +754,7 @@ impl SavedLayout for Dungeon {
         f.optional_text(15, &mut definition.fill_level);
         f.optional_text(15, &mut definition.theme_rooms);
         bone_id(f, &mut definition.bone_id);
-        // A dungeon's alignment is lost, so it is 0: UB-016
-        // (docs/upstream-bugs.md), bug-compatible with C.
-        let alignment = definition.flags.alignment.take();
         f.nested(4, &mut definition.flags);
-        definition.flags.alignment = alignment;
         list!(f, self; i16: entry_level, level_count, deepest_reached; i32: ledger_start;);
         let mut depth = self.depth_start.unwrap_or(0);
         f.i32(&mut depth);
