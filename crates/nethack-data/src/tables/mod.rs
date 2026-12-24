@@ -838,13 +838,14 @@ pub struct EnumerationNames {
     /// The values are characters.
     /// C: dumpflgs
     pub as_characters: bool,
+    /// Each entry's name, value and comment.
     /// C: struct enum_dump
-    pub entries: &'static [(&'static str, i32)],
+    pub entries: &'static [(&'static str, i32, Option<&'static str>)],
 }
 
 /// The name of each monster type in glyph names: `giant_ant`, in capitals.
 pub fn monster_identifier(species: usize) -> &'static str {
-    let (name, _) = ENUM_NAMES[0].entries[species];
+    let (name, _, _) = ENUM_NAMES[0].entries[species];
     name.strip_prefix("PM_").unwrap_or(name)
 }
 

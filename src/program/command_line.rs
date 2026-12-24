@@ -295,12 +295,17 @@ impl Game {
 
     /// C: earlyarg.c:dump_enums()
     fn dump_enums(&self) -> ! {
+        if let Some(hash) = crate::program::version::GIT_HASH {
+            println!("/* NetHack Git SHA: {hash} */");
+        }
         for names in nethack_data::tables::ENUM_NAMES {
             println!("enum {} = {{", names.title);
-            for &(name, value) in names.entries {
+            for &(name, value, comment) in names.entries {
                 let comment = if names.as_characters {
                     let shown = u8::try_from(value).ok().filter(|c| (32..=126).contains(c));
                     format!("    /* '{}' */", shown.map_or(' ', char::from))
+                } else if let Some(comment) = comment {
+                    format!("    /* {comment} */")
                 } else {
                     String::new()
                 };

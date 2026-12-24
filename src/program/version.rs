@@ -30,7 +30,7 @@ const PARTS: [u64; 3] = [5, 0, 0];
 
 /// Where the source came from, if the build says.
 /// C: nomakedefs.git_sha, git_branch, git_prefix
-const GIT_HASH: Option<&str> = option_env!("NETHACK_GIT_SHA");
+pub(super) const GIT_HASH: Option<&str> = option_env!("NETHACK_GIT_SHA");
 pub(crate) const GIT_BRANCH: Option<&str> = option_env!("NETHACK_GIT_BRANCH");
 const GIT_PREFIX: Option<&str> = option_env!("NETHACK_GIT_PREFIX");
 

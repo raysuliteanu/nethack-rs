@@ -4,6 +4,7 @@
 it, then scripts/source-notices.py --fix, which gives the file NetHack's
 notice."""
 
+import json
 import re
 import sys
 
@@ -15,10 +16,14 @@ print(
     "pub static ENUM_NAMES: &[EnumerationNames] = &["
 )
 for title, body in re.findall(r"^enum (\w+) = \{\n(.*?)^\};", sys.stdin.read(), re.M | re.S):
-    entries = re.findall(r"^    (\S+) *= *(-?\d+),( +/\*)?", body, re.M)
-    characters = "true" if entries[0][2] else "false"
+    entries = re.findall(r"^    (\S+) *= *(-?\d+),(?:    /\* (.*) \*/)?$", body, re.M)
+    # C shows the values of some enumerations as characters, in place of
+    # each entry's own comment.
+    as_characters = all(re.fullmatch(r"'.'", comment) for _, _, comment in entries)
+    characters = "true" if as_characters else "false"
     print(f'    EnumerationNames {{ title: "{title}", as_characters: {characters}, entries: &[')
-    for name, value, _ in entries:
-        print(f'        ("{name}", {value}),')
+    for name, value, comment in entries:
+        shown = "None" if as_characters or not comment else f"Some({json.dumps(comment)})"
+        print(f'        ("{name}", {value}, {shown}),')
     print("    ] },")
 print("];")
