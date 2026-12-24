@@ -624,6 +624,12 @@ impl Game {
             || self.program.state.restoring == crate::game::Restoring::Levels;
         self.level.monster_at.iter_mut().for_each(|m| *m = None);
         for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get_mut(monster);
+            self.context.loop_state.pending_terrain_effects |=
+                m.state & crate::monster::TERRAIN_FALLOUT_MASK;
+            if bones {
+                m.movement = 0;
+            }
             if Some(monster) == self.hero.saved_steed {
                 // The steed is on the level's list but off the map.
                 self.hero.steed = self.hero.saved_steed.take();
