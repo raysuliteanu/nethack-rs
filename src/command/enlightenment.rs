@@ -1114,10 +1114,18 @@ impl Game {
             if self.options.wizard_mode {
                 predicament.push_str(&format!(" {{{}}}", self.hero.trap_turns));
             }
-            if self.hero.steed.is_some() {
-                // Upstream bug UB-075 (docs/upstream-bugs.md): bug-compatible
-                // with C, which has no name for a steed that threw the hero.
-                let name = steed_name.as_deref().unwrap_or("(null)");
+            if let Some(steed) = self.hero.steed {
+                // A steed that threw the hero has no name yet.
+                let name = steed_name.clone().unwrap_or_else(|| {
+                    let article = if self.monsters.get(steed).tameness != 0 {
+                        Article::Your
+                    } else {
+                        Article::The
+                    };
+                    let flags = SUPPRESS_SADDLE | SUPPRESS_HALLUCINATION;
+                    self.monster_name_with(steed, article, None, flags, false)
+                });
+                let name = name.as_str();
                 let anchored = self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL;
                 let (who, are, were) = if anchored {
                     (format!("You and {name} "), "are ", "were ")
@@ -2329,10 +2337,10 @@ impl Game {
         }
         let (wishes, artifacts) = (conduct.wishes, conduct.artifact_wishes);
         if wishes == 0 {
-            self.you_did(report, "used no wishes");
+            self.you_did(report, "attempted no wishes");
         } else {
             let plural_es = if wishes > 1 { "es" } else { "" };
-            let mut text = format!("used {wishes} wish{plural_es}");
+            let mut text = format!("attempted {wishes} wish{plural_es}");
             if artifacts != 0 {
                 // If wisharti == wishes: 1 wish (for an artifact), 2 wishes
                 // (both for artifacts), N wishes (all for artifacts).
@@ -2348,6 +2356,11 @@ impl Game {
                     "artifacts"
                 };
                 text.push_str(&format!(" ({how}for {what})"));
+            }
+            let failed = conduct.failed_wishes;
+            if failed != 0 {
+                let plural_es = if failed > 1 { "es" } else { "" };
+                text.push_str(&format!(", {failed} failed wish{plural_es}"));
             }
             self.you_did(report, &text);
             if artifacts == 0 {

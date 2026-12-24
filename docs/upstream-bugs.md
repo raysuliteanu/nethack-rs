@@ -1673,6 +1673,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** test `Riding`, as the lines around it do.
 - **Reported:** 2026-12-19, [NetHack#1808](https://github.com/NetHack/NetHack/issues/1808).
 - **Port:** bug-compatible: `Game::report_status()`.
+- Fixed in NetHack 5.0.1 (`status_enlightenment()` names the steed when
+  `steedname` is null); the port does the same.
 
 ### UB-007: `strNsubst()` can write one byte past its work buffer
 
