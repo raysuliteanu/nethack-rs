@@ -190,6 +190,9 @@ impl Game {
             // Update artifact bookkeeping.
             self.artifact_origin(object, ONAME_WISH | ONAME_KNOW_ARTI);
         }
+        // Upstream bug UB-113 (docs/upstream-bugs.md): a wizard's terrain wish
+        // is tallied too, though 5.0.1's fixes say it is not; bug-compatible
+        // with C.
         self.tally_wish(&text, object, before);
         let Some(object) = object else {
             return;

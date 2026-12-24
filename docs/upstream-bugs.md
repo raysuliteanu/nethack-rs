@@ -795,6 +795,24 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible: `Game::read_player_config_for()` calls
   `read_player_config()`, which forgets the command line's file as C does.
 
+### UB-113: a wizard's terrain wishes still count as wishes
+
+- **Where:** `doc/fixes5-0-1.txt`, line 163, and `src/zap.c`, `makewish()`
+  and `tally_wish()` (5.0.1, `08eef34d8`).
+- **Bug:** the fixes list says "exclude wizard terrain and trap wishes from
+  conduct and livelog", as does the message of commit `71668eb0c`, but that
+  commit only removed the comments "wizard mode terrain wish: skip
+  livelogging, etc". `makewish()` still drops through to `tally_wish()` for
+  `pseudo_terrain` and `pseudo_failedterrain`, which adds to
+  `u.uconduct.wishes` and writes a livelog line.
+- **Reproduction:** in wizard mode, wish for "fountain", then look at
+  `#conduct`.
+- **Symptom:** `#conduct` counts a wish, and the livelog has "made his (or
+  her) first wish - \"fountain\"".
+- **Fix:** return before `tally_wish()` for the two terrain results, or
+  drop the line from the fixes list.
+- **Port:** bug-compatible: `Game::make_wish()` tallies them.
+
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
