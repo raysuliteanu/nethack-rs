@@ -545,6 +545,8 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `2afa1fcd2` (2026-11-03,
   "fix issue #1680 and pull #1686 - highlight menu"). No report needed.
 - **Port:** bug-compatible: `STATUS_FIELDS`.
+- Fixed in NetHack 5.0.1 (`initblstats[]` is in the order of the field
+  numbers); the port does the same.
 
 ### UB-092: `>-1%` and `<101%` are refused
 

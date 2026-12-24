@@ -980,8 +980,8 @@ mod tests {
     }
 
     #[test]
-    fn a_rule_for_the_weapon_is_listed_as_the_versions() {
-        assert_eq!(rules("weapon/red").1, ["version/always/red"]);
+    fn a_rule_for_the_weapon_is_listed_as_the_weapons() {
+        assert_eq!(rules("weapon/red").1, ["weapon/always/red"]);
     }
 
     #[test]

@@ -109,10 +109,8 @@ const fn info(
     }
 }
 
-/// The fields, in the order that they are reported in. Like C, the last four
-/// are not at their own numbers, but most code looks them up by number: a
-/// highlight rule for the weapon is listed as one for the version (UB-091,
-/// bug-compatible with C).
+/// The fields, in the order that they are reported in, each at its own
+/// number.
 /// C: initblstats[]
 const STATUS_FIELDS: [StatusFieldInfo; MAXBLSTATS] = {
     use StatusValueKind::{Int, Long, Mask32, Str};
@@ -130,7 +128,7 @@ const STATUS_FIELDS: [StatusFieldInfo; MAXBLSTATS] = {
         info(BL_GOLD, "gold", " %s", Long, None),
         info(BL_ENE, "power", " Pw:%s", Int, Some(BL_ENEMAX)),
         info(BL_ENEMAX, "power-max", "(%s)", Int, None),
-        info(BL_XP, "experience-level", " Xp:%s", Int, Some(BL_EXP)),
+        info(BL_XP, "experience-level", " Xp:%s", Int, Some(BL_XP)),
         info(BL_AC, "armor-class", " AC:%s", Int, None),
         info(BL_HD, "HD", " HD:%s", Int, None),
         info(BL_TIME, "time", " T:%s", Long, None),
@@ -140,10 +138,10 @@ const STATUS_FIELDS: [StatusFieldInfo; MAXBLSTATS] = {
         info(BL_LEVELDESC, "dungeon-level", "%s", Str, None),
         info(BL_EXP, "experience", "/%s", Long, Some(BL_EXP)),
         info(BL_CONDITION, "condition", "%s", Mask32, None),
-        info(BL_VERS, "version", " %s", Str, None),
         info(BL_WEAPON, "weapon", " %s", Str, None),
         info(BL_ARMOR, "armor", " %s", Str, None),
         info(BL_TERRAIN, "terrain", " %s", Str, None),
+        info(BL_VERS, "version", " %s", Str, None),
     ]
 };
 
@@ -1028,7 +1026,11 @@ impl Game {
             let fields = &lines.fields[index];
             percent = match whole {
                 Some(BL_EXP) | None => self.experience_percentage(),
-                Some(whole) => percentage(fields[field].raw_value, fields[whole].raw_value),
+                // Only hit points and energy count beyond what is shown.
+                Some(whole) if field == BL_HP || field == BL_ENE => {
+                    percentage(fields[field].raw_value, fields[whole].raw_value)
+                }
+                Some(whole) => percentage(fields[field].value, fields[whole].value),
             };
             let before = lines.fields[1 - index][field].percent;
             if percent != before {

@@ -19,7 +19,7 @@ use super::{
 };
 use crate::game::Game;
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
+use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
 
 /// The kinds of rules that the menu offers.
 /// C: BL_TH_*
@@ -422,7 +422,12 @@ impl Game {
                 };
                 let (color, attributes) = loop {
                     let Some(color) = self.ask_color(Some(&prompts[0]), NO_COLOR) else {
-                        if behavior == Behavior::Always {
+                        // Back to the value where there is one to ask for,
+                        // else to the behavior.
+                        let has_value = matches!(behavior, Behavior::Percent | Behavior::Number)
+                            || (behavior == Behavior::Changed
+                                && STATUS_FIELDS[field].kind != StatusValueKind::Str);
+                        if !has_value {
                             continue 'behavior;
                         }
                         break (None, 0);
@@ -530,11 +535,17 @@ impl Game {
         }
         choices.push(MenuChoice::text(""));
         let remove = (!lines.is_empty()).then(|| {
-            choices.push(MenuChoice::new(b'X', "Remove selected hilites"));
+            choices.push(MenuChoice {
+                flags: MENU_ITEMFLAGS_SKIPINVERT,
+                ..MenuChoice::new(b'X', "Remove selected hilites")
+            });
             choices.len() - 1
         });
         let add = (field != BL_SCORE).then(|| {
-            choices.push(MenuChoice::new(b'Z', "Add new hilites"));
+            choices.push(MenuChoice {
+                flags: MENU_ITEMFLAGS_SKIPINVERT,
+                ..MenuChoice::new(b'Z', "Add new hilites")
+            });
             choices.len() - 1
         });
         let prompt = format!("Current {name} hilites:");
@@ -590,9 +601,13 @@ impl Game {
                 if info.field == BL_SCORE && count == 0 {
                     continue;
                 }
-                let mut text = format!("{:<18}", info.name);
+                let mut text = if self.options.instance_flags.menu_tab_sep {
+                    format!("{}\t", info.name)
+                } else {
+                    format!("{:<18} ", info.name)
+                };
                 if count != 0 {
-                    text.push_str(&format!(" ({count} defined)"));
+                    text.push_str(&format!("({count} defined)"));
                 }
                 texts.push(text);
                 fields.push(Some(info.field));
