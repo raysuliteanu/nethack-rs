@@ -422,12 +422,16 @@ impl Game {
                 self.print_message(&format!("{name} glows and fades."));
             }
         } else if need_dir && (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
+            // The effect might use up the wand, so name it first and track it
+            // through current_wand, which freeing the wand clears.
+            let him = if self.flags.female { "her" } else { "him" };
+            let what = self.killer_object_name(object);
+            let story = format!("zapped {him}self with {what}");
+            self.context.loop_state.current_wand = Some(object);
             let damage = self.zap_yourself(object, true);
+            wand = self.context.loop_state.current_wand.take();
             if damage != 0 {
                 let damage = self.maybe_half_physical_damage(damage);
-                let him = if self.flags.female { "her" } else { "him" };
-                let what = self.killer_object_name(object);
-                let story = format!("zapped {him}self with {what}");
                 self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
             }
         } else {
@@ -682,6 +686,8 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
         let (object_type, blessed, special) = (o.kind, o.blessed, i32::from(o.special));
+        // zap_command() tracks the wand being zapped through current_wand.
+        let tracked = self.context.loop_state.current_wand == Some(object);
         let mut learn_it = true;
         let mut damage = 0;
         match object_type {
@@ -955,6 +961,11 @@ impl Game {
                 while self.merge_some_inventory() {}
             }
             _ => panic!("zapyourself: object {} used?", object_type.0),
+        }
+        // The effect might have used up the wand (freeing it clears
+        // current_wand).
+        if tracked && self.context.loop_state.current_wand.is_none() {
+            learn_it = false;
         }
         if learn_it {
             self.learn_wand(object);
@@ -1320,6 +1331,8 @@ impl Game {
         let object_type = self.objects.get(object).kind;
         let object_class = self.catalog.object_types.types[object_type.index()];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
+        // zap_command() tracks the wand being zapped through current_wand.
+        let tracked = self.context.loop_state.current_wand == Some(object);
         self.exercise(A_WIS, true);
         let mut disclose = false;
         if self.hero.steed.is_some()
@@ -1364,6 +1377,11 @@ impl Game {
             }
             disclose = true;
         }
+        // Angering a temple priest brings down his god's lightning, which
+        // might have destroyed the wand.
+        if tracked && self.context.loop_state.current_wand.is_none() {
+            disclose = false;
+        }
         if disclose {
             self.learn_wand(object);
             if !object_class.name_known {
@@ -1377,6 +1395,8 @@ impl Game {
     /// C: zap.c:bhit()
     fn beam_hit_wand(&mut self, dx: i32, dy: i32, range: i32, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
+        // zap_command() tracks the wand being zapped through current_wand.
+        let tracked = self.context.loop_state.current_wand == Some(object);
         let mut range = range;
         let mut broke_shop_door = false;
         self.context.projectile_position = self.hero.position;
@@ -1396,6 +1416,11 @@ impl Game {
             if let Some(monster) = self.monster_at_position(x, y) {
                 if self.zap_hits_monster(monster, object) {
                     return;
+                }
+                // Angering a temple priest brings down his god's lightning,
+                // which might have destroyed the wand.
+                if tracked && self.context.loop_state.current_wand.is_none() {
+                    break;
                 }
                 range -= 3;
             } else if object_type == WAN_PROBING

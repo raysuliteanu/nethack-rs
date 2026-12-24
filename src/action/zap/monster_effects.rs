@@ -110,6 +110,8 @@ impl Game {
         self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let z = self.objects.get(zapped);
         let (kind, class, blessed) = (z.kind, z.class, z.blessed);
+        // zap_command() tracks the wand being zapped through current_wand.
+        let tracked = self.context.loop_state.current_wand == Some(zapped);
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);
         let disguised_mimic = t.symbol == S_MIMIC
@@ -359,6 +361,11 @@ impl Game {
             if self.monsters.get(monster).is_shopkeeper && self.hero.shops[0] == 0 {
                 self.shopkeeper_pursues(monster);
             }
+        }
+        // Angering a temple priest brings down his god's lightning, which
+        // might have destroyed the wand.
+        if tracked && self.context.loop_state.current_wand.is_none() {
+            out.learns = false;
         }
         if out.reveals
             && !self.monsters.get(monster).is_dead()
