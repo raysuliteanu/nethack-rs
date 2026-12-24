@@ -869,6 +869,7 @@ impl Game {
         let oracles = self
             .dungeon_state
             .oracle_offsets
+            .0
             .as_deref()
             .unwrap_or_default();
         writer.i32(oracles.len() as i32);

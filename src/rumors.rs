@@ -279,6 +279,12 @@ fn oracles_file(source: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Where the oracles that the hero has not heard are in their file, once that
+/// has been read; the special one comes first.
+/// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
+#[derive(Default)]
+pub(crate) struct OracleOffsets(pub(crate) Option<Vec<usize>>);
+
 impl Game {
     /// Reads where each oracle is in their file.
     /// C: rumors.c:init_oracles()
@@ -291,7 +297,7 @@ impl Game {
             usize::from_str_radix(line.trim(), radix).expect("a number in the oracles file")
         };
         let count = number(read_line(file, &mut position, BUFSZ), 10);
-        self.dungeon_state.oracle_offsets = Some(
+        self.dungeon_state.oracle_offsets.0 = Some(
             (0..count)
                 .map(|_| number(read_line(file, &mut position, BUFSZ), 16))
                 .collect(),
@@ -304,12 +310,13 @@ impl Game {
     fn speak_oracle(&mut self, special: bool) {
         use crate::interface::window::{TextAttribute, WindowKind};
         let file = self.data_file("oracles");
-        if self.dungeon_state.oracle_offsets.is_none() {
+        if self.dungeon_state.oracle_offsets.0.is_none() {
             self.load_oracles(&file);
         }
         let count = self
             .dungeon_state
             .oracle_offsets
+            .0
             .as_ref()
             .map_or(0, Vec::len);
         if count == 0 || (count == 1 && !special) {
@@ -323,6 +330,7 @@ impl Game {
         let offsets = self
             .dungeon_state
             .oracle_offsets
+            .0
             .as_mut()
             .expect("loaded above");
         let mut position = offsets[index];
@@ -380,7 +388,7 @@ impl Game {
             b'y' => MINOR_COST,
             b'n' => {
                 // Don't even ask if it can't be paid, or none is left.
-                let left = self.dungeon_state.oracle_offsets.as_ref().map(Vec::len);
+                let left = self.dungeon_state.oracle_offsets.0.as_ref().map(Vec::len);
                 if money <= MINOR_COST || left == Some(1) {
                     return ECMD_OK;
                 }
@@ -703,6 +711,7 @@ mod tests {
         let offsets = game
             .dungeon_state
             .oracle_offsets
+            .0
             .expect("the file was read");
         assert_eq!(offsets.len(), 3);
         let mut position = offsets[2];

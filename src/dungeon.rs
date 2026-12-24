@@ -447,10 +447,8 @@ pub(crate) struct DungeonState {
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
     pub(crate) level_info: Vec<u8>,
-    /// Where the oracles that the hero has not heard are in their file, once
-    /// that has been read; the special one comes first.
-    /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
-    pub(crate) oracle_offsets: Option<Vec<usize>>,
+    /// Where the oracles that the hero has not heard are in their file.
+    pub(crate) oracle_offsets: crate::rumors::OracleOffsets,
 }
 
 impl Default for DungeonState {
@@ -459,7 +457,7 @@ impl Default for DungeonState {
             seen_levels: Default::default(),
             align_shift_cache: None,
             level_info: vec![0; crate::program::playground::MAX_LEVELS],
-            oracle_offsets: None,
+            oracle_offsets: Default::default(),
         }
     }
 }
