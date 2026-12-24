@@ -29,10 +29,10 @@ use crate::monster::names::{
 };
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// The classes a saddle fits.
 /// C: steeds[]

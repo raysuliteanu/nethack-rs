@@ -14,10 +14,10 @@
 use crate::command::ECMD_TIME;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Whether the hero may take `object` in their mouth, without being
@@ -131,7 +131,7 @@ impl Game {
                 self.you("seem unaffected by the poison.");
             } else {
                 // Both are arguments of one C call (UB-022).
-                let (strength, damage) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (strength, damage) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let damage = self.rng.roll(15);
                     (self.rng.roll(4), damage)
                 } else {

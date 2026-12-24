@@ -18,9 +18,9 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// The conducts eating a `species` breaks.
@@ -757,12 +757,13 @@ impl Game {
             (_, _, true) => taste,
             _ => "terrible",
         };
-        let name = if crate::support::util::compare_ignore_case_n(name.as_bytes(), b"the ", 4) == 0
-        {
-            &name[4..]
-        } else {
-            &name
-        };
+        let name =
+            if nethack_data::support::util::compare_ignore_case_n(name.as_bytes(), b"the ", 4) == 0
+            {
+                &name[4..]
+            } else {
+                &name
+            };
         let end = if yummy || !palatable { '!' } else { '.' };
         self.print_message(&format!("{this}{name} {verb} {how}{end}"));
     }

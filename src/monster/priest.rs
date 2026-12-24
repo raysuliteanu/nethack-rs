@@ -19,8 +19,8 @@ use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL, StepPermissions};
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// An alignment record of "sinned" or worse gets no sanctuary.
 /// C: ALGN_SINNED
@@ -309,7 +309,7 @@ impl Game {
         }
         let following = is_shopkeeper && self.shop_of(monster).following;
         let distance = |x: i16, y: i16| {
-            crate::support::util::distance_squared(
+            nethack_data::support::util::distance_squared(
                 Coord { x, y },
                 Coord {
                     x: goal_x,
@@ -340,7 +340,7 @@ impl Game {
                 }
             }
             let hero = self.hero.position;
-            let in_line = crate::support::util::shares_line(old_x, old_y, hero.x, hero.y);
+            let in_line = nethack_data::support::util::shares_line(old_x, old_y, hero.x, hero.y);
             if is_priest && avoid && (x, y) == (old_x, old_y) && in_line {
                 // Might as well move closer, as long as it stays lined up.
                 avoid = false;
@@ -849,7 +849,7 @@ impl Game {
             }
             1 => {
                 let god = self.alignment_god_name(alignment);
-                let gods = crate::support::util::s_suffix(god.as_bytes());
+                let gods = nethack_data::support::util::s_suffix(god.as_bytes());
                 let gods = String::from_utf8_lossy(&gods);
                 self.print_message(&format!(
                     "{gods} voice booms:  \"How darest thou harm my servant!\""
@@ -866,7 +866,7 @@ impl Game {
         self.ray_flies(crate::combat::rays::Ray {
             kind: -15, // A monster's lightning bolt.
             dice: 6,
-            from: crate::support::coord::Coord { x, y },
+            from: nethack_data::support::coord::Coord { x, y },
             direction: (dx.into(), dy.into()),
             report_hits: true,
             report_misses: false,
@@ -958,7 +958,10 @@ impl Game {
                     .map_or(0, |e| e.corpse_species.max(0) as u8);
             }
         }
-        match self.level.cell(crate::support::coord::Coord { x, y }) {
+        match self
+            .level
+            .cell(nethack_data::support::coord::Coord { x, y })
+        {
             Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
             _ => 0,
         }

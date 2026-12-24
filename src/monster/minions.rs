@@ -21,11 +21,11 @@ use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural_suffix;
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
-use crate::tables::MonsterType;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// The four basic elementals.
 /// C: elementals

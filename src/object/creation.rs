@@ -23,12 +23,12 @@
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::*;
-use crate::tables::GenerationFlags;
-use crate::tables::MonsterFlags2;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// C: ROT_AGE, TAINT_AGE, TROLL_REVIVE_CHANCE
 const ROT_AGE: i64 = 250;
@@ -175,7 +175,7 @@ const DKNOWNS: [i8; 9] = [
 ];
 
 /// Draws a class from a probability table (C's `rnd(100)` walk).
-fn pick_class(rng: &mut crate::rng::GameRng, probs: &[ClassProbability]) -> i8 {
+fn pick_class(rng: &mut nethack_data::rng::GameRng, probs: &[ClassProbability]) -> i8 {
     let mut probability = rng.roll(100);
     let mut i = 0;
     loop {
@@ -206,7 +206,7 @@ pub(crate) fn undead_to_corpse(species: i32) -> i32 {
 
 /// The zombie a corpse of monster type `monster_type` rises as, or `NON_PM`.
 /// C: mon.c:zombie_form()
-pub(crate) fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
+pub(crate) fn zombie_form(monster_type: &nethack_data::tables::MonsterType) -> i32 {
     let zombie = match monster_type.symbol {
         S_KOBOLD => PM_KOBOLD_ZOMBIE,
         S_ORC => PM_ORC_ZOMBIE,
@@ -225,7 +225,7 @@ pub(crate) fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
 fn non_rotting_corpse_type(species: i32) -> bool {
     species == i32::from(PM_LIZARD.0)
         || species == i32::from(PM_LICHEN.0)
-        || crate::tables::MONSTERS[species as usize].is_rider()
+        || nethack_data::tables::MONSTERS[species as usize].is_rider()
         || species == i32::from(PM_ACID_BLOB.0)
 }
 
@@ -234,7 +234,7 @@ impl Game {
         self.objects.get_mut(id)
     }
 
-    fn class_of_type(&self, object_type: ObjectTypeId) -> &crate::tables::ObjectType {
+    fn class_of_type(&self, object_type: ObjectTypeId) -> &nethack_data::tables::ObjectType {
         &self.object_types.types[object_type.index()]
     }
 
@@ -1637,7 +1637,7 @@ impl Game {
         level.floor_objects = Some(object);
         level.objects.push(crate::dungeon::level::LevelObject {
             kind: crate::dungeon::level::ObjectKind::Boulder,
-            position: crate::support::coord::Coord { x, y },
+            position: nethack_data::support::coord::Coord { x, y },
         });
     }
 

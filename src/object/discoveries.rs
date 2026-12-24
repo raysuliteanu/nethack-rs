@@ -19,8 +19,8 @@ use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
 };
-use crate::tables::ids::*;
-use crate::tables::{ArtifactNumber, ObjectTypeId};
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{ArtifactNumber, ObjectTypeId};
 
 /// The unique items listed among the discoveries, in the order of the major
 /// oracularity.
@@ -311,7 +311,7 @@ impl Game {
     /// C: o_init.c:discovered_cmp()
     fn put_sorted_discoveries(&mut self, window: WindowId, lines: &mut Vec<(String, String)>) {
         lines.sort_by(|a, b| {
-            crate::support::util::compare_ignore_case(a.0.as_bytes(), b.0.as_bytes()).cmp(&0)
+            nethack_data::support::util::compare_ignore_case(a.0.as_bytes(), b.0.as_bytes()).cmp(&0)
         });
         for (_, line) in lines.drain(..) {
             self.put_discovery(window, &line);
@@ -394,7 +394,7 @@ impl Game {
         }
         for class in self.classes_to_discover() {
             if !self.discovered_types(class).is_empty() {
-                let symbol = crate::tables::DEF_OC_SYMS[class as usize].symbol as u8;
+                let symbol = nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8;
                 let name = self.class_heading_text(class, false, false);
                 choices.push((Choice::Class(class), symbol, name.to_lowercase()));
             }
@@ -435,7 +435,7 @@ impl Game {
             Choice::Unique => 'u',
             Choice::Artifacts => 'a',
             Choice::Class(class) => {
-                char::from(crate::tables::DEF_OC_SYMS[class as usize].symbol as u8)
+                char::from(nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8)
             }
         };
         let mut symbols: String = choices.iter().map(|choice| symbol_of(choice.0)).collect();

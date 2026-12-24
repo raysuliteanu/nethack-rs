@@ -20,8 +20,8 @@ use crate::game::ObjectId;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::obj::object_class_from_char;
 use crate::object::inventory::SORTLOOT_INVLET;
-use crate::tables::DEF_OC_SYMS;
-use crate::tables::ids::*;
+use nethack_data::tables::DEF_OC_SYMS;
+use nethack_data::tables::ids::*;
 
 /// The choices that are no object classes: unpaid for, by curse state, and just
 /// picked up.

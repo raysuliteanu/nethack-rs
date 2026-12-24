@@ -7,4 +7,5 @@ description = "Drivers that run the port for the comparisons with the C oracle"
 publish = false
 
 [dependencies]
+nethack-data = { version = "0.1.0", path = "../nethack-data" }
 nethack-rs = { path = "../.." }

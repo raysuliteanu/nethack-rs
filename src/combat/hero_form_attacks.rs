@@ -28,10 +28,10 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::object::worn::MSLOW;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What one of the hero's attacks that hit does.
 /// C: struct mhitm_data

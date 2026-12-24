@@ -37,12 +37,12 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
-use crate::tables::SpeciesStatus;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// C: apply.c:flip_through_book()

@@ -17,9 +17,9 @@
 use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 // In the context of typing C's bit-mask families without changing any value,
 // facing fields that C fills with unnamed or foreign bits (I_SPECIAL, MIGR
@@ -134,7 +134,8 @@ impl Game {
         if can_tunnel
             && t.needs_pick()
             && (!m.peaceful || self.conflict())
-            && crate::support::util::distance_squared(m.position, m.believed_hero_position) <= 8
+            && nethack_data::support::util::distance_squared(m.position, m.believed_hero_position)
+                <= 8
         {
             // It needs its hands for a weapon.
             can_tunnel = false;
@@ -469,7 +470,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         if sees_hero
-            && crate::support::util::shares_line(
+            && nethack_data::support::util::shares_line(
                 next_x,
                 next_y,
                 m.believed_hero_position.x,
@@ -529,7 +530,7 @@ impl Game {
         for _ in 0..self.hero_track_count {
             index = if index == 0 { UTSZ - 1 } else { index - 1 };
             let spot = self.hero_track[index];
-            let distance = crate::support::util::chebyshev_distance(at, spot);
+            let distance = nethack_data::support::util::chebyshev_distance(at, spot);
             if distance <= 1 {
                 return (distance != 0).then_some(spot);
             }
@@ -616,7 +617,7 @@ impl Game {
     /// C: mon.c:monnear()
     pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {
         let m = self.monsters.get(monster);
-        let distance = crate::support::util::distance_squared(m.position, at);
+        let distance = nethack_data::support::util::distance_squared(m.position, at);
         if distance == 2 && Self::cannot_move_diagonally(m.species) {
             return false;
         }

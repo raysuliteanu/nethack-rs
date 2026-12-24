@@ -19,9 +19,9 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::OBJ_INVENT;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
-use crate::support::coord::Coord;
-use crate::tables::DamageType;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ids::*;
 
 /// How one thing and several are destroyed, and what that kills.
 /// C: destroy_strings[]

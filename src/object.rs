@@ -34,8 +34,8 @@ use std::collections::HashMap;
 use crate::game::Game;
 use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
 
 /// C `sizeof(struct obj)` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -170,7 +170,7 @@ pub struct Object {
     /// Also C `leashmon`, `fromsink`, `novelidx`, `migr_species` and
     /// `next_boulder`.
     ///
-    /// An integer, not a [`crate::tables::Species`]: besides a species it
+    /// An integer, not a [`nethack_data::tables::Species`]: besides a species it
     /// holds a leashed pet's id, a novel's index and 0/1 flags, so it is
     /// wrapped as a species where it is read as one.
     /// C: corpsenm
@@ -184,7 +184,7 @@ pub struct Object {
     pub age: i64,
     /// Where it is worn or wielded; a migrating object's destination instead.
     /// C: owornmask
-    pub worn_mask: crate::tables::WornSlots,
+    pub worn_mask: nethack_data::tables::WornSlots,
     /// C: lua_ref_cnt
     pub lua_reference_count: u32,
     /// C: omigr_from_dnum

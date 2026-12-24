@@ -22,13 +22,13 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
-use crate::tables::ArtifactNumber;
-use crate::tables::AttackKind;
-use crate::tables::DamageType;
-use crate::tables::MonsterType;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::AttackKind;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// A participant in a fight or other effect: the hero, for whom C passes
 /// `&youmonst`, or a monster.
@@ -743,7 +743,7 @@ impl Game {
             if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
                 continue;
             }
-            if crate::support::util::distance_squared(m.position, position) > max_distance
+            if nethack_data::support::util::distance_squared(m.position, position) > max_distance
                 || !self.monster_sees_location(id, position.x, position.y)
             {
                 continue;

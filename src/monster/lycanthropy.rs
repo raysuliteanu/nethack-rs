@@ -14,9 +14,9 @@
 use crate::game::{Game, MonsterId};
 use crate::monster::names::species_name;
 use crate::monster::pet_movement::FULL_MOON;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// The other form of werecreature `species`, or `NON_PM`: not an `Option`,
 /// as a caller orders it against `LOW_PM`.

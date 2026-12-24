@@ -19,12 +19,12 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
-use crate::tables::Artifact;
-use crate::tables::ArtifactNumber;
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Artifact;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// Monsters that spears are good against.
 /// C: kebabable[]

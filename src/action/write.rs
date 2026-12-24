@@ -14,8 +14,8 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::KEEN;
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: write.c:write_ok()
 fn write_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
@@ -158,7 +158,7 @@ impl Game {
         self.make_known(SCR_BLANK_PAPER);
         let query = format!("What type of {type_word} do you want to write?");
         let answer = self.ask_line(&query);
-        let name = crate::support::util::collapse_spaces(answer.as_bytes());
+        let name = nethack_data::support::util::collapse_spaces(answer.as_bytes());
         let name = String::from_utf8_lossy(&name).into_owned();
         if name.is_empty() || name.starts_with('\x1b') {
             return ECMD_TIME;
@@ -169,9 +169,10 @@ impl Game {
         }
         let scroll_name = strip_prefix_ignore_case(scroll_name, "of ");
         let mut scroll_name = scroll_name.to_owned();
-        if let Some(i) =
-            crate::support::util::find_substring_ignore_case(scroll_name.as_bytes(), b" armour")
-        {
+        if let Some(i) = nethack_data::support::util::find_substring_ignore_case(
+            scroll_name.as_bytes(),
+            b" armour",
+        ) {
             scroll_name.replace_range(i..i + 7, " armor");
         }
         let class = if book { SPBOOK_CLASS } else { SCROLL_CLASS };

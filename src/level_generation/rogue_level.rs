@@ -14,8 +14,8 @@
 
 use crate::dungeon::level::{D_NODOOR, Terrain};
 use crate::game::Game;
-use crate::support::coord::Coord;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::{
     ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
     RING_MAIL, TWO_HANDED_SWORD,
 };
@@ -98,7 +98,7 @@ impl Game {
     fn rogue_door(&mut self, at: Coord, room_count: usize) {
         // C reports a missing wall with impossible().
         let mut level = std::mem::take(&mut self.level);
-        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
+        let mut rng = std::mem::replace(&mut self.rng, nethack_data::rng::GameRng::new(0, 0));
         level.add_door(room_count, at, &mut rng, self);
         self.level = level;
         self.rng = rng;
@@ -308,7 +308,7 @@ impl Game {
         }
         // Upstream bug UB-022: bug-compatible with C, whose
         // miniwalk(rn2(3), rn2(3)) draws in the lane's argument order.
-        let (x, y) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+        let (x, y) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
             let y = self.rng.below(3) as usize;
             (self.rng.below(3) as usize, y)
         } else {

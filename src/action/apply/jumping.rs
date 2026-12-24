@@ -20,9 +20,9 @@ use crate::hero::hurtling::walk_path;
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()
 fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {

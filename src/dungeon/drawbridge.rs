@@ -21,10 +21,10 @@ use crate::hero::teleport::MOVE_QUIETLY;
 use crate::level_generation::caves::ICED_MOAT;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::traits::Creature;
-use crate::support::coord::Coord;
-use crate::tables::MonsterType;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// Which way the portcullis is from the span, in the span's flags.
 /// C: DB_NORTH, DB_SOUTH, DB_EAST, DB_WEST, DB_DIR

@@ -220,7 +220,7 @@ pub fn copy_case(buf: &mut Vec<u8>, at: usize, source: &[u8]) {
 
 /// `compare_ignore_case_n()` with no length limit.
 /// C macro: global.h:strcmpi()
-pub(crate) fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
+pub fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
     compare_ignore_case_n(s1, s2, -1)
 }
 

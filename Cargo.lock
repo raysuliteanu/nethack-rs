@@ -486,6 +486,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
+name = "nethack-data"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "libc",
+]
+
+[[package]]
 name = "nethack-fuzzing"
 version = "0.1.0"
 dependencies = [
@@ -498,6 +506,7 @@ name = "nethack-oracle"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "nethack-data",
  "nethack-oracle-sys",
  "nethack-rs",
  "nethack-verification",
@@ -509,7 +518,7 @@ name = "nethack-oracle-sys"
 version = "0.1.0"
 dependencies = [
  "bindgen",
- "nethack-rs",
+ "nethack-data",
 ]
 
 [[package]]
@@ -519,6 +528,7 @@ dependencies = [
  "bitflags",
  "criterion",
  "libc",
+ "nethack-data",
  "proptest",
  "thiserror",
 ]
@@ -527,6 +537,7 @@ dependencies = [
 name = "nethack-verification"
 version = "0.1.0"
 dependencies = [
+ "nethack-data",
  "nethack-rs",
 ]
 

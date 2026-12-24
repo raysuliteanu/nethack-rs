@@ -14,7 +14,9 @@
 
 use super::differs_at_ignore_case;
 use super::wish_parsing::starts_with_ignore_case;
-use crate::support::util::{compare_ignore_case, compare_ignore_case_n, copy_case, lower_char};
+use nethack_data::support::util::{
+    compare_ignore_case, compare_ignore_case_n, copy_case, lower_char,
+};
 
 /// C macro: objnam.c:BSTRNCMPI()
 fn differs_at_ignore_case_n(s: &[u8], at: isize, word: &[u8], n: usize) -> bool {
@@ -269,8 +271,8 @@ pub fn make_singular(text: &[u8]) -> Vec<u8> {
         };
     if let Some(pronoun) = pronoun {
         let mut s = pronoun.to_vec();
-        if text[0] == crate::support::util::upper_char(text[0]) {
-            s[0] = crate::support::util::upper_char(s[0]);
+        if text[0] == nethack_data::support::util::upper_char(text[0]) {
+            s[0] = nethack_data::support::util::upper_char(s[0]);
         }
         return s;
     }
@@ -437,8 +439,8 @@ pub fn make_plural(text: &[u8]) -> Vec<u8> {
         };
         if let Some(plural) = plural {
             let mut s = plural.to_vec();
-            if text[0] == crate::support::util::upper_char(text[0]) {
-                s[0] = crate::support::util::upper_char(s[0]);
+            if text[0] == nethack_data::support::util::upper_char(text[0]) {
+                s[0] = nethack_data::support::util::upper_char(s[0]);
             }
             return s;
         }
@@ -464,7 +466,7 @@ pub fn make_plural(text: &[u8]) -> Vec<u8> {
             spot - back >= 0 && compare_ignore_case(&s[(spot - back) as usize..], word) == 0
         };
         // Single letters.
-        if len == 1 || !crate::support::util::letter(s[spot as usize]) {
+        if len == 1 || !nethack_data::support::util::letter(s[spot as usize]) {
             s.extend_from_slice(b"'s");
             break 'bottom;
         }
@@ -630,7 +632,7 @@ pub(crate) fn an_upper(s: &str) -> String {
 pub(crate) fn capitalized(s: String) -> String {
     let mut b = s.into_bytes();
     if let Some(c) = b.first_mut() {
-        *c = crate::support::util::upper_char(*c);
+        *c = nethack_data::support::util::upper_char(*c);
     }
     String::from_utf8(b).expect("ASCII stays UTF-8")
 }
@@ -725,5 +727,5 @@ pub(crate) fn plural(s: &str) -> String {
 /// `name` in the possessive.
 /// C: hacklib.c:s_suffix()
 pub(crate) fn possessive(name: &str) -> String {
-    String::from_utf8_lossy(&crate::support::util::s_suffix(name.as_bytes())).into_owned()
+    String::from_utf8_lossy(&nethack_data::support::util::s_suffix(name.as_bytes())).into_owned()
 }

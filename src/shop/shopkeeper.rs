@@ -27,11 +27,11 @@ use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::SHTYPES;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SHTYPES;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// C: angrytexts[]
 const ANGRY_TEXTS: [&str; 3] = ["quite upset", "ticked off", "furious"];
@@ -425,7 +425,7 @@ impl Game {
         if m.is_helpless()
             || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
                 && self.inside_shop(hero))
-            || crate::support::util::distance_squared(m.position, Coord { x, y }) >= 3
+            || nethack_data::support::util::distance_squared(m.position, Coord { x, y }) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
             || m.position == (Coord { x, y })
         {
@@ -690,9 +690,9 @@ impl Game {
             } else {
                 avoid = self.hero.shops[0] != 0 && self.distance_to_hero(goal.x, goal.y) > 8;
             }
-            let near_post = crate::support::util::distance_squared(Coord { x, y }, goal) < 3;
+            let near_post = nethack_data::support::util::distance_squared(Coord { x, y }, goal) < 3;
             if ((robbed == 0 && bill_count == 0 && debit == 0) || avoid) && near_post {
-                if !bad_goods && !crate::support::util::shares_line(x, y, hero.x, hero.y) {
+                if !bad_goods && !nethack_data::support::util::shares_line(x, y, hero.x, hero.y) {
                     return SpecialMove::Stayed;
                 }
                 if at_post {
@@ -1125,7 +1125,7 @@ impl Game {
             } else {
                 // The arguments draw in an order that is the C compiler's
                 // (UB-022): bug-compatible per lane.
-                let (name, mood, his) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (name, mood, his) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let his = self.shopkeeper_his(shopkeeper);
                     let mood = self.rng.below(3);
                     (self.shopkeeper_name_upper(shopkeeper), mood, his)
@@ -1555,7 +1555,7 @@ impl Game {
                 self.objects.get_mut(item).weight = weight;
                 if !catch_up {
                     let m = self.monsters.get(shopkeeper);
-                    let near = crate::support::util::distance_squared(at, m.position) <= 2;
+                    let near = nethack_data::support::util::distance_squared(at, m.position) <= 2;
                     if self.can_see_monster(shopkeeper) && near {
                         let name = self.shopkeeper_name_upper(shopkeeper);
                         let what = self.a_simple_object_name(item);
@@ -1695,7 +1695,7 @@ impl Game {
             let known = pursues || in_shop || self.is_within_hero_distance(at, 1);
             if self.deaf() {
                 // See UB-022 for the order of the draws.
-                let (name, mood, his) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (name, mood, his) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let his = self.shopkeeper_his(shopkeeper);
                     let mood = self.rng.below(3);
                     (self.shopkeeper_name_upper(shopkeeper), mood, his)

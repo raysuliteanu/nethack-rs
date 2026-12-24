@@ -22,7 +22,7 @@ use crate::interface::colors::{
 };
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::QBUFSZ;
-use crate::support::util::{fuzzy_match, leading_integer};
+use nethack_data::support::util::{fuzzy_match, leading_integer};
 
 /// How many turns a temporary highlight lasts unless the player says.
 pub(super) const HIGHLIGHT_TURNS: i64 = 3;

@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 
 use crate::dungeon::init::{Branch, PlacedLevel, SpecialDungeons};
 use crate::lua::{LuaEngine, LuaError};
-use crate::rng::GameRng;
+use nethack_data::rng::GameRng;
 
 const MAX_DUNGEONS: usize = 16;
 const MAX_LEVEL: i16 = 32;

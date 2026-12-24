@@ -2,9 +2,12 @@
 //! monster list (with groups), each monster's inventory and worn armor,
 //! the RNG draws, the timers, light sources, artifacts and counters.
 
-use nethack_rs::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 use std::path::Path;
 
+use nethack_data::rng::GameRng;
+use nethack_data::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
+use nethack_data::tables::{MONSTERS, Species};
 use nethack_oracle::tables::c_artiexist;
 use nethack_oracle::things::{c_lights, c_nmon_chain, c_nobj_chain, c_timers};
 use nethack_oracle::{Oracle, assert_same_draws};
@@ -12,9 +15,6 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Level;
 use nethack_rs::game::Game;
-use nethack_rs::rng::GameRng;
-use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
-use nethack_rs::tables::{MONSTERS, Species};
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
@@ -191,7 +191,7 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
                 game.monsters
                     .get(m)
                     .worn_mask
-                    .contains(nethack_rs::tables::ids::W_SADDLE)
+                    .contains(nethack_data::tables::ids::W_SADDLE)
             })
             .count();
     }
@@ -239,7 +239,7 @@ fn makemon_matches_c_for_long_worms() {
 /// every role with random race and alignment, and a mix of flags.
 #[test]
 fn makemon_matches_c_for_random_monsters_every_role() {
-    use nethack_rs::tables::ids::{MM_ANGRY, MM_ASLEEP, MM_NOGRP, NO_MINVENT};
+    use nethack_data::tables::ids::{MM_ANGRY, MM_ASLEEP, MM_NOGRP, NO_MINVENT};
 
     let mut oracle = Oracle::new();
     let roles = [
@@ -273,7 +273,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
 /// Domestic animals, which sometimes come saddled.
 #[test]
 fn makemon_matches_c_for_saddles() {
-    use nethack_rs::tables::ids::{PM_HORSE, PM_LITTLE_DOG, PM_PONY, PM_WARHORSE};
+    use nethack_data::tables::ids::{PM_HORSE, PM_LITTLE_DOG, PM_PONY, PM_WARHORSE};
 
     let animals: Vec<i16> = [PM_PONY.0, PM_HORSE.0, PM_WARHORSE.0, PM_LITTLE_DOG.0]
         .iter()
@@ -288,7 +288,7 @@ fn makemon_matches_c_for_saddles() {
 /// it is dark.
 #[test]
 fn makemon_matches_c_for_candles() {
-    use nethack_rs::tables::ids::PM_GNOME;
+    use nethack_data::tables::ids::PM_GNOME;
 
     let mut oracle = Oracle::new();
     let mons = (&raw mut g::mons).cast::<c::permonst>();

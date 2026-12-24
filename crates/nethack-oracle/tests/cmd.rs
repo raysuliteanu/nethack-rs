@@ -2,9 +2,9 @@
 
 use std::ffi::CStr;
 
+use nethack_data::tables::EXTCMDLIST;
 use nethack_oracle::Oracle;
 use nethack_oracle_sys as c;
-use nethack_rs::tables::EXTCMDLIST;
 use nethack_verification::oracle_startup::OracleOptions;
 
 #[test]

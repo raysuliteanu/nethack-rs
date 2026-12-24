@@ -7,12 +7,12 @@
 
 use std::path::Path;
 
+use nethack_data::support::coord::Coord;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::{COLNO, ROWNO, Terrain};
 use nethack_rs::game::Game;
-use nethack_rs::support::coord::Coord;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
@@ -243,7 +243,7 @@ unsafe extern "C" fn record_visit(x: c::coordxy, y: c::coordxy, _arg: *mut std::
 /// match C; the normal vision is restored afterwards.
 fn variants_match(game: &mut Game, context: &str) {
     use nethack_rs::dungeon::trap::{TT_NONE, TT_PIT};
-    let blinded = nethack_rs::tables::ids::BLINDED;
+    let blinded = nethack_data::tables::ids::BLINDED;
     // SAFETY: the oracle owns the C globals.
     let u = unsafe { &mut *(&raw mut g::u) };
 
@@ -414,7 +414,7 @@ fn set_intrinsic(game: &mut Game, prop: u8, on: bool) {
 /// RNG), detecting monsters, blind and telepathic, and warned; the display
 /// RNG is left in the same state.
 fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusive<u64>) {
-    use nethack_rs::tables::ids::{BLINDED, DETECT_MONSTERS, HALLUC, TELEPAT, WARNING};
+    use nethack_data::tables::ids::{BLINDED, DETECT_MONSTERS, HALLUC, TELEPAT, WARNING};
     let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };

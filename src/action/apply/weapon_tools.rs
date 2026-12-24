@@ -22,9 +22,9 @@ use crate::monster::body_parts::{FOOT, HAND};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::support::util::integer_sqrt;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::integer_sqrt;
+use nethack_data::tables::ids::*;
 
 /// C macro: apply.c:glyph_is_poleable()
 fn glyph_is_polearm_target(glyph: i32) -> bool {
@@ -721,7 +721,7 @@ impl Game {
                 let what = if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
                     "stone".to_owned()
                 } else if glyph_is_map_symbol(glyph) {
-                    let symbol = &crate::tables::DEFSYMS[glyph_map_symbol(glyph) as usize];
+                    let symbol = &nethack_data::tables::DEFSYMS[glyph_map_symbol(glyph) as usize];
                     self.the(symbol.explanation.unwrap_or(""))
                 } else {
                     "an unknown obstacle".to_owned()

@@ -1,10 +1,12 @@
-//! Writes the port's table modules under `src/tables/` from the compiled C
-//! tables ([ADR 0006](../../../../docs/adr/0006-static-tables.md)). Run it
-//! with `just gen-tables`.
+//! Writes the port's table modules under `crates/nethack-data/src/tables/`
+//! from the compiled C tables
+//! ([ADR 0006](../../../../docs/adr/0006-static-tables.md)). Run it with
+//! `just gen-tables`.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
+use nethack_data::tables::{Artifact, MonsterType};
 use nethack_oracle::state::{
     c_context, c_flags, c_iflags, c_moves, run_startup_to_option_defaults,
 };
@@ -13,7 +15,6 @@ use nethack_oracle::tables::{
     c_defsyms, c_extcmdlist, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles,
     c_shtypes, ids_source, load_compiled_tables,
 };
-use nethack_rs::tables::{Artifact, MonsterType};
 
 /// A `pub static` array of `entries`, which print as Rust expressions with
 /// `{:?}`: one entry per line, kept out of rustfmt so that a table diff
@@ -125,7 +126,7 @@ fn module(out: &Path, file: &str, tables: &[String]) -> std::io::Result<()> {
 
 fn main() -> std::io::Result<()> {
     load_compiled_tables();
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/tables");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nethack-data/src/tables");
     module(
         &out,
         "objects.rs",
@@ -185,12 +186,12 @@ fn main() -> std::io::Result<()> {
         ],
     )?;
     std::fs::write(out.join("ids.rs"), ids_source())?;
-    write_option_defaults(&out.join(".."))?;
+    write_option_defaults(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src"))?;
     write_glyph_chars(&out)?;
     Ok(())
 }
 
-/// Writes `src/tables/glyphs.rs`: each glyph's character with the default
+/// Writes `crates/nethack-data/src/tables/glyphs.rs`: each glyph's character with the default
 /// symbols, as C's `map_glyphinfo()` gives it after `reset_glyph_map()` for
 /// a new game on an ordinary level. Runs after `write_option_defaults()`,
 /// whose startup sets up the symbols.
@@ -287,9 +288,9 @@ fn write_option_defaults(src: &Path) -> std::io::Result<()> {
          use crate::dungeon::LevelAddress;\n\
          use crate::flags::*;\n\
          use crate::game::{{MonsterId, ObjectId}};\n\
-         use crate::support::coord::Coord;\n\
-         use crate::tables::WornSlots;\n\
-         use crate::tables::{{MonsterFlags2, ObjectTypeId, Species}};\n\n{}\n{}\n{}\n{}",
+         use nethack_data::support::coord::Coord;\n\
+         use nethack_data::tables::WornSlots;\n\
+         use nethack_data::tables::{{MonsterFlags2, ObjectTypeId, Species}};\n\n{}\n{}\n{}\n{}",
         function("flags", "Flags", &flags_source),
         function(
             "instance_flags",

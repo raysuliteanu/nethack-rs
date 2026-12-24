@@ -4,16 +4,16 @@
 
 use std::ffi::{CStr, c_char};
 
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::{ObjectTypeId, Species};
 use nethack_oracle_sys as cc;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::action_context::*;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
-use nethack_rs::support::coord::Coord;
-use nethack_rs::tables::MonsterFlags2;
-use nethack_rs::tables::WornSlots;
-use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;
 

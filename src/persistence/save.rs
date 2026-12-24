@@ -34,11 +34,11 @@ use crate::persistence::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::program::playground::VISITED;
-use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
+use nethack_data::support::calendar::{LocalTime, yyyymmddhhmmss};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::{W_BALL, W_CHAIN};
 
 impl Game {
     /// Whether timer `timer` belongs to the current level.
@@ -836,7 +836,8 @@ impl Game {
         let mut init = true;
         while let Some(message) = self.window.get_message_history(init) {
             init = false;
-            let message = &message.as_bytes()[..message.len().min(crate::support::util::BUFSZ - 1)];
+            let message =
+                &message.as_bytes()[..message.len().min(nethack_data::support::util::BUFSZ - 1)];
             if !message.is_empty() {
                 writer.i32(message.len() as i32);
                 writer.bytes(message);

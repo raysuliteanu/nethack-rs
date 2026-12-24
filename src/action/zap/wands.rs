@@ -31,9 +31,9 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::plural;
 use crate::object::types::{IMMEDIATE, NODIR};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// One in this many zaps of a cursed wand.
 /// C: WAND_BACKFIRE_CHANCE

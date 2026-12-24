@@ -20,14 +20,14 @@ use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::DEFSYMS;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::IRON;
-use crate::tables::ids::S_arrow_trap;
-use crate::tables::ids::W_ARMF;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::IRON;
+use nethack_data::tables::ids::S_arrow_trap;
+use nethack_data::tables::ids::W_ARMF;
+use nethack_data::tables::ids::{
     ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BEAR_TRAP, BELL_OF_OPENING,
     BLINDING_VENOM, BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE,
     CREAM_PIE, DART, DART_TRAP, EGG, EXPENSIVE_CAMERA, FIRE_TRAP, FOOD_CLASS, GEM_CLASS, HOLE,
@@ -181,7 +181,7 @@ pub(crate) const MKTRAP_NOVICTIM: u32 = 0x8;
 /// Whether traps of type `kind` are set off by stepping on them.
 /// C: trap.c:floor_trigger()
 pub(crate) fn is_floor_triggered(kind: i32) -> bool {
-    use crate::tables::ids::*;
+    use nethack_data::tables::ids::*;
     matches!(
         kind,
         ARROW_TRAP
@@ -248,7 +248,7 @@ impl Game {
     /// C: trap.c:m_harmless_trap()
     pub(crate) fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
         use crate::monster::traits::Creature;
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);
         let kind = i32::from(self.level.traps[trap].kind);
@@ -271,7 +271,7 @@ impl Game {
 
     /// C macro: trap.h:fixed_tele_trap()
     pub(crate) fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
-        use crate::tables::ids::TELEP_TRAP;
+        use nethack_data::tables::ids::TELEP_TRAP;
         let t = &self.level.traps[trap];
         i32::from(t.kind) == TELEP_TRAP
             // C `teledest` shares `launch`.
@@ -513,7 +513,7 @@ impl Game {
                 ) =>
             {
                 // C `teledest` is `launch`.
-                trap.launch = crate::support::coord::Coord {
+                trap.launch = nethack_data::support::coord::Coord {
                     x: self.level_generation.map_origin_x + self.level_generation.launch_place.x,
                     y: self.level_generation.map_origin_y + self.level_generation.launch_place.y,
                 };
@@ -566,7 +566,7 @@ impl Game {
     /// start to rot, and the hero's ball holds them from below.
     /// C: dig.c:bury_an_obj()
     pub(crate) fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
-        use crate::tables::ids::{BOULDER, LEASH, POT_OIL, POTION_CLASS, ROCK};
+        use nethack_data::tables::ids::{BOULDER, LEASH, POT_OIL, POTION_CLASS, ROCK};
         if Some(object) == self.worn.ball {
             self.unpunish();
             let turns = self.rng.range(50, 20) as u32;
@@ -620,7 +620,7 @@ impl Game {
     /// that the level can't have.
     /// C: sp_lev.c:rndtrap()
     pub(crate) fn random_trap_type(&mut self) -> i32 {
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             HOLE, LEVEL_TELEP, MAGIC_PORTAL, ROCKTRAP, ROLLING_BOULDER_TRAP, TELEP_TRAP, TRAPDOOR,
             TRAPNUM, VIBRATING_SQUARE,
         };
@@ -678,7 +678,7 @@ impl Game {
     /// C: mklev.c:traptype_rnd()
     /// C: dungeon.c:single_level_branch()
     fn random_trap_kind(&mut self, flags: u32) -> i32 {
-        use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
+        use nethack_data::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
         let difficulty = self.level_difficulty();
         let kind = self.rng.roll(TRAPNUM - 1);
         let ok = match kind {
@@ -713,7 +713,7 @@ impl Game {
             2 => DART_TRAP,
             3 => TRAPDOOR,
             4 => PIT,
-            5 => crate::tables::ids::SLP_GAS_TRAP,
+            5 => nethack_data::tables::ids::SLP_GAS_TRAP,
             6 => RUST_TRAP,
             _ => BEAR_TRAP,
         }
@@ -741,7 +741,8 @@ impl Game {
     pub(crate) fn check_sokoban_finished(&mut self) {
         if self.level.sokoban_rules && !self.level_generation.making_level {
             let left = self.level.traps.iter().any(|t| {
-                !t.made_by_hero && matches!(i32::from(t.kind), crate::tables::ids::PIT | HOLE)
+                !t.made_by_hero
+                    && matches!(i32::from(t.kind), nethack_data::tables::ids::PIT | HOLE)
             });
             self.level.sokoban_rules = left;
             if !left {
@@ -750,7 +751,7 @@ impl Game {
                 let here = self.hero.level;
                 let entry = self.topology.dungeon(here).entry_level;
                 let number = i32::from(entry - here.level + 1);
-                let th = crate::support::util::ordinal_suffix(number);
+                let th = nethack_data::support::util::ordinal_suffix(number);
                 let flags = crate::command::chronicle::LOG_MINOR_ACHIEVEMENT
                     | crate::command::chronicle::LOG_DUMP;
                 self.live_log(flags, &format!("completed {number}{th} Sokoban level"));
@@ -1269,7 +1270,7 @@ impl Game {
         if self.action_context.digging.position == from {
             self.action_context.digging = crate::option_defaults::context().digging;
         }
-        let mut distance = crate::support::util::chebyshev_distance(from, to);
+        let mut distance = nethack_data::support::util::chebyshev_distance(from, to);
         let (dx, dy) = ((to.x - from.x).signum(), (to.y - from.y).signum());
         self.projectile_position = from;
         let mut at = from;

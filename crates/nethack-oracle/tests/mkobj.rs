@@ -5,6 +5,10 @@
 
 use std::path::Path;
 
+use nethack_data::tables::ids::{
+    ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
+};
+use nethack_data::tables::{OBJECTS, ObjectTypeId, Species};
 use nethack_oracle::tables::c_artiexist;
 use nethack_oracle::things::{c_obj_tree, c_timers};
 use nethack_oracle::{Draw, Oracle, assert_same_draws};
@@ -12,10 +16,6 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
-use nethack_rs::tables::ids::{
-    ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
-};
-use nethack_rs::tables::{OBJECTS, ObjectTypeId, Species};
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
@@ -263,7 +263,7 @@ fn mkcorpstat_matches_c_for_every_monster() {
     let options = OracleOptions::default();
     let mut game = start(&mut oracle, &options);
     let mons = (&raw mut g::mons).cast::<c::permonst>();
-    for species in 0..nethack_rs::tables::ids::NUMMONS {
+    for species in 0..nethack_data::tables::ids::NUMMONS {
         for (objtype, flags) in [
             (CORPSE, 0),
             (STATUE, 0),

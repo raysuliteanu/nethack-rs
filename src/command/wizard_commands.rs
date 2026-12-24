@@ -32,13 +32,13 @@ use crate::monster::body_parts::ARM;
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object::names::grammar::{capitalized, plural_suffix};
-use crate::support::coord::Coord;
-use crate::tables::DEFSYMS;
-use crate::tables::GenerationFlags;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// What kills a hero whom the player makes ill.
 pub(crate) const INTRINSIC_COMMAND: &str = "#wizintrinsic";
@@ -793,7 +793,7 @@ impl Game {
         let mut hinted = false;
         for attempt in 0..TRIES {
             let answer = self.ask_line(&prompt);
-            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
+            let answer = nethack_data::support::util::collapse_spaces(answer.as_bytes());
             let answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 return false;
@@ -827,7 +827,7 @@ impl Game {
         };
         let mut text = text;
         if text.starts_with(|c: char| c.is_ascii_digit()) {
-            request.count = crate::support::util::leading_integer(text);
+            request.count = nethack_data::support::util::leading_integer(text);
             text = text
                 .trim_start_matches(|c: char| c.is_ascii_digit())
                 .trim_start_matches(' ');
@@ -855,7 +855,7 @@ impl Game {
         if take("male ") {
             request.female = Some(false);
         }
-        let text = crate::support::util::collapse_spaces(text.as_bytes());
+        let text = nethack_data::support::util::collapse_spaces(text.as_bytes());
         let text = String::from_utf8_lossy(&text).into_owned();
         let mut name = text.as_str();
         for (word, tame, peaceful) in [
@@ -877,10 +877,10 @@ impl Game {
             request.random = true;
             return Some(request);
         }
-        let mut gender = crate::tables::monster_type::NEUTRAL;
+        let mut gender = nethack_data::tables::monster_type::NEUTRAL;
         let species = crate::monster::monster_type::name_to_monster(name, Some(&mut gender));
         let named_female = match gender {
-            crate::tables::monster_type::NEUTRAL => None,
+            nethack_data::tables::monster_type::NEUTRAL => None,
             gender => Some(gender != 0),
         };
         if request.female.is_none() {
@@ -920,7 +920,7 @@ impl Game {
                 // Wizard mode can override handling of special monsters.
                 let name = |g: &Self, species: Species| {
                     let names = &g.monster_types[species.index()].names;
-                    names[crate::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
+                    names[nethack_data::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
                 };
                 let question = format!(
                     "Creating {} instead; force {}?",
@@ -1035,7 +1035,7 @@ impl Game {
             return ECMD_OK;
         }
         // Less than none stands for those that are here already.
-        let wanted = crate::support::util::leading_integer(&answer);
+        let wanted = nethack_data::support::util::leading_integer(&answer);
         let most = ((COLNO - 1) * ROWNO) as u32;
         let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
         for _ in 0..wanted.unsigned_abs().min(most) {

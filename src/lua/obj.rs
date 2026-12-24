@@ -19,7 +19,7 @@
 //! `lua_reference_count`, and collecting the last reference to a free object frees
 //! it.
 
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 use std::ffi::{CStr, c_char, c_int};
 
 use super::des::rooms_and_maps::set_int;
@@ -27,8 +27,8 @@ use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 const LUA_TNUMBER: c_int = 3;
 const LUA_TUSERDATA: c_int = 7;
@@ -251,7 +251,7 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"dir", i64::from(o.direction));
             set_string_field(state, c"material", MATERIALNM[o.material as usize]);
             set_int(state, c"oprop", i64::from(o.property));
-            let class = crate::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
+            let class = nethack_data::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
             set_char(state, c"class", class);
             set_int(state, c"delay", i64::from(o.delay));
             set_int(state, c"color", i64::from(o.color));
@@ -313,7 +313,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
                     i64::from(o.special & CORPSTAT_FEMALE != 0),
                 );
             }
-            let class = crate::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
+            let class = nethack_data::tables::DEF_OC_SYMS[o.class as usize].symbol as u8;
             set_char(state, c"oclass", class);
             set_char(state, c"invlet", o.inventory_letter as u8);
             set_int(state, c"where", i64::from(o.location));
@@ -392,7 +392,7 @@ unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String
 /// C: drawing.c:def_char_to_objclass()
 pub(crate) fn object_class_from_char(ch: i8) -> i8 {
     (1..MAXOCLASSES)
-        .find(|&i| crate::tables::DEF_OC_SYMS[i as usize].symbol == ch)
+        .find(|&i| nethack_data::tables::DEF_OC_SYMS[i as usize].symbol == ch)
         .unwrap_or(MAXOCLASSES)
 }
 
@@ -420,12 +420,12 @@ pub(super) unsafe fn find_object_type(
         class = 0;
     }
     let is_equal = |a: &str, b: &str| {
-        crate::support::util::compare_ignore_case_n(a.as_bytes(), b.as_bytes(), -1) == 0
+        nethack_data::support::util::compare_ignore_case_n(a.as_bytes(), b.as_bytes(), -1) == 0
     };
     let mut s = s;
-    if crate::support::util::find_substring_ignore_case(s.as_bytes(), b" of ").is_some() {
+    if nethack_data::support::util::find_substring_ignore_case(s.as_bytes(), b" of ").is_some() {
         for (prefix, pclass) in PREFIXES {
-            if crate::support::util::compare_ignore_case_n(
+            if nethack_data::support::util::compare_ignore_case_n(
                 s.as_bytes(),
                 prefix.as_bytes(),
                 prefix.len() as i32,

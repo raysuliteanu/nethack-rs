@@ -15,9 +15,9 @@ use super::{
     DISP_TETHER, GLYPH_UNEXPLORED, TMP_AT_MAX_GLYPHS, TemporaryGlyph, zap_direction_glyph,
 };
 use crate::game::Game;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Flashes the magic shield at (`x`, `y`), if the hero sees it.

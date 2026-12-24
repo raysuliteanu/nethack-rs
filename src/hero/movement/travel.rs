@@ -14,7 +14,7 @@
 use super::{DIRS_ORD, TEST_MOVE, TEST_TRAP, TEST_TRAV, TRAVP_GUESS, TRAVP_TRAVEL, TRAVP_VALID};
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 
 impl Game {
     /// Whether the hero could stand at (`x`, `y`), or fly over it if
@@ -35,11 +35,13 @@ impl Game {
                 || (!self.topology.is_named(hero_level, "water")
                     && !self.is_water_wall(x, y)
                     && (self.levitation() || self.flying() || self.water_walking()));
-        } else if you.symbol == crate::tables::ids::S_EEL && self.rng.below(13) != 0 && !over_liquid
+        } else if you.symbol == nethack_data::tables::ids::S_EEL
+            && self.rng.below(13) != 0
+            && !over_liquid
         {
             return false;
         } else if self.is_lava(x, y) && !over_liquid {
-            let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
+            let fire = self.hero.properties[nethack_data::tables::ids::FIRE_RES];
             return self.levitation()
                 || self.flying()
                 || ((fire.intrinsic != 0 || !fire.extrinsic.is_empty())
@@ -61,7 +63,7 @@ impl Game {
             return false;
         }
         // Boulders block most creatures.
-        !(self.object_kind_at(crate::tables::ids::BOULDER, x, y) && !you.throws_rocks())
+        !(self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y) && !you.throws_rocks())
     }
 
     /// Whether the hero may step diagonally (or straight) to `at`
@@ -77,7 +79,7 @@ impl Game {
         if x == hero_x || y == hero_y {
             return true;
         }
-        if self.hero.current_species == crate::tables::ids::PM_GRID_BUG {
+        if self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG {
             return false;
         }
         if self.hero_passes_walls() {
@@ -109,7 +111,7 @@ impl Game {
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
             && self.action_context.travel_first_step
-            && crate::support::util::distance_squared(
+            && nethack_data::support::util::distance_squared(
                 Coord {
                     x: here_x,
                     y: here_y,
@@ -137,7 +139,7 @@ impl Game {
                     self.hero.dy = i32::from(travel_y - here_y);
                     self.set_multi_turn(0);
                     self.instance_flags.travel_destination =
-                        crate::support::coord::Coord { x: 0, y: 0 };
+                        nethack_data::support::coord::Coord { x: 0, y: 0 };
                 }
                 return true;
             }
@@ -174,7 +176,7 @@ impl Game {
                 let current = std::mem::take(&mut steps[set]);
                 for &(x, y) in &current {
                     let direction_count =
-                        if self.hero.current_species == crate::tables::ids::PM_GRID_BUG {
+                        if self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG {
                             4
                         } else {
                             8
@@ -191,7 +193,7 @@ impl Game {
                             continue;
                         }
                         if (!self.hero_passes_walls() && self.closed_door(x, y))
-                            || (self.object_kind_at(crate::tables::ids::BOULDER, x, y)
+                            || (self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
                                 && !self.could_move_onto_boulder(x, y))
                             || self.test_move(x, y, next_x - x, next_y - y, TEST_TRAP)
                         {
@@ -206,10 +208,13 @@ impl Game {
                             }
                         }
                         if self.test_move(x, y, next_x - x, next_y - y, TEST_TRAV)
-                            && (self.level.seen_angles_at(crate::support::coord::Coord {
-                                x: next_x,
-                                y: next_y,
-                            }) != 0
+                            && (self
+                                .level
+                                .seen_angles_at(nethack_data::support::coord::Coord {
+                                    x: next_x,
+                                    y: next_y,
+                                })
+                                != 0
                                 || (!self.blind() && self.vision.could_see(next_x, next_y)))
                         {
                             if next_x == hero_x && next_y == hero_y {
@@ -234,7 +239,7 @@ impl Game {
                                             self.you("stop, unsure which way to go.");
                                         } else {
                                             self.instance_flags.travel_destination =
-                                                crate::support::coord::Coord { x: 0, y: 0 };
+                                                nethack_data::support::coord::Coord { x: 0, y: 0 };
                                         }
                                     }
                                     let (path_x, path_y) =
@@ -258,7 +263,7 @@ impl Game {
             // Guessing: go to the best spot in the travel matrix.
             if mode == TRAVP_GUESS {
                 let (mut path_x, mut path_y) = (target_x, target_y);
-                let mut distance = crate::support::util::chebyshev_distance(
+                let mut distance = nethack_data::support::util::chebyshev_distance(
                     Coord {
                         x: hero_x,
                         y: hero_y,
@@ -268,7 +273,7 @@ impl Game {
                         y: target_y,
                     },
                 );
-                let mut best_distance = crate::support::util::distance_squared(
+                let mut best_distance = nethack_data::support::util::distance_squared(
                     Coord {
                         x: hero_x,
                         y: hero_y,
@@ -283,7 +288,7 @@ impl Game {
                     for candidate_y in 0..ROWNO as i16 {
                         let travel_distance = travel[index(candidate_x, candidate_y)];
                         if self.vision.could_see(candidate_x, candidate_y) && travel_distance > 0 {
-                            let next_distance = crate::support::util::chebyshev_distance(
+                            let next_distance = nethack_data::support::util::chebyshev_distance(
                                 Coord {
                                     x: hero_x,
                                     y: hero_y,
@@ -294,7 +299,7 @@ impl Game {
                                 },
                             );
                             if next_distance == distance && travel_distance < previous_travel {
-                                let new_distance = crate::support::util::distance_squared(
+                                let new_distance = nethack_data::support::util::distance_squared(
                                     Coord {
                                         x: hero_x,
                                         y: hero_y,
@@ -315,7 +320,7 @@ impl Game {
                                 path_x = candidate_x;
                                 path_y = candidate_y;
                                 distance = next_distance;
-                                best_distance = crate::support::util::distance_squared(
+                                best_distance = nethack_data::support::util::distance_squared(
                                     Coord {
                                         x: hero_x,
                                         y: hero_y,
@@ -369,10 +374,10 @@ impl Game {
         }
         if crate::dungeon::level::is_on_map(x, y)
             && crate::display::glyph_is_map_symbol(glyph)
-            && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_stone
+            && crate::display::glyph_map_symbol(glyph) == nethack_data::tables::ids::S_stone
             && self
                 .level
-                .seen_angles_at(crate::support::coord::Coord { x, y })
+                .seen_angles_at(nethack_data::support::coord::Coord { x, y })
                 == 0
         {
             return false;

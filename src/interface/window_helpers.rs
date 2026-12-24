@@ -218,7 +218,8 @@ impl Game {
             shows_hit_point_bar: session.wc2_hitpointbar,
             is_hero_dying: self.hit_points_are_critical(true),
             gold_symbol: self.glyph_tty_char(
-                crate::tables::ids::GLYPH_OBJ_OFF + crate::tables::ids::GOLD_PIECE.0 as i32,
+                nethack_data::tables::ids::GLYPH_OBJ_OFF
+                    + nethack_data::tables::ids::GOLD_PIECE.0 as i32,
             ),
             in_role_selection: self.program_state.in_role_selection,
             hero_position: (self.hero.position.x != 0)
@@ -871,7 +872,7 @@ mod tests {
         game.action_context.random_encoding = 7;
         let encoded = format!(
             "{}:42",
-            game.encode_glyph(crate::tables::ids::GLYPH_MON_OFF)
+            game.encode_glyph(nethack_data::tables::ids::GLYPH_MON_OFF)
         );
         let (info, rest) = game.mixed_to_glyph_info(&encoded);
         assert_eq!(info.map(|g| g.tty_char), Some(b'a'));
@@ -884,7 +885,7 @@ mod tests {
         let mut game = Game::new(1, 1);
         game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         game.action_context.random_encoding = 0x1234;
-        let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
+        let hero = nethack_data::tables::ids::GLYPH_MON_OFF; // a giant ant
         let encoded = game.encode_glyph(hero);
         assert_eq!(game.decode_mixed(&format!("{encoded}  x")), "a  x");
         // A wrong code is left as it is.

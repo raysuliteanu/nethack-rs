@@ -24,15 +24,15 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
-use crate::tables::DamageType;
-use crate::tables::MonsterFlags2;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
-use crate::tables::{DEF_MONSYMS, GENDERS};
+use nethack_data::tables::DamageType;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{DEF_MONSYMS, GENDERS};
 
 /// When the player looks at the hero.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -155,8 +155,8 @@ fn combat_bonus(what: &str, amount: i32, exact: bool) -> String {
 }
 
 /// What `species` is called without regard to its gender.
-fn species_name_neutral(species: &crate::tables::MonsterType) -> &'static str {
-    species.names[crate::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
+fn species_name_neutral(species: &nethack_data::tables::MonsterType) -> &'static str {
+    species.names[nethack_data::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
 }
 
 impl Game {
@@ -704,10 +704,10 @@ impl Game {
             );
         }
         // For gameover, these have been obtained in really_done().
-        let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
-        if crate::support::calendar::midnight(&now) {
+        let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
+        if nethack_data::support::calendar::midnight(&now) {
             self.report_fact(report, "It ", "is ", "was ", "the midnight hour");
-        } else if crate::support::calendar::night(&now) {
+        } else if nethack_data::support::calendar::night(&now) {
             self.report_fact(report, "It ", "is ", "was ", "nighttime");
         }
         // Other environmental factors.
@@ -2195,7 +2195,7 @@ impl Game {
         let text = match report.when {
             LookedAt::Dead => {
                 if deaths > 1 {
-                    let ordinal = crate::support::util::ordinal_suffix(deaths);
+                    let ordinal = nethack_data::support::util::ordinal_suffix(deaths);
                     format!("are dead ({deaths}{ordinal} time!)")
                 } else {
                     "are dead".to_owned()

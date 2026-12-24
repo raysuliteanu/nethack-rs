@@ -21,8 +21,8 @@ use super::SICK_ALL;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
-use crate::tables::MonsterType;
-use crate::tables::ids::*;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Monsters near the hero that can smell flee from garlic.

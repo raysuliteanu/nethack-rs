@@ -6,14 +6,14 @@
 
 use std::ffi::{CStr, c_char};
 
-use nethack_oracle_sys as c;
-use nethack_oracle_sys::globals as g;
-use nethack_rs::tables::{
+use nethack_data::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
     Command, DamageType, Gender, GenerationFlags, MonsterFlags1, MonsterFlags2, MonsterFlags3,
     MonsterSound, MonsterType, ObjectType, ObjectTypeId, Race, Role, RoleAdvance, RoleName,
     ShopClass, ShopItemProb, Species, SymbolDef, SymbolParse,
 };
+use nethack_oracle_sys as c;
+use nethack_oracle_sys::globals as g;
 
 // Tables that no header declares, or declares without a size.
 unsafe extern "C" {
@@ -417,7 +417,8 @@ pub fn c_loadsyms() -> Vec<SymbolParse> {
         .collect()
 }
 
-/// The Rust type of a family of constants in `src/tables/ids.rs`.
+/// The Rust type of a family of constants in
+/// `crates/nethack-data/src/tables/ids.rs`.
 enum IdType {
     /// The integer type: `pub const N: i16 = 3;`.
     Integer(&'static str),
@@ -458,9 +459,9 @@ const RETYPED_IDS: [(&str, IdType); 4] = [
 /// rm.h's wall bits, which `crate::dungeon::level` defines for the cells.
 const FOREIGN_IDS: [&str; 2] = ["W_NONDIGGABLE", "W_NONPASSWALL"];
 
-/// The C constants that `src/tables/ids.rs` defines: `(prefix in the
-/// bindings, Rust type, from globals.rs)`. Enum constants appear in the
-/// bindings as `<enum>_<NAME>` and keep only `<NAME>`.
+/// The C constants that `crates/nethack-data/src/tables/ids.rs` defines:
+/// `(prefix in the bindings, Rust type, from globals.rs)`. Enum constants
+/// appear in the bindings as `<enum>_<NAME>` and keep only `<NAME>`.
 const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("monnums_", Newtype("crate::tables::Species"), false),
     (
@@ -555,8 +556,9 @@ const ID_FAMILY_NOTES: [(&str, &str); 4] = [
     ),
 ];
 
-/// The source of `src/tables/ids.rs`: the C enum and `#define` values the
-/// port names, read from the bindings in declaration order.
+/// The source of `crates/nethack-data/src/tables/ids.rs`: the C enum and
+/// `#define` values the port names, read from the bindings in declaration
+/// order.
 pub fn ids_source() -> String {
     use std::fmt::Write as _;
 

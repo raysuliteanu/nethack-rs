@@ -30,14 +30,14 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
-use crate::support::coord::Coord;
-use crate::support::util::sign_of;
-use crate::tables::ArtifactNumber;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// What an attack that hit does.
 /// C: struct mhitm_data
@@ -2905,7 +2905,7 @@ impl Game {
             // Both draws are arguments of one C call, so their order is the
             // compiler's (UB-022).
             let (first, second) = (self.rng.below(2) != 0, self.rng.below(2) != 0);
-            let (forceful, blow) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let (forceful, blow) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 (second, first)
             } else {
                 (first, second)

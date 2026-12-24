@@ -43,12 +43,12 @@ use crate::object::names::Fruit;
 use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
-use crate::support::coord::Coord;
-use crate::tables::MonsterFlags2;
-use crate::tables::MonsterStrategy;
-use crate::tables::SpeciesStatus;
-use crate::tables::WornSlots;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::MonsterStrategy;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::WornSlots;
 
 /// The hero's monster id.
 /// C: gy.youmonst.m_id
@@ -828,7 +828,8 @@ impl SavedLayout for SavedObjectType<'_> {
         }
         let description = &mut self.types.description_index[index];
         f.i16(description);
-        if usize::try_from(*description).map_or(true, |d| d >= crate::tables::OBJECTS.len()) {
+        if usize::try_from(*description).map_or(true, |d| d >= nethack_data::tables::OBJECTS.len())
+        {
             f.fail("object description");
         }
         let called = &mut self.types.called_names[index];
@@ -851,8 +852,8 @@ impl SavedLayout for SavedObjectType<'_> {
             u16: nutrition;
         );
         // C indexes the hero's properties and the class tables with these.
-        let classes = 0..crate::tables::ids::MAXOCLASSES;
-        if t.property > crate::tables::ids::LAST_PROP || !classes.contains(&t.class) {
+        let classes = 0..nethack_data::tables::ids::MAXOCLASSES;
+        if t.property > nethack_data::tables::ids::LAST_PROP || !classes.contains(&t.class) {
             f.fail("object type");
         }
         let QuotedPrices { to_buy, to_sell } = &mut self.types.quoted_prices[index];
@@ -1140,7 +1141,7 @@ impl SavedLayout for WarningTypeInfo {
         f.i16(&mut self.species_index.0);
         if f.reading() {
             let species = usize::try_from(self.species_index.0).ok();
-            self.species = species.filter(|&s| s < crate::tables::ids::NUMMONS as usize);
+            self.species = species.filter(|&s| s < nethack_data::tables::ids::NUMMONS as usize);
         }
     }
 }

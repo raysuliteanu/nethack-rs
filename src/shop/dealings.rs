@@ -23,8 +23,8 @@ use crate::monster::{BILLSZ, BillState};
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL};
 use crate::shop::goods::UnpaidPrice;
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// How the hero comes to part with something in a shop.
 /// C: gs.sell_how
@@ -522,7 +522,7 @@ impl Game {
         if self.monsters.get(shopkeeper).is_helpless() {
             // Still asleep/paralyzed. Both arguments may draw, in the C
             // compiler's order (UB-022): bug-compatible per lane.
-            let (name, naps) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let (name, naps) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let naps = self.rng.below(2) != 0;
                 (self.shopkeeper_name_upper(shopkeeper), naps)
             } else {

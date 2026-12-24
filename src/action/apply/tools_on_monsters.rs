@@ -22,9 +22,9 @@ use crate::monster::creation::{
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
 use crate::object::names::grammar::capitalized;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// The most pets on leashes at a time.
 /// C: MAXLEASHED
@@ -147,7 +147,7 @@ impl Game {
             };
             let m = self.monsters.get(pet);
             let at = m.position;
-            let before = crate::support::util::distance_squared(Coord { x, y }, at);
+            let before = nethack_data::support::util::distance_squared(Coord { x, y }, at);
             if self.distance_to_hero(at.x, at.y) <= before
                 || !self.hero_is_farther_than(at.x, at.y, 3)
             {
@@ -503,7 +503,7 @@ impl Game {
                     let t = &self.monster_types[appearance as usize];
                     crate::monster::names::species_name(t, female).to_owned()
                 }
-                APPEARANCE_FURNITURE => crate::tables::DEFSYMS[appearance as usize]
+                APPEARANCE_FURNITURE => nethack_data::tables::DEFSYMS[appearance as usize]
                     .explanation
                     .unwrap_or_default()
                     .to_owned(),

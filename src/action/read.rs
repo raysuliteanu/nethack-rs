@@ -28,13 +28,13 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::*;
 
 /// What T-shirts say.
 /// C: shirt_msgs[]
@@ -582,7 +582,7 @@ impl Game {
                 let species = RED_MONS[o_id as usize % RED_MONS.len()];
                 let name = self.monster_types[species.index()].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
-                crate::support::util::capitalize_words(&mut name);
+                nethack_data::support::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
                 self.print_message(&format!(
                     "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
@@ -1296,7 +1296,7 @@ impl Game {
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
-                } else if crate::support::util::compare_ignore_case_n(
+                } else if nethack_data::support::util::compare_ignore_case_n(
                     self.player_name.as_bytes(),
                     b"Maud",
                     4,
@@ -2339,14 +2339,14 @@ impl Game {
             self.print_message(&format!("A little {water} around you vaporizes."));
         } else if self.has_property(FIRE_RES) {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
-            self.monsters_notice_resistance(crate::tables::ids::M_SEEN_FIRE);
+            self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_FIRE);
             if self.blind() {
                 self.you_feel(&format!("a pleasant warmth in your {hands}."));
             } else {
                 self.print_message(&format!("Oh, look, what a pretty fire in your {hands}."));
             }
         } else {
-            self.monsters_forget_resistance(crate::tables::ids::M_SEEN_FIRE);
+            self.monsters_forget_resistance(nethack_data::tables::ids::M_SEEN_FIRE);
             self.print_message_the(&format!("scroll catches fire and you burn your {hands}."));
             self.lose_hit_points(1, "scroll of fire");
         }

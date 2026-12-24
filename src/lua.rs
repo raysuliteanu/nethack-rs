@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 
 use crate::game::Game;
-use crate::rng::GameRng;
+use nethack_data::rng::GameRng;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LuaError {
@@ -917,7 +917,7 @@ impl LuaState {
     /// archive, as in the build the oracle uses.
     /// C: nhlua.c:init_nhc_data()
     fn initialize_constants_table(&mut self) {
-        use crate::tables::ids::{FIRST_OBJECT, LOW_PM, NUM_OBJECTS, NUMMONS};
+        use nethack_data::tables::ids::{FIRST_OBJECT, LOW_PM, NUM_OBJECTS, NUMMONS};
         let consts: [(&std::ffi::CStr, i64); 8] = [
             (c"COLNO", crate::dungeon::level::COLNO as i64),
             (c"ROWNO", crate::dungeon::level::ROWNO as i64),
@@ -1344,10 +1344,10 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
             let mut gender = 0;
             let i = crate::monster::monster_type::name_to_monster(&name, Some(&mut gender));
             let game = &*game_from_upvalue(state);
-            let genocided = i != crate::tables::ids::NON_PM
+            let genocided = i != nethack_data::tables::ids::NON_PM
                 && game.monster_vitals[i.index()]
                     .flags
-                    .intersects(crate::tables::ids::G_GENOD);
+                    .intersects(nethack_data::tables::ids::G_GENOD);
             ffi::lua_pushboolean(state, genocided.into());
         }
         1

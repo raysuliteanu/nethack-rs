@@ -20,13 +20,13 @@ use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::GenerationFlags;
-use crate::tables::MonsterType;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// C: nasties[]
 const NASTIES: [Species; 44] = [
@@ -81,7 +81,7 @@ const NASTIES: [Species; 44] = [
 /// C: mon.c:pm_to_cham()
 pub(crate) fn shapeshifter_of(species: Species) -> Option<Species> {
     ((0..NUMMONS).contains(&species.0)
-        && crate::tables::MONSTERS[species.index()].is_shapeshifter())
+        && nethack_data::tables::MONSTERS[species.index()].is_shapeshifter())
     .then_some(species)
 }
 
@@ -101,7 +101,8 @@ pub(super) fn dragon_of_armor(kind: ObjectTypeId) -> Option<Species> {
 }
 
 fn monster_symbol_upper(monster_type: &MonsterType) -> bool {
-    (crate::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8).is_ascii_uppercase()
+    (nethack_data::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8)
+        .is_ascii_uppercase()
 }
 
 impl Game {
@@ -398,7 +399,7 @@ impl Game {
             }
             class = None;
             let answer = self.ask_line(&query);
-            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
+            let answer = nethack_data::support::util::collapse_spaces(answer.as_bytes());
             let answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 break;
@@ -819,7 +820,7 @@ impl Game {
                 S_ZOMBIE => self.you("smell rotting flesh."),
                 S_EEL => self.you("smell fish."),
                 S_ORC => {
-                    if self.hero_counts_as(PM_ORC, crate::tables::MonsterType::is_orc) {
+                    if self.hero_counts_as(PM_ORC, nethack_data::tables::MonsterType::is_orc) {
                         self.you("notice an attractive smell.");
                     } else {
                         self.print_message("A foul stench makes you feel a little nauseated.");

@@ -15,10 +15,10 @@
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{
     BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
     K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
     PM_MINOTAUR, PM_ORC, PM_ORC_CAPTAIN, PM_ORC_SHAMAN, RING_CLASS, ROCK, SILVER_SABER,
@@ -313,7 +313,8 @@ impl Game {
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
-                || crate::support::util::chebyshev_distance(Coord { x, y }, st) <= INVPOS_DISTANCE
+                || nethack_data::support::util::chebyshev_distance(Coord { x, y }, st)
+                    <= INVPOS_DISTANCE
                 || terrain <= Terrain::Door
                 || self.level.occupied(Coord { x, y });
             if !bad {
@@ -426,7 +427,7 @@ impl Game {
                     SND[game.rng.below(SND.len() as i32) as usize]
                 }
             };
-            let (hyphen, part) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let (hyphen, part) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let part = part(self);
                 (hyphen(self), part)
             } else {
@@ -446,14 +447,14 @@ impl Game {
     /// C: do_name.c:christen_orc()
     pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
         let mut orc_name = self.random_orc_name();
-        crate::support::util::capitalize_first(&mut orc_name);
+        nethack_data::support::util::capitalize_first(&mut orc_name);
         let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
         // C also gives up on a name too long for its buffer, which these
         // never are.
         let name = match gang {
             Some(gang) => {
                 let mut gang = gang.to_vec();
-                crate::support::util::capitalize_first(&mut gang);
+                nethack_data::support::util::capitalize_first(&mut gang);
                 format!("{orc_name} of {}", String::from_utf8_lossy(&gang))
             }
             None => format!("{orc_name}{other}"),
@@ -602,7 +603,7 @@ impl Game {
         };
         self.migrate_booty_item(object_type, &gang);
         // C's upstart() capitalizes the gang's name in place from here on.
-        crate::support::util::capitalize_first(&mut gang);
+        nethack_data::support::util::capitalize_first(&mut gang);
         // The gang's leader.
         if let Some(monster) =
             self.make_monster(Some(PM_ORC_CAPTAIN), Coord { x: 0, y: 0 }, MM_NONAME)
@@ -681,9 +682,9 @@ impl Game {
         self.level.bubble_area = [3, 1, max_x, max_y];
         let terrain = if water { Terrain::Water } else { Terrain::Air };
         let glyph = self.map_symbol_glyph(if water {
-            crate::tables::ids::S_water
+            nethack_data::tables::ids::S_water
         } else {
-            crate::tables::ids::S_air
+            nethack_data::tables::ids::S_air
         });
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -733,7 +734,7 @@ impl Game {
         let mut padded_mask = [0; crate::dungeon::level::MAX_BMASK + 2];
         padded_mask[..mask.len()].copy_from_slice(mask);
         self.level.bubbles.push(crate::dungeon::level::Bubble {
-            top_left: crate::support::coord::Coord { x, y },
+            top_left: nethack_data::support::coord::Coord { x, y },
             dx,
             dy,
             bitmap: padded_mask,

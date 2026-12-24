@@ -16,7 +16,7 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{HAIR, HAND};
 use crate::monster::traits::Creature;
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// The armor slots that a seducer empties, from the outside.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -376,8 +376,8 @@ impl Game {
     /// C: invent.c:u_carried_gloves()
     fn seducer_gives_up(&mut self, monster: MonsterId, seen: bool) {
         if !self.deaf() {
-            let today = crate::support::calendar::yyyymmdd(
-                &crate::support::calendar::LocalTime::from_epoch(self.clock.now),
+            let today = nethack_data::support::calendar::yyyymmdd(
+                &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
             );
             let leap_day = today % 10_000 == 229;
             if leap_day && self.monsters.get(monster).female {

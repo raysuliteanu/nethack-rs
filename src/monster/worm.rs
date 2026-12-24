@@ -13,8 +13,8 @@
 
 use crate::dungeon::level::{COLNO, ROWNO};
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::ids::NO_MM_FLAGS;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::NO_MM_FLAGS;
 
 /// The most long worms a level can hold, plus one.
 /// C: MAX_NUM_WORMS
@@ -240,10 +240,10 @@ impl Game {
         self.level.worms.grow_time[worm_number] = 0;
         // A long worm made by polymorph is polymorph-proof until now.
         let m = self.monsters.get_mut(worm);
-        if m.species == crate::tables::ids::PM_LONG_WORM
+        if m.species == nethack_data::tables::ids::PM_LONG_WORM
             && let Some(x) = m.extensions.as_mut()
         {
-            x.corpse_species = i32::from(crate::tables::ids::NON_PM.0);
+            x.corpse_species = i32::from(nethack_data::tables::ids::NON_PM.0);
         }
     }
 

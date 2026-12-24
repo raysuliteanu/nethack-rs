@@ -28,13 +28,13 @@ use crate::command::ECMD_TIME;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
-use crate::tables::ids::I_SPECIAL;
-use crate::tables::ids::LEVITATION;
-use crate::tables::ids::PM_ROGUE;
-use crate::tables::ids::S_dnladder;
-use crate::tables::ids::S_dnstair;
-use crate::tables::ids::VIBRATING_SQUARE;
-use crate::tables::ids::W_ARTI;
+use nethack_data::tables::ids::I_SPECIAL;
+use nethack_data::tables::ids::LEVITATION;
+use nethack_data::tables::ids::PM_ROGUE;
+use nethack_data::tables::ids::S_dnladder;
+use nethack_data::tables::ids::S_dnstair;
+use nethack_data::tables::ids::VIBRATING_SQUARE;
+use nethack_data::tables::ids::W_ARTI;
 
 /// How a scheduled level change arrives.
 /// C: UTOTYPE_*
@@ -120,7 +120,7 @@ impl Game {
             stairs_down = !self.level.stairs[s].is_ladder;
             ladder_down = !stairs_down;
         }
-        let level = self.hero.properties[crate::tables::ids::LEVITATION];
+        let level = self.hero.properties[nethack_data::tables::ids::LEVITATION];
         if level.intrinsic != 0 || !level.extrinsic.is_empty() {
             if level.intrinsic & I_SPECIAL != 0 || level.extrinsic.contains(W_ARTI) {
                 // End controlled levitation.
@@ -178,7 +178,7 @@ impl Game {
                     self.pool_effects(false);
                 } else {
                     self.pickup(1);
-                    if let Some(trap) = self.trap_at(crate::support::coord::Coord {
+                    if let Some(trap) = self.trap_at(nethack_data::support::coord::Coord {
                         x: hero_x,
                         y: hero_y,
                     }) {
@@ -192,7 +192,7 @@ impl Game {
             return ECMD_TIME;
         }
         if !stairs_down && !ladder_down {
-            let trap = self.trap_at(crate::support::coord::Coord {
+            let trap = self.trap_at(nethack_data::support::coord::Coord {
                 x: hero_x,
                 y: hero_y,
             });
@@ -504,7 +504,7 @@ impl Game {
         // lock stays.
         self.abandon_lock_of(None);
         self.loop_state.trap_setting.object = None;
-        self.instance_flags.travel_destination = crate::support::coord::Coord { x: 0, y: 0 };
+        self.instance_flags.travel_destination = nethack_data::support::coord::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.
@@ -579,9 +579,9 @@ impl Game {
             // reloads it.
             if let Some(seed) = self.strong_seed {
                 self.rng
-                    .reseed_random(crate::rng::RngStream::Core, true, || seed);
+                    .reseed_random(nethack_data::rng::RngStream::Core, true, || seed);
                 self.rng
-                    .reseed_random(crate::rng::RngStream::Display, true, || seed);
+                    .reseed_random(nethack_data::rng::RngStream::Display, true, || seed);
             }
             self.return_to_level(new_ledger);
             self.init_level_objects();
@@ -601,7 +601,7 @@ impl Game {
                 .level
                 .traps
                 .iter()
-                .position(|t| i32::from(t.kind) == crate::tables::ids::MAGIC_PORTAL);
+                .position(|t| i32::from(t.kind) == nethack_data::tables::ids::MAGIC_PORTAL);
             if let Some(portal) = portal {
                 self.see_trap(portal);
                 let at = self.level.traps[portal].position;
@@ -767,7 +767,7 @@ impl Game {
             self.hero_arrives_on_quest();
         } else if self.topology.is_named(hero_level, "knox") {
             // Alarm stops working once Croesus has died.
-            if new || self.monster_vitals[crate::tables::ids::PM_CROESUS.index()].died == 0 {
+            if new || self.monster_vitals[nethack_data::tables::ids::PM_CROESUS.index()].died == 0 {
                 self.you("have penetrated a high security area!");
                 self.print_message("An alarm sounds!");
                 for monster in self.monsters.monster_chain(self.level.monsters) {
@@ -821,7 +821,7 @@ impl Game {
             };
             let what = self.level_description(hero_level, true);
             self.live_log(flags, &format!("entered {what}"));
-            if self.role.species == crate::tables::ids::PM_TOURIST {
+            if self.role.species == nethack_data::tables::ids::PM_TOURIST {
                 let difference = self.level_difficulty();
                 self.more_experienced(difference, 0);
                 self.check_new_experience_level();

@@ -13,9 +13,9 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::OBJ_INVENT;
 use crate::object::names::grammar::capitalized;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What brings a statue to life.
 /// C: ANIMATE_NORMAL, ANIMATE_SHATTER, ANIMATE_SPELL

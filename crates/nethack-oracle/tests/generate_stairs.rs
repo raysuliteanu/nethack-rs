@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
+use nethack_data::rng::GameRng;
 use nethack_oracle::{Oracle, assert_same_draws, assert_same_level, staticfn};
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::{Level, Room, RoomKind};
 use nethack_rs::game::Game;
-use nethack_rs::rng::GameRng;
 use nethack_verification::rng_trace;
 
 /// Room layouts that exercise the room choice: ordinary rooms only, a

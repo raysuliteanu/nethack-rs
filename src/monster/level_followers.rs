@@ -24,8 +24,8 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::{MON_LIMBO, MON_MIGRATING};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// C: MON_STILL_ARRIVING
 const MON_STILL_ARRIVING: i64 = 0x100;

@@ -20,12 +20,12 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// How a monster looks whose gaze fails.
 /// C: gazemu(), reactions[]
@@ -54,7 +54,7 @@ impl Game {
         self.update_location(hero.x, hero.y);
         // To cover for a case where it is not in a next square.
         let m = self.monsters.get(monster);
-        if crate::support::util::chebyshev_distance(hero, m.position) > 1 {
+        if nethack_data::support::util::chebyshev_distance(hero, m.position) > 1 {
             self.print_message("Brrooaa...  You land hard at some distance.");
         }
         self.spot_effects(true);

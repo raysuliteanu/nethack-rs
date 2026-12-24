@@ -29,8 +29,8 @@ use crate::game::Game;
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
-use crate::support::coord::Coord;
-use crate::tables::EXTCMDLIST;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::EXTCMDLIST;
 
 /// A command no key may be bound to.
 /// C: INTERNALCMD
@@ -386,7 +386,8 @@ impl Game {
                 self.action_context.hero_moved = true;
                 if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
-                    self.loop_state.kicked_location = crate::support::coord::Coord { x: 0, y: 0 };
+                    self.loop_state.kicked_location =
+                        nethack_data::support::coord::Coord { x: 0, y: 0 };
                 }
             }
             return;
@@ -397,7 +398,7 @@ impl Game {
     pub(crate) fn direction_allows_move(&mut self) -> bool {
         if self.hero.dx != 0
             && self.hero.dy != 0
-            && self.hero.current_species == crate::tables::ids::PM_GRID_BUG
+            && self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG
         {
             self.hero.dx = 0;
             self.hero.dy = 0;
@@ -478,7 +479,8 @@ impl Game {
             return ECMD_OK;
         } else if self.hero_at(destination.x, destination.y) {
             self.you("are already here.");
-            self.instance_flags.travel_destination = crate::support::coord::Coord { x: 0, y: 0 };
+            self.instance_flags.travel_destination =
+                nethack_data::support::coord::Coord { x: 0, y: 0 };
             return ECMD_OK;
         }
         self.instance_flags.location_travel_mode = false;
@@ -790,7 +792,7 @@ impl Game {
             }
         }
         // A grid bug can't go diagonally.
-        let straight = self.hero.current_species == crate::tables::ids::PM_GRID_BUG;
+        let straight = self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG;
         let form = if straight {
             " in your current form"
         } else {
@@ -1235,7 +1237,7 @@ impl Game {
         use crate::interface::window::WindowKind;
         let mut typed = String::new();
         loop {
-            let choices: Vec<&'static crate::tables::Command> = EXTCMDLIST
+            let choices: Vec<&'static nethack_data::tables::Command> = EXTCMDLIST
                 .iter()
                 .enumerate()
                 .filter(|&(at, command)| {
@@ -1249,7 +1251,8 @@ impl Game {
             if choices.len() <= 1 {
                 return choices.first().map(|command| command.name.to_owned());
             }
-            let description = |command: &crate::tables::Command| command.description.unwrap_or("");
+            let description =
+                |command: &nethack_data::tables::Command| command.description.unwrap_or("");
             let widest = choices
                 .iter()
                 .map(|c| description(c).len())
@@ -1346,7 +1349,7 @@ impl Game {
             };
         }
         if let Input::Click { .. } = input {
-            self.loop_state.click_position = crate::support::coord::Coord { x: -1, y: -1 };
+            self.loop_state.click_position = nethack_data::support::coord::Coord { x: -1, y: -1 };
         }
         input
     }

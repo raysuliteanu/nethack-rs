@@ -26,10 +26,10 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
-use crate::support::coord::Coord;
-use crate::support::util::distance_squared;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::distance_squared;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
@@ -625,7 +625,7 @@ impl Game {
 
     /// C macro: youprop.h:Blind_telepat
     pub(crate) fn blind_telepathy(&self) -> bool {
-        let p = self.hero.properties[crate::tables::ids::TELEPAT];
+        let p = self.hero.properties[nethack_data::tables::ids::TELEPAT];
         p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
@@ -636,8 +636,8 @@ impl Game {
     /// Whether it is night by the clock.
     /// C: calendar.c:night()
     pub(crate) fn night(&self) -> bool {
-        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(
-            self.clock.now,
-        ))
+        nethack_data::support::calendar::night(
+            &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
+        )
     }
 }

@@ -26,15 +26,15 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::support::util::chebyshev_distance;
-use crate::tables::ArtifactNumber;
-use crate::tables::Attack;
-use crate::tables::AttackKind;
-use crate::tables::DamageType;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::chebyshev_distance;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::Attack;
+use nethack_data::tables::AttackKind;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// What came of an attack, as bits.
 /// C: M_ATTK_MISS
@@ -1668,7 +1668,7 @@ impl Game {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let bash = self.is_polearm(weapon)
             && ArtifactNumber(self.objects.get(weapon).artifact as i16) != ART_SNICKERSNEE
-            && crate::support::util::distance_squared(a.position, d.position) <= 2;
+            && nethack_data::support::util::distance_squared(a.position, d.position) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {
                 g.in_call_order(

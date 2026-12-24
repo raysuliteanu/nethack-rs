@@ -23,10 +23,10 @@ use crate::monster::trap_effects::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: MAXULEV
 const MAX_EXPERIENCE_LEVEL: i32 = 30;

@@ -16,8 +16,8 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::make_plural;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// C: MAX_CARR_CAP, WT_HUMAN
 const MAX_CARRYING_CAPACITY: i64 = 1000;
@@ -55,7 +55,7 @@ impl Game {
         (IRON..=MITHRIL).contains(&self.material(object))
     }
 
-    fn species_of_corpse(&self, object: ObjectId) -> &crate::tables::MonsterType {
+    fn species_of_corpse(&self, object: ObjectId) -> &nethack_data::tables::MonsterType {
         &self.monster_types[self.objects.get(object).corpse_species as usize]
     }
 
@@ -747,7 +747,7 @@ impl Game {
         {
             let room = self
                 .level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .map_or(0, |c| c.room_no);
             let hero = self.hero.position;
             if self

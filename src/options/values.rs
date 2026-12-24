@@ -21,8 +21,8 @@ use crate::interface::colors::{attribute_name, collapsed, style_name};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::NO_COLOR;
 use crate::object::names::sanitized;
-use crate::support::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
-use crate::tables::ids::*;
+use nethack_data::support::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
+use nethack_data::tables::ids::*;
 
 /// The value of an option that has none.
 const NONE: &str = "(none)";
@@ -725,7 +725,7 @@ impl Game {
 
     /// What role, race, gender or alignment is chosen.
     fn role_option_name(&self, id: OptionId) -> &'static str {
-        use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
+        use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES};
         let flags = &self.flags;
         match id {
             OptionId::Role => role_choice_name(flags.initial_role, |i| {
@@ -1934,7 +1934,7 @@ impl Game {
     /// C: options.c:optfn_boolean()
     fn set_female(&mut self, on: bool, text: &str, length: usize) -> OptionResult {
         let is = |name: &str| {
-            crate::support::util::compare_ignore_case_n(
+            nethack_data::support::util::compare_ignore_case_n(
                 text.as_bytes(),
                 name.as_bytes(),
                 length as i32,
@@ -2012,7 +2012,7 @@ impl Game {
             O::MentionDecor => self.instance_flags.previous_decor = 0,
             O::RestOnSpace => self.update_rest_on_space(),
             O::Accessiblemsg => {
-                self.message_state.location = crate::support::coord::Coord { x: 0, y: 0 };
+                self.message_state.location = nethack_data::support::coord::Coord { x: 0, y: 0 };
             }
             _ => {}
         }

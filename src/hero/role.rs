@@ -14,15 +14,15 @@
 //! C: insight.c
 
 use crate::game::Game;
-use crate::rng::GameRng;
-use crate::support::util::compare_ignore_case_n;
-use crate::tables::MonsterFlags2;
-use crate::tables::Species;
-use crate::tables::ids::{
+use nethack_data::rng::GameRng;
+use nethack_data::support::util::compare_ignore_case_n;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{
     M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
     M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, P_CLERIC_SPELL, PM_CLERIC, SPE_LIGHT,
 };
-use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
+use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
 
 /// No choice made.
 /// C: ROLE_NONE
@@ -287,8 +287,9 @@ pub(super) fn valid_race(role: i32, race: i32) -> bool {
 /// A random race that `role` allows.
 /// C: role.c:randrace()
 pub(super) fn random_race(role: i32, rng: &mut GameRng) -> i32 {
-    let allowed =
-        |race: &crate::tables::Race| ROLES[role as usize].allow & race.allow & ROLE_RACEMASK != 0;
+    let allowed = |race: &nethack_data::tables::Race| {
+        ROLES[role as usize].allow & race.allow & ROLE_RACEMASK != 0
+    };
     let races = || RACES.iter().take_while(|race| race.noun.is_some());
     let mut n = races().filter(|race| allowed(race)).count() as i32;
     // C uses a factor of 100 "in case of bad random number generators".
@@ -879,18 +880,18 @@ impl Game {
     /// C: role.c:Hello()
     pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
         match self.role.species {
-            crate::tables::ids::PM_KNIGHT => "Salutations",
-            crate::tables::ids::PM_SAMURAI => {
+            nethack_data::tables::ids::PM_KNIGHT => "Salutations",
+            nethack_data::tables::ids::PM_SAMURAI => {
                 if monster.is_some_and(|m| {
-                    self.monsters.get(m).species == crate::tables::ids::PM_SHOPKEEPER
+                    self.monsters.get(m).species == nethack_data::tables::ids::PM_SHOPKEEPER
                 }) {
                     "Irasshaimase"
                 } else {
                     "Konnichi wa"
                 }
             }
-            crate::tables::ids::PM_TOURIST => "Aloha",
-            crate::tables::ids::PM_VALKYRIE => "Velkommen",
+            nethack_data::tables::ids::PM_TOURIST => "Aloha",
+            nethack_data::tables::ids::PM_VALKYRIE => "Velkommen",
             _ => "Hello",
         }
     }

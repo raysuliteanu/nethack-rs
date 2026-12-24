@@ -20,7 +20,7 @@ use crate::dungeon::level::{ROOM_OFFSET, RoomKind};
 use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::{HAIR, HEAD, NECK};
 use crate::object::names::grammar::verb_tense;
-use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
+use nethack_data::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
 impl Game {
     /// Whether monster `monster` is in a room of kind `kind`.

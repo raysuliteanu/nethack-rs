@@ -15,8 +15,8 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
-use crate::tables::ArtifactNumber;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ids::*;
 
 /// C: PLNMSG_MON_TAKES_OFF_ITEM
 const PLNMSG_MON_TAKES_OFF_ITEM: i32 = 11;

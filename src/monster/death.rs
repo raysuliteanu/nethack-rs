@@ -25,11 +25,11 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
 /// C: XKILL_GIVEMSG
@@ -849,7 +849,7 @@ impl Game {
     pub(super) fn detach_monster(
         &mut self,
         monster: MonsterId,
-        old_type: &crate::tables::MonsterType,
+        old_type: &nethack_data::tables::MonsterType,
         due_to_death: bool,
     ) {
         use crate::monster::{MON_DETACH, MON_ENDGAME_FREE};

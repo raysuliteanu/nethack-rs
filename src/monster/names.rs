@@ -15,10 +15,10 @@
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
-use crate::tables::{GENDERS, Gender, MonsterType};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{GENDERS, Gender, MonsterType};
 
 /// Which article [`Game::monster_name_with`] puts before a name.
 /// C: ARTICLE_NONE
@@ -219,9 +219,10 @@ impl Game {
             buf.push_str(&name);
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
-            let title = crate::support::util::find_substring_ignore_case(name.as_bytes(), b" the ");
+            let title =
+                nethack_data::support::util::find_substring_ignore_case(name.as_bytes(), b" the ");
             if monster_type.index == i32::from(PM_GHOST.0) {
-                let possessive = crate::support::util::s_suffix(name.as_bytes());
+                let possessive = nethack_data::support::util::s_suffix(name.as_bytes());
                 buf.push_str(&String::from_utf8_lossy(&possessive));
                 buf.push_str(" ghost");
                 name_at_start = true;

@@ -20,9 +20,9 @@ use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// C: shudder_for_moment[]
 const SHUDDER: &str = "shudder for a moment.";
@@ -571,7 +571,7 @@ impl Game {
             }
             let mut depth = self.level_by_name(&answer);
             if depth == 0 {
-                depth = crate::support::util::leading_integer(&answer);
+                depth = nethack_data::support::util::leading_integer(&answer);
             }
             let digits = answer.strip_prefix('-').unwrap_or(&answer);
             if depth != 0 || digits.starts_with(|c: char| c.is_ascii_digit()) || tries >= 10 {
@@ -994,7 +994,8 @@ impl Game {
             .ball
             .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
         let here = self.hero.position;
-        let step = crate::support::util::chebyshev_distance(here, Coord { x: new_x, y: new_y });
+        let step =
+            nethack_data::support::util::chebyshev_distance(here, Coord { x: new_x, y: new_y });
         let mut may_drag = how & MOVE_ALLOW_DRAG != 0
             && ball_active
             && self.near_capacity() <= crate::hero::movement::SLT_ENCUMBER
@@ -1004,7 +1005,7 @@ impl Game {
             let o = self.objects.get(ball);
             let (x, y) = (o.position.x, o.position.y);
             if !self.carried(ball)
-                && crate::support::util::chebyshev_distance(
+                && nethack_data::support::util::chebyshev_distance(
                     Coord { x: new_x, y: new_y },
                     Coord { x, y },
                 ) <= 2
@@ -1021,7 +1022,7 @@ impl Game {
         self.hero.previous_position.x = x0;
         self.hero.previous_position.y = y0;
         let you = &self.monster_types[self.hero.current_species.index()];
-        let is_mimic = you.symbol == crate::tables::ids::S_MIMIC;
+        let is_mimic = you.symbol == nethack_data::tables::ids::S_MIMIC;
         if !self.hero_hide_under() && is_mimic {
             // Mimics stop being unnoticed.
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;

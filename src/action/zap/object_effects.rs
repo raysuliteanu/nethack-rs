@@ -22,11 +22,11 @@
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Wand or spell `wand` acts on the objects at (`x`, `y`): how many

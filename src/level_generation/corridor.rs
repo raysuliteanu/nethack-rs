@@ -13,9 +13,9 @@ use crate::dungeon::level::{
     COLNO, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ObjectKind, ROOM_OFFSET,
     ROWNO, Room, Terrain,
 };
-use crate::rng::GameRng;
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
+use nethack_data::rng::GameRng;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
 
 /// How much C's room for doors grows at a time.
 /// C: DOORINC
@@ -796,8 +796,10 @@ impl Level {
 /// C `trap_engravings[]`: what is written in front of a trapped niche.
 fn trap_engraving(trap_type: i32) -> Option<&'static str> {
     match trap_type {
-        crate::tables::ids::TRAPDOOR => Some("Vlad was here"),
-        crate::tables::ids::TELEP_TRAP | crate::tables::ids::LEVEL_TELEP => Some("ad aerarium"),
+        nethack_data::tables::ids::TRAPDOOR => Some("Vlad was here"),
+        nethack_data::tables::ids::TELEP_TRAP | nethack_data::tables::ids::LEVEL_TELEP => {
+            Some("ad aerarium")
+        }
         _ => None,
     }
 }
@@ -834,12 +836,12 @@ impl crate::game::Game {
         for _ in 0..count {
             if may_place_teleporter && self.rng.below(6) == 0 {
                 may_place_teleporter = false;
-                self.make_niche(crate::tables::ids::LEVEL_TELEP);
+                self.make_niche(nethack_data::tables::ids::LEVEL_TELEP);
             } else if may_place_vampire && self.rng.below(6) == 0 {
                 may_place_vampire = false;
-                self.make_niche(crate::tables::ids::TRAPDOOR);
+                self.make_niche(nethack_data::tables::ids::TRAPDOOR);
             } else {
-                self.make_niche(crate::tables::ids::NO_TRAP);
+                self.make_niche(nethack_data::tables::ids::NO_TRAP);
             }
         }
     }
@@ -847,14 +849,14 @@ impl crate::game::Game {
     /// A vault teleporter: a niche with a teleport trap.
     /// C: mklev.c:makevtele()
     pub(super) fn make_vault_teleporter(&mut self) {
-        self.make_niche(crate::tables::ids::TELEP_TRAP);
+        self.make_niche(nethack_data::tables::ids::TELEP_TRAP);
     }
 
     /// Makes a niche off an ordinary room, with a trap of `trap_type` (or
     /// none for `NO_TRAP`).
     /// C: mklev.c:makeniche()
     fn make_niche(&mut self, mut trap_type: i32) {
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             CORPSTAT_FEMALE, NO_TRAP, RANDOM_CLASS, ROCKTRAP, S_HUMAN, SCR_TELEPORTATION,
         };
         for _ in 0..8 {
@@ -877,7 +879,7 @@ impl crate::game::Game {
                 if trap_type != NO_TRAP {
                     if matches!(
                         trap_type,
-                        crate::tables::ids::HOLE | crate::tables::ids::TRAPDOOR
+                        nethack_data::tables::ids::HOLE | nethack_data::tables::ids::TRAPDOOR
                     ) && !self.can_fall_through(self.hero.level)
                     {
                         trap_type = ROCKTRAP;
@@ -926,7 +928,7 @@ impl crate::game::Game {
                             // bug-compatible with C, which passes TRUE, that
                             // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.
                             self.make_corpse_or_statue(
-                                crate::tables::ids::CORPSE,
+                                nethack_data::tables::ids::CORPSE,
                                 monster_type,
                                 xx,
                                 yy + dy,

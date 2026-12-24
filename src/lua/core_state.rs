@@ -20,8 +20,8 @@ use super::{
 };
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
 use crate::hero::new_hero::KnownSpell;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
 const NHCORE_CALL_NAMES: [&std::ffi::CStr; NUM_NHCORE_CALLS] = [

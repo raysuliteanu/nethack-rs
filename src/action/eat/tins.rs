@@ -16,8 +16,8 @@ use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// The variety of tin that `text` starts with, or -1, and how long that is.
 /// C: eat.c:tin_variety_txt()

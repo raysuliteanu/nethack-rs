@@ -15,9 +15,9 @@ use crate::action_context::*;
 use crate::dungeon::LevelAddress;
 use crate::flags::*;
 use crate::game::{MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::{MonsterFlags2, ObjectTypeId, Species};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::{MonsterFlags2, ObjectTypeId, Species};
 
 #[rustfmt::skip]
 pub(crate) fn flags() -> Flags {

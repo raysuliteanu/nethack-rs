@@ -27,15 +27,15 @@ pub mod things;
 use std::ffi::{CStr, c_char, c_int};
 use std::sync::Mutex;
 
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals::{self as g, MAX_SUBROOMS, MAXNROFROOMS};
 use nethack_rs::dungeon::level::{
     COLNO, Cell, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
-use nethack_rs::support::coord::Coord;
-use nethack_rs::tables::Species;
-use nethack_rs::tables::WornSlots;
 use nethack_verification::rng_trace::RngDraw;
 
 /// C functions declared `staticfn` in their source file, so missing from the
@@ -103,7 +103,7 @@ pub struct Oracle(());
 unsafe fn rename_fruit() {
     // SAFETY: the caller owns the C globals.
     unsafe {
-        (*(&raw mut g::obj_descr))[nethack_rs::tables::ids::SLIME_MOLD.index()].oc_name =
+        (*(&raw mut g::obj_descr))[nethack_data::tables::ids::SLIME_MOLD.index()].oc_name =
             c"fruit".as_ptr();
     }
 }
@@ -901,7 +901,7 @@ impl Oracle {
             level
                 .engravings
                 .push(nethack_rs::action::engrave::Engraving {
-                    position: nethack_rs::support::coord::Coord {
+                    position: nethack_data::support::coord::Coord {
                         x: e.engr_x,
                         y: e.engr_y,
                     },

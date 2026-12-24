@@ -19,8 +19,8 @@
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// What a bubble carries along as it moves.
 /// C: struct container
@@ -118,7 +118,7 @@ impl Game {
     fn load_bubble(&mut self, index: usize) -> Vec<Cargo> {
         /// C: MON_BUBBLEMOVE
         const MOVES_WITH_BUBBLE: i64 = 0x10;
-        let water = self.map_symbol_glyph(crate::tables::ids::S_water);
+        let water = self.map_symbol_glyph(nethack_data::tables::ids::S_water);
         let mut cargo = Vec::new();
         for at in self.bubble_places(index) {
             let Coord { x, y } = at;
@@ -236,7 +236,7 @@ impl Game {
     /// Air everywhere, with clouds along the edges.
     /// C: mkmaze.c:movebubbles()
     fn scatter_clouds(&mut self) {
-        let cloud = self.map_symbol_glyph(crate::tables::ids::S_cloud);
+        let cloud = self.map_symbol_glyph(nethack_data::tables::ids::S_cloud);
         let (min_x, min_y, max_x, max_y) = self.bubble_bounds();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -493,7 +493,7 @@ impl Game {
             // already deaf, we sense the thunder's vibrations.
             self.print_message("Kaboom!!!  Boom!!  Boom!!");
             let turns = self.rng.range(20, 30);
-            self.increment_intrinsic_timeout(crate::tables::ids::DEAF, turns.into());
+            self.increment_intrinsic_timeout(nethack_data::tables::ids::DEAF, turns.into());
             self.display_state.update_status = true;
             if !self.hero.invulnerable {
                 self.stop_occupation();

@@ -195,7 +195,7 @@ fn readobjnam_matches_c() {
         for wish in WISHES {
             let context = format!("{wish:?} seed {seed}");
             oracle.seed(seed, seed);
-            rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+            rust.rng = nethack_data::rng::GameRng::new(seed, seed);
             let mut buf = [0 as std::ffi::c_char; 256];
             for (to, &from) in buf.iter_mut().zip(wish.as_bytes()) {
                 *to = from as std::ffi::c_char;
@@ -237,8 +237,8 @@ fn c_str(p: *const std::ffi::c_char) -> String {
 #[test]
 fn object_names_match_c() {
     let mut oracle = Oracle::new();
-    let first = nethack_rs::tables::ids::FIRST_OBJECT.0;
-    let last = nethack_rs::tables::ids::NUM_OBJECTS;
+    let first = nethack_data::tables::ids::FIRST_OBJECT.0;
+    let last = nethack_data::tables::ids::NUM_OBJECTS;
     let mut named = 0;
     for (seed, role) in [(1, "Arc"), (2, "Sam"), (3, "Pri")] {
         let options = OracleOptions {
@@ -258,8 +258,8 @@ fn object_names_match_c() {
             f.implicit_uncursed = rust.flags.implicit_uncursed.into();
         }
         oracle.seed(seed, seed);
-        rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
-        for object_type in (first..last).map(nethack_rs::tables::ObjectTypeId) {
+        rust.rng = nethack_data::rng::GameRng::new(seed, seed);
+        for object_type in (first..last).map(nethack_data::tables::ObjectTypeId) {
             if rust.object_types.types[object_type.index()].name.is_none() {
                 continue;
             }

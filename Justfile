@@ -5,6 +5,8 @@ check: lua naming-check check-data
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets
+    cargo clippy -p nethack-data --all-targets -- -D warnings
+    cargo test -p nethack-data
     cargo clippy -p nethack-fuzzing --all-targets -- -D warnings
     cargo test -p nethack-fuzzing
     cargo clippy -p nethack-verification --all-targets -- -D warnings
@@ -24,7 +26,7 @@ host := `rustc -vV | sed -n 's/^host: //p'`
 # not in verify: Miri cannot run C, so it leaves out the tests of nearly all
 # the unsafe code (the Lua FFI), which check-asan runs.
 check-miri: lua
-    MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test --lib
+    MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test -p nethack-rs -p nethack-data --lib
 
 # Run the library tests, including the Lua FFI ones, under AddressSanitizer.
 # Without -Zbuild-std: with it, every binary (even hello world) segfaults at
@@ -32,7 +34,7 @@ check-miri: lua
 # --target keeps build scripts and proc macros uninstrumented.
 check-asan: lua
     RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
-        cargo +{{nightly}} test --target {{host}} --lib
+        cargo +{{nightly}} test --target {{host}} -p nethack-rs -p nethack-data --lib
 
 # Everything CI runs: the checks, ASAN, then the C comparisons that pass.
 # CI runs each part below in a job of its own, at the same time.
@@ -135,7 +137,8 @@ oracle-test: oracle-lib
     cargo clippy -p nethack-oracle-sys -p nethack-oracle --all-targets -- -D warnings
     cargo nextest run -p nethack-oracle-sys -p nethack-oracle --all-targets
 
-# Regenerate the static tables in src/tables/ from the compiled C tables.
+# Regenerate the static tables in crates/nethack-data/src/tables/ from the
+# compiled C tables.
 gen-tables: oracle-lib
     cargo run --quiet -p nethack-oracle --bin gen_tables
     ./scripts/source-notices.py --fix

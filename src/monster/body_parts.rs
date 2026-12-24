@@ -9,8 +9,8 @@
 //! C: polyself.c
 
 use crate::game::Game;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// The hero's name for body part `part` (C `HAND` and the like) in the
@@ -61,7 +61,7 @@ pub(crate) const STOMACH: usize = 18;
 
 /// The name of body part `part` of a monster of type `t`.
 /// C: polyself.c:mbodypart()
-fn body_part_of(t: &crate::tables::MonsterType, part: usize) -> &'static str {
+fn body_part_of(t: &nethack_data::tables::MonsterType, part: usize) -> &'static str {
     const HUMANOID: [&str; 19] = [
         "arm",
         "eye",
@@ -413,7 +413,7 @@ fn body_part_of(t: &crate::tables::MonsterType, part: usize) -> &'static str {
 #[cfg(test)]
 mod body_part_tests {
     use super::*;
-    use crate::tables::MONSTERS;
+    use nethack_data::tables::MONSTERS;
 
     #[test]
     fn parts_match_c() {

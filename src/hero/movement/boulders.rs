@@ -14,9 +14,9 @@
 use super::BoulderInTrap;
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::ids::NO_MM_FLAGS;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::NO_MM_FLAGS;
 
 impl Game {
     /// Pushes the boulders in the hero's way; negative if the hero cannot
@@ -31,7 +31,7 @@ impl Game {
         let head = self.level.objects_at
             [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize];
         for o in self.objects.next_here_chain(head) {
-            if self.objects.get(o).kind == crate::tables::ids::BOULDER {
+            if self.objects.get(o).kind == nethack_data::tables::ids::BOULDER {
                 // C `next_boulder`, which shares `corpse_species`.
                 self.objects.get_mut(o).corpse_species = 0;
             }
@@ -50,12 +50,12 @@ impl Game {
         self.objects
             .next_here_chain(head)
             .into_iter()
-            .find(|&o| self.objects.get(o).kind == crate::tables::ids::BOULDER)
+            .find(|&o| self.objects.get(o).kind == nethack_data::tables::ids::BOULDER)
     }
 
     /// C: hack.c:moverock_core()
     fn move_boulder_core(&mut self, boulder_x: i16, boulder_y: i16) -> i32 {
-        use crate::tables::ids::BOULDER;
+        use nethack_data::tables::ids::BOULDER;
         let mut first_boulder = true;
         while let Some(object) = self.boulder_at(boulder_x, boulder_y) {
             if self.blind()
@@ -137,7 +137,7 @@ impl Game {
                     || self.doorless_door(beyond_x, beyond_y))
                 && !self.object_kind_at(BOULDER, beyond_x, beyond_y)
             {
-                let beyond_trap = self.trap_at(crate::support::coord::Coord {
+                let beyond_trap = self.trap_at(nethack_data::support::coord::Coord {
                     x: beyond_x,
                     y: beyond_y,
                 });
@@ -265,8 +265,8 @@ impl Game {
         costly: bool,
     ) -> BoulderInTrap {
         use crate::dungeon::trap::Launch;
-        use crate::tables::ids::*;
-        let crate::support::coord::Coord { x, y } = self.level.traps[trap].position;
+        use nethack_data::tables::ids::*;
+        let nethack_data::support::coord::Coord { x, y } = self.level.traps[trap].position;
         match i32::from(self.level.traps[trap].kind) {
             LANDMINE => {
                 if self.rng.below(10) == 0 {
@@ -333,7 +333,7 @@ impl Game {
                 self.bury_objects(x, y);
                 let cell = self
                     .level
-                    .cell_mut(crate::support::coord::Coord { x, y })
+                    .cell_mut(nethack_data::support::coord::Coord { x, y })
                     .expect("on the map");
                 cell.door_flags &= !crate::dungeon::level::W_NONDIGGABLE;
                 cell.can_dig = true;
@@ -406,7 +406,7 @@ impl Game {
                 let what = self.the_object_with_verb(boulder, Some("suddenly roll"));
                 self.print_message(&format!("{what} away from you!"));
                 self.feel_trap(trap);
-                let at = |(x, y)| crate::support::coord::Coord { x, y };
+                let at = |(x, y)| nethack_data::support::coord::Coord { x, y };
                 self.roll_boulder(at(from), at(to), Launch::Known);
             }
             _ => return BoulderInTrap::Unaffected,
@@ -452,7 +452,7 @@ impl Game {
             ));
         }
         if !easy_push {
-            self.exercise(crate::tables::ids::A_STR, true);
+            self.exercise(nethack_data::tables::ids::A_STR, true);
         }
         self.loop_state.boulder_push_time = self.clock.moves;
         // Move the boulder after the message.
@@ -533,14 +533,14 @@ impl Game {
             // Similar exception as when lifting one.
             let can_pick_up = !self.topology.in_sokoban(self.hero.level)
                 && (self.inventory_count(false) < 52
-                    || self.carrying(crate::tables::ids::BOULDER).is_none());
+                    || self.carrying(nethack_data::tables::ids::BOULDER).is_none());
             let will_pick_up = can_pick_up
                 && self.flags.autopickup
                 && !self.action_context.no_pickup
                 && self.autopickup_test_object(object);
             if let Some(steed) = self.hero.steed
-                && self.hero.weapon_skills[crate::tables::ids::P_RIDING.index()].skill
-                    < crate::tables::ids::P_BASIC.into()
+                && self.hero.weapon_skills[nethack_data::tables::ids::P_RIDING.index()].skill
+                    < nethack_data::tables::ids::P_BASIC.into()
             {
                 let verb = if will_pick_up {
                     "pick up"
@@ -591,7 +591,7 @@ impl Game {
     /// with `message`: whether any were.
     /// C: hack.c:revive_nasty()
     pub(crate) fn revive_nasty(&mut self, x: i16, y: i16, message: Option<&str>) -> bool {
-        use crate::tables::ids::{CORPSE, PM_WIZARD_OF_YENDOR};
+        use nethack_data::tables::ids::{CORPSE, PM_WIZARD_OF_YENDOR};
         let mut revived = false;
         let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         for corpse in self.objects.next_here_chain(head) {

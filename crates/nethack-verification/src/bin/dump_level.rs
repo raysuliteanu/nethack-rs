@@ -1,7 +1,7 @@
 use std::path::Path;
 
+use nethack_data::rng::RngStream;
 use nethack_rs::dungeon::LevelAddress;
-use nethack_rs::rng::RngStream;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 

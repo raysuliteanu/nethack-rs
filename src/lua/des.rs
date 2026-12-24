@@ -162,7 +162,7 @@ fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
 pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
     let terrain = game
         .level
-        .cell(crate::support::coord::Coord { x, y })
+        .cell(nethack_data::support::coord::Coord { x, y })
         .expect("get_location() keeps to the map")
         .terrain;
     if game.topology.is_named(game.hero.level, "water") {
@@ -185,7 +185,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     }
     // SPACE_POS(): everything after DOOR.
     if humidity & (DRY | SPACELOC) != 0 && terrain > Terrain::Door {
-        let boulder_char = game.object_kind_at(crate::tables::ids::BOULDER, x, y);
+        let boulder_char = game.object_kind_at(nethack_data::tables::ids::BOULDER, x, y);
         if !boulder_char || humidity & SOLID != 0 {
             return true;
         }
@@ -300,15 +300,15 @@ pub(super) fn location_coord(
 
 /// A script coordinate relative to the room or map being made.
 /// C: sp_lev.c:cvt_to_abscoord()
-pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::support::coord::Coord {
+pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> nethack_data::support::coord::Coord {
     if let Some(room) = game.level_generation.current_room {
         let room = game.level.room(room);
-        crate::support::coord::Coord {
+        nethack_data::support::coord::Coord {
             x: x + room.low_x,
             y: y + room.low_y,
         }
     } else {
-        crate::support::coord::Coord {
+        nethack_data::support::coord::Coord {
             x: x + game.level_generation.map_origin_x,
             y: y + game.level_generation.map_origin_y,
         }

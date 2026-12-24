@@ -11,8 +11,8 @@
 
 use crate::game::{Game, ObjectId};
 use crate::object::names::grammar::{plural_suffix, verb_tense};
-use crate::support::util::s_suffix;
-use crate::tables::ids::*;
+use nethack_data::support::util::s_suffix;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Lights lamp or candles `object`, or puts them out.

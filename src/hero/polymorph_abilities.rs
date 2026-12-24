@@ -20,9 +20,9 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARA
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::tables::DamageType;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ids::*;
 
 /// What a web in a shop costs the hero.
 /// C: SHOP_WEB_COST

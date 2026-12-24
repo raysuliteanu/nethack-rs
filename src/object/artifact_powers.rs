@@ -19,12 +19,12 @@ use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::DamageType;
-use crate::tables::MonsterFlags2;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

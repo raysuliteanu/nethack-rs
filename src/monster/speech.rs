@@ -19,9 +19,9 @@ use crate::monster::body_parts::BLOOD;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::MonsterSound;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterSound;
+use nethack_data::tables::ids::*;
 
 /// C: FULL_MOON
 const FULL_MOON: u32 = 4;
@@ -65,9 +65,9 @@ impl Game {
 
     /// Whether it is night.
     fn is_night(&self) -> bool {
-        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(
-            self.clock.now,
-        ))
+        nethack_data::support::calendar::night(
+            &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
+        )
     }
 
     /// Whether monster `monster` is a gecko, or looks like one.
@@ -206,7 +206,10 @@ impl Game {
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         if visible && self.monster_type_of(monster).humanoid() {
             self.monster_answers_hat(monster);
-        } else if crate::support::util::chebyshev_distance(self.hero.position, Coord { x, y }) <= 1
+        } else if nethack_data::support::util::chebyshev_distance(
+            self.hero.position,
+            Coord { x, y },
+        ) <= 1
             && !self.deaf()
             && self.monster_makes_noise(monster) != 0
         {
@@ -776,8 +779,8 @@ impl Game {
     /// Vampires' talk depends on tameness, peacefulness, and time of night.
     /// C: sounds.c:domonnoise()
     fn vampire_talk(&mut self, monster: MonsterId) -> Speech {
-        let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
-        let night = crate::support::calendar::night(&now);
+        let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
+        let night = nethack_data::support::calendar::night(&now);
         let form = self.hero.current_species;
         let polymorphed = self.hero_polymorphed();
         let kindred = polymorphed && matches!(form, PM_VAMPIRE | PM_VAMPIRE_LEADER);
@@ -798,7 +801,7 @@ impl Game {
             } else {
                 ""
             };
-            let plea = if crate::support::calendar::midnight(&now) {
+            let plea = if nethack_data::support::calendar::midnight(&now) {
                 "I can stand this craving no longer!"
             } else if night {
                 "I beg you, help me satisfy this growing craving!"

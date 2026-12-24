@@ -26,12 +26,12 @@
 
 use crate::game::Game;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// The bounds of `u.uluck`.
 /// C: LUCKMIN, LUCKMAX
@@ -726,7 +726,7 @@ impl Game {
             }
             if self.clock.moves == 0 {
                 self.hero.alignment.kind =
-                    crate::tables::ALIGNS[self.flags.initial_alignment as usize].value;
+                    nethack_data::tables::ALIGNS[self.flags.initial_alignment as usize].value;
                 self.hero.alignment.record = self.role.initial_alignment_record.into();
             }
         } else {

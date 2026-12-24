@@ -14,12 +14,12 @@
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
 use crate::game::{A_NEUTRAL, A_NONE, Game};
-use crate::support::util::sign_of;
-use crate::tables::GenerationFlags;
-use crate::tables::MonsterType;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::*;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::*;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ use std::sync::Arc;
 const ALIGNWEIGHT: i32 = 4;
 /// The number of monster classes.
 /// C: MAXMCLASSES
-const MAXMCLASSES: usize = crate::tables::ids::MAXMCLASSES as usize;
+const MAXMCLASSES: usize = nethack_data::tables::ids::MAXMCLASSES as usize;
 
 /// C macro: monst.h:monmax_difficulty()
 fn max_monster_difficulty(level_difficulty: i32, hero_level: i32) -> i32 {
@@ -73,9 +73,11 @@ impl MonsterGenerationOrder {
             let m = &monsters[*i as usize];
             i32::from(m.difficulty) | (i32::from(m.symbol) << 8)
         };
-        crate::support::c_qsort::c_qsort(&mut order[..SPECIAL_PM.index()], C_INT_SIZE, |a, b| {
-            key(a) - key(b)
-        });
+        nethack_data::support::c_qsort::c_qsort(
+            &mut order[..SPECIAL_PM.index()],
+            C_INT_SIZE,
+            |a, b| key(a) - key(b),
+        );
         MonsterGenerationOrder {
             order,
             class_max_frequency: max_frequencies,
@@ -89,11 +91,12 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
     let order = MonsterGenerationOrder::new(monsters);
     let mut text = String::from("int mongen_order[] = {\n");
     let mut previous = None;
-    let names = &crate::tables::ENUM_NAMES[0].entries;
+    let names = &nethack_data::tables::ENUM_NAMES[0].entries;
     for sequence in 0..SPECIAL_PM.index() {
         let index = order.order[sequence] as usize;
         let monster = &monsters[index];
-        let symbol = crate::tables::DEF_MONSYMS[monster.symbol as usize].symbol as u8 as char;
+        let symbol =
+            nethack_data::tables::DEF_MONSYMS[monster.symbol as usize].symbol as u8 as char;
         if previous.is_some_and(|previous| previous != symbol) {
             text.push('\n');
         }
@@ -273,7 +276,7 @@ impl Game {
                 continue;
             }
             let monster_symbol =
-                crate::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8;
+                nethack_data::tables::DEF_MONSYMS[monster_type.symbol as usize].symbol as u8;
             if upper && !monster_symbol.is_ascii_uppercase() {
                 continue;
             }

@@ -19,7 +19,7 @@ use std::path::Path;
 use crate::dungeon::LevelAddress;
 use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
-use crate::rng::{GamePhase, RngStream};
+use nethack_data::rng::{GamePhase, RngStream};
 
 impl Game {
     /// Makes a new level for the hero's level: C reseeds both RNG streams
@@ -122,7 +122,7 @@ impl Game {
             crate::dungeon::level::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
-        self.hero.position = crate::support::coord::Coord { x, y };
+        self.hero.position = nethack_data::support::coord::Coord { x, y };
         self.clip_around(x, y);
         self.hero.undetected = false;
         self.steed_shares_position();
@@ -142,11 +142,11 @@ impl Game {
     /// A dwarf senses buried objects underfoot.
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
-        if self.race.species != crate::tables::ids::PM_DWARF || self.hero_polymorphed() {
+        if self.race.species != nethack_data::tables::ids::PM_DWARF || self.hero_polymorphed() {
             return;
         }
-        let level = self.hero.properties[crate::tables::ids::LEVITATION];
-        let flying_property = self.hero.properties[crate::tables::ids::FLYING];
+        let level = self.hero.properties[nethack_data::tables::ids::LEVITATION];
+        let flying_property = self.hero.properties[nethack_data::tables::ids::FLYING];
         let levitating =
             (level.intrinsic != 0 || !level.extrinsic.is_empty()) && level.blocked.is_empty();
         let flying = (flying_property.intrinsic != 0 || !flying_property.extrinsic.is_empty())

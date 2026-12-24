@@ -19,7 +19,7 @@ use crate::game::Game;
 use crate::hero::role::*;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
-use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
+use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES};
 
 const ASPECTS: [usize; 4] = [ASPECT_ROLE, ASPECT_RACE, ASPECT_GENDER, ASPECT_ALIGNMENT];
 /// The gender of heroes whose role has its own name.

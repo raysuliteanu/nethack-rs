@@ -22,10 +22,10 @@ use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
-use crate::support::coord::Coord;
-use crate::tables::MonsterCreationFlags;
-use crate::tables::Species;
-use crate::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterCreationFlags;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
 use std::ffi::{CStr, c_int};
 
 /// Flags for what inventory a monster gets.
@@ -91,7 +91,7 @@ fn find_monster_type(game: &mut Game, s: &str) -> (Species, i32) {
         };
         return (i, gender);
     }
-    (crate::tables::ids::NON_PM, NEUTRAL)
+    (nethack_data::tables::ids::NON_PM, NEUTRAL)
 }
 
 /// C: sp_lev.c:lspo_monster()
@@ -106,7 +106,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
         unsafe {
             let argument_count = ffi::lua_gettop(state);
             let mut m = ScriptMonster {
-                id: crate::tables::ids::NON_PM,
+                id: nethack_data::tables::ids::NON_PM,
                 class: -1,
                 coord: ScriptCoord::Random(0),
                 peaceful: -1,
@@ -135,7 +135,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
             let mut by_string = |m: &mut ScriptMonster, given: &[u8]| {
                 if given.len() == 1 {
                     m.class = i32::from(given[0]);
-                    m.id = crate::tables::ids::NON_PM;
+                    m.id = nethack_data::tables::ids::NON_PM;
                 } else {
                     m.class = -1;
                     let (id, gender) = find_monster_type(game, &String::from_utf8_lossy(given));
@@ -187,7 +187,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 m.waiting = table_boolean(state, c"waiting", false);
                 m.level_adjustment = table_int(state, c"m_lev_adj", 0);
                 let keep_default_invent = table_boolean_or(state, c"keep_default_invent", -1);
-                use crate::tables::ids::{
+                use nethack_data::tables::ids::{
                     MM_ADJACENTOK, MM_IGNOREWATER, MM_NOCOUNTBIRTH, MM_NOGRP, MM_NOTAIL,
                 };
                 if !table_boolean(state, c"tail", true) {
@@ -219,7 +219,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 if let Some(id) = optional_table_string(state, c"id") {
                     let game = self::game(state);
                     (m.id, gender) = find_monster_type(game, &String::from_utf8_lossy(&id));
-                    if m.id == crate::tables::ids::NON_PM {
+                    if m.id == nethack_data::tables::ids::NON_PM {
                         return raise_error(state, "Unknown monster id");
                     }
                 }
@@ -249,9 +249,10 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
             }
             m.coord = ScriptCoord::from_script(monster_x, monster_y);
             let game = self::game(state);
-            if m.id != crate::tables::ids::NON_PM && m.class == -1 {
+            if m.id != nethack_data::tables::ids::NON_PM && m.class == -1 {
                 let symbol = game.monster_types[m.id.index()].symbol;
-                m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
+                m.class =
+                    i32::from(nethack_data::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
             let room = script_current_room(game);
             if let Err(message) = create_monster(game, &m, room) {
@@ -273,9 +274,9 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
 
 /// C: drawing.c:def_char_to_monclass()
 pub(crate) fn monster_class_from_char(ch: u8) -> i8 {
-    (1..crate::tables::ids::MAXMCLASSES)
-        .find(|&i| crate::tables::DEF_MONSYMS[i as usize].symbol as u8 == ch)
-        .unwrap_or(crate::tables::ids::MAXMCLASSES)
+    (1..nethack_data::tables::ids::MAXMCLASSES)
+        .find(|&i| nethack_data::tables::DEF_MONSYMS[i as usize].symbol as u8 == ch)
+        .unwrap_or(nethack_data::tables::ids::MAXMCLASSES)
 }
 
 /// C: sp_lev.c:pm_to_humidity()
@@ -285,7 +286,7 @@ pub(crate) fn monster_humidity(game: &Game, monster_type: Option<Species>) -> i3
     };
     let monster_type = &game.monster_types[monster_type.index()];
     let mut humidity = DRY;
-    if monster_type.symbol == crate::tables::ids::S_EEL
+    if monster_type.symbol == nethack_data::tables::ids::S_EEL
         || monster_type.amphibious()
         || monster_type.is_swimmer()
     {
@@ -313,21 +314,23 @@ fn create_monster(
     m: &ScriptMonster,
     room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<(), &'static str> {
-    use crate::tables::ids::{G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD};
+    use nethack_data::tables::ids::{
+        G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD,
+    };
     let class = if m.class >= 0 {
         monster_class_from_char(m.class as u8)
     } else {
         0
     };
     assert!(
-        class != crate::tables::ids::MAXMCLASSES,
+        class != nethack_data::tables::ids::MAXMCLASSES,
         "create_monster: unknown monster class '{}'",
         m.class as u8 as char
     );
     let altar_mask = script_alignment_mask(game, m.alignment_mask)?;
     let mut species = if class == 0 {
         None
-    } else if m.id != crate::tables::ids::NON_PM {
+    } else if m.id != nethack_data::tables::ids::NON_PM {
         let vitals_flags = game.monster_vitals[m.id.index()].flags;
         if game.monster_types[m.id.index()]
             .generation_flags
@@ -347,7 +350,7 @@ fn create_monster(
         })
         && matches!(
             game.race.species,
-            crate::tables::ids::PM_DWARF | crate::tables::ids::PM_GNOME
+            nethack_data::tables::ids::PM_DWARF | nethack_data::tables::ids::PM_GNOME
         )
         && game.rng.below(3) != 0
     {
@@ -370,7 +373,7 @@ fn create_monster(
     if game.level.monster_at[x as usize * ROWNO + y as usize].is_some()
         && let Some(spot) = game.nearby_position(
             Coord { x, y },
-            species.unwrap_or(crate::tables::ids::NON_PM),
+            species.unwrap_or(nethack_data::tables::ids::NON_PM),
         )
     {
         (x, y) = (spot.x, spot.y);
@@ -378,7 +381,7 @@ fn create_monster(
     if let Some(room) = room
         && !game
             .level
-            .inside_ref(room, crate::support::coord::Coord { x, y })
+            .inside_ref(room, nethack_data::support::coord::Coord { x, y })
     {
         return Ok(());
     }
@@ -405,12 +408,12 @@ fn create_monster(
     {
         let target_monster = game.monsters.get(monster);
         let is_mimic = game.monster_types[target_monster.species.index()].symbol
-            == crate::tables::ids::S_MIMIC;
-        let shapechanger = target_monster.shapeshifter_species != crate::tables::ids::NON_PM;
+            == nethack_data::tables::ids::S_MIMIC;
+        let shapechanger = target_monster.shapeshifter_species != nethack_data::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appearance_type == APPEARANCE_MONSTER) {
             match m.appearance_type {
                 APPEARANCE_FURNITURE => {
-                    let found = crate::tables::DEFSYMS
+                    let found = nethack_data::tables::DEFSYMS
                         .iter()
                         .position(|d| d.explanation == Some(appear_as.as_str()));
                     // C reports an unknown feature with impossible().
@@ -421,7 +424,7 @@ fn create_monster(
                     }
                 }
                 APPEARANCE_OBJECT => {
-                    let found = (0..crate::tables::ids::NUM_OBJECTS as usize)
+                    let found = (0..nethack_data::tables::ids::NUM_OBJECTS as usize)
                         .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {

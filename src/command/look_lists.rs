@@ -22,9 +22,9 @@ use crate::interface::pick_position::{
 };
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::DEF_WARNSYMS;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEF_WARNSYMS;
+use nethack_data::tables::ids::*;
 
 /// How far from the hero is near.
 /// C: BOLT_LIM

@@ -39,11 +39,11 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: hallublasts[]
 const HALLUBLASTS: [&str; 96] = [
@@ -847,7 +847,7 @@ impl Game {
 
     /// The hero's breath `attack` hits the hero.
     /// C: zap.c:ubreatheu()
-    pub(crate) fn hero_breathes_on_self(&mut self, attack: &crate::tables::Attack) {
+    pub(crate) fn hero_breathes_on_self(&mut self, attack: &nethack_data::tables::Attack) {
         let flash = 20 + i32::from(attack.damage_type.0) - 1;
         let ray = Ray {
             kind: flash,
@@ -1378,7 +1378,7 @@ impl Game {
             Offense::Potion => {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
-                let range = crate::support::util::chebyshev_distance(
+                let range = nethack_data::support::util::chebyshev_distance(
                     Coord { x, y },
                     m.believed_hero_position,
                 );
@@ -1668,7 +1668,7 @@ impl Game {
         }
         // Attack the player.
         let hero = self.hero.position;
-        if crate::support::util::chebyshev_distance(Coord { x: at_x, y: at_y }, hero) == 1
+        if nethack_data::support::util::chebyshev_distance(Coord { x: at_x, y: at_y }, hero) == 1
             && !cursed
         {
             self.drop_boulder_on_player(confused, true, true);

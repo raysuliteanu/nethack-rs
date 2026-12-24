@@ -25,12 +25,12 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an_upper;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.
 /// C: TREE_LOOTED

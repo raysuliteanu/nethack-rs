@@ -17,9 +17,9 @@ use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHan
 use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
 use crate::interface::pick_position::glyph_is_object;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
-use crate::tables::{LOADSYMS, OBJECTS};
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{LOADSYMS, OBJECTS};
 
 /// The customizations of one symbol set.
 /// C: struct symset_customization
@@ -139,7 +139,7 @@ fn map_symbol_name(symbol: u32) -> &'static str {
 /// none.
 /// C: glyphs.c:parse_id()
 pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
-    let monster = |offset: i32| crate::tables::monster_identifier(offset as usize);
+    let monster = |offset: i32| nethack_data::tables::monster_identifier(offset as usize);
     // Each range of glyphs for monsters, the highest first.
     let of_monsters = [
         (GLYPH_STATUE_FEM_PILETOP_OFF, "piletop_statue_of_female_"),
@@ -173,7 +173,7 @@ pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
             .find(|&&(start, _)| glyph >= start)
             .expect("the last range starts with 0");
         let offset = glyph - start;
-        let generic = i32::from(crate::tables::ids::FIRST_OBJECT.0) - 1;
+        let generic = i32::from(nethack_data::tables::ids::FIRST_OBJECT.0) - 1;
         match start {
             // C's ranges leave the generic objects on top of piles out of the
             // piles, and the last of them out of the objects (UB-099,
@@ -231,7 +231,7 @@ fn map_glyph_name(glyph: i32) -> String {
     }
     if glyph >= GLYPH_SWALLOW_OFF {
         let offset = (glyph - GLYPH_SWALLOW_OFF) as usize;
-        let monster = crate::tables::monster_identifier(offset / 8);
+        let monster = nethack_data::tables::monster_identifier(offset / 8);
         return format!("swallow {monster} {}", SWALLOW_SIDES[offset % 8]);
     }
     if glyph >= GLYPH_CMAP_C_OFF {
@@ -394,7 +394,7 @@ impl Game {
                 .collect(),
         };
         let is_character =
-            code != 0 && crate::support::util::unicode_to_utf8(code as i32).is_some();
+            code != 0 && nethack_data::support::util::unicode_to_utf8(code as i32).is_some();
         let set_name = self.symbols.sets[set as usize].name.clone();
         for glyph in glyphs {
             if !is_character && color == 0 {

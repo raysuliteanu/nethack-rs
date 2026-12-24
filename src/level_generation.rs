@@ -27,10 +27,10 @@ use std::path::Path;
 use crate::dungeon::level::{Level, LevelError};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::lua::LuaEngine;
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LevelGenerationError {
@@ -95,7 +95,7 @@ pub struct LevelGeneration {
     /// A teleport trap destination a level script gave,
     /// relative to the map being placed.
     /// C: gl.launchplace
-    pub(crate) launch_place: crate::support::coord::Coord,
+    pub(crate) launch_place: nethack_data::support::coord::Coord,
     /// The maze area's far corner.
     /// C: gx.x_maze_max
     pub(crate) maze_max_x: i16,
@@ -121,7 +121,7 @@ impl Default for LevelGeneration {
             map_origin_y: 0,
             map_width: 0,
             map_height: 0,
-            launch_place: crate::support::coord::Coord { x: 0, y: 0 },
+            launch_place: nethack_data::support::coord::Coord { x: 0, y: 0 },
             maze_max_x: (crate::dungeon::level::COLNO as i16 - 1) & !1,
             maze_max_y: (crate::dungeon::level::ROWNO as i16 - 1) & !1,
         }
@@ -271,7 +271,7 @@ impl Game {
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn join(&mut self, a: usize, b: usize, may_dead_end: bool) -> bool {
         let mut level = std::mem::take(&mut self.level);
-        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
+        let mut rng = std::mem::replace(&mut self.rng, nethack_data::rng::GameRng::new(0, 0));
         let result = level.join_with(a, b, may_dead_end, &mut rng, self);
         self.level = level;
         self.rng = rng;
@@ -283,7 +283,7 @@ impl Game {
     fn with_level_and_rng<R>(
         &mut self,
         level: &mut Level,
-        rng: &mut crate::rng::GameRng,
+        rng: &mut nethack_data::rng::GameRng,
         f: impl FnOnce(&mut Self) -> R,
     ) -> R {
         std::mem::swap(&mut self.level, level);
@@ -300,7 +300,7 @@ impl Game {
     /// C: mklev.c:makecorridors()
     pub(crate) fn make_level_corridors(&mut self) {
         let mut level = std::mem::take(&mut self.level);
-        let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
+        let mut rng = std::mem::replace(&mut self.rng, nethack_data::rng::GameRng::new(0, 0));
         level.make_corridors_with(&mut rng, self);
         self.level = level;
         self.rng = rng;
@@ -453,7 +453,9 @@ impl Game {
     /// C: mklev.c:makelevel()
     fn make_special_room(&mut self, room_threshold: i32) {
         use crate::dungeon::level::RoomKind;
-        use crate::tables::ids::{G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER};
+        use nethack_data::tables::ids::{
+            G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER,
+        };
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
         let gone = |game: &Game, species: Species| {
@@ -824,7 +826,7 @@ impl Game {
     /// C: mkmaze.c:mkportal()
     fn make_portal(&mut self, at: Coord, destination: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
-        if let Some(index) = self.make_trap(at, crate::tables::ids::MAGIC_PORTAL) {
+        if let Some(index) = self.make_trap(at, nethack_data::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = destination;
         }
     }
@@ -898,7 +900,7 @@ impl Game {
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
     fn make_grave(&mut self, room: crate::dungeon::level::RoomRef) {
-        use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
+        use nethack_data::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
         let make_bell = self.rng.below(10) == 0;
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
             return;
@@ -942,7 +944,7 @@ impl Game {
         bonus_items: bool,
     ) {
         use crate::dungeon::level::RoomKind;
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             CHEST, LARGE_BOX, MM_NOGRP, PM_GIANT_SPIDER, RANDOM_CLASS, STATUE, WEB,
         };
         let room = self.level.room(current_room).clone();
@@ -1020,7 +1022,7 @@ impl Game {
                         None,
                         spot.x,
                         spot.y,
-                        crate::tables::ids::CORPSTAT_INIT,
+                        nethack_data::tables::ids::CORPSTAT_INIT,
                     );
                 }
             }
@@ -1114,7 +1116,7 @@ impl Game {
     /// C: mklev.c:fill_ordinary_room()
     fn make_bonus_items(&mut self, spot: Coord) -> bool {
         use crate::object::creation::SPBOOK_NO_NOVEL;
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             ARMOR_CLASS, CHEST, CRAM_RATION, FOOD_CLASS, FOOD_RATION, GEM_CLASS, LARGE_BOX,
             LEMBAS_WAFER, POT_EXTRA_HEALING, POT_GAIN_ENERGY, POT_HEALING, POT_SPEED, POTION_CLASS,
             RING_CLASS, SCR_CONFUSE_MONSTER, SCR_ENCHANT_ARMOR, SCR_ENCHANT_WEAPON,
@@ -1396,7 +1398,7 @@ impl Game {
         skip_level_checks: bool,
     ) {
         use crate::dungeon::level::Terrain;
-        use crate::tables::ids::{GEM_CLASS, GOLD_PIECE, KELP_FROND, ROCK};
+        use nethack_data::tables::ids::{GEM_CLASS, GOLD_PIECE, KELP_FROND, ROCK};
         let kelp_pool = if kelp_pool < 0 { 10 } else { kelp_pool };
         let kelp_moat = if kelp_moat < 0 { 30 } else { kelp_moat };
         let address = self.hero.level;
@@ -1526,15 +1528,20 @@ impl Game {
 }
 
 impl crate::level_generation::corridor::CorridorHooks for Game {
-    fn boulder(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
+    fn boulder(
+        &mut self,
+        level: &mut Level,
+        rng: &mut nethack_data::rng::GameRng,
+        position: Coord,
+    ) {
         std::mem::swap(&mut self.rng, rng);
-        let boulder = self.make_object(crate::tables::ids::BOULDER, true, false);
+        let boulder = self.make_object(nethack_data::tables::ids::BOULDER, true, false);
         std::mem::swap(&mut self.rng, rng);
         self.place_corridor_boulder(level, boulder, position);
     }
 
     fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
-        use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
+        use nethack_data::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
         let gone = |species: Species| {
             self.monster_vitals[species.index()]
                 .flags
@@ -1548,11 +1555,22 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
         }
     }
 
-    fn door_mimic(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
+    fn door_mimic(
+        &mut self,
+        level: &mut Level,
+        rng: &mut nethack_data::rng::GameRng,
+        position: Coord,
+    ) {
         self.with_level_and_rng(level, rng, |game| {
-            let monster_type =
-                game.random_species_of_class(crate::tables::ids::S_MIMIC, GenerationFlags::empty());
-            let mimic = game.make_monster(monster_type, position, crate::tables::ids::NO_MM_FLAGS);
+            let monster_type = game.random_species_of_class(
+                nethack_data::tables::ids::S_MIMIC,
+                GenerationFlags::empty(),
+            );
+            let mimic = game.make_monster(
+                monster_type,
+                position,
+                nethack_data::tables::ids::NO_MM_FLAGS,
+            );
             if let Some(mimic) = mimic {
                 game.set_mimic_appearance(mimic);
             }

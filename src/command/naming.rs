@@ -22,9 +22,9 @@ use crate::interface::window_helpers::{
 use crate::object::artifact::PL_PSIZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// Whether `object` can be named.
 /// C: do_name.c:name_ok()
@@ -93,7 +93,7 @@ impl Game {
         if buf.is_empty() || buf.starts_with('\x1b') {
             return None;
         }
-        let mut name = crate::support::util::collapse_spaces(buf.as_bytes());
+        let mut name = nethack_data::support::util::collapse_spaces(buf.as_bytes());
         name.truncate(PL_PSIZ - 1);
         Some(String::from_utf8_lossy(&name).into_owned())
     }
@@ -215,7 +215,12 @@ impl Game {
             return true;
         }
         let same = |name: &str| {
-            crate::support::util::fuzzy_match(given.as_bytes(), name.as_bytes(), b" -_", true)
+            nethack_data::support::util::fuzzy_match(
+                given.as_bytes(),
+                name.as_bytes(),
+                b" -_",
+                true,
+            )
         };
         let lower = name.to_ascii_lowercase();
         let after = |word: &str| lower.find(word).map(|at| &name[at + word.len()..]);
@@ -307,7 +312,7 @@ impl Game {
                 || self.exist_artifact(object_type, artifact_name)
             {
                 // The hero's hand slips on an artifact's name.
-                let skip = if crate::support::util::compare_ignore_case_n(
+                let skip = if nethack_data::support::util::compare_ignore_case_n(
                     artifact_name.as_bytes(),
                     b"the ",
                     4,

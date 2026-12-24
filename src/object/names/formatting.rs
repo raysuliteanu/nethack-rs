@@ -22,12 +22,12 @@ use super::grammar::{
 };
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
-use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::*;
-use crate::tables::monster_type::{FEMALE, MALE, NEUTRAL};
+use nethack_data::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::monster_type::{FEMALE, MALE, NEUTRAL};
 
 // Object names as messages and menus show them: xname(), doname() and their
 // variants (the article and verb helpers are in `grammar.rs`). C returns pointers into a ring of static
@@ -1281,7 +1281,7 @@ impl Game {
             let mut monster_name = self.object_monster_name(object).to_owned();
             let monster_type = &self.monster_types[species as usize];
             if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
-                monster_name = String::from_utf8_lossy(&crate::support::util::s_suffix(
+                monster_name = String::from_utf8_lossy(&nethack_data::support::util::s_suffix(
                     monster_name.as_bytes(),
                 ))
                 .into_owned();
@@ -1312,7 +1312,7 @@ impl Game {
                 } else {
                     name_text.push_str(&format!("{adj} {monster_name}"));
                 }
-                name_text = String::from_utf8_lossy(&crate::support::util::collapse_spaces(
+                name_text = String::from_utf8_lossy(&nethack_data::support::util::collapse_spaces(
                     name_text.as_bytes(),
                 ))
                 .into_owned();
@@ -1915,7 +1915,7 @@ impl Game {
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {
-            let mut x = crate::support::util::xor_crypt(line);
+            let mut x = nethack_data::support::util::xor_crypt(line);
             while x.last() == Some(&b'_') {
                 x.pop();
             }
@@ -1946,7 +1946,7 @@ const CXN_NOCORPSE: u32 = 16;
 
 /// Whether monster type `monster_type` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
-pub(crate) fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
+pub(crate) fn the_unique_monster(monster_type: &nethack_data::tables::MonsterType) -> bool {
     if monster_type.type_is_proper_name() {
         return false;
     }

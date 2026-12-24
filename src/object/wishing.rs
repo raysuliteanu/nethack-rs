@@ -14,7 +14,7 @@ use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::object::names::wish_parsing::Wish;
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// How often the player may name something that does not exist.
 /// C: MAXWISHTRY
@@ -142,7 +142,7 @@ impl Game {
             } else {
                 self.ask_line(&format!("For what do you wish{hint}?"))
             };
-            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
+            let answer = nethack_data::support::util::collapse_spaces(answer.as_bytes());
             let mut answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 answer.clear();

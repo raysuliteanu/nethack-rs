@@ -19,10 +19,10 @@
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
 use crate::monster::Monster;
-use crate::support::coord::Coord;
-use crate::tables::MonsterCreationFlags;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterCreationFlags;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What [`Game::relocate_monster_with`] says.
 /// C: RLOC_NONE and the other `RLOC_*`
@@ -35,7 +35,7 @@ impl Game {
     /// `on_scary_square()` for a monster not made yet, from its species alone.
     /// C: teleport.c:goodpos_onscary()
     fn good_position_on_scary(&self, x: i16, y: i16, species: Species) -> bool {
-        use crate::tables::ids::PM_MINOTAUR;
+        use nethack_data::tables::ids::PM_MINOTAUR;
         let m = &self.monster_types[species.index()];
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
@@ -62,7 +62,7 @@ impl Game {
             let engraving = &self.level.engravings[i];
             engraving.kind != crate::action::engrave::HEADSTONE
                 && engraving.time <= self.clock.moves
-                && crate::support::util::compare_ignore_case(
+                && nethack_data::support::util::compare_ignore_case(
                     engraving.actual.as_bytes(),
                     s.as_bytes(),
                 ) == 0
@@ -302,7 +302,7 @@ impl Game {
 
 use crate::dungeon::level::is_on_map;
 use crate::game::MonsterId;
-use crate::tables::MonsterType;
+use nethack_data::tables::MonsterType;
 
 impl Game {
     /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
@@ -484,7 +484,7 @@ impl Game {
             self.teleport_hero(None);
             return true;
         }
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };
         if self.monsters.get(monster).is_wizard && self.monsters.get(monster).position.x != 0 {
@@ -570,7 +570,7 @@ impl Game {
     /// C: monmove.c:mon_track_clear()
     pub(crate) fn relocate_monster_to_with(&mut self, monster: MonsterId, at: Coord, flags: u32) {
         let Coord { x, y } = at;
-        use crate::tables::ids::STRAT_APPEARMSG;
+        use nethack_data::tables::ids::STRAT_APPEARMSG;
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.position.x, m.position.y);
         if (x, y) == (old_x, old_y) && self.monster_at_position(x, y) == Some(monster) {
@@ -672,7 +672,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
-        let distance = crate::support::util::distance_squared(Coord { x, y }, hero);
+        let distance = nethack_data::support::util::distance_squared(Coord { x, y }, hero);
         let near = if distance <= 2 {
             Some(" next to you")
         } else if distance <= CLOSE {
@@ -682,14 +682,15 @@ impl Game {
         };
         self.set_message_location(x, y);
         // One chance only.
-        self.monsters.get_mut(monster).strategy &= !crate::tables::ids::STRAT_APPEARMSG;
+        self.monsters.get_mut(monster).strategy &= !nethack_data::tables::ids::STRAT_APPEARMSG;
         let line = if self.hero.stuck_to == Some(monster)
             && (hero.x, hero.y) != (self.hero.previous_position.x, self.hero.previous_position.y)
         {
             let name = self.monster_name(monster);
             format!("You and {name} teleport together.")
         } else if reappears && (self.vision.could_see(x, y) || self.senses_monster(monster)) {
-            let before = crate::support::util::distance_squared(Coord { x: old.0, y: old.1 }, hero);
+            let before =
+                nethack_data::support::util::distance_squared(Coord { x: old.0, y: old.1 }, hero);
             let place = near.unwrap_or(match distance.cmp(&before) {
                 std::cmp::Ordering::Equal => "",
                 std::cmp::Ordering::Less => " closer to you",
@@ -709,12 +710,10 @@ impl Game {
         };
         self.print_message(&line);
         // Wand discovery only happens if a message is delivered.
-        if self
-            .loop_state
-            .current_wand
-            .is_some_and(|w| self.objects.get(w).kind == crate::tables::ids::WAN_TELEPORTATION)
-        {
-            self.make_known(crate::tables::ids::WAN_TELEPORTATION);
+        if self.loop_state.current_wand.is_some_and(|w| {
+            self.objects.get(w).kind == nethack_data::tables::ids::WAN_TELEPORTATION
+        }) {
+            self.make_known(nethack_data::tables::ids::WAN_TELEPORTATION);
         }
     }
 }

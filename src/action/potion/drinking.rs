@@ -28,10 +28,10 @@ use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
-use crate::support::coord::Coord;
-use crate::tables::SpeciesStatus;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// How a potion's effects showed; C keeps these in `gp.potion_nothing`
 /// and `gp.potion_unkn`.
@@ -211,11 +211,11 @@ impl Game {
                 if self.has_property(SLEEP_RES)
                     || !self.hero.properties[FREE_ACTION].extrinsic.is_empty()
                 {
-                    self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
+                    self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_SLEEP);
                     self.you("yawn.");
                 } else {
                     self.you("suddenly fall asleep!");
-                    self.monsters_forget_resistance(crate::tables::ids::M_SEEN_SLEEP);
+                    self.monsters_forget_resistance(nethack_data::tables::ids::M_SEEN_SLEEP);
                     let n = self.rng.range(10, 25 - 12 * blessing);
                     self.fall_asleep(-n, true);
                 }
@@ -566,7 +566,7 @@ impl Game {
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
                     let kind = self.monster_types[lycanthropy.index()].names
-                        [crate::tables::monster_type::NEUTRAL as usize]
+                        [nethack_data::tables::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
                     let kind = crate::object::names::grammar::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));
@@ -714,7 +714,7 @@ impl Game {
             .iter()
             .find(|f| f.id == self.action_context.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.name);
-        let of = crate::support::util::find_substring_ignore_case(name, b" of ");
+        let of = nethack_data::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
         let name = crate::object::names::grammar::make_singular(name);
         let juice = if juice { " juice" } else { "" };
@@ -1281,7 +1281,7 @@ impl Game {
                         "stiffen momentarily."
                     });
                     if sleep {
-                        self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
+                        self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_SLEEP);
                     }
                 }
             }

@@ -12,6 +12,7 @@ port's own vocabulary.
 | Where | What |
 | --- | --- |
 | `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game, and the program `nethack` (`src/main.rs`) |
+| `crates/nethack-data` | The library `nethack_data`, which the game uses and which knows nothing of it ([ADR 0019](adr/0019-three-crates.md)): `tables/`, the static tables, generated from the compiled C tables, and the types they hold (`Species`, `WornSlots`, ...) with their predicates, written by hand; `rng.rs`, the RNG; `support/`, helpers with nothing of the game in them: strings, map positions (`Coord`), the C library's sort, the calendar, regular expressions |
 | `src/bin/data_archive.rs` | The program `data_archive`, which writes the data archive `nhdat` for `just install` |
 | `crates/nethack-verification` | Verification drivers, unpublished and not built by plain `cargo build` ([ADR 0013](adr/0013-separate-compatibility-verification.md)): `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format |
 | `crates/nethack-oracle-sys`, `crates/nethack-oracle` | Test-only: the C engine linked in-process, with tests that compare a Rust function with its C original ([compatibility-baseline.md](compatibility-baseline.md#in-process-oracle)) |
@@ -39,7 +40,7 @@ what: they depend on one another freely
 | Where | What |
 | --- | --- |
 | `game.rs`, `game_loop.rs`, `end_of_game.rs` | The game's state, the move loop, and how a game ends |
-| `flags.rs`, `option_defaults.rs`, `action_context.rs`, `timer.rs`, `rng.rs` | Flags and their defaults, what the hero is in the middle of doing, timers, the RNG |
+| `flags.rs`, `option_defaults.rs`, `action_context.rs`, `timer.rs` | Flags and their defaults, what the hero is in the middle of doing, timers |
 | `hero/` | The hero: making one, roles, attributes, movement, traps, polymorph, prayer, spells |
 | `monster/` | Monsters: types and traits, making them, their turn, movement, items, spells and death; pets, priests, vault guards, steeds |
 | `object/` | Objects: types, making them, their names, inventory, containers, artifacts |
@@ -54,9 +55,7 @@ what: they depend on one another freely
 | `options/`, `options.rs` | The options table, parsing and the options menu |
 | `persistence/` | Saves, restores, bones and the score file |
 | `program/` | The program around the game: startup, the command line, configuration, the playground, Unix |
-| `support/` | Helpers with nothing of the game in them: strings, map positions (`Coord`), the C library's sort, the calendar, regular expressions |
 | `rumors.rs`, `tributes.rs` | Texts read from the data files |
-| `tables/` | The static tables, generated from the compiled C tables, and the types they hold (`Species`, `WornSlots`, ...), written by hand |
 
 ## The program
 
@@ -87,8 +86,9 @@ monsters) are intrusive id links on the entities, walked and changed in C's
 order, because that order shows in the RNG draws and in save files.
 
 Data keeps C's shapes: fixed capacities (`ROWNO`, `COLNO`, inventory letters)
-and integer widths follow C, and the static tables in `src/tables/` are
-generated from the compiled C tables (`just gen-tables`,
+and integer widths follow C, and the static tables in
+`crates/nethack-data/src/tables/` are generated from the compiled C tables
+(`just gen-tables`,
 [ADR 0006](adr/0006-static-tables.md)). Where the platform's C library shows
 (the order of `qsort()`, local time), the port calls it
 ([ADR 0007](adr/0007-libc-qsort-order.md)).
@@ -121,7 +121,7 @@ unknown bits.
 
 ## Randomness
 
-`rng.rs` ports C's two ISAAC64 streams, the core one and the display one.
+`nethack_data::rng` ports C's two ISAAC64 streams, the core one and the display one.
 An observer set on `GameRng` is told of every core draw (its bound, its
 result and the call site) and of the game's phases (`GamePhase`: a new game
 begins, the dungeons are laid out, a level is made), in the order they

@@ -15,9 +15,9 @@
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::{
     BEAR_TRAP, BEARTRAP, BOULDER, LAND_MINE, LANDMINE, MAGIC_PORTAL, VIBRATING_SQUARE,
 };
 
@@ -152,7 +152,7 @@ impl Game {
         let o = self.objects.get_mut(object);
         o.quantity = count.into();
         // Only dart traps are capable of being poisonous.
-        if kind != crate::tables::ids::DART {
+        if kind != nethack_data::tables::ids::DART {
             o.trapped = false;
         }
         let weight = self.weight(object);

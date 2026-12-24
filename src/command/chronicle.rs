@@ -17,7 +17,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::pet::Conduct;
-use crate::tables::Species;
+use nethack_data::tables::Species;
 
 bitflags::bitflags! {
     /// The kinds of an event in the chronicle and the live log. Saved, and a
@@ -284,7 +284,7 @@ impl Game {
     /// Logs the death of `monster`, of `species`, if it matters.
     /// C: mon.c:logdeadmon()
     pub(crate) fn log_monster_death(&mut self, monster: MonsterId, species: Species) {
-        use crate::tables::ids::{PM_HIGH_CLERIC, PM_MEDUSA};
+        use nethack_data::tables::ids::{PM_HIGH_CLERIC, PM_MEDUSA};
         const KILLED_MEDUSA: i8 = 12;
         let mut count = i32::from(self.monster_vitals[species.index()].died);
         if species == PM_MEDUSA && count == 1 {
@@ -322,7 +322,7 @@ impl Game {
         let times = if count > 1 {
             format!(
                 " ({count}{} time)",
-                crate::support::util::ordinal_suffix(count)
+                nethack_data::support::util::ordinal_suffix(count)
             )
         } else {
             String::new()

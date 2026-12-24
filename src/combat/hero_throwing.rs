@@ -25,11 +25,11 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
 /// Mjollnir.
@@ -674,7 +674,7 @@ impl Game {
         self.drop_for_lack_of_stamina(object);
 
         self.loop_state.thrown_object = Some(object);
-        self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_THROWN;
+        self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_THROWN;
         self.loop_state.returning_missile =
             self.comes_back(object, from.worn_mask).then_some(object);
         // Note: not applicable to the hero's direction of 0, 0, 0.
@@ -879,7 +879,7 @@ impl Game {
         } else if let Some(tether) = tether {
             // Primary weapon is aklys: if an aklys is going to return, range is
             // limited by the length of the attached cord.
-            range = range.min(crate::support::util::integer_sqrt(tether));
+            range = range.min(nethack_data::support::util::integer_sqrt(tether));
         } else if is_ball
             && self.hero.trap_turns != 0
             && self.hero.trap_type == crate::dungeon::trap::TT_INFLOOR
@@ -1981,7 +1981,7 @@ impl Game {
         // hard to hit at a distance.
         let m = self.monsters.get(monster);
         let (at, x, y) = (self.hero.position, m.position.x, m.position.y);
-        let distance = crate::support::util::chebyshev_distance(at, Coord { x, y });
+        let distance = nethack_data::support::util::chebyshev_distance(at, Coord { x, y });
         bonus += (3 - distance).max(-4);
         // Gloves are a hindrance to proper use of bows.
         if let (Some(gloves), Some(weapon)) = (self.worn.gloves, self.worn.weapon)
@@ -1995,7 +1995,7 @@ impl Game {
         }
         bonus += self.missile_adjustment(monster, object, true);
         if self.monster_type_of(monster).is_orc()
-            && self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf)
+            && self.hero_counts_as(PM_ELF, nethack_data::tables::MonsterType::is_elf)
         {
             bonus += 1;
         }

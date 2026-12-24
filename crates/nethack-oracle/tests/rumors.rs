@@ -65,7 +65,7 @@ fn get_rnd_text_matches_c() {
             let c_text = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }
                 .to_string_lossy()
                 .into_owned();
-            rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+            rust.rng = nethack_data::rng::GameRng::new(seed, seed);
             rng_trace::start(&mut rust.rng);
             let text = rust.random_text_line(name.to_str().expect("ascii"), MD_PAD_RUMORS, false);
             assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
@@ -102,7 +102,7 @@ fn random_engraving_matches_c() {
                 .to_string_lossy()
                 .into_owned()
         };
-        rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+        rust.rng = nethack_data::rng::GameRng::new(seed, seed);
         rng_trace::start(&mut rust.rng);
         let (worn, pure) = rust.random_engraving();
         assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);

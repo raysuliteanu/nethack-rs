@@ -18,9 +18,9 @@ use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::{CXN_PFX_THE, CXN_SINGULAR};
-use crate::tables::MonsterType;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 mod corpses;
 mod food_effects;
@@ -774,7 +774,7 @@ impl Game {
     /// `rnd(a)` and `rnd(b)`, both arguments of one C call, in the order
     /// this lane's C compiler evaluates them (UB-022).
     fn two_randoms(&mut self, a: i32, b: i32) -> (i32, i32) {
-        if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+        if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
             let b = self.rng.roll(b);
             (self.rng.roll(a), b)
         } else {
@@ -845,7 +845,7 @@ impl Game {
         let it = if quantity == 1 { "it" } else { "they" };
         let cadaver = object_type == CORPSE;
         let monster_type = (species >= 0).then(|| &self.monster_types[species as usize]);
-        let is = |f: fn(&crate::tables::MonsterType) -> bool| monster_type.is_some_and(f);
+        let is = |f: fn(&nethack_data::tables::MonsterType) -> bool| monster_type.is_some_and(f);
         let mut dangerous = false;
         let mut rotted = 0;
         if cadaver || object_type == EGG || object_type == TIN || object_type == GLOB_OF_GREEN_SLIME
@@ -1295,7 +1295,7 @@ impl Game {
         let feeding = !tin && !offering;
         self.loop_state.allow_other_choice = false;
         let t = self.creature_type(Creature::Hero);
-        let crate::support::coord::Coord { x, y } = self.hero.position;
+        let nethack_data::support::coord::Coord { x, y } = self.hero.position;
         // If we can't touch floor objects then use invent food only; same when
         // over water or lava, since what is there is out of sight.
         let over_liquid = self.is_pool_or_lava(x, y)
@@ -1407,8 +1407,8 @@ impl Game {
         }
         let you = self.monster_types[self.hero.current_species.index()];
         let acid_breath = you.attack_for_damage_type(
-            crate::tables::ids::AT_BREA,
-            Some(crate::tables::ids::AD_ACID),
+            nethack_data::tables::ids::AT_BREA,
+            Some(nethack_data::tables::ids::AD_ACID),
         );
         if let Some(breath) = acid_breath {
             self.you("breathe acid on yourself...");

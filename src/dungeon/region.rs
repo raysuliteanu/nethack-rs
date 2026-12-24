@@ -10,7 +10,7 @@
 
 use crate::game::Game;
 use crate::level_generation::rooms::Rect;
-use crate::tables::ids::{POISON_RES, TOWEL};
+use nethack_data::tables::ids::{POISON_RES, TOWEL};
 
 /// C: PLNMSG_ENVELOPED_IN_GAS
 pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
@@ -156,7 +156,7 @@ impl Game {
     /// way than walking.
     /// C: region.c:update_player_regions()
     pub(crate) fn update_hero_regions(&mut self) {
-        let crate::support::coord::Coord { x, y } = self.hero.position;
+        let nethack_data::support::coord::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
                 region.player_flags |= REG_HERO_INSIDE;
@@ -306,7 +306,7 @@ impl Game {
                 if self.region_danger() {
                     let turns = self.rng.dice(4, 4) + 4;
                     self.set_intrinsic_timeout(
-                        crate::tables::ids::MAGICAL_BREATHING,
+                        nethack_data::tables::ids::MAGICAL_BREATHING,
                         i64::from(turns),
                     );
                     // Not already Breathless or wouldn't be in region danger.
@@ -315,7 +315,7 @@ impl Game {
             }
         }
         // Maybe cure blindness too.
-        if self.intrinsic_timeout_of(crate::tables::ids::BLINDED) == 1 {
+        if self.intrinsic_timeout_of(nethack_data::tables::ids::BLINDED) == 1 {
             self.make_blinded(0, true);
         }
     }
@@ -323,7 +323,7 @@ impl Game {
     /// Whether the hero is breathing poison gas.
     /// C: region.c:region_danger()
     pub(crate) fn region_danger(&self) -> bool {
-        use crate::tables::ids::MAGICAL_BREATHING;
+        use nethack_data::tables::ids::MAGICAL_BREATHING;
         let you = &self.monster_types[self.hero.current_species.index()];
         self.is_hero_inside_gas_cloud()
             && !you.nonliving()
@@ -568,7 +568,7 @@ impl Game {
     ) -> bool {
         use crate::monster::positions::PoisonGasEffect;
         use crate::monster::traits::Creature;
-        use crate::tables::ids::{AD_DRST, PM_FOG_CLOUD};
+        use nethack_data::tables::ids::{AD_DRST, PM_FOG_CLOUD};
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.position.x, m.position.y, m.species);
@@ -619,7 +619,8 @@ impl Game {
     fn hero_inside_gas_cloud(&mut self, cloud_region: usize) {
         let region = &mut self.level.regions[cloud_region];
         // Fog clouds maintain gas clouds.
-        if region.time_to_live < 20 && self.hero.current_species == crate::tables::ids::PM_FOG_CLOUD
+        if region.time_to_live < 20
+            && self.hero.current_species == nethack_data::tables::ids::PM_FOG_CLOUD
         {
             region.time_to_live += 5;
         }
@@ -641,7 +642,7 @@ impl Game {
             self.you("cough!");
             let hero = self.hero.position;
             self.wake_monsters_near(hero.x, hero.y, 2);
-            self.monsters_notice_resistance(crate::tables::ids::M_SEEN_POISON);
+            self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_POISON);
             return;
         }
         let lungs =
@@ -660,7 +661,7 @@ impl Game {
             damage = (damage + 1) / 2;
         }
         self.lose_hit_points(damage, "gas cloud");
-        self.monsters_forget_resistance(crate::tables::ids::M_SEEN_POISON);
+        self.monsters_forget_resistance(nethack_data::tables::ids::M_SEEN_POISON);
     }
 
     /// The damage region `cloud_region` does each turn.

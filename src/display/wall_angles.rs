@@ -16,7 +16,7 @@ use super::{
 };
 use crate::display::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
 use crate::dungeon::level::Terrain;
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// Rows `T_d`, `T_l`, `T_u`, `T_r`.
 /// C: wall_matrix[][]

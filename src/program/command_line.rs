@@ -27,7 +27,7 @@ use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::interface::terminal::TerminalWindowPort;
-use crate::tables::ObjectTypeId;
+use nethack_data::tables::ObjectTypeId;
 
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
 /// otherwise; `just install` sets it.
@@ -295,7 +295,7 @@ impl Game {
 
     /// C: earlyarg.c:dump_enums()
     fn dump_enums(&self) -> ! {
-        for names in crate::tables::ENUM_NAMES {
+        for names in nethack_data::tables::ENUM_NAMES {
             println!("enum {} = {{", names.title);
             for &(name, value) in names.entries {
                 let comment = if names.as_characters {
@@ -318,15 +318,15 @@ impl Game {
     /// C: hack.c:cmp_weights()
     fn dump_weights(&mut self) -> ! {
         let mut entries = Vec::new();
-        for species in 0..crate::tables::ids::NUMMONS as usize {
-            if species == crate::tables::ids::PM_LONG_WORM_TAIL.index() {
+        for species in 0..nethack_data::tables::ids::NUMMONS as usize {
+            if species == nethack_data::tables::ids::PM_LONG_WORM_TAIL.index() {
                 continue;
             }
             let monster = self.monster_types[species];
             let name = monster.names[2].unwrap_or_default();
             let unique = monster
                 .generation_flags
-                .intersects(crate::tables::ids::G_UNIQ);
+                .intersects(nethack_data::tables::ids::G_UNIQ);
             let named = if self.capitalized_monster_name(name) {
                 self.the(name)
             } else if unique {
@@ -339,15 +339,16 @@ impl Game {
                 monster.corpse_weight,
             ));
         }
-        for kind in (0..crate::tables::ids::NUM_OBJECTS).map(ObjectTypeId) {
+        for kind in (0..nethack_data::tables::ids::NUM_OBJECTS).map(ObjectTypeId) {
             let info = &self.object_types.types[kind.index()];
             let weight = info.weight;
-            if weight == 0 || (info.name.is_none() && kind != crate::tables::ids::SLIME_MOLD) {
+            if weight == 0 || (info.name.is_none() && kind != nethack_data::tables::ids::SLIME_MOLD)
+            {
                 continue;
             }
             let unique = info.unique;
             self.object_types.types[kind.index()].name_known = true;
-            let name = if kind == crate::tables::ids::SLIME_MOLD {
+            let name = if kind == nethack_data::tables::ids::SLIME_MOLD {
                 "slime mold".to_owned()
             } else {
                 self.simple_type_name(kind)
@@ -669,7 +670,7 @@ impl Game {
             at += 1;
         }
         if let Some(rest) = arguments.get(at) {
-            let players = crate::support::util::leading_integer(rest);
+            let players = nethack_data::support::util::leading_integer(rest);
             if players > 0 {
                 self.config_error("MAXPLAYERS are set in sysconf file");
             } else {
@@ -756,10 +757,10 @@ impl Game {
 /// C: unixmain.c:get_nhuuid()
 fn new_game_id() -> String {
     let mut bytes = [0u8; 16];
-    for (at, byte) in crate::rng::system_seed()
+    for (at, byte) in nethack_data::rng::system_seed()
         .to_le_bytes()
         .into_iter()
-        .chain(crate::rng::system_seed().to_le_bytes())
+        .chain(nethack_data::rng::system_seed().to_le_bytes())
         .enumerate()
     {
         bytes[at] = byte;
@@ -787,7 +788,7 @@ fn new_game_id() -> String {
 /// C: earlyarg.c:dump_glyphids()
 /// C: glyphs.c:dump_all_glyphids()
 fn dump_glyph_ids() -> ! {
-    for glyph in 0..crate::tables::ids::MAX_GLYPH {
+    for glyph in 0..nethack_data::tables::ids::MAX_GLYPH {
         if let Some(name) = crate::display::glyph_customization::glyph_name(glyph) {
             println!("({glyph:04}) {name}");
         }
@@ -833,9 +834,9 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         std::process::exit(game.exit_status);
     }));
     game.input_hook = Some(Box::new(|game: &mut Game| {
-        game.clock.now = crate::support::calendar::current_time();
+        game.clock.now = nethack_data::support::calendar::current_time();
     }));
-    game.clock.now = crate::support::calendar::current_time();
+    game.clock.now = nethack_data::support::calendar::current_time();
     game.clock.birthday = game.clock.now;
     let directory = ["NETHACKDIR", "HACKDIR"]
         .into_iter()
@@ -851,10 +852,14 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.config.command_line_file = choices.options_file;
     // The random numbers are seeded first: options can use them.
     game.rng.uses_system_seeds = true;
-    game.rng
-        .init_random(crate::rng::RngStream::Core, crate::rng::system_seed);
-    game.rng
-        .init_random(crate::rng::RngStream::Display, crate::rng::system_seed);
+    game.rng.init_random(
+        nethack_data::rng::RngStream::Core,
+        nethack_data::rng::system_seed,
+    );
+    game.rng.init_random(
+        nethack_data::rng::RngStream::Display,
+        nethack_data::rng::system_seed,
+    );
     crate::program::unix::check_linux_console();
     game.init_options();
     game.finish_options();

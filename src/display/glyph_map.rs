@@ -23,8 +23,8 @@ use crate::display::symbols::{
     SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
 };
 use crate::game::Game;
-use crate::tables::DEFSYMS;
-use crate::tables::ids::*;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// How `glyph` is drawn at (`x`, `y`): from the glyph map, with the
@@ -158,7 +158,7 @@ impl Game {
             } else if glyph >= GLYPH_WARNING_OFF {
                 let offset = (glyph - GLYPH_WARNING_OFF) as usize;
                 symbol_position = offset + SYM_OFF_W;
-                color = crate::tables::DEF_WARNSYMS[offset].color;
+                color = nethack_data::tables::DEF_WARNSYMS[offset].color;
             } else if glyph >= GLYPH_EXPLODE_OFF {
                 let kind = ((glyph - GLYPH_EXPLODE_OFF) / 9) as usize;
                 let offset = (glyph - GLYPH_EXPLODE_OFF) % 9;

@@ -59,9 +59,9 @@ pub(super) const FIRST_SAVED_OPTIONS_VERSION: u64 = packed([3, 7, 0]);
 /// lays it out.
 /// C: build_opts[]
 const BUILD_OPTIONS: &str = if cfg!(target_os = "macos") {
-    include_str!("../tables/build_options_macos.txt")
+    include_str!("../../crates/nethack-data/src/tables/build_options_macos.txt")
 } else {
-    include_str!("../tables/build_options_linux.txt")
+    include_str!("../../crates/nethack-data/src/tables/build_options_linux.txt")
 };
 
 /// What replaces the marks in [`BUILD_OPTIONS`].

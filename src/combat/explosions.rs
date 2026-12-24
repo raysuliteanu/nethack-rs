@@ -21,11 +21,11 @@ use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKIL
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
-use crate::support::coord::Coord;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// What explodes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -396,7 +396,7 @@ impl Game {
                 // If polymorphed hero is grabbing another victim, hero takes
                 // double damage.
                 if grabbed_at.is_some_and(|(cell_x, cell_y)| {
-                    crate::support::util::distance_squared(
+                    nethack_data::support::util::distance_squared(
                         Coord {
                             x: cell_x,
                             y: cell_y,

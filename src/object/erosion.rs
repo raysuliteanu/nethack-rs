@@ -16,10 +16,10 @@ use crate::game::{Game, ObjectId};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
-use crate::support::coord::Coord;
-use crate::tables::DamageType;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// How `erode_object()` behaves. With `EF_PAY`, the hero pays for damage to
 /// a shop's goods.
@@ -118,7 +118,11 @@ impl Game {
         };
         let mut object_text = object_text.as_str();
         if object_visible
-            && crate::support::util::compare_ignore_case_n(object_text.as_bytes(), b"the ", 4) == 0
+            && nethack_data::support::util::compare_ignore_case_n(
+                object_text.as_bytes(),
+                b"the ",
+                4,
+            ) == 0
         {
             object_text = &object_text[4..];
         }

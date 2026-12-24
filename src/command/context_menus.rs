@@ -26,8 +26,8 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::lua::selection::Selection;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
-use crate::support::coord::Coord;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::{
     BOULDER, CREDIT_CARD, FOOD_CLASS, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
 };
 
@@ -317,7 +317,7 @@ impl Game {
             .filter(|&m| self.can_spot_monster(m));
         if let Some(monster) = monster {
             let saddled = self
-                .which_armor(monster, crate::tables::ids::W_SADDLE)
+                .which_armor(monster, nethack_data::tables::ids::W_SADDLE)
                 .is_some();
             if saddled {
                 let name =
@@ -501,7 +501,7 @@ impl Game {
     /// C: cmd.c:dolookaround()
     pub(crate) fn look_around_command(&mut self) -> i32 {
         use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
-        use crate::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
+        use nethack_data::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
         let hero = self.hero.position;
         let old_filter = self.instance_flags.location_filter;
         let old_locations = self.message_state.tells_locations;

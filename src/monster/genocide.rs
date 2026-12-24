@@ -19,9 +19,9 @@ use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::util::sign_of;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// How a single species is wiped out.
 /// C: REALLY, PLAYER, ONTHRONE
@@ -66,8 +66,10 @@ impl Game {
             " [enter '?' to see previous genocides]".to_owned()
         };
         let line = self.ask_line(&format!("{question}{hint}"));
-        String::from_utf8_lossy(&crate::support::util::collapse_spaces(line.as_bytes()))
-            .into_owned()
+        String::from_utf8_lossy(&nethack_data::support::util::collapse_spaces(
+            line.as_bytes(),
+        ))
+        .into_owned()
     }
 
     fn is_own_kind(&self, species: Species) -> bool {
@@ -174,7 +176,8 @@ impl Game {
                 // been genocided or not be allowed to be.
                 if !std::mem::replace(&mut logged, true) {
                     let class = t.symbol;
-                    let symbol = crate::tables::DEF_MONSYMS[class as usize].symbol as u8 as char;
+                    let symbol =
+                        nethack_data::tables::DEF_MONSYMS[class as usize].symbol as u8 as char;
                     self.log_genocide(&format!("class {symbol}"), &format!("(class {symbol})"));
                 }
                 self.mark_genocided(species);

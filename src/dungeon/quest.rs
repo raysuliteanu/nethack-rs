@@ -12,7 +12,7 @@
 
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// The least alignment that starts the quest.
 /// C: MIN_QUEST_ALIGN

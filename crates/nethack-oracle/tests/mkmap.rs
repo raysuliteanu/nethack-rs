@@ -74,7 +74,7 @@ fn mkmap_matches_c() {
             };
             oracle.load_game(&rust);
             oracle.seed(seed, seed);
-            rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+            rust.rng = nethack_data::rng::GameRng::new(seed, seed);
             let mut init = CLevInit {
                 init_style: 0,
                 flags: 0,

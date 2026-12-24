@@ -3,15 +3,15 @@
 
 use std::ffi::{CStr, c_char};
 
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterStrategy;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::{ObjectTypeId, Species};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions};
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
-use nethack_rs::support::coord::Coord;
-use nethack_rs::tables::MonsterStrategy;
-use nethack_rs::tables::WornSlots;
-use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;
 

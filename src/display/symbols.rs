@@ -17,9 +17,11 @@
 use std::fmt::Write as _;
 
 use crate::game::Game;
-use crate::tables::ids::{MAXMCLASSES, MAXOCLASSES, MAXPCHARS, ROCK_CLASS, S_dnstair, S_hodoor};
-use crate::tables::ids::{S_ndoor, S_upstair, S_vodoor};
-use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
+use nethack_data::tables::ids::{
+    MAXMCLASSES, MAXOCLASSES, MAXPCHARS, ROCK_CLASS, S_dnstair, S_hodoor,
+};
+use nethack_data::tables::ids::{S_ndoor, S_upstair, S_vodoor};
+use nethack_data::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
 /// C `WARNCOUNT`: warning levels.
 pub(crate) const WARNCOUNT: usize = 6;
@@ -430,7 +432,7 @@ impl Game {
         let name = self.symbols.sets[set as usize].name.clone();
         if !reader.started && !reader.ended {
             if let Some(name) = &name
-                && (crate::support::util::fuzzy_match(
+                && (nethack_data::support::util::fuzzy_match(
                     name.as_bytes(),
                     b"Default symbols",
                     b" -_",
@@ -841,7 +843,7 @@ fn restrict(entry: &mut SymbolSet, value: &str) {
 
 /// The symbol that `text` starts with, up to a colon or equals sign.
 /// C: symbols.c:match_sym()
-fn find_symbol(text: &str) -> Option<&'static crate::tables::SymbolParse> {
+fn find_symbol(text: &str) -> Option<&'static nethack_data::tables::SymbolParse> {
     /// Other names; the explosions are numbered like the keys of a telephone.
     const OTHER_NAMES: [(&str, &str); 10] = [
         ("S_armour", "S_armor"),
@@ -858,7 +860,7 @@ fn find_symbol(text: &str) -> Option<&'static crate::tables::SymbolParse> {
     let name = text.split([':', '=']).next().unwrap_or_default();
     let name = name.strip_suffix(' ').unwrap_or(name);
     let find = |name: &str| {
-        crate::tables::LOADSYMS.iter().find(|known| {
+        nethack_data::tables::LOADSYMS.iter().find(|known| {
             known
                 .name
                 .is_some_and(|known| known.eq_ignore_ascii_case(name))
@@ -890,9 +892,9 @@ mod tests {
         assert!(game.parse_symbols("S_pool:~,S_altar:\\x5f,S_sink:','", GraphicsSet::Primary));
         game.switch_symbols(true);
         let shown = |symbol: u32| game.symbols.shown_symbols[symbol as usize];
-        assert_eq!(shown(crate::tables::ids::S_pool), b'~');
-        assert_eq!(shown(crate::tables::ids::S_altar), b'_');
-        assert_eq!(shown(crate::tables::ids::S_sink), b',');
+        assert_eq!(shown(nethack_data::tables::ids::S_pool), b'~');
+        assert_eq!(shown(nethack_data::tables::ids::S_altar), b'_');
+        assert_eq!(shown(nethack_data::tables::ids::S_sink), b',');
         assert!(!game.parse_symbols("S_nowhere:x", GraphicsSet::Primary));
         assert_eq!(
             game.symbol_settings().lines().next(),

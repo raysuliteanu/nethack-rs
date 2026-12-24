@@ -22,10 +22,10 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
-use crate::support::coord::Coord;
-use crate::tables::DEF_OC_SYMS;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEF_OC_SYMS;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What an object menu lists, from C's `query_objlist()` flags.
 #[derive(Clone, Copy, Debug, Default)]

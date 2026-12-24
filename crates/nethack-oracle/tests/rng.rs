@@ -1,9 +1,9 @@
 //! `GameRng` matches C `rnd.c` (ISAAC64 seeded by `init_isaac64()`) for the
 //! core and display streams.
 
+use nethack_data::rng::{GameRng, RngStream};
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::rng::{GameRng, RngStream};
 use nethack_verification::rng_trace;
 
 #[test]

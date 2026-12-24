@@ -22,8 +22,8 @@ use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
 };
-use crate::support::coord::Coord;
-use crate::tables::SHTYPES;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::SHTYPES;
 
 /// Features of a level, each counted up to 3 ("many").
 /// C: struct mapseen_feat
@@ -311,7 +311,7 @@ impl Game {
                 .level
                 .traps
                 .iter()
-                .find(|t| i32::from(t.kind) == crate::tables::ids::VIBRATING_SQUARE);
+                .find(|t| i32::from(t.kind) == nethack_data::tables::ids::VIBRATING_SQUARE);
             seen.vibrating_square = match square {
                 Some(square) => square.seen,
                 // No trap implies that invocation has been performed.
@@ -464,7 +464,7 @@ impl Game {
             return;
         }
         // Strip leading and trailing spaces, compress out consecutive spaces.
-        let name = crate::support::util::collapse_spaces(answer.as_ref());
+        let name = nethack_data::support::util::collapse_spaces(answer.as_ref());
         let name = String::from_utf8_lossy(&name).into_owned();
         self.seen_levels
             .get_mut(&level)

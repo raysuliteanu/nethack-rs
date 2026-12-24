@@ -14,9 +14,9 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
-use crate::tables::ArtifactNumber;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";
 const CAN_NO_LONGER_TWOWEAP: &str = "can no longer wield two weapons at once";

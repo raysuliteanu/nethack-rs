@@ -14,7 +14,7 @@
 use crate::game::Game;
 use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY};
 use crate::options::{OptionId, OptionResult, matches_name};
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// What is fixed about a condition.
 /// C: struct conditions_t
@@ -206,10 +206,10 @@ impl Game {
         applies[HALLUCINATING] = self.hallucination();
         applies[LEVITATING] = self.levitation();
         applies[RIDING] = self.hero.steed.is_some();
-        applies[SLIMED] = has(crate::tables::ids::SLIMED);
-        applies[STONED] = has(crate::tables::ids::STONED);
-        applies[STRANGLED] = has(crate::tables::ids::STRANGLED);
-        applies[STUNNED] = has(crate::tables::ids::STUNNED);
+        applies[SLIMED] = has(nethack_data::tables::ids::SLIMED);
+        applies[STONED] = has(nethack_data::tables::ids::STONED);
+        applies[STRANGLED] = has(nethack_data::tables::ids::STRANGLED);
+        applies[STUNNED] = has(nethack_data::tables::ids::STUNNED);
         applies[SUBMERGED] = self.underwater();
         applies[BARE_HANDED] = self.worn.gloves.is_none() && self.worn.weapon.is_none();
         let place = self.hero.position;
@@ -217,7 +217,7 @@ impl Game {
         applies[SLIPPERY] = self.glib();
         // C has no test for an elf touching iron yet.
         applies[IRON] = false;
-        let legs = self.hero.properties[crate::tables::ids::WOUNDED_LEGS];
+        let legs = self.hero.properties[nethack_data::tables::ids::WOUNDED_LEGS];
         applies[WOUNDED_LEGS] = legs.intrinsic != 0 || !legs.extrinsic.is_empty();
         self.note_helplessness();
         let helpless = &self.status_lines.conditions.helpless;

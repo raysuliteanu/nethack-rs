@@ -13,7 +13,7 @@
 
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
-use crate::rng::{RngObserver, RngStream};
+use nethack_data::rng::{RngObserver, RngStream};
 
 /// The options of a game set up before `new_game()`. An empty role, race,
 /// gender or alignment leaves that choice to `role_init()`. The defaults are

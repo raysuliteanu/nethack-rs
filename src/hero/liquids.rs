@@ -25,8 +25,8 @@ use crate::interface::message::PLNMSG_BACK_ON_GROUND;
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// C: lava_killer[]
 const LAVA_KILLER: Killer = Killer::By("molten lava");

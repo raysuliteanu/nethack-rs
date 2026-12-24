@@ -16,21 +16,21 @@
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{A_NONE, Game, ObjectId};
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::AFTER_LAST_ARTIFACT;
-use crate::tables::ids::ART_GRIMTOOTH;
-use crate::tables::ids::{
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
+use nethack_data::tables::ids::ART_GRIMTOOTH;
+use nethack_data::tables::ids::{
     NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,
     ONAME_RANDOM, ONAME_SKIP_INVUPD, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT,
     SPFX_LUCK, SPFX_NOGEN, SPFX_RESTR,
 };
-use crate::tables::{ALIGNS, ARTIFACTS, Artifact, ArtifactEffects, ArtifactNumber};
+use nethack_data::tables::{ALIGNS, ARTIFACTS, Artifact, ArtifactEffects, ArtifactNumber};
 
 /// The longest object or monster name, with its NUL.
 /// C: PL_PSIZ
 pub(crate) const PL_PSIZ: usize = 63;
-const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR.0 as usize;
+const ART_EXCALIBUR: usize = nethack_data::tables::ids::ART_EXCALIBUR.0 as usize;
 
 /// What the game knows of one artifact.
 /// C: struct arti_info
@@ -106,7 +106,7 @@ impl Game {
             }
         }
         if role != PM_KNIGHT {
-            list[ART_EXCALIBUR].role = crate::tables::ids::NON_PM;
+            list[ART_EXCALIBUR].role = nethack_data::tables::ids::NON_PM;
         }
         let quest_artifact = self.role.quest_artifact.0 as usize;
         if quest_artifact != 0 {
@@ -171,7 +171,7 @@ impl Game {
         let o = self.objects.get_mut(object);
         o.artifact = if made { m as i8 } else { 0 };
         o.age = 0;
-        if o.kind == crate::tables::ids::RIN_INCREASE_DAMAGE {
+        if o.kind == nethack_data::tables::ids::RIN_INCREASE_DAMAGE {
             o.special = 0;
         }
         if made {
@@ -223,7 +223,7 @@ impl Game {
     /// C: artifact.c:abil_to_adtyp()
     /// C: artifact.c:abil_to_spfx()
     pub(crate) fn object_giving_property(&self, p: u8) -> Option<ObjectId> {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let damage_type = match p {
             FIRE_RES => AD_FIRE,
             COLD_RES => AD_COLD,
@@ -287,7 +287,7 @@ impl Game {
         alignment: i8,
         max_gift_value: u8,
     ) -> Option<ObjectId> {
-        use crate::tables::ids::{NON_PM, P_BASIC, P_SKILLED, WEAPON_CLASS};
+        use nethack_data::tables::ids::{NON_PM, P_BASIC, P_SKILLED, WEAPON_CLASS};
         let role = self.role.species;
         let mut eligible = Vec::new();
         // Resorted to if there is nothing better.
@@ -394,7 +394,7 @@ impl Game {
         let object = self.name_object(
             object,
             art.name.unwrap_or_default(),
-            crate::tables::ids::ONAME_NO_FLAGS,
+            nethack_data::tables::ids::ONAME_NO_FLAGS,
         );
         self.objects.get_mut(object).artifact = m as i8;
         self.artifact_origin(object, ONAME_RANDOM);
@@ -442,7 +442,7 @@ impl Game {
             }
             // Activate warning if you've just named your weapon "Sting".
             if Some(object) == self.worn.weapon {
-                self.set_artifact_powers(object, true, crate::tables::ids::W_WEP);
+                self.set_artifact_powers(object, true, nethack_data::tables::ids::W_WEP);
             }
             // If obj is owned by a shop, increase your bill.
             if self.objects.get(object).unpaid {
@@ -487,7 +487,7 @@ pub fn artifact_name(list: &[Artifact], artifact_number: i32) -> &'static str {
 /// Strips a leading "the " (in any case), as C's artifact name matching
 /// does.
 fn skip_the(name: &[u8]) -> &[u8] {
-    if crate::support::util::compare_ignore_case_n(name, b"the ", 4) == 0 {
+    if nethack_data::support::util::compare_ignore_case_n(name, b"the ", 4) == 0 {
         &name[4..]
     } else {
         name
@@ -509,9 +509,9 @@ pub fn find_artifact_by_name(
         .find(|a| {
             let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
             if fuzzy {
-                crate::support::util::fuzzy_match(name, artifact_name, b" -", true)
+                nethack_data::support::util::fuzzy_match(name, artifact_name, b" -", true)
             } else {
-                crate::support::util::compare_ignore_case(name, artifact_name) == 0
+                nethack_data::support::util::compare_ignore_case(name, artifact_name) == 0
             }
         })
         .map(|a| (a.name.unwrap_or_default(), a.object_type))
@@ -601,7 +601,7 @@ impl Game {
     pub fn has_special_ability(&self, object: ObjectId, ability: ArtifactEffects) -> bool {
         let artifact_index = self.objects.get(object).artifact as i16;
         let is_artifact =
-            artifact_index > 0 && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT;
+            artifact_index > 0 && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
         is_artifact
             && self
                 .artifact_entry(object)
@@ -613,7 +613,7 @@ impl Game {
     /// C: artifact.c:confers_luck()
     pub fn confers_luck(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        if o.kind == crate::tables::ids::LUCKSTONE {
+        if o.kind == nethack_data::tables::ids::LUCKSTONE {
             return true;
         }
         o.artifact != 0 && self.has_special_ability(object, SPFX_LUCK)
@@ -653,12 +653,13 @@ impl Game {
     /// C: artifact.c:get_artifact()
     pub(crate) fn artifact_entry(&self, object: ObjectId) -> &Artifact {
         let artifact_index = self.objects.get(object).artifact as i16;
-        let index =
-            if artifact_index > 0 && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT {
-                artifact_index as usize
-            } else {
-                0
-            };
+        let index = if artifact_index > 0
+            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
+        {
+            artifact_index as usize
+        } else {
+            0
+        };
         &self.artifacts.list[index]
     }
 
@@ -666,7 +667,7 @@ impl Game {
     /// `damage_type`: an artifact's defense, or dragon armor's.
     /// C: artifact.c:defends()
     pub(crate) fn defends(&self, damage_type: DamageType, object: ObjectId) -> bool {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         if self.objects.get(object).artifact as i16 > 0
             && (self.objects.get(object).artifact as i16) < AFTER_LAST_ARTIFACT
         {
@@ -680,7 +681,7 @@ impl Game {
     /// C macro: obj.h:Is_dragon_mail()
     /// C macro: obj.h:Is_dragon_scales()
     pub(crate) fn dragon_armor_defends(&self, damage_type: DamageType, kind: ObjectTypeId) -> bool {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let mut object_type = kind;
         let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
         if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
@@ -711,7 +712,7 @@ impl Game {
     pub(crate) fn defends_when_carried(&self, damage_type: DamageType, object: ObjectId) -> bool {
         let artifact_index = self.objects.get(object).artifact as i16;
         artifact_index > 0
-            && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT
+            && artifact_index < nethack_data::tables::ids::AFTER_LAST_ARTIFACT
             && self.artifact_entry(object).carried_defense.damage_type == damage_type
     }
 
@@ -723,7 +724,7 @@ impl Game {
         artifact: &Artifact,
         monster: crate::game::MonsterId,
     ) -> bool {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let effects = artifact.special_effects;
         let t = self.monster_type_of(monster);
         if effects.contains(SPFX_DMONS) {
@@ -747,7 +748,7 @@ impl Game {
     /// C: artifact.c:bane_applies()
     /// C: artifact.c:spec_applies()
     pub(crate) fn hero_touches_artifact(&mut self, object: ObjectId) -> ArtifactTouch {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let number = self.objects.get(object).artifact as i16;
         if number <= 0 || number >= AFTER_LAST_ARTIFACT {
             return ArtifactTouch::Accepted;
@@ -812,7 +813,7 @@ impl Game {
     /// C: artifact.c:bane_applies()
     /// C: artifact.c:spec_applies()
     pub(super) fn bane_applies_to_hero(&self, artifact: &Artifact) -> bool {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let effects = artifact.special_effects;
         let t = self.creature_type(crate::monster::traits::Creature::Hero);
         if effects.contains(SPFX_DMONS) {
@@ -824,7 +825,7 @@ impl Game {
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
                 || (!self.hero_polymorphed()
-                    && crate::tables::monster_type::race_mask(self.race.self_mask)
+                    && nethack_data::tables::monster_type::race_mask(self.race.self_mask)
                         & artifact.target
                         != 0)
                 || (artifact.target & M2_WERE.bits() != 0 && self.hero.lycanthropy >= LOW_PM)
@@ -843,9 +844,9 @@ impl Game {
         monster: crate::game::MonsterId,
         object: ObjectId,
     ) -> bool {
-        use crate::tables::ids::{SPFX_INTEL, SPFX_RESTR};
+        use nethack_data::tables::ids::{SPFX_INTEL, SPFX_RESTR};
         let number = self.objects.get(object).artifact as i16;
-        if number <= 0 || number >= crate::tables::ids::AFTER_LAST_ARTIFACT {
+        if number <= 0 || number >= nethack_data::tables::ids::AFTER_LAST_ARTIFACT {
             return true;
         }
         let artifact = self.artifact_entry(object);
@@ -857,7 +858,7 @@ impl Game {
         let (mut bad_class, mut bad_alignment) = (false, false);
         if !t.is_covetous() && !t.is_player_monster() {
             bad_class = self_willed
-                && artifact.role != crate::tables::ids::NON_PM
+                && artifact.role != nethack_data::tables::ids::NON_PM
                 && number as usize != ART_EXCALIBUR;
             bad_alignment = artifact.special_effects.contains(SPFX_RESTR)
                 && artifact.alignment != A_NONE
@@ -898,7 +899,7 @@ impl Game {
 
     /// C: artifact.c:glow_color()
     fn glow_color(&mut self, number: ArtifactNumber) -> String {
-        let color = if number == crate::tables::ids::ART_GRIMTOOTH {
+        let color = if number == nethack_data::tables::ids::ART_GRIMTOOTH {
             "red"
         } else {
             "light blue"
@@ -911,7 +912,7 @@ impl Game {
     /// C: artifact.c:Sting_effects()
     /// C: artifact.c:glow_color()
     pub(crate) fn warning_blade_glows(&mut self, count: i32) {
-        use crate::tables::ids::{ART_GRIMTOOTH, ART_ORCRIST, ART_STING};
+        use nethack_data::tables::ids::{ART_GRIMTOOTH, ART_ORCRIST, ART_STING};
         let Some(blade) = self.worn.weapon else {
             return;
         };
@@ -962,7 +963,8 @@ impl Game {
     /// C: questpgr.c:is_quest_artifact()
     pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
         let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
-        artifact != crate::tables::ids::ART_NONARTIFACT && artifact == self.role.quest_artifact
+        artifact != nethack_data::tables::ids::ART_NONARTIFACT
+            && artifact == self.role.quest_artifact
     }
 
     /// Whether `object` is Grimtooth, which is always poisoned.

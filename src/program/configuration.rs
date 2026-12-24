@@ -24,7 +24,7 @@ use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
 use crate::program::playground::FileKind;
-use crate::support::util::leading_integer;
+use nethack_data::support::util::leading_integer;
 
 /// The longest line of a configuration file, with C's newline and NUL.
 const LINE_SIZE: usize = 4 * BUFSZ;

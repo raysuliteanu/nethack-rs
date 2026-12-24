@@ -15,10 +15,10 @@
 //! C: objnam.c
 
 use crate::game::Game;
-use crate::support::util::compare_ignore_case;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
 use grammar::make_singular;
+use nethack_data::support::util::compare_ignore_case;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 pub(crate) mod formatting;
 pub mod grammar;
 pub mod wish_parsing;

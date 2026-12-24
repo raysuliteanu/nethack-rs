@@ -54,10 +54,10 @@ pub(crate) mod worm;
 use std::collections::HashMap;
 
 use crate::game::{MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::MonsterStrategy;
-use crate::tables::MonsterType;
-use crate::tables::Species;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterStrategy;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::Species;
 
 /// The size of `struct monst` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -298,7 +298,7 @@ pub struct MonsterExtensions {
     /// C: ebones
     pub remnant: Option<RemnantInfo>,
     /// What a mimic poses as (`NON_PM` when unset). An `int` in C, kept at
-    /// that width as the save holds it, so not a [`crate::tables::Species`]
+    /// that width as the save holds it, so not a [`nethack_data::tables::Species`]
     /// nor an `Option` of one; wrapped as one where it is read.
     /// C: mcorpsenm
     pub corpse_species: i32,
@@ -464,7 +464,7 @@ pub struct Monster {
     /// C: mw
     pub weapon: Option<ObjectId>,
     /// C: misc_worn_check
-    pub worn_mask: crate::tables::WornSlots,
+    pub worn_mask: nethack_data::tables::WornSlots,
     pub weapon_check: i16,
     /// C: meating
     pub eating_timeout: i32,
@@ -722,15 +722,15 @@ impl crate::game::Game {
         m.state |= MON_MIGRATING;
         m.worm_number = num_segs;
         m.last_move = moves;
-        m.track[2] = crate::support::coord::Coord {
+        m.track[2] = nethack_data::support::coord::Coord {
             x: hero_level.dungeon,
             y: hero_level.level,
         };
-        m.track[1] = crate::support::coord::Coord {
+        m.track[1] = nethack_data::support::coord::Coord {
             x: place.map_or(monster_x, |p| p.x),
             y: place.map_or(monster_y, |p| p.y),
         };
-        m.track[0] = crate::support::coord::Coord {
+        m.track[0] = nethack_data::support::coord::Coord {
             x: arrival_kind,
             y: position_flags,
         };

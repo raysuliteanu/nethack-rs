@@ -14,9 +14,9 @@ use crate::dungeon::level::{D_ISOPEN, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// Steps along the line from `source` to `destination` until `check` says to stop:
 /// if it did, the spot before that.

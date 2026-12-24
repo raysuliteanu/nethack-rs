@@ -76,6 +76,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nethack-data"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "libc",
+]
+
+[[package]]
 name = "nethack-fuzzing"
 version = "0.1.0"
 dependencies = [
@@ -89,6 +97,7 @@ version = "0.1.1"
 dependencies = [
  "bitflags",
  "libc",
+ "nethack-data",
  "thiserror",
 ]
 
@@ -104,6 +113,7 @@ dependencies = [
 name = "nethack-verification"
 version = "0.1.0"
 dependencies = [
+ "nethack-data",
  "nethack-rs",
 ]
 

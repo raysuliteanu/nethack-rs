@@ -28,10 +28,10 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What a zap did to a monster, beyond its own effect.
 #[derive(Clone, Copy, Debug)]
@@ -687,7 +687,7 @@ impl Game {
                 add(true, "single segment");
             } else {
                 let which = self.worm_segment_at(monster, at);
-                let ordinal = crate::support::util::ordinal_suffix(which);
+                let ordinal = nethack_data::support::util::ordinal_suffix(which);
                 add(true, &format!("{which}{ordinal} of {} segments", count + 1));
             }
         }
@@ -809,7 +809,7 @@ impl Game {
                     text.push_str(", mimicking ");
                 }
                 if kind == APPEARANCE_FURNITURE {
-                    let what = crate::tables::DEFSYMS[m.appearance as usize]
+                    let what = nethack_data::tables::DEFSYMS[m.appearance as usize]
                         .explanation
                         .unwrap_or_default();
                     if how.article {
@@ -1141,7 +1141,8 @@ impl Game {
             if !self.resists_blinding(creature) {
                 let s = self.objects.get(source);
                 let (kind, special) = (s.kind, i32::from(s.special));
-                let distance = crate::support::util::distance_squared(s.position, Coord { x, y });
+                let distance =
+                    nethack_data::support::util::distance_squared(s.position, Coord { x, y });
                 if seen {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} is blinded by the flash!"));

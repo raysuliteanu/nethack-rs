@@ -57,7 +57,7 @@ fi
 
 # Prints "role race gender alignment" filecodes, one combination a line.
 combinations() {
-    python3 -I - "$root/src/tables/roles.rs" <<'EOF'
+    python3 -I - "$root/crates/nethack-data/src/tables/roles.rs" <<'EOF'
 import re, sys
 
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -97,7 +97,7 @@ fi
 heroes="$(combinations)"
 count="$(grep -c . <<<"$heroes" || true)"
 if [[ $count -eq 0 ]]; then
-    printf 'no role combinations found in %s\n' "$root/src/tables/roles.rs" >&2
+    printf 'no role combinations found in %s\n' "$root/crates/nethack-data/src/tables/roles.rs" >&2
     exit 1
 fi
 # compare-replay.sh reports a difference on stderr and fails.

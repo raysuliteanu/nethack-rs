@@ -19,8 +19,8 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// Invoked powers that are not properties of the hero.
 /// C: enum invoke_prop_types
@@ -629,7 +629,7 @@ impl Game {
     /// C: artifact.c:count_surround_traps()
     fn hidden_trap_at(&self, x: i16, y: i16) -> bool {
         use crate::dungeon::level::D_TRAPPED;
-        let at = crate::support::coord::Coord { x, y };
+        let at = nethack_data::support::coord::Coord { x, y };
         if crate::display::glyph_is_trap(self.glyph_at(x, y)) {
             return false;
         }

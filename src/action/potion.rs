@@ -15,8 +15,8 @@ use crate::end_of_game::{DelayedKiller, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::ObjectSuitability;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 mod dipping;
 mod drinking;

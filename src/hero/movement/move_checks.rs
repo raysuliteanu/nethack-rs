@@ -18,8 +18,8 @@ use crate::dungeon::level::Terrain;
 use crate::dungeon::level::{D_BROKEN, D_NODOOR};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
-use crate::support::coord::Coord;
-use crate::tables::Species;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
 
 impl Game {
     /// Stops what the hero is doing over several moves, or makes the hero
@@ -144,7 +144,7 @@ impl Game {
             self.display_state.update_status = true;
         } else {
             self.you("pass out from exertion!");
-            self.exercise(crate::tables::ids::A_CON, false);
+            self.exercise(nethack_data::tables::ids::A_CON, false);
             self.fall_asleep(-10, false);
         }
     }
@@ -152,7 +152,10 @@ impl Game {
     /// A doorway with no door or a broken one.
     /// C: hack.c:doorless_door()
     pub(crate) fn doorless_door(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::support::coord::Coord { x, y }) else {
+        let Ok(cell) = self
+            .level
+            .cell(nethack_data::support::coord::Coord { x, y })
+        else {
             return false;
         };
         if cell.terrain != Terrain::Door {
@@ -170,7 +173,7 @@ impl Game {
     /// C: shk.c:block_entry()
     fn block_entry(&mut self, x: i16, y: i16) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let here = self.level.cell(crate::support::coord::Coord {
+        let here = self.level.cell(nethack_data::support::coord::Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -184,7 +187,7 @@ impl Game {
     pub(crate) fn bad_rock(&self, monster_kind: Species, x: i16, y: i16) -> bool {
         let monster_type = &self.monster_types[monster_kind.index()];
         (self.topology.in_sokoban(self.hero.level)
-            && self.object_kind_at(crate::tables::ids::BOULDER, x, y))
+            && self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y))
             || (self.terrain_at(x, y).is_obstructed()
                 && (!monster_type.tunnels() || monster_type.needs_pick() || !self.may_dig(x, y))
                 && !(monster_type.passes_walls() && self.may_pass_wall(x, y)))
@@ -196,7 +199,7 @@ impl Game {
         let t = self.terrain_at(x, y);
         let flags = self
             .level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .map_or(0, |c| c.door_flags);
         !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
     }
@@ -221,7 +224,7 @@ impl Game {
         }
         let location = *self
             .level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .expect("on the map");
         let mut test_diagonal = false;
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
@@ -238,8 +241,9 @@ impl Game {
                 return false;
             } else if location.terrain == Terrain::IronBars {
                 if mode == DO_MOVE
-                    && (self.monster_types[you].has_damage_type(crate::tables::ids::AD_RUST)
-                        || self.monster_types[you].has_damage_type(crate::tables::ids::AD_CORR)
+                    && (self.monster_types[you].has_damage_type(nethack_data::tables::ids::AD_RUST)
+                        || self.monster_types[you]
+                            .has_damage_type(nethack_data::tables::ids::AD_CORR)
                         || self.monster_types[you].metallivorous())
                     && self.still_chewing(x, y)
                 {
@@ -260,8 +264,8 @@ impl Game {
                 && !self.action_context.no_pickup
                 && self.worn.weapon.is_some_and(|w| {
                     let object_type = self.objects.get(w).kind;
-                    object_type == crate::tables::ids::PICK_AXE
-                        || object_type == crate::tables::ids::DWARVISH_MATTOCK
+                    object_type == nethack_data::tables::ids::PICK_AXE
+                        || object_type == nethack_data::tables::ids::DWARVISH_MATTOCK
                 })
             {
                 if mode == DO_MOVE {
@@ -286,9 +290,11 @@ impl Game {
                             None
                         };
                         let buf = match symbol {
-                            Some(s) if s == crate::tables::ids::S_stone => "solid stone".to_owned(),
+                            Some(s) if s == nethack_data::tables::ids::S_stone => {
+                                "solid stone".to_owned()
+                            }
                             Some(s) => crate::object::names::grammar::an(
-                                crate::tables::DEFSYMS[s as usize]
+                                nethack_data::tables::DEFSYMS[s as usize]
                                     .explanation
                                     .unwrap_or_default(),
                             ),
@@ -351,7 +357,7 @@ impl Game {
                         } else if x == hero_x || y == hero_y {
                             if self.blind()
                                 || self.stunned()
-                                || self.current_attribute(crate::tables::ids::A_DEX) < 10
+                                || self.current_attribute(nethack_data::tables::ids::A_DEX) < 10
                                 || self.fumbling()
                             {
                                 if let Some(steed) = self.hero.steed {
@@ -361,7 +367,7 @@ impl Game {
                                     ));
                                 } else {
                                     self.print_message("Ouch!  You bump into a door.");
-                                    self.exercise(crate::tables::ids::A_DEX, false);
+                                    self.exercise(nethack_data::tables::ids::A_DEX, false);
                                 }
                                 // Use this move; running stops by hand.
                                 self.action_context.door_opened = true;
@@ -433,10 +439,11 @@ impl Game {
         }
         // A travel path that crosses no known trap and no water or lava.
         if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
-            let at = crate::support::coord::Coord { x, y };
+            let at = nethack_data::support::coord::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
-                if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {
+                if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE
+                {
                     return mode == TEST_TRAP;
                 }
             }
@@ -474,7 +481,7 @@ impl Game {
             return false;
         }
         let sokoban = self.topology.in_sokoban(self.hero.level);
-        if self.object_kind_at(crate::tables::ids::BOULDER, x, y)
+        if self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
             && (sokoban || !self.hero_passes_walls())
         {
             if mode != TEST_TRAV
@@ -511,17 +518,17 @@ impl Game {
                 }
                 // Don't pick two boulders in a row, unless there's a way
                 // through.
-                if self.object_kind_at(crate::tables::ids::BOULDER, hero_x, hero_y)
+                if self.object_kind_at(nethack_data::tables::ids::BOULDER, hero_x, hero_y)
                     && !self.hero_passes_walls()
                     && !self.could_move_onto_boulder(hero_x, hero_y)
                     && !(self.monster_types[you.index()].tunnels()
                         && !self.monster_types[you.index()].needs_pick())
-                    && self.carrying(crate::tables::ids::PICK_AXE).is_none()
+                    && self.carrying(nethack_data::tables::ids::PICK_AXE).is_none()
                     && self
-                        .carrying(crate::tables::ids::DWARVISH_MATTOCK)
+                        .carrying(nethack_data::tables::ids::DWARVISH_MATTOCK)
                         .is_none()
                     && !self
-                        .carrying(crate::tables::ids::WAN_DIGGING)
+                        .carrying(nethack_data::tables::ids::WAN_DIGGING)
                         .is_some_and(|o| {
                             !self.object_types.types[self.objects.get(o).kind.index()].name_known
                         })

@@ -16,9 +16,9 @@ use super::{
 };
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// What rays are called: wands', spells', breath.
 /// C: flash_types[]

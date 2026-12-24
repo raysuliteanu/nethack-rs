@@ -18,8 +18,8 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{capitalized, verb_tense};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// What burns the slime away.
 enum Cure {

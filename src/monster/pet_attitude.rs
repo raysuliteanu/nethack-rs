@@ -22,8 +22,8 @@ use crate::monster::movement::{
 use crate::monster::pet_movement::FULL_MOON;
 use crate::monster::traits::Creature;
 use crate::monster::{MonsterExtensions, PetMemory};
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Whether egg `object` is too old to hatch.
@@ -483,7 +483,7 @@ impl Game {
                 p.revivals += 1;
                 p.killed_by_hero = false;
                 p.abuse = 0;
-                p.previous_goal = crate::support::coord::Coord { x: -1, y: -1 };
+                p.previous_goal = nethack_data::support::coord::Coord { x: -1, y: -1 };
                 if was_dead || p.hungry_time < moves + 500 {
                     p.hungry_time = moves + 500;
                 }

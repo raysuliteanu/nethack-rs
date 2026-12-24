@@ -28,7 +28,7 @@ use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::{CXN_ARTICLE, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::an;
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Whether `object` is a corpse that turns whoever touches it to stone.

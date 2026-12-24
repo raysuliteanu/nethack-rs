@@ -2,12 +2,12 @@
 //! every object type, the descriptions, the class bases and probability
 //! totals, and the RNG draws.
 
+use nethack_data::rng::GameRng;
 use nethack_oracle::tables::c_objects;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::object::types::{self as o, ObjectTypes};
-use nethack_rs::rng::GameRng;
 use nethack_verification::rng_trace;
 
 #[test]
@@ -52,7 +52,7 @@ fn init_objects_matches_c() {
             "{context}: oc_descr_idx"
         );
         assert!(
-            objects[..nethack_rs::tables::ids::NUM_OBJECTS as usize]
+            objects[..nethack_data::tables::ids::NUM_OBJECTS as usize]
                 .iter()
                 .enumerate()
                 .all(|(object_type, o)| o.oc_name_idx as usize == object_type),

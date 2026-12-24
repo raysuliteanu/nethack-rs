@@ -28,11 +28,11 @@ use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::*;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::*;
 
 /// C: PLNMSG_OBJ_GLOWS
 pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
@@ -42,7 +42,7 @@ pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 /// the corpse remembers its monster (`has_traits`).
 /// C: read.c:cant_revive()
 pub(crate) fn revives_as_other(
-    types: &[crate::tables::MonsterType],
+    types: &[nethack_data::tables::MonsterType],
     species: Species,
     revival: bool,
     has_traits: bool,
@@ -849,7 +849,7 @@ impl Game {
                 }
                 if yours {
                     let whose = if siblings { "Their" } else { "Its" };
-                    let cry = String::from_utf8_lossy(&crate::support::util::ing_suffix(
+                    let cry = String::from_utf8_lossy(&nethack_data::support::util::ing_suffix(
                         self.cry_verb(monster).as_bytes(),
                     ))
                     .into_owned();

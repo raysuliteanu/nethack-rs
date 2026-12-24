@@ -233,12 +233,12 @@ pub struct GameRng {
     /// observed.
     observer: Option<Box<dyn RngObserver>>,
     /// New seeds come from the system each time, not from the caller.
-    pub(crate) uses_system_seeds: bool,
+    pub uses_system_seeds: bool,
 }
 
 /// A seed that nobody can guess.
 /// C: unixmain.c:sys_random_seed()
-pub(crate) fn system_seed() -> u64 {
+pub fn system_seed() -> u64 {
     let mut bytes = [0u8; 8];
     // C's hints files choose these.
     let source = if cfg!(target_os = "linux") {
@@ -291,7 +291,7 @@ impl GameRng {
     /// Seeds `stream` from the platform's seed source (C
     /// `sys_random_seed()`).
     /// C: rnd.c:init_random()
-    pub(crate) fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
+    pub fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
         let seed = if self.uses_system_seeds {
             system_seed()
         } else {
@@ -327,7 +327,7 @@ impl GameRng {
 
     /// Tells the observer, if there is one, that the game enters or leaves
     /// `phase`.
-    pub(crate) fn report_phase(&mut self, phase: GamePhase) {
+    pub fn report_phase(&mut self, phase: GamePhase) {
         if let Some(observer) = &mut self.observer {
             observer.observe(RngEvent::Phase(phase));
         }
@@ -358,7 +358,7 @@ impl GameRng {
 
     /// `base + below(range)`, the C `rn1()` macro.
     #[track_caller]
-    pub(crate) fn range(&mut self, range: i32, base: i32) -> i32 {
+    pub fn range(&mut self, range: i32, base: i32) -> i32 {
         self.below(range) + base
     }
 
@@ -372,7 +372,7 @@ impl GameRng {
     /// Rolls `count` dice with `sides` sides: `count <= dice() <= count * sides`.
     /// C: rnd.c:d()
     #[track_caller]
-    pub(crate) fn dice(&mut self, count: i32, sides: i32) -> i32 {
+    pub fn dice(&mut self, count: i32, sides: i32) -> i32 {
         // C loops `while (n--)`, which for a negative count runs until
         // signed overflow, undefined behaviour (UB-004).
         assert!(
@@ -487,15 +487,15 @@ pub enum RngStream {
 /// order.
 ///
 /// Upstream bug UB-022 (docs/upstream-bugs.md).
-pub(crate) const C_ARGS_RIGHT_TO_LEFT: bool = cfg!(target_arch = "x86_64");
+pub const C_ARGS_RIGHT_TO_LEFT: bool = cfg!(target_arch = "x86_64");
 
-#[cfg(test)]
-pub(crate) mod tests {
+#[cfg(any(test, feature = "test-support"))]
+pub mod tests {
     use super::*;
 
     /// An observer that keeps what it is told.
     #[derive(Default)]
-    pub(crate) struct EventLog(Vec<RngEvent>);
+    pub struct EventLog(Vec<RngEvent>);
 
     impl RngObserver for EventLog {
         fn observe(&mut self, event: RngEvent) {
@@ -505,9 +505,7 @@ pub(crate) mod tests {
 
     /// Stops observing `rng` and returns the bound, result and caller of
     /// each draw the [`EventLog`] set on it was told of.
-    pub(crate) fn take_logged_draws(
-        rng: &mut GameRng,
-    ) -> Vec<(i32, i32, &'static Location<'static>)> {
+    pub fn take_logged_draws(rng: &mut GameRng) -> Vec<(i32, i32, &'static Location<'static>)> {
         let observer: Box<dyn std::any::Any> = rng.take_observer().expect("an observer is set");
         let log = observer
             .downcast::<EventLog>()

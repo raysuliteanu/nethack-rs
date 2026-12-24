@@ -19,9 +19,9 @@ use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::{CORPSE, LOW_PM, NUMMONS, STATUE};
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{CORPSE, LOW_PM, NUMMONS, STATUE};
 use std::ffi::{CStr, c_int};
 
 /// An object a level script asks for.
@@ -73,7 +73,7 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, random_va
             LUA_TNUMBER => ffi::luaL_checkinteger(state, -1) as i32,
             _ => {
                 let text = ffi::luaL_checklstring(state, -1, std::ptr::null_mut());
-                if crate::support::util::compare_ignore_case(
+                if nethack_data::support::util::compare_ignore_case(
                     CStr::from_ptr(text).to_bytes(),
                     b"random",
                 ) != 0
@@ -102,7 +102,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
     crate::lua::guard(state, || {
         // C create_des_coder()
         unsafe { game(state) }.des_coder();
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             CORPSTAT_FEMALE, CORPSTAT_HISTORIC, CORPSTAT_MALE, EGG, FIGURINE, G_IGNORE, G_NOGEN,
             NON_PM, STRANGE_OBJECT, TIN,
         };
@@ -219,7 +219,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                 let mut not_species_object = false;
                 if let Some(wanted_species) = optional_table_string(state, c"montype") {
                     let is = |name: &[u8]| {
-                        crate::support::util::compare_ignore_case(&wanted_species, name) == 0
+                        nethack_data::support::util::compare_ignore_case(&wanted_species, name) == 0
                     };
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
@@ -229,7 +229,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                         not_species_object = true;
                     } else if wanted_species.len() == 1
                         && monster_class_from_char(wanted_species[0])
-                            != crate::tables::ids::MAXMCLASSES
+                            != nethack_data::tables::ids::MAXMCLASSES
                     {
                         species = game.random_species_of_class(
                             monster_class_from_char(wanted_species[0]),
@@ -323,7 +323,9 @@ fn create_object(
     o: &ScriptObject,
     room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<Option<crate::game::ObjectId>, &'static str> {
-    use crate::tables::ids::{COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS};
+    use nethack_data::tables::ids::{
+        COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS,
+    };
     let named = o.name.is_some();
     let (x, y) = location_coord(game, DRY, room, o.coord);
     let c = if o.class >= 0 { o.class } else { 0 };
@@ -372,7 +374,7 @@ fn create_object(
     }
     if let Some(name) = &o.name {
         object = game.name_object(object, name, ONAME_LEVEL_DEF);
-        if game.objects.get(object).kind == crate::tables::ids::SPE_NOVEL {
+        if game.objects.get(object).kind == nethack_data::tables::ids::SPE_NOVEL {
             let index = game.objects.get(object).corpse_species;
             if let Some((index, _)) = game.find_novel(name, index) {
                 game.objects.get_mut(object).corpse_species = index;
@@ -419,7 +421,9 @@ fn create_object(
     {
         // A monster's custom inventory.
         game.remove_object(object);
-        if game.objects.get(object).kind == crate::tables::ids::SADDLE && game.can_saddle(carrier) {
+        if game.objects.get(object).kind == nethack_data::tables::ids::SADDLE
+            && game.can_saddle(carrier)
+        {
             game.put_saddle_on_monster(Some(object), carrier);
         } else {
             game.monster_pick_up(carrier, object);
@@ -443,7 +447,12 @@ fn create_object(
                         .given_name()
                         .unwrap_or_default()
                         .to_owned();
-                    game.artifact_exists(object, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
+                    game.artifact_exists(
+                        object,
+                        &name,
+                        false,
+                        nethack_data::tables::ids::ONAME_NO_FLAGS,
+                    );
                 }
                 game.free_object_tree(object);
                 return Ok(None);

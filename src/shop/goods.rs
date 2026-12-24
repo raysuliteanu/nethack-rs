@@ -22,11 +22,11 @@ use crate::object::names::grammar::possessive;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE, OBJ_INVENT, OBJ_MINVENT, OBJ_ONBILL,
 };
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::SHTYPES;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SHTYPES;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// Why an object changes for the worse.
 /// C: COST_CANCEL and others
@@ -341,7 +341,7 @@ impl Game {
         if o.artifact == 0 {
             return base;
         }
-        match crate::tables::ARTIFACTS[o.artifact as usize].cost {
+        match nethack_data::tables::ARTIFACTS[o.artifact as usize].cost {
             0 => 100 * base,
             cost => cost,
         }
@@ -1056,7 +1056,7 @@ impl Game {
         let female = self.flags.female;
         let title = if t.is_vampire() {
             if female { "dark lady" } else { "dark lord" }
-        } else if self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf) {
+        } else if self.hero_counts_as(PM_ELF, nethack_data::tables::MonsterType::is_elf) {
             if female { "hiril" } else { "hir" }
         } else if !t.is_human() {
             "creature"

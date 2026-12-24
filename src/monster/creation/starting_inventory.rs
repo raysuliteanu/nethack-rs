@@ -11,11 +11,11 @@
 //! C: makemon.c
 
 use crate::game::{A_LAWFUL, Game, MonsterId};
-use crate::support::util::sign_of;
-use crate::tables::MonsterType;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Gives an armed monster its weapons (and some its armor).
@@ -784,7 +784,7 @@ impl Game {
                             QUARTERSTAFF
                         }
                     };
-                    let (object_type, artifact) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let (object_type, artifact) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                         let artifact = self.rng.below(13) == 0;
                         (draw_object_type(self), artifact)
                     } else {

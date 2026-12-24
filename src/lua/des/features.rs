@@ -27,7 +27,7 @@ use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 use std::ffi::{CStr, c_int};
 
 /// C: sp_lev.c:lspo_door()
@@ -160,7 +160,7 @@ fn create_door(
         !crate::dungeon::level::is_on_map(x, y)
             || game
                 .level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .expect("isok")
                 .terrain
                 .is_obstructed()
@@ -218,7 +218,10 @@ fn create_door(
                 }
             }
         }
-        if game.level.door_ok(crate::support::coord::Coord { x, y }) {
+        if game
+            .level
+            .door_ok(nethack_data::support::coord::Coord { x, y })
+        {
             placed = true;
             break;
         }
@@ -238,14 +241,14 @@ fn create_door(
     // C's levl[][].doormask is a 5-bit field, which drops D_SECRET from a
     // "secret" door's mask; finding the door closes it.
     game.level
-        .cell_mut(crate::support::coord::Coord { x, y })
+        .cell_mut(nethack_data::support::coord::Coord { x, y })
         .expect("set above")
         .door_flags = (mask & 0x1f) as u8;
 }
 
 /// C: sp_lev.c:sel_set_door()
 fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
-    let position = crate::support::coord::Coord { x, y };
+    let position = nethack_data::support::coord::Coord { x, y };
     let cell = game.level.cell_mut(position).expect("isok");
     if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
         cell.terrain = if door_flags & D_SECRET != 0 {
@@ -270,7 +273,7 @@ pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
     let terrain = |x: i16, y: i16| {
         crate::dungeon::level::is_on_map(x, y).then(|| {
             game.level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .expect("isok")
                 .terrain
         })
@@ -297,7 +300,7 @@ pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
         );
     }
     game.level
-        .cell_mut(crate::support::coord::Coord { x, y })
+        .cell_mut(nethack_data::support::coord::Coord { x, y })
         .expect("isok")
         .horizontal = (wall_left || wall_right) && !(wall_up && wall_down);
 }
@@ -374,7 +377,7 @@ fn create_altar(
         return Ok(());
     }
     let altar_mask = script_alignment_mask(game, script_mask)?;
-    let position = crate::support::coord::Coord { x, y };
+    let position = nethack_data::support::coord::Coord { x, y };
     game.level.cell_mut(position).expect("set above").door_flags = altar_mask as u8;
     if !room_is_temple || shrine == 0 {
         return Ok(());
@@ -510,7 +513,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         // impossible() and made west.
         let lava = game
             .level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .expect("isok")
             .terrain
             == Terrain::LavaPool;
@@ -522,13 +525,13 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         };
         let wall = game
             .level
-            .cell(crate::support::coord::Coord { x: x2, y: y2 })
+            .cell(nethack_data::support::coord::Coord { x: x2, y: y2 })
             .expect("on the map")
             .terrain;
         if wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall {
             let (a, b) = (
-                crate::support::coord::Coord { x, y },
-                crate::support::coord::Coord { x: x2, y: y2 },
+                nethack_data::support::coord::Coord { x, y },
+                nethack_data::support::coord::Coord { x: x2, y: y2 },
             );
             if db_open != 0 {
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
@@ -646,7 +649,7 @@ pub(super) unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) 
 fn selection_set_wall_property(game: &mut Game, x: i16, y: i16, prop: u8) {
     let cell = game
         .level
-        .cell_mut(crate::support::coord::Coord { x, y })
+        .cell_mut(nethack_data::support::coord::Coord { x, y })
         .expect("isok");
     if cell.terrain <= Terrain::DrawbridgeWall
         || cell.terrain == Terrain::Tree
@@ -805,7 +808,7 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
         return;
     };
     // Just outside each door.
-    let step = |c: &mut crate::support::coord::Coord, wall: i32| match wall {
+    let step = |c: &mut nethack_data::support::coord::Coord, wall: i32| match wall {
         W_NORTH => c.y -= 1,
         W_SOUTH => c.y += 1,
         W_WEST => c.x -= 1,
@@ -815,7 +818,7 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
     step(&mut org, source.2);
     step(&mut corridor_end, destination.2);
     let mut level = std::mem::take(&mut game.level);
-    let mut rng = std::mem::replace(&mut game.rng, crate::rng::GameRng::new(0, 0));
+    let mut rng = std::mem::replace(&mut game.rng, nethack_data::rng::GameRng::new(0, 0));
     level.dig_corridor(
         org,
         corridor_end,
@@ -836,7 +839,7 @@ fn search_door(
     room: usize,
     wall: i32,
     mut count: i32,
-) -> Option<crate::support::coord::Coord> {
+) -> Option<nethack_data::support::coord::Coord> {
     let r = &game.level.rooms[room];
     let (dx, dy, mut xx, mut yy) = match wall {
         W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
@@ -848,12 +851,12 @@ fn search_door(
     while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
         let t = game
             .level
-            .cell(crate::support::coord::Coord { x: xx, y: yy })
+            .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
             .expect("by the room")
             .terrain;
         if t == Terrain::Door || t == Terrain::SecretDoor {
             if count <= 0 {
-                return Some(crate::support::coord::Coord { x: xx, y: yy });
+                return Some(nethack_data::support::coord::Coord { x: xx, y: yy });
             }
             count -= 1;
         }
@@ -889,11 +892,11 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         if crate::dungeon::level::is_on_map(x, y)
             && game
-                .trap_at(crate::support::coord::Coord { x, y })
+                .trap_at(nethack_data::support::coord::Coord { x, y })
                 .is_none()
         {
             game.level
-                .cell_mut(crate::support::coord::Coord { x, y })
+                .cell_mut(nethack_data::support::coord::Coord { x, y })
                 .expect("isok")
                 .terrain = Terrain::Grave;
             game.make_grave_at(Coord { x, y }, text.as_deref());
@@ -1023,14 +1026,14 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
             let set = |game: &mut Game, x: i16, y: i16| {
                 let cell = game
                     .level
-                    .cell_mut(crate::support::coord::Coord { x, y })
+                    .cell_mut(nethack_data::support::coord::Coord { x, y })
                     .expect("on the map");
                 cell.terrain = feature_kind;
                 cell.door_flags = 0;
             };
             if game
                 .level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .expect("on the map")
                 .terrain
                 != Terrain::Door
@@ -1164,7 +1167,7 @@ pub(super) unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c
             for i in 1..=argument_count {
                 let s = CStr::from_ptr(ffi::luaL_checklstring(state, i, std::ptr::null_mut()));
                 let s = s.to_bytes();
-                let is = |w: &[u8]| crate::support::util::compare_ignore_case(s, w) == 0;
+                let is = |w: &[u8]| nethack_data::support::util::compare_ignore_case(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
                 let coder = game
@@ -1285,7 +1288,7 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
         let room = script_current_room(game);
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
-        if let Some(t) = game.trap_at(crate::support::coord::Coord { x, y }) {
+        if let Some(t) = game.trap_at(nethack_data::support::coord::Coord { x, y }) {
             game.level.traps.remove(t);
         }
         game.des_coder().script_set_locations[crate::dungeon::level::cell_index(x, y)] = true;
@@ -1295,7 +1298,7 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
                 level: hero_level.level + if up { -1 } else { 1 },
                 ..hero_level
             };
-            let position = crate::support::coord::Coord { x, y };
+            let position = nethack_data::support::coord::Coord { x, y };
             game.level.cell_mut(position).expect("isok").terrain =
                 crate::dungeon::level::Terrain::Ladder;
             game.level.stairway_add(position, up, true, destination);
@@ -1495,7 +1498,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
             if crate::dungeon::level::is_on_map(x, y) {
                 let cell = game
                     .level
-                    .cell_mut(crate::support::coord::Coord { x, y })
+                    .cell_mut(nethack_data::support::coord::Coord { x, y })
                     .expect("isok");
                 if !(Terrain::Stairs..=Terrain::Altar).contains(&cell.terrain) {
                     cell.terrain = kind;
@@ -1503,7 +1506,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
             }
             if game
                 .level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .ok()
                 .map(|c| c.terrain)
                 != Some(kind)
@@ -1527,7 +1530,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
                     }
                     let cell = game
                         .level
-                        .cell_mut(crate::support::coord::Coord { x, y })
+                        .cell_mut(nethack_data::support::coord::Coord { x, y })
                         .expect("isok");
                     if value != 0 {
                         cell.door_flags |= flag;
@@ -1618,29 +1621,35 @@ pub(super) unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int
 /// Creates a statue trap at a random location in the current room.
 /// C `trap_types[]` in `sp_lev.c`; "random" is -1.
 const TRAP_TYPES: [(&[u8], i32); 24] = [
-    (b"arrow", crate::tables::ids::ARROW_TRAP),
-    (b"dart", crate::tables::ids::DART_TRAP),
-    (b"falling rock", crate::tables::ids::ROCKTRAP),
-    (b"board", crate::tables::ids::SQKY_BOARD),
-    (b"bear", crate::tables::ids::BEAR_TRAP),
-    (b"land mine", crate::tables::ids::LANDMINE),
-    (b"rolling boulder", crate::tables::ids::ROLLING_BOULDER_TRAP),
-    (b"sleep gas", crate::tables::ids::SLP_GAS_TRAP),
-    (b"rust", crate::tables::ids::RUST_TRAP),
-    (b"fire", crate::tables::ids::FIRE_TRAP),
-    (b"pit", crate::tables::ids::PIT),
-    (b"spiked pit", crate::tables::ids::SPIKED_PIT),
-    (b"hole", crate::tables::ids::HOLE),
-    (b"trap door", crate::tables::ids::TRAPDOOR),
-    (b"teleport", crate::tables::ids::TELEP_TRAP),
-    (b"level teleport", crate::tables::ids::LEVEL_TELEP),
-    (b"magic portal", crate::tables::ids::MAGIC_PORTAL),
-    (b"web", crate::tables::ids::WEB),
-    (b"statue", crate::tables::ids::STATUE_TRAP),
-    (b"magic", crate::tables::ids::MAGIC_TRAP),
-    (b"anti magic", crate::tables::ids::ANTI_MAGIC),
-    (b"polymorph", crate::tables::ids::POLY_TRAP),
-    (b"vibrating square", crate::tables::ids::VIBRATING_SQUARE),
+    (b"arrow", nethack_data::tables::ids::ARROW_TRAP),
+    (b"dart", nethack_data::tables::ids::DART_TRAP),
+    (b"falling rock", nethack_data::tables::ids::ROCKTRAP),
+    (b"board", nethack_data::tables::ids::SQKY_BOARD),
+    (b"bear", nethack_data::tables::ids::BEAR_TRAP),
+    (b"land mine", nethack_data::tables::ids::LANDMINE),
+    (
+        b"rolling boulder",
+        nethack_data::tables::ids::ROLLING_BOULDER_TRAP,
+    ),
+    (b"sleep gas", nethack_data::tables::ids::SLP_GAS_TRAP),
+    (b"rust", nethack_data::tables::ids::RUST_TRAP),
+    (b"fire", nethack_data::tables::ids::FIRE_TRAP),
+    (b"pit", nethack_data::tables::ids::PIT),
+    (b"spiked pit", nethack_data::tables::ids::SPIKED_PIT),
+    (b"hole", nethack_data::tables::ids::HOLE),
+    (b"trap door", nethack_data::tables::ids::TRAPDOOR),
+    (b"teleport", nethack_data::tables::ids::TELEP_TRAP),
+    (b"level teleport", nethack_data::tables::ids::LEVEL_TELEP),
+    (b"magic portal", nethack_data::tables::ids::MAGIC_PORTAL),
+    (b"web", nethack_data::tables::ids::WEB),
+    (b"statue", nethack_data::tables::ids::STATUE_TRAP),
+    (b"magic", nethack_data::tables::ids::MAGIC_TRAP),
+    (b"anti magic", nethack_data::tables::ids::ANTI_MAGIC),
+    (b"polymorph", nethack_data::tables::ids::POLY_TRAP),
+    (
+        b"vibrating square",
+        nethack_data::tables::ids::VIBRATING_SQUARE,
+    ),
     (b"random", -1),
 ];
 
@@ -1649,7 +1658,9 @@ const TRAP_TYPES: [(&[u8], i32); 24] = [
 fn trap_type_by_name(name: &[u8]) -> Option<i32> {
     TRAP_TYPES
         .iter()
-        .find(|(candidate, _)| crate::support::util::compare_ignore_case(candidate, name) == 0)
+        .find(|(candidate, _)| {
+            nethack_data::support::util::compare_ignore_case(candidate, name) == 0
+        })
         .map(|&(_, trap_type)| trap_type)
 }
 
@@ -1698,13 +1709,13 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                     if ffi::lua_type(state, -1) == LUA_TTABLE {
                         let (low_x, low_y) = table_coord_at(state, -1).unwrap_or((-1, -1));
                         game(state).level_generation.launch_place =
-                            crate::support::coord::Coord { x: low_x, y: low_y };
+                            nethack_data::support::coord::Coord { x: low_x, y: low_y };
                     }
                     ffi::lua_settop(state, -2);
                 }
             }
             let Some(trap_type) =
-                trap_type.filter(|&trap_type| trap_type != crate::tables::ids::NO_TRAP)
+                trap_type.filter(|&trap_type| trap_type != nethack_data::tables::ids::NO_TRAP)
             else {
                 return raise_error(state, "Unknown trap type");
             };
@@ -1719,7 +1730,7 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 ScriptCoord::from_script(x, y),
                 room,
             );
-            game.level_generation.launch_place = crate::support::coord::Coord { x: 0, y: 0 };
+            game.level_generation.launch_place = nethack_data::support::coord::Coord { x: 0, y: 0 };
         }
         0
     })
@@ -1738,9 +1749,9 @@ fn create_trap(
     use crate::dungeon::trap::{
         MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN,
     };
-    if trap_type == crate::tables::ids::VIBRATING_SQUARE {
+    if trap_type == nethack_data::tables::ids::VIBRATING_SQUARE {
         let position = game.pick_vibrating_square_location();
-        game.make_trap(position, crate::tables::ids::VIBRATING_SQUARE);
+        game.make_trap(position, nethack_data::tables::ids::VIBRATING_SQUARE);
         return;
     }
     let (x, y) = if let Some(room) = room {
@@ -1751,7 +1762,7 @@ fn create_trap(
             let (x, y) = location_coord(game, DRY, room, coordinate);
             let terrain = game
                 .level
-                .cell(crate::support::coord::Coord { x, y })
+                .cell(nethack_data::support::coord::Coord { x, y })
                 .expect("get_location() keeps to the map")
                 .terrain;
             if !matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
@@ -1777,7 +1788,7 @@ fn create_trap(
         trap_type,
         flags,
         None,
-        Some(crate::support::coord::Coord { x, y }),
+        Some(nethack_data::support::coord::Coord { x, y }),
     );
 }
 
@@ -1790,7 +1801,7 @@ fn free_room_location(
 ) -> (i16, i16) {
     let is_room = |game: &Game, x, y| {
         game.level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .is_ok_and(|cell| cell.terrain == Terrain::Room)
     };
     let (mut try_x, mut try_y) = location_coord(game, DRY, Some(room), coordinate);

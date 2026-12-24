@@ -6,13 +6,13 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::path::Path;
 
+use nethack_data::rng::GameRng;
 use nethack_oracle::things::{c_nobj_chain, c_timers};
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Level;
 use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::rng::GameRng;
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;

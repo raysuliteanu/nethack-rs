@@ -23,9 +23,9 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
 use crate::object::names::grammar::make_plural;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.
 /// C: F_LOOTED
@@ -78,7 +78,7 @@ impl Game {
         if self.vision.can_see_location(x, y) {
             let glyph = self.glyph_at(x, y);
             let cloud = crate::display::glyph_is_map_symbol(glyph)
-                && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_cloud;
+                && crate::display::glyph_map_symbol(glyph) == nethack_data::tables::ids::S_cloud;
             if !cloud {
                 self.print_message_the("fountain dries up!");
             }
@@ -265,7 +265,7 @@ impl Game {
             || self.hero_at(x, y)
             || self
                 .rng
-                .below(1 + crate::support::util::chebyshev_distance(hero, Coord { x, y }))
+                .below(1 + nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }))
                 != 0
             || self.terrain_at(x, y) != Terrain::Room
             || self.object_kind_at(BOULDER, x, y)
@@ -1006,7 +1006,7 @@ impl Game {
         if self.terrain_at(x, y) == Terrain::Room {
             self.print_message_the("sink vanishes.");
         } else {
-            let what = crate::tables::DEFSYMS[symbol as usize]
+            let what = nethack_data::tables::DEFSYMS[symbol as usize]
                 .explanation
                 .unwrap_or_default();
             let what = crate::object::names::grammar::an(what);

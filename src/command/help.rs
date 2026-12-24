@@ -25,9 +25,9 @@ use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE, key_text,
 };
-use crate::support::string_util::pattern_match_ignore_case;
-use crate::support::util::find_substring_ignore_case;
-use crate::tables::{Command, EXTCMDLIST};
+use nethack_data::support::string_util::pattern_match_ignore_case;
+use nethack_data::support::util::find_substring_ignore_case;
+use nethack_data::tables::{Command, EXTCMDLIST};
 
 /// What a line of the help menu shows.
 #[derive(Clone, Copy)]
@@ -727,7 +727,7 @@ impl Game {
                 Some(Choice::SwitchAutocomplete) => only_autocompleted = !only_autocompleted,
                 Some(Choice::StartSearch) => {
                     let line = self.ask_line("Extended command list search phrase?");
-                    let line = crate::support::util::collapse_spaces(line.as_bytes());
+                    let line = nethack_data::support::util::collapse_spaces(line.as_bytes());
                     if line.is_empty() || line[0] == ESC {
                         break;
                     }

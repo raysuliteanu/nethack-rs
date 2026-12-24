@@ -16,7 +16,7 @@
 
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// How many passages of one book are kept track of.
 /// C: MAXPASSAGES

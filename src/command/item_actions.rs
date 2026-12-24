@@ -26,8 +26,8 @@ use crate::monster::body_parts::HAND;
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
-use crate::tables::EXTCMDLIST;
-use crate::tables::ids::*;
+use nethack_data::tables::EXTCMDLIST;
+use nethack_data::tables::ids::*;
 
 /// The commands a menu line queues: each a command's name, then the keys
 /// that answer its prompts.

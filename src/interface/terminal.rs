@@ -1999,7 +1999,7 @@ impl WindowPort for TerminalWindowPort {
         }
         for line in text.split_inclusive(|&byte| byte == b'\n') {
             let line = line.strip_suffix(b"\n").unwrap_or(line);
-            let line = crate::support::util::expand_tabs(line);
+            let line = nethack_data::support::util::expand_tabs(line);
             self.put_text(window, TextAttribute::NONE, &line);
             if self.window(window).stopped {
                 break;

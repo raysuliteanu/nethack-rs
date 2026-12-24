@@ -32,12 +32,12 @@ use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// How good an alignment record is.
 /// C: PIOUS, DEVOUT, FERVENT, STRIDENT
@@ -2367,7 +2367,7 @@ impl Game {
         self.hero.prayer_timeout = self.random_around(300 + 50 * count);
         self.exercise(A_WIS, true);
         let artifact = usize::from(self.objects.get(gift).artifact as u8);
-        let name = crate::tables::ARTIFACTS[artifact]
+        let name = nethack_data::tables::ARTIFACTS[artifact]
             .name
             .expect("a real artifact");
         let god = self.alignment_god_name(self.hero.alignment.kind);
@@ -2726,7 +2726,7 @@ impl Game {
         // get a role which does have one.
         let role = loop {
             let which = crate::hero::role::random_role(&mut self.rng, true) as usize;
-            let role = &crate::tables::ROLES[which];
+            let role = &nethack_data::tables::ROLES[which];
             if role.lawful_god.is_some() {
                 break role;
             }

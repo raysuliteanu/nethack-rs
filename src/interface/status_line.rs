@@ -19,13 +19,13 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::game::Game;
-use crate::tables::ArtifactNumber;
-use crate::tables::Species;
-use crate::tables::ids::*;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
 pub(super) use highlights::ConditionStyles;
 use highlights::HighlightRule;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// The fields stay `usize` integers rather than an enum: nearly every use
 /// indexes a `[_; MAXBLSTATS]` array or loops over `0..MAXBLSTATS`, and the
@@ -325,7 +325,7 @@ impl Game {
     /// The title of a player monster of type `species` at `level`.
     /// C: botl.c:rank_of()
     pub(crate) fn rank_title_of(&self, level: i32, species: Species, female: bool) -> &'static str {
-        let role = crate::tables::ROLES
+        let role = nethack_data::tables::ROLES
             .iter()
             .find(|r| r.name.male.is_some() && r.species == species)
             .unwrap_or(&self.role);
@@ -1112,7 +1112,7 @@ fn second_status_layout(parts: [&str; 6]) -> String {
     } else {
         format!("{health} {conditions} {place} {experience} {time}{version}")
     };
-    let line = crate::support::util::collapse_spaces(line.as_bytes());
+    let line = nethack_data::support::util::collapse_spaces(line.as_bytes());
     String::from_utf8_lossy(&line).into_owned()
 }
 

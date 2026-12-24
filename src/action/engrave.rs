@@ -18,10 +18,10 @@ use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// Engraving types.
 /// C: engr_type
@@ -158,7 +158,7 @@ impl Game {
     /// C: trap.c:uteetering_at_seen_pit()
     /// C: trap.c:uescaped_shaft()
     pub(crate) fn can_reach_floor(&self, check_pit: bool) -> bool {
-        use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
+        use nethack_data::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
         let you = &self.monster_types[self.hero.current_species.index()];
         let on_planes = self.topology.is_named(self.hero.level, "air")
             || self.topology.is_named(self.hero.level, "water");
@@ -185,10 +185,10 @@ impl Game {
         }
         if check_pit && let Some(t) = self.trap_at(self.hero.position) {
             let trap = &self.level.traps[t];
-            let is_pit = trap.kind == crate::tables::ids::PIT as u8
-                || trap.kind == crate::tables::ids::SPIKED_PIT as u8;
-            let is_hole = trap.kind == crate::tables::ids::HOLE as u8
-                || trap.kind == crate::tables::ids::TRAPDOOR as u8;
+            let is_pit = trap.kind == nethack_data::tables::ids::PIT as u8
+                || trap.kind == nethack_data::tables::ids::SPIKED_PIT as u8;
+            let is_hole = trap.kind == nethack_data::tables::ids::HOLE as u8
+                || trap.kind == nethack_data::tables::ids::TRAPDOOR as u8;
             let teetering = is_pit
                 && trap.seen
                 && !(self.hero.trap_turns != 0
@@ -628,7 +628,8 @@ impl Game {
                             attempt.kind = kind;
                         }
                         let i = self.rng.below(BLIND_WRITING.len() as i32) as usize;
-                        let text = crate::support::util::xor_crypt(BLIND_WRITING[i].as_bytes());
+                        let text =
+                            nethack_data::support::util::xor_crypt(BLIND_WRITING[i].as_bytes());
                         attempt.wand_text = String::from_utf8_lossy(&text).into_owned();
                     } else {
                         attempt.kind = 0;
@@ -922,7 +923,7 @@ impl Game {
         // In a grave, C's `disturbed` is the same bit as `horizontal`.
         let cell = self
             .level
-            .cell_mut(crate::support::coord::Coord { x, y })
+            .cell_mut(nethack_data::support::coord::Coord { x, y })
             .expect("a grave");
         cell.horizontal = true;
         self.make_monster(Some(PM_GHOUL), Coord { x, y }, NO_MM_FLAGS);
@@ -1177,7 +1178,7 @@ impl Game {
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
         let query = format!("What do you want to {engrave_verb} the {surface_name} here?");
         let answer = self.ask_line(&query);
-        let mut text = crate::support::util::collapse_spaces(answer.as_bytes());
+        let mut text = nethack_data::support::util::collapse_spaces(answer.as_bytes());
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match object {

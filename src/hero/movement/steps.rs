@@ -25,10 +25,10 @@ use super::{
 };
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::NO_MM_FLAGS;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::NO_MM_FLAGS;
 
 impl Game {
     /// Under water, the hero is pushed aside, or is too heavy to get out:
@@ -77,7 +77,7 @@ impl Game {
             self.hero_pushes_bubble();
         }
         self.move_attempt = 0;
-        self.loop_state.kicked_location = crate::support::coord::Coord { x: 0, y: 0 };
+        self.loop_state.kicked_location = nethack_data::support::coord::Coord { x: 0, y: 0 };
     }
 
     /// C: hack.c:maybe_smudge_engr()
@@ -121,7 +121,7 @@ impl Game {
         {
             if load < OVERLOADED {
                 self.you("don't have enough stamina to move.");
-                self.exercise(crate::tables::ids::A_CON, false);
+                self.exercise(nethack_data::tables::ids::A_CON, false);
             } else {
                 self.you("collapse under your load.");
             }
@@ -185,9 +185,9 @@ impl Game {
     /// C: monmove.c:m_postmove_effect()
     fn hero_leaves_cloud(&mut self, x: i16, y: i16) {
         match self.hero.current_species {
-            crate::tables::ids::PM_HEZROU => self.create_gas_cloud(x, y, 1, 8), // Stench.
+            nethack_data::tables::ids::PM_HEZROU => self.create_gas_cloud(x, y, 1, 8), // Stench.
             // Harmless vapor.
-            crate::tables::ids::PM_STEAM_VORTEX => self.create_gas_cloud(x, y, 1, 0),
+            nethack_data::tables::ids::PM_STEAM_VORTEX => self.create_gas_cloud(x, y, 1, 0),
             _ => {}
         }
     }
@@ -201,7 +201,7 @@ impl Game {
     /// Whether the hero cannot move diagonally.
     /// C macro: hack.h:NODIAG()
     fn hero_moves_like_grid_bug(&self) -> bool {
-        self.hero.current_species == crate::tables::ids::PM_GRID_BUG
+        self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG
     }
 
     /// Picks a random direction, for an impaired hero.
@@ -316,7 +316,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = hero_x;
         self.hero.previous_position.y = hero_y;
-        self.projectile_position = crate::support::coord::Coord { x, y };
+        self.projectile_position = nethack_data::support::coord::Coord { x, y };
         let glyph = self.glyph_at(x, y);
         let mut displaces = false;
         if let Some(monster) = monster {
@@ -334,7 +334,7 @@ impl Game {
         }
         let location = self
             .level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .expect("on the map")
             .terrain;
         if !displaces && !self.may_step_to(x, y, location) {
@@ -395,7 +395,7 @@ impl Game {
         }
         let you = &self.monster_types[self.hero.current_species.index()];
         if you.hides_under()
-            || you.symbol == crate::tables::ids::S_EEL
+            || you.symbol == nethack_data::tables::ids::S_EEL
             || self.hero.dx != 0
             || self.hero.dy != 0
         {
@@ -442,7 +442,7 @@ impl Game {
     /// Whether mimic `monster` poses as a closed door.
     /// C macro: monst.h:is_door_mappear()
     fn looks_like_door(&self, monster: MonsterId) -> bool {
-        use crate::tables::ids::{S_hcdoor, S_vcdoor};
+        use nethack_data::tables::ids::{S_hcdoor, S_vcdoor};
         let m = self.monsters.get(monster);
         m.appearance_kind() == crate::monster::creation::APPEARANCE_FURNITURE
             && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
@@ -532,10 +532,10 @@ impl Game {
                 return false;
             }
             let web = self
-                .trap_at(crate::support::coord::Coord { x, y })
+                .trap_at(nethack_data::support::coord::Coord { x, y })
                 .filter(|&t| {
                     let trap = &self.level.traps[t];
-                    trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
+                    trap.seen && i32::from(trap.kind) == nethack_data::tables::ids::WEB
                 });
             if let Some(web) = web {
                 self.hero_cuts_web(web);
@@ -598,7 +598,7 @@ impl Game {
                 self.set_weapon(None);
             }
             self.remove_from_inventory(object);
-            let acid = self.objects.get(object).kind == crate::tables::ids::POT_ACID;
+            let acid = self.objects.get(object).kind == nethack_data::tables::ids::POT_ACID;
             let in_view = !self.blind();
             self.break_message(object, in_view);
             self.break_object(
@@ -630,11 +630,11 @@ impl Game {
         let o = self.objects.get(object);
         if matches!(
             o.kind,
-            crate::tables::ids::WAR_HAMMER | crate::tables::ids::HEAVY_IRON_BALL
+            nethack_data::tables::ids::WAR_HAMMER | nethack_data::tables::ids::HEAVY_IRON_BALL
         ) {
             // An iron ball's weight is normally 480 but can be increased by
             // increments of 160.
-            let bonus = if o.kind == crate::tables::ids::HEAVY_IRON_BALL {
+            let bonus = if o.kind == nethack_data::tables::ids::HEAVY_IRON_BALL {
                 o.weight as i32 / 160
             } else {
                 i32::from(o.special)
@@ -654,7 +654,7 @@ impl Game {
     /// The hero cuts through `web`, or tries to.
     /// C: hack.c:domove_fight_web()
     fn hero_cuts_web(&mut self, web: usize) {
-        use crate::tables::ids::{AD_FIRE, ART_STING, P_UNSKILLED};
+        use nethack_data::tables::ids::{AD_FIRE, ART_STING, P_UNSKILLED};
         let at = self.level.traps[web].position;
         let weapon = self.worn.weapon;
         let skill = self.wielded_weapon_skill_type();
@@ -746,7 +746,7 @@ impl Game {
         let squeezes = |g: &Self, species: Species| {
             g.bad_rock(species, x, old_y) && g.bad_rock(species, old_x, y)
         };
-        m.species == crate::tables::ids::PM_DISPLACER_BEAST
+        m.species == nethack_data::tables::ids::PM_DISPLACER_BEAST
             && self.rng.below(2) == 0
             && m.believed_hero_position == (Coord { x: old_x, y: old_y })
             && !m.is_helpless()
@@ -757,10 +757,15 @@ impl Game {
             && self.hero.steed.is_none()
             && !(dx != 0
                 && dy != 0
-                && (self.hero.current_species == crate::tables::ids::PM_GRID_BUG
+                && (self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG
                     || squeezes(self, m.species)
                     || squeezes(self, self.hero.current_species)))
-            && self.good_position(old_x, old_y, Some(&m), crate::tables::ids::GP_ALLOW_U)
+            && self.good_position(
+                old_x,
+                old_y,
+                Some(&m),
+                nethack_data::tables::ids::GP_ALLOW_U,
+            )
     }
 
     /// `monster` takes the place that the hero has just left for its own.
@@ -807,7 +812,7 @@ impl Game {
         self.action_context.force_fight
             || !self.monsters.get(monster).undetected
             || self.senses_monster(monster)
-            || ((t.hides_under() || t.symbol == crate::tables::ids::S_EEL)
+            || ((t.hides_under() || t.symbol == nethack_data::tables::ids::S_EEL)
                 && !self.is_safe_monster(monster))
     }
 
@@ -824,7 +829,7 @@ impl Game {
     fn swaps_with_pet(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         use crate::monster::movement::{NO_TRAP_FLAGS, TrapResult};
         use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
-        use crate::tables::ids::BOULDER;
+        use nethack_data::tables::ids::BOULDER;
         const TOO_HEAVY: i32 = 600;
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         // Upstream bug UB-036 (docs/upstream-bugs.md): bug-compatible with C,
@@ -833,17 +838,17 @@ impl Game {
         // Seemimic/newsym should be done before moving hero, otherwise the
         // display code will draw the hero here before we possibly cancel the
         // swap below.
-        self.hero.position = crate::support::coord::Coord { x: old_x, y: old_y };
+        self.hero.position = nethack_data::support::coord::Coord { x: old_x, y: old_y };
         self.monsters.get_mut(monster).undetected = false;
         if self.monsters.get(monster).appearance_kind()
             != crate::monster::creation::APPEARANCE_NOTHING
         {
             self.reveal_mimic(monster);
         }
-        self.hero.position = crate::support::coord::Coord { x, y }; // Resume swapping positions.
+        self.hero.position = nethack_data::support::coord::Coord { x, y }; // Resume swapping positions.
         let t = self.monster_type_of(monster);
         let trap = self
-            .trap_at(crate::support::coord::Coord { x, y })
+            .trap_at(nethack_data::support::coord::Coord { x, y })
             .filter(|_| self.monsters.get(monster).trapped);
         if trap.is_none() {
             self.monsters.get_mut(monster).trapped = false;
@@ -860,7 +865,7 @@ impl Game {
         let load = self.monster_load(monster);
         let species = Species(t.index as i16);
         let peaceful = self.monsters.get(monster).peaceful;
-        let why = if diagonal && species == crate::tables::ids::PM_GRID_BUG {
+        let why = if diagonal && species == nethack_data::tables::ids::PM_GRID_BUG {
             Some("can't move diagonally.".to_owned())
         } else if with_boulder
             && !(t.is_very_small()
@@ -889,12 +894,12 @@ impl Game {
             let fixed = m.is_priest
                 || m.is_shopkeeper
                 || m.is_guard
-                || species == crate::tables::ids::PM_ORACLE
+                || species == nethack_data::tables::ids::PM_ORACLE
                 || m.id == self.quest_status.leader_id; // These stay where they are.
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), NO_MM_FLAGS)
                 || self
-                    .trap_at(crate::support::coord::Coord { x: old_x, y: old_y })
+                    .trap_at(nethack_data::support::coord::Coord { x: old_x, y: old_y })
                     .is_some()
                 || fixed
         } {
@@ -1019,7 +1024,7 @@ impl Game {
             && !self.confusion()
             && reckless
             && let Some(trap) = self
-                .trap_at(crate::support::coord::Coord { x, y })
+                .trap_at(nethack_data::support::coord::Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
         {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -1037,7 +1042,7 @@ impl Game {
         let on_ice = !self.levitation() && self.is_ice(hero_x, hero_y);
         use crate::hero::attributes::TIMEOUT;
         use crate::monster::traits::Creature;
-        use crate::tables::ids::{FROMOUTSIDE, FUMBLING};
+        use nethack_data::tables::ids::{FROMOUTSIDE, FUMBLING};
         let skater = self.hero.steed.map_or(Creature::Hero, Creature::Monster);
         let t = self.creature_type(skater);
         let sure_footed = || {
@@ -1051,7 +1056,7 @@ impl Game {
                 || t.is_whirly()
         };
         if on_ice && !sure_footed() {
-            let cold_resistant = self.has_property(crate::tables::ids::COLD_RES);
+            let cold_resistant = self.has_property(nethack_data::tables::ids::COLD_RES);
             if self.rng.below(if cold_resistant { 3 } else { 2 }) == 0 {
                 let fumbling = &mut self.hero.properties[FUMBLING].intrinsic;
                 // Slip on next move.
@@ -1085,11 +1090,11 @@ impl Game {
     /// `msg`.
     /// C: hack.c:avoid_moving_on_trap()
     fn avoid_moving_on_trap(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let Some(t) = self.trap_at(crate::support::coord::Coord { x, y }) else {
+        let Some(t) = self.trap_at(nethack_data::support::coord::Coord { x, y }) else {
             return false;
         };
         let trap = &self.level.traps[t];
-        if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {
+        if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE {
             if msg && self.flags.mention_walls {
                 let name = self.trap_name(trap.kind, false);
                 self.set_message_location(x, y);
@@ -1119,7 +1124,7 @@ impl Game {
         {
             return false;
         }
-        let at = crate::support::coord::Coord { x, y };
+        let at = nethack_data::support::coord::Coord { x, y };
         if !(pool || lava) || self.level.seen_angles_at(at) == 0 {
             return false;
         }
@@ -1145,7 +1150,7 @@ impl Game {
             && !self.confusion()
             && self
                 .level
-                .seen_angles_at(crate::support::coord::Coord { x, y })
+                .seen_angles_at(nethack_data::support::coord::Coord { x, y })
                 != 0
             && (self.is_pool(x, y) || self.is_lava(x, y) || liquid_wall)
             && ((self.is_pool(x, y) && !self.known_water_walking())
@@ -1160,7 +1165,7 @@ impl Game {
                 return false;
             } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
-                let step = crate::support::util::ing_suffix(step.as_bytes());
+                let step = nethack_data::support::util::ing_suffix(step.as_bytes());
                 let step = String::from_utf8_lossy(&step).into_owned();
                 let what = self.water_body_name(x, y);
                 self.you(&format!("avoid {step} into the {what}."));
@@ -1318,7 +1323,7 @@ impl Game {
                     if self.terrain_at(hero_x, hero_y) != Terrain::Room {
                         if run == 1 || run == 3 || run == 8 {
                             // Distance to the spot being moved to.
-                            let i = crate::support::util::distance_squared(
+                            let i = nethack_data::support::util::distance_squared(
                                 Coord { x, y },
                                 Coord {
                                     x: hero_x + dx,
@@ -1329,7 +1334,7 @@ impl Game {
                                 continue;
                             }
                             if boulder_corridors == 1
-                                && crate::support::util::distance_squared(
+                                && nethack_data::support::util::distance_squared(
                                     Coord { x, y },
                                     Coord { x: x0, y: y0 },
                                 ) != 1
@@ -1406,7 +1411,7 @@ impl Game {
     /// moving onto a remembered unseen monster. False if neither applies.
     /// C: hack.c:domove_fight_empty()
     fn move_fight_empty(&mut self, x: i16, y: i16) -> bool {
-        use crate::tables::ids::{BOULDER, STATUE};
+        use nethack_data::tables::ids::{BOULDER, STATUE};
         let off_edge = !crate::dungeon::level::is_on_map(x, y);
         let glyph = if off_edge {
             crate::display::GLYPH_UNEXPLORED
@@ -1422,7 +1427,7 @@ impl Game {
         let explosion = form
             .attacks
             .iter()
-            .find(|a| a.kind == crate::tables::ids::AT_EXPL)
+            .find(|a| a.kind == nethack_data::tables::ids::AT_EXPL)
             .filter(|_| self.hero_polymorphed());
         let mut boulder = None;
         let solid;
@@ -1479,13 +1484,13 @@ impl Game {
             } else if solid {
                 if self
                     .level
-                    .seen_angles_at(crate::support::coord::Coord { x, y })
+                    .seen_angles_at(nethack_data::support::coord::Coord { x, y })
                     != 0
                     || terrain <= Terrain::DrawbridgeWall
                     || matches!(terrain, Terrain::SecretDoor | Terrain::SecretCorridor)
                 {
                     let symbol = crate::display::glyph_map_symbol(self.back_to_glyph(x, y));
-                    let name = crate::tables::DEFSYMS[symbol as usize]
+                    let name = nethack_data::tables::DEFSYMS[symbol as usize]
                         .explanation
                         .unwrap_or_default();
                     self.the(name)

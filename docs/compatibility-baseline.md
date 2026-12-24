@@ -396,8 +396,9 @@ platform's `qsort()` (UB-002, ADR 0007).
 
 ## Static tables
 
-The constant C tables are Rust data in `src/tables/`, generated from the
-compiled C tables ([ADR 0006](adr/0006-static-tables.md)): `objects[]`
+The constant C tables are Rust data in `crates/nethack-data/src/tables/`,
+generated from the compiled C tables
+([ADR 0006](adr/0006-static-tables.md)): `objects[]`
 with the names from `obj_descr[]`, `mons[]`, `artilist[]`, `roles[]`,
 `races[]`, `genders[]`, `aligns[]`, and the `drawing.c` and `symbols.c`
 symbol tables (`defsyms[]`, `def_oc_syms[]`, `def_monsyms[]`,

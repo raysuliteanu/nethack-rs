@@ -20,8 +20,8 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, plural_suffix};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// C: beats
 const DRUM_RIFFS: [&str; 8] = [
@@ -758,7 +758,7 @@ impl Game {
             }
         }
         let typed = self.ask_line("What tune are you playing? [5 notes, A-G]");
-        let typed = crate::support::util::collapse_spaces(typed.as_ref());
+        let typed = nethack_data::support::util::collapse_spaces(typed.as_ref());
         if typed.first() == Some(&0x1b) {
             return None;
         }

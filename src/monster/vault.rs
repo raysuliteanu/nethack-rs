@@ -22,8 +22,8 @@ use crate::hero::movement::RoomString;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// Turns in a vault before a guard comes.
 /// C: VAULT_GUARD_TIME
@@ -656,13 +656,13 @@ impl Game {
             } else {
                 "\"Hello stranger, who are you?\" -"
             });
-            answer = crate::support::util::collapse_spaces(line.as_bytes());
+            answer = nethack_data::support::util::collapse_spaces(line.as_bytes());
             if !answer.is_empty() {
                 break;
             }
         }
         let is = |name: &[u8], length: i32| {
-            crate::support::util::compare_ignore_case_n(&answer, name, length) == 0
+            nethack_data::support::util::compare_ignore_case_n(&answer, name, length) == 0
         };
         let name = self.player_name.clone().into_bytes();
         // Ignore trailing text, in case the player includes a rank.
@@ -737,7 +737,7 @@ impl Game {
                 // (UB-022): bug-compatible per lane.
                 let first = self.monster_his_never_it(guard);
                 let second = self.monster_his_never_it(guard);
-                let (his, other) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (his, other) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     (second, first)
                 } else {
                     (first, second)
@@ -940,7 +940,7 @@ impl Game {
                         continue;
                     };
                     let distance = self.distance_to_hero(spot.x, spot.y);
-                    let walk = |c: Coord| crate::support::util::distance_squared(c, from);
+                    let walk = |c: Coord| nethack_data::support::util::distance_squared(c, from);
                     if distance < best_distance
                         || (distance == best_distance && walk(spot) < walk(best))
                     {

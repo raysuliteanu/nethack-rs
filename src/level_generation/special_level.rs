@@ -24,11 +24,11 @@ use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
 
 /// What `sp_lev.c` keeps while a level script runs.
 /// C: struct sp_coder
@@ -298,7 +298,7 @@ impl Game {
     /// the script left empty.
     /// C: sp_lev.c:fill_empty_maze()
     pub(crate) fn fill_empty_maze(&mut self) {
-        use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
+        use nethack_data::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
         const DRY: i32 = 0x01;
         let mut map_count = (i32::from(self.level_generation.maze_max_x) - 2)
             * (i32::from(self.level_generation.maze_max_y) - 2);
@@ -413,7 +413,7 @@ impl Game {
     /// Removes boulders, traps and engravings from water and lava.
     /// C: sp_lev.c:map_cleanup()
     fn map_cleanup(&mut self) {
-        use crate::tables::ids::{BOULDER, MAGIC_PORTAL, VIBRATING_SQUARE};
+        use nethack_data::tables::ids::{BOULDER, MAGIC_PORTAL, VIBRATING_SQUARE};
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
@@ -457,7 +457,7 @@ impl Game {
     /// C: detect.c:skip_premap_detect()
     fn premap_detect(&mut self) {
         use crate::dungeon::level::{W_NONDIGGABLE, W_NONPASSWALL};
-        use crate::tables::ids::BOULDER;
+        use nethack_data::tables::ids::BOULDER;
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
@@ -526,7 +526,7 @@ impl Game {
     /// C: worm.c:flip_worm_segs_vertical()
     /// C: worm.c:flip_worm_segs_horizontal()
     pub(crate) fn flip_level(&mut self, flips: i32, in_play: bool) {
-        use crate::support::util::swap_bits;
+        use nethack_data::support::util::swap_bits;
         if flips & 3 == 0 {
             return;
         }
@@ -605,7 +605,7 @@ impl Game {
             if !in_area(t.position.x, t.position.y) {
                 continue;
             }
-            let rolling = i32::from(t.kind) == crate::tables::ids::ROLLING_BOULDER_TRAP;
+            let rolling = i32::from(t.kind) == nethack_data::tables::ids::ROLLING_BOULDER_TRAP;
             let conjoined_pit =
                 crate::dungeon::trap::is_pit(i32::from(t.kind)) && t.launch_info[0] != 0;
             let mut launch2 = Coord {
@@ -892,7 +892,7 @@ impl Game {
     /// a wall as it looks now.
     /// C: sp_lev.c:flip_visuals()
     fn flip_remembered_look(&mut self, x: i16, y: i16, flips: i32) {
-        use crate::support::util::swap_bits;
+        use nethack_data::support::util::swap_bits;
         let at = Coord { x, y };
         let mut seen = i32::from(self.level.seen_angles_at(at));
         if seen == 0 {
@@ -1011,8 +1011,8 @@ impl Game {
             // Make do with the only spot; a misplaced trap goes.
             if let Some(t) = self.trap_at(Coord { x, y }) {
                 let trap_type = i32::from(self.level.traps[t].kind);
-                if trap_type != crate::tables::ids::MAGIC_PORTAL
-                    && trap_type != crate::tables::ids::VIBRATING_SQUARE
+                if trap_type != nethack_data::tables::ids::MAGIC_PORTAL
+                    && trap_type != nethack_data::tables::ids::VIBRATING_SQUARE
                 {
                     if let Some(m) = self.level.monster_at[cell_index(x, y)] {
                         self.monsters.get_mut(m).trapped = false;
@@ -1055,7 +1055,7 @@ impl Game {
     /// Whether the monster type would become a stone golem when petrified.
     /// C: mondata.c:poly_when_stoned()
     fn poly_when_stoned_now(&self, species: i32) -> bool {
-        use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
+        use nethack_data::tables::ids::{G_GENOD, PM_STONE_GOLEM};
         let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
@@ -1066,7 +1066,7 @@ impl Game {
     /// that would turn to stone, holding that monster's inventory.
     /// C: sp_lev.c:create_object(), the Medusa level case.
     pub(crate) fn medusa_statue(&mut self, object: crate::game::ObjectId) {
-        use crate::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
+        use nethack_data::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
         let mut was = None;
         let mut old_species = self.objects.get(object).corpse_species;
         // Bounded in case makemon always fails.
@@ -1105,13 +1105,13 @@ impl Game {
     /// petrification.
     /// C: mkmaze.c:fixup_special(), the Medusa level case.
     fn fixup_medusa_statues(&mut self) {
-        use crate::tables::ids::{MR_STONE, STATUE};
+        use nethack_data::tables::ids::{MR_STONE, STATUE};
         // somex(croom), somey(croom) as arguments of one call. Upstream
         // bug UB-022: bug-compatible with C, which draws them in the lane's
         // argument order.
         let random_position = |game: &mut Game| {
             let r = crate::dungeon::level::RoomRef::Room(0);
-            if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let y = game.level.random_y(r, &mut game.rng);
                 (game.level.random_x(r, &mut game.rng), y)
             } else {
@@ -1150,7 +1150,7 @@ impl Game {
         } else {
             // Medusa's statues don't contain books.
             let (x, y) = random_position(self);
-            self.make_corpse_or_statue(STATUE, None, x, y, crate::tables::ids::CORPSTAT_NONE)
+            self.make_corpse_or_statue(STATUE, None, x, y, nethack_data::tables::ids::CORPSTAT_NONE)
         };
         let mut tries = 0;
         loop {
@@ -1217,7 +1217,7 @@ impl Game {
     /// none could be made.
     /// C: sp_lev.c:generate_way_out_method()
     fn generate_way_out_method(&mut self, new_x: i16, new_y: i16, overlay: &Selection) -> bool {
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             DWARVISH_MATTOCK, PICK_AXE, RIN_TELEPORTATION, SCR_TELEPORTATION, WAN_DIGGING,
             WAN_TELEPORTATION,
         };
@@ -1488,7 +1488,7 @@ impl Game {
         if self.topology.is_named(hero_level, "medusa") {
             self.fixup_medusa_statues();
         } else if self.topology.in_quest(hero_level)
-            && self.role.species == crate::tables::ids::PM_CLERIC
+            && self.role.species == nethack_data::tables::ids::PM_CLERIC
         {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;

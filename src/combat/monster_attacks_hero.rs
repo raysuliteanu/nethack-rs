@@ -28,12 +28,12 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::Attack;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::Attack;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
 /// C: LEFT_SIDE
@@ -940,9 +940,9 @@ impl Game {
         let mut damage = self.rng.dice(count, sides);
         let m = self.monsters.get(monster);
         if (t.is_undead() || m.is_vampire_shapeshifter())
-            && crate::support::calendar::midnight(&crate::support::calendar::LocalTime::from_epoch(
-                self.clock.now,
-            ))
+            && nethack_data::support::calendar::midnight(
+                &nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now),
+            )
         {
             damage += self.rng.dice(count, sides); // Extra damage.
         }
@@ -975,7 +975,7 @@ impl Game {
         }
         if result.damage > 0 {
             // The Mitre of Holiness protects, even if not currently blessed.
-            let mitre = self.role.species == crate::tables::ids::PM_CLERIC
+            let mitre = self.role.species == nethack_data::tables::ids::PM_CLERIC
                 && self.worn.helmet.is_some_and(|h| self.is_quest_artifact(h))
                 && self.hates_blessings(Creature::Monster(monster));
             result.damage = if mitre {

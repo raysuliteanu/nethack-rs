@@ -28,11 +28,11 @@ use crate::monster::positions::*;
 use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, PetMemory};
 use crate::object::names::grammar::{an, verb_tense};
-use crate::support::coord::Coord;
-use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// C: FULL_MOON
 pub(super) const FULL_MOON: i32 = 4;
@@ -1579,7 +1579,7 @@ impl Game {
         }
         let glyph_before = self.glyph_at(x, y);
         let what = match pose.3 {
-            APPEARANCE_FURNITURE => crate::tables::DEFSYMS[pose.2 as usize]
+            APPEARANCE_FURNITURE => nethack_data::tables::DEFSYMS[pose.2 as usize]
                 .explanation
                 .unwrap_or("something"),
             APPEARANCE_OBJECT => self

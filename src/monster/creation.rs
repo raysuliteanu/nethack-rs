@@ -15,13 +15,13 @@
 //! C: makemon.c
 
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
-use crate::support::coord::Coord;
-use crate::support::util::sign_of;
-use crate::tables::MonsterSound;
-use crate::tables::MonsterType;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::MonsterSound;
+use nethack_data::tables::MonsterType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 mod making;
 pub(crate) mod species_choice;
@@ -372,7 +372,7 @@ impl Game {
         peaceful: bool,
     ) -> Option<crate::game::MonsterId> {
         let Coord { x, y } = at;
-        use crate::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
+        use nethack_data::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
         let coaligned = self.hero.alignment.kind == alignment;
         if let Some(m) = self.monster_at_position(x, y) {
             // Insurance.
@@ -393,7 +393,7 @@ impl Game {
         minion_info.renegade = coaligned && !peaceful;
         m.is_priest = false;
         m.is_minion = true;
-        m.monster_learns_traps(crate::tables::ids::ALL_TRAPS);
+        m.monster_learns_traps(nethack_data::tables::ids::ALL_TRAPS);
         m.peaceful = peaceful;
         m.sleeping = false;
         // Peaceful may have changed.

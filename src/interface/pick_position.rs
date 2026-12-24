@@ -28,9 +28,9 @@ use crate::interface::window::{Input, TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
-use crate::support::coord::Coord;
-use crate::tables::DEFSYMS;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::ids::*;
 
 /// How a position was picked.
 /// C: enum getpos_retval
@@ -188,7 +188,7 @@ fn is_map_symbol_engraving(c: u32) -> bool {
 }
 /// C macro: display.h:glyph_is_warning()
 pub(crate) fn glyph_is_warning(glyph: i32) -> bool {
-    use crate::tables::ids::{GLYPH_STATUE_OFF, GLYPH_WARNING_OFF};
+    use nethack_data::tables::ids::{GLYPH_STATUE_OFF, GLYPH_WARNING_OFF};
     (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph)
 }
 

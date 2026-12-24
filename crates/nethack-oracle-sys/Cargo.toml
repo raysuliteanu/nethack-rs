@@ -9,8 +9,8 @@ links = "nh"
 
 [dependencies]
 
-[dev-dependencies]
-nethack-rs = { path = "../.." }
-
 [build-dependencies]
 bindgen = "0.73.2"
+
+[dev-dependencies]
+nethack-data = { path = "../nethack-data" }

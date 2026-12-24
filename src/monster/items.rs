@@ -28,14 +28,14 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
-use crate::support::coord::Coord;
-use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
-use crate::tables::ArtifactNumber;
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// How a migrating monster arrives, as `migrate_to_level()` takes it and
 /// `Monster::track[0].x` holds it: `i16`, the width of that coordinate.
@@ -379,7 +379,7 @@ impl Game {
             {
                 self.map_invisible(x, y);
             }
-            let action = crate::support::util::substitute(
+            let action = nethack_data::support::util::substitute(
                 format!("reading {what}").as_bytes(),
                 b"reading a scroll labeled",
                 if confused {
@@ -2106,8 +2106,10 @@ impl Game {
                 continue;
             }
             let m = self.monsters.get(id);
-            let distance =
-                crate::support::util::distance_squared(Coord { x: at_x, y: at_y }, m.position);
+            let distance = nethack_data::support::util::distance_squared(
+                Coord { x: at_x, y: at_y },
+                m.position,
+            );
             if distance < reach {
                 self.noise_wakes_monster(id, distance < reach / 3);
             }

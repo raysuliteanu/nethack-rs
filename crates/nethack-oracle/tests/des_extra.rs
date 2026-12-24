@@ -151,7 +151,7 @@ fn unused_des_functions_match_c() {
             (*(&raw mut g::gi)).in_mklev = 1;
         }
         oracle.seed(seed, seed);
-        rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
+        rust.rng = nethack_data::rng::GameRng::new(seed, seed);
 
         let ((), c_draws) = oracle.call(|| c_run(SCRIPT));
         rng_trace::start(&mut rust.rng);
@@ -178,7 +178,7 @@ fn unused_des_functions_match_c() {
         );
         // The script did something with each function.
         let cells: Vec<_> = (1..80)
-            .flat_map(|x| (0..21).map(move |y| nethack_rs::support::coord::Coord { x, y }))
+            .flat_map(|x| (0..21).map(move |y| nethack_data::support::coord::Coord { x, y }))
             .map(|c| *rust.level.cell(c).expect("on the map"))
             .collect();
         let count = |t| cells.iter().filter(|c| c.terrain == t).count();

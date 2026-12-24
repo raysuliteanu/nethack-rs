@@ -16,9 +16,9 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::body_parts::NECK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{capitalized, verb_tense};
-use crate::tables::ArtifactNumber;
-use crate::tables::DamageType;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ids::*;
 
 /// Added to twice the victim's hit points for a blow that should kill.
 /// C: FATAL_DAMAGE_MODIFIER

@@ -17,9 +17,9 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::plural_suffix;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::ids::*;
 
 /// The skills' names, but for bare-handed combat.
 /// C macro: weapon.c:P_NAME()
@@ -370,7 +370,7 @@ impl Game {
                 .name
                 .unwrap_or_default()
         };
-        let class_name = crate::tables::DEF_OC_SYMS[o.class as usize]
+        let class_name = nethack_data::tables::DEF_OC_SYMS[o.class as usize]
             .name
             .unwrap_or_default();
         let skill = self.weapon_type(Some(object));

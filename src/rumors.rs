@@ -10,7 +10,7 @@
 //! `makedefs` builds them.
 
 use crate::game::Game;
-use crate::support::util::xor_crypt;
+use nethack_data::support::util::xor_crypt;
 
 /// C `MD_PAD_RUMORS`: the line length rumors, epitaphs and engravings are
 /// padded to.
@@ -408,7 +408,7 @@ impl Game {
                 experience = payment / if events.minor_oracle { 25 } else { 10 };
             }
             self.hero.events.major_oracle = true;
-            self.exercise(crate::tables::ids::A_WIS, !cheapskate);
+            self.exercise(nethack_data::tables::ids::A_WIS, !cheapskate);
         }
         if experience != 0 {
             self.more_experienced(experience as i32, (payment / 50) as i32);
@@ -583,7 +583,7 @@ impl Game {
         // C reports 50 cookies with impossible(); outside level creation it
         // exercises wisdom.
         if count < 50 && !self.level_generation.making_level {
-            use crate::tables::ids::A_WIS;
+            use nethack_data::tables::ids::A_WIS;
             self.exercise(A_WIS, adjusted_truth > 0);
         }
         if !exclude_cookie && let Some(stripped) = rumor.strip_prefix(COOKIE_MARKER) {

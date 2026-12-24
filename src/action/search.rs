@@ -17,8 +17,8 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// What came of looking for a hidden monster.
 /// C: the result of mfind0()

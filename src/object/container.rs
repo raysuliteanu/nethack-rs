@@ -29,10 +29,10 @@ use crate::interface::window_helpers::{
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::LOST_DROPPED;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::LOST_DROPPED;
+use nethack_data::tables::ids::*;
 
 /// What came of checking a container before emptying it, whose other
 /// failures are alike.

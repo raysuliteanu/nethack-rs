@@ -12,7 +12,7 @@
 //! options module sets them from the player's options.
 
 use crate::game::ObjectId;
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 
 /// The original C type is `flag`.
 #[derive(Clone, Debug, Eq, PartialEq)]

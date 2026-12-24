@@ -16,13 +16,13 @@
 //! `SIMPLE_MAIL`, `SERVER_ADMIN_MSG`) are not ported.
 //! C: mail.c
 
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 use crate::game::{Game, MonsterId};
-use crate::support::util::distance_squared;
-use crate::tables::ids::{NO_MM_FLAGS, PM_MAIL_DAEMON, SCR_MAIL};
+use nethack_data::support::util::distance_squared;
+use nethack_data::tables::ids::{NO_MM_FLAGS, PM_MAIL_DAEMON, SCR_MAIL};
 
 /// How often, in moves, the mailbox is looked at.
 /// C: MAILCKFREQ
@@ -104,7 +104,7 @@ impl Game {
         if self.blind() && !self.blind_telepathy() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             return self
-                .nearby_position(Coord { x, y }, crate::tables::ids::NON_PM)
+                .nearby_position(Coord { x, y }, nethack_data::tables::ids::NON_PM)
                 .map(|c| (c.x, c.y));
         }
         let dungeon = self.hero.level.dungeon;
@@ -133,9 +133,10 @@ impl Game {
                     if anywhere {
                         farthest = distance;
                         start = Some((x, row as i16));
-                    } else if let Some(near) =
-                        self.nearby_position(Coord { x, y: row as i16 }, crate::tables::ids::NON_PM)
-                        && !self.vision.can_see_location(near.x, near.y)
+                    } else if let Some(near) = self.nearby_position(
+                        Coord { x, y: row as i16 },
+                        nethack_data::tables::ids::NON_PM,
+                    ) && !self.vision.can_see_location(near.x, near.y)
                         && self.vision.could_see(near.x, near.y)
                     {
                         farthest = distance;

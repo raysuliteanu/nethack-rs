@@ -1,8 +1,8 @@
 //! Smoke test that libnh links and runs in-process: the C core RNG and
 //! `GameRng` agree from the same seed.
 
+use nethack_data::rng::GameRng;
 use nethack_oracle_sys::{claim_process, init_isaac64, rn2};
-use nethack_rs::rng::GameRng;
 
 #[test]
 fn c_rn2_matches_game_rng() {

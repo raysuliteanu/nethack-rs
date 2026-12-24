@@ -27,16 +27,16 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
-use crate::support::coord::Coord;
-use crate::support::util::sign_of;
-use crate::tables::ArtifactNumber;
-use crate::tables::AttackKind;
-use crate::tables::DamageType;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
-use crate::tables::{Attack, MonsterType};
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::AttackKind;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{Attack, MonsterType};
 
 /// C: A_LAWFUL
 const LAWFUL: i8 = 1;
@@ -479,7 +479,7 @@ impl Game {
         let start = if crate::display::glyph_is_map_symbol(glyph) {
             if shape == APPEARANCE_FURNITURE {
                 let symbol = crate::display::glyph_map_symbol(glyph);
-                let what = crate::tables::DEFSYMS[symbol as usize]
+                let what = nethack_data::tables::DEFSYMS[symbol as usize]
                     .explanation
                     .unwrap_or_default();
                 format!("That {what} actually is")
@@ -754,7 +754,7 @@ impl Game {
                 bonus += self.hero.experience_level / 3 + 2;
             }
         }
-        let elven = self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf);
+        let elven = self.hero_counts_as(PM_ELF, nethack_data::tables::MonsterType::is_elf);
         if self.monster_type_of(monster).is_orc() && elven {
             bonus += 1;
         }
@@ -898,7 +898,7 @@ impl Game {
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll;
-            self.projectile_position = crate::support::coord::Coord { x, y };
+            self.projectile_position = nethack_data::support::coord::Coord { x, y };
             let m = self.monsters.get(monster);
             self.not_on_head = m.position != (Coord { x, y });
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
@@ -2533,7 +2533,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             // Both words are arguments of one call, so the order they draw in
             // is the C compiler's (UB-022): bug-compatible per lane.
-            let (rather, numb) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let (rather, numb) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let numb = self.rng.below(2) == 0;
                 (self.rng.below(2) != 0, numb)
             } else {

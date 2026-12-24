@@ -19,10 +19,10 @@
 //!
 //! C: mondata.c
 
-use crate::tables::Species;
-use crate::tables::ids::*;
-use crate::tables::monster_type::{FEMALE, MALE, NEUTRAL, NUM_MGENDERS};
-use crate::tables::{DamageType, MONSTERS, MonsterType};
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::monster_type::{FEMALE, MALE, NEUTRAL, NUM_MGENDERS};
+use nethack_data::tables::{DamageType, MONSTERS, MonsterType};
 
 /// The number of attacks of a monster type.
 /// C: NATTK
@@ -163,7 +163,7 @@ pub(crate) fn genus(species: Species, as_role: bool) -> Species {
         PM_APPRENTICE => PM_WIZARD,
         PM_WARRIOR => PM_VALKYRIE,
         _ => {
-            let Some(t) = crate::tables::MONSTERS.get(species.index()) else {
+            let Some(t) = nethack_data::tables::MONSTERS.get(species.index()) else {
                 return species;
             };
             return if t.is_human() {
@@ -305,7 +305,7 @@ pub fn damage_type_seen_resistance(damage_type: DamageType) -> u64 {
 /// C: mondata.c:get_atkdam_type()
 pub(crate) fn attack_damage_type(
     damage_type: DamageType,
-    rng: &mut crate::rng::GameRng,
+    rng: &mut nethack_data::rng::GameRng,
 ) -> DamageType {
     const RND_BREATH_TYP: [DamageType; 8] = [
         AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
@@ -482,13 +482,13 @@ const ALT_SPELLINGS: [(&str, Species, i32); 55] = [
 /// length.
 /// C: botl.c:title_to_mon()
 fn title_to_monster(s: &[u8]) -> (Species, usize) {
-    for role in crate::tables::ROLES
+    for role in nethack_data::tables::ROLES
         .iter()
         .take_while(|r| r.name.male.is_some())
     {
         for rank in &role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
-                if crate::support::util::starts_with(s, title.as_bytes(), true) {
+                if nethack_data::support::util::starts_with(s, title.as_bytes(), true) {
                     return (role.species, title.len());
                 }
             }
@@ -506,7 +506,7 @@ pub fn name_to_monster_plus(
     in_str: &str,
     gender_name_var: Option<&mut i32>,
 ) -> (Species, Option<usize>) {
-    use crate::support::util::{
+    use nethack_data::support::util::{
         compare_ignore_case, compare_ignore_case_n, find_substring_ignore_case,
     };
     let mut buf: Vec<u8> = in_str.as_bytes().to_vec();

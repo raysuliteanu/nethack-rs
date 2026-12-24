@@ -15,7 +15,7 @@ use crate::object::artifact::ArtifactState;
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
 };
-use crate::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
+use nethack_data::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
 
 /// C's struct-level format, called "historical".
 const FORMAT: u8 = b'h';

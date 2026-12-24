@@ -10,11 +10,11 @@
 
 use crate::dungeon::LevelAddress;
 use crate::game::{MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::MonsterFlags2;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
 
 /// The original C type is `context_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]

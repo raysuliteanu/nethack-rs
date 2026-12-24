@@ -12,7 +12,7 @@
 
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, Terrain};
 use crate::game::Game;
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 
 /// The area a map fills.
 /// C: HEIGHT, WIDTH

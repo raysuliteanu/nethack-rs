@@ -24,10 +24,10 @@ use super::{
 };
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// No map output while a level is made or a game is saved or restored.
@@ -314,7 +314,7 @@ impl Game {
                         .as_ref()
                         .map_or(i32::from(NON_PM.0), |e| e.corpse_species);
                     let fake = self.objects.insert(crate::object::Object {
-                        position: crate::support::coord::Coord { x, y },
+                        position: nethack_data::support::coord::Coord { x, y },
                         kind: ObjectTypeId(m.appearance as i16),
                         corpse_species: if species == i32::from(NON_PM.0) {
                             i32::from(PM_TENGU.0)

@@ -14,7 +14,7 @@
 //! C: sfbase.c
 
 use crate::dungeon::LevelAddress;
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 
 /// Why a save, bones or level file cannot be used.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]

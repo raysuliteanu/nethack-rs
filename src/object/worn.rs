@@ -13,10 +13,10 @@
 //! C: worn.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::tables::ArtifactNumber;
-use crate::tables::DamageType;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// The hero's equipment slots, in C's order.
 /// C: worn[]
@@ -182,7 +182,7 @@ impl Game {
     /// wears or carries.
     /// C: mondata.c:Resists_Elem()
     pub(crate) fn resists_element(&self, monster: MonsterId, property: u8) -> bool {
-        use crate::tables::ids::{
+        use nethack_data::tables::ids::{
             ACID_RES, ALCHEMY_SMOCK, POISON_RES, W_ACCESSORY, W_ARMC, W_ARMOR, W_WEP,
         };
         let m = self.monsters.get(monster);
@@ -231,7 +231,7 @@ impl Game {
         object: ObjectId,
         do_extrinsics: bool,
     ) {
-        use crate::tables::ids::{W_ARM, W_WEP};
+        use nethack_data::tables::ids::{W_ARM, W_WEP};
         let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
@@ -277,7 +277,7 @@ impl Game {
         if m.weapon == Some(object) {
             m.weapon = None;
         }
-        self.objects.get_mut(object).worn_mask &= !crate::tables::ids::W_WEP;
+        self.objects.get_mut(object).worn_mask &= !nethack_data::tables::ids::W_WEP;
     }
 
     /// Frees everything monster `monster` carries, uncreating its artifacts if
@@ -298,7 +298,12 @@ impl Game {
                     .as_ref()
                     .and_then(|x| x.name.clone())
                     .unwrap_or_default();
-                self.artifact_exists(object, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
+                self.artifact_exists(
+                    object,
+                    &name,
+                    false,
+                    nethack_data::tables::ids::ONAME_NO_FLAGS,
+                );
             }
             self.free_object_tree(object);
         }

@@ -32,8 +32,8 @@ trap 'rm -rf "$tmp"' EXIT
 ctags -x --languages=C --kinds-C=f --_xformat='%F:%N' -D 'VA_DECL(t,v)=(t v, ...)' \
     "${c_files[@]}" 2>/dev/null \
     | sed 's#.*/##' | sort -u >"$tmp/c"
-rg --no-filename -o '/// C: ([A-Za-z0-9_]+\.c:[A-Za-z0-9_]+)\(\)' -r '$1' "$root/src" \
-    | sort -u >"$tmp/rust"
+rg --no-filename -o '/// C: ([A-Za-z0-9_]+\.c:[A-Za-z0-9_]+)\(\)' -r '$1' \
+    "$root/src" "$root/crates/nethack-data/src" | sort -u >"$tmp/rust"
 
 unknown="$(comm -13 "$tmp/c" "$tmp/rust")"
 if [[ -n "$unknown" ]]; then

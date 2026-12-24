@@ -10,10 +10,10 @@
 //! C: mplayer.c
 
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// Whose names player monsters in the endgame bear.
 /// C: developers

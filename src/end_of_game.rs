@@ -27,10 +27,10 @@ use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
-use crate::support::calendar::LocalTime;
-use crate::support::util::BUFSZ;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::calendar::LocalTime;
+use nethack_data::support::util::BUFSZ;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: ACH_AMUL
 pub(crate) const ACHIEVEMENT_AMULET: i8 = 6;
@@ -1070,7 +1070,7 @@ impl Game {
         for (i, line) in story_lines(&story).iter().enumerate() {
             engrave_stone(&mut stone, DEATH_LINE + i, line);
         }
-        let year = crate::support::calendar::yyyymmdd(&now) / 10_000 % 10_000;
+        let year = nethack_data::support::calendar::yyyymmdd(&now) / 10_000 % 10_000;
         engrave_stone(&mut stone, YEAR_LINE, &format!("{year:4}"));
         let heading = if dumping { "Game over:" } else { "" };
         self.window.put_string(window, TextAttribute::NONE, heading);
@@ -1277,7 +1277,10 @@ impl Game {
             };
             let number = self.objects.get(artifact).artifact;
             let name = if number != 0 {
-                crate::object::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
+                crate::object::artifact::artifact_name(
+                    &nethack_data::tables::ARTIFACTS,
+                    number.into(),
+                )
             } else {
                 self.object_types.types[kind.index()]
                     .name

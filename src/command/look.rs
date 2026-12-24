@@ -25,14 +25,14 @@ use crate::monster::creation::{
     APPEARANCE_SEEN_CLOSE,
 };
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
-use crate::tables::monster_type::{FEMALE, NEUTRAL};
-use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::{chebyshev_distance, find_substring_ignore_case};
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::monster_type::{FEMALE, NEUTRAL};
+use nethack_data::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
 /// What coyotes are called.
 /// C: coynames[]
@@ -179,7 +179,7 @@ impl Game {
             APPEARANCE_NOTHING
         };
         let hidden = if pose == APPEARANCE_FURNITURE {
-            let what = crate::tables::DEFSYMS[self.hero.appearance as usize]
+            let what = nethack_data::tables::DEFSYMS[self.hero.appearance as usize]
                 .explanation
                 .unwrap_or_default();
             format!(", mimicking {}", an(what))
@@ -281,7 +281,7 @@ impl Game {
             None => (self.make_shown_object(x, y, glyph, mimic), true),
         };
         // An object next to the hero is seen up close.
-        if crate::support::util::distance_squared(Coord { x, y }, self.hero.position) <= 2
+        if nethack_data::support::util::distance_squared(Coord { x, y }, self.hero.position) <= 2
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
@@ -309,7 +309,7 @@ impl Game {
         glyph: i32,
         mimic: Option<MonsterId>,
     ) -> ObjectId {
-        use crate::tables::ids::{COIN_CLASS, LEASH, SLIME_MOLD};
+        use nethack_data::tables::ids::{COIN_CLASS, LEASH, SLIME_MOLD};
         let kind = glyph_object(glyph);
         let t = self.object_types.types[kind.index()];
         let object = if t.name.is_some() {
@@ -335,7 +335,7 @@ impl Game {
         let shown = mimic
             .and_then(|m| self.monsters.get(m).extensions.as_ref())
             .map(|x| x.corpse_species)
-            .filter(|&s| s != i32::from(crate::tables::ids::NON_PM.0));
+            .filter(|&s| s != i32::from(nethack_data::tables::ids::NON_PM.0));
         if let Some(shown) = shown {
             // A mimic as a corpse or statue.
             if kind == SLIME_MOLD {
@@ -1141,7 +1141,7 @@ impl Game {
                 .iter()
                 .any(|w| name.starts_with(w))
                     || p.is_some_and(|p| {
-                        crate::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
+                        nethack_data::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
                     })),
             );
             x_str = name;
@@ -1372,7 +1372,7 @@ impl Game {
                 let mut text = self.ask_line("Specify what? (type the word)");
                 if text != " " {
                     // Keep single space as-is.
-                    let spaced = crate::support::util::collapse_spaces(text.as_bytes());
+                    let spaced = nethack_data::support::util::collapse_spaces(text.as_bytes());
                     text = String::from_utf8_lossy(&spaced).into_owned();
                 }
                 match text.as_bytes() {
@@ -1734,7 +1734,7 @@ impl Game {
                         &line[spaces..]
                     }
                 };
-                let text = crate::support::util::expand_tabs(line);
+                let text = nethack_data::support::util::expand_tabs(line);
                 let text = String::from_utf8_lossy(&text).into_owned();
                 self.window.put_string(window, TextAttribute::NONE, &text);
             }
@@ -1748,7 +1748,8 @@ impl Game {
     /// C: pager.c:checkfile()
     fn encyclopedia_entry(&mut self, name: &str) -> Option<std::ops::Range<usize>> {
         let file = self.data_file("data.base");
-        let matches = |key: &[u8]| crate::support::string_util::pattern_match(key, name.as_bytes());
+        let matches =
+            |key: &[u8]| nethack_data::support::string_util::pattern_match(key, name.as_bytes());
         let mut found = false;
         let mut skipping = false;
         let mut text: Option<std::ops::Range<usize>> = None;

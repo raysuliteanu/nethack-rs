@@ -3,14 +3,14 @@
 //! the move loop, and the supplies that a replay's hero is given before the
 //! first command. It builds on the game's own [`StartupOptions`].
 
+use nethack_data::rng::RngObserver;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 use nethack_rs::dungeon::level::Terrain;
 use nethack_rs::game::{Game, NewGameError};
 use nethack_rs::interface::window::{HeadlessWindowPort, WindowPort};
 use nethack_rs::object::names::wish_parsing::Wish;
 use nethack_rs::program::startup::StartupOptions;
-use nethack_rs::rng::RngObserver;
-use nethack_rs::support::coord::Coord;
-use nethack_rs::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 
 /// The C oracle's game options. An empty role, race, gender or alignment
 /// leaves that choice to `role_init()`.
@@ -311,7 +311,7 @@ fn supply_exact_object(game: &mut Game, name: &str) {
     let kind = (1..game.object_types.types.len())
         .find(|&kind| game.object_types.types[kind].name == Some(name));
     if let Some(kind) = kind {
-        let object = game.make_object(nethack_rs::tables::ObjectTypeId(kind as i16), true, false);
+        let object = game.make_object(nethack_data::tables::ObjectTypeId(kind as i16), true, false);
         let what = game.full_object_name(object);
         game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
     }
@@ -328,7 +328,7 @@ fn supply_steed(game: &mut Game, name: &str) {
         game.tame_monster(steed, None, false);
         if game.can_saddle(steed)
             && game
-                .which_armor(steed, nethack_rs::tables::ids::W_SADDLE)
+                .which_armor(steed, nethack_data::tables::ids::W_SADDLE)
                 .is_none()
         {
             game.put_saddle_on_monster(None, steed);
@@ -341,7 +341,7 @@ fn supply_number(game: &mut Game, text: &str) {
     let Some((name, value)) = text.split_once('=') else {
         return;
     };
-    let value = nethack_rs::support::util::leading_integer(value);
+    let value = nethack_data::support::util::leading_integer(value);
     let hero = &mut game.hero;
     match name {
         "luck" => hero.luck = value as i8,

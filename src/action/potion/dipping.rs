@@ -22,8 +22,8 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// What to dip.
 /// C: potion.c:dip_ok()

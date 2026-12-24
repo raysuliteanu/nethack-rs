@@ -22,15 +22,15 @@
 //!
 //! C: allmain.c
 
-use crate::support::coord::Coord;
+use nethack_data::support::coord::Coord;
 use std::path::Path;
 
 use crate::game::{Game, NewGameError, ObjectId};
 use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
 use crate::object::names::wish_parsing::Wish;
-use crate::support::calendar::{LocalTime, friday_13th, phase_of_the_moon};
-use crate::tables::Species;
-use crate::tables::ids::{COIN_CLASS, PM_CLERIC};
+use nethack_data::support::calendar::{LocalTime, friday_13th, phase_of_the_moon};
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{COIN_CLASS, PM_CLERIC};
 
 /// C: FULL_MOON, NEW_MOON
 const NEW_MOON: i32 = 0;
@@ -195,7 +195,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.position = Coord { x: 0, y: 1 }; // The first level.
             // C keeps a migrating object's destination in its worn mask.
-            o.worn_mask = crate::tables::WornSlots::from_bits_retain(
+            o.worn_mask = nethack_data::tables::WornSlots::from_bits_retain(
                 crate::action::drop::MIGR_WITH_HERO
                     | crate::action::drop::MIGR_NOBREAK
                     | crate::action::drop::MIGR_NOSCATTER,
@@ -246,7 +246,7 @@ impl Game {
             i32::from(female) != self.flags.initial_gender
         };
         if self.role.name.female.is_none() && tells_gender {
-            let adjective = crate::tables::GENDERS[usize::from(female)].adjective;
+            let adjective = nethack_data::tables::GENDERS[usize::from(female)].adjective;
             buf.push_str(&format!(" {}", adjective.unwrap_or_default()));
         }
         let role_name = match (female, self.role.name.female) {
@@ -320,7 +320,7 @@ impl Game {
         }
         self.display_state.redraw_status = true;
         if resuming {
-            let crate::support::coord::Coord { x, y } = self.hero.position;
+            let nethack_data::support::coord::Coord { x, y } = self.hero.position;
             self.read_engraving_at(x, y); // Subset of pickup().
             self.catch_up_shop_repairs();
         }
@@ -600,7 +600,7 @@ impl Game {
         } else {
             self.hero.polymorph_hit_points < self.hero.polymorph_max_hit_points
                 || self.monster_types[self.hero.current_species.index()].symbol
-                    == crate::tables::ids::S_EEL
+                    == nethack_data::tables::ids::S_EEL
         } {
             let load = self.loop_state.encumbrance;
             self.regenerate_hit_points(load);
@@ -635,13 +635,13 @@ impl Game {
             // A delayed change may not be valid any more.
             if (self.loop_state.change == 1 && !self.polymorph())
                 || (self.loop_state.change == 2
-                    && self.hero.lycanthropy == crate::tables::ids::NON_PM)
+                    && self.hero.lycanthropy == nethack_data::tables::ids::NON_PM)
             {
                 self.loop_state.change = 0;
             }
             if self.polymorph() && self.rng.below(100) == 0 {
                 self.loop_state.change = 1;
-            } else if self.hero.lycanthropy >= crate::tables::ids::LOW_PM
+            } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
                 && !self.hero_polymorphed()
                 && self.rng.below(80 - 20 * i32::from(self.night())) == 0
             {
@@ -678,7 +678,7 @@ impl Game {
         if self.hero.special_items.amulet {
             self.amulet_turn();
         }
-        let dexterity = i32::from(self.current_attribute(crate::tables::ids::A_DEX));
+        let dexterity = i32::from(self.current_attribute(nethack_data::tables::ids::A_DEX));
         if self.rng.below(40 + dexterity * 3) == 0 {
             let count = self.rng.roll(3);
             self.hero_wipe_engraving(count);
@@ -725,7 +725,11 @@ impl Game {
             70
         };
         if self.rng.below(n) == 0 {
-            self.make_monster(None, Coord { x: 0, y: 0 }, crate::tables::ids::NO_MM_FLAGS);
+            self.make_monster(
+                None,
+                Coord { x: 0, y: 0 },
+                nethack_data::tables::ids::NO_MM_FLAGS,
+            );
         }
     }
 
@@ -776,15 +780,15 @@ impl Game {
             let heal = if hit_points < 1 {
                 self.return_to_own_form(); // Shouldn't happen...
                 0
-            } else if t.symbol == crate::tables::ids::S_EEL
+            } else if t.symbol == nethack_data::tables::ids::S_EEL
                 && !self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
                 && !self.hero_breathless()
             {
                 // Eel out of water loses hp, similar to monster eels; as hp
                 // gets lower, rate of further loss slows down.
-                let regenerates = self.has_property(crate::tables::ids::REGENERATION);
-                let halved = self.has_property(crate::tables::ids::HALF_PHDAM);
+                let regenerates = self.has_property(nethack_data::tables::ids::REGENERATION);
+                let halved = self.has_property(nethack_data::tables::ids::HALF_PHDAM);
                 let loses = hit_points > 1
                     && !regenerates
                     && self.rng.below(hit_points) > self.rng.below(8)
@@ -806,7 +810,7 @@ impl Game {
             && (encumbrance_ok || self.hero_can_regenerate())
         {
             let level_change = self.hero.experience_level
-                + i32::from(self.current_attribute(crate::tables::ids::A_CON));
+                + i32::from(self.current_attribute(nethack_data::tables::ids::A_CON));
             let mut heal = i32::from(level_change > self.rng.below(100));
             if self.hero_can_regenerate() {
                 heal += 1;
@@ -833,9 +837,9 @@ impl Game {
     /// Maybe restores some of the hero's magical energy.
     /// C: allmain.c:regen_pw()
     fn regenerate_energy(&mut self, load: i32) {
-        let period = (i64::from(crate::tables::ids::MAXULEV as i32) + 8
+        let period = (i64::from(nethack_data::tables::ids::MAXULEV as i32) + 8
             - i64::from(self.hero.experience_level))
-            * if self.role.species == crate::tables::ids::PM_WIZARD {
+            * if self.role.species == nethack_data::tables::ids::PM_WIZARD {
                 3
             } else {
                 4
@@ -845,11 +849,11 @@ impl Game {
             && ((load < crate::hero::movement::MOD_ENCUMBER && self.clock.moves % period == 0)
                 || self.energy_regeneration())
         {
-            let mut upper = (i32::from(self.current_attribute(crate::tables::ids::A_WIS))
-                + i32::from(self.current_attribute(crate::tables::ids::A_INT)))
+            let mut upper = (i32::from(self.current_attribute(nethack_data::tables::ids::A_WIS))
+                + i32::from(self.current_attribute(nethack_data::tables::ids::A_INT)))
                 / 15
                 + 1;
-            if !self.hero.properties[crate::tables::ids::MAGICAL_BREATHING]
+            if !self.hero.properties[nethack_data::tables::ids::MAGICAL_BREATHING]
                 .extrinsic
                 .is_empty()
             {
@@ -925,7 +929,7 @@ impl Game {
     /// C: track.c:settrack()
     pub(crate) fn record_hero_track(&mut self) {
         let stealthy = |o: Option<crate::game::ObjectId>| {
-            o.is_some_and(|o| self.objects.get(o).kind == crate::tables::ids::RIN_STEALTH)
+            o.is_some_and(|o| self.objects.get(o).kind == nethack_data::tables::ids::RIN_STEALTH)
         };
         if stealthy(self.worn.left_ring) || stealthy(self.worn.right_ring) {
             return;
@@ -945,7 +949,7 @@ impl Game {
     pub(crate) fn init_hero_track(&mut self) {
         self.hero_track_count = 0;
         self.hero_track_index = 0;
-        self.hero_track = [crate::support::coord::Coord { x: 0, y: 0 }; UTSZ];
+        self.hero_track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 
@@ -1032,7 +1036,7 @@ pub(crate) struct LoopState {
     /// Where the player clicked, or looked through a menu; not on the map if
     /// nowhere.
     /// C: gc.clicklook_cc
-    pub(crate) click_position: crate::support::coord::Coord,
+    pub(crate) click_position: nethack_data::support::coord::Coord,
     /// The parameter that the key typed last gives its command.
     /// C: gc.cmd_bind->param
     pub(crate) command_parameter: Option<String>,
@@ -1084,7 +1088,7 @@ pub(crate) struct LoopState {
     /// C: gd.domove_succeeded
     pub(crate) move_succeeded: i64,
     /// C: gk.kickedloc
-    pub(crate) kicked_location: crate::support::coord::Coord,
+    pub(crate) kicked_location: nethack_data::support::coord::Coord,
     /// C: gi.in_doagain
     pub(crate) repeating_command: bool,
     /// Oldest first: what `^A` repeats (`CQ_REPEAT`), and commands to run
@@ -1121,13 +1125,14 @@ pub(crate) struct LoopState {
     pub(crate) first_sale: bool,
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
-    pub(crate) repossessor: Option<(crate::game::MonsterId, crate::support::coord::Coord)>,
+    pub(crate) repossessor: Option<(crate::game::MonsterId, nethack_data::support::coord::Coord)>,
     /// The lock that the hero works on.
     /// C: gx.xlock
     pub(crate) lock_work: crate::action::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
-    pub(crate) rolling_boulder: Option<(crate::game::ObjectId, crate::support::coord::Coord)>,
+    pub(crate) rolling_boulder:
+        Option<(crate::game::ObjectId, nethack_data::support::coord::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
     pub(crate) did_dig_message: bool,
@@ -1214,7 +1219,7 @@ pub(crate) struct LoopState {
     pub(crate) acid_booms: Option<(u32, u32)>,
     /// Where `erode_object()` takes the object to be.
     /// C: gb.bhitpos
-    pub(crate) erode_spot: Option<crate::support::coord::Coord>,
+    pub(crate) erode_spot: Option<nethack_data::support::coord::Coord>,
     /// Whether `eat_ok()` and `drink_ok()` let the hero choose something
     /// else.
     /// C: getobj_else

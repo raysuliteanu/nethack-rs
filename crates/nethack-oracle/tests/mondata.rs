@@ -4,13 +4,13 @@
 
 use std::ffi::c_int;
 
+use nethack_data::tables::ids::{AD_ANY, AT_ANY, NUMMONS};
+use nethack_data::tables::{AttackKind, DamageType, MONSTERS};
 use nethack_oracle::tables::load_compiled_tables;
 use nethack_oracle_sys as c;
 use nethack_rs::monster::monster_type::{
     big_little_match, big_to_little, damage_type_seen_resistance, little_to_big, same_race,
 };
-use nethack_rs::tables::ids::{AD_ANY, AT_ANY, NUMMONS};
-use nethack_rs::tables::{AttackKind, DamageType, MONSTERS};
 
 unsafe extern "C" {
     fn nhrs_verysmall(mndx: c_int) -> c_int;
@@ -501,7 +501,7 @@ fn name_to_monplus_matches_c() {
             }
         }
     }
-    for role in nethack_rs::tables::ROLES.iter() {
+    for role in nethack_data::tables::ROLES.iter() {
         for rank in role.rank {
             names.extend(rank.male.map(|t| format!("{t} of Foo")));
             names.extend(rank.female.map(str::to_owned));

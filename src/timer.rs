@@ -16,9 +16,9 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::WornSlots;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
 
 /// What a timer does when it goes off.
 /// C: enum timeout_types
@@ -269,7 +269,7 @@ impl Game {
     /// C: timeout.c:nh_timeout()
     /// C: timeout.c:sleep_dialogue()
     pub(crate) fn process_timeouts(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let mut base_luck = i8::from(self.flags.moon_phase == 4);
         if self.flags.friday_13th {
             base_luck -= 1;
@@ -395,7 +395,7 @@ impl Game {
     /// What turning to slime is like.
     /// C: timeout.c:slime_dialogue()
     fn slime_dialogue(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let turns = self.hero.properties[SLIMED].intrinsic & TIMEOUT;
         let half = turns / 2;
         if turns == 1 {
@@ -467,7 +467,7 @@ impl Game {
     /// C: timeout.c:slimed_to_death()
     fn slimed_to_death(&mut self) {
         use crate::end_of_game::{Death, DelayedKiller, Killer};
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let killer = self.delayed_killer_of(SLIMED);
         self.free_killer(SLIMED);
         // Redundant: becoming a green slime cures sliming.
@@ -515,7 +515,7 @@ impl Game {
     /// C: timeout.c:done_timeout()
     fn hero_dies_of_illness(&mut self) {
         use crate::end_of_game::{Death, Killer};
-        use crate::tables::ids::{G_UNIQ, LOW_PM, SICK};
+        use nethack_data::tables::ids::{G_UNIQ, LOW_PM, SICK};
         self.urgent_message("You die from your illness.");
         let killer = self.delayed_killer_of(SICK);
         self.free_killer(SICK);
@@ -532,7 +532,7 @@ impl Game {
             }
         }
         // Affects final disclosure.
-        self.hero.properties[SICK].intrinsic |= crate::tables::ids::I_SPECIAL;
+        self.hero.properties[SICK].intrinsic |= nethack_data::tables::ids::I_SPECIAL;
         self.hero_dies(
             Death::Poisoned,
             if proper {
@@ -542,7 +542,7 @@ impl Game {
             },
         );
         // Life-saved.
-        self.hero.properties[SICK].intrinsic &= !crate::tables::ids::I_SPECIAL;
+        self.hero.properties[SICK].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
         self.display_state.update_status = true;
         self.hero.sickness_type = 0;
     }
@@ -550,14 +550,14 @@ impl Game {
     /// The hero survived the end of deadly `property`.
     /// C: timeout.c:done_timeout()
     fn survive_timeout(&mut self, property: u8) {
-        self.hero.properties[property].intrinsic &= !crate::tables::ids::I_SPECIAL;
+        self.hero.properties[property].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
         self.display_state.update_status = true;
     }
 
     /// The hero will soon stop passing through walls.
     /// C: timeout.c:phaze_dialogue()
     fn phasing_dialogue(&mut self) {
-        let p = self.hero.properties[crate::tables::ids::PASSES_WALLS];
+        let p = self.hero.properties[nethack_data::tables::ids::PASSES_WALLS];
         if p.extrinsic.is_empty() && p.intrinsic & !TIMEOUT == 0 {
             match p.intrinsic & TIMEOUT {
                 5 => self.print_message("You start to feel bloated."),
@@ -570,7 +570,7 @@ impl Game {
     /// The hero will soon need to breathe the gas around them again.
     /// C: timeout.c:region_dialogue()
     fn gas_dialogue(&mut self) {
-        use crate::tables::ids::MAGICAL_BREATHING;
+        use nethack_data::tables::ids::MAGICAL_BREATHING;
         let turns = self.hero.properties[MAGICAL_BREATHING].intrinsic & TIMEOUT;
         // The hero might have moved out of the gas cloud, or not breathe.
         self.hero.properties[MAGICAL_BREATHING].intrinsic &= !TIMEOUT;
@@ -588,7 +588,7 @@ impl Game {
     fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
         use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
         use crate::end_of_game::{Death, DelayedKiller, Killer};
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         match prop {
             SLIMED => self.slimed_to_death(),
             STONED => {
@@ -801,7 +801,7 @@ impl Game {
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
-                        let name = names[crate::tables::monster_type::NEUTRAL as usize];
+                        let name = names[nethack_data::tables::monster_type::NEUTRAL as usize];
                         let what = crate::object::names::grammar::plural(name.unwrap_or_default());
                         self.you(&format!("are no longer warned about {what}."));
                     }
@@ -845,7 +845,7 @@ impl Game {
     /// A fumbling hero trips.
     /// C: timeout.c:slip_or_trip()
     fn slip_or_trip(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallucinating = self.hallucination();
         let object = self
@@ -983,7 +983,7 @@ impl Game {
     /// Vomiting draws nearer.
     /// C: timeout.c:vomiting_dialogue()
     fn vomiting_dialogue(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let hallucinating = self.hallucination();
         let cannot_vomit = self.monster_types[self.hero.current_species.index()].cant_vomit();
         let mut text = None;
@@ -1057,7 +1057,7 @@ impl Game {
     /// C: eat.c:Popeye()
     pub(crate) fn popeye_hopes(&self, threat: u8) -> bool {
         use crate::game_loop::OccupationAction;
-        use crate::tables::ids::{SLIMED, STONED};
+        use nethack_data::tables::ids::{SLIMED, STONED};
         if !matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
         {
             return false;
@@ -1072,13 +1072,13 @@ impl Game {
         if !o.known {
             return true; // Unknown tin is assumed to be helpful.
         }
-        if species < i32::from(crate::tables::ids::LOW_PM.0) {
+        if species < i32::from(nethack_data::tables::ids::LOW_PM.0) {
             return false;
         }
         match threat {
             // Flesh from lizards and acidic critters stops petrification.
             STONED => {
-                species == i32::from(crate::tables::ids::PM_LIZARD.0)
+                species == i32::from(nethack_data::tables::ids::PM_LIZARD.0)
                     || self.monster_types[species as usize].acidic()
             }
             // Polymorph into a fiery monster.
@@ -1090,7 +1090,7 @@ impl Game {
     /// The hero is being strangled.
     /// C: timeout.c:choke_dialogue()
     fn choke_dialogue(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let i = self.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
             if self.hero_breathless() || self.rng.below(50) == 0 {
@@ -1121,7 +1121,7 @@ impl Game {
     /// An illness gets worse.
     /// C: timeout.c:sickness_dialogue()
     fn sickness_dialogue(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let j = self.intrinsic_timeout_of(SICK);
         let i = j / 2;
         if (1..=3).contains(&i) && j % 2 != 0 {
@@ -1148,7 +1148,7 @@ impl Game {
     /// Levitation nears its end.
     /// C: timeout.c:levitation_dialogue()
     fn levitation_dialogue(&mut self) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         if !self.hero.properties[LEVITATION].extrinsic.is_empty() {
             return;
         }
@@ -1181,7 +1181,7 @@ impl Game {
     /// C: eat.c:eating_dangerous_corpse()
     fn eating_dangerous_corpse(&self, prop: u8) -> bool {
         use crate::game_loop::OccupationAction;
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let eating =
             matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Eat);
         let Some(food) = self.action_context.meal.piece.filter(|_| eating) else {
@@ -1415,7 +1415,7 @@ impl Game {
         let name = crate::object::names::grammar::an(&self.monster_exact_name(monster));
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let mimic = t.symbol == crate::tables::ids::S_MIMIC;
+        let mimic = t.symbol == nethack_data::tables::ids::S_MIMIC;
         let mut hidden = (m.invisible && !self.see_invisible())
             || (mimic && m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING);
         let shelter =
@@ -1428,7 +1428,7 @@ impl Game {
                 let how = t.locomotion("crawl");
                 let what = self.full_object_name(shelter);
                 vanishes = format!(" and {how} under {what}");
-            } else if mimic || t.symbol == crate::tables::ids::S_EEL {
+            } else if mimic || t.symbol == nethack_data::tables::ids::S_EEL {
                 hidden = true;
             } else {
                 vanishes = " and vanish".to_owned();
@@ -1563,7 +1563,7 @@ impl Game {
     /// Its age becomes the fuel left then.
     /// C: timeout.c:begin_burn()
     pub(crate) fn begin_burn(&mut self, object: ObjectId, already_lit: bool) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let o = self.objects.get(object);
         if o.age == 0 && o.kind != MAGIC_LAMP && !self.artifact_light(object) {
             return;
@@ -1640,7 +1640,7 @@ impl Game {
             return;
         }
         let timed = timer_attached
-            && o.kind != crate::tables::ids::MAGIC_LAMP
+            && o.kind != nethack_data::tables::ids::MAGIC_LAMP
             && !self.artifact_light(object);
         if timed {
             self.stop_timer(BURN_OBJECT, TimerArg::Object(object));
@@ -1700,7 +1700,7 @@ impl Game {
     fn burn_object(&mut self, object: ObjectId, timeout: i64) {
         use crate::object::names::grammar::an;
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let o = self.objects.get(object);
         let (object_type, where_) = (o.kind, o.location);
         let menorah = object_type == CANDELABRUM_OF_INVOCATION;

@@ -14,9 +14,9 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What the hero's conduct records. Each counts how often the hero did it.
 /// C: struct u_conduct
@@ -277,7 +277,7 @@ impl Game {
             pet_memory.drop_distance = 10000;
             pet_memory.training = charisma;
             pet_memory.whistle_time = 0;
-            pet_memory.previous_goal = crate::support::coord::Coord { x: -1, y: -1 };
+            pet_memory.previous_goal = nethack_data::support::coord::Coord { x: -1, y: -1 };
             pet_memory.abuse = 0;
             pet_memory.revivals = 0;
             pet_memory.max_hit_points_penalty = 0;

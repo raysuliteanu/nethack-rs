@@ -33,13 +33,13 @@ use crate::lua::LuaEngine;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use crate::object::types::ObjectTypes;
-use crate::rng::{GamePhase, GameRng};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::SpeciesStatus;
-use crate::tables::ids::G_NOCORPSE;
-use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
+use nethack_data::rng::{GamePhase, GameRng};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::SpeciesStatus;
+use nethack_data::tables::ids::G_NOCORPSE;
+use nethack_data::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
 /// An object's identity: C `o_id`. Objects refer to each other by id
 /// rather than by pointer ([ADR 0004](../docs/adr/0004-game-state-model.md)).
@@ -118,9 +118,9 @@ pub struct Hero {
     pub peak_energy: i32,
     /// What each level gain added to `max_hit_points` and `max_energy`.
     /// C: u.uhpinc
-    pub hit_point_increases: [i16; crate::tables::ids::MAXULEV],
+    pub hit_point_increases: [i16; nethack_data::tables::ids::MAXULEV],
     /// C: u.ueninc
-    pub energy_increases: [i16; crate::tables::ids::MAXULEV],
+    pub energy_increases: [i16; nethack_data::tables::ids::MAXULEV],
     /// The hero's properties, by `prop_types` index.
     /// C: u.uprops
     pub properties: crate::hero::attributes::Properties,
@@ -140,7 +140,7 @@ pub struct Hero {
     /// C: u.umortality
     pub deaths: i32,
     /// What the hero rises as after death. An integer, not a
-    /// [`crate::tables::Species`]: besides a species it holds three markers
+    /// [`nethack_data::tables::Species`]: besides a species it holds three markers
     /// (`NON_PM`, `LEAVES_STATUE`, `LEAVES_NO_CORPSE`) that callers order
     /// against `LOW_PM`.
     /// C: u.ugrave_arise
@@ -728,7 +728,7 @@ pub struct Game {
     pub pet_name_used: i32,
     /// Where a thrown, zapped or kicked thing is now.
     /// C: gb.bhitpos
-    pub(crate) projectile_position: crate::support::coord::Coord,
+    pub(crate) projectile_position: nethack_data::support::coord::Coord,
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub(crate) not_on_head: bool,
@@ -742,7 +742,7 @@ pub struct Game {
     pub(crate) defer_see_monsters: bool,
     /// The hero's trail.
     /// C: utrack
-    pub(crate) hero_track: [crate::support::coord::Coord; crate::game_loop::UTSZ],
+    pub(crate) hero_track: [nethack_data::support::coord::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
     pub(crate) hero_track_count: i32,
     /// C: utpnt
@@ -977,7 +977,7 @@ pub struct Game {
     pub saved_file_hook: Option<SavedFileHook>,
     /// Where the vibrating square is.
     /// C: svi.inv_pos
-    pub(crate) invocation_position: crate::support::coord::Coord,
+    pub(crate) invocation_position: nethack_data::support::coord::Coord,
     /// The save file was converted by C's `sfctool`.
     /// C: gc.converted_savefile_loaded
     pub(crate) converted_save_loaded: bool,
@@ -1000,7 +1000,7 @@ impl Game {
         left: impl FnOnce(&mut Self) -> A,
         right: impl FnOnce(&mut Self) -> B,
     ) -> (A, B) {
-        if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+        if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
             let b = right(self);
             (left(self), b)
         } else {
@@ -1054,12 +1054,13 @@ impl Game {
             cat_name: String::new(),
             horse_name: String::new(),
             pet_name_used: 0,
-            projectile_position: crate::support::coord::Coord { x: 0, y: 0 },
+            projectile_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
             not_on_head: false,
             last_encumbrance: 0,
             donning_initial_gear: false,
             defer_see_monsters: false,
-            hero_track: [crate::support::coord::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
+            hero_track: [nethack_data::support::coord::Coord { x: 0, y: 0 };
+                crate::game_loop::UTSZ],
             hero_track_count: 0,
             hero_track_index: 0,
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
@@ -1116,7 +1117,7 @@ impl Game {
             // C's zeroed table until the first reset_glyphmap().
             glyph_map: vec![
                 crate::display::GlyphMap::default();
-                crate::tables::ids::MAX_GLYPH as usize
+                nethack_data::tables::ids::MAX_GLYPH as usize
             ],
             glyph_map_level_flags: 0,
             display_statics: Default::default(),
@@ -1146,7 +1147,7 @@ impl Game {
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
-            invocation_position: crate::support::coord::Coord { x: 0, y: 0 },
+            invocation_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
             converted_save_loaded: false,
             bones_fruits: Vec::new(),
             bones_ids: Default::default(),
@@ -1303,14 +1304,14 @@ mod tests {
     fn first_level_continues_the_rng_stream_after_dungeon_init() {
         let mut game = Game::new(1, 1);
         game.rng
-            .set_observer(Box::<crate::rng::tests::EventLog>::default());
+            .set_observer(Box::<nethack_data::rng::tests::EventLog>::default());
         game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
             .expect("initialize dungeons");
         let mut level = Level::default();
         level.add_room(Room::ordinary(2, 7, 2, 7));
         level.add_room(Room::ordinary(10, 15, 3, 8));
         game.enter_first_level(level).expect("enter level 1");
-        let trace = crate::rng::tests::take_logged_draws(&mut game.rng);
+        let trace = nethack_data::rng::tests::take_logged_draws(&mut game.rng);
 
         // Seed 1 makes 100 draws during dungeon init (see the oracle
         // comparison); stairs and hero placement draw after them.

@@ -24,8 +24,8 @@ use crate::game::Game;
 use crate::interface::colors::{MenuColorRule, collapsed};
 use crate::interface::message::BUFSZ;
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
-use crate::support::regular_expression::Pattern;
-use crate::support::util::{
+use nethack_data::support::regular_expression::Pattern;
+use nethack_data::support::util::{
     compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char,
 };
 pub(crate) use table::{OPTION_COUNT, OPTIONS, OptionId};
@@ -560,7 +560,7 @@ fn expand_escapes(text: &[u8]) -> Vec<u8> {
 /// C: options.c:txt2key()
 fn key_from_text(text: &str) -> u8 {
     const META: u8 = 0x80;
-    let text = crate::support::util::trim_spaces(text.as_bytes());
+    let text = nethack_data::support::util::trim_spaces(text.as_bytes());
     match text {
         [] => return 0,
         [c] => return *c,
@@ -638,7 +638,7 @@ pub(crate) fn class_symbols(classes: &[i8]) -> String {
     classes
         .iter()
         .take_while(|&&class| class != 0)
-        .map(|&class| crate::tables::DEF_OC_SYMS[class as usize].symbol as u8 as char)
+        .map(|&class| nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8 as char)
         .collect()
 }
 
@@ -934,7 +934,7 @@ impl Game {
         self.set_player_fruit(&fruit, None);
         // Wishing for "fruit" gives the player's fruit, and for "slime mold"
         // only one that someone named.
-        self.object_types.types[crate::tables::ids::SLIME_MOLD.index()].name = Some("fruit");
+        self.object_types.types[nethack_data::tables::ids::SLIME_MOLD.index()].name = Some("fruit");
         let set = if self.hero_on_rogue_level() {
             GraphicsSet::Rogue
         } else {
@@ -989,7 +989,7 @@ impl Game {
     /// first. False if some symbol is wrong.
     /// C: options.c:change_inv_order()
     fn change_inventory_order(&mut self, text: &str) -> bool {
-        use crate::tables::ids::{COIN_CLASS, MAXOCLASSES};
+        use nethack_data::tables::ids::{COIN_CLASS, MAXOCLASSES};
         let mut order: Vec<i8> = Vec::new();
         let mut all_good = true;
         if !text.contains('$') {
@@ -1362,7 +1362,7 @@ impl Game {
             self.config_error(&format!("Reserved menu command key '{shown}'"));
             return true;
         }
-        if crate::tables::DEF_OC_SYMS[1..]
+        if nethack_data::tables::DEF_OC_SYMS[1..]
             .iter()
             .any(|class| class.symbol as u8 == key)
         {
@@ -1396,7 +1396,7 @@ impl Game {
     /// fruit `replaced` (by index), or is another one.
     /// C: options.c:fruitadd()
     fn set_player_fruit(&mut self, name: &str, replaced: Option<usize>) {
-        use crate::tables::ids::FOOD_CLASS;
+        use nethack_data::tables::ids::FOOD_CLASS;
         let singular = crate::object::names::grammar::make_singular(name.as_bytes());
         let mut name = name_up_to_comma(&String::from_utf8_lossy(&singular), FRUIT_NAME_SIZE);
         let unsized_name = ["small ", "large ", "medium ", "very large "]
@@ -1414,7 +1414,8 @@ impl Game {
         let after_digits = name.trim_start_matches(|c: char| c.is_ascii_digit());
         let is_number = after_digits.is_empty() || after_digits.starts_with([' ', '\t']);
         let is_creature = |text: &str| {
-            crate::monster::monster_type::name_to_monster(text, None) >= crate::tables::ids::LOW_PM
+            crate::monster::monster_type::name_to_monster(text, None)
+                >= nethack_data::tables::ids::LOW_PM
         };
         let looks_like_other = is_food
             || is_number
@@ -1529,7 +1530,7 @@ impl Game {
         let letters = (b'a'..=b'z').chain(b'A'..=b'Z');
         let mut texts = Vec::new();
         for (class, letter) in classes.chars().zip(letters) {
-            let known = crate::tables::DEF_OC_SYMS
+            let known = nethack_data::tables::DEF_OC_SYMS
                 .iter()
                 .find(|known| known.symbol as u8 as char == class);
             let what = known

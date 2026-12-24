@@ -19,22 +19,22 @@ use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::A_CON;
-use crate::tables::ids::BOULDER;
-use crate::tables::ids::COIN_CLASS;
-use crate::tables::ids::FLYING;
-use crate::tables::ids::LEVITATION;
-use crate::tables::ids::MZ_HUMAN;
-use crate::tables::ids::PIT;
-use crate::tables::ids::S_NYMPH;
-use crate::tables::ids::STATUE_TRAP;
-use crate::tables::ids::W_ARMF;
-use crate::tables::ids::W_RINGL;
-use crate::tables::ids::W_RINGR;
-use crate::tables::ids::W_SADDLE;
-use crate::tables::ids::WOUNDED_LEGS;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::A_CON;
+use nethack_data::tables::ids::BOULDER;
+use nethack_data::tables::ids::COIN_CLASS;
+use nethack_data::tables::ids::FLYING;
+use nethack_data::tables::ids::LEVITATION;
+use nethack_data::tables::ids::MZ_HUMAN;
+use nethack_data::tables::ids::PIT;
+use nethack_data::tables::ids::S_NYMPH;
+use nethack_data::tables::ids::STATUE_TRAP;
+use nethack_data::tables::ids::W_ARMF;
+use nethack_data::tables::ids::W_RINGL;
+use nethack_data::tables::ids::W_RINGR;
+use nethack_data::tables::ids::W_SADDLE;
+use nethack_data::tables::ids::WOUNDED_LEGS;
 
 pub(crate) mod arrival;
 mod boulders;
@@ -152,13 +152,17 @@ impl Game {
                 self.monsters.get_mut(monster).spotted = false;
             }
         }
-        crate::support::c_qsort::c_qsort(&mut spotted, size_of::<usize>(), |&one, &other| {
-            let distance = |monster| {
-                let m = self.monsters.get(monster);
-                self.distance_to_hero(m.position.x, m.position.y)
-            };
-            distance(one) - distance(other)
-        });
+        nethack_data::support::c_qsort::c_qsort(
+            &mut spotted,
+            size_of::<usize>(),
+            |&one, &other| {
+                let distance = |monster| {
+                    let m = self.monsters.get(monster);
+                    self.distance_to_hero(m.position.x, m.position.y)
+                };
+                distance(one) - distance(other)
+            },
+        );
         for monster in spotted {
             self.notice_monster(monster);
         }
@@ -168,7 +172,7 @@ impl Game {
     /// `old_y`), if option `mon_movement` is on.
     /// C: monmove.c:msg_mon_movement()
     pub(crate) fn report_monster_movement(&mut self, monster: MonsterId, old_x: i16, old_y: i16) {
-        use crate::tables::ids::BOLT_LIM;
+        use nethack_data::tables::ids::BOLT_LIM;
         if !self.accessibility.monster_movement
             || !self.can_spot_monster(monster)
             || !self.monsters.get(monster).spotted
@@ -259,7 +263,7 @@ impl Game {
         if self.level.has_town
             && !self.action_context.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
-            && self.level.in_town(crate::support::coord::Coord {
+            && self.level.in_town(nethack_data::support::coord::Coord {
                 x: hero_x,
                 y: hero_y,
             })
@@ -305,8 +309,9 @@ impl Game {
                 }
                 RoomKind::Leprehall => self.you("enter a leprechaun hall!"),
                 RoomKind::Morgue => {
-                    let now = crate::support::calendar::LocalTime::from_epoch(self.clock.now);
-                    if crate::support::calendar::midnight(&now) {
+                    let now =
+                        nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
+                    if nethack_data::support::calendar::midnight(&now) {
                         let run = self.hero_locomotion("Run");
                         self.print_message(&format!("{run} away!  {run} away!"));
                     } else {
@@ -317,7 +322,9 @@ impl Game {
                 RoomKind::Cocknest => self.you("enter a disgusting nest!"),
                 RoomKind::Anthole => self.you("enter an anthole!"),
                 RoomKind::Barracks => {
-                    use crate::tables::ids::{PM_CAPTAIN, PM_LIEUTENANT, PM_SERGEANT, PM_SOLDIER};
+                    use nethack_data::tables::ids::{
+                        PM_CAPTAIN, PM_LIEUTENANT, PM_SERGEANT, PM_SOLDIER,
+                    };
                     let manned = [PM_SOLDIER, PM_SERGEANT, PM_LIEUTENANT, PM_CAPTAIN]
                         .iter()
                         .any(|&s| self.monster_of_type_in_room(s, room_number).is_some());
@@ -328,8 +335,8 @@ impl Game {
                     });
                 }
                 RoomKind::Delphi => {
-                    if let Some(oracle) =
-                        self.monster_of_type_in_room(crate::tables::ids::PM_ORACLE, room_number)
+                    if let Some(oracle) = self
+                        .monster_of_type_in_room(nethack_data::tables::ids::PM_ORACLE, room_number)
                     {
                         let name = self.player_name.clone();
                         let welcome = if self.monsters.get(oracle).peaceful {
@@ -427,7 +434,7 @@ impl Game {
                     && (!room.irregular
                         || self
                             .level
-                            .cell(crate::support::coord::Coord { x, y })
+                            .cell(nethack_data::support::coord::Coord { x, y })
                             .is_ok_and(|c| {
                                 !c.edge
                                     && usize::from(c.room_no)
@@ -578,15 +585,16 @@ impl Game {
     /// C macro: hack.c:Known_wwalking
     fn known_water_walking(&self) -> bool {
         let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
-        boots == Some(crate::tables::ids::WATER_WALKING_BOOTS)
-            && self.object_types.types[crate::tables::ids::WATER_WALKING_BOOTS.index()].name_known
+        boots == Some(nethack_data::tables::ids::WATER_WALKING_BOOTS)
+            && self.object_types.types[nethack_data::tables::ids::WATER_WALKING_BOOTS.index()]
+                .name_known
             && self.hero.steed.is_none()
     }
 
     /// Lava walking the hero knows about.
     /// C macro: hack.c:Known_lwalking
     fn known_lava_walking(&self) -> bool {
-        let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
+        let fire = self.hero.properties[nethack_data::tables::ids::FIRE_RES];
         self.known_water_walking()
             && (fire.intrinsic != 0 || !fire.extrinsic.is_empty())
             && self
@@ -652,7 +660,7 @@ impl Game {
                 question.push_str("...?");
             }
             let answer = self.ask_line(&format!("{start}{question} {answers}"));
-            let answer = crate::support::util::collapse_spaces(answer.as_ref());
+            let answer = nethack_data::support::util::collapse_spaces(answer.as_ref());
             if answer.eq_ignore_ascii_case(b"yes") {
                 return b'y';
             }

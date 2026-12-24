@@ -21,12 +21,12 @@ use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::{EYE, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
-use crate::support::coord::Coord;
-use crate::tables::Attack;
-use crate::tables::DamageType;
-use crate::tables::GenerationFlags;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Attack;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// Most of the creatures that one summoning makes; some come in groups.
 /// C: MAXNASTIES

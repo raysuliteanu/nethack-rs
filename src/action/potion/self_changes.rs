@@ -22,10 +22,10 @@
 //! C: invent.c
 
 use crate::game::Game;
-use crate::tables::AttackKind;
-use crate::tables::DamageType;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::tables::AttackKind;
+use nethack_data::tables::DamageType;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: hcolors[]
 const HCOLORS: [&str; 74] = [
@@ -289,7 +289,7 @@ impl Game {
             t.attacks[0].dice_count = 3; // More powerful attack.
         }
         let mut attack = |index: usize, kind: AttackKind, damage_type: DamageType| {
-            t.attacks[index] = crate::tables::Attack {
+            t.attacks[index] = nethack_data::tables::Attack {
                 kind,
                 damage_type: damage_type as _,
                 dice_count: 3,

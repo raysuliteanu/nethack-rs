@@ -26,12 +26,12 @@ use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
 use crate::persistence::save::GAME_ID_SIZE;
 use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
 use crate::persistence::save_structs::DeadHero;
-use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
-use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
+use nethack_data::support::calendar::{LocalTime, yyyymmddhhmmss};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{ALIGNS, GENDERS, RACES, ROLES};
 
 /// `Hero::rises_as` when the body is gone, so that there is no corpse.
 /// C: NON_PM - 2

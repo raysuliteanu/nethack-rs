@@ -25,11 +25,11 @@ use crate::interface::window_helpers::PICK_ANY;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop::dealings::SellMode;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// Whose fault it is that something breaks.
 /// C: BRK_BY_HERO, BRK_FROM_INV
@@ -201,7 +201,7 @@ impl Game {
                 };
                 self.you(&format!("drop {what} into {whom}."));
             }
-            self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_DROPPED;
+            self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_DROPPED;
             self.drop_carried(object);
             return ECMD_TIME;
         }
@@ -238,7 +238,7 @@ impl Game {
             let name = self.full_object_name(object);
             self.you(&format!("drop {name}."));
         }
-        self.objects.get_mut(object).how_lost = crate::tables::ids::LOST_DROPPED;
+        self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_DROPPED;
         self.drop_carried(object);
         ECMD_TIME
     }
@@ -1562,7 +1562,7 @@ impl Game {
             let mut name = self
                 .corpse_name(object, None, crate::object::names::formatting::CXN_PFX_THE)
                 .into_bytes();
-            crate::support::util::capitalize_first(&mut name);
+            nethack_data::support::util::capitalize_first(&mut name);
             String::from_utf8_lossy(&name).into_owned()
         } else {
             self.the_object_with_verb(object, None)

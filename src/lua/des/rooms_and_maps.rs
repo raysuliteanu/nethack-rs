@@ -299,8 +299,8 @@ pub(in crate::lua) struct MapFragment {
 impl MapFragment {
     /// C: sp_lev.c:mapfrag_fromstr()
     pub(in crate::lua) fn from_str(text: &[u8]) -> Option<Self> {
-        let data = crate::support::util::strip_digits(text);
-        let map_width = crate::support::util::longest_line_length(&data) as i16;
+        let data = nethack_data::support::util::strip_digits(text);
+        let map_width = nethack_data::support::util::longest_line_length(&data) as i16;
         let mut map_height = 0;
         let mut rest: &[u8] = &data;
         while !rest.is_empty() {
@@ -581,7 +581,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             } else {
                                 let cell = game
                                     .level
-                                    .cell(crate::support::coord::Coord { x: xx, y: yy })
+                                    .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
                                     .expect("isok");
                                 if yy < start_y
                                     || yy >= start_y + game.level_generation.map_height
@@ -630,7 +630,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                         }
                         let cell = game
                             .level
-                            .cell_mut(crate::support::coord::Coord { x: xx, y: yy })
+                            .cell_mut(nethack_data::support::coord::Coord { x: xx, y: yy })
                             .expect("map in bounds");
                         cell.door_flags = 0;
                         cell.horizontal = false;
@@ -775,7 +775,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                     } else {
                         let terrain = game
                             .level
-                            .cell(crate::support::coord::Coord { x, y })
+                            .cell(nethack_data::support::coord::Coord { x, y })
                             .expect("selection in bounds")
                             .terrain;
                         (from_terrain == MATCH_WALL && terrain <= Terrain::DrawbridgeWall)
@@ -806,7 +806,7 @@ pub(in crate::lua) fn map_fragment_match(
             );
             let level_char = game
                 .level
-                .cell(crate::support::coord::Coord {
+                .cell(nethack_data::support::coord::Coord {
                     x: x + relative_x,
                     y: y + relative_y,
                 })
@@ -853,7 +853,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                 for (x, y) in chosen.iterate() {
                     let cell = game
                         .level
-                        .cell_mut(crate::support::coord::Coord { x, y })
+                        .cell_mut(nethack_data::support::coord::Coord { x, y })
                         .expect("isok");
                     cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
                 }
@@ -955,7 +955,7 @@ fn light_region(game: &mut Game, lit: bool, x1: i16, y1: i16, x2: i16, y2: i16) 
         for y in low_y..=high_y {
             let cell = game
                 .level
-                .cell_mut(crate::support::coord::Coord { x, y })
+                .cell_mut(nethack_data::support::coord::Coord { x, y })
                 .expect("region in bounds");
             cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
         }

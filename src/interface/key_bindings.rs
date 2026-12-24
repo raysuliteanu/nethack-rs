@@ -19,7 +19,7 @@ use crate::command::{
 use crate::game::Game;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE, key_text};
-use crate::tables::{Command, EXTCMDLIST};
+use nethack_data::tables::{Command, EXTCMDLIST};
 
 /// The command takes a parameter from its key binding.
 /// C: CMD_PARAM
@@ -863,7 +863,7 @@ fn movement_key(key: u8, mode: usize, num_pad: bool) -> u8 {
     match mode {
         MV_WALK => key,
         _ if num_pad => meta(key),
-        MV_RUN => crate::support::util::upper_char(key),
+        MV_RUN => nethack_data::support::util::upper_char(key),
         _ => ctrl(key),
     }
 }

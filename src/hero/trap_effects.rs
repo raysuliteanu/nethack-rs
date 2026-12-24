@@ -28,8 +28,8 @@ use crate::monster::trap_effects::{
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 /// Whether one steps into a trap of `kind`, not onto it.
 /// C: trap.c:into_vs_onto()
@@ -387,7 +387,7 @@ impl Game {
         } else {
             // Both the side and the time draw in one call's arguments, so the
             // order is the C compiler's (UB-022): bug-compatible per lane.
-            let (right, turns) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            let (right, turns) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let turns = self.rng.range(10, 10);
                 (self.rng.below(2) != 0, turns)
             } else {
@@ -1237,7 +1237,7 @@ impl Game {
                 .buried_ball_near(self.hero.position)
                 .is_some_and(|ball| {
                     let o = self.objects.get(ball);
-                    crate::support::util::distance_squared(Coord { x, y }, o.position) <= 2
+                    nethack_data::support::util::distance_squared(Coord { x, y }, o.position) <= 2
                 });
             if near {
                 // We need to issue some message here in case "you are chained

@@ -13,8 +13,8 @@ use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
 };
-use crate::rng::GameRng;
-use crate::support::coord::Coord;
+use nethack_data::rng::GameRng;
+use nethack_data::support::coord::Coord;
 
 const MAX_LEVEL: i32 = 32;
 const MAX_DUNGEONS: i64 = 16;
@@ -841,7 +841,7 @@ impl crate::game::Game {
             result
         };
         // Ring of aggravate monster.
-        let aggravates = crate::tables::ids::AGGRAVATE_MONSTER;
+        let aggravates = nethack_data::tables::ids::AGGRAVATE_MONSTER;
         let result = if self.hero.properties[aggravates].extrinsic.is_empty() {
             result
         } else if result > 25 {

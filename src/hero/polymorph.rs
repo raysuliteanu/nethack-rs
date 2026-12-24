@@ -43,11 +43,11 @@ use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
 
@@ -108,7 +108,7 @@ pub(crate) fn armor_to_dragon(kind: ObjectTypeId) -> Species {
 }
 
 impl Game {
-    fn hero_type(&self) -> crate::tables::MonsterType {
+    fn hero_type(&self) -> nethack_data::tables::MonsterType {
         self.creature_type(Creature::Hero)
     }
 
@@ -524,9 +524,9 @@ impl Game {
             let mut tries = 5;
             while tries > 0 {
                 let answer = self.ask_line("Become what kind of monster? [type the name]");
-                let answer = String::from_utf8_lossy(&crate::support::util::collapse_spaces(
-                    answer.as_bytes(),
-                ))
+                let answer = String::from_utf8_lossy(
+                    &nethack_data::support::util::collapse_spaces(answer.as_bytes()),
+                )
                 .into_owned();
                 species = NON_PM;
                 if answer.starts_with('\x1b') && controlled {
@@ -695,7 +695,7 @@ impl Game {
         };
         if letters.next().is_none() {
             let symbol = first as u32 as i8;
-            let class = crate::tables::DEF_MONSYMS
+            let class = nethack_data::tables::DEF_MONSYMS
                 .iter()
                 .skip(1)
                 .position(|s| s.symbol == symbol)
@@ -720,7 +720,7 @@ impl Game {
             _ => {}
         }
         // Check monster class descriptions, at whole words.
-        for (i, symbol) in crate::tables::DEF_MONSYMS.iter().enumerate().skip(1) {
+        for (i, symbol) in nethack_data::tables::DEF_MONSYMS.iter().enumerate().skip(1) {
             let text = symbol.explanation.unwrap_or_default().to_ascii_lowercase();
             if let Some(at) = text.find(&name)
                 && (at == 0 || text.as_bytes()[at - 1] == b' ')
@@ -1234,7 +1234,7 @@ impl Game {
         } else if t.is_gnome() {
             species = PM_GNOME;
         }
-        let race = crate::tables::RACES
+        let race = nethack_data::tables::RACES
             .iter()
             .take_while(|r| r.noun.is_some())
             .find(|r| r.species == species);
@@ -1659,9 +1659,9 @@ impl Game {
     /// C: mhitu.c:passiveum()
     pub(crate) fn hero_form_responds(
         &mut self,
-        form: crate::tables::MonsterType,
+        form: nethack_data::tables::MonsterType,
         monster: MonsterId,
-        attack: &crate::tables::Attack,
+        attack: &nethack_data::tables::Attack,
     ) -> i32 {
         let creature = Creature::Monster(monster);
         let Some(passive) = form
@@ -1798,7 +1798,7 @@ impl Game {
     fn cockatrice_hero_responds(
         &mut self,
         monster: MonsterId,
-        attack: &crate::tables::Attack,
+        attack: &nethack_data::tables::Attack,
     ) -> i32 {
         let protector = Self::attack_protection(attack.kind);
         let m = self.monsters.get(monster);
@@ -1865,7 +1865,7 @@ impl Game {
     pub(crate) fn hero_counts_as(
         &self,
         race: Species,
-        test: fn(&crate::tables::MonsterType) -> bool,
+        test: fn(&nethack_data::tables::MonsterType) -> bool,
     ) -> bool {
         if self.hero_polymorphed() {
             test(&self.hero_type())

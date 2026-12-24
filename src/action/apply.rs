@@ -17,10 +17,10 @@ use crate::monster::body_parts::{HAND, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::ids::*;
 
 mod jumping;
 mod light_sources;

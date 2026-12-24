@@ -13,10 +13,10 @@
 //! C: o_init.c
 //! C: objects.c
 
-use crate::rng::GameRng;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids;
-use crate::tables::{OBJECTS, ObjectType};
+use nethack_data::rng::GameRng;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids;
+use nethack_data::tables::{OBJECTS, ObjectType};
 
 /// The object classes this file names, as indexes.
 const ILLOBJ_CLASS: usize = ids::ILLOBJ_CLASS as usize;

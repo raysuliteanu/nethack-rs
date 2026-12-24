@@ -22,10 +22,10 @@ use crate::interface::window_helpers::{
 use crate::monster::body_parts::{FACE, HEAD};
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::ids::*;
 
 /// How often a book can be reread.
 /// C: MAX_SPELL_STUDY
@@ -142,7 +142,7 @@ impl Game {
                 // C evaluates these arguments in either order.
                 let (n, x) = if resists { (2, 1) } else { (4, 3) };
                 let sides = if resists { 6 } else { 10 };
-                let (loss, damage) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (loss, damage) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let damage = self.rng.roll(sides);
                     (self.rng.range(n, x), damage)
                 } else {
@@ -918,7 +918,7 @@ impl Game {
     /// C: spell.c:can_center_spell_location()
     fn can_center_spell(&self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
-        crate::support::util::chebyshev_distance(hero, Coord { x, y }) <= 10
+        nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }) <= 10
             && crate::dungeon::level::is_on_map(x, y)
             && self.vision.can_see_location(x, y)
             && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
@@ -972,7 +972,7 @@ impl Game {
         self.clear_window(messages);
         // The number of moves from hero to where the spell drops.
         let (x, y) = (center.x, center.y);
-        if crate::support::util::chebyshev_distance(hero, Coord { x, y }) > 10 {
+        if nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }) > 10 {
             self.print_message_the("spell dissipates over the distance!");
             return false;
         }
@@ -1595,7 +1595,7 @@ impl Game {
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
-            chance -= crate::support::util::integer_sqrt(900 * difficulty + 2000);
+            chance -= nethack_data::support::util::integer_sqrt(900 * difficulty + 2000);
         } else {
             // Upstream bug UB-077 (docs/upstream-bugs.md): C divides by zero
             // for a book without a level, which gives 0 on arm64.

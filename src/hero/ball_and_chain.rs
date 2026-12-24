@@ -24,9 +24,9 @@ use crate::game::{Game, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
 use crate::monster::body_parts::{HEAD, LEG};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
-use crate::support::coord::Coord;
-use crate::support::util::{chebyshev_distance, distance_squared};
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::{chebyshev_distance, distance_squared};
+use nethack_data::tables::ids::*;
 
 /// Bits of `Hero::ball_and_chain_felt` and [`ChainDrag::moved`].
 /// C: BC_BALL

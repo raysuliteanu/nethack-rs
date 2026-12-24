@@ -25,9 +25,9 @@ use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 use crate::hero::attributes::TIMEOUT;
 
@@ -912,7 +912,7 @@ impl Game {
                 low = high;
             }
         }
-        if which == A_CON && self.wields_artifact(crate::tables::ids::ART_OGRESMASHER) {
+        if which == A_CON && self.wields_artifact(nethack_data::tables::ids::ART_OGRESMASHER) {
             low = high;
         }
         if (which == A_INT || which == A_WIS) && wears(self.worn.helmet, DUNCE_CAP) {

@@ -25,7 +25,7 @@ fn role_constants_match_c() {
     assert_eq!(NUM_ROLES as u32, g::NUM_ROLES);
     // C enum types are signed or unsigned depending on the lane.
     assert_eq!(
-        i64::from(nethack_rs::tables::ids::P_CLERIC_SPELL.0),
+        i64::from(nethack_data::tables::ids::P_CLERIC_SPELL.0),
         i64::from(c::p_skills_P_CLERIC_SPELL)
     );
 }
@@ -47,7 +47,7 @@ fn filters() -> [RoleFilter; 3] {
         roles.roles[excluded] = true;
     }
     let human_lawful = RoleFilter {
-        mask: nethack_rs::tables::RACES[0].self_mask | nethack_rs::tables::ALIGNS[0].allow,
+        mask: nethack_data::tables::RACES[0].self_mask | nethack_data::tables::ALIGNS[0].allow,
         ..RoleFilter::default()
     };
     [RoleFilter::default(), roles, human_lawful]

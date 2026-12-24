@@ -18,8 +18,8 @@ use crate::hero::role::alignment_text;
 use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::{LuaEngine, LuaError};
-use crate::tables::GENDERS;
-use crate::tables::Species;
+use nethack_data::tables::GENDERS;
+use nethack_data::tables::Species;
 
 /// C: QTEXT_FILE
 const QTEXT_FILE: &str = "quest.lua";
@@ -174,7 +174,7 @@ impl Game {
                         }
                         Some(b'C') => {
                             if let Some(first) = buf.first_mut() {
-                                *first = crate::support::util::upper_char(*first);
+                                *first = nethack_data::support::util::upper_char(*first);
                             }
                             i += 1;
                         }
@@ -189,7 +189,7 @@ impl Game {
                             if m == b'P'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::support::util::upper_char(*first);
+                                *first = nethack_data::support::util::upper_char(*first);
                             }
                             buf = crate::object::names::grammar::make_plural(&buf);
                             i += 1;
@@ -198,13 +198,15 @@ impl Game {
                             if m == b'S'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::support::util::upper_char(*first);
+                                *first = nethack_data::support::util::upper_char(*first);
                             }
-                            buf = crate::support::util::s_suffix(&buf);
+                            buf = nethack_data::support::util::s_suffix(&buf);
                             i += 1;
                         }
                         Some(b't') => {
-                            if crate::support::util::compare_ignore_case_n(&buf, b"the ", 4) == 0 {
+                            if nethack_data::support::util::compare_ignore_case_n(&buf, b"the ", 4)
+                                == 0
+                            {
                                 buf.drain(..4);
                             }
                             i += 1;
@@ -314,7 +316,7 @@ impl Game {
         if lower_which != which
             && let Some(first) = buf.first_mut()
         {
-            *first = crate::support::util::upper_char(*first);
+            *first = nethack_data::support::util::upper_char(*first);
         }
         String::from_utf8_lossy(&buf).into_owned()
     }

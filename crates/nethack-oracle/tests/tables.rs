@@ -1,15 +1,15 @@
 //! The port's static tables match the compiled C tables field by field
-//! (ADR 0006). A failure means `src/tables/` is stale or was edited: run
-//! `just gen-tables`.
+//! (ADR 0006). A failure means `crates/nethack-data/src/tables/` is stale
+//! or was edited: run `just gen-tables`.
 
+use nethack_data::tables::{
+    ALIGNS, ARTIFACTS, DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, GENDERS,
+    LOADSYMS, MONSTERS, OBJECTS, RACES, ROLES, SHTYPES,
+};
 use nethack_oracle::tables::{
     c_aligns, c_artifacts, c_def_monsyms, c_def_oc_syms, c_def_r_oc_syms, c_def_warnsyms,
     c_defsyms, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles, c_shtypes,
     load_compiled_tables,
-};
-use nethack_rs::tables::{
-    ALIGNS, ARTIFACTS, DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS, GENDERS,
-    LOADSYMS, MONSTERS, OBJECTS, RACES, ROLES, SHTYPES,
 };
 
 /// Compares one table entry by entry, naming the first entry that differs.
@@ -53,12 +53,13 @@ fn without_notice(text: &str) -> String {
     format!("{}{}", &text[..start], &text[end..])
 }
 
-/// `src/tables/ids.rs` holds the constants of the current bindings.
+/// `crates/nethack-data/src/tables/ids.rs` holds the constants of the
+/// current bindings.
 #[test]
 fn ids_match_c() {
     assert!(
-        without_notice(include_str!("../../../src/tables/ids.rs"))
+        without_notice(include_str!("../../nethack-data/src/tables/ids.rs"))
             == nethack_oracle::tables::ids_source(),
-        "src/tables/ids.rs is stale: run `just gen-tables`"
+        "crates/nethack-data/src/tables/ids.rs is stale: run `just gen-tables`"
     );
 }

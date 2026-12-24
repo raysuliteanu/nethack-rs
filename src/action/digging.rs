@@ -31,10 +31,10 @@ use crate::monster::items::MIGR_RANDOM;
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// C: SHOP_PIT_COST
 const SHOP_PIT_COST: i64 = 100;

@@ -27,14 +27,14 @@ use super::{
 };
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::support::util::sign_of;
-use crate::tables::MonsterCreationFlags;
-use crate::tables::MonsterFlags2;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::sign_of;
+use nethack_data::tables::MonsterCreationFlags;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// C: M_SEEN_NOTHING
 const M_SEEN_NOTHING: u64 = 0;
@@ -158,14 +158,14 @@ impl Game {
     /// place.
     /// C: makemon.c:set_mimic_sym()
     pub(crate) fn set_mimic_appearance(&mut self, monster: MonsterId) {
-        if self.has_property(crate::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
+        if self.has_property(nethack_data::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
             return;
         }
         let m = self.monster(monster);
         let (monster_x, monster_y) = (m.position.x, m.position.y);
         let cell = self
             .level
-            .cell(crate::support::coord::Coord {
+            .cell(nethack_data::support::coord::Coord {
                 x: monster_x,
                 y: monster_y,
             })
@@ -199,7 +199,7 @@ impl Game {
             appearance_type = APPEARANCE_FURNITURE;
             let left = if monster_x != 0 {
                 self.level
-                    .cell(crate::support::coord::Coord {
+                    .cell(nethack_data::support::coord::Coord {
                         x: monster_x - 1,
                         y: monster_y,
                     })
@@ -233,7 +233,7 @@ impl Game {
             appear = STATUE.0 as u32;
         } else if room_number < 0
             && self
-                .trap_at(crate::support::coord::Coord {
+                .trap_at(nethack_data::support::coord::Coord {
                     x: monster_x,
                     y: monster_y,
                 })
@@ -241,44 +241,47 @@ impl Game {
         {
             appearance_type = APPEARANCE_OBJECT;
             appear = BOULDER.0 as u32;
-        } else if room_kind == crate::tables::ids::ZOO || room_kind == crate::tables::ids::VAULT {
+        } else if room_kind == nethack_data::tables::ids::ZOO
+            || room_kind == nethack_data::tables::ids::VAULT
+        {
             appearance_type = APPEARANCE_OBJECT;
             appear = GOLD_PIECE.0 as u32;
-        } else if room_kind == crate::tables::ids::DELPHI {
+        } else if room_kind == nethack_data::tables::ids::DELPHI {
             if self.rng.below(2) != 0 {
                 appearance_type = APPEARANCE_OBJECT;
                 appear = STATUE.0 as u32;
             } else {
                 appearance_type = APPEARANCE_FURNITURE;
-                appear = crate::tables::ids::S_fountain;
+                appear = nethack_data::tables::ids::S_fountain;
             }
-        } else if room_kind == crate::tables::ids::TEMPLE {
+        } else if room_kind == nethack_data::tables::ids::TEMPLE {
             appearance_type = APPEARANCE_FURNITURE;
-            appear = crate::tables::ids::S_altar;
+            appear = nethack_data::tables::ids::S_altar;
         // Not for beehives, morgues, barracks or throne rooms, which should
         // not hold many mimics.
-        } else if room_kind >= crate::tables::ids::SHOPBASE {
+        } else if room_kind >= nethack_data::tables::ids::SHOPBASE {
             appearance_type = 0;
             appear = 0;
             if self.rng.below(10) >= self.topology.depth(self.hero.level) {
                 shape_symbol = Some(S_MIMIC_DEF);
             } else {
-                let item = self.get_shop_item((room_kind - crate::tables::ids::SHOPBASE) as usize);
+                let item =
+                    self.get_shop_item((room_kind - nethack_data::tables::ids::SHOPBASE) as usize);
                 if item < 0 {
                     return self.finish_mimic_appearance(
                         monster,
                         APPEARANCE_OBJECT,
                         (-item) as u32,
                     );
-                } else if room_kind == crate::tables::ids::FODDERSHOP
+                } else if room_kind == nethack_data::tables::ids::FODDERSHOP
                     && item > i32::from(MAXOCLASSES)
                 {
                     // A health food store's VEGETARIAN_CLASS: not worth
                     // choosing among every vegetarian food.
                     let appear = if self.rng.below(2) != 0 {
-                        crate::tables::ids::LUMP_OF_ROYAL_JELLY
+                        nethack_data::tables::ids::LUMP_OF_ROYAL_JELLY
                     } else {
-                        crate::tables::ids::SLIME_MOLD
+                        nethack_data::tables::ids::SLIME_MOLD
                     };
                     return self.finish_mimic_appearance(
                         monster,
@@ -404,11 +407,11 @@ impl Game {
         let mut verb = None;
         // No hiding while trapped, or on any trap but a pit.
         let on_trap = self
-            .trap_at(crate::support::coord::Coord { x, y })
+            .trap_at(nethack_data::support::coord::Coord { x, y })
             .is_some_and(|t| {
                 !matches!(
                     i32::from(self.level.traps[t].kind),
-                    crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
+                    nethack_data::tables::ids::PIT | nethack_data::tables::ids::SPIKED_PIT
                 )
             });
         if self.hero.stuck_to == Some(monster) || m.trapped || on_trap {
@@ -528,7 +531,7 @@ impl Game {
         &mut self,
         monster: Option<&crate::monster::Monster>,
         flags: MonsterCreationFlags,
-    ) -> Option<crate::support::coord::Coord> {
+    ) -> Option<nethack_data::support::coord::Coord> {
         let mut flags = flags | GP_AVOID_MONPOS;
         let (mut near_x, mut near_y);
         let mut tries = 0;
@@ -540,7 +543,7 @@ impl Game {
             let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
             tries += 1;
             if good {
-                return Some(crate::support::coord::Coord {
+                return Some(nethack_data::support::coord::Coord {
                     x: near_x,
                     y: near_y,
                 });
@@ -569,7 +572,7 @@ impl Game {
                         continue;
                     }
                     if self.good_position(x as i16, y as i16, monster, flags) {
-                        return Some(crate::support::coord::Coord {
+                        return Some(nethack_data::support::coord::Coord {
                             x: x as i16,
                             y: y as i16,
                         });
@@ -587,7 +590,7 @@ impl Game {
                     }
                 }
                 if self.good_position(near_x, near_y, monster, flags) {
-                    return Some(crate::support::coord::Coord {
+                    return Some(nethack_data::support::coord::Coord {
                         x: near_x,
                         y: near_y,
                     });

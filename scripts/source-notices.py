@@ -25,20 +25,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 C_ROOT = ROOT / "reference/NetHack-5.0.0"
 SEARCH = ["src", "include", "sys/unix", "sys/share", "win/tty", "util"]
-RUST = ["src", "crates/nethack-fuzzing/src", "crates/nethack-oracle/src", "crates/nethack-oracle/tests",
-        "crates/nethack-verification/src"]
+RUST = ["src", "crates/nethack-data/src", "crates/nethack-fuzzing/src", "crates/nethack-oracle/src",
+        "crates/nethack-oracle/tests", "crates/nethack-verification/src"]
 # Files with no `C:` markers that are made from C files all the same.
 SOURCES = {
-    "src/tables/artifacts.rs": ["src/artifact.c", "include/artilist.h"],
-    "src/tables/commands.rs": ["src/cmd.c"],
-    "src/tables/enum_names.rs": ["src/earlyarg.c", "include/monsters.h", "include/objects.h", "include/defsym.h"],
-    "src/tables/glyphs.rs": ["src/display.c", "src/glyphs.c"],
-    "src/tables/ids.rs": ["include/hack.h", "include/monsters.h", "include/objects.h", "include/defsym.h", "include/display.h", "include/rm.h"],
-    "src/tables/monsters.rs": ["src/monst.c", "include/monsters.h"],
-    "src/tables/objects.rs": ["src/objects.c", "include/objects.h"],
-    "src/tables/roles.rs": ["src/role.c"],
-    "src/tables/shops.rs": ["src/shknam.c"],
-    "src/tables/symbols.rs": ["src/drawing.c", "src/symbols.c", "include/defsym.h"],
+    "crates/nethack-data/src/tables/artifacts.rs": ["src/artifact.c", "include/artilist.h"],
+    "crates/nethack-data/src/tables/commands.rs": ["src/cmd.c"],
+    "crates/nethack-data/src/tables/enum_names.rs": ["src/earlyarg.c", "include/monsters.h", "include/objects.h", "include/defsym.h"],
+    "crates/nethack-data/src/tables/glyphs.rs": ["src/display.c", "src/glyphs.c"],
+    "crates/nethack-data/src/tables/ids.rs": ["include/hack.h", "include/monsters.h", "include/objects.h", "include/defsym.h", "include/display.h", "include/rm.h"],
+    "crates/nethack-data/src/tables/monsters.rs": ["src/monst.c", "include/monsters.h"],
+    "crates/nethack-data/src/tables/objects.rs": ["src/objects.c", "include/objects.h"],
+    "crates/nethack-data/src/tables/roles.rs": ["src/role.c"],
+    "crates/nethack-data/src/tables/shops.rs": ["src/shknam.c"],
+    "crates/nethack-data/src/tables/symbols.rs": ["src/drawing.c", "src/symbols.c", "include/defsym.h"],
     "src/option_defaults.rs": ["src/options.c", "include/flag.h", "include/context.h"],
     # Rust versions of C's structs and typedefs, whose markers name fields.
     "src/action_context.rs": ["include/context.h"],

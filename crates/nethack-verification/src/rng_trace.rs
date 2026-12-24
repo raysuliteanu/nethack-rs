@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::panic::Location;
 
-use nethack_rs::rng::{GamePhase, GameRng, RngEvent, RngObserver};
+use nethack_data::rng::{GamePhase, GameRng, RngEvent, RngObserver};
 
 /// One core RNG draw, recorded for comparison with the C oracle's trace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

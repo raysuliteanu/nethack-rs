@@ -28,11 +28,8 @@ mod option_defaults;
 mod options;
 pub mod persistence;
 pub mod program;
-pub mod rng;
 pub mod rumors;
 mod shop;
-pub mod support;
-pub mod tables;
 pub mod timer;
 mod tributes;
 

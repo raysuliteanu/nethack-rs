@@ -26,13 +26,13 @@
 
 use crate::game::{A_CHAOTIC, Game, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
-use crate::tables::ArtifactNumber;
-use crate::tables::MonsterFlags2;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// One kind of starting object.
 /// C: struct trobj
@@ -1032,7 +1032,7 @@ impl Game {
             spell.id = NO_SPELL;
         }
         self.hero.prayer_timeout = 300;
-        let align = crate::tables::ALIGNS[self.flags.initial_alignment as usize].value;
+        let align = nethack_data::tables::ALIGNS[self.flags.initial_alignment as usize].value;
         self.hero.base_alignments = [align, align];
         self.hero.alignment.kind = align;
 

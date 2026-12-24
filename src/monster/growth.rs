@@ -17,9 +17,9 @@ use crate::monster::MonsterExtensions;
 use crate::monster::monster_type::little_to_big;
 use crate::monster::names::species_name;
 use crate::object::names::grammar::an;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Gremlin or mold `creature` multiplies, perhaps from the heat of

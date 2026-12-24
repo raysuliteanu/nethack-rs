@@ -25,10 +25,10 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.
 pub(crate) const TER_MAP: u32 = 0x01;
@@ -69,7 +69,7 @@ fn shows_furniture(glyph: i32) -> bool {
 /// Whether `symbol` is drawn for some kind of furniture.
 /// C: drawing.c:def_char_is_furniture()
 fn symbol_is_furniture(symbol: u8) -> bool {
-    crate::tables::DEFSYMS
+    nethack_data::tables::DEFSYMS
         .iter()
         .skip_while(|s| !s.explanation.unwrap_or_default().starts_with("stair"))
         .take(1 + (S_fountain - S_upstair) as usize)
@@ -546,7 +546,7 @@ impl Game {
         let what = if self.hallucination() || (self.confusion() && class == SCROLL_CLASS) {
             "something"
         } else if class != 0 {
-            crate::tables::DEF_OC_SYMS[class as usize]
+            nethack_data::tables::DEF_OC_SYMS[class as usize]
                 .name
                 .unwrap_or_default()
         } else {
@@ -1189,12 +1189,12 @@ impl Game {
         // Special case: accept ']' as synonym for mimic; we have to do this
         // before the class checks.
         let symbol = if symbol == b']' { b'm' } else { symbol };
-        let object_class = crate::tables::DEF_OC_SYMS
+        let object_class = nethack_data::tables::DEF_OC_SYMS
             .iter()
             .skip(1)
             .position(|s| s.symbol as u8 == symbol)
             .map(|i| i as i8 + 1);
-        let monster_class = crate::tables::DEF_MONSYMS
+        let monster_class = nethack_data::tables::DEF_MONSYMS
             .iter()
             .skip(1)
             .position(|s| s.symbol as u8 == symbol)

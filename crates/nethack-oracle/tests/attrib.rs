@@ -92,7 +92,7 @@ fn new_hero_attributes_match_c() {
             game.vary_initial_attributes();
             assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             assert_eq!(oracle.hero(), game.hero, "{context}: hero");
-            for i in 0..nethack_rs::tables::ids::A_MAX {
+            for i in 0..nethack_data::tables::ids::A_MAX {
                 // SAFETY: as above.
                 let c_acurr = unsafe { c::acurr(i as i32) };
                 assert_eq!(c_acurr, game.current_attribute(i), "{context}: acurr({i})");

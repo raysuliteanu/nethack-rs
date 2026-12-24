@@ -156,7 +156,7 @@ invent.c: prepare_perminvent repopulate_perminvent sync_perminvent
 
 # The text of `#version` and the version, which C's mdlib.c and date.c build
 # when the game starts, are constants in src/program/version.rs and
-# src/tables/build_options_*.txt
+# crates/nethack-data/src/tables/build_options_*.txt
 date.c: free_nomakedefs populate_nomakedefs
 mdlib.c: build_options build_savebones_compat_string count_and_validate_soundlibopts count_and_validate_winopts do_runtime_info make_version md_ignored_features mdlib_version_string opt_out_words release_runtime_info runtime_info_init
 

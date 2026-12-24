@@ -10,10 +10,10 @@
 //! C: light.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::support::coord::Coord;
-use crate::tables::ids::CANDELABRUM_OF_INVOCATION;
-use crate::tables::ids::TALLOW_CANDLE;
-use crate::tables::ids::WAX_CANDLE;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::CANDELABRUM_OF_INVOCATION;
+use nethack_data::tables::ids::TALLOW_CANDLE;
+use nethack_data::tables::ids::WAX_CANDLE;
 
 /// The largest light radius.
 /// C: MAX_RADIUS
@@ -124,7 +124,7 @@ impl Game {
             let m = self.monsters.get(monster);
             if !m.is_dead()
                 && !(m.is_guard && m.position.x == 0)
-                && crate::support::util::distance_squared(m.position, Coord { x, y })
+                && nethack_data::support::util::distance_squared(m.position, Coord { x, y })
                     <= range * range
                 && self.can_see_monster(monster)
             {

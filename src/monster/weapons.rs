@@ -19,11 +19,11 @@ use crate::monster::movement::{
     NO_WEAPON_WANTED,
 };
 use crate::monster::traits::Creature;
-use crate::support::util::distance_squared;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::ids::*;
+use nethack_data::support::util::distance_squared;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::ids::*;
 
 /// What monsters throw or shoot, best first.
 /// C: rwep[]

@@ -1,0 +1,18 @@
+[package]
+name = "nethack-data"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "The game's static tables, its RNG and helpers that know nothing of the game"
+publish = false
+
+[lib]
+name = "nethack_data"
+
+[dependencies]
+bitflags = "2.13.2"
+libc = "0.2.191"
+
+[features]
+# The RNG's test observer (`rng::tests`), for the game's unit tests.
+test-support = []

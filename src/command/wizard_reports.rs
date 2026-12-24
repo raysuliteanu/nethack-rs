@@ -37,10 +37,10 @@ use crate::interface::window_helpers::{
 };
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::plural_suffix;
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
-use crate::tables::monster_type::NEUTRAL;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::monster_type::NEUTRAL;
 
 /// Properties with a timeout, by interest in how it counts down, and what they
 /// are called. The player can give the hero any of them with `#wizintrinsic`.
@@ -374,7 +374,7 @@ impl Game {
             glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol, glyph_species,
         };
         let mut lines = Vec::new();
-        let symbols = crate::tables::DEFSYMS.len();
+        let symbols = nethack_data::tables::DEFSYMS.len();
         for glyph in 0..MAX_GLYPH {
             if glyph_is_map_symbol(glyph) {
                 let symbol = glyph_map_symbol(glyph);

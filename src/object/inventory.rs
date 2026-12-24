@@ -30,11 +30,11 @@ use crate::interface::window_helpers::{
     PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::{an, verb_tense};
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::DEFSYMS;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// The inventory letter of gold.
 /// C: GOLD_SYM
@@ -448,7 +448,7 @@ impl Game {
                     it
                 })
             };
-            crate::support::c_qsort::c_qsort(&mut items, SORTLOOT_ITEM_C_SIZE, |a, b| {
+            nethack_data::support::c_qsort::c_qsort(&mut items, SORTLOOT_ITEM_C_SIZE, |a, b| {
                 if mode & (SORTLOOT_PACK | SORTLOOT_INVLET) != SORTLOOT_INVLET {
                     let (a, b) = (classify(a), classify(b));
                     if a.order_class != b.order_class {
@@ -485,7 +485,7 @@ impl Game {
                             .expect("just made")
                             .as_bytes()
                     };
-                    let d = crate::support::util::compare_ignore_case(name(a), name(b));
+                    let d = nethack_data::support::util::compare_ignore_case(name(a), name(b));
                     if d != 0 {
                         return d;
                     }
@@ -601,7 +601,7 @@ impl Game {
         }
         // C pads to eight, but leaves room for one more.
         let padding = 7usize.saturating_sub(class_name.len());
-        let symbol = char::from(crate::tables::DEF_OC_SYMS[let_ as usize].symbol as u8);
+        let symbol = char::from(nethack_data::tables::DEF_OC_SYMS[let_ as usize].symbol as u8);
         format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
     }
 
@@ -752,7 +752,7 @@ impl Game {
                 let object_glyph = self.object_to_glyph(object);
                 let object_text = self.full_object_name(object);
                 let group = if identifies {
-                    crate::tables::DEF_OC_SYMS[object_class as usize].symbol as u8
+                    nethack_data::tables::DEF_OC_SYMS[object_class as usize].symbol as u8
                 } else {
                     0
                 };
@@ -1322,7 +1322,7 @@ impl Game {
         // What the player is not told of, but may ask for.
         choices.push(0x1b);
         choices.extend(present(false));
-        for class in crate::tables::DEF_OC_SYMS.iter() {
+        for class in nethack_data::tables::DEF_OC_SYMS.iter() {
             let symbol = class.symbol as u8;
             if symbol != 0 && !choices.contains(&symbol) {
                 choices.push(symbol);
@@ -1969,7 +1969,7 @@ impl Game {
                 || feature == "ice"
                 || feature.starts_with("frozen ")
                 || p.is_some_and(|p| {
-                    crate::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
+                    nethack_data::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
                 }));
             let feature = if article {
                 an(feature)
@@ -2622,7 +2622,7 @@ impl Game {
             }
             None => word,
         };
-        let ing = crate::support::util::ing_suffix(verb.as_bytes());
+        let ing = nethack_data::support::util::ing_suffix(verb.as_bytes());
         self.you(&format!(
             "mime {}{prefix} something{suffix}.",
             String::from_utf8_lossy(&ing)
@@ -2712,7 +2712,7 @@ impl Game {
                 return Some(object);
             }
             self.extract_object(object);
-            if kind == crate::tables::ids::CRYSKNIFE {
+            if kind == nethack_data::tables::ids::CRYSKNIFE {
                 let o = self.objects.get_mut(object);
                 (o.kind, o.erosion_proof) = (kind, proof);
             }
@@ -2787,7 +2787,7 @@ impl Game {
     /// The hero no longer carries `object`.
     /// C: invent.c:freeinv_core()
     pub(crate) fn remove_from_inventory_core(&mut self, object: ObjectId) {
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         let o = self.objects.get_mut(object);
         o.previously_picked_up = false;
         let (object_type, timed) = (o.kind, o.timer_count);
@@ -2853,7 +2853,7 @@ impl Game {
         let mut object = self.inventory;
         while let Some(o) = object {
             let item = self.objects.get(o);
-            if item.class == crate::tables::ids::COIN_CLASS {
+            if item.class == nethack_data::tables::ids::COIN_CLASS {
                 return item.quantity;
             }
             object = item.next;

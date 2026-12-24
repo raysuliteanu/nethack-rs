@@ -14,9 +14,9 @@ use std::ffi::CString;
 /// A pattern that the player gave.
 /// C: struct nhregex
 #[derive(Debug)]
-pub(crate) struct Pattern {
+pub struct Pattern {
     /// The text of the pattern.
-    pub(crate) text: String,
+    pub text: String,
     /// Boxed, because the system may not allow it to move.
     compiled: Box<libc::regex_t>,
 }
@@ -24,7 +24,7 @@ pub(crate) struct Pattern {
 impl Pattern {
     /// Compiles `text`, or says what is wrong with it.
     /// C: regex_compile(), regex_error_desc()
-    pub(crate) fn new(text: &str) -> Result<Self, String> {
+    pub fn new(text: &str) -> Result<Self, String> {
         let pattern = CString::new(text).map_err(|_| "invalid character".to_owned())?;
         // SAFETY: regex_t is a plain C struct, for which zero is valid; regcomp()
         // fills it in.
@@ -59,7 +59,7 @@ impl Pattern {
 
     /// Whether the pattern is anywhere in `text`.
     /// C: regex_match()
-    pub(crate) fn matches(&self, text: &str) -> bool {
+    pub fn matches(&self, text: &str) -> bool {
         let Ok(text) = CString::new(text) else {
             return false;
         };

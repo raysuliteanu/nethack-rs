@@ -450,7 +450,7 @@ pub struct SkillKind(pub i8);
 
 impl SkillKind {
     /// The skill's entry in `Skills` and the tables indexed by skill.
-    pub(crate) const fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self.0 as usize
     }
 }

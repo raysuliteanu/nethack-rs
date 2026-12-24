@@ -15,7 +15,7 @@ use crate::monster::body_parts::HEAD;
 use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
-use crate::tables::ids::*;
+use nethack_data::tables::ids::*;
 
 /// How a potion came to hit somebody.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

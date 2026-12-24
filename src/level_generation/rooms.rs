@@ -14,8 +14,8 @@
 use crate::dungeon::level::{
     COLNO, Level, LevelError, MAX_ROOMS, ROOM_OFFSET, ROWNO, Room, RoomKind, Terrain,
 };
-use crate::rng::GameRng;
-use crate::support::coord::Coord;
+use nethack_data::rng::GameRng;
+use nethack_data::support::coord::Coord;
 
 const XLIM: i16 = 4;
 
@@ -915,7 +915,7 @@ impl Level {
         // Upstream bug UB-002 (docs/upstream-bugs.md): bug-compatible with
         // C, which qsort()s by lx alone, so rooms with equal lx come out in
         // the platform's qsort() order (ADR 0007).
-        crate::support::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
+        nethack_data::support::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
         // ri[old index] = new index, as C builds it.
         let mut new_index = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {

@@ -19,8 +19,8 @@ use super::{
 };
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::support::coord::Coord;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Redraws every monster, then the hero.

@@ -17,9 +17,9 @@ use crate::dungeon::trap::{
 };
 use crate::game::Game;
 use crate::monster::trap_effects::FORCETRAP;
-use crate::support::coord::Coord;
-use crate::tables::DEFSYMS;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::DEFSYMS;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// What holds the hero, or their steed, lets go: whether something did.

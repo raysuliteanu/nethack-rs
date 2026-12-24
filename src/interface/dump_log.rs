@@ -29,9 +29,9 @@ use crate::interface::window::{
     HeadlessWindowPort, Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute,
     WindowId, WindowKind, WindowPort,
 };
-use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
-use crate::support::util::BUFSZ;
-use crate::tables::{ALIGNS, GENDERS};
+use nethack_data::support::calendar::{LocalTime, yyyymmddhhmmss};
+use nethack_data::support::util::BUFSZ;
+use nethack_data::tables::{ALIGNS, GENDERS};
 
 /// The dumplog being written.
 /// C: dumplog_file

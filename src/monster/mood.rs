@@ -17,9 +17,9 @@ use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::verb_tense;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 impl Game {
     /// Says that sleeping monster `monster` wakes, if the hero sees it.
@@ -103,7 +103,7 @@ impl Game {
             let m = self.monsters.get(id);
             if m.is_dead()
                 || (distance != 0
-                    && crate::support::util::distance_squared(m.position, Coord { x, y })
+                    && nethack_data::support::util::distance_squared(m.position, Coord { x, y })
                         >= distance)
             {
                 continue;

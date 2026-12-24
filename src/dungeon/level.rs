@@ -32,8 +32,8 @@
 use crate::dungeon::LevelAddress;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{MonsterId, ObjectId};
-use crate::rng::GameRng;
-use crate::support::coord::Coord;
+use nethack_data::rng::GameRng;
+use nethack_data::support::coord::Coord;
 
 pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
@@ -329,7 +329,7 @@ impl RoomKind {
         ROOM_TYPE_NAMES
             .iter()
             .find(|(candidate, _)| {
-                crate::support::util::compare_ignore_case(candidate.to_bytes(), name) == 0
+                nethack_data::support::util::compare_ignore_case(candidate.to_bytes(), name) == 0
             })
             .map(|&(_, kind)| kind)
     }
@@ -1784,7 +1784,10 @@ impl crate::game::Game {
     /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
     /// C: dbridge.c:is_ice()
     pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::support::coord::Coord { x, y }) else {
+        let Ok(cell) = self
+            .level
+            .cell(nethack_data::support::coord::Coord { x, y })
+        else {
             return false;
         };
         cell.terrain == crate::dungeon::level::Terrain::Ice
@@ -1865,7 +1868,7 @@ impl crate::game::Game {
             .level
             .stairs
             .iter()
-            .any(|s| s.position == crate::support::coord::Coord { x, y })
+            .any(|s| s.position == nethack_data::support::coord::Coord { x, y })
         {
             "stairs"
         } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
@@ -1884,7 +1887,7 @@ impl crate::game::Game {
     /// The terrain at (`x`, `y`).
     pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
         self.level
-            .cell(crate::support::coord::Coord { x, y })
+            .cell(nethack_data::support::coord::Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
@@ -1966,7 +1969,7 @@ impl crate::game::Game {
         self.level
             .stairs
             .iter()
-            .position(|s| s.position == crate::support::coord::Coord { x, y })
+            .position(|s| s.position == nethack_data::support::coord::Coord { x, y })
     }
 
     /// The terrain, or what is under a raised drawbridge.

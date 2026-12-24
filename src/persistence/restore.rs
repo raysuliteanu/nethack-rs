@@ -42,10 +42,10 @@ use crate::persistence::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::program::playground::MAX_LEVELS;
-use crate::support::coord::Coord;
-use crate::tables::ObjectTypeId;
-use crate::tables::ids::*;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::ids::*;
 
 /// `Monster::max_hit_points` of a monster from bones that this game has no
 /// more room for.
@@ -1108,7 +1108,7 @@ impl Game {
         // C takes the gods of a role that has none (a Priest's) from the
         // role this names, which a game picks among those that have gods; -1
         // has role_init() pick one.
-        let roles = &crate::tables::ROLES[..crate::tables::ROLES.len() - 1];
+        let roles = &nethack_data::tables::ROLES[..nethack_data::tables::ROLES.len() - 1];
         let pantheon = usize::try_from(self.flags.pantheon)
             .ok()
             .and_then(|p| roles.get(p));
@@ -1164,7 +1164,7 @@ impl Game {
         let hero = &self.hero;
         let shifter = hero.vampire_species;
         if !species.contains(&hero.original_species.0)
-            || !(shifter == crate::tables::ids::NON_PM || species.contains(&shifter.0))
+            || !(shifter == nethack_data::tables::ids::NON_PM || species.contains(&shifter.0))
         {
             return Err(SaveError::Invalid("kind of monster"));
         }
@@ -1255,7 +1255,7 @@ impl Game {
             if !(0..=NROFARTIFACTS).contains(&number) {
                 return Err(SaveError::Invalid("artifact"));
             }
-            *artifact = (number != 0).then_some(crate::tables::ArtifactNumber(number));
+            *artifact = (number != 0).then_some(nethack_data::tables::ArtifactNumber(number));
         }
         self.customize_artifacts();
         let oracles = reader.count()?;
@@ -1674,7 +1674,8 @@ impl Game {
 /// C: calendar.c:time_from_yyyymmddhhmmss()
 fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
     let digits = reader.text(14)?;
-    crate::support::calendar::time_from_digits(&digits, now).ok_or(SaveError::Invalid("date"))
+    nethack_data::support::calendar::time_from_digits(&digits, now)
+        .ok_or(SaveError::Invalid("date"))
 }
 
 // These tests call into Lua (C), which Miri cannot run.
@@ -1764,7 +1765,7 @@ mod tests {
 
     /// The save file of a new game whose hero also carries an object of
     /// type `kind` with `corpse_species`.
-    fn save_carrying(kind: crate::tables::ObjectTypeId, corpse_species: i32) -> Vec<u8> {
+    fn save_carrying(kind: nethack_data::tables::ObjectTypeId, corpse_species: i32) -> Vec<u8> {
         damaged_save(|g| {
             let object = g.make_object(kind, false, false);
             g.objects.get_mut(object).corpse_species = corpse_species;
@@ -1781,7 +1782,7 @@ mod tests {
 
     #[test]
     fn impossible_species_of_objects_are_refused() {
-        use crate::tables::ids::{CORPSE, EGG, LEASH, NON_PM};
+        use nethack_data::tables::ids::{CORPSE, EGG, LEASH, NON_PM};
         assert_refused(&save_carrying(CORPSE, 5000), name_inventory);
         assert_refused(&save_carrying(EGG, -2), name_inventory);
         // An egg of no kind, and a leash's pet, which the field also holds.
@@ -1796,7 +1797,7 @@ mod tests {
     /// The save file of a new game with a giant mimic next to the hero that
     /// looks like `appearance` of `kind`, with `corpse_species` if any.
     fn save_with_mimic(kind: u8, appearance: u32, corpse_species: Option<i32>) -> Vec<u8> {
-        use crate::tables::ids::{NO_MM_FLAGS, PM_GIANT_MIMIC};
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_GIANT_MIMIC};
         damaged_save(|g| {
             let mut at = g.hero.position;
             at.x += 1;
@@ -1821,7 +1822,7 @@ mod tests {
     #[test]
     fn impossible_mimics_are_refused() {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-        use crate::tables::ids::{CORPSE, NON_PM, S_altar, SLIME_MOLD};
+        use nethack_data::tables::ids::{CORPSE, NON_PM, S_altar, SLIME_MOLD};
         let corpse = CORPSE.0 as u32;
         let save = save_with_mimic(APPEARANCE_OBJECT, corpse, Some(9000));
         assert_refused(&save, dump_remembered_map);
@@ -1844,8 +1845,8 @@ mod tests {
 
     #[test]
     fn impossible_artifacts_are_refused() {
-        use crate::tables::ArtifactNumber;
-        use crate::tables::ids::LONG_SWORD;
+        use nethack_data::tables::ArtifactNumber;
+        use nethack_data::tables::ids::LONG_SWORD;
         let save = damaged_save(|g| {
             let sword = g.make_object(LONG_SWORD, false, false);
             g.objects.get_mut(sword).artifact = 100;
@@ -1898,7 +1899,7 @@ mod tests {
     #[test]
     fn impossible_classes_of_objects_are_refused() {
         let save = damaged_save(|g| {
-            let sword = g.make_object(crate::tables::ids::LONG_SWORD, false, false);
+            let sword = g.make_object(nethack_data::tables::ids::LONG_SWORD, false, false);
             g.objects.get_mut(sword).class = 100;
             g.add_to_inventory(sword);
         });

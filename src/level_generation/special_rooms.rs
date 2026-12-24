@@ -28,12 +28,12 @@ use crate::dungeon::level::{
 };
 use crate::game::{Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
-use crate::support::coord::Coord;
-use crate::tables::GenerationFlags;
-use crate::tables::ObjectTypeId;
-use crate::tables::SHTYPES;
-use crate::tables::Species;
-use crate::tables::ids::{
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::GenerationFlags;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SHTYPES;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::{
     ALL_TRAPS, AMULET_OF_YENDOR, CHEST, CORPSE, EGG, FOOD_CLASS, G_GONE, GOLD_PIECE, LARGE_BOX,
     LUMP_OF_ROYAL_JELLY, MACE, MAXOCLASSES, MM_ASLEEP, MM_EPRI, MM_ESHK, MM_NOGRP, NO_MM_FLAGS,
     PM_ARCHEOLOGIST, PM_BUGBEAR, PM_CAPTAIN, PM_COCKATRICE, PM_DWARF_RULER, PM_ELECTRIC_EEL,
@@ -114,8 +114,8 @@ impl Game {
             if let Some(kind) = kind {
                 return self.make_zoo(kind);
             }
-            let symbol_of = |shop: &crate::tables::ShopClass| {
-                crate::tables::DEF_OC_SYMS
+            let symbol_of = |shop: &nethack_data::tables::ShopClass| {
+                nethack_data::tables::DEF_OC_SYMS
                     .get(shop.symbol as usize)
                     .map(|class| char::from(class.symbol as u8))
             };
@@ -402,7 +402,7 @@ impl Game {
     /// C macro: align.h:Amask2align()
     /// C: priest.c:p_coaligned()
     pub(crate) fn init_priest(&mut self, index: usize, shrine: Coord, sanctum: bool) {
-        use crate::tables::ids::PM_ALIGNED_CLERIC;
+        use nethack_data::tables::ids::PM_ALIGNED_CLERIC;
         let shuffle_index = self.rng.below(8) as usize;
         let primary = if sanctum {
             PM_HIGH_CLERIC
@@ -716,7 +716,7 @@ impl Game {
                     if cell.room_no != room_number
                         || cell.edge
                         || (shop_room.door_count != 0
-                            && crate::support::util::chebyshev_distance(
+                            && nethack_data::support::util::chebyshev_distance(
                                 Coord {
                                     x: spot_x,
                                     y: spot_y,
@@ -770,7 +770,7 @@ impl Game {
                 match kind {
                     K::Zoo | K::Leprehall => {
                         let mut i = if shop_room.door_count != 0 {
-                            let door_distance = crate::support::util::distance_squared(
+                            let door_distance = nethack_data::support::util::distance_squared(
                                 Coord {
                                     x: spot_x,
                                     y: spot_y,
@@ -1033,7 +1033,7 @@ impl Game {
         if shop_room.irregular {
             if cell.edge
                 || cell.room_no != room_number
-                || crate::support::util::chebyshev_distance(
+                || nethack_data::support::util::chebyshev_distance(
                     Coord {
                         x: spot_x,
                         y: spot_y,
@@ -1354,7 +1354,9 @@ impl Game {
         match o.kind {
             _ if class.material == VEGGY => true,
             EGG => true,
-            TIN if o.corpse_species == i32::from(crate::tables::ids::NON_PM.0) => o.special == 1,
+            TIN if o.corpse_species == i32::from(nethack_data::tables::ids::NON_PM.0) => {
+                o.special == 1
+            }
             TIN | CORPSE => vegetarian,
             _ => false,
         }
@@ -1364,7 +1366,7 @@ impl Game {
     /// C: shknam.c:shkveg()
     fn shopkeeper_vegetarian_food(&mut self) -> usize {
         let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
-        let ok: Vec<usize> = (base..crate::tables::ids::NUM_OBJECTS as usize)
+        let ok: Vec<usize> = (base..nethack_data::tables::ids::NUM_OBJECTS as usize)
             .take_while(|&i| self.object_types.types[i].class == FOOD_CLASS)
             .filter(|&i| self.is_vegetarian_type(i))
             .collect();

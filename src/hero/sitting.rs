@@ -23,15 +23,15 @@ use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::VIASITTING;
 use crate::object::names::grammar::plural;
-use crate::support::coord::Coord;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// The species that the egg of a `mother` hatches into, always the common one
 /// if `ordinary`.
 /// C: mon.c:egg_type_from_parent()
 fn egg_species_of_parent(
-    rng: &mut crate::rng::GameRng,
+    rng: &mut nethack_data::rng::GameRng,
     mother: Species,
     ordinary: bool,
 ) -> Species {
@@ -86,7 +86,7 @@ impl Game {
                     self.print_message("Never mind.");
                     return; // Caller will still cause a move to elapse.
                 }
-                let which = crate::support::util::leading_integer(&answer);
+                let which = nethack_data::support::util::leading_integer(&answer);
                 if (1..=13).contains(&which) {
                     effect = which;
                 }

@@ -568,7 +568,7 @@ impl TerminalWindowPort {
         for at in 0..self.window(id).items.len() {
             let item = &self.window(id).items[at];
             if item.selectable
-                && crate::support::string_util::pattern_match_ignore_case(
+                && nethack_data::support::string_util::pattern_match_ignore_case(
                     pattern.as_bytes(),
                     &item.text,
                 )

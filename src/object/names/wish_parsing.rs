@@ -18,14 +18,14 @@ use super::{BUFSZ, JAPANESE_ITEMS};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
-use crate::support::util::{
+use nethack_data::support::util::{
     compare_ignore_case, compare_ignore_case_n, digit, find_substring_ignore_case, fuzzy_match,
 };
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::Species;
-use crate::tables::ids::*;
-use crate::tables::monster_type::{FEMALE, MALE, NEUTRAL};
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::monster_type::{FEMALE, MALE, NEUTRAL};
 
 /// Whether `u_str`, from the player, names `o_str`, from `objects[]`:
 /// ignoring case, spaces and hyphens, with some variant spellings and,
@@ -67,12 +67,12 @@ fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     } else if find_substring_ignore_case(o_str, b"helm").is_some()
         && find_substring_ignore_case(u_str, b"helmet").is_some()
     {
-        let buf = crate::support::util::substitute(u_str, b"helmet", b"helm");
+        let buf = nethack_data::support::util::substitute(u_str, b"helmet", b"helm");
         return wish_match(&buf, o_str, true);
     } else if find_substring_ignore_case(o_str, b"gauntlets").is_some()
         && find_substring_ignore_case(u_str, b"gloves").is_some()
     {
-        let buf = crate::support::util::substitute(u_str, b"gloves", b"gauntlets");
+        let buf = nethack_data::support::util::substitute(u_str, b"gloves", b"gauntlets");
         return wish_match(&buf, o_str, true);
     } else if o_str.starts_with(DETECT_SP) {
         // "<foo> detection" against "detect <foo>"
@@ -530,7 +530,7 @@ impl Game {
         let mut next = match text {
             None => Next::Any,
             Some(text) => {
-                let text = crate::support::util::collapse_spaces(text);
+                let text = nethack_data::support::util::collapse_spaces(text);
                 let text = &text[..text.len().min(BUFSZ - 1)];
                 if [&b"nothing"[..], b"nil", b"none"]
                     .iter()
@@ -763,7 +763,7 @@ impl Game {
                 if saved_base.is_some() {
                     // Remove it from after "corpse/statue/figurine of".
                     let word = &base[..l.get()];
-                    let rest = crate::support::util::substitute(&base, word, b"");
+                    let rest = nethack_data::support::util::substitute(&base, word, b"");
                     d.write_string_at(d.cursor, &rest);
                     l.set(0);
                 }
@@ -1158,7 +1158,7 @@ impl Game {
                         if l > 0 && base[(l - 1) as usize] == b' ' {
                             l -= 1;
                         }
-                        let amulet_text = crate::support::util::copy_n_chars(
+                        let amulet_text = nethack_data::support::util::copy_n_chars(
                             base,
                             l.min(BUFSZ as isize - 1) as i32,
                         );

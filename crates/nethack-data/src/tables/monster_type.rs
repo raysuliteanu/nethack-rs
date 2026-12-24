@@ -34,10 +34,10 @@ fn distance_attack_type(attack_type: AttackKind) -> bool {
 
 /// Indices into a monster type's names.
 /// C: enum mgender
-pub(crate) const MALE: i32 = 0;
-pub(crate) const FEMALE: i32 = 1;
-pub(crate) const NEUTRAL: i32 = 2;
-pub(crate) const NUM_MGENDERS: i32 = 3;
+pub const MALE: i32 = 0;
+pub const FEMALE: i32 = 1;
+pub const NEUTRAL: i32 = 2;
+pub const NUM_MGENDERS: i32 = 3;
 
 /// The verbs for how a monster type moves: normal and capitalized, then
 /// staggering and capitalized (C's `locoverbs` tables).
@@ -50,7 +50,7 @@ const IMMOBILE: [&str; 4] = ["wiggle", "Wiggle", "pulsate", "Pulsate"];
 const CRAWL: [&str; 4] = ["crawl", "Crawl", "falter", "Falter"];
 
 impl MonsterType {
-    pub(crate) fn is(&self, species: Species) -> bool {
+    pub fn is(&self, species: Species) -> bool {
         self.index == i32::from(species.0)
     }
 
@@ -63,7 +63,7 @@ impl MonsterType {
     }
 
     /// C macro: mondata.h:monsndx()
-    pub(crate) fn species_index_of(&self) -> Species {
+    pub fn species_index_of(&self) -> Species {
         Species(self.index as i16)
     }
     /// C macro: mondata.h:verysmall()
@@ -75,7 +75,7 @@ impl MonsterType {
         self.size >= MZ_LARGE
     }
     /// C macro: mondata.h:pm_resistance()
-    pub(crate) fn species_resistance(&self, resistance: u8) -> bool {
+    pub fn species_resistance(&self, resistance: u8) -> bool {
         self.resists & resistance != 0
     }
     /// C macro: mondata.h:immune_poisongas()
@@ -98,7 +98,7 @@ impl MonsterType {
     /// has a ceiling.
     /// C macro: mondata.h:grounded()
     /// C: dungeon.c:has_ceiling()
-    pub(crate) fn grounded(&self, has_ceiling: bool) -> bool {
+    pub fn grounded(&self, has_ceiling: bool) -> bool {
         !self.is_flyer() && !self.is_floater() && (!self.is_clinger() || !has_ceiling)
     }
     /// C macro: mondata.h:is_swimmer()
@@ -334,7 +334,7 @@ impl MonsterType {
     }
     /// Whether the type is of the hero's race, given its `self_mask`.
     /// C macro: mondata.h:your_race()
-    pub(crate) fn your_race(&self, race_self_mask: i16) -> bool {
+    pub fn your_race(&self, race_self_mask: i16) -> bool {
         self.flags2.bits() & race_mask(race_self_mask) != 0
     }
     /// C macro: mondata.h:is_bat()
@@ -391,12 +391,12 @@ impl MonsterType {
     }
     /// Whether the hero's race (with `hate_mask`) hates this type.
     /// C macro: mondata.h:race_hostile()
-    pub(crate) fn race_hostile(&self, race_hate_mask: i16) -> bool {
+    pub fn race_hostile(&self, race_hate_mask: i16) -> bool {
         self.flags2.bits() & race_mask(race_hate_mask) != 0
     }
     /// Whether the hero's race (with `love_mask`) likes this type.
     /// C macro: mondata.h:race_peaceful()
-    pub(crate) fn race_peaceful(&self, race_love_mask: i16) -> bool {
+    pub fn race_peaceful(&self, race_love_mask: i16) -> bool {
         self.flags2.bits() & race_mask(race_love_mask) != 0
     }
     /// C macro: mondata.h:extra_nasty()
@@ -477,7 +477,7 @@ impl MonsterType {
     }
     /// Whether a mummy wrapping fits: it adapts to small and very big sizes.
     /// C macro: obj.h:WrappingAllowed()
-    pub(crate) fn wrapping_allowed(&self) -> bool {
+    pub fn wrapping_allowed(&self) -> bool {
         self.humanoid()
             && (MZ_SMALL..=MZ_HUGE).contains(&self.size)
             && !self.noncorporeal()
@@ -633,7 +633,7 @@ impl MonsterType {
     /// The first attack of type `attack_type` with damage type `damage_type`
     /// (any with `None`, C's `AD_ANY`).
     /// C: mondata.c:attacktype_fordmg()
-    pub(crate) fn attack_for_damage_type(
+    pub fn attack_for_damage_type(
         &self,
         attack_type: AttackKind,
         damage_type: Option<DamageType>,
@@ -738,7 +738,7 @@ impl MonsterType {
     /// The first attack of type `attack_type` (any with `None`, C's `AT_ANY`)
     /// with damage type `damage_type`.
     /// C: mondata.c:dmgtype_fromattack()
-    pub(crate) fn damage_type_from_attack(
+    pub fn damage_type_from_attack(
         &self,
         damage_type: DamageType,
         attack_type: Option<AttackKind>,
@@ -756,7 +756,7 @@ impl MonsterType {
 
 /// A race's `self_mask`, `love_mask` or `hate_mask` (`short` in C, sign-extended
 /// as C converts it to `unsigned long`) as an `mflags2` mask.
-pub(crate) fn race_mask(mask: i16) -> u64 {
+pub fn race_mask(mask: i16) -> u64 {
     i64::from(mask) as u64
 }
 
@@ -930,12 +930,12 @@ impl MonsterType {
 
 impl MonsterType {
     /// C macro: monst.h:montooweak()
-    pub(crate) fn too_weak(&self, level: i32) -> bool {
+    pub fn too_weak(&self, level: i32) -> bool {
         i32::from(self.difficulty) < level
     }
 
     /// C macro: monst.h:montoostrong()
-    pub(crate) fn too_strong(&self, level: i32) -> bool {
+    pub fn too_strong(&self, level: i32) -> bool {
         i32::from(self.difficulty) > level
     }
 }

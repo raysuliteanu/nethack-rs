@@ -32,12 +32,12 @@ use crate::monster::positions::*;
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized, make_plural};
-use crate::support::coord::Coord;
-use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What weapon a monster wants (`Monster::weapon_check`).
 /// C: enum wpn_chk_flags
@@ -2109,7 +2109,7 @@ impl Game {
                 return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
             }
         }
-        if m.species == crate::tables::ids::PM_MAIL_DAEMON {
+        if m.species == nethack_data::tables::ids::PM_MAIL_DAEMON {
             if !self.deaf() && self.can_see_monster(monster) {
                 self.verbalize("I'm late!");
             }
@@ -2424,7 +2424,7 @@ impl Game {
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
     pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
-        use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
+        use nethack_data::tables::ids::{PM_ANGEL, PM_MINOTAUR};
         let monster_type = &self.monster_types[monster.species.index()];
         // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
         if monster.is_wizard
@@ -2499,8 +2499,8 @@ impl Game {
         }
         let t = self.monster_type_of(monster);
         let unseen = !m.can_see || (self.hero_invisible() && !t.perceives());
-        let displaced =
-            self.hero_displaced() && t.index != i32::from(crate::tables::ids::PM_DISPLACER_BEAST.0);
+        let displaced = self.hero_displaced()
+            && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
         let spread: i32 = if self.underwater() {
             1
         } else if unseen {

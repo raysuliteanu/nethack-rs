@@ -16,13 +16,13 @@ use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::MonsterFlags3;
-use crate::tables::MonsterStrategy;
-use crate::tables::ObjectTypeId;
-use crate::tables::Species;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::MonsterFlags3;
+use nethack_data::tables::MonsterStrategy;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
 
 /// What the Wizard's double poses as.
 /// C: wizapp
@@ -621,7 +621,7 @@ impl Game {
             } else if self.hero.hit_points < 5 && self.rng.below(2) == 0 {
                 // Both arguments draw, in the C compiler's order (UB-022):
                 // bug-compatible per lane.
-                let (ebbs, insult) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (ebbs, insult) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let insult = self.random_insult();
                     (self.rng.below(2) != 0, insult)
                 } else {
@@ -644,7 +644,7 @@ impl Game {
             } else {
                 // As above (UB-022): bug-compatible per lane.
                 let count = MALEDICTIONS.len() as i32;
-                let (malediction, insult) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                let (malediction, insult) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                     let insult = self.random_insult();
                     (self.rng.below(count), insult)
                 } else {

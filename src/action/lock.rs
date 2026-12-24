@@ -25,12 +25,12 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
-use crate::support::coord::Coord;
-use crate::tables::ArtifactNumber;
-use crate::tables::ObjectTypeId;
-use crate::tables::SkillKind;
-use crate::tables::WornSlots;
-use crate::tables::ids::*;
+use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
+use nethack_data::tables::ObjectTypeId;
+use nethack_data::tables::SkillKind;
+use nethack_data::tables::WornSlots;
+use nethack_data::tables::ids::*;
 
 /// The lock that the hero is picking or forcing.
 /// C: struct xlock_s

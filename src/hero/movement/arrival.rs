@@ -20,7 +20,7 @@
 
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
-use crate::tables::WornSlots;
+use nethack_data::tables::WornSlots;
 
 impl Game {
     /// Checks entering and leaving regions; false if a region refuses.
@@ -92,7 +92,7 @@ impl Game {
         let mut object = self.level.buried_objects;
         while let Some(o) = object {
             let item = self.objects.get(o);
-            if item.kind == crate::tables::ids::CORPSE
+            if item.kind == nethack_data::tables::ids::CORPSE
                 && item.timer_count != 0
                 && (x - 1..=x + 1).contains(&item.position.x)
                 && (y - 1..=y + 1).contains(&item.position.y)
@@ -116,7 +116,7 @@ impl Game {
     pub(crate) fn hero_hide_under(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monster_types[self.hero.current_species.index()];
-        let at = crate::support::coord::Coord { x, y };
+        let at = nethack_data::support::coord::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.
         // Holding or being held does not matter to the hero.
@@ -126,7 +126,7 @@ impl Game {
                 .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             false
-        } else if you.symbol == crate::tables::ids::S_EEL {
+        } else if you.symbol == nethack_data::tables::ids::S_EEL {
             // Aquatic creatures only hide under water, not under objects.
             self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
@@ -158,7 +158,7 @@ impl Game {
     /// C: hack.c:spoteffects()
     pub(crate) fn spot_effects(&mut self, pick: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let at = crate::support::coord::Coord {
+        let at = nethack_data::support::coord::Coord {
             x: hero_x,
             y: hero_y,
         };
@@ -192,14 +192,14 @@ impl Game {
         arriving.depth -= 1;
         if arriving.depth == 0 {
             arriving.terrain = None;
-            arriving.at = crate::support::coord::Coord::default();
+            arriving.at = nethack_data::support::coord::Coord::default();
         }
     }
 
     /// C: hack.c:spoteffects()
     fn arrive_at_spot(&mut self, pick: bool, trap: Option<usize>, spot_terrain: Terrain) {
         use crate::hero::attributes::TIMEOUT;
-        use crate::tables::ids::{I_SPECIAL, LEVITATION};
+        use nethack_data::tables::ids::{I_SPECIAL, LEVITATION};
         let (mut pick, mut trap) = (pick, trap);
         let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
         if spot_terrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_type == MAX_TYPE {
@@ -275,7 +275,7 @@ impl Game {
     fn hero_falls_into_sink(&mut self) {
         use crate::end_of_game::Killer;
         use crate::hero::attributes::TIMEOUT;
-        use crate::tables::ids::*;
+        use nethack_data::tables::ids::*;
         const FELL: Killer = Killer::Plain("fell onto a sink");
         let wears_boots = |g: &Self| {
             g.worn
@@ -361,7 +361,7 @@ impl Game {
             || terrain == Terrain::Water
             || terrain == Terrain::LavaWall;
         let (was_levitating, was_flying) = (self.levitation(), self.flying());
-        use crate::tables::ids::{FLYING, LEVITATION};
+        use nethack_data::tables::ids::{FLYING, LEVITATION};
         if blocks_levitation {
             if self.levitation() {
                 self.you_cant("levitate in here.");
@@ -457,7 +457,7 @@ const MAX_TYPE: i32 = 37;
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ArrivalGuard {
     depth: i32,
-    at: crate::support::coord::Coord,
+    at: nethack_data::support::coord::Coord,
     terrain: Option<Terrain>,
     /// The kind of the trap that is going off.
     trap: Option<u8>,

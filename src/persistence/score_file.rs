@@ -18,10 +18,10 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::program::playground::{Playground, user_id};
-use crate::support::calendar::{LocalTime, yyyymmdd};
-use crate::tables::Species;
-use crate::tables::ids::*;
-use crate::tables::{ALIGNS, GENDERS, ROLES};
+use nethack_data::support::calendar::{LocalTime, yyyymmdd};
+use nethack_data::tables::Species;
+use nethack_data::tables::ids::*;
+use nethack_data::tables::{ALIGNS, GENDERS, ROLES};
 
 /// The lengths of the fields.
 /// C: NAMSZ, DTHSZ, ROLESZ
@@ -272,7 +272,7 @@ impl Game {
                 } else {
                     format!(
                         "You reached the {rank}{} place on the top {} list.",
-                        crate::support::util::ordinal_suffix(rank as i32),
+                        nethack_data::support::util::ordinal_suffix(rank as i32),
                         self.system_options.most_entries
                     )
                 };
