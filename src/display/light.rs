@@ -61,9 +61,7 @@ impl Game {
             self.level_extras.lights.remove(index);
             self.display.vision.full_recalc = true;
         } else {
-            // Upstream bug UB-069 (docs/upstream-bugs.md): a hero who turns
-            // into something bright and back at once never had a light.
-            // Bug-compatible with C, but for the address C prints.
+            // C prints the address of the id; the port prints 0.
             self.impossible(&format!("del_light_source: not found type={type_}, id=0x0"));
         }
     }

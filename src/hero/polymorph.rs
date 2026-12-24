@@ -162,6 +162,7 @@ impl Game {
         let was_mimicking = self.hero.appearance_type != 0;
         let was_blind = self.blind();
         let saw_invisible = self.see_invisible();
+        let old_light = self.hero_type().emits_light();
         if self.hero_polymorphed() {
             // Restore old attributes.
             self.hero.attributes = self.hero.own_attributes;
@@ -170,6 +171,7 @@ impl Game {
             self.flags.female = self.hero.own_female;
         }
         self.set_hero_as_monster();
+        self.update_form_light(old_light);
         self.hero.polymorph_hit_points = 0;
         self.hero.polymorph_max_hit_points = 0;
         self.hero.polymorph_turns_left = 0;
@@ -431,17 +433,19 @@ impl Game {
             self.exercise(A_CON, false);
             return;
         }
-        let old_light = self.hero_type().emits_light();
         let settled = self.settle_form(options, draconian, is_were, is_vampire);
-        let mut old_light_counts = true;
-        match settled {
-            Settled::Cancelled => return,
-            Settled::Changed => old_light_counts = self.hero_light().is_some(),
-            Settled::Form(species) => self.take_form(species, options.controlled),
+        if let Settled::Form(species) = settled {
+            self.take_form(species, options.controlled);
         }
-        // Light.
+    }
+
+    /// Makes the hero's light source match the form that
+    /// [`Game::set_hero_as_monster`] has just installed; `old_light` is what
+    /// the form being replaced emits. Every change of form calls this at
+    /// once, so that the form's light and the light source always agree.
+    /// C: polyself.c:uasmon_light()
+    fn update_form_light(&mut self, old_light: i32) {
         let new_light = self.hero_type().emits_light();
-        let old_light = if old_light_counts { old_light } else { 0 };
         if old_light != new_light {
             if old_light != 0 {
                 self.delete_light_source(LS_MONSTER, LightId::Hero);
@@ -455,12 +459,14 @@ impl Game {
         }
     }
 
-    /// The hero's own light source, for being a monster that emits light.
-    fn hero_light(&self) -> Option<&crate::display::light::LightSource> {
-        self.level_extras
-            .lights
-            .iter()
-            .find(|l| l.id == LightId::Hero)
+    /// Gives each completed installation of a form of the hero its own
+    /// serial number.
+    /// C: polyself.c:note_uasmon_install()
+    fn note_form_installed(&mut self) {
+        let generation = &mut self.context.loop_state.form_generation;
+        *generation = generation
+            .checked_add(1)
+            .expect("hero form generation overflow");
     }
 
     /// Whether the hero is a vampire in another shape.
@@ -975,8 +981,17 @@ impl Game {
             self.make_stoned(0, Some("You turn to stone!"), None);
         }
         self.hero.polymorph_turns_left = self.rng.range(500, 500);
+        let old_light = self.hero_type().emits_light();
         self.hero.current_species = species;
         self.set_hero_as_monster();
+        self.update_form_light(old_light);
+        let generation = self.context.loop_state.form_generation;
+        // Several of the calls below can change the hero's form again
+        // (reverting through lose_hit_points(), or polymorphing again through
+        // petrification). Once that has happened, what is left would set up
+        // a form the hero no longer has, and redo the cleanup the nested
+        // change has done, so it stops at each such point.
+        let form_changed = |g: &Self| g.context.loop_state.form_generation != generation;
 
         // New stats for monster, to last only as long as polymorphed.
         let most = self.form_maximum_strength();
@@ -1039,6 +1054,9 @@ impl Game {
         }
         self.hero_breaks_armor();
         self.form_drops_weapon(true);
+        if form_changed(self) {
+            return true;
+        }
         self.find_armor_class();
         // If hiding under something and can't hide anymore, unhide now.
         if was_hiding_under {
@@ -1063,6 +1081,11 @@ impl Game {
             ));
         }
         let expelled = self.new_form_and_holder(sticking, &mut holder_name);
+        // Being expelled has the effects of the spot, which can revert the
+        // hero.
+        if expelled && form_changed(self) {
+            return true;
+        }
         if let Some(steed) = self.hero.steed {
             if self.monster_type_of(steed).touch_petrifies()
                 && !self.resists_stoning(Creature::Hero)
@@ -1080,6 +1103,11 @@ impl Game {
                 self.dismount(crate::monster::death::DismountReason::Polymorph);
             }
         }
+        // Dismounting has the effects of the spot, and petrification can
+        // polymorph the hero.
+        if form_changed(self) {
+            return true;
+        }
         self.find_armor_class();
         let over_liquid = !self.levitation()
             && self.hero.stuck_to.is_none()
@@ -1088,6 +1116,9 @@ impl Game {
         // If expelled above, that already had the effects of the spot.
         if (over_liquid || (self.underwater() && !self.swimming())) && !expelled {
             self.spot_effects(true);
+            if form_changed(self) {
+                return true;
+            }
         }
         self.new_form_escapes_trap();
         self.check_strangling(true); // Maybe start strangling.
@@ -1096,6 +1127,11 @@ impl Game {
         self.see_monsters();
         self.encumbrance_message();
         self.retouch_equipment(DropUntouchable::Weapons);
+        // That might polymorph the hero again, or an artifact's blast might
+        // revert them.
+        if form_changed(self) {
+            return true;
+        }
         if self.hero_extras.worn.gloves.is_none() {
             self.self_touch_as(NO_LONGER_RESISTANT);
         }
@@ -1300,6 +1336,12 @@ impl Game {
     /// C: polyself.c:break_armor()
     fn hero_breaks_armor(&mut self) {
         let t = self.hero_type();
+        let generation = self.context.loop_state.form_generation;
+        // Dropping the weapon can end the levitation of an invoked artifact
+        // and land the hero in water or lava, whose damage reverts the form;
+        // what follows asks about the form the hero no longer has, so it
+        // stops, at points that leave no item half removed.
+        let form_changed = |g: &Self| g.context.loop_state.form_generation != generation;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if t.breaks_armor() {
             if let Some(armor) = self.hero_extras.worn.body_armor {
@@ -1393,6 +1435,9 @@ impl Game {
                 self.armor_off(ArmorSlot::Gloves);
                 self.drop_if_carried(gloves);
             }
+            if form_changed(self) {
+                return;
+            }
             if let Some(shield) = self.hero_extras.worn.shield {
                 self.you("can no longer hold your shield!");
                 self.armor_off(ArmorSlot::Shield);
@@ -1401,6 +1446,9 @@ impl Game {
             if let Some(helmet) = self.hero_extras.worn.helmet {
                 self.helmet_falls(helmet, hero_x, hero_y);
             }
+        }
+        if form_changed(self) {
+            return;
         }
         if (handless || t.slithy() || t.symbol == S_CENTAUR)
             && let Some(boots) = self.hero_extras.worn.boots
@@ -1415,6 +1463,10 @@ impl Game {
             });
             self.armor_off(ArmorSlot::Boots);
             self.drop_if_carried(boots);
+        }
+        // Taking off boots has the effects of the spot, too.
+        if form_changed(self) {
+            return;
         }
         // Not armor, but eyewear shouldn't stay worn without a head to wear it
         // on; amulet stays worn.
@@ -1540,9 +1592,6 @@ impl Game {
         }
         // Dying while being a shifted vampire reverts to human rather than to
         // vampire.
-        if self.hero_type().emits_light() != 0 {
-            self.delete_light_source(LS_MONSTER, LightId::Hero);
-        }
         let race = self.hero_extras.race.adjective.expect("a race adjective");
         self.become_person(&format!("You return to {race} form!"));
         if self.hero.hit_points < 1 {
@@ -2104,6 +2153,7 @@ impl Game {
         } else {
             self.display.state.redraw_status = true;
         }
+        self.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
     }

@@ -1137,6 +1137,9 @@ pub(crate) struct LoopState {
     pub(crate) change: i32,
     /// C: gw.were_changes
     pub(crate) lycanthropy_changes: i64,
+    /// A serial number, new each time the hero's form is installed.
+    /// C: gu.uasmon_generation
+    pub(crate) form_generation: u64,
     /// C: gs.somebody_can_move
     pub(crate) somebody_can_move: bool,
     /// C: gd.domove_succeeded

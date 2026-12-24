@@ -381,6 +381,9 @@ fix-up working.
   report needed.
 - **Port:** bug-compatible: `Game::delete_light_source()`. It prints the address
   as 0, and `scripts/compare-replay.sh` does the same to C's.
+- Fixed in NetHack 5.0.1 (the new `uasmon_light()` changes the light right
+  after `set_uasmon()` in `polyman()` and `polymon()`); the port does the
+  same.
 
 ### UB-070: "Disarm this chest" has no question mark
 
