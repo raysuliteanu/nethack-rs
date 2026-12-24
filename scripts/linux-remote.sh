@@ -63,6 +63,7 @@ remote "set -e; cd ~/$dir
     cd repo
     git fetch -q ../nethack-rs.bundle $ref
     git checkout -q --detach $commit
+    git submodule update -q --init
     case \$(uname -m) in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) exit 2 ;; esac
     CONTAINER_TOOL=$tool ./scripts/linux-lane.sh \$arch $recipe > ../lane.log 2>&1" || status=$?
 
