@@ -51,7 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 LANE = "macos" if sys.platform == "darwin" else "linux"
-C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.0/src/nethack"
+C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.1/src/nethack"
 PLAYGROUND = ROOT / "reference/tty-playground"
 PORT_GAME = PLAYGROUND / "nethack-rs"
 # Where games keep the files that they change: the playground, or with --var,
@@ -377,7 +377,7 @@ def main() -> None:
     if args.installed:
         C_GAME, PORT_GAME, PLAYGROUND, FILES = (Path(p) for p in args.installed)
     if args.var:
-        C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.0-var/src/nethack"
+        C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.1-var/src/nethack"
         PLAYGROUND = ROOT / "reference/tty-playground-var"
         PORT_GAME = PLAYGROUND / "nethack-rs"
         FILES = ROOT / "reference/tty-var"

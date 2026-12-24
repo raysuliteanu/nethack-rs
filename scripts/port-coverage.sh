@@ -9,7 +9,7 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly c_root="$root/reference/NetHack-5.0.0"
+readonly c_root="$root/reference/NetHack-5.0.1"
 # The engine, and what the Unix tty build adds to it.
 readonly c_files=(
     "$c_root"/src/*.c

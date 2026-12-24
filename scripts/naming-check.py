@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-C = ROOT / "reference/NetHack-5.0.0"
+C = ROOT / "reference/NetHack-5.0.1"
 EXCEPTIONS = ROOT / "scripts/naming-exceptions.txt"
 RUST = ("src", "crates/nethack-data/src", "crates/nethack-verification/src")
 PROSE = ("doc/Guidebook.txt", "doc/Guidebook.mn", "dat/data.base", "dat/tribute",

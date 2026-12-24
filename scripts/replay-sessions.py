@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = "macos" if sys.platform == "darwin" else "linux"
-BUILD = ROOT / f"reference/build/{LANE}-libnh-5.0.0"
+BUILD = ROOT / f"reference/build/{LANE}-libnh-5.0.1"
 ORACLE = ROOT / "reference/oracle"
 ROLES = "Arc Bar Cav Hea Kni Mon Pri Rog Ran Sam Tou Val Wiz".split()
 TIMEOUT = 600

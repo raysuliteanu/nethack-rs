@@ -16,7 +16,7 @@ readonly root
 source "$root/scripts/lane.sh"
 
 NETHACK_NOCWD_ASSUMPTIONS=1 "$root/scripts/build-reference.sh" >/dev/null
-readonly c_game="$root/reference/build/${lane}-NetHack-5.0.0-nocwd/src/nethack"
+readonly c_game="$root/reference/build/${lane}-NetHack-5.0.1-nocwd/src/nethack"
 
 base="$(mktemp -d "$root/reference/nocwd.XXXXXX")"
 readonly base

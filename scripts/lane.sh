@@ -7,17 +7,13 @@
 case "$(uname -s)" in
     Darwin)
         lane=macos
-        hints=hints/macos.500
-        # macos.500 leaves date.o out of libnh.a, so the oracle build adds it.
+        hints=hints/macOS.501
         # NHUUID uses Foundation.
-        oracle_objects=(date.o)
         oracle_link=(-lncurses -framework Foundation -lm)
         ;;
     Linux)
         lane=linux
-        hints=hints/linux.500
-        # linux.500 already puts date.o in libnh.a.
-        oracle_objects=()
+        hints=hints/linux.501
         oracle_link=(-lncurses -luuid -lm)
         ;;
     *)
@@ -25,4 +21,4 @@ case "$(uname -s)" in
         exit 1
         ;;
 esac
-readonly lane hints oracle_objects oracle_link
+readonly lane hints oracle_link

@@ -19,5 +19,5 @@ pub mod rng_trace;
 /// data files the comparisons give the port.
 pub const REFERENCE_DAT_DIR: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../reference/NetHack-5.0.0/dat"
+    "/../../reference/NetHack-5.0.1/dat"
 );

@@ -5,7 +5,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.1"
 
 # Plays a keystroke SCRIPT (raw bytes, used exactly as written) in the C
 # shim oracle and in the Rust replay driver for each seed given (default 1),

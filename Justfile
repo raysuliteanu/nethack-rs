@@ -68,7 +68,7 @@ fuzz target seconds="300": lua reference
         case "{{target}}" in
             save|bones) cargo run --quiet -p nethack-fuzzing --bin fuzz_seeds fuzz/corpus ;;
             options) cp oracle/scripts/options.nethackrc "$corpus/" ;;
-            lua) cp reference/NetHack-5.0.0/dat/*.lua "$corpus/" ;;
+            lua) cp reference/NetHack-5.0.1/dat/*.lua "$corpus/" ;;
         esac
     fi
     flags=(-max_total_time={{seconds}})
@@ -98,7 +98,7 @@ fuzz-all seconds="600":
 naming-check: reference
     ./scripts/naming-check.py
 
-# Fetch and verify the pinned C reference source and Lua submodule.
+# Fetch and verify the pinned C reference source (with its Lua).
 reference:
     ./scripts/prepare-reference.sh
 
@@ -115,7 +115,7 @@ generate-compiledb:
     #!/usr/bin/env bash
     set -euo pipefail
     source ./scripts/lane.sh
-    build="$PWD/reference/build/${lane}-NetHack-5.0.0"
+    build="$PWD/reference/build/${lane}-NetHack-5.0.1"
     if [[ ! -f "$build/Makefile" || ! -f "$build/include/nhlua.h" ]]; then
         printf 'error: C reference build is not ready; run just reference-build first\n' >&2
         exit 1
@@ -151,7 +151,7 @@ gen-enum-names: reference-build
     #!/usr/bin/env bash
     set -euo pipefail
     source ./scripts/lane.sh
-    "reference/build/${lane}-NetHack-5.0.0/src/nethack" --dumpenums \
+    "reference/build/${lane}-NetHack-5.0.1/src/nethack" --dumpenums \
         | ./scripts/gen-enum-names.py > crates/nethack-data/src/tables/enum_names.rs
     ./scripts/source-notices.py --fix
     cargo fmt --all

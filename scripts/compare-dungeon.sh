@@ -5,7 +5,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.1"
 
 # Compares C and Rust new-game setup up to the end of init_dungeons(): every
 # RNG draw from the start of newgame(), then the dungeon topology, for each

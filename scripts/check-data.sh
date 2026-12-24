@@ -11,8 +11,8 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly c_source="$root/reference/NetHack-5.0.0"
-readonly c_build="$root/reference/build/${lane}-NetHack-5.0.0"
+readonly c_source="$root/reference/NetHack-5.0.1"
+readonly c_build="$root/reference/build/${lane}-NetHack-5.0.1"
 readonly data="$root/data"
 
 if [[ ! -f $c_build/dat/nhdat ]]; then

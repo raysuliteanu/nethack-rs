@@ -18,7 +18,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.1"
 readonly shim="$build_dir/oracle/shim-oracle"
 readonly release="$root/target/release"
 

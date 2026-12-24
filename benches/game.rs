@@ -20,7 +20,7 @@ const SEED: u64 = 1;
 fn data_dir() -> &'static Path {
     Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/reference/NetHack-5.0.0/dat"
+        "/reference/NetHack-5.0.1/dat"
     ))
 }
 

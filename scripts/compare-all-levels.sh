@@ -5,7 +5,7 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
+readonly build_dir="$root/reference/build/${lane}-libnh-5.0.1"
 
 # Builds every level of the dungeon in one game, in C (the shim oracle with
 # NETHACK_ORACLE_ALL_LEVELS) and in Rust (dump_levels), for each seed given

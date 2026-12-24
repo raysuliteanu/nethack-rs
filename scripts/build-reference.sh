@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly nethack_commit="16ff59115315917b93185d026aeefea06db9b0f4"
+readonly nethack_commit="08eef34d844507c0da7366bb3d06edfd60bedc28"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
-readonly source_dir="$root/reference/NetHack-5.0.0"
+readonly source_dir="$root/reference/NetHack-5.0.1"
 # With NETHACK_VAR_PLAYGROUND=DIR, C is built as Homebrew builds it, with
 # VAR_PLAYGROUND: the files that games change go in DIR, apart from the game
 # in reference/tty-playground-var. It has a build of its own.
@@ -22,7 +22,7 @@ elif [[ -n ${NETHACK_NOCWD_ASSUMPTIONS:-} ]]; then
     variant="-nocwd"
     export NHCFLAGS="-DNOCWD_ASSUMPTIONS"
 fi
-readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0$variant"
+readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.1$variant"
 
 "$root/scripts/prepare-reference.sh"
 
@@ -42,8 +42,6 @@ if [[ "$actual_commit" != "$nethack_commit" ]]; then
         "$actual_commit" "$nethack_commit" >&2
     exit 1
 fi
-
-git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
 (
     cd "$build_dir/sys/unix"

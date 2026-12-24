@@ -37,7 +37,7 @@ mod tributes;
 /// the unit tests.
 #[cfg(test)]
 pub(crate) const REFERENCE_DAT_DIR: &str =
-    concat!(env!("CARGO_MANIFEST_DIR"), "/reference/NetHack-5.0.0/dat");
+    concat!(env!("CARGO_MANIFEST_DIR"), "/reference/NetHack-5.0.1/dat");
 
 /// The proptest settings for this crate's property tests. Miri runs them
 /// about a thousand times slower and its isolation forbids the file access

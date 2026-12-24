@@ -18,7 +18,7 @@ readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
 readonly playground="$root/reference/tty-playground"
-readonly c_game="$root/reference/build/${lane}-NetHack-5.0.0/src/nethack"
+readonly c_game="$root/reference/build/${lane}-NetHack-5.0.1/src/nethack"
 readonly port_game="$playground/nethack-rs"
 
 home="$(mktemp -d)"
