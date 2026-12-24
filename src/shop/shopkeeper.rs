@@ -282,13 +282,22 @@ impl Game {
                 }
             }
         }
-        let shops = self.hero_shops();
-        if shops.contains(&room) {
+        if self.hero_shops().contains(&room) {
             self.settle_bill(Some(shopkeeper));
             self.shop_of_mut(shopkeeper).bill_state = BillState::None;
-            let left: Vec<u8> = shops.into_iter().filter(|&c| c != room).collect();
-            self.hero.shops = Default::default();
-            self.hero.shops[..left.len()].copy_from_slice(&left);
+            self.remove_hero_shop(room);
+        }
+    }
+
+    /// Takes shop room `room` off the shops the hero is in.
+    /// C: shk.c:remove_ushop()
+    fn remove_hero_shop(&mut self, room: u8) {
+        let shops = &mut self.hero.shops;
+        let length = room_letters(shops).len();
+        if let Some(at) = shops[..length].iter().position(|&c| c == room) {
+            // Shift what follows, up to the terminator, down over it.
+            shops.copy_within(at + 1..length, at);
+            shops[length - 1] = 0;
         }
     }
 
@@ -1045,7 +1054,7 @@ impl Game {
         let known_empty = room_letters(&self.context.loop_state.empty_shops).contains(&room);
         let nobody = |g: &mut Game| {
             g.context.loop_state.empty_shops = g.hero.shops;
-            g.hero.shops[0] = 0;
+            g.remove_hero_shop(room);
         };
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
@@ -1989,5 +1998,21 @@ impl Game {
                 .level
                 .room_by_c_index(usize::from(cell.room_no - ROOM_OFFSET))
                 .is_some_and(|room| room.kind >= RoomKind::Shop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::game::Game;
+
+    #[test]
+    fn removing_a_shop_shifts_the_rest_down_to_the_terminator() {
+        let mut game = Game::new(1, 1);
+        game.hero.shops = [3, 5, 4, 0, 9];
+        game.remove_hero_shop(5);
+        // As C's string shift: the byte after the terminator stays.
+        assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
+        game.remove_hero_shop(7);
+        assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
     }
 }
