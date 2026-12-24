@@ -273,7 +273,10 @@ impl Game {
             let color = if self.hero.blind() {
                 "wrinkled"
             } else {
-                self.hallucination_color(Some(if potion_diluted { "orange" } else { "red" }))
+                self.hero.hallucination_color(
+                    &mut self.rng,
+                    Some(if potion_diluted { "orange" } else { "red" }),
+                )
             };
             self.print_message(&format!("{name} {turn} {color} around the edges."));
             self.objects.get_mut(potion).in_use = false;
@@ -584,7 +587,10 @@ impl Game {
         let mut old_text = String::new();
         if old_looks_known {
             let description = self.catalog.object_types.description(old_type.index());
-            old_text = format!("{} ", self.hallucination_color(description));
+            old_text = format!(
+                "{} ",
+                self.hero.hallucination_color(&mut self.rng, description)
+            );
         }
         let single = if many {
             self.split_object(potion, 1)
@@ -612,7 +618,10 @@ impl Game {
                 "clears".to_owned()
             } else {
                 let description = self.catalog.object_types.description(mixture.index());
-                format!("turns {}", self.hallucination_color(description))
+                format!(
+                    "turns {}",
+                    self.hero.hallucination_color(&mut self.rng, description)
+                )
             };
             let dipped = if many { " that you dipped into" } else { "" };
             self.print_message_the(&format!("{old_text}potion{dipped} {how}."));
@@ -725,7 +734,7 @@ impl Game {
             self.print_message_the(&format!("mixture bubbles{clears}."));
         } else if !self.hero.blind() {
             let description = self.catalog.object_types.description(object_type.index());
-            let color = self.hallucination_color(description);
+            let color = self.hero.hallucination_color(&mut self.rng, description);
             self.print_message_the(&format!("mixture looks {color}."));
         }
         self.remove_from_inventory(object);
@@ -826,7 +835,7 @@ impl Game {
             _ => return false,
         };
         if seen {
-            let color = self.hallucination_color(Some(color));
+            let color = self.hero.hallucination_color(&mut self.rng, Some(color));
             self.print_message(&if cost.is_none() {
                 format!("{object_phrase} with {} aura.", an(color))
             } else {

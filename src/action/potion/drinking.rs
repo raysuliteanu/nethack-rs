@@ -906,7 +906,7 @@ impl Game {
         if !cursed {
             self.gain_experience_level(false);
             if blessed {
-                self.hero.experience = self.random_experience(true);
+                self.hero.experience = self.hero.random_experience(&mut self.rng, true);
             }
             return;
         }

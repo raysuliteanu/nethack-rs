@@ -879,7 +879,7 @@ impl Game {
             self.monsters.bill_total(shopkeeper) + self.monsters.shop_of(shopkeeper).debit;
         let credit = self.monsters.shop_of(shopkeeper).credit;
         if credit >= total {
-            let zorkmids = self.currency(credit);
+            let zorkmids = self.hero.currency(&mut self.rng, credit);
             self.your(&format!(
                 "credit of {credit} {zorkmids} is used to cover your shopping bill."
             ));
@@ -893,10 +893,12 @@ impl Game {
             return false;
         }
         self.monsters.shop_of_mut(shopkeeper).robbed += total;
-        let zorkmids = self.currency(total);
+        let zorkmids = self.hero.currency(&mut self.rng, total);
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
-        let (zorkmids, name) =
-            self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
+        let (zorkmids, name) = self.in_call_order(
+            |g| g.hero.currency(&mut g.rng, total),
+            |g| g.shopkeeper_name(shopkeeper),
+        );
         let whose = crate::object::names::grammar::possessive(&name);
         let shop = self.monsters.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
@@ -1760,7 +1762,7 @@ impl Game {
                 crate::object::names::grammar::capitalized(self.shopkeeper_insult().to_owned());
             (format!("\"{cad}!  "), "\"")
         };
-        let zorkmids = self.currency(cost);
+        let zorkmids = self.hero.currency(&mut self.rng, cost);
         let query = format!("{cad}You did {cost} {zorkmids} worth of damage!{quote}  Pay?");
         if self.ask_yes_no(&query, "yn", b'n', true) != b'n' {
             let was_seen = self.can_see_monster(shopkeeper);

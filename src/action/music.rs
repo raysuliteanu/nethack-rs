@@ -684,7 +684,7 @@ impl Game {
                 AD_FIRE
             });
             if !self.hero.blind() {
-                let what = self.flash_text(ray);
+                let what = self.hero.flash_text(&mut self.rng, ray);
                 self.print_message(&format!("A {what} blasts out of the horn!"));
             }
             self.context.loop_state.current_wand = Some(horn);

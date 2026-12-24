@@ -629,7 +629,9 @@ impl Game {
                 if survives && !self.hero.blind() {
                     let what = self.object_name(object);
                     let what = self.the_upper(&what);
-                    let color = self.hallucination_color(Some("dark red"));
+                    let color = self
+                        .hero
+                        .hallucination_color(&mut self.rng, Some("dark red"));
                     self.print_message(&format!(
                         "{what} glows a strange {color}, but remains intact."
                     ));

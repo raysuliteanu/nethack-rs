@@ -558,7 +558,7 @@ impl Game {
             0 | 1 => self.you_feel("vaguely nervous."),
             2 => {
                 if !self.hero.blind() {
-                    let color = self.hallucination_color(Some("black"));
+                    let color = self.hero.hallucination_color(&mut self.rng, Some("black"));
                     self.you(&format!("notice a {color} glow surrounding you."));
                 }
                 self.random_curse();

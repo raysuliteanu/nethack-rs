@@ -112,7 +112,10 @@ impl Game {
                 let color = if self.hero.blind() {
                     String::new()
                 } else {
-                    format!(" {}", self.hallucination_color(Some("green")))
+                    format!(
+                        " {}",
+                        self.hero.hallucination_color(&mut self.rng, Some("green"))
+                    )
                 };
                 self.print_message(&format!("It contains some decaying{color} substance."));
             } else {

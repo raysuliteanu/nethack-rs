@@ -656,7 +656,10 @@ impl Game {
         let color = if blind {
             String::new()
         } else {
-            format!(" {}", self.hallucination_color(Some(color)))
+            format!(
+                " {}",
+                self.hero.hallucination_color(&mut self.rng, Some(color))
+            )
         };
         let glow = if blind { "vibrate" } else { "glow" };
         let name = self.your_object_with_verb_capitalized(object, Some(glow));
@@ -1391,7 +1394,9 @@ impl Game {
             self.objects.get_mut(object).erosion_proof_known = true;
             // C evaluates the arguments, with their draws, in either
             // order; they use different generators' strings only.
-            let color = self.hallucination_color(Some(if proof { "golden" } else { bad }));
+            let color = self
+                .hero
+                .hallucination_color(&mut self.rng, Some(if proof { "golden" } else { bad }));
             let name = self.your_object_with_verb_capitalized(object, Some("are"));
             self.print_message(&if proof {
                 format!("{name} covered by a shimmering {color} {layer}!")
@@ -1466,7 +1471,7 @@ impl Game {
                 String::new()
             } else {
                 let color = if scroll_cursed { "black" } else { "silver" };
-                format!(" {}", g.hallucination_color(Some(color)))
+                format!(" {}", g.hero.hallucination_color(&mut g.rng, Some(color)))
             }
         };
         let special = i32::from(self.objects.get(object).special);
@@ -1683,7 +1688,10 @@ impl Game {
                 let what = if dull {
                     "faint buzz".to_owned()
                 } else {
-                    format!("{} glow", self.hallucination_color(Some("red")))
+                    format!(
+                        "{} glow",
+                        self.hero.hallucination_color(&mut self.rng, Some("red"))
+                    )
                 };
                 self.print_message(&format!("A {what} surrounds your {head}."));
                 self.make_confused(0, true);
@@ -1691,7 +1699,10 @@ impl Game {
                 let what = if dull {
                     "tingle".to_owned()
                 } else {
-                    format!("glow {}", self.hallucination_color(Some("purple")))
+                    format!(
+                        "glow {}",
+                        self.hero.hallucination_color(&mut self.rng, Some("purple"))
+                    )
                 };
                 self.your(&format!("{hands} begin to {what}."));
                 let n = confusion + i64::from(self.rng.roll(100));
@@ -1706,7 +1717,7 @@ impl Game {
                     self.your(&format!("{hands} tingle {how} sharply."));
                 } else {
                     let how = if confusing_touch { "an even more" } else { "a" };
-                    let color = self.hallucination_color(Some("red"));
+                    let color = self.hero.hallucination_color(&mut self.rng, Some("red"));
                     self.your(&format!("{hands} glow {how} brilliant {color}."));
                 }
                 increase += self.rng.range(8, 2);
@@ -1715,7 +1726,7 @@ impl Game {
                     let more = if confusing_touch { " even more" } else { "" };
                     self.your(&format!("{hands} tingle{more}."));
                 } else {
-                    let color = self.hallucination_color(Some("red"));
+                    let color = self.hero.hallucination_color(&mut self.rng, Some("red"));
                     if confusing_touch {
                         self.print_message_the(&format!(
                             "{color} glow of your {hands} intensifies."
@@ -1807,7 +1818,7 @@ impl Game {
                     let blind = self.hero.blind();
                     if !blind {
                         let glows = self.your_object_with_verb_capitalized(saddle, Some("glow"));
-                        let color = self.hallucination_color(Some("amber"));
+                        let color = self.hero.hallucination_color(&mut self.rng, Some("amber"));
                         self.print_message(&format!("{glows} {color}."));
                     }
                     let known = !blind && !self.hero.hallucination();
@@ -1858,7 +1869,10 @@ impl Game {
     /// any): false if nothing was enchanted, which uses the scroll up.
     /// C: wield.c:chwepon()
     fn change_weapon_enchantment(&mut self, source_scroll: Option<ObjectId>, amount: i32) -> bool {
-        let color = self.hallucination_color(Some(if amount < 0 { "black" } else { "blue" }));
+        let color = self.hero.hallucination_color(
+            &mut self.rng,
+            Some(if amount < 0 { "black" } else { "blue" }),
+        );
         let weapon = self
             .hero_extras
             .worn
@@ -1873,7 +1887,7 @@ impl Game {
                     } else {
                         // C evaluates these in either order, with the
                         // same result.
-                        let aura = an(self.hallucination_color(Some("amber")));
+                        let aura = an(self.hero.hallucination_color(&mut self.rng, Some("amber")));
                         let name = self.your_object_with_verb_capitalized(w, Some("glow"));
                         self.objects.get_mut(w).buc_known = !self.hero.hallucination();
                         format!("{name} with {aura} aura.")

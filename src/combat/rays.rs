@@ -30,6 +30,7 @@ use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::{ARM, EYE};
@@ -352,7 +353,7 @@ impl Game {
                             && self.zap_hit(i32::from(self.hero.armor_class), ObjectTypeId(0))
                         {
                             range -= 2;
-                            let what = self.flash_text(flash);
+                            let what = self.hero.flash_text(&mut self.rng, flash);
                             let what = self.the_upper(&what);
                             self.print_message(&format!("{what} hits you!"));
                             if self.hero.has_property(REFLECTING) {
@@ -370,7 +371,7 @@ impl Game {
                                 self.monsters_forget_resistance(M_SEEN_REFL);
                             }
                         } else if !self.hero.blind() {
-                            let what = self.flash_text(flash);
+                            let what = self.hero.flash_text(&mut self.rng, flash);
                             let what = self.the_upper(&what);
                             self.print_message(&format!("{what} whizzes by you!"));
                         } else if damage_type == ZT_LIGHTNING {
@@ -404,7 +405,7 @@ impl Game {
                 if (range > 0 && came_in_sight(self)) || fireball {
                     if self.topology.is_named(self.hero.level, "air") {
                         // Nothing to bounce off of.
-                        let what = self.flash_text(flash);
+                        let what = self.hero.flash_text(&mut self.rng, flash);
                         self.print_message_the(&format!("{what} vanishes into the aether!"));
                         fireball = false; // Skip pending fireball.
                         break;
@@ -413,7 +414,7 @@ impl Game {
                         (x, y) = (last_x, last_y);
                         break; // Fireballs explode before the obstacle.
                     }
-                    let what = self.flash_text(flash);
+                    let what = self.hero.flash_text(&mut self.rng, flash);
                     self.print_message_the(&format!("{what} bounces!"));
                 }
                 (dx, dy) = self.bounce_direction(x, y, dx, dy, chance);
@@ -455,7 +456,7 @@ impl Game {
             self.hero.swallowed = false;
             return;
         }
-        let what = self.flash_text(flash);
+        let what = self.hero.flash_text(&mut self.rng, flash);
         let what = self.the_upper(&what);
         let name = self.monster_name(engulfer);
         // C passes the amount even where armor was all that was hit.
@@ -500,14 +501,14 @@ impl Game {
                         | crate::monster::creation::APPEARANCE_OBJECT
                 );
             if ray.report_misses || (self.can_see_monster(monster) && !disguised) {
-                let what = self.flash_text(flash);
+                let what = self.hero.flash_text(&mut self.rng, flash);
                 self.report_missile(&what, monster, "miss", ".");
             }
             return RayMeets::Missed;
         }
         if self.monster_reflects(monster) {
             if self.display.vision.can_see_location(x, y) {
-                let what = self.flash_text(flash);
+                let what = self.hero.flash_text(&mut self.rng, flash);
                 self.report_missile(&what, monster, "hit", exclamation(0));
                 self.shield_effect(x, y);
                 self.report_reflection(monster, "But it reflects from ", "!");
@@ -519,7 +520,7 @@ impl Game {
         let species = self.monsters.get(monster).species;
         if self.monster_type_of(monster).is_rider() && ray.kind.abs() == DISINTEGRATION {
             if self.can_see_monster(monster) {
-                let what = self.flash_text(flash);
+                let what = self.hero.flash_text(&mut self.rng, flash);
                 self.report_missile(&what, monster, "hit", ".");
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} disintegrates."));
@@ -536,7 +537,7 @@ impl Game {
         }
         if species == PM_DEATH && damage_type == ZT_DEATH {
             if self.can_see_monster(monster) {
-                let what = self.flash_text(flash);
+                let what = self.hero.flash_text(&mut self.rng, flash);
                 self.report_missile(&what, monster, "hit", ".");
                 let name = self.monster_name_upper(monster);
                 let what = if ray.kind == DISINTEGRATION {
@@ -551,7 +552,7 @@ impl Game {
         }
         match damage {
             RayDamage::Disintegrates => {
-                let what = self.flash_text(flash);
+                let what = self.hero.flash_text(&mut self.rng, flash);
                 self.disintegrate_monster(monster, by_hero, &what);
             }
             _ if self.monsters.get(monster).is_dead() => {
@@ -567,7 +568,7 @@ impl Game {
                         };
                     self.hero_kills_monster(monster, flags);
                 } else {
-                    let what = self.flash_text(flash);
+                    let what = self.hero.flash_text(&mut self.rng, flash);
                     self.monster_killed(monster, Some(&what), i32::from(AD_RBRE.0));
                 }
             }
@@ -588,7 +589,7 @@ impl Game {
                         RayDamage::Points(n) => n,
                         _ => 0,
                     };
-                    let what = self.flash_text(flash);
+                    let what = self.hero.flash_text(&mut self.rng, flash);
                     self.report_missile(&what, monster, "hit", exclamation(points));
                 }
                 if could_move && !self.monsters.get(monster).can_move {
@@ -1099,7 +1100,7 @@ impl Game {
         let kind = ray_of_damage(damage_type);
         if self.can_see_monster(monster) {
             let name = self.monster_name_upper(monster);
-            let what = self.flash_text(kind);
+            let what = self.hero.flash_text(&mut self.rng, kind);
             self.print_monster_message(Some(monster), &format!("{name} zaps you with a {what}!"));
         }
         let direction = (i32::from(dx.signum()), i32::from(dy.signum()));
@@ -1694,16 +1695,6 @@ impl Game {
         }
     }
 
-    /// What a ray of type `beam_type` is called.
-    /// C: zap.c:flash_str()
-    pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {
-        if self.hero.hallucination() {
-            format!("blast of {}", hallucinatory_blast(&mut self.rng))
-        } else {
-            FLASH_TYPES[beam_type as usize].to_owned()
-        }
-    }
-
     /// Whether a ray hits something with armor class `armor_class`; it is that of the
     /// hero's spell `spell`, or 0.
     /// C: zap.c:zap_hit()
@@ -1792,6 +1783,18 @@ impl Game {
             self.make_known(kind);
         }
         true
+    }
+}
+
+impl Hero {
+    /// What a ray of type `beam_type` is called.
+    /// C: zap.c:flash_str()
+    pub(crate) fn flash_text(&self, rng: &mut GameRng, beam_type: i32) -> String {
+        if self.hallucination() {
+            format!("blast of {}", hallucinatory_blast(rng))
+        } else {
+            FLASH_TYPES[beam_type as usize].to_owned()
+        }
     }
 }
 

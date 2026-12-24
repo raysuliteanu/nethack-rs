@@ -16,6 +16,7 @@ use super::{
 };
 use crate::display::Display;
 use crate::game::{Game, Hero};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -196,19 +197,6 @@ impl Game {
         }
     }
 
-    /// The glyph of part `symbol` (`S_sw_tl` ..) of monster `species`'s
-    /// stomach.
-    /// C: display.c:swallow_to_glyph()
-    fn swallow_to_glyph(&mut self, species: Species, symbol: u32) -> i32 {
-        let m_3 = i32::from(self.what_monster(species).0) << 3;
-        let symbol = if (S_sw_tl..=S_sw_br).contains(&symbol) {
-            symbol
-        } else {
-            S_sw_br
-        };
-        (m_3 | (symbol - S_sw_tl) as i32) + GLYPH_SWALLOW_OFF
-    }
-
     /// Shows the engulfed hero inside the engulfer; `first` redraws the
     /// whole screen.
     /// C: display.c:swallowed()
@@ -237,34 +225,50 @@ impl Game {
         let right_ok = crate::dungeon::level::is_on_map(hero_x + 1, hero_y);
         if crate::dungeon::level::is_on_map(hero_x, hero_y - 1) {
             if left_ok {
-                let g = self.swallow_to_glyph(swallower, S_sw_tl);
+                let g = self
+                    .hero
+                    .swallow_to_glyph(&mut self.rng, swallower, S_sw_tl);
                 self.show_glyph(hero_x - 1, hero_y - 1, g);
             }
-            let g = self.swallow_to_glyph(swallower, S_sw_tc);
+            let g = self
+                .hero
+                .swallow_to_glyph(&mut self.rng, swallower, S_sw_tc);
             self.show_glyph(hero_x, hero_y - 1, g);
             if right_ok {
-                let g = self.swallow_to_glyph(swallower, S_sw_tr);
+                let g = self
+                    .hero
+                    .swallow_to_glyph(&mut self.rng, swallower, S_sw_tr);
                 self.show_glyph(hero_x + 1, hero_y - 1, g);
             }
         }
         if left_ok {
-            let g = self.swallow_to_glyph(swallower, S_sw_ml);
+            let g = self
+                .hero
+                .swallow_to_glyph(&mut self.rng, swallower, S_sw_ml);
             self.show_glyph(hero_x - 1, hero_y, g);
         }
         self.display_self();
         if right_ok {
-            let g = self.swallow_to_glyph(swallower, S_sw_mr);
+            let g = self
+                .hero
+                .swallow_to_glyph(&mut self.rng, swallower, S_sw_mr);
             self.show_glyph(hero_x + 1, hero_y, g);
         }
         if crate::dungeon::level::is_on_map(hero_x, hero_y + 1) {
             if left_ok {
-                let g = self.swallow_to_glyph(swallower, S_sw_bl);
+                let g = self
+                    .hero
+                    .swallow_to_glyph(&mut self.rng, swallower, S_sw_bl);
                 self.show_glyph(hero_x - 1, hero_y + 1, g);
             }
-            let g = self.swallow_to_glyph(swallower, S_sw_bc);
+            let g = self
+                .hero
+                .swallow_to_glyph(&mut self.rng, swallower, S_sw_bc);
             self.show_glyph(hero_x, hero_y + 1, g);
             if right_ok {
-                let g = self.swallow_to_glyph(swallower, S_sw_br);
+                let g = self
+                    .hero
+                    .swallow_to_glyph(&mut self.rng, swallower, S_sw_br);
                 self.show_glyph(hero_x + 1, hero_y + 1, g);
             }
         }
@@ -351,5 +355,18 @@ impl Hero {
         let target_dx = i32::from(self.position.x - x);
         let target_dy = i32::from(self.position.y - y);
         zap_direction_glyph(target_dx.signum(), target_dy.signum(), 2)
+    }
+
+    /// The glyph of part `symbol` (`S_sw_tl` ..) of monster `species`'s
+    /// stomach.
+    /// C: display.c:swallow_to_glyph()
+    fn swallow_to_glyph(&self, rng: &mut GameRng, species: Species, symbol: u32) -> i32 {
+        let m_3 = i32::from(self.what_monster(rng, species).0) << 3;
+        let symbol = if (S_sw_tl..=S_sw_br).contains(&symbol) {
+            symbol
+        } else {
+            S_sw_br
+        };
+        (m_3 | (symbol - S_sw_tl) as i32) + GLYPH_SWALLOW_OFF
     }
 }

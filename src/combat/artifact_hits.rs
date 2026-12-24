@@ -344,7 +344,7 @@ impl Game {
                 // be printed.
                 let name = self.distant_name(hit.artifact, Game::object_name);
                 if stormbringer {
-                    let black = self.hallucination_color(Some("black"));
+                    let black = self.hero.hallucination_color(&mut self.rng, Some("black"));
                     self.print_message_the(&format!("{black} blade drains your {life}!"));
                 } else {
                     let name = self.the_upper(&name);
@@ -375,7 +375,7 @@ impl Game {
             let name = self.distant_name(hit.artifact, Game::object_name);
             if stormbringer {
                 let (black, whom) = self.in_call_order(
-                    |g| g.hallucination_color(Some("black")),
+                    |g| g.hero.hallucination_color(&mut g.rng, Some("black")),
                     |g| g.monster_name(m),
                 );
                 self.print_message_the(&format!("{black} blade draws the {life} from {whom}!"));

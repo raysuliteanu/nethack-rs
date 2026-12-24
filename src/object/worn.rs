@@ -728,7 +728,7 @@ impl Game {
         if always_cursed {
             let (name, black) = self.in_call_order(
                 |g| g.monster_name_upper(monster),
-                |g| g.hallucination_color(Some("black")),
+                |g| g.hero.hallucination_color(&mut g.rng, Some("black")),
             );
             let whose = crate::object::names::grammar::possessive(&name);
             let what = self.simple_object_names(new);

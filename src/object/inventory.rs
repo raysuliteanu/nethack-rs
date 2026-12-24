@@ -23,6 +23,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
+use crate::game::Hero;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId};
 use crate::interface::window_helpers::{
@@ -31,6 +32,7 @@ use crate::interface::window_helpers::{
 };
 use crate::object::ObjectStore;
 use crate::object::names::grammar::{an, verb_tense};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DEFSYMS;
@@ -1055,44 +1057,6 @@ impl Game {
         self.display_inventory_with_action(&lets, true, None)
     }
 
-    /// What `amount` of money is called.
-    /// C: invent.c:currency()
-    pub(crate) fn currency(&mut self, amount: i64) -> String {
-        const CURRENCIES: [&str; 21] = [
-            "Altarian Dollar",
-            "Ankh-Morpork Dollar",
-            "auric",
-            "buckazoid",
-            "cirbozoid",
-            "credit chit",
-            "cubit",
-            "Flainian Pobble Bead",
-            "fretzer",
-            "imperial credit",
-            "Hong Kong Luna Dollar",
-            "kongbuck",
-            "nanite",
-            "quatloo",
-            "simoleon",
-            "solari",
-            "spacebuck",
-            "sporebuck",
-            "Triganic Pu",
-            "woolong",
-            "zorkmid",
-        ];
-        let name = if self.hero.hallucination() {
-            CURRENCIES[self.rng.below(CURRENCIES.len() as i32) as usize]
-        } else {
-            "zorkmid"
-        };
-        if amount == 1 {
-            name.to_owned()
-        } else {
-            crate::object::names::grammar::plural(name)
-        }
-    }
-
     /// The `$` command: the hero's gold.
     /// C: invent.c:doprgold()
     pub(crate) fn print_gold_command(&mut self) -> i32 {
@@ -1102,13 +1066,16 @@ impl Game {
             let mut buf = if hero_money == 0 {
                 "wallet is empty".to_owned()
             } else {
-                format!("wallet contains {hero_money} {}", self.currency(hero_money))
+                format!(
+                    "wallet contains {hero_money} {}",
+                    self.hero.currency(&mut self.rng, hero_money)
+                )
             };
             if hidden_money != 0 {
                 let (and, more) = if hero_money != 0 {
                     ("and", "more".to_owned())
                 } else {
-                    ("but", self.currency(hidden_money))
+                    ("but", self.hero.currency(&mut self.rng, hidden_money))
                 };
                 buf.push_str(&format!(
                     ", {and} you have {hidden_money} {more} stashed away in your pack"
@@ -1117,7 +1084,7 @@ impl Game {
             self.your(&format!("{buf}."));
         } else if hero_money + hidden_money != 0 {
             let total = hero_money + hidden_money;
-            let currency = self.currency(total);
+            let currency = self.hero.currency(&mut self.rng, total);
             self.you(&format!("are carrying a total of {total} {currency}."));
         } else {
             self.you("have no money.");
@@ -2281,6 +2248,46 @@ impl Game {
         let result = self.look_here(0, 0);
         self.options.suspend_message_rules(false, HIDING);
         result
+    }
+}
+
+impl Hero {
+    /// What `amount` of money is called.
+    /// C: invent.c:currency()
+    pub(crate) fn currency(&self, rng: &mut GameRng, amount: i64) -> String {
+        const CURRENCIES: [&str; 21] = [
+            "Altarian Dollar",
+            "Ankh-Morpork Dollar",
+            "auric",
+            "buckazoid",
+            "cirbozoid",
+            "credit chit",
+            "cubit",
+            "Flainian Pobble Bead",
+            "fretzer",
+            "imperial credit",
+            "Hong Kong Luna Dollar",
+            "kongbuck",
+            "nanite",
+            "quatloo",
+            "simoleon",
+            "solari",
+            "spacebuck",
+            "sporebuck",
+            "Triganic Pu",
+            "woolong",
+            "zorkmid",
+        ];
+        let name = if self.hallucination() {
+            CURRENCIES[rng.below(CURRENCIES.len() as i32) as usize]
+        } else {
+            "zorkmid"
+        };
+        if amount == 1 {
+            name.to_owned()
+        } else {
+            crate::object::names::grammar::plural(name)
+        }
     }
 }
 

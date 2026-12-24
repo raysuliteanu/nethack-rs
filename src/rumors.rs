@@ -382,7 +382,7 @@ impl Game {
             self.you("have no gold.");
             return ECMD_OK;
         }
-        let zorkmids = self.currency(MINOR_COST);
+        let zorkmids = self.hero.currency(&mut self.rng, MINOR_COST);
         let query =
             format!("\"Wilt thou settle for a minor consultation?\" ({MINOR_COST} {zorkmids})");
         let payment = match self.ask_yes_no_quit(&query) {
@@ -397,7 +397,7 @@ impl Game {
                 if money <= MINOR_COST || left == Some(1) {
                     return ECMD_OK;
                 }
-                let zorkmids = self.currency(major_cost);
+                let zorkmids = self.hero.currency(&mut self.rng, major_cost);
                 let query =
                     format!("\"Then dost thou desire a major one?\" ({major_cost} {zorkmids})");
                 if self.ask_yes_or_no(&query) != b'y' {

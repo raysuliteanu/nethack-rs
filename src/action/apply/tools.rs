@@ -65,7 +65,7 @@ impl Game {
                 };
                 self.you_hear(&format!("the pages make an unpleasant {sound} sound."));
             } else if !self.hero.blind() {
-                let red = self.hallucination_color(Some("red"));
+                let red = self.hero.hallucination_color(&mut self.rng, Some("red"));
                 self.you_see(&format!("the pages glow faintly {red}."));
             } else {
                 self.you_feel("the pages tremble.");
@@ -828,7 +828,7 @@ impl Game {
             self.you_hear("your heart beat.");
             return result;
         }
-        self.confused_direction(false);
+        self.hero.confused_direction(&mut self.rng, false);
         if (self.hero.dx, self.hero.dy) == (0, 0) {
             self.report_hero_status();
             return result;
@@ -1015,7 +1015,7 @@ impl Game {
                 let turns = turns + i64::from(self.rng.dice(3, 4));
                 self.make_confused(turns, false);
             } else if self.hero.hallucination() {
-                let color = self.hallucination_color(None);
+                let color = self.hero.hallucination_color(&mut self.rng, None);
                 self.you(&format!("look {color}."));
             } else if self.hero.properties[SICK].intrinsic != 0 {
                 self.you("look peaked.");

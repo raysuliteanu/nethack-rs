@@ -596,13 +596,15 @@ impl Game {
         }
         if let Some(shopkeeper) = shopkeeper.filter(|_| loss != 0) {
             if insider {
-                let (name, zorkmids) =
-                    self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(loss));
+                let (name, zorkmids) = self.in_call_order(
+                    |g| g.shopkeeper_name(shopkeeper),
+                    |g| g.hero.currency(&mut g.rng, loss),
+                );
                 self.you(&format!(
                     "owe {name} {loss} {zorkmids} for objects destroyed."
                 ));
             } else {
-                let zorkmids = self.currency(loss);
+                let zorkmids = self.hero.currency(&mut self.rng, loss);
                 self.you(&format!("caused {loss} {zorkmids} worth of damage!"));
                 self.anger_shopkeeper(shopkeeper);
             }
@@ -1203,7 +1205,9 @@ impl Game {
         let o = self.objects.get(object);
         let (blessed, cursed, coins) = (o.blessed, o.cursed, o.class == COIN_CLASS);
         if blessed || cursed {
-            let color = self.hallucination_color(Some(if blessed { "amber" } else { "black" }));
+            let color = self
+                .hero
+                .hallucination_color(&mut self.rng, Some(if blessed { "amber" } else { "black" }));
             let color = crate::object::names::grammar::an(color);
             let name = self.full_object_name(object);
             let hit = self.object_tense(object, "hit");
@@ -1719,7 +1723,7 @@ impl Game {
     ) {
         let (debit, robbed, angry) = before;
         if self.monsters.shop_of(shopkeeper).robbed > robbed {
-            let zorkmids = self.currency(price);
+            let zorkmids = self.hero.currency(&mut self.rng, price);
             self.you(&format!("removed {price} {zorkmids} worth of goods!"));
             let m = self.monsters.get(shopkeeper);
             if self
@@ -1749,8 +1753,10 @@ impl Game {
         }
         let owed = self.monsters.shop_of(shopkeeper).debit - debit;
         if owed > 0 {
-            let (name, zorkmids) =
-                self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
+            let (name, zorkmids) = self.in_call_order(
+                |g| g.shopkeeper_name(shopkeeper),
+                |g| g.hero.currency(&mut g.rng, owed),
+            );
             self.you(&format!("owe {name} {owed} {zorkmids} for goods lost."));
         }
     }

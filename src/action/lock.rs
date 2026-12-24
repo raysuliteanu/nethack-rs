@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from lock.c, trap.c, artifact.c, objnam.c,
-// cmd.c, potion.c and pickup.c. The Git history records each change and its
+// cmd.c, pickup.c and potion.c. The Git history records each change and its
 // date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -20,6 +20,7 @@ use crate::dungeon::level::{
     D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, Terrain,
 };
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
+use crate::game::Hero;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::MonsterStore;
@@ -28,6 +29,7 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -284,7 +286,7 @@ impl Game {
             loss += self.steal_from_shop(container, x, y, peaceful, true);
         }
         if loss != 0 {
-            let zorkmids = self.currency(loss);
+            let zorkmids = self.hero.currency(&mut self.rng, loss);
             self.you(&format!("owe {loss} {zorkmids} for objects destroyed."));
         }
         self.destroy_object(container);
@@ -1246,52 +1248,12 @@ impl Game {
         ECMD_TIME
     }
 
-    /// A word for a potion's bottle.
-    /// C: potion.c:bottlename()
-    pub(super) fn bottle_name(&mut self) -> &'static str {
-        const BOTTLES: [&str; 7] = [
-            "bottle", "phial", "flagon", "carafe", "flask", "jar", "vial",
-        ];
-        const HALLUCINATED: [&str; 24] = [
-            "jug",
-            "pitcher",
-            "barrel",
-            "tin",
-            "bag",
-            "box",
-            "glass",
-            "beaker",
-            "tumbler",
-            "vase",
-            "flowerpot",
-            "pan",
-            "thingy",
-            "mug",
-            "teacup",
-            "teapot",
-            "keg",
-            "bucket",
-            "thermos",
-            "amphora",
-            "wineskin",
-            "parcel",
-            "bowl",
-            "ampoule",
-        ];
-        let names: &[&'static str] = if self.hero.hallucination() {
-            &HALLUCINATED
-        } else {
-            &BOTTLES
-        };
-        names[self.rng.below(names.len() as i32) as usize]
-    }
-
     /// `object` breaks with the chest it was in.
     /// C: lock.c:chest_shatter_msg()
     fn report_shattering(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.class == POTION_CLASS {
-            let bottle = an(self.bottle_name());
+            let bottle = an(self.hero.bottle_name(&mut self.rng));
             let how = if self.hero.blind() { "hear" } else { "see" };
             self.you(&format!("{how} {bottle} shatter!"));
             let t = self.creature_type(crate::monster::traits::Creature::Hero);
@@ -1449,7 +1411,7 @@ impl Game {
         let kind = if self.hero.blind() {
             SMELLS[self.rng.below(6) as usize]
         } else {
-            self.random_color()
+            self.hero.random_color(&mut self.rng)
         };
         let name = self.object_name(container);
         let the = self.the(&name);
@@ -1535,7 +1497,7 @@ impl Game {
         if let Some(shopkeeper) = shopkeeper
             && loss != 0
         {
-            let zorkmids = self.currency(loss);
+            let zorkmids = self.hero.currency(&mut self.rng, loss);
             if insider {
                 self.you(&format!("owe {loss} {zorkmids} for objects destroyed."));
             } else {
@@ -1559,6 +1521,48 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl Hero {
+    /// A word for a potion's bottle.
+    /// C: potion.c:bottlename()
+    pub(super) fn bottle_name(&self, rng: &mut GameRng) -> &'static str {
+        const BOTTLES: [&str; 7] = [
+            "bottle", "phial", "flagon", "carafe", "flask", "jar", "vial",
+        ];
+        const HALLUCINATED: [&str; 24] = [
+            "jug",
+            "pitcher",
+            "barrel",
+            "tin",
+            "bag",
+            "box",
+            "glass",
+            "beaker",
+            "tumbler",
+            "vase",
+            "flowerpot",
+            "pan",
+            "thingy",
+            "mug",
+            "teacup",
+            "teapot",
+            "keg",
+            "bucket",
+            "thermos",
+            "amphora",
+            "wineskin",
+            "parcel",
+            "bowl",
+            "ampoule",
+        ];
+        let names: &[&'static str] = if self.hallucination() {
+            &HALLUCINATED
+        } else {
+            &BOTTLES
+        };
+        names[rng.below(names.len() as i32) as usize]
     }
 }
 

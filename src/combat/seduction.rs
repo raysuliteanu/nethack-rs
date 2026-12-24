@@ -552,7 +552,7 @@ impl Game {
             return;
         }
         let name = self.monster_name_never_it_upper(monster);
-        let currency = self.currency(cost);
+        let currency = self.hero.currency(&mut self.rng, cost);
         self.print_monster_message(
             Some(monster),
             &format!("{name} takes {cost} {currency} for services rendered!"),

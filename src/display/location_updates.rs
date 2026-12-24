@@ -331,7 +331,9 @@ impl Game {
                     self.objects.remove(fake);
                 }
                 APPEARANCE_MONSTER => {
-                    let species = self.what_monster(Species(m.appearance as i16));
+                    let species = self
+                        .hero
+                        .what_monster(&mut self.rng, Species(m.appearance as i16));
                     self.show_glyph(x, y, monster_glyph(species, m.female));
                 }
                 _ => {
@@ -351,13 +353,13 @@ impl Game {
                 }
             } else if sight_flags == DETECTED {
                 if worm_tail {
-                    let t = self.what_monster(PM_LONG_WORM_TAIL);
+                    let t = self.hero.what_monster(&mut self.rng, PM_LONG_WORM_TAIL);
                     detected_monster_glyph(t, m.female)
                 } else {
                     self.monster_glyph_at(monster, GLYPH_DETECT_MALE_OFF, GLYPH_DETECT_FEM_OFF)
                 }
             } else if worm_tail {
-                let t = self.what_monster(PM_LONG_WORM_TAIL);
+                let t = self.hero.what_monster(&mut self.rng, PM_LONG_WORM_TAIL);
                 monster_glyph(t, m.female)
             } else {
                 self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)

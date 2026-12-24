@@ -234,7 +234,7 @@ impl Game {
                 } else {
                     "brown"
                 };
-                let color = self.hallucination_color(Some(color));
+                let color = self.hero.hallucination_color(&mut self.rng, Some(color));
                 self.print_message(&format!("{glows} {color}."));
                 let known = !self.hero.hallucination();
                 self.objects.get_mut(saddle).buc_known = known;
@@ -749,7 +749,7 @@ impl Game {
             return;
         }
         if !self.hero.blind() {
-            let golden = self.hallucination_color(Some("golden"));
+            let golden = self.hero.hallucination_color(&mut self.rng, Some("golden"));
             if spell_protection != 0 {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
             } else {

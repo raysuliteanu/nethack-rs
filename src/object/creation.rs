@@ -1,15 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mkobj.c, shk.c, mon.c, objnam.c, rnd.c,
-// eat.c, read.c, do_name.c, do.c, invent.c and light.c. The Git history
+// from 2026. This file is derived from mkobj.c, shk.c, mon.c, objnam.c, eat.c,
+// read.c, do_name.c, do.c, invent.c, light.c and rnd.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) 2004 by Robert Patrick Rankin
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Dean Luick, 1994
+// Copyright (c) 2004 by Robert Patrick Rankin
 // NetHack may be freely redistributed.  See license for details.
 
 //! Object creation and object lists (`mkobj.c`), with the helpers it calls
@@ -637,14 +637,14 @@ impl Game {
                 };
                 self.object_mut(object).quantity = quantity;
                 if self.rng.below(11) == 0 {
-                    let special = self.random_exponential(3);
+                    let special = self.hero.random_exponential(&mut self.rng, 3);
                     let blessed = self.rng.below(2) != 0;
                     let o = self.object_mut(object);
                     o.special = special as i8;
                     o.blessed = blessed;
                 } else if self.rng.below(10) == 0 {
                     self.curse(object);
-                    let special = -self.random_exponential(3);
+                    let special = -self.hero.random_exponential(&mut self.rng, 3);
                     self.object_mut(object).special = special as i8;
                 } else {
                     self.bless_or_curse(object, 10);
@@ -791,11 +791,11 @@ impl Game {
                         || self.rng.below(11) == 0)
                 {
                     self.curse(object);
-                    let special = -self.random_exponential(3);
+                    let special = -self.hero.random_exponential(&mut self.rng, 3);
                     self.object_mut(object).special = special as i8;
                 } else if self.rng.below(10) == 0 {
                     let blessed = self.rng.below(2) != 0;
-                    let special = self.random_exponential(3);
+                    let special = self.hero.random_exponential(&mut self.rng, 3);
                     let o = self.object_mut(object);
                     o.blessed = blessed;
                     o.special = special as i8;
@@ -840,11 +840,11 @@ impl Game {
                     if self.rng.below(10) != 0 {
                         let sign = self.objects.blessing_sign(object);
                         let special = if self.rng.below(10) != 0 && sign != 0 {
-                            sign * self.random_exponential(3)
+                            sign * self.hero.random_exponential(&mut self.rng, 3)
                         } else if self.rng.below(2) != 0 {
-                            self.random_exponential(3)
+                            self.hero.random_exponential(&mut self.rng, 3)
                         } else {
-                            -self.random_exponential(3)
+                            -self.hero.random_exponential(&mut self.rng, 3)
                         };
                         self.object_mut(object).special = special as i8;
                     }
@@ -970,13 +970,6 @@ impl Game {
             }
             _ => {}
         }
-    }
-
-    /// `rne()` with the hero's level.
-    /// C: rnd.c:rne()
-    fn random_exponential(&mut self, x: i32) -> i32 {
-        let hero_level = self.hero.experience_level;
-        self.rng.exponential(x, hero_level)
     }
 
     /// Makes an object of type `object_type`, initialized by its type with
@@ -2626,6 +2619,13 @@ impl Hero {
     /// Whether the hero cannot see what things look like.
     fn blind_or_hallucinating(&self) -> bool {
         self.blind() || self.hallucination()
+    }
+
+    /// `rne()` with the hero's level.
+    /// C: rnd.c:rne()
+    fn random_exponential(&self, rng: &mut GameRng, x: i32) -> i32 {
+        let hero_level = self.experience_level;
+        rng.exponential(x, hero_level)
     }
 }
 

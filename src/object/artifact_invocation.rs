@@ -160,7 +160,7 @@ impl Game {
     /// C: artifact.c:arti_invoke_cost_pw()
     fn pay_invoke_cost(&mut self, object: ObjectId, power: u8) -> bool {
         if self.objects.get(object).age <= self.clock.moves {
-            let rest = self.random_around(100);
+            let rest = self.hero.random_around(&mut self.rng, 100);
             self.objects.get_mut(object).age = self.clock.moves + i64::from(rest);
             return true;
         }
@@ -188,7 +188,7 @@ impl Game {
             return;
         } else if !on {
             // When turning off property, determine downtime.
-            let rest = self.random_around(100);
+            let rest = self.hero.random_around(&mut self.rng, 100);
             self.objects.get_mut(object).age = self.clock.moves + i64::from(rest);
         }
         if p.extrinsic.intersects(!W_ARTI) || p.intrinsic != 0 {
@@ -587,7 +587,7 @@ impl Game {
             if self.objects.is_artifact(object)
                 && self.artifact_entry(object).invoke_property == LEVITATION
             {
-                let rest = i64::from(self.random_around(100));
+                let rest = i64::from(self.hero.random_around(&mut self.rng, 100));
                 let moves = self.clock.moves;
                 let o = self.objects.get_mut(object);
                 o.age = o.age.max(moves) + rest;

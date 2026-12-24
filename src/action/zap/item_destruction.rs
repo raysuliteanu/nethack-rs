@@ -430,7 +430,9 @@ impl Game {
                                 self.distant_name(object, Game::object_name)
                             };
                             let name = self.the_upper(&name);
-                            let color = self.hallucination_color(Some("dark red"));
+                            let color = self
+                                .hero
+                                .hallucination_color(&mut self.rng, Some("dark red"));
                             self.print_message(&format!(
                                 "{name} glows a strange {color}, but remains intact."
                             ));

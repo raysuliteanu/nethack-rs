@@ -481,7 +481,7 @@ impl Game {
                     Some(what) => what.to_owned(),
                     None => g.your_object_with_verb_capitalized(object, Some("softly glow")),
                 },
-                |g| g.hallucination_color(Some("amber")),
+                |g| g.hero.hallucination_color(&mut g.rng, Some("amber")),
             );
             self.print_message(&format!("{what} {color}."));
             self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
@@ -648,7 +648,7 @@ impl Game {
     fn object_glows(&mut self, object: ObjectId, color: &'static str, after: &str) {
         let (what, color) = self.in_call_order(
             |g| g.your_object_with_verb_capitalized(object, Some("softly glow")),
-            |g| g.hallucination_color(Some(color)),
+            |g| g.hero.hallucination_color(&mut g.rng, Some(color)),
         );
         self.print_message(&format!("{what} {color}{after}."));
     }
@@ -814,7 +814,8 @@ impl Game {
             4..=6 => {
                 self.god_is_angered(god);
                 if !self.hero.blind() && !self.hero.has_property(ANTIMAGIC) {
-                    let color = an_upper(self.hallucination_color(Some("black")));
+                    let color =
+                        an_upper(self.hero.hallucination_color(&mut self.rng, Some("black")));
                     self.print_message(&format!("{color} glow surrounds you."));
                 }
                 if self.rng.below(2) != 0 || self.lose_random_intrinsic() == 0 {
@@ -837,14 +838,8 @@ impl Game {
             }
         }
         // Even though this might not be in response to prayer, set pray timer.
-        let timeout = self.random_around(300);
+        let timeout = self.hero.random_around(&mut self.rng, 300);
         self.hero.prayer_timeout = self.hero.prayer_timeout.max(timeout);
-    }
-
-    /// `n` scaled by a random factor.
-    /// C: rnd.c:rnz()
-    pub(crate) fn random_around(&mut self, n: i32) -> i32 {
-        self.rng.rnz_distribution(n, self.hero.experience_level)
     }
 
     /// The hero dies of the wrath of `god`.
@@ -1101,7 +1096,8 @@ impl Game {
             }
         }
         // Drawn even if no sword is told of.
-        let black = (alignment == A_CHAOTIC).then(|| self.hallucination_color(Some("black")));
+        let black = (alignment == A_CHAOTIC)
+            .then(|| self.hero.hallucination_color(&mut self.rng, Some("black")));
         if book.is_some() {
             // Already got bonus above.
         } else if alignment == A_LAWFUL {
@@ -1339,11 +1335,11 @@ impl Game {
         if favor {
             self.god_does_favor(alignment);
         }
-        self.hero.prayer_timeout = self.random_around(350);
+        self.hero.prayer_timeout = self.hero.random_around(&mut self.rng, 350);
         let kick =
             i32::from(self.hero.events.demigod) + i32::from(self.hero.events.hand_of_elbereth != 0);
         if kick != 0 {
-            self.hero.prayer_timeout += kick * self.random_around(1000);
+            self.hero.prayer_timeout += kick * self.hero.random_around(&mut self.rng, 1000);
         }
         // This is for players (using the fuzzer, say) who last very long.
         if self.clock.moves > 100_000 {
@@ -1388,7 +1384,9 @@ impl Game {
                     let god = self.hero_god_name();
                     self.you_feel(&format!("the power of {god}."));
                 } else {
-                    let color = an(self.hallucination_color(Some("light blue")));
+                    let color = an(self
+                        .hero
+                        .hallucination_color(&mut self.rng, Some("light blue")));
                     self.you(&format!("are surrounded by {color} aura."));
                 }
                 let mut any = false;
@@ -1454,7 +1452,7 @@ impl Game {
             } else {
                 let (what, color) = self.in_call_order(
                     |g| g.your_object_with_verb_capitalized(weapon, Some("softly glow")),
-                    |g| an(g.hallucination_color(Some("light blue"))),
+                    |g| an(g.hero.hallucination_color(&mut g.rng, Some("light blue"))),
                 );
                 self.print_message(&format!("{what} with {color} aura{repair}."));
                 self.options.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
@@ -1489,7 +1487,7 @@ impl Game {
     /// C: pray.c:pleased()
     fn golden_glow(&mut self) {
         if !self.hero.blind() {
-            let color = an(self.hallucination_color(Some("golden")));
+            let color = an(self.hero.hallucination_color(&mut self.rng, Some("golden")));
             self.you(&format!("are surrounded by {color} glow."));
         }
         // If any levels have been lost (and not yet regained), treat this
@@ -1596,7 +1594,7 @@ impl Game {
             let plural = if other || changed > 1 { "s" } else { "" };
             let verb = if changed > 1 { "" } else { "s" };
             let color = if blesses { "light blue" } else { "black" };
-            let color = self.hallucination_color(Some(color));
+            let color = self.hero.hallucination_color(&mut self.rng, Some(color));
             self.print_message(&format!(
                 "{which} potion{plural} on the altar glow{verb} {color} for a moment."
             ));
@@ -1836,7 +1834,7 @@ impl Game {
 
     /// C: pray.c:prayer_done()
     fn god_is_bothered(&mut self) {
-        self.hero.prayer_timeout += self.random_around(250);
+        self.hero.prayer_timeout += self.hero.random_around(&mut self.rng, 250);
         self.hero.change_luck(-3);
         self.upset_god(self.hero.alignment.kind);
     }
@@ -1897,6 +1895,12 @@ impl Hero {
     /// C macro: pray.c:ugod_is_angry()
     fn hero_god_is_angry(&self) -> bool {
         self.alignment.record < 0
+    }
+
+    /// `n` scaled by a random factor.
+    /// C: rnd.c:rnz()
+    pub(crate) fn random_around(&self, rng: &mut GameRng, n: i32) -> i32 {
+        rng.rnz_distribution(n, self.experience_level)
     }
 }
 
@@ -2103,7 +2107,7 @@ impl Game {
             self.print_message("Moloch snarls and tries again...");
             self.god_fries_hero(A_NONE, true); // Wrath of Moloch.
             // Declined to die in wizard or explore mode.
-            let color = self.hallucination_color(Some("black"));
+            let color = self.hero.hallucination_color(&mut self.rng, Some("black"));
             self.print_message(&format!("A cloud of {color} smoke surrounds you..."));
             self.end_game_alive(Death::Escaped);
         } else if self.hero.alignment.kind != alignment {
@@ -2115,7 +2119,7 @@ impl Game {
             ));
             self.print_message(&format!("{god} is enraged..."));
             self.print_message(&format!("Fortunately, {altar_god} permits you to live..."));
-            let color = self.hallucination_color(Some("orange"));
+            let color = self.hero.hallucination_color(&mut self.rng, Some("orange"));
             self.print_message(&format!("A cloud of {color} smoke surrounds you..."));
             self.end_game_alive(Death::Escaped);
         } else {
@@ -2438,7 +2442,7 @@ impl Game {
         self.drop_free(gift, false);
         self.god_speaks(self.hero.alignment.kind, Some("Use my gift wisely!"));
         self.hero.gifts += 1;
-        self.hero.prayer_timeout = self.random_around(300 + 50 * count);
+        self.hero.prayer_timeout = self.hero.random_around(&mut self.rng, 300 + 50 * count);
         self.exercise(A_WIS, true);
         let artifact = usize::from(self.objects.get(gift).artifact as u8);
         let name = nethack_data::tables::ARTIFACTS[artifact]
@@ -2518,11 +2522,14 @@ impl Game {
                 crate::lua::des::alignment_to_mask(own) as u8 | shrine;
             self.update_location(hero.x, hero.y); // In case Invisible to self.
             if !self.hero.blind() {
-                let color = self.hallucination_color(Some(match own {
-                    A_LAWFUL => "white",
-                    A_NEUTRAL => "gray",
-                    _ => "black",
-                }));
+                let color = self.hero.hallucination_color(
+                    &mut self.rng,
+                    Some(match own {
+                        A_LAWFUL => "white",
+                        A_NEUTRAL => "gray",
+                        _ => "black",
+                    }),
+                );
                 self.print_message_the(&format!("altar glows {color}."));
             }
             if minion_comes(self, 3 * limit / 4) {
@@ -2576,7 +2583,7 @@ impl Game {
             // Human sacrifice on a chaotic or unaligned altar is equivalent to
             // demon summoning.
             let nothing_comes = if altar == A_CHAOTIC && own != A_CHAOTIC {
-                let color = an(self.hallucination_color(Some("black")));
+                let color = an(self.hero.hallucination_color(&mut self.rng, Some("black")));
                 self.print_message(&format!(
                     "The blood floods the altar, which vanishes in {color} cloud!"
                 ));

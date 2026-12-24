@@ -288,7 +288,7 @@ impl Game {
         }
         self.adjust_abilities(old_level, new_level);
         // Random experience points for the new experience level.
-        self.hero.experience = self.random_experience(false);
+        self.hero.experience = self.hero.random_experience(&mut self.rng, false);
 
         // Set up new attribute points (particularly Con).
         for i in 0..6 {

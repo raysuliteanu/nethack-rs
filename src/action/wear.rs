@@ -421,7 +421,7 @@ impl Game {
                 self.print_message(&format!("{name} for a moment."));
             } else {
                 let name = self.the_object_with_verb(object, Some("glow"));
-                let black = self.hallucination_color(Some("black"));
+                let black = self.hero.hallucination_color(&mut self.rng, Some("black"));
                 self.print_message(&format!("{name} {black} for a moment."));
             }
             self.curse(object);

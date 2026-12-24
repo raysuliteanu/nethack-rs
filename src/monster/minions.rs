@@ -350,7 +350,7 @@ impl Game {
         }
         if !deaf {
             let name = self.a_monster_name_upper(demon);
-            let currency = self.currency(demand);
+            let currency = self.hero.currency(&mut self.rng, demand);
             self.print_message(&format!(
                 "{name} demands {demand} {currency} for safe passage."
             ));
@@ -407,7 +407,7 @@ impl Game {
             offer = money;
         } else {
             let name = self.monster_name(monster);
-            let currency = self.currency(offer);
+            let currency = self.hero.currency(&mut self.rng, offer);
             self.you(&format!("give {name} {offer} {currency}."));
         }
         self.pay_monster(monster, offer);

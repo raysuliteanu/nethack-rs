@@ -609,7 +609,7 @@ impl Game {
         let kind = self.objects.get(object).kind;
         if self.objects.is_unpaid(object) {
             let price = self.unpaid_price(object, UnpaidPrice::WithContents);
-            let zorkmids = self.currency(price);
+            let zorkmids = self.hero.currency(&mut self.rng, price);
             let what = if self.objects.get(object).unpaid {
                 "unpaid"
             } else {
@@ -621,7 +621,7 @@ impl Game {
         }
         if for_sale && let Some((price, no_charge)) = self.shop_item_price(object) {
             if price > 0 {
-                let zorkmids = self.currency(price);
+                let zorkmids = self.hero.currency(&mut self.rng, price);
                 self.catalog
                     .record_price_quote(kind, price / quantity, true);
                 let what = if no_charge { "contents" } else { "for sale" };
@@ -930,7 +930,7 @@ impl Game {
             if !in_inventory {
                 let what = self.object_name(object);
                 let what = self.the_upper(&what);
-                let zorkmids = self.currency(price);
+                let zorkmids = self.hero.currency(&mut self.rng, price);
                 let each = if quantity > 1 { " each" } else { "" };
                 self.print_message(&format!("{what} will cost you {price} {zorkmids}{each}."));
                 return;
@@ -942,7 +942,7 @@ impl Game {
                 start.push_str(&format!(" {}; only", self.honorific()));
             }
             self.objects.get_mut(object).quantity = 1; // Fool xname() into giving singular.
-            let zorkmids = self.currency(price);
+            let zorkmids = self.hero.currency(&mut self.rng, price);
             let per = if quantity > 1 {
                 "per"
             } else if has_unpaid_contents && !unpaid {
@@ -963,7 +963,7 @@ impl Game {
             };
             let what = self.object_name(object);
             let what = self.the(&what);
-            let zorkmids = self.currency(price);
+            let zorkmids = self.hero.currency(&mut self.rng, price);
             let each = if quantity > 1 { " each" } else { "" };
             self.print_message_the(&format!(
                 "list price of {contents_of}{what}{with_contents} is {price} {zorkmids}{each}."
@@ -1240,7 +1240,7 @@ impl Game {
         if had_credit {
             let credit = self.monsters.shop_of(shopkeeper).credit;
             if credit != 0 {
-                let zorkmids = self.currency(credit);
+                let zorkmids = self.hero.currency(&mut self.rng, credit);
                 self.you(&format!("have {credit} {zorkmids} credit remaining."));
                 return value;
             } else if value == 0 {
@@ -1249,8 +1249,10 @@ impl Game {
             }
             still = "still ";
         }
-        let (name, zorkmids) =
-            self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(value));
+        let (name, zorkmids) = self.in_call_order(
+            |g| g.shopkeeper_name(shopkeeper),
+            |g| g.hero.currency(&mut g.rng, value),
+        );
         let what = if unpaid != 0 {
             format!(
                 " for {}{}its contents",
@@ -1299,7 +1301,7 @@ impl Game {
         if credit >= amount {
             if !silent {
                 if credit > amount {
-                    let zorkmids = self.currency(amount);
+                    let zorkmids = self.hero.currency(&mut self.rng, amount);
                     self.your(&format!("credit is reduced by {amount} {zorkmids}."));
                 } else {
                     self.your("credit is erased.");
@@ -1314,11 +1316,13 @@ impl Game {
                 self.your("credit is erased.");
             }
             if debit != 0 {
-                let zorkmids = self.currency(owed);
+                let zorkmids = self.hero.currency(&mut self.rng, owed);
                 self.your(&format!("debt increases by {owed} {zorkmids}."));
             } else {
-                let (name, zorkmids) =
-                    self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(owed));
+                let (name, zorkmids) = self.in_call_order(
+                    |g| g.shopkeeper_name(shopkeeper),
+                    |g| g.hero.currency(&mut g.rng, owed),
+                );
                 self.you(&format!("owe {name} {owed} {zorkmids}."));
             }
         }
@@ -1472,7 +1476,7 @@ impl Game {
             (format!("{hey}{ahem}Usage fee,"), "")
         };
         if self.hears_shopkeeper(shopkeeper) {
-            let zorkmids = self.currency(fee);
+            let zorkmids = self.hero.currency(&mut self.rng, fee);
             self.verbalize(&format!("{before} {fee} {zorkmids}{after}."));
             self.exercise(A_WIS, true); // You just got info.
         }
@@ -1682,7 +1686,7 @@ impl Game {
             self.bill_dummy_object(absorbed);
             let kind = self.objects.get(absorbed).kind;
             let name = self.object_type_name(kind);
-            let zorkmids = self.currency(amount);
+            let zorkmids = self.hero.currency(&mut self.rng, amount);
             let (how, end) = if self.monsters.is_angry(shopkeeper) {
                 ("had the audacity to mix", " stinking batch!")
             } else {
@@ -1714,11 +1718,13 @@ impl Game {
             self.your("debt is paid off.");
         }
         if credit == delta {
-            let zorkmids = self.currency(delta);
+            let zorkmids = self.hero.currency(&mut self.rng, delta);
             self.print_message_the(&format!("{name} established {delta} {zorkmids} credit."));
         } else {
-            let (zorkmids, total) =
-                self.in_call_order(|g| g.currency(delta), |g| g.currency(credit));
+            let (zorkmids, total) = self.in_call_order(
+                |g| g.hero.currency(&mut g.rng, delta),
+                |g| g.hero.currency(&mut g.rng, credit),
+            );
             self.print_message_the(&format!(
                 "{name} added {delta} {zorkmids} to your credit; total is now {credit} {total}."
             ));

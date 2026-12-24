@@ -691,7 +691,7 @@ impl Game {
                 }
             }
             if self.hero.dz == 0 {
-                self.confused_direction(false);
+                self.hero.confused_direction(&mut self.rng, false);
             }
             return true;
         }

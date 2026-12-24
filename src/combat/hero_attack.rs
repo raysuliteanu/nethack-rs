@@ -2296,14 +2296,14 @@ impl Game {
         match (last, unseen) {
             (true, true) => self.your(&format!("{hands} stop tingling.")),
             (true, false) => {
-                let red = self.hallucination_color(Some("red"));
+                let red = self.hero.hallucination_color(&mut self.rng, Some("red"));
                 self.your(&format!("{hands} stop glowing {red}."));
             }
             (false, true) => {
                 self.print_message_the(&format!("tingling in your {hands} lessens."));
             }
             (false, false) => {
-                let red = self.hallucination_color(Some("red"));
+                let red = self.hero.hallucination_color(&mut self.rng, Some("red"));
                 self.your(&format!("{hands} no longer glow so brightly {red}."));
             }
         }

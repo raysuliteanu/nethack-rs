@@ -967,6 +967,31 @@ impl Hero {
     fn cold_resistance(&self) -> bool {
         self.has_property(COLD_RES)
     }
+
+    /// Random experience points for the hero's level; `gaining` if from a
+    /// potion.
+    /// C: exper.c:rndexp()
+    pub(crate) fn random_experience(&self, rng: &mut GameRng, gaining: bool) -> i64 {
+        let hero_level = self.experience_level;
+        let min_experience = if hero_level == 1 {
+            0
+        } else {
+            experience_for_level(hero_level - 1)
+        };
+        let mut difference = experience_for_level(hero_level) - min_experience;
+        let mut factor = 1;
+        /// C: LARGEST_INT
+        const LARGEST_INT: i64 = 32767;
+        while difference >= LARGEST_INT {
+            difference /= 2;
+            factor *= 2;
+        }
+        let mut result = min_experience + factor * i64::from(rng.below(difference as i32));
+        if hero_level as usize == MAXULEV && gaining {
+            result = (result + self.experience - min_experience).max(self.experience);
+        }
+        result
+    }
 }
 
 /// How much exercise or abuse adds up before it counts.
@@ -1312,31 +1337,6 @@ impl Game {
             }
         }
         self.display.state.update_status = true;
-    }
-
-    /// Random experience points for the hero's level; `gaining` if from a
-    /// potion.
-    /// C: exper.c:rndexp()
-    pub(crate) fn random_experience(&mut self, gaining: bool) -> i64 {
-        let hero_level = self.hero.experience_level;
-        let min_experience = if hero_level == 1 {
-            0
-        } else {
-            experience_for_level(hero_level - 1)
-        };
-        let mut difference = experience_for_level(hero_level) - min_experience;
-        let mut factor = 1;
-        /// C: LARGEST_INT
-        const LARGEST_INT: i64 = 32767;
-        while difference >= LARGEST_INT {
-            difference /= 2;
-            factor *= 2;
-        }
-        let mut result = min_experience + factor * i64::from(self.rng.below(difference as i32));
-        if hero_level as usize == MAXULEV && gaining {
-            result = (result + self.hero.experience - min_experience).max(self.hero.experience);
-        }
-        result
     }
 
     /// Says how poison affects attribute `attribute`.

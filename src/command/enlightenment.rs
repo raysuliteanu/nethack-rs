@@ -810,7 +810,10 @@ impl Game {
             format!(" Your wallet {} empty", if over { "was" } else { "is" })
         } else {
             let s = if over { "ed" } else { "s" };
-            format!(" Your wallet contain{s} {money} {}", self.currency(money))
+            format!(
+                " Your wallet contain{s} {money} {}",
+                self.hero.currency(&mut self.rng, money)
+            )
         };
         // Terminate the wallet line if appropriate, otherwise add an
         // introduction to subsequent continuation.
@@ -824,7 +827,7 @@ impl Game {
             let more = if money != 0 {
                 "more".to_owned()
             } else {
-                self.currency(hidden)
+                self.hero.currency(&mut self.rng, hidden)
             };
             self.report_fact(
                 report,

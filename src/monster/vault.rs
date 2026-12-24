@@ -1330,7 +1330,7 @@ impl Game {
         let quiet = self.program.state.output_stopped;
         let to = if self.hero.vault_turns != 0 {
             if !quiet {
-                let currency = self.currency(money);
+                let currency = self.hero.currency(&mut self.rng, money);
                 self.your(&format!(
                     "{money} {currency} goes into the Magic Memory Vault."
                 ));

@@ -709,7 +709,7 @@ impl Game {
             } else if peaceful {
                 self.monsters.shop_of_mut(monster).credit += value;
                 let credit = self.monsters.shop_of(monster).credit;
-                let currency = self.currency(credit);
+                let currency = self.hero.currency(&mut self.rng, credit);
                 self.you(&format!("have {credit} {currency} in credit."));
             } else {
                 self.verbalize("Thanks, scum!");
@@ -1584,7 +1584,7 @@ impl Game {
             && !gone(self, PM_BLACK_PUDDING)
         {
             if !self.hero.blind() {
-                let black = self.hallucination_color(Some("black"));
+                let black = self.hero.hallucination_color(&mut self.rng, Some("black"));
                 self.print_message(&format!("A {black} ooze gushes up from the drain!"));
             } else if !self.hero.deaf() {
                 self.you_hear("a gushing sound.");

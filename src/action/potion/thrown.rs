@@ -68,7 +68,7 @@ impl Game {
     /// Potion `potion` breaks against `target`, and is used up.
     /// C: potion.c:potionhit()
     pub(crate) fn potion_hits(&mut self, target: Creature, potion: ObjectId, source: PotionSource) {
-        let bottle = self.bottle_name();
+        let bottle = self.hero.bottle_name(&mut self.rng);
         let mut hits_saddle = None;
         let (x, y) = self.creature_position(target);
         let distance;

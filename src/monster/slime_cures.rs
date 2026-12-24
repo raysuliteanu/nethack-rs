@@ -127,7 +127,7 @@ impl Game {
                     if green {
                         "into ooze"
                     } else {
-                        g.hallucination_color(Some("green"))
+                        g.hero.hallucination_color(&mut g.rng, Some("green"))
                     }
                 },
             );

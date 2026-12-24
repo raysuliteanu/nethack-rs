@@ -293,7 +293,7 @@ impl Game {
                         if !self.hero.blind() {
                             let glows =
                                 self.your_object_with_verb_capitalized(object, Some("glow"));
-                            let color = self.hallucination_color(Some("brown"));
+                            let color = self.hero.hallucination_color(&mut self.rng, Some("brown"));
                             self.print_message(&format!("{glows} {color}."));
                             self.set_buc_known(object, true);
                         }

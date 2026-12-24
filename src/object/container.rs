@@ -701,7 +701,7 @@ impl Game {
     /// C: pickup.c:use_container()
     fn report_lost_goods(&mut self, loss: i64) {
         if loss != 0 {
-            let zorkmids = self.currency(loss);
+            let zorkmids = self.hero.currency(&mut self.rng, loss);
             self.you(&format!("owe {loss} {zorkmids} for lost merchandise."));
         }
     }

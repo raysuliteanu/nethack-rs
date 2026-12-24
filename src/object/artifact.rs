@@ -15,8 +15,10 @@
 //! C: questpgr.c
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
+use crate::game::Hero;
 use crate::game::{A_NONE, Catalog, Game, ObjectId};
 use crate::object::ObjectStore;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
@@ -910,17 +912,7 @@ impl Game {
     /// C: artifact.c:glow_color()
     pub(super) fn warning_glow(&mut self, number: ArtifactNumber) -> String {
         let verb = glow_verb(self.context.warned_monster_count);
-        format!("{verb}ing {}", self.glow_color(number))
-    }
-
-    /// C: artifact.c:glow_color()
-    fn glow_color(&mut self, number: ArtifactNumber) -> String {
-        let color = if number == nethack_data::tables::ids::ART_GRIMTOOTH {
-            "red"
-        } else {
-            "light blue"
-        };
-        self.hallucination_color(Some(color)).to_string()
+        format!("{verb}ing {}", self.hero.glow_color(&mut self.rng, number))
     }
 
     /// Sting, Orcrist or Grimtooth warns of `count` creatures now, or -1 when
@@ -948,7 +940,7 @@ impl Game {
             self.report_materializing();
             if !blind {
                 let glows = self.object_tense(blade, glow_verb(count));
-                let color = self.glow_color(artifact);
+                let color = self.hero.glow_color(&mut self.rng, artifact);
                 let end = if new > old { '!' } else { '.' };
                 self.print_message(&format!("{name} {glows} {color}{end}"));
             } else if old == 0 {
@@ -983,6 +975,18 @@ impl Game {
         let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
             && artifact == self.hero_extras.role.quest_artifact
+    }
+}
+
+impl Hero {
+    /// C: artifact.c:glow_color()
+    fn glow_color(&self, rng: &mut GameRng, number: ArtifactNumber) -> String {
+        let color = if number == nethack_data::tables::ids::ART_GRIMTOOTH {
+            "red"
+        } else {
+            "light blue"
+        };
+        self.hallucination_color(rng, Some(color)).to_string()
     }
 }
 

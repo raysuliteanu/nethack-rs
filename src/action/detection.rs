@@ -304,7 +304,7 @@ impl Game {
                 // No gold found on floor or monster's inventory. Adjust
                 // message if you have gold in your inventory.
                 let text = if self.hero.current_species == PM_GOLD_GOLEM {
-                    let currency = self.currency(2);
+                    let currency = self.hero.currency(&mut self.rng, 2);
                     format!("You feel like a million {currency}!")
                 } else if self.money_count() != 0 || self.hidden_gold(true) != 0 {
                     "You feel worried about your future financial situation.".to_owned()
@@ -1047,7 +1047,7 @@ impl Game {
                 self.hallucinate_in_crystal_ball();
                 self.consume_object_charge(ball);
             } else {
-                let color = self.hallucination_color(None);
+                let color = self.hero.hallucination_color(&mut self.rng, None);
                 self.print_message(&format!("All you see is funky {color} haze."));
                 if cancelled {
                     self.crystal_ball_implodes(ball);
@@ -1155,7 +1155,7 @@ impl Game {
                 self.print_message(&format!("Whoa!  Psychedelic colors, {who}!"));
             }
             3 => {
-                let color = self.hallucination_color(None);
+                let color = self.hero.hallucination_color(&mut self.rng, None);
                 self.print_message_the(&format!("crystal pulses with sinister {color} light!"));
             }
             4 => self.you_see("goldfish swimming above fluorescent rocks."),

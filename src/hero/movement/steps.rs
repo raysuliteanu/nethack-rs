@@ -26,6 +26,7 @@ use super::{
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, Hero, MonsterId};
 use crate::monster::MonsterStore;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -196,36 +197,15 @@ impl Game {
         }
     }
 
-    /// Whether the hero, stunned or confused, moves just anywhere.
-    /// C: hack.c:u_maybe_impaired()
-    fn hero_maybe_impaired(&mut self) -> bool {
-        self.hero.stunned() || (self.hero.confusion() && self.rng.below(5) == 0)
-    }
-
-    /// Picks a random direction, for an impaired hero.
-    /// C: cmd.c:confdir()
-    pub(crate) fn confused_direction(&mut self, force_impairment: bool) {
-        if force_impairment || self.hero_maybe_impaired() {
-            let directions = if self.hero.hero_moves_like_grid_bug() {
-                4
-            } else {
-                8
-            };
-            let k = DIRS_ORD[self.rng.below(directions) as usize];
-            self.hero.dx = i32::from(crate::command::XDIR[k]);
-            self.hero.dy = i32::from(crate::command::YDIR[k]);
-        }
-    }
-
     /// Sends an impaired hero in a random direction: true if there is
     /// none to go in.
     /// C: hack.c:impaired_movement()
     fn impaired_movement(&mut self) -> bool {
-        if !self.hero_maybe_impaired() {
+        if !self.hero.hero_maybe_impaired(&mut self.rng) {
             return false;
         }
         for _ in 0..=50 {
-            self.confused_direction(true);
+            self.hero.confused_direction(&mut self.rng, true);
             let x = self.hero.position.x + self.hero.dx as i16;
             let y = self.hero.position.y + self.hero.dy as i16;
             if crate::dungeon::level::is_on_map(x, y)
@@ -1552,5 +1532,26 @@ impl Hero {
     /// C macro: hack.h:NODIAG()
     fn hero_moves_like_grid_bug(&self) -> bool {
         self.current_species == nethack_data::tables::ids::PM_GRID_BUG
+    }
+
+    /// Whether the hero, stunned or confused, moves just anywhere.
+    /// C: hack.c:u_maybe_impaired()
+    fn hero_maybe_impaired(&self, rng: &mut GameRng) -> bool {
+        self.stunned() || (self.confusion() && rng.below(5) == 0)
+    }
+
+    /// Picks a random direction, for an impaired hero.
+    /// C: cmd.c:confdir()
+    pub(crate) fn confused_direction(&mut self, rng: &mut GameRng, force_impairment: bool) {
+        if force_impairment || self.hero_maybe_impaired(rng) {
+            let directions = if self.hero_moves_like_grid_bug() {
+                4
+            } else {
+                8
+            };
+            let k = DIRS_ORD[rng.below(directions) as usize];
+            self.dx = i32::from(crate::command::XDIR[k]);
+            self.dy = i32::from(crate::command::YDIR[k]);
+        }
     }
 }

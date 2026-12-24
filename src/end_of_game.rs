@@ -627,7 +627,7 @@ impl Game {
         self.open_dump_log();
         // Sometimes you die on the first move. Life's not fair.
         if self.clock.moves <= 1 && how.hero_died() {
-            let zorkmids = self.currency(200);
+            let zorkmids = self.hero.currency(&mut self.rng, 200);
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
         self.window.wait_synch(); // Flush screen output.
@@ -1211,8 +1211,10 @@ impl Game {
                 }
                 o.quantity = count;
                 let value = count * i64::from(t.cost);
-                let (name, zorkmids) =
-                    self.in_call_order(|g| g.object_name(object), |g| g.currency(2));
+                let (name, zorkmids) = self.in_call_order(
+                    |g| g.object_name(object),
+                    |g| g.hero.currency(&mut g.rng, 2),
+                );
                 self.free_object_tree(object);
                 format!("{count:8} {name} (worth {value} {zorkmids}),")
             } else {
@@ -1247,7 +1249,7 @@ impl Game {
                     .name
                     .unwrap_or_default()
             };
-            let zorkmids = self.currency(value);
+            let zorkmids = self.hero.currency(&mut self.rng, value);
             let points = value * 5 / 2;
             let line = format!("{the}{name} (worth {value} {zorkmids} and {points} points)");
             self.window.put_string(window, TextAttribute::NONE, &line);

@@ -73,7 +73,7 @@ impl Game {
             self.print_message("There is not enough room to flick your bullwhip.");
             return ECMD_TIME;
         }
-        self.confused_direction(false);
+        self.hero.confused_direction(&mut self.rng, false);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         let (target_x, target_y) = (hero_x + dx as i16, hero_y + dy as i16);

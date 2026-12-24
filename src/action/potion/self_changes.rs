@@ -21,7 +21,9 @@
 //! C: hack.c
 //! C: invent.c
 
+use crate::game::Hero;
 use crate::game::{Catalog, Game};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ObjectTypeId;
@@ -152,49 +154,6 @@ const HLIQUIDS: [&str; 40] = [
 // Hallucinated words (do_name.c), and changes of the hero's self that
 // things worn or drunk make.
 impl Game {
-    /// Color `preferred`, or a silly one for a hallucinating hero.
-    /// C: do_name.c:hcolor()
-    pub(crate) fn hallucination_color(&mut self, preferred: Option<&'static str>) -> &'static str {
-        match preferred {
-            Some(color) if !self.hero.hallucination() => color,
-            _ => HCOLORS[self.rng.below_on_display_rng(HCOLORS.len() as i32) as usize],
-        }
-    }
-
-    /// A random color.
-    /// C: do_name.c:rndcolor()
-    pub(in crate::action) fn random_color(&mut self) -> &'static str {
-        const CLR_MAX: i32 = 16;
-        const NO_COLOR: i32 = 8;
-        /// C: c_obj_colors[]
-        const COLORS: [&str; 16] = [
-            "black",
-            "red",
-            "green",
-            "brown",
-            "blue",
-            "magenta",
-            "cyan",
-            "gray",
-            "transparent",
-            "orange",
-            "bright green",
-            "yellow",
-            "bright blue",
-            "bright magenta",
-            "bright cyan",
-            "white",
-        ];
-        let k = self.rng.below(CLR_MAX);
-        if self.hero.hallucination() {
-            self.hallucination_color(None)
-        } else if k == NO_COLOR {
-            "colorless"
-        } else {
-            COLORS[k as usize]
-        }
-    }
-
     /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
     /// C: do_name.c:hliquid()
     pub(crate) fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
@@ -397,6 +356,55 @@ impl Game {
         }
         if updated {
             self.update_inventory();
+        }
+    }
+}
+
+impl Hero {
+    /// Color `preferred`, or a silly one for a hallucinating hero.
+    /// C: do_name.c:hcolor()
+    pub(crate) fn hallucination_color(
+        &self,
+        rng: &mut GameRng,
+        preferred: Option<&'static str>,
+    ) -> &'static str {
+        match preferred {
+            Some(color) if !self.hallucination() => color,
+            _ => HCOLORS[rng.below_on_display_rng(HCOLORS.len() as i32) as usize],
+        }
+    }
+
+    /// A random color.
+    /// C: do_name.c:rndcolor()
+    pub(in crate::action) fn random_color(&self, rng: &mut GameRng) -> &'static str {
+        const CLR_MAX: i32 = 16;
+        const NO_COLOR: i32 = 8;
+        /// C: c_obj_colors[]
+        const COLORS: [&str; 16] = [
+            "black",
+            "red",
+            "green",
+            "brown",
+            "blue",
+            "magenta",
+            "cyan",
+            "gray",
+            "transparent",
+            "orange",
+            "bright green",
+            "yellow",
+            "bright blue",
+            "bright magenta",
+            "bright cyan",
+            "white",
+        ];
+        let k = rng.below(CLR_MAX);
+        if self.hallucination() {
+            self.hallucination_color(rng, None)
+        } else if k == NO_COLOR {
+            "colorless"
+        } else {
+            COLORS[k as usize]
         }
     }
 }

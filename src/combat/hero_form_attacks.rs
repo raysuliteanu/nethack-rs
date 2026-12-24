@@ -1775,7 +1775,7 @@ impl Game {
         if visible {
             let hero = self.hero.position;
             self.map_location(hero.x, hero.y, true);
-            let glyph = self.hero_as_monster_glyph();
+            let glyph = self.hero.hero_as_monster_glyph(&mut self.rng);
             self.temporary_glyph_at(DISP_ALWAYS, glyph as i16);
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);

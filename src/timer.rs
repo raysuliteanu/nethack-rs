@@ -369,7 +369,7 @@ impl Game {
                 self.hero.spell_protection -= 1;
                 self.find_armor_class();
                 if !self.hero.blind() {
-                    let color = self.hallucination_color(Some("golden"));
+                    let color = self.hero.hallucination_color(&mut self.rng, Some("golden"));
                     let msg = format!(
                         "The {color} haze around you {}.",
                         if self.hero.spell_protection != 0 {
@@ -423,7 +423,7 @@ impl Game {
             let text = match half {
                 4 if self.hero.blind() => None,
                 4 => {
-                    let green = self.hallucination_color(Some("green"));
+                    let green = self.hero.hallucination_color(&mut self.rng, Some("green"));
                     Some(format!("You are turning a little {green}."))
                 }
                 3 if no_limbs => Some("Your extremities are getting oozy.".to_owned()),
@@ -936,7 +936,7 @@ impl Game {
                 // Maybe slip in a random direction, after the hero has already
                 // changed location.
                 if self.hero.current_species != PM_GRID_BUG {
-                    self.confused_direction(true);
+                    self.hero.confused_direction(&mut self.rng, true);
                 }
                 let (dx, dy) = (self.hero.dx, self.hero.dy);
                 // Only hurtle if the random direction won't move hero back to
@@ -1118,7 +1118,10 @@ impl Game {
                     5 => "You find it hard to breathe.".to_owned(),
                     4 => "You're gasping for air.".to_owned(),
                     3 => "You can no longer breathe.".to_owned(),
-                    2 => format!("You're turning {}.", self.hallucination_color(Some("blue"))),
+                    2 => format!(
+                        "You're turning {}.",
+                        self.hero.hallucination_color(&mut self.rng, Some("blue"))
+                    ),
                     _ => "You suffocate.".to_owned(),
                 };
                 self.urgent_message(&msg);

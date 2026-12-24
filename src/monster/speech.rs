@@ -736,7 +736,7 @@ impl Game {
             MS_SELL => {
                 // Approximation of GEICO's advertising slogan (it actually
                 // concludes with "save you 15% or more on car insurance.").
-                let zorkmids = self.currency(15);
+                let zorkmids = self.hero.currency(&mut self.rng, 15);
                 Speech::Says(format!("15 minutes could save you 15 {zorkmids}."))
             }
             MS_RIDER => self.rider_talk(monster),

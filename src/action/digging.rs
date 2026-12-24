@@ -307,7 +307,7 @@ impl Game {
 
     /// C: dig.c:use_pick_axe2(), within the plane of the level
     fn dig_sideways(&mut self, tool: ObjectId, digging_verb: &str) {
-        self.confused_direction(false);
+        self.hero.confused_direction(&mut self.rng, false);
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
         if !crate::dungeon::level::is_on_map(x, y) {
@@ -2053,8 +2053,10 @@ impl Game {
         self.update_location(x, y);
         self.maybe_unhide_at(x, y);
         if let Some(shopkeeper) = owner.filter(|_| loss != 0) {
-            let (name, zorkmids) =
-                self.in_call_order(|g| g.shopkeeper_name(shopkeeper), |g| g.currency(loss));
+            let (name, zorkmids) = self.in_call_order(
+                |g| g.shopkeeper_name(shopkeeper),
+                |g| g.hero.currency(&mut g.rng, loss),
+            );
             self.you(&format!(
                 "owe {name} {loss} {zorkmids} for burying merchandise."
             ));

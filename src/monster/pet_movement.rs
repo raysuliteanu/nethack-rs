@@ -367,7 +367,7 @@ impl Game {
                 // and caught by tame or food-tameable monster.
                 let price =
                     self.unpaid_price(object, crate::shop::goods::UnpaidPrice::WithContents);
-                let zorkmids = self.currency(price);
+                let zorkmids = self.hero.currency(&mut self.rng, price);
                 self.print_message(&format!("That {name} will cost you {price} {zorkmids}."));
             }
             // M_consume_obj() can be fatal.

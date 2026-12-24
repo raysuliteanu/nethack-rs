@@ -591,13 +591,6 @@ impl Game {
         monster_glyph(species, self.hero_own_form_is_female())
     }
 
-    /// The glyph of the hero's form; something random while hallucinating.
-    /// C macro: display.h:mon_to_glyph(), for the hero
-    pub(crate) fn hero_as_monster_glyph(&mut self) -> i32 {
-        let species = self.what_monster(self.hero.current_species);
-        monster_glyph(species, false) // C does not keep gy.youmonst.female.
-    }
-
     /// Whether floor object `object` is on top of a pile.
     /// C macro: display.h:obj_is_piletop()
     fn object_is_pile_top(&self, object: ObjectId) -> bool {
@@ -729,7 +722,7 @@ impl Game {
             } else {
                 GLYPH_RIDDEN_MALE_OFF
             };
-            let glyph = i32::from(self.what_monster(species).0) + offset;
+            let glyph = i32::from(self.hero.what_monster(&mut self.rng, species).0) + offset;
             self.show_glyph(x, y, glyph);
             return;
         }
@@ -1063,16 +1056,6 @@ pub fn zap_direction_glyph(dx: i32, dy: i32, beam_type: i32) -> i32 {
 impl Game {
     // display.h's glyph macros, with the display RNG for hallucination.
 
-    /// A random monster type while hallucinating.
-    /// C macro: display.h:what_mon()
-    fn what_monster(&mut self, monster: Species) -> Species {
-        if self.hero.hallucination() {
-            random_monster(&mut self.rng)
-        } else {
-            monster
-        }
-    }
-
     /// Flashes monster `monster`, sensed but not seen, where it is.
     /// C: mon.c:flash_mon()
     pub(crate) fn flash_monster(&mut self, monster: MonsterId) {
@@ -1108,7 +1091,8 @@ impl Game {
             self.catalog.monster_types[m.species.index()].species_index_of(),
             m.female,
         );
-        i32::from(self.what_monster(species).0) + if female { female_off } else { male_off }
+        i32::from(self.hero.what_monster(&mut self.rng, species).0)
+            + if female { female_off } else { male_off }
     }
 
     /// The glyph for monster `monster`, as if plainly seen.
@@ -1132,7 +1116,7 @@ impl Game {
     /// Shows the tail of long worm `worm`, whether or not the hero sees it.
     /// C: worm.c:detect_wsegs()
     pub(crate) fn show_worm_tail(&mut self, worm: MonsterId) {
-        let species = self.what_monster(PM_LONG_WORM_TAIL);
+        let species = self.hero.what_monster(&mut self.rng, PM_LONG_WORM_TAIL);
         let m = self.monsters.get(worm);
         let glyph = if m.tameness != 0 {
             pet_glyph(species, m.female)
@@ -1349,6 +1333,23 @@ impl Hero {
     /// C macro: display.h:senseself()
     pub(crate) fn senses_self(&self) -> bool {
         !self.properties[TELEPAT].extrinsic.is_empty() || self.detect_monsters()
+    }
+
+    /// The glyph of the hero's form; something random while hallucinating.
+    /// C macro: display.h:mon_to_glyph(), for the hero
+    pub(crate) fn hero_as_monster_glyph(&self, rng: &mut GameRng) -> i32 {
+        let species = self.what_monster(rng, self.current_species);
+        monster_glyph(species, false) // C does not keep gy.youmonst.female.
+    }
+
+    /// A random monster type while hallucinating.
+    /// C macro: display.h:what_mon()
+    fn what_monster(&self, rng: &mut GameRng, monster: Species) -> Species {
+        if self.hallucination() {
+            random_monster(rng)
+        } else {
+            monster
+        }
     }
 }
 

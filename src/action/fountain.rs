@@ -840,7 +840,7 @@ impl Game {
             "odd"
         } else {
             let color = self.catalog.object_types.description(kind.index());
-            self.hallucination_color(color)
+            self.hero.hallucination_color(&mut self.rng, color)
         };
         self.print_message(&format!("Some {color} liquid flows from the faucet."));
         if !self.hero.blind() && !self.hero.hallucination() {
@@ -1217,7 +1217,7 @@ impl Game {
     /// C: do.c:dosinkring()
     fn sink_shows_ring_by_sight(&mut self, kind: ObjectTypeId, negative: bool) {
         let glows = |g: &mut Self, color: &'static str| {
-            let color = g.hallucination_color(Some(color));
+            let color = g.hero.hallucination_color(&mut g.rng, Some(color));
             g.print_message_the(&format!("sink glows {color} for a moment."));
         };
         match kind {

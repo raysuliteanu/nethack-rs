@@ -593,7 +593,7 @@ impl Game {
             .map_or(0, |o| o.quantity);
         if money > 0 {
             let bits = if self.hero.hallucination() {
-                self.currency(money)
+                self.hero.currency(&mut self.rng, money)
             } else if money == 1 {
                 "bit".to_owned()
             } else {
