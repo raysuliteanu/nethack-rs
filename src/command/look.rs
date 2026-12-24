@@ -1049,6 +1049,10 @@ impl Game {
             if !first_match.is_empty() {
                 let mut extra_text = format!(" ({first_match}");
                 self.add_quoted_engraving(at, &mut extra_text, false);
+                // A long engraving is cut short, leaving room for ')'.
+                let room = (crate::interface::message::BUFSZ as isize - 2 - out_str.len() as isize)
+                    .max(0) as usize;
+                extra_text.truncate(room);
                 extra_text.push(')');
                 let room = crate::interface::message::BUFSZ
                     - 1

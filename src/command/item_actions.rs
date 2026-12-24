@@ -149,7 +149,20 @@ impl Game {
             CAN_OF_GREASE => "Use the can to grease an item",
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => "Use this tool to pick a lock",
             TINNING_KIT => "Use this kit to tin a corpse",
-            LEASH => "Tie a pet to this leash",
+            LEASH => {
+                let id = self.objects.get(object).corpse_species as u32;
+                if id == 0 {
+                    return Some(("apply", "Attach this leash to a pet".to_owned()));
+                }
+                let pet = self
+                    .monsters
+                    .monster_chain(self.level.monsters)
+                    .into_iter()
+                    .find(|&m| !self.monsters.get(m).is_dead() && self.monsters.get(m).id == id)
+                    .unwrap_or_else(|| panic!("Can't find leash's monster"));
+                let name = self.monster_name_or_someone(pet);
+                return Some(("apply", format!("Detach this leash from {name}")));
+            }
             SADDLE => "Place this saddle on a pet",
             MAGIC_WHISTLE | TIN_WHISTLE => "Blow this whistle",
             EUCALYPTUS_LEAF => "Use this leaf as a whistle",
