@@ -106,7 +106,7 @@ pub struct ObjectType {
     /// C `oc_material` (`enum obj_material_types`).
     pub material: u8,
     /// C `oc_subtyp` (also `oc_skill` and `oc_armcat`).
-    /// C: subtyp
+    /// C: oc_subtyp
     pub subtype: i8,
     /// The property conveyed.
     /// C: oc_oprop
@@ -144,25 +144,25 @@ pub struct ObjectType {
 
 impl ObjectType {
     /// A weapon's to-hit bonus.
-    /// C: objclass.h:oc_hitbon
+    /// C macro: objclass.h:oc_hitbon
     pub fn to_hit_bonus(&self) -> i8 {
         self.extra1
     }
 
     /// Armor's base armor class.
-    /// C: objclass.h:a_ac
+    /// C macro: objclass.h:a_ac
     pub fn armor_class(&self) -> i8 {
         self.extra1
     }
 
     /// Armor's magic cancellation.
-    /// C: objclass.h:a_can
+    /// C macro: objclass.h:a_can
     pub fn magic_cancellation(&self) -> i8 {
         self.extra2
     }
 
     /// A spellbook's level.
-    /// C: objclass.h:oc_level
+    /// C macro: objclass.h:oc_level
     pub fn spell_level(&self) -> i8 {
         self.extra2
     }

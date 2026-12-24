@@ -41,6 +41,7 @@ SOURCES = {
     "crates/nethack-data/src/tables/symbols.rs": ["src/drawing.c", "src/symbols.c", "include/defsym.h"],
     "src/option_defaults.rs": ["src/options.c", "include/flag.h", "include/context.h"],
     # Rust versions of C's structs and typedefs, whose markers name fields.
+    "crates/nethack-data/src/tables/mod.rs": ["include/objclass.h"],
     "src/action_context.rs": ["include/context.h"],
     "src/flags.rs": ["include/flag.h", "include/color.h"],
     "src/interface.rs": ["include/decl.h"],
