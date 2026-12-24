@@ -413,7 +413,7 @@ impl Game {
             // Polymorphed characters will die as soon as they're rehumanized.
             // Unchanging prevents rehumanization.
             if self.hero_polymorphed() && species != self.hero.current_species {
-                self.delayed_killer(POLYMORPH, killer);
+                self.context.delayed_killer(POLYMORPH, killer);
                 let how = self.dead_inside();
                 self.you_feel(&format!("{how} inside."));
             } else {

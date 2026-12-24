@@ -519,7 +519,7 @@ impl Game {
             }
             if self.monster_nearby() {
                 self.stop_occupation();
-                self.reset_eat();
+                self.context.reset_eat();
             }
             self.run_mode_delay_output();
             return;

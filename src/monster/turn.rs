@@ -52,7 +52,7 @@ impl Game {
         if self.context.action.bypasses {
             self.clear_bypasses();
         }
-        self.clear_split_objects();
+        self.context.clear_split_objects();
         self.free_dead_monsters();
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
@@ -100,7 +100,7 @@ impl Game {
         if self.context.action.bypasses {
             self.clear_bypasses();
         }
-        self.clear_split_objects();
+        self.context.clear_split_objects();
         if self.monster_in_liquid(monster) {
             return false;
         }

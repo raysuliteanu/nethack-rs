@@ -34,7 +34,7 @@ use crate::combat::monster_attacks_monster::{
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::monster::body_parts::NECK;
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::names::species_name;
@@ -193,8 +193,8 @@ impl Game {
         self.urgent_message(message);
         // Whether player foolishly genocided self while polymorphed.
         if self.hero_is_genocided() {
-            let killer = self.delayed_killer_of(POLYMORPH);
-            self.free_killer(POLYMORPH);
+            let killer = self.context.delayed_killer_of(POLYMORPH);
+            self.context.free_killer(POLYMORPH);
             let name = killer
                 .map(|k| k.name)
                 .filter(|n| !n.is_empty())
@@ -457,16 +457,6 @@ impl Game {
                 self.new_light_source(x, y, radius as i16, LS_MONSTER, LightId::Hero);
             }
         }
-    }
-
-    /// Gives each completed installation of a form of the hero its own
-    /// serial number.
-    /// C: polyself.c:note_uasmon_install()
-    fn note_form_installed(&mut self) {
-        let generation = &mut self.context.loop_state.form_generation;
-        *generation = generation
-            .checked_add(1)
-            .expect("hero form generation overflow");
     }
 
     /// Whether the hero is a vampire in another shape.
@@ -1310,7 +1300,7 @@ impl Game {
     /// Stops putting on `object`, if the hero was.
     fn stop_donning_if(&mut self, object: ObjectId) {
         if self.donning(object) {
-            self.cancel_don();
+            self.context.cancel_don();
         }
     }
 
@@ -2153,8 +2143,20 @@ impl Game {
         } else {
             self.display.state.redraw_status = true;
         }
-        self.note_form_installed();
+        self.context.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
+    }
+}
+
+impl Context {
+    /// Gives each completed installation of a form of the hero its own
+    /// serial number.
+    /// C: polyself.c:note_uasmon_install()
+    fn note_form_installed(&mut self) {
+        let generation = &mut self.loop_state.form_generation;
+        *generation = generation
+            .checked_add(1)
+            .expect("hero form generation overflow");
     }
 }

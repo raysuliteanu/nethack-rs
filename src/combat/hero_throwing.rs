@@ -19,7 +19,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{ARM, FACE, FOOT, HAND, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -287,8 +287,8 @@ impl Game {
             {
                 // We have a known not-cursed polearm as alternate weapon. Swap
                 // and retry.
-                self.queue_extended_command("swap");
-                self.queue_extended_command("fire");
+                self.context.queue_extended_command("swap");
+                self.context.queue_extended_command("fire");
                 return ECMD_OK; // Haven't taken any time yet.
             } else {
                 self.you("have no ammunition readied.");
@@ -321,18 +321,18 @@ impl Game {
                 object = Some(quiver);
             } else if self.ammo_and_launcher(quiver, self.hero_extras.worn.swap_weapon) {
                 // Swap weapons and retry fire.
-                self.queue_extended_command("swap");
-                self.queue_extended_command("fire");
+                self.context.queue_extended_command("swap");
+                self.context.queue_extended_command("fire");
                 return result;
             } else if let Some(launcher) = self.find_launcher(quiver) {
                 // Wield launcher, retry fire.
                 if wielded.is_some() && !self.flags.pushweapon {
-                    self.queue_extended_command("swap");
+                    self.context.queue_extended_command("swap");
                 }
                 let letter = self.objects.get(launcher).inventory_letter as u8;
-                self.queue_extended_command("wield");
-                self.queue_key(letter);
-                self.queue_extended_command("fire");
+                self.context.queue_extended_command("wield");
+                self.context.queue_key(letter);
+                self.context.queue_extended_command("fire");
                 return result;
             }
         }
@@ -543,24 +543,15 @@ impl Game {
         if limit > 0 { count.min(limit) } else { count }
     }
 
-    /// The flight of the missile is over.
-    /// C: dothrow.c:throwit_return()
-    fn flight_is_over(&mut self, clear_thrown_object: bool) {
-        self.context.loop_state.returning_missile = None;
-        if clear_thrown_object {
-            self.context.loop_state.thrown_object = None;
-        }
-    }
-
     /// The monster that has swallowed the hero gets `object`.
     /// C: dothrow.c:swallowit()
     fn engulfer_gets(&mut self, object: ObjectId) {
         if self.hero_extras.worn.ball == Some(object) {
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
         } else {
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             self.monster_pick_up(engulfer, object); // Clears the thrown object.
-            self.flight_is_over(false);
+            self.context.flight_is_over(false);
         }
     }
 
@@ -724,7 +715,7 @@ impl Game {
             Some(engulfer)
         } else if dz != 0 {
             self.throw_up_or_down(object, from, impaired);
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
             return;
         } else if kind == BOOMERANG && !self.underwater() {
             if self.is_air_plane(self.hero.level) || self.levitation() {
@@ -737,7 +728,7 @@ impl Game {
                     // The thing was caught.
                     self.exercise(A_DEX, true);
                     self.take_thrown_back(object, from);
-                    self.flight_is_over(true);
+                    self.context.flight_is_over(true);
                     return;
                 }
                 Some(Creature::Monster(monster)) => Some(monster),
@@ -773,13 +764,13 @@ impl Game {
                     self.tether_comes_off();
                     self.temporary_glyph_at(DISP_END, 0);
                 }
-                self.flight_is_over(false);
+                self.context.flight_is_over(false);
                 return;
             }
             monster
         };
         if self.thrown_object_reaches(object, monster) {
-            self.flight_is_over(true); // Alert shopkeeper caught it.
+            self.context.flight_is_over(true); // Alert shopkeeper caught it.
             return;
         }
         if self.context.loop_state.thrown_object.is_none() {
@@ -788,7 +779,7 @@ impl Game {
                 self.tether_comes_off();
                 self.temporary_glyph_at(DISP_END, 0);
             }
-            self.flight_is_over(false);
+            self.context.flight_is_over(false);
         } else if self.hero.swallowed && self.context.loop_state.returning_missile.is_none() {
             self.engulfer_gets(object);
         } else if self.context.loop_state.returning_missile.is_none()
@@ -992,7 +983,7 @@ impl Game {
             if self.display.vision.can_see_location(at.x, at.y) {
                 self.update_location(at.x, at.y);
             }
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
             return true;
         }
         let blind = self.blind();
@@ -1073,7 +1064,7 @@ impl Game {
             let arm = self.body_part(ARM);
             self.print_message_the(&format!("{whose} tether comes off your {arm}."));
         }
-        self.flight_is_over(true);
+        self.context.flight_is_over(true);
         true
     }
 
@@ -1093,7 +1084,7 @@ impl Game {
             let in_view = self.display.vision.can_see_location(x, y);
             self.break_message(object, in_view);
             if self.break_object(object, x, y, Breaker::HeroHolding) {
-                self.flight_is_over(true);
+                self.context.flight_is_over(true);
                 return;
             }
         }
@@ -1106,7 +1097,7 @@ impl Game {
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
         if self.floor_effects_with(object, x, y, "fall") {
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
             return;
         }
         self.object_no_longer_held(object);
@@ -1123,12 +1114,12 @@ impl Game {
                 self.check_shop_object(object, x, y, false);
             }
             self.monster_pick_up(shopkeeper, object); // May merge and free it.
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
             return;
         }
         self.snuff_candle(object);
         if monster.is_none() && self.ship_object(object, x, y, false) {
-            self.flight_is_over(true);
+            self.context.flight_is_over(true);
             return;
         }
         self.context.loop_state.thrown_object = None;
@@ -1157,7 +1148,7 @@ impl Game {
         if self.objects.contains(object) && self.objects.get(object).lit {
             self.display.vision.full_recalc = true;
         }
-        self.flight_is_over(false);
+        self.context.flight_is_over(false);
     }
 
     /// Thrown `object` reaches `monster`, if there is one; true if a shopkeeper
@@ -1283,6 +1274,17 @@ impl Game {
         self.stack_object(gold);
         self.update_location(x, y);
         Ok(())
+    }
+}
+
+impl Context {
+    /// The flight of the missile is over.
+    /// C: dothrow.c:throwit_return()
+    fn flight_is_over(&mut self, clear_thrown_object: bool) {
+        self.loop_state.returning_missile = None;
+        if clear_thrown_object {
+            self.loop_state.thrown_object = None;
+        }
     }
 }
 

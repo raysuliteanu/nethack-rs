@@ -1070,7 +1070,7 @@ impl Game {
     ) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.context.loop_state.repeating_command
-            && let Some(queued) = self.pop_queued_command()
+            && let Some(queued) = self.context.pop_queued_command()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
                 cursor.x = self.hero.position.x + i16::from(dx);
@@ -1148,7 +1148,7 @@ impl Game {
             }
             let mut rush_or_run = false;
             let mut clicked = None;
-            let mut c = match self.pop_queued_command() {
+            let mut c = match self.context.pop_queued_command() {
                 Some(crate::command::QueuedCommand::Key(key)) => key,
                 Some(_) => {
                     self.context.loop_state.canned_queue.clear();

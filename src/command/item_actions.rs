@@ -1,11 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from iactions.c, cmd.c, eat.c, worn.c and
-// pager.c. The Git history records each change and its date.
+// from 2026. This file is derived from iactions.c, eat.c, worn.c, pager.c and
+// cmd.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Pasi Kallinen, 2026.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -17,7 +17,7 @@
 use crate::command::naming::{call_ok, name_ok};
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
@@ -35,15 +35,6 @@ use nethack_data::tables::ids::*;
 type Keys = (Vec<&'static str>, Vec<u8>);
 
 impl Game {
-    /// Whether the next queued command is the one called `name`.
-    /// C: cmd.c:cmdq_peek()
-    pub(crate) fn is_command_queued(&self, name: &str) -> bool {
-        matches!(
-            self.context.loop_state.canned_queue.front(),
-            Some(&QueuedCommand::Command(command)) if EXTCMDLIST[command].name == name
-        )
-    }
-
     /// The menu's words for naming `object` and its type.
     /// C: iactions.c:item_naming_classification()
     fn item_naming_classification(&mut self, object: ObjectId) -> (Option<String>, Option<String>) {
@@ -637,13 +628,24 @@ impl Game {
         if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
             let (commands, keys) = &lines[pick.line];
             for command in commands {
-                self.queue_extended_command(command);
+                self.context.queue_extended_command(command);
             }
             for &key in keys {
-                self.queue_key(key);
+                self.context.queue_key(key);
             }
         }
         self.destroy_window(win);
         ECMD_OK
+    }
+}
+
+impl Context {
+    /// Whether the next queued command is the one called `name`.
+    /// C: cmd.c:cmdq_peek()
+    pub(crate) fn is_command_queued(&self, name: &str) -> bool {
+        matches!(
+            self.loop_state.canned_queue.front(),
+            Some(&QueuedCommand::Command(command)) if EXTCMDLIST[command].name == name
+        )
     }
 }

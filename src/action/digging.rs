@@ -23,7 +23,7 @@ use crate::dungeon::level::{RoomKind, Terrain, W_NONDIGGABLE, cell_index};
 use crate::dungeon::trap::TT_WEB;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::body_parts::FOOT;
 use crate::monster::body_parts::HEAD;
@@ -126,16 +126,6 @@ impl DigCheck {
 }
 
 impl Game {
-    /// Whether the hero is busy digging.
-    /// C: dig.c:is_digging()
-    pub(crate) fn is_digging(&self) -> bool {
-        self.context
-            .loop_state
-            .occupation
-            .as_ref()
-            .is_some_and(|o| o.action == OccupationAction::Dig)
-    }
-
     /// Whether two pits have no wall between them. `trap_into` is where one
     /// goes from `trap_from`.
     /// C: trap.c:conjoined_pits(), without `u_entering_trap2`
@@ -391,7 +381,8 @@ impl Game {
                 self.you(&format!("start {}.", target.action()));
             }
         }
-        self.set_occupation(OccupationAction::Dig, digging_verb, 0);
+        self.context
+            .set_occupation(OccupationAction::Dig, digging_verb, 0);
     }
 
     /// There is nothing at (`x`, `y`) that `tool` can dig.
@@ -515,7 +506,8 @@ impl Game {
                 }
             }
             self.context.loop_state.did_dig_message = false;
-            self.set_occupation(OccupationAction::Dig, digging_verb, 0);
+            self.context
+                .set_occupation(OccupationAction::Dig, digging_verb, 0);
         }
     }
 
@@ -599,27 +591,6 @@ impl Game {
             | DigCheck::PitOnly
             | DigCheck::PoolOrTrap => {}
         }
-    }
-
-    /// Forgets where the hero was digging.
-    fn reset_digging(&mut self) {
-        let dig = &mut self.context.action.digging;
-        dig.effort = 0;
-        dig.level.dungeon = 0;
-        dig.level.level = 0;
-        dig.position = Coord { x: 0, y: 0 };
-        dig.last_dig_time = 0;
-        dig.down = false;
-        dig.chew = false;
-        dig.warned = false;
-        dig.quiet = false;
-    }
-
-    /// Digging here won't be resumed.
-    fn finish_digging(&mut self) {
-        let dig = &mut self.context.action.digging;
-        dig.level.dungeon = 0;
-        dig.level.level = -1;
     }
 
     /// The hero digs on: whether they go on doing so.
@@ -760,7 +731,7 @@ impl Game {
         let effort = self.context.action.digging.effort;
         if effort > 250 || kind == Some(HOLE) {
             self.dig_hole(false, false, hero);
-            self.reset_digging();
+            self.context.reset_digging();
             return false; // Done with digging.
         }
         if effort <= 50 || kind.is_some_and(|k| k == TRAPDOOR || is_pit(k)) {
@@ -771,7 +742,7 @@ impl Game {
                 // Digging onto a set object trap triggers it.
                 self.trigger_trap(trap, FORCETRAP);
                 // Restart completely from scratch if we resume digging.
-                self.reset_digging();
+                self.context.reset_digging();
                 return false;
             } else if kind == Some(BEAR_TRAP) {
                 let luck = self.luck();
@@ -815,7 +786,7 @@ impl Game {
         }
         // C also angers an altar's god here, but dig_check() stops that.
         if self.dig_hole(true, false, hero) {
-            self.finish_digging();
+            self.context.finish_digging();
         }
         false
     }
@@ -964,7 +935,7 @@ impl Game {
     fn stop_digging(&mut self) {
         self.context.action.digging.last_dig_time = self.clock.moves;
         self.context.action.digging.quiet = false;
-        self.finish_digging();
+        self.context.finish_digging();
     }
 
     /// Whether any place near the hero was lit.
@@ -1125,7 +1096,7 @@ impl Game {
             self.verbalize(&format!("Hey, stop damaging that {what}!"));
             self.context.action.digging.warned = true;
         }
-        if self.is_digging() {
+        if self.context.is_digging() {
             self.stop_occupation();
         }
     }
@@ -1139,7 +1110,7 @@ impl Game {
         let you = self.creature_type(Creature::Hero);
         if self.context.action.digging.down {
             // Not continuing previous dig (with pick-axe).
-            self.forget_digging();
+            self.context.forget_digging();
         }
         let cell = *self.level.cell(at).expect("on the map");
         let terrain = cell.terrain;
@@ -1248,7 +1219,7 @@ impl Game {
             // or a boulder stuck in a wall, stone or door.
             if rock || self.closed_door(x, y) || self.boulder_at(x, y).is_some() {
                 self.display.block_point(x, y); // That will have unblocked the point.
-                self.forget_digging();
+                self.context.forget_digging();
                 return true;
             }
         } else if terrain.is_wall() {
@@ -1315,13 +1286,8 @@ impl Game {
         if let Some(damage) = damage {
             self.pay_for_damage(damage, false);
         }
-        self.forget_digging();
+        self.context.forget_digging();
         false
-    }
-
-    /// Forgets what the hero was digging at.
-    fn forget_digging(&mut self) {
-        self.context.action.digging = crate::option_defaults::context().digging;
     }
 
     /// A random fruit falls from a tree to (`x`, `y`).
@@ -2387,5 +2353,42 @@ impl Game {
         if let Some(how) = shop_damage {
             self.pay_for_damage(how, false);
         }
+    }
+}
+
+impl Context {
+    /// Whether the hero is busy digging.
+    /// C: dig.c:is_digging()
+    pub(crate) fn is_digging(&self) -> bool {
+        self.loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == OccupationAction::Dig)
+    }
+
+    /// Forgets where the hero was digging.
+    fn reset_digging(&mut self) {
+        let dig = &mut self.action.digging;
+        dig.effort = 0;
+        dig.level.dungeon = 0;
+        dig.level.level = 0;
+        dig.position = Coord { x: 0, y: 0 };
+        dig.last_dig_time = 0;
+        dig.down = false;
+        dig.chew = false;
+        dig.warned = false;
+        dig.quiet = false;
+    }
+
+    /// Digging here won't be resumed.
+    fn finish_digging(&mut self) {
+        let dig = &mut self.action.digging;
+        dig.level.dungeon = 0;
+        dig.level.level = -1;
+    }
+
+    /// Forgets what the hero was digging at.
+    fn forget_digging(&mut self) {
+        self.action.digging = crate::option_defaults::context().digging;
     }
 }

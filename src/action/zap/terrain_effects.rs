@@ -241,9 +241,9 @@ impl Game {
                     } else {
                         self.you_hear(heard);
                     }
-                    if self.is_picking_lock_at(Coord { x, y }) {
+                    if self.context.is_picking_lock_at(Coord { x, y }) {
                         self.stop_occupation();
-                        self.reset_lock_work();
+                        self.context.reset_lock_work();
                     }
                 }
                 None if !see_it => self.you_feel("vibrations."),

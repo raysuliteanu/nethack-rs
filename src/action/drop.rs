@@ -86,17 +86,17 @@ impl Game {
     /// C: do.c:dodrop()
     pub(crate) fn drop_command(&mut self) -> i32 {
         if self.hero.shops[0] != 0 {
-            self.set_sell_mode(SellMode::Deliberate);
+            self.context.set_sell_mode(SellMode::Deliberate);
         }
         let result = match self.get_object("drop", any_object_ok, true, true) {
             Some(Chosen::Object(object)) => self.drop_object(object),
             _ => ECMD_FAIL,
         };
         if self.hero.shops[0] != 0 {
-            self.set_sell_mode(SellMode::Normal);
+            self.context.set_sell_mode(SellMode::Normal);
         }
         if result != 0 {
-            self.reset_occupations();
+            self.context.reset_occupations();
         }
         result
     }
@@ -1226,7 +1226,7 @@ impl Game {
         }
         self.context.loop_state.menu_classes.add(0);
         if self.hero.shops[0] != 0 {
-            self.set_sell_mode(SellMode::Deliberate);
+            self.context.set_sell_mode(SellMode::Deliberate);
         }
         let choice = if self.flags.menu_style == MENU_TRADITIONAL {
             match self.act_on_classes(Task::Drop, 0, false) {
@@ -1248,10 +1248,10 @@ impl Game {
     /// C: do.c:doddrop()
     fn finish_multi_drop(&mut self, result: i32) -> i32 {
         if self.hero.shops[0] != 0 {
-            self.set_sell_mode(SellMode::Normal);
+            self.context.set_sell_mode(SellMode::Normal);
         }
         if result != 0 {
-            self.reset_occupations();
+            self.context.reset_occupations();
         }
         result
     }

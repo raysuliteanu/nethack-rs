@@ -208,7 +208,7 @@ impl Game {
             self.use_up_tin(tin);
             return;
         }
-        self.clear_victual();
+        self.context.clear_victual();
         let (how, nut, greasy) = TINTXTS[r as usize];
         self.you(&format!("consume {how} {name}."));
         self.eating_conducts(species);
@@ -360,7 +360,8 @@ impl Game {
         } else {
             self.context.action.tin.required_time = tmp;
             self.context.action.tin.used_time = 0;
-            self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
+            self.context
+                .set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
         }
     }
 

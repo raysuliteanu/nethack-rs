@@ -11,7 +11,7 @@
 //! C: wield.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
 use nethack_data::tables::ArtifactNumber;
@@ -213,13 +213,6 @@ impl Game {
         self.objects.get_mut(object).no_merge = save;
     }
 
-    /// Forgets the last stack split.
-    /// C: mkobj.c:clear_splitobjs()
-    pub(crate) fn clear_split_objects(&mut self) {
-        self.context.action.object_split.parent_id = 0;
-        self.context.action.object_split.child_id = 0;
-    }
-
     /// Whether `object` was just split off a stack.
     fn just_split(&self, object: ObjectId) -> bool {
         let id = self.objects.get(object).id;
@@ -260,7 +253,7 @@ impl Game {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
         }
-        self.clear_split_objects();
+        self.context.clear_split_objects();
         let new_weapon = match self.get_object("wield", wield_ok, true, true) {
             None => return ECMD_CANCEL,
             Some(Chosen::Hands) => None,
@@ -276,7 +269,7 @@ impl Game {
             && self.welded(u)
         {
             self.weld_message(u);
-            self.reset_take_off();
+            self.context.reset_take_off();
             if let Some(w) = new_weapon.filter(|&w| self.just_split(w)) {
                 self.unsplit_object(w);
             }
@@ -424,7 +417,7 @@ impl Game {
             self.you("have nothing to ready for firing.");
             return ECMD_OK;
         }
-        self.clear_split_objects();
+        self.context.clear_split_objects();
         let mut new = match self.get_object(verb, ready_ok, true, true) {
             None => return ECMD_CANCEL,
             Some(Chosen::Hands) => {
@@ -468,7 +461,7 @@ impl Game {
                 let learned_weld = !self.objects.get(new).buc_known;
                 if self.welded(new) {
                     self.weld_message(new);
-                    self.reset_take_off();
+                    self.context.reset_take_off();
                     return if learned_weld { ECMD_TIME } else { ECMD_OK };
                 }
             }
@@ -879,5 +872,14 @@ impl Game {
             && (o.class == WEAPON_CLASS
                 || self.is_weapon_tool(object)
                 || matches!(o.kind, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
+    }
+}
+
+impl Context {
+    /// Forgets the last stack split.
+    /// C: mkobj.c:clear_splitobjs()
+    pub(crate) fn clear_split_objects(&mut self) {
+        self.action.object_split.parent_id = 0;
+        self.action.object_split.child_id = 0;
     }
 }

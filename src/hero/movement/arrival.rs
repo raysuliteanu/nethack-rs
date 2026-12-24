@@ -19,7 +19,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::Terrain;
-use crate::game::Game;
+use crate::game::{Context, Game};
 use nethack_data::tables::WornSlots;
 
 impl Game {
@@ -72,18 +72,6 @@ impl Game {
             }
         }
         true
-    }
-
-    /// Ends what moving away from something interrupts.
-    /// C: cmd.c:reset_occupations()
-    /// C: do_wear.c:reset_remarm()
-    /// C: apply.c:reset_trapset()
-    pub(crate) fn reset_occupations(&mut self) {
-        self.context.action.takeoff.what = WornSlots::empty();
-        self.context.action.takeoff.mask = WornSlots::empty();
-        self.context.action.takeoff.disrobing[0] = 0;
-        self.context.loop_state.trap_setting.object = None;
-        self.reset_lock_work();
     }
 
     /// Stepping near buried zombie corpses hurries them.
@@ -452,6 +440,20 @@ impl Game {
                 self.display.state.update_status = true;
             }
         }
+    }
+}
+
+impl Context {
+    /// Ends what moving away from something interrupts.
+    /// C: cmd.c:reset_occupations()
+    /// C: do_wear.c:reset_remarm()
+    /// C: apply.c:reset_trapset()
+    pub(crate) fn reset_occupations(&mut self) {
+        self.action.takeoff.what = WornSlots::empty();
+        self.action.takeoff.mask = WornSlots::empty();
+        self.action.takeoff.disrobing[0] = 0;
+        self.loop_state.trap_setting.object = None;
+        self.reset_lock_work();
     }
 }
 /// No terrain type.

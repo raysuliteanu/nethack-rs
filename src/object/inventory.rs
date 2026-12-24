@@ -951,7 +951,7 @@ impl Game {
 
     /// C: invent.c:display_inventory()
     pub(crate) fn display_inventory(&mut self, lets: &[u8], want_reply: bool) -> u8 {
-        if let Some(entry) = self.pop_queued_command() {
+        if let Some(entry) = self.context.pop_queued_command() {
             // C takes `lets` for class symbols here, but is only called
             // with a queue without them.
             if let crate::command::QueuedCommand::Key(key) = entry
@@ -2342,7 +2342,7 @@ impl Game {
             )
         };
         // A queued answer, perhaps after a queued count.
-        let mut queued = self.pop_queued_command();
+        let mut queued = self.context.pop_queued_command();
         let mut queued_count = None;
         if let Some(QueuedCommand::Int(n)) = queued {
             if !allow_count {
@@ -2350,7 +2350,7 @@ impl Game {
                 return None;
             }
             queued_count = Some(i64::from(n));
-            queued = self.pop_queued_command();
+            queued = self.context.pop_queued_command();
             match queued {
                 None => return None,
                 // A second count.

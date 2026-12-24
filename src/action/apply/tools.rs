@@ -1206,8 +1206,8 @@ impl Game {
                 return ECMD_OK;
             }
             let letter = self.objects.get(object).inventory_letter as u8;
-            self.queue_extended_command("rub");
-            self.queue_key(letter);
+            self.context.queue_extended_command("rub");
+            self.context.queue_key(letter);
             return ECMD_TIME;
         }
         if object_type == MAGIC_LAMP {
@@ -1552,7 +1552,8 @@ impl Game {
                 self.bill_dummy_object(item);
             }
         }
-        self.set_occupation(OccupationAction::SetTrap, "setting the trap", 0);
+        self.context
+            .set_occupation(OccupationAction::SetTrap, "setting the trap", 0);
     }
 
     /// The hero goes on setting a trap: 0 when done.
@@ -1723,7 +1724,8 @@ impl Game {
         let face = self.body_part(FACE);
         if self.hero.creamed != 0 {
             let text = format!("wiping off your {face}");
-            self.set_occupation(OccupationAction::WipeOff, &text, 0);
+            self.context
+                .set_occupation(OccupationAction::WipeOff, &text, 0);
         } else {
             self.your(&format!("{face} is already clean."));
         }

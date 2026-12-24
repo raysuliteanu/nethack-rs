@@ -12,7 +12,7 @@
 //! C: potion.c
 
 use crate::end_of_game::{DelayedKiller, Killer};
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::ObjectSuitability;
 use nethack_data::tables::WornSlots;
@@ -253,26 +253,6 @@ impl Game {
         }
     }
 
-    /// What delayed death `prop` would be from, if known.
-    /// C: end.c:find_delayed_killer()
-    pub(crate) fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
-        self.context
-            .loop_state
-            .delayed_killers
-            .iter()
-            .find(|k| k.property == prop)
-            .cloned()
-    }
-
-    /// Forgets the killer of delayed death `prop`.
-    /// C: end.c:dealloc_killer()
-    pub(crate) fn free_killer(&mut self, prop: u8) {
-        self.context
-            .loop_state
-            .delayed_killers
-            .retain(|k| k.property != prop);
-    }
-
     /// The hero is turning to slime in `turns` turns, or no longer if 0.
     /// C: potion.c:make_slimed()
     pub(crate) fn make_slimed(&mut self, turns: i64, message: Option<&str>) {
@@ -285,7 +265,7 @@ impl Game {
             }
         }
         if self.hero.properties[SLIMED].intrinsic == 0 {
-            self.free_killer(SLIMED);
+            self.context.free_killer(SLIMED);
             // Fake appearance is set late in turn-to-slime countdown.
             let hero = &mut self.hero;
             if hero.appearance_type == crate::monster::creation::APPEARANCE_MONSTER
@@ -330,7 +310,7 @@ impl Game {
             }
             self.display.state.update_status = true;
         }
-        let known = self.delayed_killer_of(SICK).is_some();
+        let known = self.context.delayed_killer_of(SICK).is_some();
         if self.hero.properties[SICK].intrinsic != 0 {
             self.exercise(A_CON, false);
             if turns != 0 || old == 0 || !known {
@@ -340,10 +320,10 @@ impl Game {
                 } else {
                     Killer::An(cause)
                 };
-                self.delayed_killer(SICK, killer);
+                self.context.delayed_killer(SICK, killer);
             }
         } else {
-            self.free_killer(SICK);
+            self.context.free_killer(SICK);
         }
     }
 
@@ -372,11 +352,11 @@ impl Game {
             }
         }
         if self.hero.properties[STONED].intrinsic == 0 {
-            self.free_killer(STONED);
+            self.context.free_killer(STONED);
         } else if old == 0
             && let Some(killer) = killer
         {
-            self.delayed_killer(STONED, killer);
+            self.context.delayed_killer(STONED, killer);
         }
     }
 
@@ -393,6 +373,26 @@ impl Game {
             "can't see yourself"
         };
         self.print_message(&format!("{wow} {how}."));
+    }
+}
+
+impl Context {
+    /// What delayed death `prop` would be from, if known.
+    /// C: end.c:find_delayed_killer()
+    pub(crate) fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
+        self.loop_state
+            .delayed_killers
+            .iter()
+            .find(|k| k.property == prop)
+            .cloned()
+    }
+
+    /// Forgets the killer of delayed death `prop`.
+    /// C: end.c:dealloc_killer()
+    pub(crate) fn free_killer(&mut self, prop: u8) {
+        self.loop_state
+            .delayed_killers
+            .retain(|k| k.property != prop);
     }
 }
 

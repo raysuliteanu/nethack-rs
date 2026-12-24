@@ -222,7 +222,7 @@ impl Game {
             gender: code(gender.file_code),
             alignment: code(alignment.file_code),
             name: cut(&self.hero_extras.player_name, NAME_LENGTH),
-            death: self.story_of_death(how, killer, true, DEATH_LENGTH),
+            death: self.context.story_of_death(how, killer, true, DEATH_LENGTH),
         };
         if let Some(lock) = self.lock_file("logfile", 10) {
             let _ = self
@@ -686,7 +686,8 @@ impl Game {
             ("name", self.hero_extras.player_name.clone()),
             (
                 "death",
-                self.story_of_death(how, killer, false, DEATH_LENGTH),
+                self.context
+                    .story_of_death(how, killer, false, DEATH_LENGTH),
             ),
         ];
         if self.context.multi_turn < 0 {

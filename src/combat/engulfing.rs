@@ -355,7 +355,7 @@ impl Game {
             self.urgent_message(&format!("{name} {how}!"));
         }
         self.stop_occupation();
-        self.reset_occupations(); // Behave as if you had moved.
+        self.context.reset_occupations(); // Behave as if you had moved.
         if self.hero.trap_turns != 0 {
             let what = if self.hero.trap_type == crate::dungeon::trap::TT_WEB {
                 "web"

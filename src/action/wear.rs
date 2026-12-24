@@ -16,7 +16,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
@@ -1366,23 +1366,9 @@ impl Game {
             .contains(WornSlots::SPECIAL)
             && self.donning(object)
         {
-            self.cancel_don();
+            self.context.cancel_don();
         }
         self.context.action.takeoff.mask &= !slot_mask;
-    }
-
-    /// Stops putting on or taking off armor.
-    /// C: do_wear.c:cancel_don()
-    pub(crate) fn cancel_don(&mut self) {
-        self.context.action.takeoff.cancelled_donning = matches!(
-            self.context.loop_state.after_move,
-            Some(AfterMove::ArmorOn(_))
-        );
-        self.context.loop_state.after_move = None;
-        self.context.loop_state.can_move_message = None;
-        self.context.multi_turn = 0;
-        self.context.action.takeoff.delay = 0;
-        self.context.action.takeoff.what = WornSlots::empty();
     }
 
     /// Takes off or unwields `object`; the hero stays chained to the ball.
@@ -1395,7 +1381,7 @@ impl Game {
     /// C: steal.c:remove_worn_item()
     pub(crate) fn remove_worn_item_or_chain(&mut self, object: ObjectId, unchain: bool) {
         if self.donning(object) {
-            self.cancel_don();
+            self.context.cancel_don();
         }
         let mask = self.objects.get(object).worn_mask;
         if mask.is_empty() {
@@ -1501,12 +1487,12 @@ impl Game {
             ));
             return ECMD_OK;
         }
-        self.reset_take_off();
+        self.context.reset_take_off();
         self.select_off(object);
         if self.context.action.takeoff.mask.is_empty() {
             return ECMD_OK;
         }
-        self.reset_take_off();
+        self.context.reset_take_off();
         if mask.intersects(W_ARMOR) {
             self.take_off_armor(object);
         } else if is(w.right_ring) || is(w.left_ring) {
@@ -2349,16 +2335,9 @@ impl Game {
             delay -= 1;
         }
         self.context.action.takeoff.delay = delay;
-        self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
+        self.context
+            .set_occupation(OccupationAction::TakeOff, &disrobing, 0);
         1
-    }
-
-    /// Forgets an interrupted `A` command.
-    /// C: do_wear.c:reset_remarm()
-    pub(crate) fn reset_take_off(&mut self) {
-        self.context.action.takeoff.what = WornSlots::empty();
-        self.context.action.takeoff.mask = WornSlots::empty();
-        self.context.action.takeoff.disrobing[0] = 0;
     }
 
     /// C: invent.c:wearing_armor()
@@ -2375,7 +2354,8 @@ impl Game {
         {
             let disrobing = self.context.action.takeoff.activity();
             self.you(&format!("continue {disrobing}."));
-            self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
+            self.context
+                .set_occupation(OccupationAction::TakeOff, &disrobing, 0);
             return ECMD_OK;
         }
         let w = self.hero_extras.worn;
@@ -2422,12 +2402,15 @@ impl Game {
     /// The item action for unwielding the alternate weapon.
     /// C: do_wear.c:remarm_swapwep()
     pub(crate) fn take_off_swap_weapon(&mut self) -> i32 {
-        let hands = matches!(self.pop_queued_command(), Some(QueuedCommand::Key(b'-')));
+        let hands = matches!(
+            self.context.pop_queued_command(),
+            Some(QueuedCommand::Key(b'-'))
+        );
         let Some(swap) = self.hero_extras.worn.swap_weapon.filter(|_| hands) else {
             return ECMD_FAIL;
         };
         let old_buc_known = self.objects.get(swap).buc_known;
-        self.reset_take_off();
+        self.context.reset_take_off();
         self.context.action.takeoff.what = W_SWAPWEP;
         self.context.action.takeoff.mask = W_SWAPWEP;
         self.take_off_item();
@@ -2608,6 +2591,28 @@ impl Game {
         let class = &self.catalog.object_types.types[o.kind.index()];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
+    }
+}
+
+impl Context {
+    /// Stops putting on or taking off armor.
+    /// C: do_wear.c:cancel_don()
+    pub(crate) fn cancel_don(&mut self) {
+        self.action.takeoff.cancelled_donning =
+            matches!(self.loop_state.after_move, Some(AfterMove::ArmorOn(_)));
+        self.loop_state.after_move = None;
+        self.loop_state.can_move_message = None;
+        self.multi_turn = 0;
+        self.action.takeoff.delay = 0;
+        self.action.takeoff.what = WornSlots::empty();
+    }
+
+    /// Forgets an interrupted `A` command.
+    /// C: do_wear.c:reset_remarm()
+    pub(crate) fn reset_take_off(&mut self) {
+        self.action.takeoff.what = WornSlots::empty();
+        self.action.takeoff.mask = WornSlots::empty();
+        self.action.takeoff.disrobing[0] = 0;
     }
 }
 

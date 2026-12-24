@@ -479,8 +479,8 @@ impl Game {
     fn slimed_to_death(&mut self) {
         use crate::end_of_game::{Death, DelayedKiller, Killer};
         use nethack_data::tables::ids::*;
-        let killer = self.delayed_killer_of(SLIMED);
-        self.free_killer(SLIMED);
+        let killer = self.context.delayed_killer_of(SLIMED);
+        self.context.free_killer(SLIMED);
         // Redundant: becoming a green slime cures sliming.
         if self.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
             return;
@@ -522,8 +522,8 @@ impl Game {
         use crate::end_of_game::{Death, Killer};
         use nethack_data::tables::ids::{G_UNIQ, LOW_PM, SICK};
         self.urgent_message("You die from your illness.");
-        let killer = self.delayed_killer_of(SICK);
-        self.free_killer(SICK);
+        let killer = self.context.delayed_killer_of(SICK);
+        self.context.free_killer(SICK);
         let mut proper = killer.as_ref().is_some_and(|k| k.proper);
         let mut cause = killer.map(|k| k.name).unwrap_or_default();
         let species = crate::monster::monster_type::name_to_monster(&cause, None);
@@ -597,8 +597,8 @@ impl Game {
         match prop {
             SLIMED => self.slimed_to_death(),
             STONED => {
-                let killer = self.delayed_killer_of(STONED);
-                self.free_killer(STONED);
+                let killer = self.context.delayed_killer_of(STONED);
+                self.context.free_killer(STONED);
                 // Affects final disclosure.
                 self.hero.properties[STONED].intrinsic |= I_SPECIAL;
                 let killer = killer.as_ref().map_or(
@@ -1251,7 +1251,7 @@ impl Game {
         }
         // When on ice, only shrink every third try, and not at all when buried
         // under it or while the hero eats the glob.
-        let eaten = self.eating_now() && self.context.action.meal.piece == Some(object);
+        let eaten = self.context.eating_now() && self.context.action.meal.piece == Some(object);
         if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.clock.moves % 3 == 1)
         {
             self.start_glob_timeout(object, 0);

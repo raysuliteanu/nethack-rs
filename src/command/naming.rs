@@ -364,7 +364,7 @@ impl Game {
     /// The `C` command: names a monster, an object or a type of object.
     /// C: do_name.c:docallcmd()
     pub(crate) fn call_command(&mut self) -> i32 {
-        let ch = match self.pop_queued_command() {
+        let ch = match self.context.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
                 self.context.loop_state.canned_queue.clear();

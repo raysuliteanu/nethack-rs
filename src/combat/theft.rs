@@ -11,7 +11,7 @@
 //! C: steal.c
 
 use crate::dungeon::teleport::RLOC_MSG;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
@@ -123,18 +123,6 @@ impl Game {
     fn thief_vanishes(&mut self, monster: MonsterId) {
         if !self.teleport_restricted(monster) {
             self.relocate_monster_with(monster, RLOC_MSG);
-        }
-    }
-
-    /// The monster that the hero gives their armor to died.
-    /// C: steal.c:thiefdead()
-    pub(crate) fn thief_is_dead(&mut self) {
-        // Hero is busy taking off an item of armor which takes multiple
-        // turns.
-        self.context.loop_state.thief_id = 0;
-        if self.context.loop_state.after_move == Some(AfterMove::ArmorStolen) {
-            self.context.loop_state.after_move = Some(AfterMove::ArmorKept);
-            self.context.loop_state.can_move_message = None;
         }
     }
 
@@ -280,7 +268,7 @@ impl Game {
         // donning() returns True when doffing too; doffing() is more specific.
         let putting_on = !self.doffing(object);
         // This also keeps the item's effects from coming about.
-        self.cancel_don();
+        self.context.cancel_don();
         let mut left = 0;
         let message = if putting_on || Some(object) != stolen {
             let what = self.the_simple_object_name(object);
@@ -794,5 +782,19 @@ impl Game {
             );
         }
         self.monster_flees(monster, 0, false, false);
+    }
+}
+
+impl Context {
+    /// The monster that the hero gives their armor to died.
+    /// C: steal.c:thiefdead()
+    pub(crate) fn thief_is_dead(&mut self) {
+        // Hero is busy taking off an item of armor which takes multiple
+        // turns.
+        self.loop_state.thief_id = 0;
+        if self.loop_state.after_move == Some(AfterMove::ArmorStolen) {
+            self.loop_state.after_move = Some(AfterMove::ArmorKept);
+            self.loop_state.can_move_message = None;
+        }
     }
 }

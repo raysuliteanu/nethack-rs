@@ -19,7 +19,7 @@ use crate::display::{GLYPH_UNEXPLORED, object_glyph};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain, cell_index};
 use crate::dungeon::level::{D_CLOSED, D_ISOPEN, D_LOCKED};
-use crate::game::Game;
+use crate::game::{Context, Game};
 use crate::hero::movement::TEST_MOVE;
 use crate::interface::pick_position::{GFILTER_VIEW, GLOC_INTERESTING};
 use crate::interface::window::WindowKind;
@@ -88,24 +88,6 @@ enum SpotAction {
 type Choices = Vec<(SpotAction, String)>;
 
 impl Game {
-    /// Queues the direction (`dx`, `dy`, `dz`) as the next answer.
-    /// C: cmd.c:cmdq_add_dir()
-    pub(crate) fn queue_direction(&mut self, dx: i16, dy: i16, dz: i8) {
-        self.context
-            .loop_state
-            .canned_queue
-            .push_back(QueuedCommand::Dir(dx as i8, dy as i8, dz));
-    }
-
-    /// Queues a question that the player answers.
-    /// C: cmd.c:cmdq_add_userinput()
-    fn queue_player_input(&mut self) {
-        self.context
-            .loop_state
-            .canned_queue
-            .push_back(QueuedCommand::UserInput);
-    }
-
     /// The `#herecmdmenu` command. It takes no time itself.
     /// C: cmd.c:doherecmdmenu()
     /// C: cmd.c:here_cmd_menu()
@@ -419,9 +401,9 @@ impl Game {
                 ("retravel", Answer::Nothing)
             }
             SpotAction::ThrowObject => {
-                self.queue_extended_command("throw");
-                self.queue_player_input();
-                self.queue_direction(far_x, far_y, 0);
+                self.context.queue_extended_command("throw");
+                self.context.queue_player_input();
+                self.context.queue_direction(far_x, far_y, 0);
                 return;
             }
             SpotAction::LookAt => {
@@ -436,53 +418,55 @@ impl Game {
                     .into_iter()
                     .find_map(|kind| self.carrying(kind));
                 if let Some(tool) = tool {
-                    self.queue_extended_command("apply");
-                    self.queue_key(self.objects.get(tool).inventory_letter as u8);
-                    self.queue_direction(dx, dy, 0);
-                    self.queue_key(b'y'); // "Lock it?"
+                    self.context.queue_extended_command("apply");
+                    self.context
+                        .queue_key(self.objects.get(tool).inventory_letter as u8);
+                    self.context.queue_direction(dx, dy, 0);
+                    self.context.queue_key(b'y'); // "Lock it?"
                 }
                 return;
             }
             SpotAction::ApplySaddle => {
                 if let Some(saddle) = self.carrying(SADDLE) {
-                    self.queue_extended_command("apply");
-                    self.queue_key(self.objects.get(saddle).inventory_letter as u8);
-                    self.queue_direction(dx, dy, 0);
+                    self.context.queue_extended_command("apply");
+                    self.context
+                        .queue_key(self.objects.get(saddle).inventory_letter as u8);
+                    self.context.queue_direction(dx, dy, 0);
                 }
                 return;
             }
             SpotAction::RemoveSaddle => {
                 // The m prefix makes #loot skip any containers here.
-                self.queue_extended_command("reqmenu");
-                self.queue_extended_command("loot");
-                self.queue_direction(dx, dy, 0);
-                self.queue_key(b'y'); // "Do you want to remove saddle?"
+                self.context.queue_extended_command("reqmenu");
+                self.context.queue_extended_command("loot");
+                self.context.queue_direction(dx, dy, 0);
+                self.context.queue_key(b'y'); // "Do you want to remove saddle?"
                 return;
             }
             SpotAction::Name => {
-                self.queue_extended_command("call");
-                self.queue_key(b'm'); // Name a monster.
-                self.queue_direction(dx, dy, 0);
+                self.context.queue_extended_command("call");
+                self.context.queue_key(b'm'); // Name a monster.
+                self.context.queue_direction(dx, dy, 0);
                 return;
             }
             SpotAction::Dip => {
-                self.queue_extended_command("dip");
-                self.queue_player_input();
-                self.queue_key(b'y'); // "Dip foo into the fountain?"
+                self.context.queue_extended_command("dip");
+                self.context.queue_player_input();
+                self.context.queue_key(b'y'); // "Dip foo into the fountain?"
                 return;
             }
             SpotAction::Offer => {
-                self.queue_extended_command("offer");
-                self.queue_player_input();
+                self.context.queue_extended_command("offer");
+                self.context.queue_player_input();
                 return;
             }
             SpotAction::PreviousMessages => {
-                self.queue_key(b'p' & 0x1f); // ^P, #prevmsg
+                self.context.queue_key(b'p' & 0x1f); // ^P, #prevmsg
                 return;
             }
             SpotAction::UntrapHere => {
-                self.queue_extended_command("untrap");
-                self.queue_direction(0, 0, 1);
+                self.context.queue_extended_command("untrap");
+                self.context.queue_direction(0, 0, 1);
                 return;
             }
             SpotAction::Move | SpotAction::Attack => {
@@ -517,11 +501,11 @@ impl Game {
             SpotAction::Attributes => ("attributes", Answer::Nothing),
             SpotAction::Jump => ("jump", Answer::Nothing),
         };
-        self.queue_extended_command(command);
+        self.context.queue_extended_command(command);
         match answer {
             Answer::Nothing => {}
-            Answer::Direction => self.queue_direction(dx, dy, 0),
-            Answer::Yes => self.queue_key(b'y'),
+            Answer::Direction => self.context.queue_direction(dx, dy, 0),
+            Answer::Yes => self.context.queue_key(b'y'),
         }
     }
 
@@ -690,5 +674,23 @@ impl Game {
             self.print_message(&format!("Continuing with {old_mode}."));
         }
         ECMD_OK
+    }
+}
+
+impl Context {
+    /// Queues the direction (`dx`, `dy`, `dz`) as the next answer.
+    /// C: cmd.c:cmdq_add_dir()
+    pub(crate) fn queue_direction(&mut self, dx: i16, dy: i16, dz: i8) {
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::Dir(dx as i8, dy as i8, dz));
+    }
+
+    /// Queues a question that the player answers.
+    /// C: cmd.c:cmdq_add_userinput()
+    fn queue_player_input(&mut self) {
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::UserInput);
     }
 }

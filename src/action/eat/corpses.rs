@@ -153,7 +153,7 @@ impl Game {
                     && self.objects.get(piece).kind == CORPSE
                     && self.revive_corpse(piece)
                 {
-                    self.clear_victual();
+                    self.context.clear_victual();
                 }
             }
             _ => {
@@ -165,7 +165,7 @@ impl Game {
                 {
                     self.you("don't feel very well.");
                     self.make_slimed(10, None);
-                    self.delayed_killer(SLIMED, Killer::An(""));
+                    self.context.delayed_killer(SLIMED, Killer::An(""));
                 }
                 if acidic && self.hero.properties[STONED].intrinsic != 0 {
                     self.fix_petrification();

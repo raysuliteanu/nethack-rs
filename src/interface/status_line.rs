@@ -688,7 +688,8 @@ impl Game {
         {
             "$".to_owned()
         } else {
-            self.encode_glyph(GOLD_PIECE.0 as i32 + GLYPH_OBJ_OFF)
+            self.context
+                .encode_glyph(GOLD_PIECE.0 as i32 + GLYPH_OBJ_OFF)
         };
         stats[BL_GOLD].text = format!("{gold_symbol}:{}", stats[BL_GOLD].value);
         stats[BL_ENE].raw_value = i64::from(self.hero.energy);

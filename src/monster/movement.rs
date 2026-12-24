@@ -305,7 +305,7 @@ impl Game {
                 }
                 self.stop_occupation();
             }
-        } else if self.is_digging() {
+        } else if self.context.is_digging() {
             let at = self.context.action.digging.position;
             self.watchman_sees_digging(Some(monster), at.x, at.y, false);
         }

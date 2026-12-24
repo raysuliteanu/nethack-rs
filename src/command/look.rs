@@ -740,7 +740,7 @@ impl Game {
             (
                 glyph,
                 self.glyph_info(at.x, at.y, glyph, 0).tty_char,
-                format!("{}        ", self.encode_glyph(glyph)),
+                format!("{}        ", self.context.encode_glyph(glyph)),
             )
         } else {
             (NO_GLYPH, symbol, format!("{}        ", char::from(symbol)))
@@ -1410,7 +1410,7 @@ impl Game {
     /// `;` does, one spot and no more. Mouse clicks are not ported.
     /// C: pager.c:do_look()
     fn do_look(&mut self, quick: bool) -> i32 {
-        let queued = self.pop_queued_command();
+        let queued = self.context.pop_queued_command();
         let choice = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => Some(key),
             Some(_) => {

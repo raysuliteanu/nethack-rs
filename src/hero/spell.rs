@@ -12,7 +12,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
 use crate::interface::window::WindowKind;
@@ -288,12 +288,6 @@ impl Game {
         }
     }
 
-    /// The hero is no longer reading a book.
-    fn forget_book(&mut self) {
-        self.context.action.spellbook.book = None;
-        self.context.action.spellbook.book_id = 0;
-    }
-
     /// Book `book` is gone, so the hero is no longer reading it.
     /// C: spell.c:book_disappears()
     pub(crate) fn book_disappears(&mut self, book: ObjectId) {
@@ -302,7 +296,7 @@ impl Game {
             if reading {
                 self.stop_occupation();
             }
-            self.forget_book();
+            self.context.forget_book();
         }
     }
 
@@ -336,7 +330,7 @@ impl Game {
         }
         if self.confusion() {
             self.confused_book(book.expect("a book to be confused by"));
-            self.forget_book();
+            self.context.forget_book();
             self.lose_study_time();
             return 0;
         }
@@ -415,7 +409,7 @@ impl Game {
         } else {
             self.charge_for_use(book, false);
         }
-        self.forget_book();
+        self.context.forget_book();
         0
     }
 
@@ -541,14 +535,15 @@ impl Game {
         }
         self.context.action.spellbook.book = Some(book);
         self.context.action.spellbook.book_id = self.objects.get(book).id;
-        self.set_occupation(OccupationAction::Learn, "studying", 0);
+        self.context
+            .set_occupation(OccupationAction::Learn, "studying", 0);
         true
     }
 
     /// The hero forgets some spells.
     /// C: spell.c:losespells()
     pub(crate) fn lose_spells(&mut self) {
-        self.forget_book();
+        self.context.forget_book();
         let n = self.spell_count() as i32;
         let mut bolt_index = self.rng.below(n + 1);
         if self.confusion() {
@@ -567,6 +562,14 @@ impl Game {
             }
             i += 1;
         }
+    }
+}
+
+impl Context {
+    /// The hero is no longer reading a book.
+    fn forget_book(&mut self) {
+        self.action.spellbook.book = None;
+        self.action.spellbook.book_id = 0;
     }
 }
 
@@ -668,7 +671,7 @@ impl Game {
         if self.reject_casting() {
             return None;
         }
-        match self.pop_queued_command() {
+        match self.context.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => {
                 return spell_letter_to_index(key).filter(|&i| i < spell_count);
             }

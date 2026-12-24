@@ -889,7 +889,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         if m.id == self.context.loop_state.thief_id {
-            self.thief_is_dead();
+            self.context.thief_is_dead();
         }
         if self.monsters.get(monster).is_shopkeeper {
             self.shopkeeper_gone(monster);

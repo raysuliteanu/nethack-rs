@@ -18,7 +18,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
@@ -56,17 +56,6 @@ impl Game {
     /// C macro: hack.h:ynq()
     pub(crate) fn ask_yes_no_quit(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "ynq", b'q', true)
-    }
-
-    /// Whether the hero is picking the lock of the door at `at`.
-    /// C: lock.c:picking_at()
-    pub(crate) fn is_picking_lock_at(&self, at: Coord) -> bool {
-        self.context
-            .loop_state
-            .occupation
-            .as_ref()
-            .is_some_and(|o| o.action == OccupationAction::PickLock)
-            && self.context.loop_state.lock_work.door == Some(at)
     }
 
     /// What the hero is doing to the lock.
@@ -362,14 +351,8 @@ impl Game {
         // context will be cleared, but keep it simple.
         let destroy = !pries && self.rng.below(3) == 0;
         self.break_container_lock(container, destroy);
-        self.reset_lock_work();
+        self.context.reset_lock_work();
         0
-    }
-
-    /// The hero gives up on any lock.
-    /// C: lock.c:reset_pick()
-    pub(crate) fn reset_lock_work(&mut self) {
-        self.context.loop_state.lock_work = LockWork::default();
     }
 
     /// The hero gives up on a lock because `container` goes away, or for
@@ -383,7 +366,7 @@ impl Game {
             (None, None) => true,
         };
         if gone {
-            self.reset_lock_work();
+            self.context.reset_lock_work();
         }
     }
 
@@ -489,13 +472,14 @@ impl Game {
                     "reach the lock"
                 };
                 self.print_message(&format!("Unfortunately, you can no longer {what}."));
-                self.reset_lock_work();
+                self.context.reset_lock_work();
                 return true;
             }
             let action = self.lock_action();
             self.you(&format!("resume your attempt at {action}."));
             self.context.loop_state.lock_work.finds_traps = finds_traps(self);
-            self.set_occupation(OccupationAction::PickLock, action, 0);
+            self.context
+                .set_occupation(OccupationAction::PickLock, action, 0);
             return true;
         }
         if self.hero_has_no_hands() {
@@ -543,7 +527,8 @@ impl Game {
         work.finds_traps = finds_traps;
         work.used_time = 0;
         let action = self.lock_action();
-        self.set_occupation(OccupationAction::PickLock, action, 0);
+        self.context
+            .set_occupation(OccupationAction::PickLock, action, 0);
         true
     }
 
@@ -905,7 +890,8 @@ impl Game {
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && work.container.is_some() && i16::from(pries) == work.tool {
             self.you("resume your attempt to force the lock.");
-            self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
+            self.context
+                .set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
             return ECMD_TIME;
         }
         // A lock is made only for the honest man, the thief will break it.
@@ -952,7 +938,8 @@ impl Game {
             break;
         }
         if self.context.loop_state.lock_work.container.is_some() {
-            self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
+            self.context
+                .set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
         } else {
             self.you("decide not to force the issue.");
         }
@@ -1100,10 +1087,11 @@ impl Game {
                     && self.hero.steed.is_none()
                     && self.ask_yes_no_quit("Kick it?") == b'y'
                 {
-                    self.queue_extended_command("kick");
+                    self.context.queue_extended_command("kick");
                     let hero = self.hero.position;
                     let direction = ((x - hero.x).signum(), (y - hero.y).signum(), 0);
-                    self.queue_direction(direction.0, direction.1, direction.2);
+                    self.context
+                        .queue_direction(direction.0, direction.1, direction.2);
                     // Time passes when the kick takes place.
                     return ECMD_OK;
                 }
@@ -1580,5 +1568,23 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl Context {
+    /// Whether the hero is picking the lock of the door at `at`.
+    /// C: lock.c:picking_at()
+    pub(crate) fn is_picking_lock_at(&self, at: Coord) -> bool {
+        self.loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == OccupationAction::PickLock)
+            && self.loop_state.lock_work.door == Some(at)
+    }
+
+    /// The hero gives up on any lock.
+    /// C: lock.c:reset_pick()
+    pub(crate) fn reset_lock_work(&mut self) {
+        self.loop_state.lock_work = LockWork::default();
     }
 }

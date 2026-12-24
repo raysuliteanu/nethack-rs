@@ -820,7 +820,7 @@ impl Game {
     /// doing so.
     /// C: dig.c:holetime()
     fn time_to_dig_hole(&self) -> Option<i32> {
-        (self.is_digging() && self.hero.shops[0] != 0)
+        (self.context.is_digging() && self.hero.shops[0] != 0)
             .then(|| (250 - self.context.action.digging.effort) / 20)
     }
 
@@ -1536,7 +1536,7 @@ impl Game {
             // No terrain fix necessary (trap removal or manually repaired).
             return true;
         }
-        let picked = self.closed_door(x, y) && self.is_picking_lock_at(Coord { x, y });
+        let picked = self.closed_door(x, y) && self.context.is_picking_lock_at(Coord { x, y });
         // Door or wall repair; trap, if any, is now gone; restore original
         // terrain type and move any items away.
         let cell = self.level.cell_mut(damage.place).expect("on the map");

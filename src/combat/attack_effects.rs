@@ -1452,7 +1452,8 @@ impl Game {
                 let species = self.monster_type_of(aggressor);
                 let female = self.monsters.get(aggressor).female;
                 let killer = crate::monster::names::species_name(&species, female);
-                self.delayed_killer(SLIMED, crate::end_of_game::Killer::An(killer));
+                self.context
+                    .delayed_killer(SLIMED, crate::end_of_game::Killer::An(killer));
             } else {
                 self.print_message("Yuck!");
             }

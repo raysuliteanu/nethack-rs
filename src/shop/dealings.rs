@@ -15,7 +15,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::RoomKind;
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
 use crate::monster::names::{Article, NameSuppression};
@@ -1395,19 +1395,6 @@ impl Game {
         }
     }
 
-    /// How the hero is asked about selling from now on.
-    /// C: shk.c:sellobj_state()
-    pub(crate) fn set_sell_mode(&mut self, mode: SellMode) {
-        // If we're deliberately dropping something, there's no automatic
-        // response to the shopkeeper's "want to sell" query; however, if we
-        // accidentally drop anything, the shk will buy it/them without asking.
-        self.context.loop_state.selling = Selling {
-            mode,
-            response: if mode == SellMode::Normal { b'a' } else { 0 },
-            takes_credit: false,
-        };
-    }
-
     /// Marks what `container` holds as free, but not what the shopkeeper
     /// bought in a `sale`.
     /// C: shk.c:dropped_container()
@@ -2330,6 +2317,21 @@ impl Game {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }
+    }
+}
+
+impl Context {
+    /// How the hero is asked about selling from now on.
+    /// C: shk.c:sellobj_state()
+    pub(crate) fn set_sell_mode(&mut self, mode: SellMode) {
+        // If we're deliberately dropping something, there's no automatic
+        // response to the shopkeeper's "want to sell" query; however, if we
+        // accidentally drop anything, the shk will buy it/them without asking.
+        self.loop_state.selling = Selling {
+            mode,
+            response: if mode == SellMode::Normal { b'a' } else { 0 },
+            takes_credit: false,
+        };
     }
 }
 

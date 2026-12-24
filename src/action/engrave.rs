@@ -1243,7 +1243,8 @@ impl Game {
         engraving.position = self.hero.position;
         engraving.action_count = 0;
         self.context.loop_state.engraving_by_hand = object.is_none();
-        self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
+        self.context
+            .set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
         if !attempt.post_engrave_text.is_empty() {
             let text = attempt.post_engrave_text.clone();
             self.print_message(&text);

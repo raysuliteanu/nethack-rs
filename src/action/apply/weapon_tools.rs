@@ -403,8 +403,8 @@ impl Game {
             return ECMD_OK;
         }
         let letter = self.objects.get(object).inventory_letter as u8;
-        self.queue_extended_command("apply");
-        self.queue_key(letter);
+        self.context.queue_extended_command("apply");
+        self.context.queue_key(letter);
         ECMD_TIME
     }
 

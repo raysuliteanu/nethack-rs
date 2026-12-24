@@ -90,11 +90,11 @@ impl Game {
     /// The hero stops eating `corpse`, which is about to revive.
     /// C: eat.c:cant_finish_meal()
     fn interrupt_meal_of(&mut self, corpse: ObjectId) {
-        if !self.eating_now() || self.context.action.meal.piece != Some(corpse) {
+        if !self.context.eating_now() || self.context.action.meal.piece != Some(corpse) {
             return;
         }
         // Keeps stop_occupation() from using up the corpse.
-        self.clear_victual();
+        self.context.clear_victual();
         let o = self.objects.get_mut(corpse);
         o.nutrition_left = o.nutrition_left.max(1);
         self.stop_occupation();

@@ -162,10 +162,11 @@ impl Game {
     fn digest_non_food(&mut self, object: ObjectId) {
         // less_hungry() wants an occupation to handle choke messages
         // correctly.
-        self.set_occupation(OccupationAction::Eat, "eating non-food", 0);
+        self.context
+            .set_occupation(OccupationAction::Eat, "eating non-food", 0);
         self.less_hungry(self.context.action.meal.nutrition_modifier);
         self.context.loop_state.occupation = None;
-        self.clear_victual();
+        self.context.clear_victual();
         let o = self.objects.get(object);
         let (class, kind, quantity) = (o.class, o.kind, o.quantity);
         let (blessed, cursed) = (o.blessed, o.cursed);

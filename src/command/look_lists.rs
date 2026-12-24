@@ -83,7 +83,7 @@ impl Game {
             GPCOORDS_MAP => format!("{place:>8}"),
             _ => format!("{place:>12}"),
         };
-        let mut line = format!("{place}  {}{gap}", self.encode_glyph(glyph));
+        let mut line = format!("{place}  {}{gap}", self.context.encode_glyph(glyph));
         // Guard against potential overflow.
         let room = crate::interface::message::BUFSZ - 1 - line.len();
         line.push_str(&text[..text.len().min(room)]);
@@ -184,7 +184,7 @@ impl Game {
             } else if let Some(kind) =
                 known.filter(|_| !shifting || self.display.vision.could_see(x, y))
             {
-                let cover = self.encode_glyph(glyph);
+                let cover = self.context.encode_glyph(glyph);
                 glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(kind) - 1);
                 format!("{}, obscured by {cover}", self.trap_name(kind, false))
             } else {
@@ -240,7 +240,7 @@ impl Game {
                     .contains(&crate::display::glyph_map_symbol(glyph));
             if !shown {
                 // Engraving or grave covered by object(s).
-                let cover = self.encode_glyph(glyph);
+                let cover = self.context.encode_glyph(glyph);
                 text.push_str(&format!(", obscured by {cover}"));
                 glyph = if headstone {
                     self.map_symbol_glyph(S_grave)

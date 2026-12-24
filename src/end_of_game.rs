@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from end.c, rip.c, shknam.c, dothrow.c,
-// invent.c, bones.c, topten.c, windows.c and role.c. The Git history records
+// invent.c, bones.c, windows.c, role.c and topten.c. The Git history records
 // each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -21,7 +21,7 @@
 //! C: rip.c
 
 use crate::flags::PARANOID_QUIT;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
@@ -449,7 +449,7 @@ impl Game {
             self.adjust_attribute(A_CON, -1, 1);
             self.save_life(how);
             if how != Death::Genocided {
-                let story = self.story_of_death(how, killer, false, BUFSZ - 1);
+                let story = self.context.story_of_death(how, killer, false, BUFSZ - 1);
                 let text = format!("averted death ({story})");
                 self.live_log(crate::command::chronicle::LOG_LIFE_SAVING, &text);
                 return;
@@ -683,7 +683,7 @@ impl Game {
             }
         }
         self.disclose_ending(how, killer, taken);
-        let story = self.story_of_death(how, killer, true, BUFSZ - 1);
+        let story = self.context.story_of_death(how, killer, true, BUFSZ - 1);
         self.live_log(crate::command::chronicle::LOG_DUMP, &story);
         self.dump_everything(how, &story);
         let alive = matches!(how, Death::Escaped | Death::Ascended);
@@ -999,7 +999,7 @@ impl Game {
         let (ask, default) = self.disclosure('o');
         match self.ask_to_disclose(ask, "Do you want to see the dungeon overview?", default) {
             b'y' => {
-                let story = self.story_of_death(how, killer, true, BUFSZ - 1);
+                let story = self.context.story_of_death(how, killer, true, BUFSZ - 1);
                 self.show_overview(Some((how, &story)));
                 false
             }
@@ -1034,34 +1034,10 @@ impl Game {
         }
     }
 
-    /// The story of how the hero died of `killer`, in up to `room` characters;
-    /// with `helpless`, also what they could not help doing then, if it fits.
-    /// C: topten.c:formatkiller()
-    pub(crate) fn story_of_death(
-        &self,
-        how: Death,
-        killer: Killer,
-        helpless: bool,
-        room: usize,
-    ) -> String {
-        let mut story: String = killer_story(how, killer).chars().take(room).collect();
-        if helpless && self.context.multi_turn < 0 {
-            let left = room - story.chars().count();
-            let reason = self.context.loop_state.multi_reason.as_ref();
-            let full = reason.map(|reason| format!(", while {reason}"));
-            let full = full.filter(|text| text.len() < left);
-            let brief = || Some(", while helpless".to_owned());
-            if let Some(text) = full.or_else(brief).filter(|text| text.len() < left) {
-                story.push_str(&text);
-            }
-        }
-        story
-    }
-
     /// Draws the tombstone in window `window`.
     /// C: rip.c:genl_outrip()
     fn show_tombstone(&mut self, window: WindowId, how: Death, killer: Killer, gold: i64) {
-        let story = self.story_of_death(how, killer, false, BUFSZ - 1);
+        let story = self.context.story_of_death(how, killer, false, BUFSZ - 1);
         let now = LocalTime::from_epoch(self.clock.now);
         let dumping = self.options.instance_flags.in_dumplog;
         let mut stone: Vec<Vec<char>> = TOMBSTONE
@@ -1352,12 +1328,38 @@ impl Game {
         }
         found
     }
+}
+
+impl Context {
+    /// The story of how the hero died of `killer`, in up to `room` characters;
+    /// with `helpless`, also what they could not help doing then, if it fits.
+    /// C: topten.c:formatkiller()
+    pub(crate) fn story_of_death(
+        &self,
+        how: Death,
+        killer: Killer,
+        helpless: bool,
+        room: usize,
+    ) -> String {
+        let mut story: String = killer_story(how, killer).chars().take(room).collect();
+        if helpless && self.multi_turn < 0 {
+            let left = room - story.chars().count();
+            let reason = self.loop_state.multi_reason.as_ref();
+            let full = reason.map(|reason| format!(", while {reason}"));
+            let full = full.filter(|text| text.len() < left);
+            let brief = || Some(", while helpless".to_owned());
+            if let Some(text) = full.or_else(brief).filter(|text| text.len() < left) {
+                story.push_str(&text);
+            }
+        }
+        story
+    }
 
     /// Remembers that delayed death `prop` would be from `killer`.
     /// C: end.c:delayed_killer()
     pub(crate) fn delayed_killer(&mut self, prop: u8, killer: Killer) {
         self.free_killer(prop);
-        self.context.loop_state.delayed_killers.push(DelayedKiller {
+        self.loop_state.delayed_killers.push(DelayedKiller {
             property: prop,
             proper: matches!(killer, Killer::By(_)),
             name: killer.name().to_owned(),

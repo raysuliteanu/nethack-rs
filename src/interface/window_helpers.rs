@@ -17,7 +17,7 @@
 
 use crate::display::symbols::SymbolHandling;
 use crate::display::{GlyphInfo, NO_GLYPH};
-use crate::game::Game;
+use crate::game::{Context, Game};
 use crate::interface::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::interface::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
@@ -87,49 +87,6 @@ impl<'a> MenuChoice<'a> {
 }
 
 impl Game {
-    /// Text that stands for `glyph` in a message, for [`Game::put_mixed`].
-    /// C: windows.c:encglyph()
-    pub(crate) fn encode_glyph(&self, glyph: i32) -> String {
-        format!(
-            "\\G{:04X}{:04X}",
-            self.context.action.random_encoding, glyph
-        )
-    }
-
-    /// Reads the glyph after "\G" in `s`: how many hex digits it read
-    /// (0 if the game's code does not match) and the glyph.
-    /// C: windows.c:decode_glyph()
-    fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
-        let hex = |c: u8| HEXDD.iter().position(|&d| d == c).map(|p| (p / 2) as i32);
-        let mut return_value = 0;
-        let mut random_check = 0;
-        let mut i = 0;
-        while i < s.len() && i < 4 {
-            let Some(d) = hex(s[i]) else { break };
-            return_value += 1;
-            random_check = random_check * 16 + d;
-            i += 1;
-        }
-        if random_check != self.context.action.random_encoding {
-            return (0, 0);
-        }
-        let mut glyph = 0;
-        let mut j = 0;
-        while i < s.len() && j < 4 {
-            let Some(d) = hex(s[i]) else { break };
-            return_value += 1;
-            glyph = glyph * 16 + d;
-            i += 1;
-            j += 1;
-        }
-        // The glyph comes from the player's text: one past the glyphs is
-        // shown as the text itself.
-        if !(0..nethack_data::tables::ids::MAX_GLYPH).contains(&glyph) {
-            return (0, glyph);
-        }
-        (return_value, glyph)
-    }
-
     /// `s` with each encoded glyph replaced by its map symbol (the default
     /// symbol set's).
     /// C: windows.c:decode_mixed()
@@ -151,7 +108,7 @@ impl Game {
                 i += 1;
                 match s.get(i) {
                     Some(b'G') => {
-                        let (digit_count, glyph_value) = self.decode_glyph(&s[i + 1..]);
+                        let (digit_count, glyph_value) = self.context.decode_glyph(&s[i + 1..]);
                         if digit_count != 0 {
                             i += digit_count + 1;
                             let info = self.glyph_info(0, 0, glyph_value, 0);
@@ -476,6 +433,48 @@ impl Game {
     }
 }
 
+impl Context {
+    /// Text that stands for `glyph` in a message, for [`Game::put_mixed`].
+    /// C: windows.c:encglyph()
+    pub(crate) fn encode_glyph(&self, glyph: i32) -> String {
+        format!("\\G{:04X}{:04X}", self.action.random_encoding, glyph)
+    }
+
+    /// Reads the glyph after "\G" in `s`: how many hex digits it read
+    /// (0 if the game's code does not match) and the glyph.
+    /// C: windows.c:decode_glyph()
+    fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
+        let hex = |c: u8| HEXDD.iter().position(|&d| d == c).map(|p| (p / 2) as i32);
+        let mut return_value = 0;
+        let mut random_check = 0;
+        let mut i = 0;
+        while i < s.len() && i < 4 {
+            let Some(d) = hex(s[i]) else { break };
+            return_value += 1;
+            random_check = random_check * 16 + d;
+            i += 1;
+        }
+        if random_check != self.action.random_encoding {
+            return (0, 0);
+        }
+        let mut glyph = 0;
+        let mut j = 0;
+        while i < s.len() && j < 4 {
+            let Some(d) = hex(s[i]) else { break };
+            return_value += 1;
+            glyph = glyph * 16 + d;
+            i += 1;
+            j += 1;
+        }
+        // The glyph comes from the player's text: one past the glyphs is
+        // shown as the text itself.
+        if !(0..nethack_data::tables::ids::MAX_GLYPH).contains(&glyph) {
+            return (0, glyph);
+        }
+        (return_value, glyph)
+    }
+}
+
 /// The longest question.
 /// C: QBUFSZ
 pub(crate) const QBUFSZ: usize = 128;
@@ -574,7 +573,8 @@ impl Game {
         // question takes a queued command out of the queue (UB-061,
         // bug-compatible with C).
         let mut queued: Option<Vec<u8>> = None;
-        while let Some(crate::command::QueuedCommand::Key(key)) = self.pop_queued_command() {
+        while let Some(crate::command::QueuedCommand::Key(key)) = self.context.pop_queued_command()
+        {
             let line = queued.get_or_insert_default();
             if key == b'\n' {
                 break;
@@ -661,7 +661,7 @@ impl Game {
             query.to_owned()
         };
         let queued = if queue_answer {
-            self.pop_queued_command()
+            self.context.pop_queued_command()
         } else {
             None
         };
@@ -744,7 +744,7 @@ impl Game {
     #[cfg(test)]
     fn mixed_to_glyph_info<'s>(&self, s: &'s str) -> (Option<crate::display::GlyphInfo>, &'s str) {
         if let Some(rest) = s.strip_prefix("\\G") {
-            let (digit_count, glyph_value) = self.decode_glyph(rest.as_bytes());
+            let (digit_count, glyph_value) = self.context.decode_glyph(rest.as_bytes());
             if digit_count != 0 {
                 return (
                     Some(self.glyph_info(0, 0, glyph_value, 0)),
@@ -882,7 +882,8 @@ mod tests {
         game.context.action.random_encoding = 7;
         let encoded = format!(
             "{}:42",
-            game.encode_glyph(nethack_data::tables::ids::GLYPH_MON_OFF)
+            game.context
+                .encode_glyph(nethack_data::tables::ids::GLYPH_MON_OFF)
         );
         let (info, rest) = game.mixed_to_glyph_info(&encoded);
         assert_eq!(info.map(|g| g.tty_char), Some(b'a'));
@@ -896,7 +897,7 @@ mod tests {
         game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         game.context.action.random_encoding = 0x1234;
         let hero = nethack_data::tables::ids::GLYPH_MON_OFF; // a giant ant
-        let encoded = game.encode_glyph(hero);
+        let encoded = game.context.encode_glyph(hero);
         assert_eq!(game.decode_mixed(&format!("{encoded}  x")), "a  x");
         // A wrong code is left as it is.
         assert_eq!(game.decode_mixed("\\G00000001y"), "\\G00000001y");

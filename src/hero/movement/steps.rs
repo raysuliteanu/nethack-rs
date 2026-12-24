@@ -379,7 +379,7 @@ impl Game {
         let (new_x, new_y) = (self.hero.position.x, self.hero.position.y);
         self.hero_on_new_position(new_x, new_y);
 
-        self.reset_occupations();
+        self.context.reset_occupations();
         if self.context.action.run_mode != 0
             && self.context.action.run_mode < 8
             && (location == Terrain::Door || location.is_obstructed() || location.is_furniture())

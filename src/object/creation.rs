@@ -21,7 +21,7 @@
 //! C: shk.c
 
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::tables::GenerationFlags;
@@ -1458,7 +1458,7 @@ impl Game {
         o.blessed = false;
         o.cursed = true;
         if self.hero_extras.worn.weapon == Some(object) && self.bimanual(object) {
-            self.reset_take_off();
+            self.context.reset_take_off();
         }
         if self.hero_extras.worn.swap_weapon == Some(object) && self.hero.two_weapon {
             self.drop_swap_weapon();
@@ -2045,7 +2045,7 @@ impl Game {
         }
         if (b.kind == EGG
             && (b.timer_count != 0 || a.timer_count != 0)
-            && !self.rejoining_split_eggs(b, a))
+            && !self.context.rejoining_split_eggs(b, a))
             || (b.kind == CORPSE
                 && a.corpse_species >= i32::from(LOW_PM.0)
                 && self.catalog.monster_types[a.corpse_species as usize].is_reviver())
@@ -2098,22 +2098,6 @@ impl Game {
             return false;
         }
         true
-    }
-
-    /// Whether hatching eggs `a` and `b` are the two halves of the stack
-    /// just split, which may join again although timed eggs never merge.
-    /// C: invent.c:splitting_obj_exception()
-    fn rejoining_split_eggs(&self, a: &Object, b: &Object) -> bool {
-        let split = &self.context.action.object_split;
-        if split.parent_id != 0
-            && split.child_id != 0
-            && a.kind == EGG
-            && (a.timer_count != 0 || b.timer_count != 0)
-        {
-            let (parent, child) = (split.parent_id, split.child_id);
-            return (a.id == parent && b.id == child) || (a.id == child && b.id == parent);
-        }
-        false
     }
 
     /// Merges stack `item` into object `object` if they are mergeable,
@@ -2762,5 +2746,23 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl Context {
+    /// Whether hatching eggs `a` and `b` are the two halves of the stack
+    /// just split, which may join again although timed eggs never merge.
+    /// C: invent.c:splitting_obj_exception()
+    fn rejoining_split_eggs(&self, a: &Object, b: &Object) -> bool {
+        let split = &self.action.object_split;
+        if split.parent_id != 0
+            && split.child_id != 0
+            && a.kind == EGG
+            && (a.timer_count != 0 || b.timer_count != 0)
+        {
+            let (parent, child) = (split.parent_id, split.child_id);
+            return (a.id == parent && b.id == child) || (a.id == child && b.id == parent);
+        }
+        false
     }
 }

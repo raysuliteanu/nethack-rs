@@ -548,7 +548,7 @@ impl Game {
                 }
                 // A single container might be forced open; that asks.
                 if unlocks(AUTOUNLOCK_FORCE) && is_only_one && self.has_forcing_weapon() {
-                    self.queue_extended_command("force");
+                    self.context.queue_extended_command("force");
                     self.context.loop_state.abort_looting = true;
                 }
             }
@@ -799,11 +799,12 @@ impl Game {
             if self.context.loop_state.first_sale {
                 // Don't sell when putting the item into your own container,
                 // but handle billing correctly.
-                self.set_sell_mode(if self.objects.get(container).no_charge {
-                    crate::shop::dealings::SellMode::DontSell
-                } else {
-                    crate::shop::dealings::SellMode::Deliberate
-                });
+                self.context
+                    .set_sell_mode(if self.objects.get(container).no_charge {
+                        crate::shop::dealings::SellMode::DontSell
+                    } else {
+                        crate::shop::dealings::SellMode::Deliberate
+                    });
                 self.context.loop_state.first_sale = false;
             }
             self.sell_object(object, hero.x, hero.y);
@@ -1170,7 +1171,8 @@ impl Game {
             self.update_inventory();
         }
         // In case in_container() set it.
-        self.set_sell_mode(crate::shop::dealings::SellMode::Normal);
+        self.context
+            .set_sell_mode(crate::shop::dealings::SellMode::Normal);
         if self.context.loop_state.current_container.take().is_none() {
             self.context.loop_state.abort_looting = true;
         }

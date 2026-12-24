@@ -25,7 +25,7 @@ pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 
-use crate::game::Game;
+use crate::game::{Context, Game};
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
@@ -201,7 +201,7 @@ impl Game {
         loop {
             // got_prefix_input:
             let mut queued_command = None;
-            if let Some(entry) = self.pop_queued_command() {
+            if let Some(entry) = self.context.pop_queued_command() {
                 match entry {
                     QueuedCommand::Command(command) => queued_command = Some(command),
                     QueuedCommand::Key(k) => key = k,
@@ -306,7 +306,11 @@ impl Game {
                     && self.context.loop_state.occupation.is_none()
                     && self.context.multi_turn != 0
                 {
-                    self.set_occupation(occupation_fn(prefix_text), text, self.context.multi_turn);
+                    self.context.set_occupation(
+                        occupation_fn(prefix_text),
+                        text,
+                        self.context.multi_turn,
+                    );
                 }
                 let name = command_info(prefix_text).name;
                 if !self.context.loop_state.repeating_command && name != "repeat" && name != "#" {
@@ -431,22 +435,6 @@ impl Game {
         }
     }
 
-    /// Starts occupation `c_function`, repeated `turns` times if nonzero.
-    /// C: cmd.c:set_occupation()
-    pub(crate) fn set_occupation(
-        &mut self,
-        c_function: crate::game_loop::OccupationAction,
-        text: &str,
-        turns: i32,
-    ) {
-        self.context.loop_state.occupation = Some(crate::game_loop::Occupation {
-            action: c_function,
-            timed: turns != 0,
-        });
-        self.context.loop_state.occupation_text = Some(text.to_owned());
-        self.context.loop_state.occupation_time = 0;
-    }
-
     /// The `_` command: travel to a spot picked with the cursor.
     /// C: cmd.c:dotravel()
     fn travel_command(&mut self) -> i32 {
@@ -522,17 +510,6 @@ impl Game {
         }
         self.options.instance_flags.menu_requested = true;
         ECMD_OK
-    }
-
-    /// The next entry of the queue commands come from: what is being
-    /// repeated, or canned commands.
-    /// C: cmd.c:cmdq_pop()
-    pub(crate) fn pop_queued_command(&mut self) -> Option<QueuedCommand> {
-        if self.context.loop_state.repeating_command {
-            self.context.loop_state.repeat_queue.pop_front()
-        } else {
-            self.context.loop_state.canned_queue.pop_front()
-        }
     }
 
     /// The `^A` command: repeats the last one.
@@ -649,7 +626,7 @@ impl Game {
     /// C: cmd.c:getdir()
     /// C: cmd.c:redraw_cmd()
     pub(crate) fn get_direction(&mut self, prompt: Option<&str>) -> bool {
-        let mut queued = match self.pop_queued_command() {
+        let mut queued = match self.context.pop_queued_command() {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
                 self.options.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
@@ -1373,16 +1350,9 @@ impl Game {
     fn click_to_command(&mut self, at: Coord, button: usize) {
         self.context.loop_state.click_position = at;
         if let Some(command) = self.options.key_bindings.mouse_buttons[button - 1] {
-            self.queue_command(command_info(command).name);
+            self.context.queue_command(command_info(command).name);
             self.options.instance_flags.get_direction_click = button as i32;
         }
-    }
-
-    /// Puts the command named `name` in the queue.
-    fn queue_command(&mut self, name: &str) {
-        let index = EXTCMDLIST.iter().position(|command| command.name == name);
-        let command = QueuedCommand::Command(index.expect("the command is in the table"));
-        self.context.loop_state.canned_queue.push_back(command);
     }
 
     /// The `#mouseaction` command: does what seems right where the player
@@ -1412,7 +1382,7 @@ impl Game {
                 Some(direction) => MOVE_CMDS[direction][MV_WALK],
                 None => "wait",
             };
-            self.queue_command(name);
+            self.context.queue_command(name);
             return ECMD_OK;
         }
         if x.abs() > 1 || y.abs() > 1 {
@@ -1421,7 +1391,7 @@ impl Game {
                 x: click.x,
                 y: click.y,
             };
-            self.queue_command("retravel");
+            self.context.queue_command("retravel");
             return ECMD_OK;
         }
         let Some(direction) = direction_from_delta(x, y) else {
@@ -1445,7 +1415,7 @@ impl Game {
             } else {
                 "wait"
             };
-            self.queue_command(name);
+            self.context.queue_command(name);
             return ECMD_OK;
         };
         let mut name = MOVE_CMDS[direction][MV_WALK];
@@ -1472,7 +1442,7 @@ impl Game {
                 name = "search";
             }
         }
-        self.queue_command(name);
+        self.context.queue_command(name);
         ECMD_OK
     }
 
@@ -1487,6 +1457,42 @@ impl Game {
                 ECMD_OK
             }
         }
+    }
+}
+
+impl Context {
+    /// Starts occupation `c_function`, repeated `turns` times if nonzero.
+    /// C: cmd.c:set_occupation()
+    pub(crate) fn set_occupation(
+        &mut self,
+        c_function: crate::game_loop::OccupationAction,
+        text: &str,
+        turns: i32,
+    ) {
+        self.loop_state.occupation = Some(crate::game_loop::Occupation {
+            action: c_function,
+            timed: turns != 0,
+        });
+        self.loop_state.occupation_text = Some(text.to_owned());
+        self.loop_state.occupation_time = 0;
+    }
+
+    /// The next entry of the queue commands come from: what is being
+    /// repeated, or canned commands.
+    /// C: cmd.c:cmdq_pop()
+    pub(crate) fn pop_queued_command(&mut self) -> Option<QueuedCommand> {
+        if self.loop_state.repeating_command {
+            self.loop_state.repeat_queue.pop_front()
+        } else {
+            self.loop_state.canned_queue.pop_front()
+        }
+    }
+
+    /// Puts the command named `name` in the queue.
+    fn queue_command(&mut self, name: &str) {
+        let index = EXTCMDLIST.iter().position(|command| command.name == name);
+        let command = QueuedCommand::Command(index.expect("the command is in the table"));
+        self.loop_state.canned_queue.push_back(command);
     }
 }
 
@@ -1597,7 +1603,9 @@ impl Game {
             }
         }
     }
+}
 
+impl Context {
     /// Queues command `name` to run next.
     /// C: cmd.c:cmdq_add_ec()
     pub(crate) fn queue_extended_command(&mut self, name: &str) {
@@ -1605,8 +1613,7 @@ impl Game {
             .iter()
             .position(|e| e.name == name)
             .unwrap_or_else(|| panic!("no command {name}"));
-        self.context
-            .loop_state
+        self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Command(command));
     }
@@ -1614,8 +1621,7 @@ impl Game {
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
     pub(crate) fn queue_key(&mut self, key: u8) {
-        self.context
-            .loop_state
+        self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Key(key));
     }

@@ -13,7 +13,7 @@
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, ObjectId};
+use crate::game::{Context, Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -146,7 +146,7 @@ impl Game {
             FAINTING
         };
         // The state of hunger at the start of a meal is kept for its end.
-        if self.eating_now() || self.context.loop_state.force_save_hunger_state {
+        if self.context.eating_now() || self.context.loop_state.force_save_hunger_state {
             self.context
                 .loop_state
                 .saved_hunger_state
@@ -281,21 +281,12 @@ impl Game {
         }
     }
 
-    /// Marks an interrupted meal to be reset.
-    /// C: eat.c:reset_eat()
-    pub(crate) fn reset_eat(&mut self) {
-        let v = &mut self.context.action.meal;
-        if v.eating && !v.do_reset {
-            v.do_reset = true;
-        }
-    }
-
     /// Finishes a meal that was all but eaten when it is interrupted;
     /// true if it did.
     /// C: eat.c:maybe_finished_meal()
     pub(crate) fn maybe_finished_meal(&mut self, stopping: bool) -> bool {
         let v = &self.context.action.meal;
-        if !self.eating_now() || v.used_time < v.required_time {
+        if !self.context.eating_now() || v.used_time < v.required_time {
             return false;
         }
         if stopping {
@@ -303,6 +294,17 @@ impl Game {
         }
         self.eat_food();
         true
+    }
+}
+
+impl Context {
+    /// Marks an interrupted meal to be reset.
+    /// C: eat.c:reset_eat()
+    pub(crate) fn reset_eat(&mut self) {
+        let v = &mut self.action.meal;
+        if v.eating && !v.do_reset {
+            v.do_reset = true;
+        }
     }
 }
 
@@ -386,26 +388,11 @@ fn non_rotting_corpse(g: &Game, species: i32) -> bool {
 
 // Eating. A polymorphed hero's diet is in `eat/non_food.rs`.
 impl Game {
-    /// No meal is under way.
-    /// C: zero_victual
-    pub(crate) fn clear_victual(&mut self) {
-        let v = &mut self.context.action.meal;
-        v.piece = None;
-        v.piece_id = 0;
-        v.used_time = 0;
-        v.required_time = 0;
-        v.nutrition_modifier = 0;
-        v.can_choke = false;
-        v.full_warning = false;
-        v.eating = false;
-        v.do_reset = false;
-    }
-
     /// Forgets a meal of `object`, which is going away.
     /// C: eat.c:food_disappears()
     pub(crate) fn food_disappears(&mut self, object: ObjectId) {
         if self.context.action.meal.piece == Some(object) {
-            self.clear_victual();
+            self.context.clear_victual();
         }
         if self.context.action.tin.tin == Some(object) {
             self.context.action.tin.tin = None;
@@ -577,9 +564,11 @@ impl Game {
         if self.carried(object) {
             if self.inventory_count(false) > 52 {
                 self.remove_from_inventory(object);
-                self.set_sell_mode(crate::shop::dealings::SellMode::DontSell);
+                self.context
+                    .set_sell_mode(crate::shop::dealings::SellMode::DontSell);
                 self.drop_free(object, false);
-                self.set_sell_mode(crate::shop::dealings::SellMode::Normal);
+                self.context
+                    .set_sell_mode(crate::shop::dealings::SellMode::Normal);
             } else {
                 self.finish_splitting(object);
             }
@@ -673,7 +662,7 @@ impl Game {
         } else {
             self.use_up_count(piece, 1);
         }
-        self.clear_victual();
+        self.context.clear_victual();
     }
 
     /// C macro: eat.c:CANNIBAL_ALLOWED()
@@ -849,7 +838,8 @@ impl Game {
             return;
         }
         let name = self.food_name(object, true);
-        self.set_occupation(OccupationAction::Eat, &format!("eating {name}"), 0);
+        self.context
+            .set_occupation(OccupationAction::Eat, &format!("eating {name}"), 0);
     }
 
     /// Asks before eating `object`, which the hero's blessed food detection
@@ -1032,7 +1022,7 @@ impl Game {
         if o.kind == CORPSE || o.globby {
             match self.eat_corpse(object) {
                 2 => {
-                    self.clear_victual();
+                    self.context.clear_victual();
                     return ECMD_TIME;
                 }
                 0 => {}
@@ -1168,27 +1158,18 @@ impl Game {
         self.update_hunger_state(true);
     }
 
-    /// The hero is eating.
-    /// C: go.occupation == eatfood
-    pub(crate) fn eating_now(&self) -> bool {
-        self.context
-            .loop_state
-            .occupation
-            .as_ref()
-            .is_some_and(|o| o.action == OccupationAction::Eat)
-    }
-
     /// The hero gets `count` nutrition, and might choke.
     /// C: eat.c:lesshungry()
     pub(super) fn less_hungry(&mut self, count: i32) {
-        let is_eating = self.eating_now() || self.context.loop_state.force_save_hunger_state;
+        let is_eating =
+            self.context.eating_now() || self.context.loop_state.force_save_hunger_state;
         self.hero.nutrition += count;
         if self.hero.nutrition >= 2000 {
             if is_eating {
                 if self.context.action.meal.can_choke {
                     let piece = self.context.action.meal.piece;
                     self.choke(piece);
-                    self.reset_eat();
+                    self.context.reset_eat();
                 }
             } else {
                 let opening = self
@@ -1213,7 +1194,7 @@ impl Game {
                 } else {
                     self.context.action.meal.full_warning = true;
                     if ask && !self.ask_if(crate::flags::PARANOID_EATING, "Continue eating?") {
-                        self.reset_eat();
+                        self.context.reset_eat();
                         self.context.loop_state.can_move_message = None;
                     }
                 }
@@ -1468,6 +1449,32 @@ impl Game {
                 self.context.action.meal.required_time = self.context.action.meal.used_time;
             }
         }
+    }
+}
+
+impl Context {
+    /// No meal is under way.
+    /// C: zero_victual
+    pub(crate) fn clear_victual(&mut self) {
+        let v = &mut self.action.meal;
+        v.piece = None;
+        v.piece_id = 0;
+        v.used_time = 0;
+        v.required_time = 0;
+        v.nutrition_modifier = 0;
+        v.can_choke = false;
+        v.full_warning = false;
+        v.eating = false;
+        v.do_reset = false;
+    }
+
+    /// The hero is eating.
+    /// C: go.occupation == eatfood
+    pub(crate) fn eating_now(&self) -> bool {
+        self.loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == OccupationAction::Eat)
     }
 }
 
