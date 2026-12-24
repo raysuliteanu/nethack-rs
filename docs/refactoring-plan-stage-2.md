@@ -189,16 +189,17 @@ blocks. The generator's source printers name the types by path, so they
 change in the same commit, and `just gen-tables` must reproduce the
 regenerated files.
 
-**To decide (6):** the "no `pub use` at the old path" rule says the game's
+**Decided (6), 2026-12-23:** the game's files name the new crate; no
+re-export. The reasoning: the "no `pub use` at the old path" rule says the game's
 files name `nethack_data::tables` and not `crate::tables`. That is the
 recommendation: about 250 files change one line each, mechanically, and
 the code then says where a thing lives. The alternative, re-exporting the
 three modules from the game's crate root, changes nothing else and hides
 the boundary.
 
-## Phase B as proposed
+## Phase B as designed
 
-Not yet approved: the grouping decides the names every later phase uses.
+Approved on 2026-12-23, with the three recommendations below.
 
 What a group struct buys: a function that uses several fields of one group
 can become a method of that group, borrowing nothing else. Rust already
@@ -230,7 +231,7 @@ hero's group last. One commit per group: the fields move, every
 `game.field` becomes `game.group.field`, nothing else. The save codec
 names fields one by one and keeps its order.
 
-**To decide before B starts:**
+**Decided, as recommended:**
 
 1. Whether the eight busiest fields stay at the top (recommended), or
    every field goes into a group for uniformity. Moving them would rewrite
