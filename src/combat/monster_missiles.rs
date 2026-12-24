@@ -742,10 +742,11 @@ impl Game {
             && (self.display.vision.can_see_location(at.x, at.y)
                 || self.can_spot_monster(monster)
                 || (verb == "hit" && self.is_engulfing_hero(monster)));
+        let misses = verb == "miss";
         let verb = verb_tense(Some(what), verb);
         let the = self.the_upper(what);
         let whom = if known {
-            if verb == "miss" && self.monsters.get(monster).tameness != 0 {
+            if misses && self.monsters.get(monster).tameness != 0 {
                 self.monster_name_never_it(monster)
             } else {
                 self.monster_name(monster)
