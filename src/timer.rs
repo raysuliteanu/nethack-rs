@@ -490,14 +490,8 @@ impl Game {
             DelayedKiller::as_killer,
         );
         // Polymorph into a green slime, which might destroy some worn armor
-        // (potentially affecting bones). Temporarily ungenocide if necessary.
-        let you = self.catalog.monster_types[self.hero.current_species.index()];
-        if you.emits_light() != 0 {
-            self.delete_light_source(
-                crate::display::light::LS_MONSTER,
-                crate::display::light::LightId::Hero,
-            );
-        }
+        // (potentially affecting bones); becoming one updates the hero's light
+        // source to match the new form. Temporarily ungenocide if necessary.
         let slime = PM_GREEN_SLIME.index();
         let flags = self.catalog.monster_vitals[slime].flags;
         self.catalog.monster_vitals[slime].flags = flags & !G_GENOD;
