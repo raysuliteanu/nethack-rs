@@ -27,14 +27,20 @@ line; it needs no report. A search of the issues and pull requests of
 NetHack/NetHack on GitHub, by each open entry's functions, found none of
 them reported.
 
+When the port moved to NetHack 5.0.1 (`08eef34d8`), every entry was checked
+against it. An entry that 5.0.1 fixes ends with a line "Fixed in NetHack
+5.0.1", saying how, and its bug-compatible code is gone from the port; the
+places an entry names are those of 5.0.1 where they moved.
+
 ## Open
 
 ### UB-001: groff check treats "no nroff" as groff
 
-- **Where:** `sys/unix/hints/include/misc.500`, lines 75 and 92.
-- **Bug:** line 75 sets `NROFFISGROFF` to the `grep -c` count, which is `0`
-  when `nroff` is missing or not groff. Line 77 correctly tests `"0"`, but
-  line 92 tests `ifneq "$(NROFFISGROFF)" ""`, which is true for `0`. The
+- **Where:** `sys/unix/hints/include/misc.501`, lines 82 and 99
+  (`misc.500`, lines 75 and 92).
+- **Bug:** line 82 sets `NROFFISGROFF` to the `grep -c` count, which is `0`
+  when `nroff` is missing or not groff. Line 84 correctly tests `"0"`, but
+  line 99 tests `ifneq "$(NROFFISGROFF)" ""`, which is true for `0`. The
   groff-only block then runs `expr $(GROFFMINORVERSION) \>= 23` with an empty
   version.
 - **Symptom:** a build without `USE_MANDOC` on a host without nroff prints
@@ -69,9 +75,10 @@ them reported.
 
 - **Where:** `src/rnd.c`, `rn2()`, `rnl()`, `rnd()` and `d()`; the checks
   are compiled only when `NH_DEVEL_STATUS != NH_STATUS_RELEASED`, and 5.0.0
-  is released.
+  and 5.0.1 are released.
 - **Bug:** `RND(x)` is `isaac64_next_uint64() % x` with `x` converted to
-  64-bit unsigned. A negative `x` wraps to a divisor near 2^64, so the result
+  64-bit unsigned (in 5.0.1, `rng_mod()` takes that remainder, the same
+  way). A negative `x` wraps to a divisor near 2^64, so the result
   is the raw draw truncated to `int`, which can be negative or past `x`.
   `x == 0` divides by zero, which is undefined. In the builds tested, x86-64
   trapped (SIGFPE) and aarch64's `udiv` yielded 0, so the result was again
@@ -290,6 +297,9 @@ fix-up working.
   "revisit shop_keeper() readiness"): `getlev()` calls `find_lev_obj()` after
   `set_residency()`. No report needed.
 - **Port:** bug-compatible: `Game::load_saved_level()`.
+- Fixed in NetHack 5.0.1 (by that commit: `getlev()` calls `find_lev_obj()`
+  after `set_residency()`); the port is to do the same with the saved files
+  (phase 5 of [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
 
 ### UB-050: two wounded legs are asked about as one
 
@@ -461,6 +471,10 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `19c85c198` (2026-06-06,
   "Don't overflow svp.plname on restore"). No report needed.
 - **Port:** bug-compatible: `Game::restore_player_name()`.
+- Fixed in NetHack 5.0.1 (by that commit: `get_plname_from_file()` reads into
+  a local buffer and copies no more than its caller's buffer holds); the port
+  is to do the same with the saved files (phase 5 of
+  [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
 
 ### UB-083: DECgraphics is never turned on for a terminal that has it
 
@@ -494,6 +508,9 @@ fix-up working.
 - **Symptom:** the other line now applies.
 - **Fix:** write them oldest first, like the menu colors.
 - **Port:** bug-compatible: `Game::options_file()`.
+- Still there in NetHack 5.0.1, but `all_options_strbuf()` is called only by
+  `#saveoptions`, which 5.0.1 builds only with `SAVECONFIG`, off by default;
+  so the game cannot show it. The port keeps `Game::options_file()` unused.
 
 ### UB-086: a symbol line can read past its comma
 
@@ -513,6 +530,10 @@ fix-up working.
 - **Symptom:** the next start complains of the unknown option `active`.
 - **Fix:** add it for the menu only, as `optfn_symset()` does.
 - **Port:** bug-compatible: `Game::symbol_set_text()`.
+- Still there in NetHack 5.0.1, but the value for a configuration file
+  (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
+  `#saveoptions`, which needs `SAVECONFIG` (UB-085); so the game cannot show
+  it.
 
 ### UB-088: the glyph of water is called "flask of nwater"
 
@@ -653,6 +674,10 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
+- Partly fixed in NetHack 5.0.1: `macOS.501` builds `libnh.a` with
+  `libtool -static`. `linux.501`, lines 596 and 597, still archives
+  `../lib/lua/liblua.a` as a member, an archive that 5.0.1 no longer builds
+  (UB-107).
 
 ### UB-106: with `WANT_LIBNH`, `recover` needs a target that 5.0.1 removed
 
@@ -1451,7 +1476,8 @@ Move an entry here with a link to its report once it is filed.
 
 - **Where:** `src/nhlua.c`, `nhl_getmeminuse()` and `nhl_alloc()`.
 - **Bug:** `nhl_getmeminuse()` returns `lua_gc(L, LUA_GCCOUNT) * 1024 +
-  lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` returns -1
+  lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` (and Lua
+  5.5.1's, which 5.0.1 carries) returns -1
   while the collector is stopped internally (`GCSTPGC`, which Lua sets
   around `__gc` finalizers), so the sum is -1025, which as
   `uint32_t` is over any limit, and `nhl_alloc()` refuses every
@@ -1650,6 +1676,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** skip `set_bc()` unless `uchain` is on the floor.
 - **Reported:** 2026-12-19, [NetHack#1803](https://github.com/NetHack/NetHack/issues/1803).
 - **Port:** the same: `Game::remove_object()` panics.
+- Fixed in NetHack 5.0.1 (`make_blinded()` calls `set_bc()` only when the
+  chain is on the floor); the port does the same.
 
 ### UB-077: division by zero for a known "spell" without a level
 
@@ -1683,6 +1711,9 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-19, [NetHack#1805](https://github.com/NetHack/NetHack/issues/1805).
 - **Port:** bug-compatible until the worm is freed, when
   `Game::free_dead_monsters()` clears its squares.
+- Fixed in NetHack 5.0.1 (`flip_level()` flips the segments of any monster
+  with a `wormno`, after its priest or shopkeeper data); the port does the
+  same, and `Game::free_dead_monsters()` no longer clears squares.
 
 ### UB-102: `selection.randline()` off the map never ends
 
