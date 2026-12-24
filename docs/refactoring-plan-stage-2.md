@@ -375,6 +375,42 @@ verify`), each with exit status 0; `just port-coverage` unchanged at 4,825
 of 5,392. On macOS it was also run after each batch (the five type moves,
 the crate, groups 1 to 3, groups 4 to 7).
 
+## Where phase C starts
+
+Measured again on 2026-12-24, on release 0.3.0, after the move to NetHack
+5.0.1 added about 180 commits (NH-171; same method and rust-analyzer
+version; scripts and results in `tmp/dependency-graph-phase-c-start/`, not
+in version control). The scripts reproduce the phase B numbers exactly on
+the phase B tree, so the differences below are the code's.
+
+| | After phases A and B | Now |
+| --- | ---: | ---: |
+| `impl Game` functions | 4,602 | 4,639 |
+| reaching one or two groups, with callees | 23.5% | 23.6% |
+| reaching four groups or more, with callees | 70% | 70% |
+| functions in the call-graph cycle | 2,108 | 2,125 |
+| of those, calling `print_message()` | 657 | 658 |
+| functions that draw from the RNG | 1,060 | 1,064 |
+| largest module cycle, all edges | 190 of 199 | 190 of 199 |
+| largest module cycle, edges of three symbols or more | 152 | 153 |
+| references from `nethack-data` to the game | 0 | 0 |
+| functions that reach one group struct only | 235 | 242 |
+
+The 5.0.1 work changed nothing about the shape: the cycle grew by the
+functions 5.0.1 added, and `combat/hero_throwing` joined the module cycle
+through `#wizthrowranges`. `Game` has 21 fields (`oracle_offsets` and
+`strong_seed` went into their groups after the phase B table was made).
+
+The 242 functions that can become methods of a group struct without
+touching messages or the RNG, listed in `one-group-functions.tsv` there:
+`Options` 46, `Catalog` 42, `HeroExtras` 39, `Context` 34, `Interface` 27,
+`Display` 18, `Program` 10, `LevelGeneration` 8, `LevelExtras` 7,
+`CoreScript` 5, `DungeonState` 3, `Clock` 3. None of them reaches
+`print_message()`: it names `Game::window`, so a function that reports
+anything already reaches a second group. Calls through `dyn WindowPort`,
+function pointers and Lua are not followed, so each candidate is to be
+read before it moves.
+
 ## Carried over from stage 1
 
 Small items stage 1 left, each with its reason in the stage 1 plan:
