@@ -1030,6 +1030,11 @@ impl Game {
         context.digging.last_dig_time = context.digging.last_dig_time.wrapping_add(self.moves);
         let new_flags = self.flags.clone();
         self.flags = reader.structure(self.flags.clone())?;
+        // C indexes its names of menu styles with this.
+        let styles = crate::flags::MENU_TRADITIONAL.0..=crate::flags::MENU_PARTIAL.0;
+        if !styles.contains(&self.flags.menu_style.0) {
+            return Err(SaveError::Invalid("menu style"));
+        }
         // The player can ask for another mode than the saved one.
         self.instance_flags.deferred_x = new_flags.explore && !self.flags.explore;
         if self.wizard_mode {
@@ -1577,4 +1582,79 @@ impl Game {
 fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
     let digits = reader.text(14)?;
     crate::support::calendar::time_from_digits(&digits, now).ok_or(SaveError::Invalid("date"))
+}
+
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::path::Path;
+
+    use crate::game::Game;
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::startup::StartupOptions;
+
+    /// A game for seed 1, made with `new_game()` if `new`; prompts get `keys`.
+    fn game(new: bool, keys: &[u8]) -> Game {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "fuzzer".to_owned(),
+            data_directory: Some(crate::REFERENCE_DAT_DIR.into()),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        window.push_input(keys);
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        if new {
+            game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+                .expect("seed 1 makes a game");
+        }
+        game
+    }
+
+    /// The save file of a new game that `damage` changed first.
+    fn damaged_save(damage: impl FnOnce(&mut Game)) -> Vec<u8> {
+        let mut game = game(true, &[]);
+        damage(&mut game);
+        assert!(game.save_game(), "the game saves");
+        game.playground
+            .read(&game.save_file_name())
+            .expect("the game was saved")
+    }
+
+    /// What restoring `save` and then doing `then` panicked with, if it did.
+    fn panic_from(save: &[u8], then: impl FnOnce(&mut Game)) -> Option<String> {
+        let failure = catch_unwind(AssertUnwindSafe(|| {
+            let mut game = game(false, &[b'n', 0x1b, 0x1b, 0x1b]);
+            let name = game.save_file_name();
+            game.playground.write(&name, save).expect("in memory");
+            assert!(game.restore_saved_game(), "the game is restored");
+            then(&mut game);
+        }))
+        .err()?;
+        let text = failure.downcast_ref::<&str>().map(|t| (*t).to_owned());
+        Some(
+            text.or_else(|| failure.downcast_ref::<String>().cloned())
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Restoring `save` fails as C's error() ends the game, before `then`
+    /// can use what the file holds.
+    fn assert_refused(save: &[u8], then: impl FnOnce(&mut Game)) {
+        let failure = panic_from(save, then);
+        assert_eq!(failure.as_deref(), Some("Error restoring old game."));
+    }
+
+    #[test]
+    fn impossible_menu_styles_are_refused() {
+        let save = damaged_save(|g| g.flags.menu_style = crate::flags::MenuStyle(9));
+        assert_refused(&save, |g| {
+            g.all_options_command();
+        });
+    }
 }
