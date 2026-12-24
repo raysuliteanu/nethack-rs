@@ -1549,6 +1549,10 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** don't learn from a book that is no longer a spellbook.
 - **Reported:** 2026-12-19, [NetHack#1804](https://github.com/NetHack/NetHack/issues/1804).
 - **Port:** as C on arm64: `Game::percent_success()`.
+- Fixed in NetHack 5.0.1 (`learn()` stops when the book is gone or has
+  become blank paper, `book_disappears()` stops the studying, and
+  `percent_success()` adds nothing for a spell without a level); the port
+  does the same.
 
 ### UB-078: `#wizfliplevel` tears a shopkeeper's long worm tail off
 

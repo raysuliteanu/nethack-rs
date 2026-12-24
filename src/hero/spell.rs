@@ -298,6 +298,10 @@ impl Game {
     /// C: spell.c:book_disappears()
     pub(crate) fn book_disappears(&mut self, book: ObjectId) {
         if self.context.action.spellbook.book == Some(book) {
+            let reading = matches!(&self.context.loop_state.occupation, Some(o) if o.action == OccupationAction::Learn);
+            if reading {
+                self.stop_occupation();
+            }
             self.forget_book();
         }
     }
@@ -313,8 +317,15 @@ impl Game {
     /// Goes on studying, as an occupation: 1 if there is more.
     /// C: spell.c:learn()
     pub(crate) fn learn(&mut self) -> i32 {
-        // The book may be gone; nobody notices until its end.
         let book = self.context.action.spellbook.book;
+        // The book can be destroyed mid-study without interrupting the hero
+        // (burned by a fire explosion, for one); book_disappears() has
+        // forgotten it, so just stop.
+        if book.is_none_or(|b| self.objects.get(b).kind == SPE_BLANK_PAPER) {
+            self.context.action.spellbook.delay = 0;
+            self.context.action.spellbook.book_id = 0;
+            return 0;
+        }
         let lenses = self
             .hero_extras
             .worn
@@ -1605,12 +1616,10 @@ impl Game {
         let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
             chance -= nethack_data::support::util::integer_sqrt(900 * difficulty + 2000);
-        } else {
-            // Upstream bug UB-077 (docs/upstream-bugs.md): C divides by zero
-            // for a book without a level, which gives 0 on arm64.
-            chance += (15 * -difficulty)
-                .checked_div(spell_level)
-                .map_or(0, |learning| learning.min(20));
+        } else if spell_level > 0 {
+            // A spell without a level (blank paper) adds nothing.
+            let learning = 15 * -difficulty / spell_level;
+            chance += learning.min(20);
         }
         chance = chance.clamp(0, 120);
         let small = self.catalog.object_types.types[SMALL_SHIELD.index()].weight as i32;
