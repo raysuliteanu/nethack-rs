@@ -197,10 +197,10 @@ impl Game {
         let map_only = refresh_flags & DOCRT_MAP_ONLY != 0;
         let redraw_only = refresh_flags & DOCRT_REFRESH != 0;
         let no_clearing = refresh_flags & DOCRT_NOCLS != 0;
-        if self.hero.position.x == 0 || self.program.program_state.redrawing {
+        if self.hero.position.x == 0 || self.program.state.redrawing {
             return;
         }
-        self.program.program_state.redrawing = true;
+        self.program.state.redrawing = true;
         if redraw_only {
             self.redraw_map(false);
         } else if self.hero.swallowed {
@@ -227,7 +227,7 @@ impl Game {
             self.update_inventory();
             self.display_state.redraw_status = true;
         }
-        self.program.program_state.redrawing = false;
+        self.program.state.redrawing = false;
     }
 
     /// Resends the map the glyph buffer holds to the window port.
@@ -511,7 +511,7 @@ impl Game {
     /// game is under way.
     /// C: invent.c:update_inventory()
     pub(crate) fn update_inventory(&mut self) {
-        if !self.program.program_state.in_move_loop || self.suppress_map_output() {
+        if !self.program.state.in_move_loop || self.suppress_map_output() {
             return;
         }
         let save_suppress_price = self.instance_flags.suppress_price;

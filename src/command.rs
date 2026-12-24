@@ -1024,7 +1024,7 @@ impl Game {
         self.action_context.hero_moved = true;
         self.flush_screen(true);
         // ESC can start a meta key here, with option `altmeta`.
-        self.program.program_state.input_state = InputState::Command;
+        self.program.state.input_state = InputState::Command;
         let mut key = 0;
         // With number_pad, only a key of its own starts a count.
         let counts = !self.key_bindings.num_pad || {
@@ -1032,7 +1032,7 @@ impl Game {
             key == self.key_bindings.special_key(SpecialKey::Count)
         };
         if counts {
-            self.program.program_state.input_state = InputState::Command;
+            self.program.state.input_state = InputState::Command;
             (key, self.command_count) = self.get_count(None, 0, LARGEST_INT, 0);
         }
         self.last_command_count = self.command_count;
@@ -1156,7 +1156,7 @@ impl Game {
     /// click also runs its command, but later.
     /// C: cmd.c:readchar_poskey()
     pub(crate) fn read_position_input(&mut self) -> Input {
-        self.program.program_state.input_state = InputState::Position;
+        self.program.state.input_state = InputState::Position;
         let input = self.read_input();
         if let Input::Click { x, y, button } = input {
             self.click_to_command(Coord { x, y }, button);
@@ -1171,7 +1171,7 @@ impl Game {
         loop {
             let input = self.window.poll_key();
             match self.window.take_signal() {
-                Some(signal) if self.program.program_state.ending => {
+                Some(signal) if self.program.state.ending => {
                     self.stop_report(signal);
                     return input;
                 }
@@ -1198,19 +1198,19 @@ impl Game {
     /// C: end.c:done_hangup()
     fn stop_report(&mut self, signal: Signal) {
         if signal == Signal::HangUp {
-            self.program.program_state.hung_up = true;
+            self.program.state.hung_up = true;
         }
-        self.program.program_state.output_stopped = true;
+        self.program.state.output_stopped = true;
     }
 
     /// The terminal is gone: saves the game and ends the program.
     /// C: cmd.c:end_of_input()
     fn end_of_input(&mut self) -> ! {
-        self.program.program_state.hung_up = true;
+        self.program.state.hung_up = true;
         if self.hero.level.dungeon == self.topology.special_dungeons.tutorial {
-            self.program.program_state.something_worth_saving = false;
+            self.program.state.something_worth_saving = false;
         }
-        if self.program.program_state.something_worth_saving {
+        if self.program.state.something_worth_saving {
             self.save_game();
         }
         self.window.exit_windows(None);
@@ -1340,7 +1340,7 @@ impl Game {
         } else {
             self.poll_key()
         };
-        let state = std::mem::take(&mut self.program.program_state.input_state);
+        let state = std::mem::take(&mut self.program.state.input_state);
         if input == Input::Key(ESC) && self.instance_flags.altmeta && state != InputState::Other {
             // "ESC c" means M-c.
             input = match self.read_raw_key() {

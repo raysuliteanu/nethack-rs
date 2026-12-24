@@ -757,8 +757,8 @@ impl Game {
         let process_id = reader.i32()?;
         let found = i32::from(reader.i8()?);
         if let Some(ledger) = ledger {
-            let why = if self.program.program_state.restoring == Restoring::No
-                && !self.program.program_state.saving
+            let why = if self.program.state.restoring == Restoring::No
+                && !self.program.state.saving
                 && process_id != self.program.process_id
             {
                 Some(format!(
@@ -802,7 +802,7 @@ impl Game {
         self.clock.level_left_at = reader.i64()?;
         let elapsed = self.clock.moves.wrapping_sub(self.clock.level_left_at);
         let here = self.hero.level;
-        let relative = self.program.program_state.restoring != Restoring::GameState;
+        let relative = self.program.state.restoring != Restoring::GameState;
         while reader.another(Stairway::SIZE)? {
             let mut stairway = reader.structure(Stairway {
                 position: NOWHERE,
@@ -1569,7 +1569,7 @@ impl Game {
     /// C: restore.c:restlevelfile()
     /// C: restore.c:restlevelstate()
     fn restore_game(&mut self, mut reader: SaveReader) -> Result<bool, SaveError> {
-        self.program.program_state.restoring = Restoring::GameState;
+        self.program.state.restoring = Restoring::GameState;
         self.restore_player_name(&mut reader)?;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         if !self.restore_game_state(&mut reader)? {
@@ -1578,7 +1578,7 @@ impl Game {
             self.save_level_and_free();
             self.delete_save_file();
             (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
-            self.program.program_state.restoring = Restoring::No;
+            self.program.state.restoring = Restoring::No;
             return Ok(false);
         }
         let dungeons = self.topology.dungeons.len();
@@ -1597,7 +1597,7 @@ impl Game {
             return Err(SaveError::Invalid("level"));
         }
         self.put_restored_level(here);
-        self.program.program_state.restoring = Restoring::Levels;
+        self.program.state.restoring = Restoring::Levels;
         (self.hero.stuck_to, self.hero.steed) = (None, None);
         while !reader.at_end() {
             let ledger = i32::from(reader.i8()?);
@@ -1610,9 +1610,9 @@ impl Game {
         reader.rewind();
         let _ = self.check_header(&mut reader, None)?;
         self.restore_player_name(&mut reader)?;
-        self.program.program_state.restoring = Restoring::CurrentLevel;
+        self.program.state.restoring = Restoring::CurrentLevel;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
-        self.program.program_state.something_worth_saving = true;
+        self.program.state.something_worth_saving = true;
         if !self.wizard_mode && !self.flags.explore {
             self.delete_save_file();
         }
@@ -1632,16 +1632,14 @@ impl Game {
         self.vision_reset();
         self.vision.full_recalc = true;
         self.run_timers(); // Expire all timers that have gone off while away.
-        self.program.program_state.restoring = Restoring::No;
-        if self.message_state.early_raw_messages != 0
-            && !self.program.program_state.beyond_savefile_load
-        {
+        self.program.state.restoring = Restoring::No;
+        if self.message_state.early_raw_messages != 0 && !self.program.state.beyond_savefile_load {
             // Give the player a chance to see them.
             self.message_state.early_raw_messages = 0;
             self.window.wait_synch();
         }
         (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
-        self.program.program_state.beyond_savefile_load = true;
+        self.program.state.beyond_savefile_load = true;
         self.redraw_screen();
         let messages = self.windows.message;
         self.clear_window(messages);
@@ -1657,7 +1655,7 @@ impl Game {
         self.save_level(&mut writer, ledger, true);
         if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
             // Don't attempt to make a panic save.
-            self.program.program_state.something_worth_saving = false;
+            self.program.state.something_worth_saving = false;
             panic!("restlevelfile: {why}");
         }
     }

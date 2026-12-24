@@ -223,8 +223,8 @@ impl Game {
     /// C: version.c:status_version()
     pub(crate) fn status_version(&self, indent: bool) -> String {
         let shows = |bit| self.flags.versinfo & bit != 0;
-        let mut name = Some(self.program.program_name.as_str())
-            .filter(|name| shows(SHOW_NAME) && !name.is_empty());
+        let mut name =
+            Some(self.program.name.as_str()).filter(|name| shows(SHOW_NAME) && !name.is_empty());
         let branch = GIT_BRANCH.filter(|_| shows(SHOW_BRANCH));
         let mut shows_number = shows(SHOW_NUMBER);
         match (name, branch) {

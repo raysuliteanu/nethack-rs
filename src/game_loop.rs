@@ -93,7 +93,7 @@ impl Game {
             self.show_quest_text(data_dir, message_id)?;
         }
         self.save_current_state();
-        self.program.program_state.something_worth_saving = true;
+        self.program.state.something_worth_saving = true;
         self.welcome(true);
         self.accessibility.notices_blocked -= 1; // Now monsters can be noticed.
         if self.accessibility.map_changes {
@@ -304,7 +304,7 @@ impl Game {
         }
 
         if !resuming {
-            self.program.program_state.beyond_savefile_load = true;
+            self.program.state.beyond_savefile_load = true;
             self.action_context.random_encoding = self.rng.roll(9000);
             self.set_wear_all();
             // Nothing carried counts as just picked up any more.
@@ -330,7 +330,7 @@ impl Game {
         }
         self.hero.previous_level.level = self.hero.level.level;
         self.action_context.hero_moved = false;
-        self.program.program_state.in_move_loop = true;
+        self.program.state.in_move_loop = true;
         if self.instance_flags.perm_invent {
             self.update_inventory();
         }

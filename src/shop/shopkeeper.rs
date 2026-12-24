@@ -176,7 +176,7 @@ impl Game {
     /// C: shknam.c:shkname()
     pub(crate) fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
         let mut name = self.shop_of(shopkeeper).name.clone();
-        if self.hallucination() && !self.program.program_state.game_over {
+        if self.hallucination() && !self.program.state.game_over {
             // C first asks for the monster's name, which is random.
             self.random_monster_name();
             let kinds = SHTYPES.iter().filter(|s| s.probability != 0).count() as i32;
@@ -765,7 +765,7 @@ impl Game {
             // Reset bill_p, need to re-calc player's occupancy too.
             self.shop_of_mut(shopkeeper).bill_state = BillState::Active;
             // Only do so if game is still ongoing.
-            if !self.program.program_state.game_over {
+            if !self.program.state.game_over {
                 self.check_special_room(false);
             }
         }

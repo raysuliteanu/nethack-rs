@@ -618,7 +618,7 @@ impl Game {
     /// C: files.c:set_savefile_name()
     /// C: files.c:set_error_savefile()
     pub fn save_file_name(&self) -> String {
-        let error = if self.program.program_state.error_save {
+        let error = if self.program.state.error_save {
             ".e"
         } else {
             ""

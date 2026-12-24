@@ -63,7 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             hook_keys.borrow_mut().give(&answer);
             return;
         }
-        if game.program.program_state.in_move_loop && !supplies.is_empty() {
+        if game.program.state.in_move_loop && !supplies.is_empty() {
             // Receive them now: a question that comes up meanwhile would
             // take the keys of the first command. This hook is out of the
             // game while it runs, so another one answers.

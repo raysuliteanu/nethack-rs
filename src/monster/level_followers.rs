@@ -600,7 +600,7 @@ impl Game {
 
         let bones = source == LevelSource::Bones;
         let passing_through = self.hero.level.level == 0
-            || self.program.program_state.restoring == crate::game::Restoring::Levels;
+            || self.program.state.restoring == crate::game::Restoring::Levels;
         self.level.monster_at.iter_mut().for_each(|m| *m = None);
         for monster in self.monsters.monster_chain(self.level.monsters) {
             if Some(monster) == self.hero.saved_steed {

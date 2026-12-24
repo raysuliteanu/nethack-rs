@@ -568,7 +568,7 @@ impl Game {
                 }
             ));
         }
-        if self.program.program_state.in_move_loop && (attribute == A_STR || attribute == A_CON) {
+        if self.program.state.in_move_loop && (attribute == A_STR || attribute == A_CON) {
             self.encumbrance_message();
         }
         true

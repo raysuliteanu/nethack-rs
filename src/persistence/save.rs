@@ -442,7 +442,7 @@ impl Game {
         // Levels of the same dungeon are kept relative to this one, as it may
         // come back in another game's dungeon.
         let here = self.hero.level;
-        let relative = self.program.program_state.restoring != Restoring::GameState;
+        let relative = self.program.state.restoring != Restoring::GameState;
         for stairway in &self.level.stairs {
             let mut stairway = stairway.clone();
             if relative && stairway.destination.dungeon == here.dungeon {
@@ -690,7 +690,7 @@ impl Game {
 
     /// C: save.c:savestateinlock()
     pub(super) fn save_state_for_recovery(&mut self) {
-        let was_saving = std::mem::replace(&mut self.program.program_state.saving, true);
+        let was_saving = std::mem::replace(&mut self.program.state.saving, true);
         let mut writer = SaveWriter::default();
         writer.i32(self.program.process_id);
         writer.i32(self.topology.ledger_no(self.hero.level));
@@ -698,7 +698,7 @@ impl Game {
         writer.header();
         self.save_player_id(&mut writer);
         self.save_game_state(&mut writer, false);
-        self.program.program_state.saving = was_saving;
+        self.program.state.saving = was_saving;
         if let Err(why) = self.write_level_file(0, &writer.finish().0) {
             self.print_message(&why);
         }
@@ -939,11 +939,11 @@ impl Game {
     /// C: files.c:create_savefile()
     /// C: files.c:open_savefile()
     pub fn save_game(&mut self) -> bool {
-        self.program.program_state.saving = true;
+        self.program.state.saving = true;
         self.accessibility.notices_blocked += 1;
         let saved = self.write_save_file();
         self.accessibility.notices_blocked -= 1;
-        self.program.program_state.saving = false;
+        self.program.state.saving = false;
         saved
     }
 
@@ -953,12 +953,12 @@ impl Game {
         self.hero.underwater |= std::mem::take(&mut self.instance_flags.saved_underwater);
         self.hero.buried |= std::mem::take(&mut self.instance_flags.saved_buried);
         self.place_objects_in_limbo();
-        if !self.program.program_state.something_worth_saving {
+        if !self.program.state.something_worth_saving {
             return false;
         }
         let name = self.save_file_name();
         let messages = self.windows.message;
-        if self.instance_flags.window_initialized && !self.program.program_state.hung_up {
+        if self.instance_flags.window_initialized && !self.program.state.hung_up {
             self.uncompress_file(&name);
             if self.program.playground.read(&name).is_ok() {
                 self.clear_window(messages);
@@ -1033,7 +1033,7 @@ impl Game {
         self.delete_level_file(here_ledger);
         self.delete_level_file(0);
         self.compress_file(&name);
-        self.program.program_state.something_worth_saving = false;
+        self.program.state.something_worth_saving = false;
         true
     }
 

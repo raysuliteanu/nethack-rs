@@ -273,7 +273,7 @@ impl Game {
         };
         let copies = matches("paste", 5) || matches("copy", 4);
         if matches("dump", 4) {
-            let name = &self.program.program_name;
+            let name = &self.program.name;
             let name = &name[name.len().saturating_sub(33)..];
             let (number, features, sanity) = crate::persistence::save_header::version_numbers();
             // C prints the numbers as they are, with eight digits at least.
@@ -400,7 +400,7 @@ impl Game {
             let file_code = self.role.file_code.unwrap_or_default();
             let _ = self.init_dungeons(&data_dir, false, file_code);
         }
-        let program = self.program.program_name.clone();
+        let program = self.program.name.clone();
         // What follows "-s" in the same argument is one of the list's.
         let mut wanted = arguments[1..].to_vec();
         if !arguments[0].starts_with("--") && arguments[0].len() > 2 {
@@ -480,10 +480,10 @@ impl Game {
     /// C: cfgfiles.c:get_configfile()
     /// C: cfgfiles.c:get_default_configfile()
     fn reveal_paths(&mut self) -> ! {
-        let name = if self.program.program_name.is_empty() {
+        let name = if self.program.name.is_empty() {
             "NetHack"
         } else {
-            &self.program.program_name
+            &self.program.name
         };
         let possessive = crate::object::names::grammar::possessive(name);
         let prefixes_in_use = crate::program::playground::PREFIXES_IN_USE;
@@ -830,7 +830,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     let mut game = Game::new(0, 0);
     game.glyph_buffer = std::rc::Rc::clone(&map);
     game.window = Box::new(TerminalWindowPort::new(map));
-    game.program.program_name = arguments.first().cloned().unwrap_or_default();
+    game.program.name = arguments.first().cloned().unwrap_or_default();
     crate::program::playground::share_files_with_group();
     game.end_hook = Some(Box::new(|game: &mut Game| {
         std::process::exit(game.program.exit_status);
@@ -922,7 +922,7 @@ impl Game {
     /// C: end.c:NH_abort()
     /// C: report.c:NH_panictrace_libc()
     fn fail(&mut self, text: &str, trace: &str) -> ! {
-        if std::mem::replace(&mut self.program.program_state.failing, true) {
+        if std::mem::replace(&mut self.program.state.failing, true) {
             std::process::abort();
         }
         self.status_lines.disabled = true;
@@ -932,7 +932,7 @@ impl Game {
             self.window.exit_windows(None);
             self.instance_flags.window_initialized = false;
         }
-        let state = &self.program.program_state;
+        let state = &self.program.state;
         println!(
             "{}",
             if state.game_over {
@@ -944,7 +944,7 @@ impl Game {
             }
         );
         if !self.wizard_mode {
-            let rebuild = if self.program.program_state.something_worth_saving {
+            let rebuild = if self.program.state.something_worth_saving {
                 "\nand it may be possible to rebuild."
             } else {
                 "."
@@ -957,10 +957,8 @@ impl Game {
                 println!("Report error to \"wizard\"{rebuild}");
             }
         }
-        if self.program.program_state.something_worth_saving
-            && self.instance_flags.debug_fuzzer == 0
-        {
-            self.program.program_state.error_save = true;
+        if self.program.state.something_worth_saving && self.instance_flags.debug_fuzzer == 0 {
+            self.program.state.error_save = true;
             if self.save_game()
                 && let Some(recover) = self.system_options.recover.clone()
             {

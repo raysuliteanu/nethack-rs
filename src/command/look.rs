@@ -740,7 +740,7 @@ impl Game {
         };
         let mode = self.instance_flags.terrain_mode;
         let submerged = self.is_submerged();
-        let hallucinating = self.hallucination() && !self.program.program_state.game_over;
+        let hallucinating = self.hallucination() && !self.program.state.game_over;
         let mut out_str = String::new();
         let mut first_match = String::new();
         let mut found = 0;
@@ -1188,7 +1188,7 @@ impl Game {
 
     /// [`Game::water_body_name`] for terrain `terrain`.
     fn water_body_name_as(&mut self, terrain: Terrain) -> String {
-        let hallucinating = self.hallucination() && !self.program.program_state.game_over;
+        let hallucinating = self.hallucination() && !self.program.state.game_over;
         let hero_level = self.hero.level;
         let (what, liquid) = match terrain {
             Terrain::LavaPool => ("molten", "lava"),

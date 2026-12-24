@@ -198,7 +198,7 @@ impl Game {
     /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
     /// C: do_name.c:hliquid()
     pub(crate) fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
-        if !self.hallucination() || self.program.program_state.game_over {
+        if !self.hallucination() || self.program.state.game_over {
             return preferred;
         }
         let i = self.rng.below_on_display_rng(HLIQUIDS.len() as i32 + 1);

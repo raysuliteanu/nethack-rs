@@ -221,7 +221,7 @@ impl Game {
                 nethack_data::tables::ids::GLYPH_OBJ_OFF
                     + nethack_data::tables::ids::GOLD_PIECE.0 as i32,
             ),
-            in_role_selection: self.program.program_state.in_role_selection,
+            in_role_selection: self.program.state.in_role_selection,
             hero_position: (self.hero.position.x != 0)
                 .then_some((self.hero.position.x, self.hero.position.y)),
             command_prompt: key_text(
@@ -318,7 +318,7 @@ impl Game {
             self.instance_flags.menu_headings.attribute,
             self.instance_flags.menu_headings.color,
         );
-        if self.program.program_state.game_over {
+        if self.program.state.game_over {
             attribute = TextAttribute::NONE.0;
             color = NO_COLOR;
         }
@@ -577,13 +577,13 @@ impl Game {
             self.print_message(&format!("{query} {line}"));
             return line;
         }
-        self.program.program_state.in_get_line = true;
+        self.program.state.in_get_line = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
         self.show_prompt(&format!("{query} "));
         let s = self.ask_window(|window| window.get_line(query));
         self.status_lines.disabled = old;
-        self.program.program_state.in_get_line = false;
+        self.program.state.in_get_line = false;
         s
     }
 
@@ -862,7 +862,7 @@ mod tests {
         // An answer outside the choices falls back to the default.
         assert_eq!(game.ask_yes_no("Pick?", "ab", b'z', false), b'z');
         assert!(game.ask_line("Call it:").is_empty());
-        assert!(!game.status_lines.disabled && !game.program.program_state.in_get_line);
+        assert!(!game.status_lines.disabled && !game.program.state.in_get_line);
     }
 
     #[test]

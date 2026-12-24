@@ -148,7 +148,7 @@ impl Game {
             || reveal_high_priest
             || !self.topology.is_named(self.hero.level, "astral")
             || self.monster_next_to_hero(monster)
-            || self.program.program_state.game_over
+            || self.program.state.game_over
         {
             let alignment = self.monster_alignment_type(monster);
             name.push_str(" of ");

@@ -128,7 +128,7 @@ impl Game {
         let (is_priest, is_minion, is_shopkeeper) = (m.is_priest, m.is_minion, m.is_shopkeeper);
         let (worn_mask, level, appearance) = (m.worn_mask, m.level, m.appearance);
         let appears_as_monster = m.appearance_kind() == APPEARANCE_MONSTER;
-        let game_over = self.program.program_state.game_over;
+        let game_over = self.program.state.game_over;
 
         if game_over {
             suppress |= SUPPRESS_HALLUCINATION;

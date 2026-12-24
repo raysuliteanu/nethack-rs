@@ -77,7 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The supplies come when the move loop first asks for a key, not
         // inside a prompt. A key asked for while they are given goes through
         // `next_input` too, as this hook is out of the game meanwhile.
-        if !game.prompt_waits && game.program.program_state.in_move_loop && !supplies.is_empty() {
+        if !game.prompt_waits && game.program.state.in_move_loop && !supplies.is_empty() {
             let next_input = next_input.clone();
             game.input_hook = Some(Box::new(move |game: &mut Game| next_input(game)));
             oracle_startup::give_supplies(game, &std::mem::take(&mut supplies));

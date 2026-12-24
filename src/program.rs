@@ -23,7 +23,7 @@ pub(crate) mod version;
 /// the program is in its run, its files and lock, the process, the mailbox
 /// and what the program exits with.
 pub struct Program {
-    pub program_state: crate::game::ProgramState,
+    pub state: crate::game::ProgramState,
     /// The start of this game's level file names, if the number of games is
     /// limited: "alock" for the first of them.
     /// C: gl.lock, if gl.locknum
@@ -51,7 +51,7 @@ pub struct Program {
     pub(crate) reserved: (i64, i32),
     /// What the program was started as, without its directory.
     /// C: gh.hname
-    pub(crate) program_name: String,
+    pub(crate) name: String,
     /// What the program ends with.
     pub(crate) exit_status: i32,
     /// The save file was converted by C's `sfctool`.
@@ -65,7 +65,7 @@ pub struct Program {
 impl Default for Program {
     fn default() -> Self {
         Self {
-            program_state: crate::game::ProgramState::default(),
+            state: crate::game::ProgramState::default(),
             numbered_lock: None,
             data_dir: std::path::PathBuf::from("."),
             data_files: std::collections::HashMap::new(),
@@ -74,7 +74,7 @@ impl Default for Program {
             mail: Default::default(),
             game_id: String::new(),
             reserved: (0, 100),
-            program_name: "nethack".to_owned(),
+            name: "nethack".to_owned(),
             exit_status: 0,
             converted_save_loaded: false,
             bones_ids: Default::default(),

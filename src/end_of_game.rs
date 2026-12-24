@@ -473,7 +473,7 @@ impl Game {
     /// quit.
     /// C: end.c:done()
     pub(crate) fn end_game_alive(&mut self, how: Death) -> ! {
-        if how == Death::Quit && self.program.program_state.output_stopped {
+        if how == Death::Quit && self.program.state.output_stopped {
             self.display_state.update_status = false;
             self.display_state.redraw_status = false;
             self.display_state.update_status_time = false;
@@ -521,7 +521,7 @@ impl Game {
                     self.window.exit_windows(None);
                     std::process::abort();
                 }
-                b'q' => self.program.program_state.output_stopped = true,
+                b'q' => self.program.state.output_stopped = true,
                 _ => {}
             }
         }
@@ -598,8 +598,8 @@ impl Game {
         const ACHIEVEMENT_BLIND: i8 = 13;
         /// C: ACH_NUDE
         const ACHIEVEMENT_NUDIST: i8 = 14;
-        self.program.program_state.game_over = true;
-        self.program.program_state.something_worth_saving = false;
+        self.program.state.game_over = true;
+        self.program.state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
         self.clock.play_time.total += self.clock.now - self.clock.play_time.counted_until;
@@ -625,7 +625,7 @@ impl Game {
         }
         self.window.wait_synch(); // Flush screen output.
         // From here an interrupt stops the report, and a hangup ends it.
-        self.program.program_state.ending = true;
+        self.program.state.ending = true;
         let leaves_bones = how < Death::Genocided && self.can_leave_bones();
         if leaves_bones {
             self.place_rolling_boulder();
@@ -725,7 +725,7 @@ impl Game {
         }
 
         let rises_as = self.hero.rises_as;
-        if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program.program_state.output_stopped {
+        if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program.state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.monster_types[rises_as as usize];
             let what = an(species_name(&t, self.hero_own_form_is_female()));
@@ -760,7 +760,7 @@ impl Game {
         self.windows.map = WindowId::ERROR;
         self.windows.status = WindowId::ERROR;
         self.windows.message = WindowId::ERROR;
-        let stopped = self.program.program_state.output_stopped;
+        let stopped = self.program.state.output_stopped;
         let end = if !stopped || self.flags.tombstone {
             Some(self.window.create_window(WindowKind::Text))
         } else {
@@ -809,7 +809,7 @@ impl Game {
     /// here the end hook does (ADR 0011).
     /// C: end.c:nh_terminate()
     pub(crate) fn leave_program(&mut self) -> ! {
-        self.program.program_state.in_move_loop = false;
+        self.program.state.in_move_loop = false;
         self.core_call(crate::lua::core_state::NHCORE_GAME_EXIT);
         self.core_done();
         self.end_program();
@@ -931,8 +931,8 @@ impl Game {
     /// C: end.c:disclose()
     /// C: end.c:should_query_disclose_option()
     fn disclose_ending(&mut self, how: Death, killer: Killer, taken: bool) {
-        if !self.program.program_state.output_stopped {
-            self.program.program_state.output_stopped = self.show_disclosures(how, killer, taken);
+        if !self.program.state.output_stopped {
+            self.program.state.output_stopped = self.show_disclosures(how, killer, taken);
         }
     }
 
@@ -1094,7 +1094,7 @@ impl Game {
     /// C: windows.c:dump_forward_putstr()
     fn write_ending(&mut self, window: Option<WindowId>, line: &str) {
         self.write_to_dump_log(line);
-        if let Some(window) = window.filter(|_| !self.program.program_state.output_stopped) {
+        if let Some(window) = window.filter(|_| !self.program.state.output_stopped) {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
     }
@@ -1225,7 +1225,7 @@ impl Game {
         let score = self.hero.score_experience;
         let line = format!("{who}{fate} with {score} point{},", plural_ending(score));
         self.write_ending(window, &line);
-        let window = window.filter(|_| !self.program.program_state.output_stopped);
+        let window = window.filter(|_| !self.program.state.output_stopped);
         if let Some(window) = window {
             self.list_artifacts(window, &artifacts);
         }
