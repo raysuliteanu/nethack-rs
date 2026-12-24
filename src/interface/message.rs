@@ -184,7 +184,7 @@ impl Game {
             }
         }
 
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.interface.message_state.showing_message = false;
             self.recalculate_vision(0);
             self.interface.message_state.showing_message = true;

@@ -136,7 +136,7 @@ impl Game {
                 return;
             }
             self.hero.properties[STRANGLED].intrinsic = 6;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             let name = self.simple_object_names(amulet);
             let how = if strangled {
                 "still constricts"
@@ -148,7 +148,7 @@ impl Game {
             self.make_known(AMULET_OF_STRANGULATION);
         } else if strangled && !self.can_be_strangled(Creature::Hero) {
             self.hero.properties[STRANGLED].intrinsic = 0;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.you("are no longer being strangled.");
         }
     }
@@ -384,7 +384,7 @@ impl Game {
             self.your("body transforms, but there is still slime on you.");
             self.make_slimed(10, None);
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.see_monsters();
         self.encumbrance_message();
         self.retouch_equipment(DropUntouchable::Weapons);
@@ -807,7 +807,7 @@ impl Game {
                 self.objects.get_mut(armor).kind.0 +=
                     GRAY_DRAGON_SCALES.0 - GRAY_DRAGON_SCALE_MAIL.0;
                 self.observe_object(armor);
-                self.display_state.update_status = true; // AC is changing.
+                self.display.display_state.update_status = true; // AC is changing.
             }
             self.worn.skin = Some(armor);
             self.worn.body_armor = None;
@@ -1083,8 +1083,8 @@ impl Game {
         }
         self.new_form_escapes_trap();
         self.check_strangling(true); // Maybe start strangling.
-        self.display_state.update_status = true;
-        self.vision.full_recalc = true;
+        self.display.display_state.update_status = true;
+        self.display.vision.full_recalc = true;
         self.see_monsters();
         self.encumbrance_message();
         self.retouch_equipment(DropUntouchable::Weapons);
@@ -1533,8 +1533,8 @@ impl Game {
             self.hero_dies(Death::Died, Killer::By(&cause));
         }
         self.set_multi_turn(0);
-        self.display_state.update_status = true;
-        self.vision.full_recalc = true;
+        self.display.display_state.update_status = true;
+        self.display.vision.full_recalc = true;
         self.encumbrance_message();
         self.update_inventory();
         if let Some(steed) = self.hero.steed.filter(|_| was_flying && !self.flying()) {
@@ -1653,7 +1653,7 @@ impl Game {
         m.max_hit_points = self.hero.polymorph_max_hit_points;
         m.hit_points = half;
         self.hero.polymorph_hit_points -= half;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         Some(clone)
     }
 
@@ -1968,7 +1968,7 @@ impl Game {
             self.hero.properties[LEVITATION].blocked &= !WornSlots::SPECIAL;
         }
         self.steed_vs_stealth();
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// Sets the hero's form-given properties from `u.umonnum`.
@@ -2082,7 +2082,7 @@ impl Game {
         if self.interface.status_lines.initialized {
             self.status_initialize(true);
         } else {
-            self.display_state.redraw_status = true;
+            self.display.display_state.redraw_status = true;
         }
         // This has just done what that is meant to trigger.
         self.loop_state.lycanthropy_changes = 0;

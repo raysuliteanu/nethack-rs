@@ -230,7 +230,7 @@ impl Game {
         if water && punished {
             self.place_ball_and_chain_for(Some(ball_holder));
         }
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
     }
 
     /// Air everywhere, with clouds along the edges.
@@ -494,7 +494,7 @@ impl Game {
             self.print_message("Kaboom!!!  Boom!!  Boom!!");
             let turns = self.rng.range(20, 30);
             self.increment_intrinsic_timeout(nethack_data::tables::ids::DEAF, turns.into());
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             if !self.hero.invulnerable {
                 self.stop_occupation();
                 self.set_multi_turn(-3);

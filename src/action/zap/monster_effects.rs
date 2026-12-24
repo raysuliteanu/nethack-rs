@@ -125,7 +125,7 @@ impl Game {
         match kind {
             WAN_STRIKING | SPE_FORCE_BOLT => {
                 out.reveals = true;
-                out.learns = self.vision.can_see_location(at.x, at.y);
+                out.learns = self.display.vision.can_see_location(at.x, at.y);
                 let what = if kind == WAN_STRIKING {
                     "wand"
                 } else {
@@ -311,7 +311,7 @@ impl Game {
                     }
                 } else if t.symbol == S_MIMIC && stone {
                     // Waking it below reveals the mimic otherwise.
-                    if self.vision.can_see_location(x, y) {
+                    if self.display.vision.can_see_location(x, y) {
                         self.set_message_location(x, y);
                         self.report_mimic(monster, false);
                         self.reveal_mimic(monster);
@@ -361,7 +361,7 @@ impl Game {
         }
         if out.reveals
             && !self.monsters.get(monster).is_dead()
-            && self.vision.can_see_location(at.x, at.y)
+            && self.display.vision.can_see_location(at.x, at.y)
             && !self.can_spot_monster(monster)
         {
             self.map_invisible(at.x, at.y);
@@ -492,7 +492,7 @@ impl Game {
             let what = self.distant_name(saddle, Game::object_name);
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let what = if self.can_spot_monster(monster) {
                     format!("{whose} {what}")
                 } else {
@@ -941,7 +941,7 @@ impl Game {
             *noticed = true;
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} is released from {what}."));
-        } else if self.vision.can_see_location(x, y) && seen {
+        } else if self.display.vision.can_see_location(x, y) && seen {
             *noticed = true;
             self.print_message(&if i32::from(kind) == WEB {
                 format!("Something is released from {what}.")
@@ -1033,7 +1033,8 @@ impl Game {
         }
         // The hero notices if they see the trap close, tremble or whatever,
         // or sense the monster who becomes trapped.
-        *noticed = self.vision.can_see_location(at.x, at.y) || self.can_spot_monster(monster);
+        *noticed =
+            self.display.vision.can_see_location(at.x, at.y) || self.can_spot_monster(monster);
         if wakes {
             self.wake_up(monster, true);
         }
@@ -1233,7 +1234,7 @@ impl Game {
             } else {
                 self.hero_killed(monster);
             }
-        } else if self.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
+        } else if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
             self.map_invisible(x, y);
         }
     }

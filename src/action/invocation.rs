@@ -277,7 +277,7 @@ impl Game {
             (m.position.x, m.position.y)
         };
         if !(t.is_undead() || self.monsters.get(monster).is_vampire_shapeshifter())
-            || !self.vision.can_see_location(x, y)
+            || !self.display.vision.can_see_location(x, y)
         {
             return;
         }
@@ -376,7 +376,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         self.place_stairs(Coord { x, y }, false, false);
         self.update_location(x, y);
-        self.vision.full_recalc = true; // Everything changed.
+        self.display.vision.full_recalc = true; // Everything changed.
     }
 
     /// Changes the terrain at `at`, `distance` steps from the new stairs.
@@ -424,7 +424,7 @@ impl Game {
         } else {
             COULD_SEE
         };
-        self.vision.set_could_see_bits_at(x, y, sight);
+        self.display.vision.set_could_see_bits_at(x, y, sight);
 
         match distance {
             // Fire traps.

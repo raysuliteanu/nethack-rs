@@ -494,7 +494,10 @@ impl Game {
             return; // Probably putting previous item on.
         }
         let saw_monster = self.can_see_monster(monster);
-        let saw_place = self.vision.can_see_location(m.position.x, m.position.y);
+        let saw_place = self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y);
         let sees_invisible = self.has_property(SEE_INVIS);
         // Get a copy of monster's name before altering its visibility.
         let name = if sees_invisible {
@@ -658,7 +661,10 @@ impl Game {
             self.recalculate_vision(1);
             if !creation
                 && self.objects.get(best).lit
-                && self.vision.can_see_location(m.position.x, m.position.y)
+                && self
+                    .display
+                    .vision
+                    .can_see_location(m.position.x, m.position.y)
             {
                 let how = self.artifact_light_description(best);
                 let line = if saw_monster {
@@ -780,7 +786,7 @@ impl Game {
         if (self.flags.weaponstatus && unworn.contains(W_WEP))
             || (self.flags.armorstatus && unworn.intersects(W_ARMOR))
         {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         self.update_inventory();
         self.recalculate_telepathy_range();
@@ -857,7 +863,7 @@ impl Game {
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))
         {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         self.update_inventory();
         self.recalculate_telepathy_range();

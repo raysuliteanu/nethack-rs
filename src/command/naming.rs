@@ -181,7 +181,7 @@ impl Game {
                     | crate::monster::creation::APPEARANCE_OBJECT
             )
             || (m.invisible && !self.see_invisible());
-        let seen = self.vision.can_see_location(x, y) || self.see_with_infrared(monster);
+        let seen = self.display.vision.can_see_location(x, y) || self.see_with_infrared(monster);
         (self.senses_monster(monster) || (seen && !hidden)).then_some(monster)
     }
 

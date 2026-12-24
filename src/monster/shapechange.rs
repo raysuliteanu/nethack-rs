@@ -971,7 +971,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         let no_hands = t.has_no_hands() || t.is_very_small();
         let him = self.monster_him(monster);
         let his = self.monster_his(monster);

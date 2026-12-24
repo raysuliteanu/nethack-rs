@@ -843,7 +843,7 @@ impl Game {
             self.spell_backfire(spell);
             let n = self.rng.roll(energy);
             self.hero.energy = (self.hero.energy - n).max(0);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             return Err(ECMD_TIME);
         } else if sp_know <= KEEN / 200 {
             self.you("strain to recall the spell.");
@@ -873,7 +873,7 @@ impl Game {
             self.you_feel("the amulet draining your energy away.");
             let drained = self.rng.roll(2 * energy);
             self.hero.energy = (self.hero.energy - drained).max(0);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             result = ECMD_TIME;
         }
         if energy > self.hero.energy {
@@ -908,7 +908,7 @@ impl Game {
         if confused || self.rng.roll(100) > chance {
             self.you("fail to cast the spell correctly.");
             self.hero.energy -= energy / 2;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             return Err(ECMD_TIME);
         }
         Ok(energy)
@@ -920,7 +920,7 @@ impl Game {
         let hero = self.hero.position;
         nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }) <= 10
             && crate::dungeon::level::is_on_map(x, y)
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
             && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
     }
 
@@ -983,7 +983,7 @@ impl Game {
             return true;
         }
         let unseen = center != hero
-            && !self.vision.can_see_location(x, y)
+            && !self.display.vision.can_see_location(x, y)
             && !self
                 .monster_at_position(x, y)
                 .is_some_and(|m| self.can_spot_monster(m));
@@ -1035,7 +1035,7 @@ impl Game {
             self.hero.dy = center_y + self.rng.roll(3) - 2;
             let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
             if !crate::dungeon::level::is_on_map(x, y)
-                || !self.vision.can_see_location(x, y)
+                || !self.display.vision.can_see_location(x, y)
                 || self.terrain_at(x, y) <= crate::dungeon::level::Terrain::DrawbridgeWall
                 || self.hero.swallowed
             {
@@ -1074,7 +1074,7 @@ impl Game {
         energy: i32,
     ) -> i32 {
         self.hero.energy -= energy;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.exercise(A_WIS, true);
         // An object for the spell to act through.
         let pseudo = self.make_object(object_type, false, false);

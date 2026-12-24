@@ -152,7 +152,7 @@ impl Game {
     /// Whether monster `monster` sounds near, for what the hero hears.
     pub(crate) fn sounds_near(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let range = if self.vision.could_see(m.position.x, m.position.y) {
+        let range = if self.display.vision.could_see(m.position.x, m.position.y) {
             BOLT_LIM + 1
         } else {
             BOLT_LIM - 3
@@ -169,7 +169,7 @@ impl Game {
         };
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         let class = self.objects.get(object).class;
         if class == POTION_CLASS {
             for (look, species) in [("milky", PM_GHOST), ("smoky", PM_DJINNI)] {
@@ -374,7 +374,7 @@ impl Game {
                 | if recognize { SUPPRESS_IT } else { AUGMENT_IT };
             let senses = self.senses_monster(monster);
             if !senses
-                && self.vision.could_see(x, y)
+                && self.display.vision.could_see(x, y)
                 && self.monster_distance_to_hero(monster) <= 10 * 10
             {
                 self.map_invisible(x, y);
@@ -814,7 +814,7 @@ impl Game {
         }
         let m = self.monsters.get(monster).clone();
         let (x, y) = (m.position.x, m.position.y);
-        let seen_place = self.vision.can_see_location(x, y);
+        let seen_place = self.display.vision.can_see_location(x, y);
         let seen = self.can_see_monster(monster);
         let object_seen = object.is_some() && seen;
         // When using defensive choice to run away, we want monster to avoid
@@ -1237,7 +1237,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let seen_place = self.vision.can_see_location(x, y);
+        let seen_place = self.display.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
         if terrain.is_furniture()
             || matches!(terrain, Terrain::DrawbridgeUp | Terrain::DrawbridgeDown)
@@ -1892,9 +1892,9 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let trap = self.trap_at(at).expect("the trap it found");
-        let trap_visible = self.vision.can_see_location(at.x, at.y);
+        let trap_visible = self.display.vision.can_see_location(at.x, at.y);
         let seen = self.can_see_monster(monster);
-        if self.vision.can_see_location(x, y) || trap_visible {
+        if self.display.vision.can_see_location(x, y) || trap_visible {
             self.see_trap(trap);
         }
         if seen || trap_visible {
@@ -2131,7 +2131,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let seen_place = self.vision.can_see_location(x, y);
+        let seen_place = self.display.vision.can_see_location(x, y);
         let seen = self.can_see_monster(monster);
         let object_seen = object.is_some() && seen;
         let item = || object.expect("this use needs an item");

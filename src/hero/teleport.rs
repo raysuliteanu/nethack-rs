@@ -438,7 +438,7 @@ impl Game {
         }
         // Bypassing spelleffects(); apply energy cost directly.
         self.hero.energy -= energy;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         None
     }
 
@@ -1065,7 +1065,7 @@ impl Game {
         self.update_hero_regions();
         self.update_location(x0, y0);
         self.see_monsters();
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
         self.set_multi_turn(0);
         self.accessibility.notices_blocked += 1;
         self.recalculate_vision(0);

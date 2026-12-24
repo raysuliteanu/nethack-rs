@@ -841,17 +841,17 @@ impl Game {
             ));
         } else {
             let at = SYM_BOULDER + SYM_OFF_X;
-            self.symbols.override_primary_symbols[at] = symbol;
-            self.symbols.override_rogue_symbols[at] = symbol;
+            self.display.symbols.override_primary_symbols[at] = symbol;
+            self.display.symbols.override_rogue_symbols[at] = symbol;
             if !self.options.initial {
                 let set = if self.hero_on_rogue_level() {
                     GraphicsSet::Rogue
                 } else {
                     GraphicsSet::Primary
                 };
-                let shown = self.symbols.other_symbol(SYM_BOULDER, set);
+                let shown = self.display.symbols.other_symbol(SYM_BOULDER, set);
                 if shown != 0 {
-                    self.symbols.shown_symbols[at] = shown;
+                    self.display.symbols.shown_symbols[at] = shown;
                 }
                 self.options.needs_redraw = true;
             }
@@ -919,12 +919,12 @@ impl Game {
         let mut failed = None;
         let mut name = sets[0].1;
         for &(set, set_name) in sets {
-            if self.symbols.sets[set as usize].name.is_some() {
+            if self.display.symbols.sets[set as usize].name.is_some() {
                 failed = Some(());
                 continue;
             }
             name = set_name;
-            self.symbols.sets[set as usize].name = Some(name.to_owned());
+            self.display.symbols.sets[set as usize].name = Some(name.to_owned());
             if !self.read_symbol_set(set) {
                 failed = Some(());
                 self.clear_symbol_set(set, true);
@@ -1620,7 +1620,7 @@ impl Game {
         } else {
             GraphicsSet::Rogue
         };
-        self.symbols.sets[set as usize].name = Some(value.to_owned());
+        self.display.symbols.sets[set as usize].name = Some(value.to_owned());
         if !self.read_symbol_set(set) {
             self.clear_symbol_set(set, true);
             self.config_error(&format!(
@@ -1629,7 +1629,7 @@ impl Game {
             return OptionResult::Error;
         }
         if set == GraphicsSet::Primary {
-            let has_name = self.symbols.sets[set as usize].name.is_some();
+            let has_name = self.display.symbols.sets[set as usize].name.is_some();
             self.switch_symbols(has_name);
         } else if !self.options.initial && self.hero_on_rogue_level() {
             self.assign_graphics(set);
@@ -1968,11 +1968,11 @@ impl Game {
                     return;
                 }
                 self.status_initialize(true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             O::Showscore | O::Showvers | O::Showexp | O::Time => {
                 self.status_initialize(true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             O::Fixinv | O::PriceQuotes | O::Sortpack | O::ImplicitUncursed | O::Wizweight => {
                 if !self.flags.invlet_constant {
@@ -1983,7 +1983,7 @@ impl Game {
             O::LitCorridor | O::DarkRoom => {
                 // Squares seen by night vision or lamplight change.
                 self.recalculate_vision(2);
-                self.vision.full_recalc = true;
+                self.display.vision.full_recalc = true;
                 if self.instance_flags.wc_color {
                     self.options.needs_redraw = true;
                 }
@@ -2067,10 +2067,11 @@ impl Game {
                 };
             }
             O::Boulder => {
-                let symbol = match self.symbols.override_primary_symbols[SYM_BOULDER + SYM_OFF_X] {
-                    0 => self.symbols.shown_symbols[SYM_OFF_O + ROCK_CLASS as usize],
-                    symbol => symbol,
-                };
+                let symbol =
+                    match self.display.symbols.override_primary_symbols[SYM_BOULDER + SYM_OFF_X] {
+                        0 => self.display.symbols.shown_symbols[SYM_OFF_O + ROCK_CLASS as usize],
+                        symbol => symbol,
+                    };
                 return char::from(symbol).to_string();
             }
             O::Catname | O::Dogname | O::Horsename => {

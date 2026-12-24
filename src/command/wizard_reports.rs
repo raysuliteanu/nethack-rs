@@ -238,7 +238,7 @@ impl Game {
         ];
         for y in 0..ROWNO as i16 {
             let row: String = (1..COLNO as i16)
-                .map(|x| match self.vision.could_see_bits_at(x, y) {
+                .map(|x| match self.display.vision.could_see_bits_at(x, y) {
                     _ if self.hero_at(x, y) => '@',
                     0 => ' ',
                     seen => char::from(b'0' + seen),
@@ -414,26 +414,26 @@ impl Game {
              sym   clr customcolor unicode utf8",
         );
         let colors = self.instance_flags.color_count;
-        let set = &self.symbols.sets[GraphicsSet::Primary as usize];
+        let set = &self.display.symbols.sets[GraphicsSet::Primary as usize];
         let mut title = format!(
             "#wizcustom: colorcount={colors} {}",
             set.name.as_deref().unwrap_or("default")
         );
-        if self.symbols.current_graphics == GraphicsSet::Primary && set.name.is_some() {
+        if self.display.symbols.current_graphics == GraphicsSet::Primary && set.name.is_some() {
             title.push_str(", active");
         }
         if let Some(handler) = set.handling.name() {
             title.push_str(&format!(", handler={handler}"));
         }
         for glyph in 0..MAX_GLYPH {
-            let map = self.glyph_map[glyph as usize];
+            let map = self.display.glyph_map[glyph as usize];
             if map.character.is_none() && map.custom_color == 0 {
                 continue;
             }
             let Some(name) = crate::display::glyph_customization::glyph_name(glyph) else {
                 continue;
             };
-            let symbol = self.symbols.shown_symbols[map.symbol_index as usize];
+            let symbol = self.display.symbols.shown_symbols[map.symbol_index as usize];
             let mut text = format!(
                 "[{glyph:04}] {name:<44} '\\{symbol:03}' {:02} {:011x} ",
                 map.color, map.custom_color

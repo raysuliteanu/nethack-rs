@@ -325,7 +325,7 @@ impl Game {
             let name = self.object_types.types[kind.index()].name.unwrap_or("");
             let damage = self.maybe_half_physical_damage(damage.max(1));
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         } else if self.hero.dz == 0 {
             self.dig_sideways(tool, digging_verb);
         } else {
@@ -1015,7 +1015,7 @@ impl Game {
             }
             self.update_location(hero.x, hero.y); // In case player is invisible.
         }
-        self.vision.full_recalc = true; // Everything changed.
+        self.display.vision.full_recalc = true; // Everything changed.
     }
 
     /// The cave grows at `at`, or if it `collapses` is filled.
@@ -1056,7 +1056,7 @@ impl Game {
             Terrain::Room
         };
         // Short-circuit vision recalc.
-        self.vision.set_could_see_bits_at(
+        self.display.vision.set_could_see_bits_at(
             x,
             y,
             crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,
@@ -1718,7 +1718,7 @@ impl Game {
         // A broken wand means the hero broke it, so blame them for it.
         self.level.traps[trap].made_by_hero = true;
         self.level.traps[trap].seen = false;
-        let in_sight = self.vision.can_see_location(x, y);
+        let in_sight = self.display.vision.can_see_location(x, y);
         if in_sight {
             self.see_trap(trap);
         } else if by_hero {
@@ -1765,7 +1765,7 @@ impl Game {
                 } else {
                     let turns = self.rng.range(4, 2) as u32;
                     self.set_hero_trapped(turns, TT_PIT);
-                    self.vision.full_recalc = true; // Vision limits change.
+                    self.display.vision.full_recalc = true; // Vision limits change.
                 }
                 if old_objects != new_objects {
                     self.pickup(1); // Something unearthed; detects pit.
@@ -2312,7 +2312,7 @@ impl Game {
                     self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                     shop_damage = Some("destroy");
                 }
-                if terrain != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
+                if terrain != Terrain::SecretDoor && self.display.vision.can_see_location(x, y) {
                     self.print_message_the("door is razed!");
                 }
                 self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;

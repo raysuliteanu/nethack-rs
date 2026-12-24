@@ -741,7 +741,7 @@ impl Game {
                 y: y - self.hero.dy as i16,
             }
         };
-        self.vision.full_recalc = true; // Hero has moved, recalc vision later.
+        self.display.vision.full_recalc = true; // Hero has moved, recalc vision later.
         let chain = self.chain_object();
         let hero = self.hero.position;
         if blind {

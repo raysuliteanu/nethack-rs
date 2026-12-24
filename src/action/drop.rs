@@ -700,7 +700,7 @@ impl Game {
             }
         } else if self.action_context.monster_moving
             && self.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
         {
             self.altar_object(object);
         } else if class == POTION_CLASS
@@ -729,7 +729,7 @@ impl Game {
         let hero_trapped = self.hero.trap_turns != 0 && here;
         let mut squished = false;
         if trapped.is_some() || hero_trapped {
-            if !verb.is_empty() && (self.vision.can_see_location(x, y) || here) {
+            if !verb.is_empty() && (self.display.vision.can_see_location(x, y) || here) {
                 let which = if self.blind() { "A" } else { "The" };
                 let falls = crate::object::names::grammar::verb_tense(None, verb);
                 let with = if monster.is_some() { "" } else { " with you" };
@@ -759,7 +759,7 @@ impl Game {
         if !squished && !verb.is_empty() {
             if self.blind() && here {
                 self.you_hear("a CRASH! beneath you.");
-            } else if !self.blind() && self.vision.can_see_location(x, y) {
+            } else if !self.blind() && self.display.vision.can_see_location(x, y) {
                 self.print_message_the(match kind {
                     TRAPDOOR if !seen => "boulder triggers and plugs a trap door.",
                     TRAPDOOR => "boulder plugs a trap door.",
@@ -882,7 +882,7 @@ impl Game {
             let seen = if pushed {
                 !self.blind()
             } else {
-                self.vision.can_see_location(x, y)
+                self.display.vision.can_see_location(x, y)
             };
             if !self.hero.underwater {
                 if seen {
@@ -903,7 +903,7 @@ impl Game {
             if fills && self.hero.underwater && hero == (Coord { x, y }) {
                 self.hero.underwater = false;
                 self.redraw_screen();
-                self.vision.full_recalc = true;
+                self.display.vision.full_recalc = true;
                 self.you("find yourself on dry land again!");
             } else if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
                 let resists = self.resists_fire(crate::monster::traits::Creature::Hero);
@@ -919,7 +919,7 @@ impl Game {
                 && if pushed {
                     !self.blind()
                 } else {
-                    self.vision.can_see_location(x, y) // The splash may change that.
+                    self.display.vision.can_see_location(x, y) // The splash may change that.
                 }
             {
                 self.print_message("It sinks without a trace!");
@@ -946,7 +946,7 @@ impl Game {
         blessed: bool,
         was_hero_s: bool,
     ) -> bool {
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         let plural = self.is_plural(object);
         if seen {
             let heats = self.the_object_with_verb(object, Some("heat"));
@@ -1035,8 +1035,14 @@ impl Game {
         let hero = self.hero.position;
         let (a, b) = (self.objects.get(one), self.objects.get(other));
         let kind = a.kind;
-        let visible = self.vision.can_see_location(a.position.x, a.position.y)
-            || self.vision.can_see_location(b.position.x, b.position.y);
+        let visible = self
+            .display
+            .vision
+            .can_see_location(a.position.x, a.position.y)
+            || self
+                .display
+                .vision
+                .can_see_location(b.position.x, b.position.y);
         let on_floor =
             a.location == crate::object::OBJ_FLOOR || b.location == crate::object::OBJ_FLOOR;
         let in_pack =
@@ -1094,7 +1100,7 @@ impl Game {
             .then_some((g.position.x, g.position.y));
         self.absorb_glob(stays, goes);
         if let Some((x, y)) = place {
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 self.update_location(x, y);
             }
             // A monster might be hiding under the glob that went away.
@@ -1472,7 +1478,7 @@ impl Game {
             }
             return false; // The caller finishes the drop.
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.object_transit_message(object, no_drop, chain_there, n, fall.gate);
         }
         if no_drop {
@@ -1652,7 +1658,7 @@ impl Game {
             self.migrate_object(object, &fall);
             dropped_count += quantity;
         }
-        if dropped_count != 0 && self.vision.can_see_location(x, y) {
+        if dropped_count != 0 && self.display.vision.can_see_location(x, y) {
             let gate = fall.gate;
             let what = if dropped_count == 1 {
                 "object falls"
@@ -1697,7 +1703,11 @@ impl Game {
             let zorkmids = self.currency(price);
             self.you(&format!("removed {price} {zorkmids} worth of goods!"));
             let m = self.monsters.get(shopkeeper);
-            if self.vision.can_see_location(m.position.x, m.position.y) {
+            if self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+            {
                 let player = self.player_name.clone();
                 if self.shop_of(shopkeeper).customer.is_empty() {
                     self.shop_of_mut(shopkeeper).customer.clone_from(&player);
@@ -1780,7 +1790,7 @@ impl Game {
             if !no_breaking && !soft {
                 if how == MIGR_WITH_HERO {
                     if self.break_test(object) {
-                        let seen = !self.blind() && self.vision.can_see_location(x, y);
+                        let seen = !self.blind() && self.display.vision.can_see_location(x, y);
                         self.break_message(object, seen);
                         if self.break_object(object, x, y, Breaker::Other) {
                             continue;

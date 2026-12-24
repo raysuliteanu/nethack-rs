@@ -59,7 +59,7 @@ impl Game {
             .position(|light| light.kind == type_ && light.id == id)
         {
             self.level_extras.lights.remove(index);
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         } else {
             // Upstream bug UB-069 (docs/upstream-bugs.md): a hero who turns
             // into something bright and back at once never had a light.
@@ -88,7 +88,7 @@ impl Game {
             },
         );
         // Make the light show up.
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
     }
 }
 
@@ -109,7 +109,7 @@ impl Game {
                 id: LightId::Flash,
             },
         );
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
         self.recalculate_vision(0);
         self.flush_screen(false);
         // The flash lights just the one spot.
@@ -162,9 +162,9 @@ impl Game {
         let n = self.level_extras.lights.len();
         self.level_extras.lights.retain(|l| l.id != LightId::Flash);
         if self.level_extras.lights.len() != n {
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         let mut any = false;
@@ -200,7 +200,7 @@ impl Game {
         if Self::is_candle(self.objects.get(source).kind) {
             self.level_extras.lights[i].range = self.candle_light_range(source);
             new.range = self.candle_light_range(destination);
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
         new.id = LightId::Object(destination);
         self.level_extras.lights.insert(0, new);
@@ -222,7 +222,7 @@ impl Game {
             .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(destination))
         {
             light_source.range = range;
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
     }
 

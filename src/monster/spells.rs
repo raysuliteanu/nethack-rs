@@ -153,7 +153,7 @@ impl Game {
     pub(crate) fn report_curse(&mut self, monster: MonsterId, undirected: bool) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        if self.can_see_monster(monster) && self.vision.could_see(x, y) {
+        if self.can_see_monster(monster) && self.display.vision.could_see(x, y) {
             let how = if undirected {
                 "all around, then curses"
             } else if self.hero.undetected || self.misplaced_hero(monster) == Some(Misplaced::Near)
@@ -198,7 +198,7 @@ impl Game {
     fn monster_spell_is_useless(&mut self, monster: MonsterId, spell: Spell) -> bool {
         let m = self.monsters.get(monster);
         if spell.needs_victim()
-            && (m.peaceful || !self.vision.could_see(m.position.x, m.position.y))
+            && (m.peaceful || !self.display.vision.could_see(m.position.x, m.position.y))
         {
             return true;
         }
@@ -573,7 +573,7 @@ impl Game {
                     self.print_monster_message(Some(monster), &format!("{name} suddenly {how}!"));
                 }
                 self.make_monster_invisible(monster, false);
-                if self.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
+                if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
                     self.map_invisible(x, y);
                 }
             }

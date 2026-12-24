@@ -545,16 +545,16 @@ impl Game {
                     } else {
                         0
                     };
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
-            if self.display_state.update_status {
+            if self.display.display_state.update_status {
                 continue;
             }
             let end = self.interface.status_lines.highlight_ends[field];
             if end > 0 && (next == 0 || end < next) && self.highlight_ends_by(field, end + 1) {
                 next = end;
                 if next < self.clock.moves {
-                    self.display_state.update_status = true;
+                    self.display.display_state.update_status = true;
                 }
             }
         }
@@ -567,7 +567,7 @@ impl Game {
             self.interface.status_lines.highlight_ends = [0; MAXBLSTATS];
             self.interface.status_lines.update_all = true;
         }
-        self.display_state.redraw_status = true;
+        self.display.display_state.redraw_status = true;
     }
 
     /// Forgets all rules but those for conditions.

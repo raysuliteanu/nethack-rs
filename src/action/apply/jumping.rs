@@ -286,7 +286,7 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return Some("You cannot jump there!");
         }
-        if !self.vision.can_see_location(x, y) {
+        if !self.display.vision.can_see_location(x, y) {
             return Some("You cannot see where to land!");
         }
         let at = self.hero.position;

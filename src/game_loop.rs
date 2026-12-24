@@ -320,7 +320,7 @@ impl Game {
             self.hero.movement = NORMAL_SPEED as i16;
             self.init_hero_track();
         }
-        self.display_state.redraw_status = true;
+        self.display.display_state.redraw_status = true;
         if resuming {
             let nethack_data::support::coord::Coord { x, y } = self.hero.position;
             self.read_engraving_at(x, y); // Subset of pickup().
@@ -468,14 +468,14 @@ impl Game {
             {
                 self.see_monsters();
             }
-            if self.vision.full_recalc {
+            if self.display.vision.full_recalc {
                 self.recalculate_vision(0);
             }
         }
-        if self.display_state.update_status || self.display_state.redraw_status {
+        if self.display.display_state.update_status || self.display.display_state.redraw_status {
             self.update_status_lines();
             self.cursor_on_hero();
-        } else if self.display_state.update_status_time {
+        } else if self.display.display_state.update_status_time {
             self.update_time_status();
             self.cursor_on_hero();
         }
@@ -528,7 +528,7 @@ impl Game {
             // Change level after rhack().
             self.do_deferred_level_change();
         }
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -543,7 +543,7 @@ impl Game {
             })
         {
             if self.flags.time && self.action_context.run_mode != 0 {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             let map = self.interface.windows.map;
             self.window.display_window(map, false);
@@ -581,7 +581,7 @@ impl Game {
         }
         self.loop_state.hero_sequence = self.clock.moves << 3;
         if self.flags.time && self.action_context.run_mode == 0 {
-            self.display_state.update_status_time = true;
+            self.display.display_state.update_status_time = true;
         }
 
         // Once-per-turn things.
@@ -804,7 +804,7 @@ impl Game {
                 0
             };
             if heal != 0 {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.hero.polymorph_hit_points += heal;
                 reached_full = self.hero.polymorph_hit_points == self.hero.polymorph_max_hit_points;
             }
@@ -821,7 +821,7 @@ impl Game {
                 heal += 1;
             }
             if heal != 0 {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.hero.hit_points += heal;
                 if self.hero.hit_points > self.hero.max_hit_points {
                     self.hero.hit_points = self.hero.max_hit_points;
@@ -865,7 +865,7 @@ impl Game {
             if self.hero.energy > self.hero.max_energy {
                 self.hero.energy = self.hero.max_energy;
             }
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             if self.hero.energy == self.hero.max_energy {
                 self.interrupt_multi_turn("You feel full of energy.");
             }
@@ -893,7 +893,7 @@ impl Game {
             }
             self.loop_state.occupation = None;
             // In case u.uhs changed.
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.set_multi_turn(0);
         } else if self.multi_turn >= 0 {
             self.set_multi_turn(0);

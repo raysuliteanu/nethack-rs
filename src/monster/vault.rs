@@ -196,7 +196,7 @@ impl Game {
                 !self.carried(ball) && o.position == (Coord { x, y })
             });
             if (self.hero_at(x, y) && !dead)
-                || (!force_show && self.vision.could_see(x, y))
+                || (!force_show && self.display.vision.could_see(x, y))
                 || ball_here
             {
                 return false;
@@ -207,7 +207,9 @@ impl Game {
                 }
                 self.clear_monster_from_vault_spot(monster);
             }
-            if self.terrain_at(x, y) == Terrain::Corridor && self.vision.can_see_location(x, y) {
+            if self.terrain_at(x, y) == Terrain::Corridor
+                && self.display.vision.can_see_location(x, y)
+            {
                 saw_corridor = true;
             }
             self.set_vault_terrain(spot.position, spot.terrain, spot.flags);
@@ -224,7 +226,7 @@ impl Game {
             self.delete_engraving_at(x, y);
             self.map_location(x, y, true); // Bypass vision.
             self.recalculate_block_point(x, y);
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
             self.guard_info_mut(guard).corridor_start += 1;
         }
         if saw_corridor {
@@ -866,11 +868,11 @@ impl Game {
                 self.delete_engraving_at(x, y);
                 // The message below tells that the walls are restored, so show
                 // it on the screen.
-                let seen = self.vision.could_see_bits_at(x, y);
+                let seen = self.display.vision.could_see_bits_at(x, y);
                 let all = crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE;
-                self.vision.set_could_see_bits_at(x, y, all);
+                self.display.vision.set_could_see_bits_at(x, y, all);
                 self.update_location(x, y);
-                self.vision.set_could_see_bits_at(x, y, seen);
+                self.display.vision.set_could_see_bits_at(x, y, seen);
                 self.block_point(x, y);
                 fixed = true;
             }
@@ -878,7 +880,9 @@ impl Game {
         if moved_gold || fixed {
             let m = self.monsters.get(guard);
             let (x, y) = (m.position.x, m.position.y);
-            if self.in_guard_corridor(guard, Coord { x, y }) || self.vision.can_see_location(x, y) {
+            if self.in_guard_corridor(guard, Coord { x, y })
+                || self.display.vision.can_see_location(x, y)
+            {
                 let name = self.monster_name_never_it_upper(guard);
                 self.print_message(&format!("{name} whispers an incantation."));
             } else {
@@ -926,7 +930,7 @@ impl Game {
         let from = m.position;
         let species = m.species;
         let under_hero = self.hero_at(at.x, at.y);
-        let seen = self.vision.can_see_location(at.x, at.y);
+        let seen = self.display.vision.can_see_location(at.x, at.y);
         if under_hero {
             // Grab the gold from between the hero's feet. If the guard is two
             // or more steps away, bring him closer first.
@@ -999,7 +1003,9 @@ impl Game {
         self.restore_vault_walls(guard);
         self.remove_corridor_and_guard(guard);
         let hero = self.hero.position;
-        if !dead && (self.in_guard_corridor(guard, hero) || self.vision.can_see_location(x, y)) {
+        if !dead
+            && (self.in_guard_corridor(guard, hero) || self.display.vision.can_see_location(x, y))
+        {
             if !told && sees_guard {
                 let name = self.monster_name_never_it(guard);
                 self.print_message(&format!("Suddenly, {name} disappears."));
@@ -1014,7 +1020,7 @@ impl Game {
     fn announce_angry_guard(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
-        if !self.vision.can_see_location(x, y) || !self.monster_visible(guard) {
+        if !self.display.vision.can_see_location(x, y) || !self.monster_visible(guard) {
             let what = if self.monster_carries(guard, TIN_WHISTLE).is_some() {
                 "the shrill sound of a guard's whistle"
             } else {
@@ -1401,7 +1407,7 @@ impl Game {
     /// C: vault.c:gd_move()
     fn guard_opens_spot(&mut self, guard: MonsterId, to: Coord, terrain: Terrain) -> bool {
         self.unblock_point(to.x, to.y); // Doesn't block light.
-        if self.vision.can_see_location(to.x, to.y) {
+        if self.display.vision.can_see_location(to.x, to.y) {
             self.update_location(to.x, to.y);
         }
         let flags = self.level.cell(to).expect("on the map").door_flags;

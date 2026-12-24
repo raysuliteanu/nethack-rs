@@ -366,7 +366,7 @@ impl Game {
         }
         self.take_monster_off_map(at.x, at.y);
         self.teleport_hero_to(at, MOVE_ALLOW_DRAG);
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         true
     }
 
@@ -734,11 +734,11 @@ impl Game {
             self.loop_state.dismounting = true;
             self.float_down(0, W_SADDLE);
             self.loop_state.dismounting = false;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.encumbrance_message();
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         } else {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         // Polearms behave differently when not mounted.
         if self.worn.weapon.is_some_and(|w| self.is_polearm(w)) {
@@ -1048,7 +1048,10 @@ impl Game {
                 self.teleport_hero(None);
                 let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
                 let controlled = self.has_property(TELEPORT_CONTROL) && !self.stunned();
-                if controlled || !self.vision.could_see(x, y) || self.distance_to_hero(x, y) >= 16 {
+                if controlled
+                    || !self.display.vision.could_see(x, y)
+                    || self.distance_to_hero(x, y) >= 16
+                {
                     self.learn_wand(object);
                 }
             }

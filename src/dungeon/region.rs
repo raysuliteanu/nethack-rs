@@ -247,7 +247,7 @@ impl Game {
                     if inside {
                         self.block_point(x, y);
                     }
-                    if self.vision.can_see_location(x, y) {
+                    if self.display.vision.can_see_location(x, y) {
                         self.update_location(x, y);
                     }
                 }
@@ -526,7 +526,7 @@ impl Game {
             for &(x, y) in &spots {
                 if self.hero_at(x, y) {
                     *within = true;
-                } else if self.vision.can_see_location(x, y) {
+                } else if self.display.vision.can_see_location(x, y) {
                     *seen += 1;
                 }
             }
@@ -551,7 +551,9 @@ impl Game {
         self.hero.underwater = underwater;
         if !self.blind() {
             for &(x, y) in &spots {
-                if crate::dungeon::level::is_on_map(x, y) && self.vision.can_see_location(x, y) {
+                if crate::dungeon::level::is_on_map(x, y)
+                    && self.display.vision.can_see_location(x, y)
+                {
                     self.update_location(x, y);
                 }
             }
@@ -585,7 +587,7 @@ impl Game {
             return false;
         }
         if !t.is_silent() {
-            if self.vision.can_see_location(x, y) || self.distance_to_hero(x, y) < 8 {
+            if self.display.vision.can_see_location(x, y) || self.distance_to_hero(x, y) < 8 {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} coughs!"));
             }

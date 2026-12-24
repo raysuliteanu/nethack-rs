@@ -308,7 +308,7 @@ impl Game {
                 let what = self.the(&what);
                 let end = if big_corpse { ", or vice versa!" } else { "." };
                 self.print_monster_message(Some(monster), &format!("{name} catches {what}{end}"));
-            } else if self.vision.can_see_location(x, y) {
+            } else if self.display.vision.can_see_location(x, y) {
                 let what = self.the_object_with_verb(food, Some("stop"));
                 self.print_message(&format!("{what}."));
             }
@@ -431,7 +431,7 @@ impl Game {
                 self.monsters.get_mut(monster).peaceful = true;
             }
             if !quietly
-                && self.vision.can_see_location(x, y)
+                && self.display.vision.can_see_location(x, y)
                 && self.creature_type(Creature::Hero).has_eyes()
             {
                 let name = self.monster_name_upper(monster);

@@ -55,9 +55,9 @@ impl Game {
         // Give release message before untrap in case it triggers a message.
         self.print_message(&format!("{who} released from {what}."));
         // Might float up if Levitation is being unblocked.
-        self.vision.full_recalc = true; // Vision limits can change (pit escape).
+        self.display.vision.full_recalc = true; // Vision limits can change (pit escape).
         self.free_hero_from_trap(true);
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         true

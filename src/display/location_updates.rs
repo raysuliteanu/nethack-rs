@@ -45,7 +45,7 @@ impl Game {
         let mut glyph = self.back_to_glyph(x, y);
         let position = Coord { x, y };
         let terrain = self.level.cell(position).expect("on the map").terrain;
-        if !self.vision.can_see_location(x, y) && !self.level.was_lit_at(position) {
+        if !self.display.vision.can_see_location(x, y) && !self.level.was_lit_at(position) {
             if terrain == Terrain::Room && glyph == self.map_symbol_glyph(S_room) {
                 glyph = if self.flags.dark_room && self.instance_flags.wc_color {
                     self.map_symbol_glyph(self.dark_room_symbol())
@@ -126,7 +126,7 @@ impl Game {
         };
         let mut glyph = self.object_to_glyph(object);
         if glyph_is_generic_object(glyph)
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
             && !self.hallucination()
         {
             let r = if self.hero.xray_range > 2 {
@@ -194,7 +194,7 @@ impl Game {
                 && let Some(e) = self.engraving_at(x, y)
                 && !self.covers_objects(x, y)
             {
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.level.engravings[e].revealed = true;
                 }
                 self.map_engraving(e, false);
@@ -268,7 +268,7 @@ impl Game {
     fn show_monster_or_warning(&mut self, x: i16, y: i16, monster_glyph: i32) {
         if glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph) {
             self.unmap_object(x, y);
-            if self.vision.can_see_location(x, y)
+            if self.display.vision.can_see_location(x, y)
                 && let Some(o) = self.visible_object_at(x, y)
             {
                 self.map_object(o, false);
@@ -652,7 +652,7 @@ impl Game {
         }
         let position = Coord { x, y };
         let index = crate::dungeon::level::cell_index(x, y);
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let region = self.visible_region_at(x, y);
             let lit = self.level.cell(position).expect("on the map").lit;
             self.level.set_was_lit(position, lit);

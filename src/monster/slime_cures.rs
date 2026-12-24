@@ -158,7 +158,7 @@ impl Game {
                         let m = self.monsters.get(monster);
                         let (x, y, confused) = (m.position.x, m.position.y, m.confused);
                         if confused {
-                            if self.vision.can_see_location(x, y) {
+                            if self.display.vision.can_see_location(x, y) {
                                 self.print_message("Oh, what a pretty fire!");
                             }
                             if seen {

@@ -133,7 +133,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         if !self.level.traps[trap].seen
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
             && self.can_see_monster(monster)
             && (is_pit(kind) || matches!(kind, BEAR_TRAP | HOLE | WEB))
         {
@@ -364,7 +364,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         let t = &self.level.traps[trap];
         if t.once && t.seen && self.rng.below(15) == 0 {
-            if in_sight && self.vision.can_see_location(x, y) {
+            if in_sight && self.display.vision.can_see_location(x, y) {
                 let line = if kind == ROCK {
                     let name = self.monster_name(monster);
                     format!("A trap door above {name} opens, but nothing falls out!")
@@ -428,7 +428,7 @@ impl Game {
         };
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         let mut killed = false;
         if !strike {
             if let Some(missile) = missile.filter(|_| seen) {
@@ -514,7 +514,7 @@ impl Game {
             // Same near/far threshold as mzapmsg().
             /// C: BOLT_LIM
             const BOLT_RANGE: i32 = 8;
-            let range = if self.vision.could_see(x, y) {
+            let range = if self.display.vision.could_see(x, y) {
                 BOLT_RANGE + 1
             } else {
                 BOLT_RANGE - 3
@@ -1134,7 +1134,7 @@ impl Game {
         let in_sight = self.sees_monster_in_trap(monster);
         let m = self.monsters.get(monster);
         let (x, y, weapon, inventory) = (m.position.x, m.position.y, m.weapon, m.inventory);
-        let see_it = self.vision.can_see_location(x, y);
+        let see_it = self.display.vision.can_see_location(x, y);
         let t = self.monster_type_of(monster);
         if !self.resists_magic(Creature::Monster(monster)) {
             // Lose spell energy.
@@ -1188,7 +1188,12 @@ impl Game {
     fn square_vibrates_under_monster(&mut self, monster: MonsterId, trap: usize) {
         let in_sight = self.sees_monster_in_trap(monster);
         let m = self.monsters.get(monster);
-        if !self.vision.can_see_location(m.position.x, m.position.y) || self.blind() {
+        if !self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y)
+            || self.blind()
+        {
             return;
         }
         self.see_trap(trap); // Before messages.
@@ -1299,7 +1304,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let in_sight = self.vision.can_see_location(x, y) && self.can_spot_monster(monster);
+        let in_sight = self.display.vision.can_see_location(x, y) && self.can_spot_monster(monster);
         self.update_location(x, y);
         if in_sight {
             let click = if self.deaf() { "" } else { "Click!  " };
@@ -1337,7 +1342,7 @@ impl Game {
     ) -> TrapResult {
         let at = self.level.traps[trap].position;
         let in_sight = self.can_see_monster(monster);
-        let sees = self.vision.can_see_location(at.x, at.y);
+        let sees = self.display.vision.can_see_location(at.x, at.y);
         let first = self.rng.dice(2, 4);
         let m = self.monsters.get(monster);
         let (x, y, species, most) = (m.position.x, m.position.y, m.species, m.max_hit_points);

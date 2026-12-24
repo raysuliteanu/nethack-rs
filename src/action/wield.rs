@@ -102,7 +102,7 @@ impl Game {
         if had_weapon != self.worn.weapon.is_some()
             && self.interface.status_lines.conditions.enabled[bare_handed]
         {
-            self.display_state.redraw_status = true;
+            self.display.display_state.redraw_status = true;
         }
         result
     }
@@ -774,7 +774,7 @@ impl Game {
         if self.worn.weapon == object
             && (is_ogre(self, self.worn.weapon) || is_ogre(self, old_weapon))
         {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         // Not said by the caller because it happens whenever Sunsword is
         // unwielded, from whatever cause.
@@ -832,7 +832,7 @@ impl Game {
         if on_off != self.hero.two_weapon {
             self.hero.two_weapon = on_off;
             if self.flags.weaponstatus {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
         }
     }

@@ -932,7 +932,7 @@ impl Game {
             self.set_weapon(Some(object));
             self.set_two_weapon(from.two_weapon);
             let at = self.projectile_position;
-            if self.vision.can_see_location(at.x, at.y) {
+            if self.display.vision.can_see_location(at.x, at.y) {
                 self.update_location(at.x, at.y);
             }
             self.flight_is_over(true);
@@ -995,7 +995,7 @@ impl Game {
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
             self.temporary_glyph_at(DISP_END, 0);
-            let in_view = self.vision.can_see_location(x, y);
+            let in_view = self.display.vision.can_see_location(x, y);
             self.break_message(object, in_view);
             if self.break_object(object, x, y, Breaker::HeroHolding) {
                 self.flight_is_over(true);
@@ -1019,7 +1019,7 @@ impl Game {
             && self.monsters.get(shopkeeper).is_shopkeeper
             && self.is_pick(object)
         {
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let who = self.monster_name_upper(shopkeeper);
                 let what = self.the_object_name(object);
                 self.print_message(&format!("{who} snatches up {what}."));
@@ -1056,11 +1056,11 @@ impl Game {
         if is_ball {
             self.drop_ball(x, y);
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.update_location(x, y);
         }
         if self.objects.contains(object) && self.objects.get(object).lit {
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
         self.flight_is_over(false);
     }
@@ -1295,7 +1295,7 @@ impl Game {
                     .filter(|&t| i32::from(self.level.traps[t].kind) == WEB)
                 && self.rng.below(3) == 0
             {
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     let what = self.your_object_name_capitalized(object);
                     self.print_message(&format!("{what} gets stuck in a web!"));
                     self.level.traps[web].seen = true;
@@ -1369,7 +1369,7 @@ impl Game {
                 if !tethered {
                     self.temporary_glyph_at(DISP_END, 0);
                 }
-                if self.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
+                if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(monster) {
                     self.map_invisible(x, y);
                 }
                 return (Some(monster), false);
@@ -1392,7 +1392,8 @@ impl Game {
             // 'I' present but no monster: erase; do this before showing the
             // object.
             let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
-            if crate::display::glyph_is_invisible(remembered) && self.vision.can_see_location(x, y)
+            if crate::display::glyph_is_invisible(remembered)
+                && self.display.vision.can_see_location(x, y)
             {
                 self.unmap_object(x, y);
                 self.update_location(x, y);
@@ -1428,7 +1429,7 @@ impl Game {
     /// to `at`.
     /// C: zap.c:bhit()
     fn ball_stops(&mut self, ball: ObjectId, previous: Coord, at: Coord) -> bool {
-        let seen = self.vision.can_see_location(at.x, at.y);
+        let seen = self.display.vision.can_see_location(at.x, at.y);
         let name = |g: &mut Self| {
             let name = g.distant_name(ball, Game::object_name);
             g.the_upper(&name)
@@ -1509,7 +1510,8 @@ impl Game {
         if !self.break_test(object) {
             return false;
         }
-        let in_view = !self.blind() && (from_inventory || self.vision.can_see_location(x, y));
+        let in_view =
+            !self.blind() && (from_inventory || self.display.vision.can_see_location(x, y));
         self.break_message(object, in_view);
         let breaker = if from_inventory {
             Breaker::HeroHolding

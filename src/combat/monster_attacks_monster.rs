@@ -619,7 +619,8 @@ impl Game {
         // Set up the visibility of action.
         self.fight_state.visible = [aggressor, defender].into_iter().any(|m| {
             let monster = self.monsters.get(m);
-            self.vision
+            self.display
+                .vision
                 .can_see_location(monster.position.x, monster.position.y)
                 && self.can_spot_monster(m)
         });
@@ -1364,7 +1365,7 @@ impl Game {
             self.update_location(x, y);
         } else {
             // Both alive, put them back.
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name_upper(defender);
                 let how = if a_type.digests() {
                     "regurgitated"
@@ -1396,7 +1397,11 @@ impl Game {
         if a.cancelled {
             return ATTACK_MISSED;
         }
-        if self.vision.can_see_location(a.position.x, a.position.y) {
+        if self
+            .display
+            .vision
+            .can_see_location(a.position.x, a.position.y)
+        {
             let name = self.monster_name_upper(aggressor);
             self.print_monster_message(Some(aggressor), &format!("{name} explodes!"));
         } else {

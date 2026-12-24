@@ -897,9 +897,9 @@ impl Game {
         };
         self.flags.inventory_order = defaults.inventory_order;
         self.instance_flags.previous_message_window = b's' as i8;
-        self.symbols.init_symbols();
+        self.display.symbols.init_symbols();
         self.switch_symbols(false);
-        self.symbols.init_rogue_symbols();
+        self.display.symbols.init_rogue_symbols();
         self.player_fruit = "slime mold".to_owned();
     }
 
@@ -940,9 +940,9 @@ impl Game {
         } else {
             GraphicsSet::Primary
         };
-        let boulder = self.symbols.other_symbol(SYM_BOULDER, set);
+        let boulder = self.display.symbols.other_symbol(SYM_BOULDER, set);
         if boulder != 0 {
-            self.symbols.shown_symbols[SYM_BOULDER + SYM_OFF_X] = boulder;
+            self.display.symbols.shown_symbols[SYM_BOULDER + SYM_OFF_X] = boulder;
         }
         self.reglyph_dark_room();
         self.reset_glyph_map(crate::display::GlyphMapTrigger::OptionChange);
@@ -967,7 +967,7 @@ impl Game {
             self.instance_flags.wc_ascii_map = false;
             self.instance_flags.wc_tiled_map = true;
         }
-        let current = self.symbols.current_graphics;
+        let current = self.display.symbols.current_graphics;
         self.apply_customizations(current, true, true);
         self.options.initial = false;
     }
@@ -1035,7 +1035,7 @@ impl Game {
     /// Shows the hero's warnings as `symbols`, where 0 is no change.
     /// C: options.c:assign_warnings()
     pub(crate) fn assign_warning_symbols(&mut self, symbols: &[u8]) {
-        for (shown, &symbol) in self.symbols.warning_symbols.iter_mut().zip(symbols) {
+        for (shown, &symbol) in self.display.symbols.warning_symbols.iter_mut().zip(symbols) {
             if symbol != 0 {
                 *shown = symbol;
             }

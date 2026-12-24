@@ -2090,7 +2090,7 @@ impl Game {
     pub(crate) fn sees_light_go_out(&self, object: ObjectId) -> bool {
         if self.objects.get(object).location == crate::object::OBJ_MINVENT {
             self.object_location(object)
-                .is_some_and(|(x, y)| self.vision.can_see_location(x, y))
+                .is_some_and(|(x, y)| self.display.vision.can_see_location(x, y))
         } else {
             !self.blind()
         }

@@ -142,7 +142,7 @@ impl Game {
             x += dx;
             y += dy;
             if !crate::dungeon::level::is_on_map(x, y)
-                || (range > 1 && !self.vision.could_see(x, y))
+                || (range > 1 && !self.display.vision.could_see(x, y))
             {
                 // Switch back to the place of the previous monster.
                 x -= dx;

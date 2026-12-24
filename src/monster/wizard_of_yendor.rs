@@ -455,7 +455,11 @@ impl Game {
         self.relocate_monster_to(monster, at);
         if let Some(object) = self.prize_on_floor(prize) {
             let m = self.monsters.get(monster);
-            if self.vision.can_see_location(m.position.x, m.position.y) {
+            if self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+            {
                 let name = self.monster_name_upper(monster);
                 let what = self.distant_name(object, Game::full_object_name);
                 self.print_message(&format!("{name} picks up {what}."));

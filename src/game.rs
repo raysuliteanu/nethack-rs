@@ -824,16 +824,9 @@ pub struct Game {
     /// game to game; none if there is to be no dumplog.
     /// C: sysopt.dumplogfile
     pub(crate) dump_log_format: Option<String>,
-    /// What the map window shows. A window port can share it.
-    /// C: gg.gbuf
-    pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
-    /// `flush_screen()` is running.
-    /// C: flushing
-    pub(crate) flushing: bool,
-    /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
-    pub vision: Box<crate::display::vision::Vision>,
-    /// C: disp
-    pub(crate) display_state: DisplayState,
+    /// The glyph buffer, the glyph map, vision, the symbols and what needs
+    /// updating: what the map display keeps.
+    pub display: crate::display::Display,
     /// The running program: its state, its files and lock, the process and
     /// what it exits with.
     pub program: crate::program::Program,
@@ -893,15 +886,6 @@ pub struct Game {
     /// them does not count as seeing them up close.
     /// C: gd.distantname
     pub(crate) naming_from_afar: i32,
-    /// The map symbols in use (`symbols.c`).
-    pub symbols: Box<crate::display::symbols::Symbols>,
-    /// How each glyph is drawn on this level.
-    /// C: glyphmap
-    pub glyph_map: Vec<crate::display::GlyphMap>,
-    /// C: gg.glyphmap_perlevel_flags
-    pub(crate) glyph_map_level_flags: u32,
-    /// `display.c`'s function statics.
-    pub(crate) display_statics: crate::display::DisplayStatics,
     /// Monsters an artifact like Sting warns of.
     /// C: gw.warn_obj_cnt
     pub(crate) warned_monster_count: i32,
@@ -937,14 +921,6 @@ pub struct Game {
     /// Extra messages for players who cannot see the map.
     /// C: a11y
     pub(crate) accessibility: Accessibility,
-    /// Each glyph's name in lower case, once one is asked for.
-    /// C: glyphid_cache
-    pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
-    /// The symbol set whose file was read last.
-    /// C: gs.symset_which_set
-    pub(crate) last_symbol_set_read: crate::display::symbols::GraphicsSet,
-    /// Customizations without a symbol set that the player was told of.
-    pub(crate) customization_complaints: u8,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
@@ -1031,10 +1007,7 @@ impl Game {
             interface: Default::default(),
             dungeon_state: Default::default(),
             dump_log_format: None,
-            glyph_buffer: Default::default(),
-            flushing: false,
-            vision: Box::default(),
-            display_state: DisplayState::default(),
+            display: Default::default(),
             program: Default::default(),
             off_level_lists: OffLevelLists::default(),
             level_extras: LevelExtras::default(),
@@ -1056,14 +1029,6 @@ impl Game {
             command_key: 0,
             move_attempt: 0,
             naming_from_afar: 0,
-            symbols: Box::default(),
-            // C's zeroed table until the first reset_glyphmap().
-            glyph_map: vec![
-                crate::display::GlyphMap::default();
-                nethack_data::tables::ids::MAX_GLYPH as usize
-            ],
-            glyph_map_level_flags: 0,
-            display_statics: Default::default(),
             warned_monster_count: 0,
             monster_generation_order: None,
             capitalized_monsters: None,
@@ -1076,9 +1041,6 @@ impl Game {
             options: Default::default(),
             config: Default::default(),
             accessibility: Accessibility::default(),
-            glyph_names: None,
-            last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
-            customization_complaints: 0,
             last_killer: Default::default(),
             bones_fruits: Vec::new(),
             strong_seed: None,

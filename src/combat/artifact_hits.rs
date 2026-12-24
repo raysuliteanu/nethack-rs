@@ -88,7 +88,9 @@ impl Game {
             Creature::Hero => false,
             Creature::Monster(m) => {
                 let m = g.monsters.get(m);
-                g.vision.can_see_location(m.position.x, m.position.y)
+                g.display
+                    .vision
+                    .can_see_location(m.position.x, m.position.y)
             }
         };
         let hero_attacks = attacker == Some(Creature::Hero);
@@ -580,7 +582,7 @@ impl Game {
                 if self.hero.energy > 0 {
                     self.hero.energy -= 1;
                 }
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.you("lose magical energy!");
             }
             return true;
@@ -602,7 +604,7 @@ impl Game {
             hero.max_energy += 1;
             hero.peak_energy = hero.peak_energy.max(hero.max_energy);
             hero.energy += 1;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.you("absorb magical energy!");
         }
         true

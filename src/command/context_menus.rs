@@ -595,7 +595,7 @@ impl Game {
         if seen_whole {
             let visible = spots
                 .iter()
-                .all(|&(x, y)| self.vision.can_see_location(x, y));
+                .all(|&(x, y)| self.display.vision.can_see_location(x, y));
             let remember = if here && area.get(x, y) && visible {
                 "are in"
             } else if here {

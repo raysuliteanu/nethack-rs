@@ -146,7 +146,7 @@ impl Game {
         if !water_plane {
             // Restore vision.
             self.redraw_screen();
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
     }
 
@@ -377,7 +377,7 @@ impl Game {
         self.recalculate_vision(2); // Unsee old position.
         self.hero.underwater = true;
         self.under_water(1);
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
     }
 
     /// The hero may teleport, or fall off a steed, out of water; `None` if

@@ -152,7 +152,7 @@ impl Game {
                         let you = &self.monster_types[self.hero.current_species.index()];
                         let cover =
                             top == Some(object) && self.hero.undetected && you.hides_under();
-                        learn_it = self.vision.can_see_location(x, y);
+                        learn_it = self.display.vision.can_see_location(x, y);
                         self.object_shock(object);
                         if cover {
                             self.hero_hide_under(); // The hero's cover might have been blown.
@@ -188,9 +188,9 @@ impl Game {
                 learn_it = result != 0;
             }
             WAN_STRIKING | SPE_FORCE_BOLT => {
-                learn_it = self.vision.can_see_location(x, y) || !self.deaf();
+                learn_it = self.display.vision.can_see_location(x, y) || !self.deaf();
                 if object_type == BOULDER {
-                    if self.vision.can_see_location(x, y) {
+                    if self.display.vision.can_see_location(x, y) {
                         self.print_message_the("boulder falls apart.");
                     } else {
                         self.you_hear("a crumbling sound.");
@@ -199,7 +199,7 @@ impl Game {
                 } else if object_type == STATUE {
                     if !self.break_statue(object) {
                         // It came to life instead.
-                    } else if !self.vision.can_see_location(x, y) {
+                    } else if !self.display.vision.can_see_location(x, y) {
                         self.you_hear("a crumbling sound.");
                     } else if self.hallucination() {
                         let name = self.random_monster_name();
@@ -211,7 +211,7 @@ impl Game {
                     let by_hero = !self.action_context.monster_moving;
                     let mut broke = self.break_test(object);
                     if broke {
-                        let in_view = !self.blind() && self.vision.can_see_location(x, y);
+                        let in_view = !self.blind() && self.display.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
                         let breaker = if by_hero {
                             crate::action::drop::Breaker::Hero
@@ -418,7 +418,7 @@ impl Game {
                 self.unblock_point(x, y);
                 self.recalculate_vision(0);
             }
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 self.update_location(x, y);
             }
         }
@@ -482,7 +482,7 @@ impl Game {
         let gloves = worn.gloves == Some(object);
         let mut drained = |attribute: usize| {
             self.hero.attribute_bonus.values[attribute] -= 1;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         };
         match kind {
             RIN_GAIN_STRENGTH if ring => drained(A_STR),
@@ -490,7 +490,7 @@ impl Game {
             RIN_ADORNMENT if ring => drained(A_CHA),
             RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= 1,
             RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= 1,
-            RIN_PROTECTION if ring => self.display_state.update_status = true,
+            RIN_PROTECTION if ring => self.display.display_state.update_status = true,
             HELM_OF_BRILLIANCE if helmet && mask.contains(W_ARMH) => {
                 drained(A_INT);
                 drained(A_WIS);
@@ -498,7 +498,7 @@ impl Game {
             GAUNTLETS_OF_DEXTERITY if gloves && mask.contains(W_ARMG) => drained(A_DEX),
             _ => {}
         }
-        if self.display_state.update_status {
+        if self.display.display_state.update_status {
             self.update_status_lines();
         }
         if self.objects.get(object).location == OBJ_INVENT {
@@ -745,7 +745,11 @@ impl Game {
         }
         if let Some(golem) = golem {
             let m = self.monsters.get(golem);
-            if self.vision.can_see_location(m.position.x, m.position.y) {
+            if self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+            {
                 let what = match species {
                     PM_IRON_GOLEM => "metal ",
                     PM_STONE_GOLEM | PM_CLAY_GOLEM => "lithic ",
@@ -1174,7 +1178,11 @@ impl Game {
                     self.destroy_object(object);
                 }
                 let m = self.monsters.get(born);
-                if self.vision.can_see_location(m.position.x, m.position.y) {
+                if self
+                    .display
+                    .vision
+                    .can_see_location(m.position.x, m.position.y)
+                {
                     let how = if turns_to_flesh {
                         "turns to flesh and "
                     } else {

@@ -130,7 +130,7 @@ impl Game {
             // Aquatic creatures only hide under water, not under objects.
             self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
-                && (!self.underwater() || !self.vision.could_see(x, y))
+                && (!self.underwater() || !self.display.vision.could_see(x, y))
         } else if you.hides_under()
             && let Some(top) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && self.can_hide_under_object(top)
@@ -386,7 +386,7 @@ impl Game {
             }
         }
         if self.levitation() != was_levitating || self.flying() != was_flying {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         if self.flags.terrainstatus {
             self.classify_terrain();
@@ -443,7 +443,7 @@ impl Game {
         if kind != self.instance_flags.terrain_type {
             self.instance_flags.terrain_type = kind;
             if self.flags.terrainstatus && self.action_context.run_mode == 0 {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
         }
     }

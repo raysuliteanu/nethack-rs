@@ -215,7 +215,7 @@ impl Game {
                     return;
                 }
                 self.hero.hit_points += if cursed { -n } else { n };
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 if self.hero.hit_points > self.hero.max_hit_points {
                     if self.rng.below(17) == 0 {
                         self.set_max_hit_points(self.hero.max_hit_points + 1);
@@ -379,7 +379,7 @@ impl Game {
                 // damage.
                 self.set_max_hit_points((self.hero.max_hit_points - damage).max(least_hit_points));
             }
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         if count > 0 && (self.hero_polymorphed() || !was_polymorphed) {
             self.adjust_attribute(A_STR, -count, 1);

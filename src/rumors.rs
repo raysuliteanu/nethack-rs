@@ -387,7 +387,7 @@ impl Game {
             _ => return ECMD_OK,
         };
         self.pay_monster(oracle, payment);
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         let events = self.hero.events;
         if !events.major_oracle && !events.minor_oracle {
             self.record_achievement(ACH_ORCL);

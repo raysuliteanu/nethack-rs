@@ -282,7 +282,7 @@ impl Game {
                 let monster_immune = monster.is_some_and(|m| {
                     self.immune_to_blast(Creature::Monster(m), damage_type, source)
                 });
-                let seen = self.vision.can_see_location(at.x, at.y);
+                let seen = self.display.vision.can_see_location(at.x, at.y);
                 match monster {
                     Some(m) if seen && !self.can_spot_monster(m) => {
                         self.map_invisible(at.x, at.y);
@@ -411,7 +411,7 @@ impl Game {
                 } else {
                     self.hero.hit_points -= hero_damage;
                 }
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             // They saw whether the hero resists it.
             let seen = match damage_type {
@@ -559,7 +559,7 @@ impl Game {
     ) -> bool {
         let Coord { x, y } = square.at;
         let creature = Creature::Monster(monster);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         if self.is_engulfing_hero(monster) {
             self.report_explosion_inside(monster, damage_type, source);
         } else if seen {
@@ -897,7 +897,7 @@ impl Game {
     /// C: dothrow.c:breaks()
     fn breaks_apart(&mut self, object: ObjectId, x: i16, y: i16, fractures: bool) -> bool {
         let kind = self.objects.get(object).kind;
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         // 9 in 10 chance of fracturing boulders or statues.
         if fractures && matches!(kind, BOULDER | STATUE) && self.rng.below(10) != 0 {
             let boulder = kind == BOULDER;

@@ -207,7 +207,7 @@ impl Game {
                 self.you_feel(&format!("guilty {GONE}."));
                 self.adjust_alignment(-1);
             }
-        } else if historic && self.vision.can_see_location(x, y) {
+        } else if historic && self.display.vision.can_see_location(x, y) {
             self.you_feel(&format!("regret {GONE}."));
         }
 
@@ -276,7 +276,7 @@ impl Game {
             let name = self.random_monster_name();
             self.print_message_the(&format!("{name} suddenly seems more animated."));
         } else if cause == AnimationCause::Shattering {
-            let name = if self.vision.can_see_location(x, y) {
+            let name = if self.display.vision.can_see_location(x, y) {
                 let your = self.shopkeeper_your(statue);
                 let name = self.object_name(statue);
                 format!("{your}{name}")

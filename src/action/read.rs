@@ -2200,7 +2200,7 @@ impl Game {
                 self.put_back_ball_and_chain();
             }
         }
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
         if !gremlins.is_empty() {
             // Can't delay vision recalculation after all: monsters who are
             // affected when hit by light can be hit by it once it is done.
@@ -2274,7 +2274,7 @@ impl Game {
                 self.hero.energy = max;
                 self.hero.max_energy = max;
             }
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             return false;
         }
         if !self.object_types.types[object_type.index()].name_known {
@@ -2473,7 +2473,7 @@ impl Game {
             let helmet = self.which_armor(monster, W_ARMH);
             let m = self.monsters.get(monster);
             let (at_x, at_y, invisible) = (m.position.x, m.position.y, m.invisible);
-            if self.vision.can_see_location(at_x, at_y) {
+            if self.display.vision.can_see_location(at_x, at_y) {
                 let name = self.monster_name_upper(monster);
                 let what = self.full_object_name(rock);
                 self.print_message(&format!("{name} is hit by {what}!"));
@@ -2757,7 +2757,7 @@ impl Game {
     /// C: read.c:can_center_cloud()
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
         self.valid_cloud_position(x, y)
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
             && self.distance_to_hero(x, y) < 32
     }
 

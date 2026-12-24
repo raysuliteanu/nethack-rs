@@ -560,7 +560,7 @@ impl Game {
         if self.hero.trap_turns != 0 {
             let moved = self.hero_struggles(x, y);
             if self.hero.trap_turns == 0 {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.free_hero_from_trap(true); // Might resume levitation or flight.
             }
             // Might not have escaped, or did escape but remain in same spot.

@@ -76,7 +76,7 @@ impl Game {
         let monster_visible = carrier.is_some_and(|m| self.can_see_monster(m));
         let object_visible = !hero_is_victim
             && carrier.is_none()
-            && self.vision.can_see_location(spot.x, spot.y)
+            && self.display.vision.can_see_location(spot.x, spot.y)
             && (!self.is_pool(spot.x, spot.y)
                 || (self.underwater() && self.distance_to_hero(spot.x, spot.y) <= 2));
         let print = flags & EF_VERBOSE != 0;
@@ -460,7 +460,7 @@ impl Game {
             SPBOOK_CLASS => {
                 if object_type == SPE_BOOK_OF_THE_DEAD {
                     if let Some((x, y)) = self.object_location(object)
-                        && self.vision.can_see_location(x, y)
+                        && self.display.vision.can_see_location(x, y)
                     {
                         let name = self.object_name(object);
                         let name = self.the(&name);
@@ -548,7 +548,7 @@ impl Game {
     /// C: trap.c:fire_damage()
     pub(crate) fn fire_damage(&mut self, object: ObjectId, force: bool, x: i16, y: i16) -> bool {
         // Don't care if it's lit.
-        let in_sight = !self.blind() && self.vision.could_see(x, y);
+        let in_sight = !self.blind() && self.display.vision.could_see(x, y);
         // Object might light in a controlled manner.
         if self.catch_lit(object) {
             return false;
@@ -640,7 +640,7 @@ impl Game {
         if !burns {
             return self.fire_damage(object, true, x, y);
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             // This feedback is pretty clunky and can become very verbose when
             // former contents of a burned container get here.
             if self.loop_state.thrown_object == Some(object)
@@ -688,7 +688,7 @@ impl Game {
             gone += i32::from(self.fire_damage(object, force, x, y));
         }
         self.loop_state.erode_spot = save_spot;
-        if gone != 0 && self.blind() && !self.vision.could_see(x, y) {
+        if gone != 0 && self.blind() && !self.display.vision.could_see(x, y) {
             self.you("smell smoke.");
         }
         gone

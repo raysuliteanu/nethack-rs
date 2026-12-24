@@ -583,7 +583,7 @@ impl Game {
     }
 
     fn update_status_if_needed(&mut self) {
-        if self.display_state.update_status {
+        if self.display.display_state.update_status {
             self.update_status_lines();
         }
     }

@@ -350,14 +350,15 @@ impl Game {
             self.level.memory[crate::dungeon::level::cell_index(x, y)].seen_angles = 0xff;
         }
         let blind = self.blind();
-        let save = self.vision.could_see_bits_at(x, y);
+        let save = self.display.vision.could_see_bits_at(x, y);
         if !blind {
             use crate::display::vision::{COULD_SEE, IN_SIGHT};
-            self.vision
+            self.display
+                .vision
                 .set_could_see_bits_at(x, y, COULD_SEE | IN_SIGHT);
         }
         self.update_location(x, y);
-        self.vision.set_could_see_bits_at(x, y, save);
+        self.display.vision.set_could_see_bits_at(x, y, save);
     }
 
     /// Casts spell `pseudo`, which works as a wand does.
@@ -516,7 +517,7 @@ impl Game {
     /// `quietly`.
     /// C: lock.c:doorlock()
     fn rogue_doorway_vanishes(&mut self, x: i16, y: i16, quietly: bool) -> bool {
-        let visible = self.vision.can_see_location(x, y);
+        let visible = self.display.vision.can_see_location(x, y);
         if visible {
             self.print_message("A cloud of dust springs up in the older, more primitive doorway.");
         } else {
@@ -558,7 +559,7 @@ impl Game {
             cell.terrain = Terrain::Door;
             cell.door_flags = D_CLOSED | (cell.door_flags & D_TRAPPED);
             self.update_location(x, y);
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 self.print_message("A door appears in the wall!");
             }
             if opening {
@@ -609,7 +610,7 @@ impl Game {
             let monster = self.monster_at_position(x, y).filter(|_| trapped);
             let sees = |g: &Game| match monster {
                 Some(monster) => g.can_see_monster(monster),
-                None => g.vision.can_see_location(x, y),
+                None => g.display.vision.can_see_location(x, y),
             };
             let saw = sees(self);
             let cell = self.level.cell_mut(at).expect("on the map");
@@ -645,7 +646,7 @@ impl Game {
                         self.you_hear(&format!("a {how}."));
                     }
                 }
-                if !trapped && self.vision.full_recalc {
+                if !trapped && self.display.vision.full_recalc {
                     self.recalculate_vision(0);
                 }
                 loudness = if trapped { 40 } else { 20 };
@@ -654,7 +655,7 @@ impl Game {
             result = false;
         }
         if let Some(msg) = msg
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
         {
             self.print_message(msg);
         }
@@ -782,7 +783,7 @@ impl Game {
                 for o in self.objects.object_chain(self.inventory) {
                     self.cancel_item(o);
                 }
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.find_armor_class();
                 if self.hero_polymorphed() {
                     self.cancel_hero_form();
@@ -857,7 +858,7 @@ impl Game {
                 self.teleport_hero(None);
                 let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
                 learn_it = (self.has_property(TELEPORT_CONTROL) && !self.stunned())
-                    || !self.vision.could_see(x, y)
+                    || !self.display.vision.could_see(x, y)
                     || self.distance_to_hero(x, y) >= 16;
             }
             WAN_DEATH | SPE_FINGER_OF_DEATH => {
@@ -982,7 +983,7 @@ impl Game {
     fn cancelled_trap_explodes(&mut self, trap: usize) -> bool {
         let t = &self.level.traps[trap];
         let (kind, Coord { x, y }) = (i32::from(t.kind), t.position);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         match kind {
             MAGIC_PORTAL | VIBRATING_SQUARE => {
                 self.shield_effect(x, y);
@@ -1056,15 +1057,15 @@ impl Game {
                 RIN_ADORNMENT if ring => attributes = &[A_CHA],
                 RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= special,
                 RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= special,
-                RIN_PROTECTION if ring => self.display_state.update_status = true,
+                RIN_PROTECTION if ring => self.display.display_state.update_status = true,
                 GAUNTLETS_OF_DEXTERITY if worn.contains(W_ARMG) => attributes = &[A_DEX],
                 HELM_OF_BRILLIANCE if worn.contains(W_ARMH) => attributes = &[A_INT, A_WIS],
-                _ if worn.intersects(W_ARMOR) => self.display_state.update_status = true,
+                _ if worn.intersects(W_ARMOR) => self.display.display_state.update_status = true,
                 _ => {}
             }
             for &a in attributes {
                 self.hero.attribute_bonus.values[a] -= special;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
         }
         let enchanted = special != 0
@@ -1418,7 +1419,7 @@ impl Game {
                 )
                 && self.door_lock(object, x, y)
             {
-                if self.vision.can_see_location(x, y)
+                if self.display.vision.can_see_location(x, y)
                     || (object_type == WAN_STRIKING && !self.deaf())
                 {
                     self.learn_wand(object);
@@ -1489,8 +1490,8 @@ impl Game {
         } else if self.hero.dz == 0 {
             let terrain = self.terrain_at(x, y);
             if let Some(span) = self.drawbridge_span(x, y) {
-                let seen = self.vision.can_see_location(span.x, span.y)
-                    || self.vision.can_see_location(x, y);
+                let seen = self.display.vision.can_see_location(span.x, span.y)
+                    || self.display.vision.can_see_location(x, y);
                 match object_type {
                     WAN_OPENING | SPE_KNOCK => {
                         // The 'closed door' of raised drawbridge.
@@ -1530,7 +1531,7 @@ impl Game {
                 self.secret_door_to_door(at);
                 self.recalculate_block_point(x, y);
                 self.update_location(x, y);
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.print_message("Probing reveals a secret door.");
                     learn_it = true;
                 }

@@ -493,7 +493,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         self.shield_effect(x, y);
         // Does not depend on seeing the monster; the shield effect is visible.
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} resists!"));
         }
@@ -1889,7 +1889,7 @@ impl Game {
             }
             // Inflict damage now; we know it can't be fatal.
             self.hero.polymorph_hit_points -= taken;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             result.damage = 0; // Don't inflict more damage below.
             if self.clone_hero().is_some() {
                 let name = self.monster_name(aggressor);
@@ -2150,7 +2150,7 @@ impl Game {
         if self.hero.properties[SICK].intrinsic != 0 {
             self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if leaves {
             self.remove_monster(nurse);
             result.finish(ATTACK_DEFENDER_DIED);
@@ -2521,7 +2521,9 @@ impl Game {
             Creature::Hero => true,
             Creature::Monster(d) => {
                 let m = self.monsters.get(d);
-                self.vision.can_see_location(m.position.x, m.position.y)
+                self.display
+                    .vision
+                    .can_see_location(m.position.x, m.position.y)
                     || self.senses_monster(d)
                     || (aggressor.is_hero() && self.monster_next_to_hero(d))
             }

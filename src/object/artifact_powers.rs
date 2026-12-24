@@ -149,7 +149,7 @@ impl Game {
         }
         if effects.contains(SPFX_XRAY) {
             self.hero.xray_range = if on { 3 } else { -1 };
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
         if effects.contains(SPFX_REFLECT) && mask.contains(W_WEP) {
             set(self, REFLECTING);
@@ -431,7 +431,7 @@ impl Game {
             Some(light) => {
                 if light.range != new {
                     light.range = new;
-                    self.vision.full_recalc = true;
+                    self.display.vision.full_recalc = true;
                 }
             }
             None => {
@@ -446,7 +446,7 @@ impl Game {
             let what = if self.instance_flags.last_msg == crate::monster::revival::PLNMSG_OBJ_GLOWS
             {
                 if o.quantity == 1 { "It" } else { "They" }.to_owned()
-            } else if self.carried(object) || self.vision.can_see_location(x, y) {
+            } else if self.carried(object) || self.display.vision.can_see_location(x, y) {
                 self.your_object_name_capitalized(object)
             } else {
                 return;

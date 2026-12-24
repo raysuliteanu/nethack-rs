@@ -75,7 +75,7 @@ impl Game {
         if by_hero && self.wizard_mode && self.ask_yes_or_no("Dry up fountain?") == b'n' {
             return;
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let glyph = self.glyph_at(x, y);
             let cloud = crate::display::glyph_is_map_symbol(glyph)
                 && crate::display::glyph_map_symbol(glyph) == nethack_data::tables::ids::S_cloud;
@@ -101,7 +101,10 @@ impl Game {
     fn watchman_warns_of_fountain(&mut self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        if !t.is_watch() || !self.vision.could_see(m.position.x, m.position.y) || !m.peaceful {
+        if !t.is_watch()
+            || !self.display.vision.could_see(m.position.x, m.position.y)
+            || !m.peaceful
+        {
             return false;
         }
         let name = self.a_monster_name_upper(monster);
@@ -427,7 +430,7 @@ impl Game {
             let limit = self.hero.attribute_max.values[i];
             if self.hero.attributes.values[i] < limit {
                 self.hero.attributes.values[i] = limit;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
         }
         // Gain ability, blessed if "natural" luck is high.
@@ -691,7 +694,7 @@ impl Game {
     /// C: fountain.c:breaksink()
     pub(super) fn break_sink(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
+        if self.display.vision.can_see_location(x, y) || self.hero_at(x, y) {
             self.print_message_the("pipes break!  Water spurts out!");
         }
         self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
@@ -1028,7 +1031,7 @@ impl Game {
             if self.terrain_at(x, y) != Terrain::Room
                 || self.trap_at(at).is_some()
                 || self.engraving_at(x, y).is_some()
-                || (self.vision.can_see_location(x, y) && self.distance_to_hero(x, y) <= 9)
+                || (self.display.vision.can_see_location(x, y) && self.distance_to_hero(x, y) <= 9)
             {
                 continue;
             }

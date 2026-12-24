@@ -282,7 +282,7 @@ impl Game {
             || (t.symbol == S_EEL
                 && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.terrain_at(x, y)))
         {
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = capitalized(self.corpse_name(corpse, None, CXN_PFX_THE));
                 self.print_message(&format!("{name} twitches feebly."));
             }
@@ -414,7 +414,7 @@ impl Game {
         } else {
             None
         };
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let whose = self.shopkeeper_your(corpse);
             if one_of {
                 self.objects.get_mut(corpse).quantity += 1; // Force plural.
@@ -518,7 +518,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         let sees = |g: &Game, p: Option<(i16, i16)>| {
-            p.is_some_and(|(x, y)| g.vision.can_see_location(x, y))
+            p.is_some_and(|(x, y)| g.display.vision.can_see_location(x, y))
         };
         let carrier_seen = carrier.filter(|&c| self.can_see_monster(c));
         match location {
@@ -549,7 +549,7 @@ impl Game {
             }
             OBJ_MINVENT => {
                 // Probably a nymph's.
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     if let Some(carrier) = carrier_seen {
                         let who = self.monster_name(carrier);
                         let how = if self.can_spot_monster(monster) {
@@ -586,7 +586,7 @@ impl Game {
             }
             OBJ_BURIED if zombie => {
                 self.make_trap(Coord { x, y }, PIT);
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     if let Some(trap) = self.trap_at(Coord { x, y }) {
                         self.level.traps[trap].seen = true;
                     }
@@ -745,7 +745,7 @@ impl Game {
         let place = self.object_location(egg);
         if let Some((x, y)) = place {
             hatched = self.rng.roll(quantity as i32);
-            sees_spot = self.vision.can_see_location(x, y) && !silent;
+            sees_spot = self.display.vision.can_see_location(x, y) && !silent;
             let unique = self.monster_types[species as usize]
                 .generation_flags
                 .intersects(G_UNIQ);
@@ -807,7 +807,7 @@ impl Game {
             self.delete_object(egg, None);
             if let Some(hider) = self.monster_at_position(x, y)
                 && !self.hide_under(hider)
-                && self.vision.can_see_location(x, y)
+                && self.display.vision.can_see_location(x, y)
             {
                 redraw = true;
             }
@@ -885,7 +885,7 @@ impl Game {
                 let (x, y) = (m.position.x, m.position.y);
                 let mut knows = false;
                 let from = if self.can_see_monster(carrier)
-                    && (!worm || self.vision.can_see_location(corpse_x, corpse_y))
+                    && (!worm || self.display.vision.can_see_location(corpse_x, corpse_y))
                 {
                     knows = true;
                     let who = self.a_monster_name(carrier);
@@ -993,7 +993,7 @@ impl Game {
             return None;
         };
         let mut learn = false;
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_without_given(monster, Article::The);
                 self.print_message(&format!("{} is resurrected!", capitalized(who)));

@@ -314,7 +314,7 @@ impl Game {
         }
         if old != self.hero.energy {
             self.you_feel("a mild buzz.");
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
     }
 
@@ -389,7 +389,7 @@ impl Game {
                 }
                 let talk = self.hero.creamed == 0;
                 self.make_blinded(0, talk);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 check_intrinsics = true;
             }
             PM_STALKER | PM_YELLOW_LIGHT | PM_GIANT_BAT | PM_BAT => {

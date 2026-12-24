@@ -115,7 +115,7 @@ impl Game {
             self.your("purse feels lighter.");
             self.thief_vanishes(monster);
             self.monster_flees(monster, 0, false, false);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
     }
 
@@ -749,7 +749,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             let what = self.your_object_name(object);
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name_or_someone_upper(monster);
                 let them = if quantity > 1 { "them" } else { "it" };
                 self.print_message(&format!(

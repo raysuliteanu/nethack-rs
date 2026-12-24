@@ -442,7 +442,7 @@ impl Game {
         {
             self.verbalize("Out of my way, scum!");
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let m = self.monsters.get(shopkeeper);
             let reaches = if m.position == (Coord { x, y }) {
@@ -1473,7 +1473,7 @@ impl Game {
             return false;
         }
         let Coord { x, y } = damage.place;
-        let sees = self.vision.can_see_location(x, y);
+        let sees = self.display.vision.can_see_location(x, y);
         if let Some(trap) = self.trap_at(damage.place) {
             self.shopkeeper_removes_trap(shopkeeper, trap, catch_up);
             if sees {
@@ -1537,7 +1537,7 @@ impl Game {
     fn shopkeeper_removes_trap(&mut self, shopkeeper: MonsterId, trap: usize, catch_up: bool) {
         let t = &self.level.traps[trap];
         let (kind, at, seen) = (i32::from(t.kind), t.position, t.seen);
-        let sees = !catch_up && seen && self.vision.can_see_location(at.x, at.y);
+        let sees = !catch_up && seen && self.display.vision.can_see_location(at.x, at.y);
         let vanishes = |g: &mut Game, how: &str| {
             let name = g.trap_name(kind as u8, true);
             g.print_message(&format!("The {name} {how}."));
@@ -1785,7 +1785,7 @@ impl Game {
         let (keeper_x, keeper_y) = (m.position.x, m.position.y);
         if self.shop_room_at(keeper_x, keeper_y) == 0 {
             // The shopkeeper is not in a shop: they chase if in sight.
-            if self.vision.can_see_location(keeper_x, keeper_y) {
+            if self.display.vision.can_see_location(keeper_x, keeper_y) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
             }
             return;

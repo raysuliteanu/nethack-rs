@@ -307,7 +307,7 @@ impl Game {
                 let more = if kind == RIN_PROTECTION { special } else { 2 };
                 let blessed = self.hero.divine_protection;
                 self.hero.divine_protection = self.bounded_increase(blessed, more, kind);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             RIN_FREE_ACTION => {
                 // Give sleep resistance instead.
@@ -329,7 +329,7 @@ impl Game {
                     "masculine"
                 };
                 self.you(&format!("are suddenly very {how}!"));
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             AMULET_OF_UNCHANGING => {
                 // Un-change: it's a pun.

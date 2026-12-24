@@ -286,7 +286,7 @@ impl Game {
     /// C: glyphs.c:glyph_hash()
     fn named_glyphs(&mut self, id: &str) -> Option<NamedGlyphs> {
         if id.starts_with("G_") {
-            let names = self.glyph_names.get_or_insert_with(|| {
+            let names = self.display.glyph_names.get_or_insert_with(|| {
                 let mut names = HashMap::new();
                 for glyph in 0..MAX_GLYPH {
                     if let Some(name) = glyph_name(glyph) {
@@ -325,7 +325,7 @@ impl Game {
     pub(crate) fn add_glyph_customization(&mut self, text: &str) -> bool {
         // C keeps the number of the last set read, which is the primary one
         // unless the Rogue level's was read since.
-        let set = self.last_symbol_set_read;
+        let set = self.display.last_symbol_set_read;
         self.add_glyph_customization_to(text, set)
     }
 
@@ -395,7 +395,7 @@ impl Game {
         };
         let is_character =
             code != 0 && nethack_data::support::util::unicode_to_utf8(code as i32).is_some();
-        let set_name = self.symbols.sets[set as usize].name.clone();
+        let set_name = self.display.symbols.sets[set as usize].name.clone();
         for glyph in glyphs {
             if !is_character && color == 0 {
                 continue;
@@ -403,14 +403,14 @@ impl Game {
             let Some(set_name) = &set_name else {
                 // C says so once for characters and once for colors.
                 for (bit, given) in [(1, is_character), (2, color != 0)] {
-                    if given && self.customization_complaints & bit == 0 {
-                        self.customization_complaints |= bit;
+                    if given && self.display.customization_complaints & bit == 0 {
+                        self.display.customization_complaints |= bit;
                         self.config_error("Unimplemented customization feature, ignoring for now");
                     }
                 }
                 continue;
             };
-            let customizations = &mut self.symbols.customizations[set as usize];
+            let customizations = &mut self.display.symbols.customizations[set as usize];
             if is_character {
                 remember(&mut customizations.characters, set_name, glyph, code);
             }
@@ -431,16 +431,16 @@ impl Game {
         characters: bool,
         colors: bool,
     ) {
-        let customizations = &self.symbols.customizations[set as usize];
-        let is_unicode = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+        let customizations = &self.display.symbols.customizations[set as usize];
+        let is_unicode = self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
         if self.instance_flags.customsymbols && characters && is_unicode {
             for &(glyph, code) in &customizations.characters.1 {
-                self.glyph_map[glyph as usize].character = char::from_u32(code);
+                self.display.glyph_map[glyph as usize].character = char::from_u32(code);
             }
         }
         if self.instance_flags.customcolors && colors {
             for &(glyph, color) in &customizations.colors.1 {
-                let entry = &mut self.glyph_map[glyph as usize];
+                let entry = &mut self.display.glyph_map[glyph as usize];
                 entry.custom_color = color;
                 entry.terminal_color = crate::interface::colors::closest_terminal_color(color);
             }
@@ -462,9 +462,9 @@ impl Game {
             .collect();
         for start in [GLYPH_OBJ_OFF, GLYPH_OBJ_PILETOP_OFF] {
             let start = start as usize;
-            let before = self.glyph_map[start..start + appearances.len()].to_vec();
+            let before = self.display.glyph_map[start..start + appearances.len()].to_vec();
             for (kind, &appearance) in appearances.iter().enumerate() {
-                let entry = &mut self.glyph_map[start + kind];
+                let entry = &mut self.display.glyph_map[start + kind];
                 entry.character = before[appearance].character;
                 entry.custom_color = before[appearance].custom_color;
                 entry.terminal_color = before[appearance].terminal_color;
@@ -474,7 +474,7 @@ impl Game {
 
     /// C: glyphs.c:clear_all_glyphmap_colors()
     pub(super) fn clear_custom_colors(&mut self) {
-        for entry in &mut self.glyph_map {
+        for entry in &mut self.display.glyph_map {
             entry.custom_color = 0;
             entry.terminal_color = 0;
         }
@@ -482,10 +482,17 @@ impl Game {
 
     /// C: utf8map.c:free_all_glyphmap_u()
     pub(super) fn clear_custom_characters(&mut self) {
-        for entry in &mut self.glyph_map {
+        for entry in &mut self.display.glyph_map {
             entry.character = None;
         }
-        for entry in self.glyph_buffer.borrow_mut().rows.iter_mut().flatten() {
+        for entry in self
+            .display
+            .glyph_buffer
+            .borrow_mut()
+            .rows
+            .iter_mut()
+            .flatten()
+        {
             entry.glyph_map.character = None;
         }
     }
@@ -493,13 +500,13 @@ impl Game {
     /// C: glyphs.c:reset_customcolors()
     pub(crate) fn reset_custom_colors(&mut self) {
         self.clear_custom_colors();
-        self.apply_customizations(self.symbols.current_graphics, false, true);
+        self.apply_customizations(self.display.symbols.current_graphics, false, true);
     }
 
     /// C: utf8map.c:reset_customsymbols()
     pub(crate) fn reset_custom_symbols(&mut self) {
         self.clear_custom_characters();
-        self.apply_customizations(self.symbols.current_graphics, true, false);
+        self.apply_customizations(self.display.symbols.current_graphics, true, false);
     }
 }
 

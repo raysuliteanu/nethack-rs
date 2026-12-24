@@ -308,8 +308,9 @@ impl Game {
         let unpaid = self.objects.get(object).unpaid;
         self.instance_flags.suppress_price += i32::from(unpaid);
         if !(self.is_pool(monster_x, monster_y) && !self.underwater()) {
-            let sees_object = self.vision.can_see_location(monster_x, monster_y);
-            let saw_pet = self.vision.can_see_location(x, y) && self.monster_visible(monster);
+            let sees_object = self.display.vision.can_see_location(monster_x, monster_y);
+            let saw_pet =
+                self.display.vision.can_see_location(x, y) && self.monster_visible(monster);
             let verb = if devour { "devours" } else { "eats" };
             // Observe the action if either new location is in view and
             // monster is visible, or old location was.
@@ -384,7 +385,11 @@ impl Game {
         let m = self.monsters.get(monster);
         if m.leashed && self.hero.steed != Some(monster) {
             self.your("leash goes slack.");
-        } else if self.vision.can_see_location(m.position.x, m.position.y) {
+        } else if self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y)
+        {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} starves."));
         } else {
@@ -430,13 +435,13 @@ impl Game {
                 self.pet_starves(monster);
                 return true;
             }
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(
                     Some(monster),
                     &format!("{name} is confused from hunger."),
                 );
-            } else if self.vision.could_see(x, y) {
+            } else if self.display.vision.could_see(x, y) {
                 self.pet_begs(monster);
             } else {
                 let name = self.monster_name_your(monster);
@@ -505,7 +510,7 @@ impl Game {
             } else {
                 object
             };
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 // Call distant_name() for possible side-effects even if the
                 // result won't be printed.
                 let what = self.distant_name(object, Game::full_object_name);
@@ -548,7 +553,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let (old_x, old_y) = (m.position.x, m.position.y);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let in_sight = self.vision.could_see(old_x, old_y);
+        let in_sight = self.display.vision.could_see(old_x, old_y);
         let has_belongings = self.pet_droppable(monster).is_some();
         let memory = self.tame_pet_memory(monster).copied();
         let lit = |g: &Game, x: i16, y: i16| g.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
@@ -1569,7 +1574,7 @@ impl Game {
         }
         let name = self.monster_name_your(monster); // "your <pet>" or "Fang"
         let spotted = self.can_spot_monster(monster);
-        let sees_place = self.vision.can_see_location(x, y);
+        let sees_place = self.display.vision.can_see_location(x, y);
         let m = self.monsters.get_mut(monster);
         m.appearance_type = pose.3;
         m.appearance = pose.2;

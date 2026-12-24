@@ -47,7 +47,7 @@ impl Game {
             let half = self.hero.polymorph_max_hit_points / 2;
             self.monsters.get_mut(clone).max_hit_points = half;
             self.hero.polymorph_max_hit_points -= half;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.you(&format!("multiply{reason}!"));
             return Some(clone);
         };

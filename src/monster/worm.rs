@@ -266,7 +266,10 @@ impl Game {
         let worm_number = self.monsters.get(worm).worm_number as usize;
         self.level.worms.segments[worm_number]
             .as_ref()
-            .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
+            .is_some_and(|segs| {
+                segs.iter()
+                    .any(|c| self.display.vision.can_see_location(c.x, c.y))
+            })
     }
 
     /// Long worm `worm` is hit at `at`, where it may be cut, more easily

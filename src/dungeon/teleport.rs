@@ -592,7 +592,7 @@ impl Game {
         if old_x != 0 {
             // "Pick up" monster.
             if tells && self.can_spot_monster(monster) {
-                if self.vision.could_see(x, y) || self.senses_monster(monster) {
+                if self.display.vision.could_see(x, y) || self.senses_monster(monster) {
                     reappears = true;
                 } else {
                     let name = self.monster_name_upper(monster);
@@ -695,7 +695,8 @@ impl Game {
         {
             let name = self.monster_name(monster);
             format!("You and {name} teleport together.")
-        } else if reappears && (self.vision.could_see(x, y) || self.senses_monster(monster)) {
+        } else if reappears && (self.display.vision.could_see(x, y) || self.senses_monster(monster))
+        {
             let before =
                 nethack_data::support::util::distance_squared(Coord { x: old.0, y: old.1 }, hero);
             let place = near.unwrap_or(match distance.cmp(&before) {

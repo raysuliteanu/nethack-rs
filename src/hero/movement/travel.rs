@@ -188,7 +188,8 @@ impl Game {
                         // Guessing leaves out spots that would never be
                         // picked as a guess, so travel doesn't dither.
                         if !crate::dungeon::level::is_on_map(next_x, next_y)
-                            || (mode == TRAVP_GUESS && !self.vision.could_see(next_x, next_y))
+                            || (mode == TRAVP_GUESS
+                                && !self.display.vision.could_see(next_x, next_y))
                         {
                             continue;
                         }
@@ -215,7 +216,7 @@ impl Game {
                                     y: next_y,
                                 })
                                 != 0
-                                || (!self.blind() && self.vision.could_see(next_x, next_y)))
+                                || (!self.blind() && self.display.vision.could_see(next_x, next_y)))
                         {
                             if next_x == hero_x && next_y == hero_y {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
@@ -287,7 +288,9 @@ impl Game {
                 for candidate_x in 1..COLNO as i16 {
                     for candidate_y in 0..ROWNO as i16 {
                         let travel_distance = travel[index(candidate_x, candidate_y)];
-                        if self.vision.could_see(candidate_x, candidate_y) && travel_distance > 0 {
+                        if self.display.vision.could_see(candidate_x, candidate_y)
+                            && travel_distance > 0
+                        {
                             let next_distance = nethack_data::support::util::chebyshev_distance(
                                 Coord {
                                     x: hero_x,

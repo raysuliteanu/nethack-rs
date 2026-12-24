@@ -257,7 +257,7 @@ impl Game {
         let welded = wielded.is_some_and(|w| self.is_welded_to_monster(w));
         let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
         let distance = distance_squared(m.position, m.believed_hero_position);
-        let in_view = self.vision.could_see(m.position.x, m.position.y);
+        let in_view = self.display.vision.could_see(m.position.x, m.position.y);
         let free_hands = !m.worn_mask.contains(W_ARMS);
         // Select polearms first; they do more damage and aren't expendable.
         // But don't pick one if monster's weapon is welded, because then
@@ -440,7 +440,7 @@ impl Game {
         if !self.monster_type_of(monster).has_attack_type(AT_WEAP) {
             self.set_not_wielded(monster, Some(wielded));
             self.monsters.get_mut(monster).weapon_check = NO_WEAPON_WANTED;
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name_upper(monster);
                 let what = self.distant_name(wielded, Game::full_object_name);
                 self.print_monster_message(Some(monster), &format!("{name} drops {what}."));
@@ -581,7 +581,7 @@ impl Game {
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monster_body_part(monster, HAND);
                 self.print_message(&format!("{what} {how} in {name} {hand}!"));
-            } else if self.vision.can_see_location(x, y) {
+            } else if self.display.vision.can_see_location(x, y) {
                 let place = if self.monster_distance_to_hero(monster) <= 5 * 5 {
                     "nearby"
                 } else {

@@ -110,7 +110,10 @@ impl Game {
         let dungeon = self.hero.level.dungeon;
         let stairs = self.level.stairs.iter().find(|stairs| {
             stairs.destination.dungeon == dungeon
-                && self.vision.could_see(stairs.position.x, stairs.position.y)
+                && self
+                    .display
+                    .vision
+                    .could_see(stairs.position.x, stairs.position.y)
         });
         if let Some(stairs) = stairs {
             return Some((stairs.position.x, stairs.position.y));
@@ -121,7 +124,7 @@ impl Game {
             let mut start = None;
             let mut farthest = -1;
             for row in 0..crate::dungeon::level::ROWNO {
-                let (left, right) = self.vision.row_bounds(row);
+                let (left, right) = self.display.vision.row_bounds(row);
                 if left >= right {
                     continue;
                 }
@@ -136,8 +139,8 @@ impl Game {
                     } else if let Some(near) = self.nearby_position(
                         Coord { x, y: row as i16 },
                         nethack_data::tables::ids::NON_PM,
-                    ) && !self.vision.can_see_location(near.x, near.y)
-                        && self.vision.could_see(near.x, near.y)
+                    ) && !self.display.vision.can_see_location(near.x, near.y)
+                        && self.display.vision.could_see(near.x, near.y)
                     {
                         farthest = distance;
                         start = Some((near.x, near.y));

@@ -478,7 +478,10 @@ impl Game {
         }
         // Describe trap if it's not visible.
         if m.trapped
-            && self.vision.can_see_location(m.position.x, m.position.y)
+            && self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
             && let Some(trap) = self.trap_at(m.position)
         {
             let kind = self.level.traps[trap].kind;
@@ -729,7 +732,7 @@ impl Game {
     ) -> (i32, String, String, Option<Species>) {
         use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let (glyph, symbol, prefix) = if looked {
-            let glyph = self.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
+            let glyph = self.display.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
             (
                 glyph,
                 self.glyph_info(at.x, at.y, glyph, 0).tty_char,
@@ -761,7 +764,7 @@ impl Game {
                 None,
             );
         }
-        let shown = &self.symbols.shown_symbols[S_sw_tl as usize..=S_sw_br as usize];
+        let shown = &self.display.symbols.shown_symbols[S_sw_tl as usize..=S_sw_br as usize];
         if looked && shown.contains(&symbol) {
             first_match = "the interior of a monster".to_owned();
             out_str = format!("{prefix}{first_match}");
@@ -772,7 +775,7 @@ impl Game {
         // The symbol that is looked for: as shown, or the default one.
         let symbol_of = |g: &Game, offset: usize, i: usize, default: u8| {
             if looked {
-                g.symbols.shown_symbols[offset + i]
+                g.display.symbols.shown_symbols[offset + i]
             } else {
                 default
             }
@@ -825,7 +828,7 @@ impl Game {
         }
 
         // Objects.
-        let boulder_symbol = self.symbols.shown_symbols
+        let boulder_symbol = self.display.symbols.shown_symbols
             [crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X];
         let mut skipped_venom = 0;
         for (i, class) in DEF_OC_SYMS
@@ -893,7 +896,7 @@ impl Game {
                 found += i32::from(append_text(&mut out_str, &an(unseen)));
             }
         }
-        let show_symbol = |g: &Game, i: usize| g.symbols.shown_symbols[i];
+        let show_symbol = |g: &Game, i: usize| g.display.symbols.shown_symbols[i];
         use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
         if glyph == GLYPH_NOTHING_OFF
             || (looked && symbol == show_symbol(self, SYM_NOTHING + SYM_OFF_X))
@@ -1240,7 +1243,8 @@ impl Game {
             );
         }
         let far = self.distance_to_hero(x, y) > near_distance
-            || (!self.vision.can_see_location(x, y) && (!self.hero_at(x, y) || self.levitation()));
+            || (!self.display.vision.can_see_location(x, y)
+                && (!self.hero_at(x, y) || self.levitation()));
         if far && !self.loop_state.decor_levitate_override {
             return self.water_body_name(x, y);
         }

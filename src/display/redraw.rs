@@ -147,7 +147,7 @@ impl Game {
                 if self.objects.get(object).description_known {
                     continue;
                 }
-                if !self.vision.can_see_location(near_x, near_y)
+                if !self.display.vision.can_see_location(near_x, near_y)
                     || self.distance_to_hero(near_x, near_y) > near_distance
                 {
                     continue;
@@ -167,7 +167,9 @@ impl Game {
     pub(crate) fn see_traps(&mut self) {
         for i in 0..self.level.traps.len() {
             let p = self.level.traps[i].position;
-            if glyph_is_trap(self.glyph_buffer.borrow().rows[p.y as usize][p.x as usize].glyph) {
+            if glyph_is_trap(
+                self.display.glyph_buffer.borrow().rows[p.y as usize][p.x as usize].glyph,
+            ) {
                 self.update_location(p.x, p.y);
             }
         }
@@ -225,7 +227,7 @@ impl Game {
         }
         if !map_only {
             self.update_inventory();
-            self.display_state.redraw_status = true;
+            self.display.display_state.redraw_status = true;
         }
         self.program.state.redrawing = false;
     }
@@ -259,7 +261,7 @@ impl Game {
                 let position = Coord { x, y };
                 let index = crate::dungeon::level::cell_index(x, y);
                 let was_lit = self.level.was_lit_at(position);
-                let can_see = self.vision.can_see_location(x, y);
+                let can_see = self.display.vision.can_see_location(x, y);
                 let seen_angles = self.level.seen_angles_at(position);
                 let terrain = self.level.cell(position).expect("on the map").terrain;
                 let mut glyph = self.level.memory[index].glyph;
@@ -292,7 +294,7 @@ impl Game {
                 self.level.memory[index].glyph = glyph;
             }
         }
-        let s = &mut self.symbols.shown_symbols;
+        let s = &mut self.display.symbols.shown_symbols;
         s[S_darkroom as usize] = if self.flags.dark_room && self.instance_flags.wc_color {
             s[S_room as usize]
         } else {
@@ -305,7 +307,7 @@ impl Game {
     /// C: display.c:newsym_force()
     pub(crate) fn update_location_forced(&mut self, x: i16, y: i16) {
         self.update_location(x, y);
-        let mut g = self.glyph_buffer.borrow_mut();
+        let mut g = self.display.glyph_buffer.borrow_mut();
         g.rows[y as usize][x as usize].changed = true;
         if g.start[y as usize] > x {
             g.start[y as usize] = x;
@@ -320,12 +322,12 @@ impl Game {
     /// C: display.c:row_refresh()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn resend_row(&mut self, start: i16, stop: i16, y: i16) {
-        let corner = self.glyph_buffer.borrow().rows[0][0];
+        let corner = self.display.glyph_buffer.borrow().rows[0][0];
         let force = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
             || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
         for x in start..=stop {
-            let glyph = self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph;
+            let glyph = self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph;
             let (background, frame_color) = self.background_glyph_and_frame_color(x, y);
             if force || glyph != GLYPH_UNEXPLORED || frame_color != NO_COLOR {
                 self.print_buffered_glyph(x, y, background, frame_color);
@@ -336,7 +338,7 @@ impl Game {
     /// Sends what the glyph buffer has at (`x`, `y`) to the map window.
     /// C macro: display.c:Glyphinfo_at()
     fn print_buffered_glyph(&mut self, x: i16, y: i16, background: i32, frame_color: u8) {
-        let entry = self.glyph_buffer.borrow().rows[y as usize][x as usize];
+        let entry = self.display.glyph_buffer.borrow().rows[y as usize][x as usize];
         let glyph = GlyphInfo {
             glyph: entry.glyph,
             tty_char: entry.tty_char,
@@ -351,17 +353,17 @@ impl Game {
     /// Clears the screen and the glyph buffer.
     /// C: display.c:cls()
     pub(crate) fn clear_screen(&mut self) {
-        if self.display_statics.clearing_screen {
+        if self.display.display_statics.clearing_screen {
             return;
         }
-        self.display_statics.clearing_screen = true;
+        self.display.display_statics.clearing_screen = true;
         let win_message = self.interface.windows.message;
         self.window.display_window(win_message, false);
-        self.display_state.redraw_status = true;
+        self.display.display_state.redraw_status = true;
         let win_map = self.interface.windows.map;
         self.window.clear_window(win_map);
         self.clear_glyph_buffer();
-        self.display_statics.clearing_screen = false;
+        self.display.display_statics.clearing_screen = false;
     }
 
     /// Sends the changed glyphs to the map window, row by row, then puts
@@ -371,34 +373,37 @@ impl Game {
     /// C: display.c:flush_screen()
     /// C macro: display.c:reset_glyph_bbox()
     pub(crate) fn flush_screen(&mut self, cursor_on_u: bool) {
-        if self.suppress_map_output() || self.display_statics.delay_flushing || self.flushing {
+        if self.suppress_map_output()
+            || self.display.display_statics.delay_flushing
+            || self.display.flushing
+        {
             return;
         }
-        self.flushing = true;
+        self.display.flushing = true;
         self.tell_port_settings();
-        if self.display_state.update_status || self.display_state.redraw_status {
+        if self.display.display_state.update_status || self.display.display_state.redraw_status {
             self.update_status_lines();
-        } else if self.display_state.update_status_time {
+        } else if self.display.display_state.update_status_time {
             self.update_time_status();
         }
         let win_map = self.interface.windows.map;
         for y in 0..ROWNO {
             let (start, stop) = {
-                let buffer = self.glyph_buffer.borrow();
+                let buffer = self.display.glyph_buffer.borrow();
                 (buffer.start[y], buffer.stop[y])
             };
             let mut x = start;
             while x <= stop {
                 let (background, frame_color) = self.background_glyph_and_frame_color(x, y as i16);
-                let changed = self.glyph_buffer.borrow().rows[y][x as usize].changed;
+                let changed = self.display.glyph_buffer.borrow().rows[y][x as usize].changed;
                 if changed || frame_color != NO_COLOR {
                     self.print_buffered_glyph(x, y as i16, background, frame_color);
-                    self.glyph_buffer.borrow_mut().rows[y][x as usize].changed = false;
+                    self.display.glyph_buffer.borrow_mut().rows[y][x as usize].changed = false;
                 }
                 x += 1;
             }
         }
-        let mut buffer = self.glyph_buffer.borrow_mut();
+        let mut buffer = self.display.glyph_buffer.borrow_mut();
         buffer.start = [COLNO as i16 - 1; ROWNO];
         buffer.stop = [0; ROWNO];
         drop(buffer);
@@ -407,7 +412,7 @@ impl Game {
             self.window.set_cursor(win_map, hero_x, hero_y);
         }
         self.window.display_window(win_map, false);
-        self.flushing = false;
+        self.display.flushing = false;
     }
 
     /// Toggles holding back all flushing, and flushes when that ends.
@@ -417,7 +422,7 @@ impl Game {
             return;
         }
         self.toggle_delay_flushing();
-        if !self.display_statics.delay_flushing {
+        if !self.display.display_statics.delay_flushing {
             self.flush_screen(true);
         }
     }
@@ -425,7 +430,7 @@ impl Game {
     /// Toggles holding back all flushing.
     /// C: display.c:flush_screen()
     fn toggle_delay_flushing(&mut self) {
-        self.display_statics.delay_flushing = !self.display_statics.delay_flushing;
+        self.display.display_statics.delay_flushing = !self.display.display_statics.delay_flushing;
     }
 
     /// The glyph shown at (`x`, `y`).
@@ -434,7 +439,7 @@ impl Game {
         if x < 0 || y < 0 || x >= COLNO as i16 || y >= ROWNO as i16 {
             return self.map_symbol_glyph(S_room);
         }
-        self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
+        self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
     }
 
     /// The background glyph a graphical port may draw under (`x`, `y`)
@@ -445,7 +450,8 @@ impl Game {
         let position = Coord { x, y };
         if self.instance_flags.use_background_glyph
             && self.level.seen_angles_at(position) != 0
-            && self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph != GLYPH_UNEXPLORED
+            && self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
+                != GLYPH_UNEXPLORED
         {
             let terrain = self.level.cell(position).expect("on the map").terrain;
             let was_lit = self.level.was_lit_at(position);
@@ -474,7 +480,7 @@ impl Game {
                 Terrain::LavaWall => S_lavawall,
                 _ => S_room,
             };
-            if !self.vision.can_see_location(x, y) && (!was_lit || self.flags.dark_room) {
+            if !self.display.vision.can_see_location(x, y) && (!was_lit || self.flags.dark_room) {
                 if terrain == Terrain::Corridor && index == S_litcorr {
                     index = S_corr;
                 } else if index == S_room {

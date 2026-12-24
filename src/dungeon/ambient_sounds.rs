@@ -162,7 +162,7 @@ impl Game {
         let choices = 3 + i32::from(self.hallucination());
         let speechless = self.monster_type_of(monster).sound <= MS_ANIMAL;
         let in_sight =
-            self.can_see_monster(monster) || self.vision.can_see_location(altar.x, altar.y);
+            self.can_see_monster(monster) || self.display.vision.can_see_location(altar.x, altar.y);
         let mut message = "";
         for _ in 0..50 {
             let (speech, unseen, text) = TEMPLE_MSG[self.rng.below(choices) as usize];

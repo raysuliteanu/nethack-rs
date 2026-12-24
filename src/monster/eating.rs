@@ -79,7 +79,7 @@ impl Game {
         {
             return;
         }
-        if !engulfs && self.vision.can_see_location(x, y) {
+        if !engulfs && self.display.vision.can_see_location(x, y) {
             let name = self.distant_name(container, Game::object_name);
             let name = self.the_upper(&name);
             let name = crate::object::names::grammar::possessive(&name);
@@ -311,7 +311,7 @@ impl Game {
                 }
                 continue;
             }
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 self.report_monster_eats(monster, object);
             } else if self.flags.verbose {
                 self.you_hear("a crunching sound.");
@@ -401,7 +401,7 @@ impl Game {
             } else {
                 // Devour.
                 eaten += 1;
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.report_monster_eats(monster, object);
                     // Give this one even if !verbose.
                     if class == SCROLL_CLASS
@@ -429,7 +429,10 @@ impl Game {
             }
         }
         if engulfed > 0 {
-            if self.vision.can_see_location(x, y) && self.flags.verbose && !message.is_empty() {
+            if self.display.vision.can_see_location(x, y)
+                && self.flags.verbose
+                && !message.is_empty()
+            {
                 self.print_message(&message);
             } else if self.flags.verbose {
                 self.you_hear(if engulfed == 1 {
@@ -478,7 +481,7 @@ impl Game {
             if self.objects.get(object).quantity > 1 {
                 object = self.split_object(object, 1);
             }
-            if self.vision.can_see_location(x, y) && self.can_see_monster(monster) {
+            if self.display.vision.can_see_location(x, y) && self.can_see_monster(monster) {
                 self.report_monster_eats(monster, object);
             } else if self.flags.verbose {
                 self.you_hear("a masticating sound.");
@@ -508,7 +511,7 @@ impl Game {
         let is_gold = self.material(gold) == GOLD;
         self.extract_object(gold);
         self.add_to_monster_inventory(monster, gold);
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             if self.flags.verbose && !is_guard {
                 let name = self.monster_name_upper(monster);
                 let what = if is_gold { "gold" } else { "money" };
@@ -569,7 +572,7 @@ impl Game {
             } else {
                 object
             };
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 // Call distant_name() for its possible side-effects even if
                 // the result won't be printed. C names the pile left behind.
                 let what = self.distant_name(object, Game::full_object_name);
@@ -759,7 +762,7 @@ impl Game {
             }
         }
         // Obj_no_longer_held(obj); -- done by place_object.
-        if verbosely && self.vision.can_see_location(x, y) {
+        if verbosely && self.display.vision.can_see_location(x, y) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} drops {what}."));
         }
@@ -808,7 +811,7 @@ impl Game {
             let verbose = is_pet && self.flags.verbose;
             self.monster_drops(monster, object, verbose);
         }
-        if show && self.vision.can_see_location(x, y) {
+        if show && self.display.vision.can_see_location(x, y) {
             self.update_location(x, y);
         }
     }

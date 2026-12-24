@@ -32,7 +32,7 @@ impl Game {
     /// C: display.c:map_glyphinfo()
     pub(crate) fn glyph_info(&self, x: i16, y: i16, glyph: i32, glyph_flags: u32) -> GlyphInfo {
         let is_you = self.hero_at(x, y) && glyph_is_monster(glyph);
-        let mut mapping = self.glyph_map[glyph as usize];
+        let mut mapping = self.display.glyph_map[glyph as usize];
         if is_you {
             if !self.instance_flags.wc_color
                 || self.hero_polymorphed()
@@ -63,7 +63,7 @@ impl Game {
         }
         GlyphInfo {
             glyph,
-            tty_char: self.symbols.shown_symbols[mapping.symbol_index as usize],
+            tty_char: self.display.symbols.shown_symbols[mapping.symbol_index as usize],
             glyph_map: mapping,
         }
     }
@@ -71,17 +71,17 @@ impl Game {
     /// Whether the Rogue level shows as on an IBM PC, in its colors.
     /// C macro: display.c:HAS_ROGUE_IBM_GRAPHICS()
     fn has_rogue_colors(&self) -> bool {
-        self.symbols.current_graphics == GraphicsSet::Rogue
-            && self.symbols.current_handling() == SymbolHandling::Ibm
-            && !self.symbols.sets[GraphicsSet::Rogue as usize].no_color
+        self.display.symbols.current_graphics == GraphicsSet::Rogue
+            && self.display.symbols.current_handling() == SymbolHandling::Ibm
+            && !self.display.symbols.sets[GraphicsSet::Rogue as usize].no_color
     }
 
     /// The player's own symbols for the hero's level.
     fn level_symbol_overrides(&self) -> &[u8; SYM_MAX] {
-        if self.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 {
-            &self.symbols.override_rogue_symbols
+        if self.display.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 {
+            &self.display.symbols.override_rogue_symbols
         } else {
-            &self.symbols.override_primary_symbols
+            &self.display.symbols.override_primary_symbols
         }
     }
 
@@ -91,16 +91,16 @@ impl Game {
     pub fn reset_glyph_map(&mut self, trigger: GlyphMapTrigger) {
         let has_rogue_color = self.has_rogue_colors();
         if trigger == GlyphMapTrigger::LevelChange {
-            self.glyph_map_level_flags = 0;
+            self.display.glyph_map_level_flags = 0;
         }
-        if self.glyph_map_level_flags == 0 {
-            self.glyph_map_level_flags |= GMAP_SET;
+        if self.display.glyph_map_level_flags == 0 {
+            self.display.glyph_map_level_flags |= GMAP_SET;
             if self.topology.is_named(self.hero.level, "rogue") {
-                self.glyph_map_level_flags |= GMAP_ROGUELEVEL;
+                self.display.glyph_map_level_flags |= GMAP_ROGUELEVEL;
             }
         }
         let use_color = self.instance_flags.wc_color;
-        let shown_symbols = self.symbols.shown_symbols;
+        let shown_symbols = self.display.symbols.shown_symbols;
         let monster = |i: i32| &self.monster_types[i as usize];
         let object_color = |i: i32| self.object_types.types[i as usize].color;
         // What screen readers know pets by. C looks up the symbol's value as if
@@ -108,7 +108,7 @@ impl Game {
         let pet_override = self.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
         let overrides_pets =
             self.system_options.accessibility && shown_symbols[pet_override as usize] != b' ';
-        let mut map = std::mem::take(&mut self.glyph_map);
+        let mut map = std::mem::take(&mut self.display.glyph_map);
         map.resize(MAX_GLYPH as usize, GlyphMap::default());
         for glyph in 0..MAX_GLYPH {
             let mut flags = 0;
@@ -281,7 +281,8 @@ impl Game {
             // No color on the Rogue level without its IBM graphics, or
             // without color; every ported window port has all 16 colors
             // (C has_color()).
-            let color = if (self.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 && !has_rogue_color)
+            let color = if (self.display.glyph_map_level_flags & GMAP_ROGUELEVEL != 0
+                && !has_rogue_color)
                 || !use_color
                 || color as usize >= 16
             {
@@ -297,7 +298,7 @@ impl Game {
                 ..map[glyph as usize]
             };
         }
-        self.glyph_map = map;
+        self.display.glyph_map = map;
     }
 
     /// The color of `glyph` in the Rogue level's IBM colors; `None` if it is
@@ -336,7 +337,7 @@ impl Game {
             GLYPH_CMAP_MAIN_OFF..GLYPH_CMAP_MINES_OFF
             | GLYPH_CMAP_A_OFF..GLYPH_ZAP_OFF
             | GLYPH_CMAP_C_OFF..GLYPH_SWALLOW_OFF => {
-                let no_color = self.symbols.sets[GraphicsSet::Rogue as usize].no_color;
+                let no_color = self.display.symbols.sets[GraphicsSet::Rogue as usize].no_color;
                 Some(map_symbol_rogue_color(glyph_map_symbol(glyph), no_color))
             }
             _ => None,

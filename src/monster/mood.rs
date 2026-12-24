@@ -192,7 +192,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         if self.monster_type_of(monster).humanoid() || m.is_shopkeeper || m.is_guard {
-            if self.vision.could_see(m.position.x, m.position.y) {
+            if self.display.vision.could_see(m.position.x, m.position.y) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} gets angry!"));
             }
@@ -260,7 +260,7 @@ impl Game {
             let t = self.monster_types[m.species.index()];
             if t.mindless()
                 || !m.peaceful
-                || !self.vision.could_see(m.position.x, m.position.y)
+                || !self.display.vision.could_see(m.position.x, m.position.y)
                 || m.sleeping
                 || !m.can_see
                 || !self.monster_sees_hero(id)
@@ -468,7 +468,7 @@ impl Game {
             }
             self.aggravate();
         }
-        if species == PM_MEDUSA && self.vision.could_see(x, y) {
+        if species == PM_MEDUSA && self.display.vision.could_see(x, y) {
             let gaze = self
                 .monster_type_of(monster)
                 .attacks

@@ -710,7 +710,7 @@ impl Game {
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
         if self.instance_flags.location_filter == GFILTER_VIEW
-            && !self.vision.can_see_location(x, y)
+            && !self.display.vision.can_see_location(x, y)
         {
             return false;
         }
@@ -983,9 +983,9 @@ impl Game {
                 continue;
             }
             if c == DEFSYMS[symbol_index as usize].symbol
-                || c == self.symbols.shown_symbols[symbol_index as usize]
+                || c == self.display.symbols.shown_symbols[symbol_index as usize]
                 || (c == b'^' && is_map_symbol_trap(symbol_index))
-                || (c == self.symbols.shown_symbols[S_engroom as usize]
+                || (c == self.display.symbols.shown_symbols[S_engroom as usize]
                     && is_map_symbol_engraving(symbol_index))
             {
                 k += 1;

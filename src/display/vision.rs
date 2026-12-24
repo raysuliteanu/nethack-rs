@@ -948,7 +948,7 @@ impl Game {
                 *b = terrain.is_obstructed() || self.does_block(x as i16, y as i16) != 0;
             }
         }
-        let v = &mut self.vision;
+        let v = &mut self.display.vision;
         v.current = 0;
         for t in &mut v.tables {
             t.rows = [[0; COLNO]; ROWNO];
@@ -996,18 +996,18 @@ impl Game {
     /// Makes (`x`, `y`) block sight.
     /// C: vision.c:block_point()
     pub(crate) fn block_point(&mut self, x: i16, y: i16) {
-        self.vision.fill_point(y as usize, x as usize);
-        if self.vision.could_see_bits_at(x, y) != 0 {
-            self.vision.full_recalc = true;
+        self.display.vision.fill_point(y as usize, x as usize);
+        if self.display.vision.could_see_bits_at(x, y) != 0 {
+            self.display.vision.full_recalc = true;
         }
     }
 
     /// Makes (`x`, `y`) transparent.
     /// C: vision.c:unblock_point()
     pub(crate) fn unblock_point(&mut self, x: i16, y: i16) {
-        self.vision.dig_point(y as usize, x as usize);
-        if self.vision.could_see_bits_at(x, y) != 0 {
-            self.vision.full_recalc = true;
+        self.display.vision.dig_point(y as usize, x as usize);
+        if self.display.vision.could_see_bits_at(x, y) != 0 {
+            self.display.vision.full_recalc = true;
         }
     }
 
@@ -1028,11 +1028,11 @@ impl Game {
     /// C: vision.c:vision_recalc()
     /// C: vision.c:new_angle()
     pub fn recalculate_vision(&mut self, control: i32) {
-        self.vision.full_recalc = false;
-        if self.level_generation.making_level || !self.vision.initialized {
+        self.display.vision.full_recalc = false;
+        if self.level_generation.making_level || !self.display.vision.initialized {
             return;
         }
-        let next = self.vision.unused_could_see_table();
+        let next = self.display.vision.unused_could_see_table();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         // The hero sees nothing, and nothing can see them, if swallowed or
         // refreshing.
@@ -1041,18 +1041,20 @@ impl Game {
         } else if self.blind() {
             // The could-see table still matters to monsters seeing the
             // hero; only the spots the hero saw before need redrawing.
-            let mut table = std::mem::take(&mut self.vision.tables[next]);
-            self.vision.view_from(hero_y, hero_x, 0, &mut table, None);
-            self.vision.tables[next] = table;
-            let old = self.vision.current;
-            self.vision.current = next;
+            let mut table = std::mem::take(&mut self.display.vision.tables[next]);
+            self.display
+                .vision
+                .view_from(hero_y, hero_x, 0, &mut table, None);
+            self.display.vision.tables[next] = table;
+            let old = self.display.vision.current;
+            self.display.vision.current = next;
             for row in 0..ROWNO {
-                let start =
-                    self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
-                let stop =
-                    self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
+                let start = self.display.vision.tables[old].row_min[row]
+                    .min(self.display.vision.tables[next].row_min[row]);
+                let stop = self.display.vision.tables[old].row_max[row]
+                    .max(self.display.vision.tables[next].row_max[row]);
                 for column in start..=stop {
-                    if self.vision.tables[old].rows[row][column as usize] & IN_SIGHT != 0 {
+                    if self.display.vision.tables[old].rows[row][column as usize] & IN_SIGHT != 0 {
                         self.update_location(column, row as i16);
                     }
                 }
@@ -1074,7 +1076,7 @@ impl Game {
                         {
                             continue;
                         }
-                        let t = &mut self.vision.tables[next];
+                        let t = &mut self.display.vision.tables[next];
                         let r = row as usize;
                         t.row_min[r] = t.row_min[r].min(column);
                         t.row_max[r] = t.row_max[r].max(column);
@@ -1085,7 +1087,7 @@ impl Game {
                 && self.hero.trap_type == crate::dungeon::trap::TT_PIT
             {
                 // In a pit: only the spots next to the hero.
-                let t = &mut self.vision.tables[next];
+                let t = &mut self.display.vision.tables[next];
                 for row in i32::from(hero_y) - 1..=i32::from(hero_y) + 1 {
                     if row < 0 {
                         continue;
@@ -1103,9 +1105,11 @@ impl Game {
             } else {
                 // view_from() reads the clear map and pointers and writes
                 // only the new table, which is taken out while it runs.
-                let mut table = std::mem::take(&mut self.vision.tables[next]);
-                self.vision.view_from(hero_y, hero_x, 0, &mut table, None);
-                self.vision.tables[next] = table;
+                let mut table = std::mem::take(&mut self.display.vision.tables[next]);
+                self.display
+                    .vision
+                    .view_from(hero_y, hero_x, 0, &mut table, None);
+                self.display.vision.tables[next] = table;
             }
 
             let xray = self.hero.xray_range;
@@ -1125,8 +1129,9 @@ impl Game {
                         let stop = (i32::from(hero_x) + reach).min(COLNO as i32 - 1);
                         let r = row as usize;
                         for column in start..=stop {
-                            let old_row_value = self.vision.tables[next].rows[r][column as usize];
-                            self.vision.tables[next].rows[r][column as usize] |= IN_SIGHT;
+                            let old_row_value =
+                                self.display.vision.tables[next].rows[r][column as usize];
+                            self.display.vision.tables[next].rows[r][column as usize] |= IN_SIGHT;
                             let position = nethack_data::support::coord::Coord {
                                 x: column as i16,
                                 y: row as i16,
@@ -1137,14 +1142,15 @@ impl Game {
                                 self.update_location(column as i16, row as i16);
                             }
                         }
-                        let t = &mut self.vision.tables[next];
+                        let t = &mut self.display.vision.tables[next];
                         t.row_min[r] = t.row_min[r].min(start as i16);
                         t.row_max[r] = t.row_max[r].max(stop as i16);
                     }
                 } else {
-                    self.vision.tables[next].rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
+                    self.display.vision.tables[next].rows[hero_y as usize][hero_x as usize] |=
+                        IN_SIGHT;
                     self.set_level_seen_angles(hero_x, hero_y, SVALL);
-                    let t = &mut self.vision.tables[next];
+                    let t = &mut self.display.vision.tables[next];
                     t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
                     t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
                 }
@@ -1152,11 +1158,11 @@ impl Game {
 
             let night_vision = self.hero.night_vision_range;
             if has_night_vision && xray < night_vision {
-                let t = &mut self.vision.tables[next];
+                let t = &mut self.display.vision.tables[next];
                 if night_vision == 0 {
                     t.rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
                     self.set_level_seen_angles(hero_x, hero_y, SVALL);
-                    let t = &mut self.vision.tables[next];
+                    let t = &mut self.display.vision.tables[next];
                     t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
                     t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
                 } else if night_vision > 0 {
@@ -1186,16 +1192,16 @@ impl Game {
         }
         self.do_light_sources(next);
 
-        let old = self.vision.current;
-        self.vision.current = next;
-        self.vision.column_bump[hero_x as usize] = 1;
-        self.vision.column_bump[hero_x as usize + 1] = 1;
+        let old = self.display.vision.current;
+        self.display.vision.current = next;
+        self.display.vision.column_bump[hero_x as usize] = 1;
+        self.display.vision.column_bump[hero_x as usize + 1] = 1;
         for row in 0..ROWNO {
             let dy = (i32::from(hero_y) - row as i32).signum();
-            let start =
-                self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
-            let stop =
-                self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
+            let start = self.display.vision.tables[old].row_min[row]
+                .min(self.display.vision.tables[next].row_min[row]);
+            let stop = self.display.vision.tables[old].row_max[row]
+                .max(self.display.vision.tables[next].row_max[row]);
             let mut column_angle = if start < hero_x {
                 0
             } else if start > hero_x {
@@ -1207,8 +1213,8 @@ impl Game {
             let mut column = start;
             while column <= stop {
                 let c = column as usize;
-                let next_v = self.vision.tables[next].rows[row][c];
-                let old_v = self.vision.tables[old].rows[row][c];
+                let next_v = self.display.vision.tables[next].rows[row][c];
+                let old_v = self.display.vision.tables[old].rows[row][c];
                 let angles = SEENV_MATRIX[row_angle][column_angle];
                 let position = nethack_data::support::coord::Coord {
                     x: column,
@@ -1231,7 +1237,7 @@ impl Game {
                     if (terrain == Terrain::Door
                         || terrain == Terrain::SecretDoor
                         || terrain.is_wall())
-                        && self.vision.clear[row][c] == 0
+                        && self.display.vision.clear[row][c] == 0
                     {
                         let dx = (i32::from(hero_x) - i32::from(column)).signum();
                         let far_x = (i32::from(column) + dx) as usize;
@@ -1244,10 +1250,11 @@ impl Game {
                             })
                             .expect("on the map")
                             .lit;
-                        seen = flit || self.vision.tables[next].rows[far_y][far_x] & TEMP_LIT != 0;
+                        seen = flit
+                            || self.display.vision.tables[next].rows[far_y][far_x] & TEMP_LIT != 0;
                     }
                     if seen {
-                        self.vision.tables[next].rows[row][c] |= IN_SIGHT;
+                        self.display.vision.tables[next].rows[row][c] |= IN_SIGHT;
                         let old_seen_angles = self.level.seen_angles_at(position);
                         self.or_seen_angles(column, row as i16, angles);
                         if old_v & IN_SIGHT == 0
@@ -1270,12 +1277,13 @@ impl Game {
                     self.update_location(column, row as i16);
                 }
                 column += 1;
-                column_angle =
-                    (column_angle as i16 + self.vision.column_bump[column as usize]) as usize;
+                column_angle = (column_angle as i16
+                    + self.display.vision.column_bump[column as usize])
+                    as usize;
             }
         }
-        self.vision.column_bump[hero_x as usize] = 0;
-        self.vision.column_bump[hero_x as usize + 1] = 0;
+        self.display.vision.column_bump[hero_x as usize] = 0;
+        self.display.vision.column_bump[hero_x as usize + 1] = 0;
         self.update_location(hero_x, hero_y);
         self.notice_all_monsters(true);
     }
@@ -1298,16 +1306,17 @@ impl Game {
             let room = self.level.rooms[room_index as usize].clone();
             for cell_y in room.low_y - 1..=room.high_y + 1 {
                 let (start, stop) = (room.low_x - 1, room.high_x + 1);
-                let t = &mut self.vision.tables[next];
+                let t = &mut self.display.vision.tables[next];
                 t.row_min[cell_y as usize] = start;
                 t.row_max[cell_y as usize] = stop;
                 for cell_x in start..=stop {
                     if room.lit {
-                        self.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
+                        self.display.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
                             COULD_SEE | IN_SIGHT;
                         self.set_level_seen_angles(cell_x, cell_y, SVALL);
                     } else {
-                        self.vision.tables[next].rows[cell_y as usize][cell_x as usize] = COULD_SEE;
+                        self.display.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
+                            COULD_SEE;
                     }
                 }
             }
@@ -1318,12 +1327,12 @@ impl Game {
         let low_x = (hero_x - 1).max(1);
         let high_x = (hero_x + 1).min(COLNO as i16 - 1);
         for cell_y in low_y..=high_y {
-            let t = &mut self.vision.tables[next];
+            let t = &mut self.display.vision.tables[next];
             let r = cell_y as usize;
             t.row_min[r] = t.row_min[r].min(low_x);
             t.row_max[r] = t.row_max[r].max(high_x);
             for cell_x in low_x..=high_x {
-                self.vision.tables[next].rows[r][cell_x as usize] = COULD_SEE | IN_SIGHT;
+                self.display.vision.tables[next].rows[r][cell_x as usize] = COULD_SEE | IN_SIGHT;
                 // Walls first seen from a doorway need redrawing now.
                 if in_door && (cell_x == hero_x || cell_y == hero_y) {
                     self.update_location(cell_x, cell_y);
@@ -1349,7 +1358,7 @@ impl Game {
         if start_column != self.hero.position.x || first_row != self.hero.position.y {
             let mut visits = Vec::new();
             let mut scratch = CouldSeeTable::default();
-            self.vision.view_from(
+            self.display.vision.view_from(
                 first_row,
                 start_column,
                 range,
@@ -1368,7 +1377,7 @@ impl Game {
             (1..=VISION_MAX_RADIUS).contains(&range),
             "do_clear_area:  illegal range {range}"
         );
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         let base = circle_start(range);
@@ -1379,7 +1388,7 @@ impl Game {
             let min_x = (i32::from(start_column) - offset).max(1);
             let max_x = (i32::from(start_column) + offset).min(COLNO as i32 - 1);
             for x in min_x..=max_x {
-                if self.vision.could_see(x as i16, y as i16) || override_vision {
+                if self.display.vision.could_see(x as i16, y as i16) || override_vision {
                     function(self, x as i16, y as i16);
                 }
             }
@@ -1397,8 +1406,10 @@ impl Game {
         let normally = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.position.x, m.position.y)
-                && self.vision.could_see(m.position.x, m.position.y)
+            self.display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+                && self.display.vision.could_see(m.position.x, m.position.y)
         };
         if normally && self.monster_visible(monster) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
@@ -1496,12 +1507,12 @@ impl Game {
                 let min_x = (light_source.position.x - offset).max(1);
                 let max_x = (light_source.position.x + offset).min(COLNO as i16 - 1);
                 for x in min_x..=max_x {
-                    let row = &self.vision.tables[table].rows[y as usize];
+                    let row = &self.display.vision.tables[table].rows[y as usize];
                     let lit = if at_hero {
                         row[x as usize] & COULD_SEE != 0
                     } else {
                         (light_source.position.x == x && light_source.position.y == y)
-                            || self.vision.clear_path(
+                            || self.display.vision.clear_path(
                                 i32::from(light_source.position.x),
                                 i32::from(light_source.position.y),
                                 i32::from(x),
@@ -1509,7 +1520,7 @@ impl Game {
                             )
                     };
                     if lit {
-                        self.vision.tables[table].rows[y as usize][x as usize] |= TEMP_LIT;
+                        self.display.vision.tables[table].rows[y as usize][x as usize] |= TEMP_LIT;
                     }
                 }
                 y += 1;

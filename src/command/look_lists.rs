@@ -181,7 +181,9 @@ impl Game {
             let text = if glyph_is_trap(glyph) {
                 let kind = crate::display::glyph_map_symbol(glyph) - S_arrow_trap + 1;
                 self.trap_description(kind as i32, Coord { x, y })
-            } else if let Some(kind) = known.filter(|_| !shifting || self.vision.could_see(x, y)) {
+            } else if let Some(kind) =
+                known.filter(|_| !shifting || self.display.vision.could_see(x, y))
+            {
                 let cover = self.encode_glyph(glyph);
                 glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(kind) - 1);
                 format!("{}, obscured by {cover}", self.trap_name(kind, false))

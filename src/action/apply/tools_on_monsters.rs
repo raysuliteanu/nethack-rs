@@ -713,7 +713,9 @@ impl Game {
                 break;
             }
             let shown = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
-            if crate::display::glyph_is_invisible(shown) && self.vision.can_see_location(x, y) {
+            if crate::display::glyph_is_invisible(shown)
+                && self.display.vision.can_see_location(x, y)
+            {
                 self.unmap_object(x, y);
                 self.update_location(x, y);
             }

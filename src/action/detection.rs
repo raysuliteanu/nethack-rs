@@ -1279,9 +1279,10 @@ impl Game {
         };
         let mut shown = TER_DETECT | TER_MAP | TER_TRP | TER_OBJ;
         // If hero is engulfed, show engulfer at the hero's spot.
-        let vision = self.vision.could_see_bits_at(hero.x, hero.y);
+        let vision = self.display.vision.could_see_bits_at(hero.x, hero.y);
         if self.hero.swallowed {
-            self.vision
+            self.display
+                .vision
                 .set_could_see_bits_at(hero.x, hero.y, vision | IN_SIGHT);
         }
         let detects = self.hero.properties[DETECT_MONSTERS].extrinsic;
@@ -1349,7 +1350,9 @@ impl Game {
         }
         self.reconstrain_map();
         self.hero.properties[DETECT_MONSTERS].extrinsic = detects;
-        self.vision.set_could_see_bits_at(hero.x, hero.y, vision);
+        self.display
+            .vision
+            .set_could_see_bits_at(hero.x, hero.y, vision);
         // Replace monsters with remembered, unseen monsters, then run
         // see_monsters() to update visible ones and warned-of ones.
         for x in columns {
@@ -1425,7 +1428,7 @@ impl Game {
                 if self.distance_to_hero(x, y) < 3 {
                     self.body_part_trapped("door", false);
                 } else {
-                    let how = if self.vision.can_see_location(x, y) {
+                    let how = if self.display.vision.can_see_location(x, y) {
                         "see"
                     } else if !self.deaf() {
                         "hear"
@@ -1621,7 +1624,7 @@ impl Game {
         let full = shown & TER_FULL != 0;
         let seen_angles = if full || self.level.hero_memory {
             self.level.memory[index].seen_angles
-        } else if self.vision.can_see_location(x, y) {
+        } else if self.display.vision.can_see_location(x, y) {
             0xff
         } else {
             0

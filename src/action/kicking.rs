@@ -522,7 +522,7 @@ impl Game {
             let Some(to) = self.nearby_position(hero, species) else {
                 return;
             };
-            if self.vision.could_see(to.x, to.y)
+            if self.display.vision.could_see(to.x, to.y)
                 // Don't move grid bugs diagonally.
                 && (species != PM_GRID_BUG || to.x == from_x || to.y == from_y)
             {
@@ -670,7 +670,7 @@ impl Game {
                 self.make_monster_angry(monster, true); // Not always pleasing.
             }
             // Greedy monsters catch gold.
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let who = self.monster_name_upper(monster);
                 let awakens = if was_asleep { "awakens and " } else { "" };
                 self.print_message(&format!("{who} {awakens}catches the gold."));
@@ -1237,7 +1237,7 @@ impl Game {
         let m = self.monsters.get(monster);
         self.monster_type_of(monster).is_watch()
             && m.peaceful
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
     /// The hero kicks the door at (`x`, `y`).

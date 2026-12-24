@@ -590,7 +590,9 @@ impl Game {
         let span = Coord { x, y };
         let portcullis = self.portcullis_of(span);
         let Coord { x: x2, y: y2 } = portcullis;
-        if self.vision.can_see_location(x, y) || self.vision.can_see_location(x2, y2) {
+        if self.display.vision.can_see_location(x, y)
+            || self.display.vision.can_see_location(x2, y2)
+        {
             let hero = self.hero.position;
             let coming = ((hero.x == x || hero.y == y) && !self.underwater())
                 || self.distance_to_hero(x2, y2) < self.distance_to_hero(x, y);
@@ -630,7 +632,9 @@ impl Game {
         let span = Coord { x, y };
         let portcullis = self.portcullis_of(span);
         let Coord { x: x2, y: y2 } = portcullis;
-        if self.vision.can_see_location(x, y) || self.vision.can_see_location(x2, y2) {
+        if self.display.vision.can_see_location(x, y)
+            || self.display.vision.can_see_location(x2, y2)
+        {
             let going = self.distance_to_hero(x2, y2) < self.distance_to_hero(x, y);
             let how = if going { "going" } else { "coming" };
             self.you_see(&format!("a drawbridge {how} down!"));
@@ -672,7 +676,8 @@ impl Game {
             } else {
                 (span, "drawbridge collapses")
             };
-            if self.vision.can_see_location(near.x, near.y) || self.hero_at(near.x, near.y) {
+            if self.display.vision.can_see_location(near.x, near.y) || self.hero_at(near.x, near.y)
+            {
                 let liquid = if lava {
                     self.hallucination_liquid("lava")
                 } else {
@@ -695,7 +700,7 @@ impl Game {
             }
         } else {
             // No moat beneath.
-            if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
+            if self.display.vision.can_see_location(x, y) || self.hero_at(x, y) {
                 self.print_message_the("drawbridge disintegrates!");
             } else {
                 self.you_hear("a loud *CRASH*!");

@@ -828,7 +828,7 @@ fn copy_to_paste_buffer(text: &str) {
 pub fn run(mut arguments: Vec<String>) -> ! {
     let map = Default::default();
     let mut game = Game::new(0, 0);
-    game.glyph_buffer = std::rc::Rc::clone(&map);
+    game.display.glyph_buffer = std::rc::Rc::clone(&map);
     game.window = Box::new(TerminalWindowPort::new(map));
     game.program.name = arguments.first().cloned().unwrap_or_default();
     crate::program::playground::share_files_with_group();

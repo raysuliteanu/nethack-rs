@@ -2480,7 +2480,7 @@ impl Game {
                 }
             }
             // The amount of money may have changed.
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             if object.is_some() && !self.loop_state.repeating_command {
                 if let Some(n) = count
                     && n > 0
@@ -2807,12 +2807,12 @@ impl Game {
             _ => {}
         }
         if class == COIN_CLASS {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         } else if object_type == LOADSTONE {
             self.curse(object);
         } else if self.confers_luck(object) {
             self.set_luck_bonus();
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         } else if object_type == FIGURINE && timed != 0 {
             self.stop_timer(
                 crate::timer::FIG_TRANSFORM,
@@ -2900,7 +2900,7 @@ impl Game {
     pub(crate) fn note_special_item_gained(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         const ACH_BELL: i8 = 1;
         const ACH_CNDL: i8 = 3;

@@ -421,7 +421,7 @@ impl Game {
             // under water unless some obstacle blocks line-of-sight.
             undetected = self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
-                && (!self.underwater() || !self.vision.could_see(x, y));
+                && (!self.underwater() || !self.display.vision.could_see(x, y));
             if seen {
                 place = Some("the water".to_owned());
                 verb = Some("dive");
@@ -538,8 +538,8 @@ impl Game {
         loop {
             near_x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
             near_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
-            let in_sight =
-                !self.level_generation.making_level && self.vision.can_see_location(near_x, near_y);
+            let in_sight = !self.level_generation.making_level
+                && self.display.vision.can_see_location(near_x, near_y);
             let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
             tries += 1;
             if good {
@@ -568,7 +568,7 @@ impl Game {
                     let y = ((dy + offset_y) % (crate::dungeon::level::ROWNO as i32 - 1)) + 1;
                     // C's fallback below starts from the last one tried.
                     (near_x, near_y) = (x as i16, y as i16);
-                    if side == 0 && self.vision.can_see_location(near_x, near_y) {
+                    if side == 0 && self.display.vision.can_see_location(near_x, near_y) {
                         continue;
                     }
                     if self.good_position(x as i16, y as i16, monster, flags) {

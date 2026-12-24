@@ -46,7 +46,7 @@ impl Game {
         }
         if !self.level_extras.lights.is_empty() {
             // In case a monster moved with a light source.
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
         }
         // Reset object bypasses after the last monster moved.
         if self.action_context.bypasses {
@@ -91,7 +91,7 @@ impl Game {
         if i32::from(m.movement) >= NORMAL_SPEED {
             self.loop_state.somebody_can_move = true;
         }
-        if self.vision.full_recalc {
+        if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         // Reset object bypasses before the monster's action.
@@ -146,7 +146,7 @@ impl Game {
         {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.vision.can_see_location(x, y)
+            if self.display.vision.can_see_location(x, y)
                 && self.monster_distance_to_hero(monster) <= BOLT_LIM * BOLT_LIM
                 && self.fight_any_monster(monster)
             {
@@ -177,7 +177,7 @@ impl Game {
         // Must check non-moving monsters once a turn in case they managed to
         // end up in water or lava.
         if self.monster_type_of(monster).speed == 0 {
-            if self.vision.full_recalc {
+            if self.display.vision.full_recalc {
                 self.recalculate_vision(0);
             }
             if self.monster_in_liquid(monster) {
@@ -272,7 +272,7 @@ impl Game {
             return false;
         } else if species == PM_IRON_GOLEM && in_pool && self.rng.below(5) == 0 {
             let damage = self.rng.dice(2, 6);
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} rusts."));
             }
@@ -305,7 +305,7 @@ impl Game {
             {
                 return false;
             }
-            let seen = self.vision.can_see_location(x, y);
+            let seen = self.display.vision.can_see_location(x, y);
             if !self.resists_fire(creature) {
                 if seen {
                     let how = match t.on_fire(&t.attacks[0]) {
@@ -366,7 +366,7 @@ impl Game {
             {
                 return false;
             }
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 if self.action_context.monster_moving {
                     let name = self.monster_name_upper(monster);
                     self.print_monster_message(Some(monster), &format!("{name} drowns."));
@@ -423,7 +423,10 @@ impl Game {
         let t = self.monster_types[m.species.index()];
         if m.cancelled
             || m.appearance_kind() != APPEARANCE_NOTHING
-            || self.vision.can_see_location(m.position.x, m.position.y)
+            || self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
             || self.rng.below(3) != 0
             || self.hero.stuck_to == Some(monster)
         {
@@ -466,10 +469,10 @@ impl Game {
             return;
         }
         let (x, y) = (m.position.x, m.position.y);
-        let seen = self.vision.could_see_bits_at(x, y);
+        let seen = self.display.vision.could_see_bits_at(x, y);
         // Override vision, forcing hero to be unable to see monster's spot.
         let hidden = seen & !(crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE);
-        self.vision.set_could_see_bits_at(x, y, hidden);
+        self.display.vision.set_could_see_bits_at(x, y, hidden);
         if t.is_hider() {
             self.hide_again(monster);
         }
@@ -477,7 +480,7 @@ impl Game {
         if t.symbol == S_MIMIC && self.monsters.get(monster).appearance_kind() == 0 {
             self.hide_again(monster);
         }
-        self.vision.set_could_see_bits_at(x, y, seen);
+        self.display.vision.set_could_see_bits_at(x, y, seen);
         if hides_under {
             self.hide_under(monster);
         }

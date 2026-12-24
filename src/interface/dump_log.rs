@@ -387,7 +387,7 @@ impl Game {
 
     /// C: end.c:dump_everything()
     fn write_dump(&mut self, how: Death, story: &str) {
-        self.symbols.init_symbols(); // Revert to the default symbol set.
+        self.display.symbols.init_symbols(); // Revert to the default symbol set.
         self.dump_line(&crate::program::version::full_version());
         self.dump_line("");
         let (began, ended) = (

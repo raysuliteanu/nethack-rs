@@ -506,7 +506,7 @@ impl Game {
         self.hero_dies(Death::Slimed, killer);
         // Life-saved; even so, hero still has turned into green slime.
         self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if flags.intersects(G_GENOD) {
             let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
             self.urgent_message(if self.instance_flags.last_msg == declined {
@@ -551,7 +551,7 @@ impl Game {
         );
         // Life-saved.
         self.hero.properties[SICK].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.hero.sickness_type = 0;
     }
 
@@ -559,7 +559,7 @@ impl Game {
     /// C: timeout.c:done_timeout()
     fn survive_timeout(&mut self, property: u8) {
         self.hero.properties[property].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// The hero will soon stop passing through walls.
@@ -674,7 +674,7 @@ impl Game {
             DEAF => {
                 self.set_intrinsic_timeout(DEAF, 1);
                 self.make_deaf(0, true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 if !self.deaf() {
                     self.stop_occupation();
                 }
@@ -731,7 +731,7 @@ impl Game {
             }
             FLYING => {
                 if was_flying && !self.flying() {
-                    self.display_state.update_status = true;
+                    self.display.display_state.update_status = true;
                     self.you("land.");
                     self.spot_effects(true);
                 }
@@ -1300,7 +1300,7 @@ impl Game {
         if gone {
             let o = self.objects.get(object);
             let (x, y) = (o.position.x, o.position.y);
-            let seen = location == OBJ_FLOOR && self.vision.can_see_location(x, y);
+            let seen = location == OBJ_FLOOR && self.display.vision.can_see_location(x, y);
             self.shrunken_glob_gone(object);
             if seen {
                 self.update_location(x, y);
@@ -1399,7 +1399,7 @@ impl Game {
             return;
         };
         // It may have happened while the hero was away.
-        let visible = self.vision.can_see_location(x, y) && timeout == self.clock.moves;
+        let visible = self.display.vision.can_see_location(x, y) && timeout == self.clock.moves;
         let monster = self.make_familiar(Some(object), x, y, true);
         let mut redraw = false;
         if let Some(monster) = monster {
@@ -1466,7 +1466,7 @@ impl Game {
                 let (c_x, c_y) = (c.position.x, c.position.y);
                 // The monster carrying the figurine might be invisible.
                 let place = if self.can_see_monster(carrier)
-                    && (c.worm_number == 0 || self.vision.can_see_location(c_x, c_y))
+                    && (c.worm_number == 0 || self.display.vision.can_see_location(c_x, c_y))
                 {
                     let whose = self.a_monster_name(carrier);
                     format!("{} pack", crate::object::names::grammar::possessive(&whose))
@@ -1737,8 +1737,8 @@ impl Game {
             return;
         }
         let location = self.object_location(object);
-        let can_see_it =
-            location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
+        let can_see_it = location
+            .is_some_and(|(x, y)| !self.blind() && self.display.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
         // The heat of a lit lamp or candle is felt, but not a lantern's.
         let by_touch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;

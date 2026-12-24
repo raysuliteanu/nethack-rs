@@ -45,7 +45,7 @@ impl Game {
     /// C: trap.c:set_utrap()
     pub(crate) fn set_hero_trapped(&mut self, turns: u32, kind: HeroHold) {
         if (self.hero.trap_turns == 0) != (turns == 0) {
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         self.hero.trap_turns = turns;
         self.hero.trap_type = if turns != 0 { kind } else { TT_NONE };
@@ -678,7 +678,7 @@ impl Game {
         if !joined {
             self.self_touch(); // "Falling, you"
         }
-        self.vision.full_recalc = true; // Vision limits change.
+        self.display.vision.full_recalc = true; // Vision limits change.
         self.exercise(A_STR, false);
         self.exercise(A_DEX, false);
     }
@@ -1056,7 +1056,7 @@ impl Game {
             self.rng.range(20, 30)
         };
         self.increment_intrinsic_timeout(DEAF, i64::from(turns));
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         let hero = self.hero.position;
         for _ in 0..count {
             self.make_monster(None, hero, NO_MM_FLAGS);
@@ -1356,7 +1356,7 @@ impl Game {
             self.you(&format!("{how} to the edge of the {pit}."));
         }
         self.fill_pit(hero.x, hero.y);
-        self.vision.full_recalc = true; // Vision limits change.
+        self.display.vision.full_recalc = true; // Vision limits change.
     }
 
     /// Whether a trap of `kind` clearly cannot hurt the hero.
@@ -1651,7 +1651,7 @@ impl Game {
             if most > i32::from(level) {
                 let loss = self.rng.below(most.min(damage + 1));
                 self.hero.polymorph_max_hit_points -= loss;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             let hero = &mut self.hero;
             hero.polymorph_hit_points =
@@ -1663,7 +1663,7 @@ impl Game {
             damage = self.rng.dice(2, 4);
             if old_most > least {
                 self.hero.max_hit_points -= self.rng.below(old_most.min(damage + 1));
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             if self.hero.max_hit_points < least {
                 self.set_max_hit_points(old_most.min(least));
@@ -1673,7 +1673,7 @@ impl Game {
             }
             if self.hero.hit_points > self.hero.max_hit_points {
                 self.hero.hit_points = self.hero.max_hit_points;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             self.monsters_forget_resistance(M_SEEN_FIRE);
         }

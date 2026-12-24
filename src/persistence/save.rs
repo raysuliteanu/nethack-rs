@@ -390,7 +390,7 @@ impl Game {
         self.level_extras
             .lights
             .retain(|light| light.id != LightId::Flash);
-        self.vision.full_recalc = false;
+        self.display.vision.full_recalc = false;
         let (mut saved, rest): (Vec<_>, Vec<_>) = self
             .level_extras
             .lights
@@ -531,7 +531,7 @@ impl Game {
         self.level_extras
             .lights
             .retain(|light| light.id != LightId::Flash);
-        self.vision.full_recalc = false;
+        self.display.vision.full_recalc = false;
         let timers = std::mem::take(&mut self.level_extras.timers);
         let is_kept = |timer: &_| !self.timer_is_local(timer);
         self.level_extras.timers = timers.into_iter().filter(is_kept).collect();

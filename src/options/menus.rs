@@ -401,7 +401,7 @@ impl Game {
         if self.options.needs_prompt_style {
             self.adjust_menu_prompt_style();
         }
-        if self.display_state.update_status || self.display_state.redraw_status {
+        if self.display.display_state.update_status || self.display.display_state.redraw_status {
             self.update_status_lines();
         }
         self.forget_needed_visuals();

@@ -135,8 +135,8 @@ impl Game {
     /// As `decode_mixed()`, with the symbols as the bytes that the map shows.
     /// C: windows.c:decode_mixed()
     fn decode_symbols(&self, s: &str) -> Vec<u8> {
-        let set = self.symbols.current_graphics;
-        let is_utf8 = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+        let set = self.display.symbols.current_graphics;
+        let is_utf8 = self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
         let s = s.as_bytes();
         let mut out = Vec::with_capacity(s.len());
         let mut i = 0;
@@ -155,7 +155,7 @@ impl Game {
                                     out.extend(character.encode_utf8(&mut [0; 4]).bytes());
                                 }
                                 _ => out.push(
-                                    self.symbols.shown_symbols
+                                    self.display.symbols.shown_symbols
                                         [info.glyph_map.symbol_index as usize],
                                 ),
                             }
@@ -188,7 +188,7 @@ impl Game {
         if !self.window.asks_itself() {
             return;
         }
-        let set = self.symbols.current_graphics;
+        let set = self.display.symbols.current_graphics;
         let flags = &self.flags;
         let session = &self.instance_flags;
         let settings = PortSettings {
@@ -212,7 +212,7 @@ impl Game {
             highlights_piles: session.hilite_pile,
             marks_females: self.wizard_mode && session.wizmgender,
             eight_bit: session.wc_eight_bit_input,
-            handling: self.symbols.sets[set as usize].handling,
+            handling: self.display.symbols.sets[set as usize].handling,
             num_pad: self.key_bindings.num_pad,
             highlights_status: session.highlight_delta != 0,
             shows_hit_point_bar: session.wc2_hitpointbar,
@@ -237,9 +237,9 @@ impl Game {
     pub(crate) fn redraw_for_port(&mut self) {
         match self.window.take_redraw() {
             Redraw::None => {}
-            Redraw::StatusLater => self.display_state.redraw_status = true,
+            Redraw::StatusLater => self.display.display_state.redraw_status = true,
             Redraw::Status => {
-                self.display_state.redraw_status = true;
+                self.display.display_state.redraw_status = true;
                 // C's bot() waits for the hero too.
                 if self.interface.status_lines.initialized && self.hero.position.x != 0 {
                     self.update_status_lines();

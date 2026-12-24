@@ -214,7 +214,7 @@ impl Game {
             let delay = self.rng.range(20, 10);
             self.monsters.get_mut(monster).special_attack_timeout += delay;
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.set_message_location(x, y);
             self.print_message_the("boulder falls apart.");
         }
@@ -292,7 +292,7 @@ impl Game {
             && self.door_flags_at(door.x, door.y) & D_LOCKED != 0
         {
             let m = self.monsters.get(monster);
-            if self.vision.could_see(m.position.x, m.position.y) {
+            if self.display.vision.could_see(m.position.x, m.position.y) {
                 let cell = self.level.cell_mut(door).expect("a door is on the map");
                 if cell.door_flags & DOOR_WARNED != 0 {
                     self.monster_yells(monster, "Halt, thief!  You're under arrest!");
@@ -333,10 +333,10 @@ impl Game {
                 && self.monster_distance_to_hero(monster) <= NOTICE_LIMIT
                 // And the monster was not already in view and close.
                 && (!already_seen
-                    || !self.vision.could_see(x, y)
+                    || !self.display.vision.could_see(x, y)
                     || self.distance_to_hero(x, y) > NOTICE_LIMIT)
                 && self.can_spot_monster(monster)
-                && self.vision.could_see(from_x, from_y)
+                && self.display.vision.could_see(from_x, from_y)
                 && can_move
                 && !self.is_scary_square(hero_x, hero_y, monster)
             {
@@ -365,7 +365,7 @@ impl Game {
             m.appearance_kind(),
             APPEARANCE_FURNITURE | APPEARANCE_OBJECT
         );
-        if self.vision.could_see(m.position.x, m.position.y)
+        if self.display.vision.could_see(m.position.x, m.position.y)
             && self.monster_distance_to_hero(monster) <= 100
             && (!self.stealth() || (m.species == PM_ETTIN && self.rng.below(10) != 0))
             && (!sound_sleeper || self.rng.below(50) == 0)
@@ -491,7 +491,7 @@ impl Game {
             // Not applicable if the monster can't see or the hero's out of
             // its line of sight.
             && m.can_see
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
     /// Monster `monster` starts to flee for `time` turns, or until it is not
@@ -687,7 +687,11 @@ impl Game {
                 // Wake it up first, to bring a hidden monster out of hiding.
                 self.wake_up(other, false);
                 let o = self.monsters.get(other);
-                if self.vision.can_see_location(o.position.x, o.position.y) {
+                if self
+                    .display
+                    .vision
+                    .can_see_location(o.position.x, o.position.y)
+                {
                     let name = self.monster_name(other);
                     self.print_message(&format!("It locks on to {name}."));
                 }
@@ -1019,7 +1023,7 @@ impl Game {
         if in_range
             && self.monster_type_of(monster).sound == MS_CUSS
             && !m.peaceful
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
             && !m.invisible
             && self.rng.below(5) == 0
         {
@@ -1057,7 +1061,7 @@ impl Game {
         if self.hero_at(believed_x, believed_y) {
             return self.demon_talks(monster);
         }
-        let who = if self.vision.can_see_location(believed_x, believed_y) {
+        let who = if self.display.vision.can_see_location(believed_x, believed_y) {
             self.monster_name_upper(monster)
         } else {
             "It".to_owned()
@@ -1362,7 +1366,7 @@ impl Game {
         };
         let delay = self.rng.dice(4, 4);
         self.monsters.get_mut(monster).special_attack_timeout = delay;
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             let name = if self.can_spot_monster(monster) {
                 self.monster_name_your(monster)
             } else {
@@ -1450,7 +1454,7 @@ impl Game {
                         || radius < chebyshev_distance(Coord { x: old_x, y: old_y }, Coord { x, y })
                         || !self.could_reach_item(monster, x, y)
                         // Hiders don't go where the hero sees them hide.
-                        || (t.hides_under() && self.vision.can_see_location(x, y))
+                        || (t.hides_under() && self.display.vision.can_see_location(x, y))
                     {
                         continue;
                     }
@@ -1536,7 +1540,10 @@ impl Game {
         skills: DoorSkills,
     ) -> MonsterMove {
         let m = self.monsters.get(monster);
-        let mut can_see_it = self.vision.can_see_location(m.position.x, m.position.y);
+        let mut can_see_it = self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y);
         self.notice_monster(monster);
         let m = self.monsters.get(monster);
         if moved == MonsterMove::Moved {
@@ -1753,7 +1760,7 @@ impl Game {
         self.recalculate_block_point(x, y);
         self.recalculate_vision(0);
         // Update can_see_it since the door's opening may have changed it.
-        *can_see_it = did_see_it || self.vision.can_see_location(x, y);
+        *can_see_it = did_see_it || self.display.vision.can_see_location(x, y);
         if trapped {
             if self.door_explodes_on(monster, *can_see_it) {
                 return false;
@@ -1869,7 +1876,7 @@ impl Game {
             approach = APPROACH_ANYWHERE;
         } else {
             let lit = |x: i16, y: i16| self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
-            let should_see = self.vision.could_see(old_x, old_y)
+            let should_see = self.display.vision.could_see(old_x, old_y)
                 && (lit(goal.x, goal.y) || !lit(old_x, old_y))
                 && distance_squared(Coord { x: old_x, y: old_y }, goal) <= 36;
             let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
@@ -2155,7 +2162,7 @@ impl Game {
         if !m.peaceful
             && self.level.short_sighted
             && nearest
-                > if self.vision.could_see(m.position.x, m.position.y) {
+                > if self.display.vision.could_see(m.position.x, m.position.y) {
                     144
                 } else {
                     36
@@ -2509,7 +2516,7 @@ impl Game {
             let smells = t.index == i32::from(PM_XORN.0) && self.money_count() != 0;
             i32::from(!smells)
         } else if displaced {
-            if self.vision.could_see(old_x, old_y) {
+            if self.display.vision.could_see(old_x, old_y) {
                 2
             } else {
                 1
@@ -2541,7 +2548,7 @@ impl Game {
                             && (self
                                 .can_ooze(crate::monster::traits::Creature::Monster(monster))
                                 || self.can_turn_to_fog(monster))))
-                    && self.vision.could_see(target_x, target_y);
+                    && self.display.vision.could_see(target_x, target_y);
                 if fits {
                     guess = Coord {
                         x: target_x,

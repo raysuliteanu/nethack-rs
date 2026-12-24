@@ -538,7 +538,7 @@ impl Game {
         let rogue = self.topology.is_named(new_level, "rogue");
         if rogue || self.topology.is_named(hero_level, "rogue") {
             use crate::display::symbols::GraphicsSet;
-            self.symbols.assign_graphics(if rogue {
+            self.display.symbols.assign_graphics(if rogue {
                 GraphicsSet::Rogue
             } else {
                 GraphicsSet::Primary
@@ -592,7 +592,7 @@ impl Game {
         self.hero.underwater = false;
         // Before the level change messages.
         self.vision_reset();
-        self.vision.full_recalc = false;
+        self.display.vision.full_recalc = false;
         self.flush_screen_postpone();
 
         let at_ladder = self.loop_state.at_ladder;

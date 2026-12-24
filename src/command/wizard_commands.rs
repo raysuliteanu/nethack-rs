@@ -769,7 +769,7 @@ impl Game {
                 } else {
                     self.increment_intrinsic_timeout(property, turns);
                 }
-                self.display_state.update_status = true; // With the message.
+                self.display.display_state.update_status = true; // With the message.
                 let how = if old != 0 { "increased by" } else { "set to" };
                 self.print_message(&format!("Timeout for {name} {how} {turns}."));
             }
@@ -1277,7 +1277,7 @@ impl Game {
     /// C: cmd.c:makemap_prepost()
     fn arrive_on_remade_level(&mut self, in_tower: bool) {
         self.vision_reset();
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
         self.clear_screen();
         let up = self.hero.special_items.amulet;
         self.hero_on_random_spot(up, in_tower);

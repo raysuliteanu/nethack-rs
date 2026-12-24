@@ -193,7 +193,7 @@ impl Game {
         if matches!(object_type, OIL_LAMP | MAGIC_LAMP) && cursed && self.rng.below(2) == 0 {
             return false;
         }
-        if carried || self.vision.can_see_location(x, y) {
+        if carried || self.display.vision.can_see_location(x, y) {
             let name = self.your_object_name_capitalized(object);
             let msg = if self.blind() {
                 format!("{name} {} warm.", self.object_tense(object, "feel"))

@@ -455,7 +455,7 @@ impl Game {
                 .enable_status_field(info.field, info.name, format, enabled);
         }
         self.interface.status_lines.update_all = true;
-        self.display_state.redraw_status = true;
+        self.display.display_state.redraw_status = true;
     }
 
     /// Whether the options and the hero's form call for `field`.
@@ -489,9 +489,9 @@ impl Game {
         {
             self.update_status_via_window_port();
         }
-        self.display_state.update_status = false;
-        self.display_state.redraw_status = false;
-        self.display_state.update_status_time = false;
+        self.display.display_state.update_status = false;
+        self.display.display_state.redraw_status = false;
+        self.display.display_state.update_status_time = false;
     }
 
     /// The hero's rank, or what they have turned into.
@@ -846,7 +846,7 @@ impl Game {
     /// The symbol shown for gold.
     /// C: gs.showsyms[COIN_CLASS + SYM_OFF_O]
     fn gold_symbol(&self) -> u8 {
-        self.symbols.shown_symbols[crate::display::symbols::SYM_OFF_O + COIN_CLASS as usize]
+        self.display.symbols.shown_symbols[crate::display::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
 
     /// Notes whether the gold symbol is a blank, in which case the status
@@ -887,7 +887,7 @@ impl Game {
     pub(crate) fn experience_percent_changing(&self) -> bool {
         let lines = &self.interface.status_lines;
         let percent = self.experience_percentage();
-        if self.display_state.update_status
+        if self.display.display_state.update_status
             || lines.rules[BL_XP].is_empty()
             || percent == lines.fields[lines.current_index][BL_XP].percent
         {
@@ -935,7 +935,7 @@ impl Game {
         if self.flags.time && self.instance_flags.status_updates && !self.suppress_map_output() {
             self.status_update_time();
         }
-        self.display_state.update_status_time = false;
+        self.display.display_state.update_status_time = false;
     }
 
     /// Reports the turn counter, then flushes the status window.
@@ -963,16 +963,16 @@ impl Game {
             }
         }
         // Every window port here asks for both resets and flushes.
-        if self.display_state.redraw_status {
+        if self.display.display_state.redraw_status {
             self.window
                 .status_update(BL_RESET, None, 0, 0, NO_COLOR, None);
         } else if updated != 0 {
             self.window
                 .status_update(BL_FLUSH, None, 0, 0, NO_COLOR, None);
         }
-        self.display_state.update_status = false;
-        self.display_state.redraw_status = false;
-        self.display_state.update_status_time = false;
+        self.display.display_state.update_status = false;
+        self.display.display_state.redraw_status = false;
+        self.display.display_state.update_status_time = false;
         self.interface.status_lines.update_all = false;
     }
 

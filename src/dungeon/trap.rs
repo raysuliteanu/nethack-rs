@@ -1214,7 +1214,7 @@ impl Game {
                 let filling = self.hole_filling(x, y, false);
                 if filling != Terrain::Room {
                     self.level.cell_mut(at).expect("on the map").terrain = filling;
-                    let seen = self.vision.can_see_location(x, y);
+                    let seen = self.display.vision.can_see_location(x, y);
                     let message = seen.then_some("The hole fills with %s!");
                     self.liquid_flows(at, filling, Some(trap), message);
                 } else {
@@ -1276,7 +1276,7 @@ impl Game {
         let mut at = from;
         match launch {
             Launch::Unseen => {
-                if self.vision.can_see_location(at.x, at.y) {
+                if self.display.vision.can_see_location(at.x, at.y) {
                     let what = an(&self.object_name(boulder));
                     self.you_see(&format!("{what} start to roll."));
                 } else if self.hallucination() {
@@ -1294,7 +1294,7 @@ impl Game {
             Launch::Known => self.objects.get_mut(boulder).trapped = true,
             Launch::Plain => {}
         }
-        if !self.vision.can_see_location(at.x, at.y) {
+        if !self.display.vision.can_see_location(at.x, at.y) {
             self.cursor_on_hero();
         }
         let glyph = self.object_to_glyph(boulder);
@@ -1311,7 +1311,7 @@ impl Game {
             let Some(boulder) = rolling else { break };
             self.temporary_glyph_at(at.x, at.y);
             // Delay only if hero sees it.
-            if self.vision.can_see_location(at.x, at.y) {
+            if self.display.vision.can_see_location(at.x, at.y) {
                 self.window.delay_output();
                 self.window.delay_output();
             }
@@ -1325,7 +1325,7 @@ impl Game {
             }
             at = next;
             self.projectile_position = at;
-            let seen = self.vision.can_see_location(at.x, at.y);
+            let seen = self.display.vision.can_see_location(at.x, at.y);
             if let Some(monster) = self.monster_at_position(at.x, at.y) {
                 if self.monster_type_of(monster).throws_rocks() && self.rng.below(3) != 0 {
                     if seen {
@@ -1367,7 +1367,7 @@ impl Game {
                 }
             }
             if self.closed_door(at.x, at.y) {
-                if self.vision.can_see_location(at.x, at.y) {
+                if self.display.vision.can_see_location(at.x, at.y) {
                     self.set_message_location(at.x, at.y);
                     self.print_message_the("boulder crashes through a door.");
                 }
@@ -1425,7 +1425,7 @@ impl Game {
         if self.down_gate(Coord { x, y }).is_some() && self.ship_object(boulder, x, y, false) {
             return Rolled::Gone;
         }
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         if let Some(trap) = self.trap_at(at) {
             let kind = i32::from(self.level.traps[trap].kind);
             match kind {
@@ -1446,7 +1446,7 @@ impl Game {
                         self.objects.get_mut(boulder).trapped = false;
                         self.fracture_rock(boulder);
                         self.scatter_objects(x, y, 4);
-                        if self.vision.can_see_location(x, y) {
+                        if self.display.vision.can_see_location(x, y) {
                             self.update_location(x, y);
                         }
                         return Rolled::Gone;
@@ -1509,7 +1509,7 @@ impl Game {
         let blocked = !crate::dungeon::level::is_on_map(ahead.x, ahead.y)
             || distance == 0
             || self.terrain_at(ahead.x, ahead.y).is_obstructed();
-        let how = match (self.vision.can_see_location(x, y), blocked) {
+        let how = match (self.display.vision.can_see_location(x, y), blocked) {
             (false, _) => "",
             (true, true) => " as one boulder hits another",
             (true, false) => " as one boulder sets another in motion",

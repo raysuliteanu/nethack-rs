@@ -515,7 +515,12 @@ impl Game {
         let mut near = false;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            if m.is_dead() || !self.vision.can_see_location(m.position.x, m.position.y) {
+            if m.is_dead()
+                || !self
+                    .display
+                    .vision
+                    .can_see_location(m.position.x, m.position.y)
+            {
                 continue;
             }
             if backfires {

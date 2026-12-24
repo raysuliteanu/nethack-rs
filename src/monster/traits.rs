@@ -89,7 +89,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.invisible() || self.monster_type_of(monster).perceives())
             && !self.underwater()
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
     /// Creature `creature`'s current form.
@@ -169,7 +169,7 @@ impl Game {
     /// C macro: vision.h:m_cansee()
     pub(super) fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
-        self.vision.clear_path(
+        self.display.vision.clear_path(
             i32::from(m.position.x),
             i32::from(m.position.y),
             i32::from(x),
@@ -183,7 +183,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.hero_invisible() || self.monster_types[m.species.index()].perceives())
             && !self.underwater()
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
     /// The hero is invisible.

@@ -511,7 +511,7 @@ impl Game {
         let m = self.monsters.get(monster);
         self.not_on_head = (at.x, at.y) != (m.position.x, m.position.y);
         let mimic = !matches!(m.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER);
-        let visible = self.vision.can_see_location(at.x, at.y);
+        let visible = self.display.vision.can_see_location(at.x, at.y);
         let heard = verbose && aimed.is_none();
         if visible {
             self.observe_object(object);
@@ -628,7 +628,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        if kind == ACID_VENOM && self.vision.can_see_location(x, y) {
+        if kind == ACID_VENOM && self.display.vision.can_see_location(x, y) {
             if self.resists_acid(creature) {
                 if visible || heard {
                     let name = self.monster_name_upper(monster);
@@ -739,7 +739,7 @@ impl Game {
     pub(crate) fn report_missile(&mut self, what: &str, monster: MonsterId, verb: &str, end: &str) {
         let at = self.projectile_position;
         let known = self.flags.verbose
-            && (self.vision.can_see_location(at.x, at.y)
+            && (self.display.vision.can_see_location(at.x, at.y)
                 || self.can_spot_monster(monster)
                 || (verb == "hit" && self.is_engulfing_hero(monster)));
         let verb = verb_tense(Some(what), verb);
@@ -903,7 +903,7 @@ impl Game {
                 x: from_x,
                 y: from_y,
             } = self.projectile_position;
-            let in_view = !self.blind() && self.vision.can_see_location(from_x, from_y);
+            let in_view = !self.blind() && self.display.vision.can_see_location(from_x, from_y);
             self.break_message(object, in_view);
             self.break_object(object, from_x, from_y, crate::action::drop::Breaker::Other);
             if acid {
@@ -924,7 +924,7 @@ impl Game {
         use crate::dungeon::level::W_NONDIGGABLE;
         let cell = self.level.cell(Coord { x, y }).expect("on the map");
         let dissolves = cell.door_flags & W_NONDIGGABLE == 0;
-        if self.vision.can_see_location(x, y) && dissolves {
+        if self.display.vision.can_see_location(x, y) && dissolves {
             self.print_message_the("iron bars are dissolved!");
         } else {
             self.you_hear(if self.hallucination() {
@@ -1038,7 +1038,7 @@ impl Game {
             let at = self.projectile_position;
             let o = self.objects.get_mut(missile);
             o.position = Coord { x: at.x, y: at.y };
-            if self.vision.can_see_location(at.x, at.y) {
+            if self.display.vision.can_see_location(at.x, at.y) {
                 self.observe_object(missile);
             }
             let target = self.monster_at_position(at.x, at.y);
@@ -1119,7 +1119,7 @@ impl Game {
     /// Missile `missile` drops at `at`.
     /// C: mthrowu.c:m_throw()
     fn report_missile_end(&mut self, missile: ObjectId, range: i32, at: Coord) {
-        let seen = self.vision.can_see_location(at.x, at.y);
+        let seen = self.display.vision.can_see_location(at.x, at.y);
         if range != 0 && seen && self.terrain_at(at.x, at.y) == Terrain::Sink {
             let verb = if self.hallucination() { "plop" } else { "drop" };
             let name = self.missile_name(missile);
@@ -1293,7 +1293,7 @@ impl Game {
                 self.add_to_monster_inventory(monster, missile);
                 self.monsters.get_mut(monster).weapon = Some(missile);
                 self.objects.get_mut(missile).worn_mask |= W_WEP;
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     // C does so again as it returns.
                     self.update_location(x, y);
                     self.update_location(x, y);
@@ -1348,7 +1348,7 @@ impl Game {
         }
         if !self.ship_object(missile, x, y, false) {
             if self.floor_effects_with(missile, x, y, "drop") {
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
                 return;
@@ -1360,7 +1360,7 @@ impl Game {
             let heavy = self.weight(missile) > 9;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.update_location(x, y);
         }
     }
@@ -1477,7 +1477,7 @@ impl Game {
             if Some(object) != weapon {
                 return; // Polearm must be wielded.
             }
-            if range > POLEARM_RANGE || !self.vision.could_see(x, y) {
+            if range > POLEARM_RANGE || !self.display.vision.could_see(x, y) {
                 return; // Out of range, or intervening wall.
             }
             self.polearm_reaches_hero(monster, object, range);
@@ -1485,7 +1485,7 @@ impl Game {
         } else if let Some(returning) = self.returning_weapon(object)
             && !self.is_welded_to_monster(object)
         {
-            if range > returning.range || !self.vision.could_see(x, y) {
+            if range > returning.range || !self.display.vision.could_see(x, y) {
                 return;
             }
             always = true;
@@ -1647,9 +1647,9 @@ impl Game {
             return None;
         }
         let clear = if self.hero_at(target_x, target_y) {
-            self.vision.could_see(from_x, from_y)
+            self.display.vision.could_see(from_x, from_y)
         } else {
-            self.vision.clear_path(
+            self.display.vision.clear_path(
                 i32::from(target_x),
                 i32::from(target_y),
                 i32::from(from_x),

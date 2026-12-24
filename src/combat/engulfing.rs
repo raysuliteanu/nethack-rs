@@ -44,7 +44,7 @@ impl Game {
     /// Monster `monster` lets the engulfed hero out, saying so if `message`.
     /// C: mhitu.c:expels()
     pub(crate) fn expel_hero(&mut self, monster: MonsterId, message: bool) {
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if message {
             self.report_expulsion(monster);
         }
@@ -497,7 +497,7 @@ impl Game {
         if healed != 0 && form.polymorph_hit_points < form.polymorph_max_hit_points {
             form.polymorph_hit_points =
                 (form.polymorph_hit_points + healed).min(form.polymorph_max_hit_points);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             self.print_message("Strangely, you feel better than before.");
             self.exercise(A_STR, true);
         }
@@ -613,7 +613,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let level = i32::from(m.level);
         let meets = self.can_see_monster(monster)
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
             && m.can_see;
         if m.seen_resistances
             & crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type)
@@ -623,7 +623,7 @@ impl Game {
         }
         let medusa = m.species == PM_MEDUSA;
         let reflects = self.has_property(REFLECTING)
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
             && medusa;
         // Assumes that hero has to see monster's gaze in order to be affected.
         // When hallucinating, hero's brain doesn't register what it's seeing
@@ -656,7 +656,7 @@ impl Game {
                 } else if reflects {
                     return self.medusa_meets_reflection(monster);
                 } else if self.can_see_monster(monster)
-                    && self.vision.could_see(m.position.x, m.position.y)
+                    && self.display.vision.could_see(m.position.x, m.position.y)
                     && !self.has_property(STONE_RES)
                     && !self.unaware()
                 {

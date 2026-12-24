@@ -84,7 +84,7 @@ impl Game {
         .abs();
         let damage_type = beam_type % 10;
         let hero_s = kind >= 0;
-        let see_it = self.vision.can_see_location(x, y);
+        let see_it = self.display.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
         let mut range_change = 0;
         match damage_type {
@@ -257,7 +257,7 @@ impl Game {
         if objects
             && damage_type == ZT_FIRE
             && self.burn_floor_objects(Coord { x, y }, false, kind > 0)
-            && self.vision.could_see(x, y)
+            && self.display.vision.could_see(x, y)
         {
             self.update_location(x, y);
             let how = if self.blind() {
@@ -278,7 +278,7 @@ impl Game {
     /// C: zap.c:zap_over_floor()
     fn fire_boils_water(&mut self, at: Coord, by_hero: bool) -> i32 {
         let Coord { x, y } = at;
-        let see_it = self.vision.can_see_location(x, y);
+        let see_it = self.display.vision.can_see_location(x, y);
         let water_level = self.topology.is_named(self.hero.level, "water");
         let mut message = if !self.deaf() {
             Some("You hear hissing gas.")
@@ -344,7 +344,7 @@ impl Game {
         use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
         use crate::level_generation::caves::{ICED_MOAT, ICED_POOL};
         let Coord { x, y } = at;
-        let see_it = self.vision.can_see_location(x, y);
+        let see_it = self.display.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
         let lava_wall = terrain == Terrain::LavaWall;
         let lava = self.is_lava(x, y) || lava_wall;
@@ -413,7 +413,7 @@ impl Game {
                 self.hero.underwater = false;
                 self.hero.undetected = false;
                 self.redraw_screen();
-                self.vision.full_recalc = true;
+                self.display.vision.full_recalc = true;
             } else if self.hero.trap_turns != 0
                 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
             {

@@ -448,7 +448,7 @@ impl Game {
         }
         if heal != 0
             && self.heal_monster(monster, heal, 0) != 0
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
         {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} seems healthier."));

@@ -172,7 +172,7 @@ impl Game {
         };
         self.you_feel("drained...");
         self.hero.energy -= cost;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         true
     }
 
@@ -288,7 +288,7 @@ impl Game {
         if self.hero.properties[BLINDED].intrinsic & TIMEOUT > creamed {
             self.make_blinded(creamed, false);
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// C: artifact.c:invoke_energy_boost()
@@ -304,7 +304,7 @@ impl Game {
             return;
         }
         self.hero.energy += boost;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.you_feel("re-energized.");
     }
 
@@ -425,7 +425,7 @@ impl Game {
             if m.is_dead()
                 || !crate::dungeon::level::is_on_map(x, y)
                 || (!t.is_demon() && t.symbol != S_IMP)
-                || !self.vision.could_see(x, y)
+                || !self.display.vision.could_see(x, y)
                 || t.sound == MS_NEMESIS
             {
                 continue;

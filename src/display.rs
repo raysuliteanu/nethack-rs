@@ -230,6 +230,61 @@ impl Default for GlyphBuffer {
     }
 }
 
+/// What the map display keeps: the glyph buffer and the glyph map, the hero's
+/// vision, which parts of the screen need updating, the symbols in use, and
+/// `display.c`'s statics and flush state.
+pub struct Display {
+    /// What the map window shows. A window port can share it.
+    /// C: gg.gbuf
+    pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
+    /// `flush_screen()` is running.
+    /// C: flushing
+    pub(crate) flushing: bool,
+    /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
+    pub vision: Box<crate::display::vision::Vision>,
+    /// C: disp
+    pub(crate) display_state: crate::game::DisplayState,
+    /// The map symbols in use (`symbols.c`).
+    pub symbols: Box<crate::display::symbols::Symbols>,
+    /// How each glyph is drawn on this level.
+    /// C: glyphmap
+    pub glyph_map: Vec<crate::display::GlyphMap>,
+    /// C: gg.glyphmap_perlevel_flags
+    pub(crate) glyph_map_level_flags: u32,
+    /// `display.c`'s function statics.
+    pub(crate) display_statics: crate::display::DisplayStatics,
+    /// Each glyph's name in lower case, once one is asked for.
+    /// C: glyphid_cache
+    pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
+    /// The symbol set whose file was read last.
+    /// C: gs.symset_which_set
+    pub(crate) last_symbol_set_read: crate::display::symbols::GraphicsSet,
+    /// Customizations without a symbol set that the player was told of.
+    pub(crate) customization_complaints: u8,
+}
+
+impl Default for Display {
+    fn default() -> Self {
+        Self {
+            glyph_buffer: Default::default(),
+            flushing: false,
+            vision: Box::default(),
+            display_state: crate::game::DisplayState::default(),
+            symbols: Box::default(),
+            // C's zeroed table until the first reset_glyphmap().
+            glyph_map: vec![
+                crate::display::GlyphMap::default();
+                nethack_data::tables::ids::MAX_GLYPH as usize
+            ],
+            glyph_map_level_flags: 0,
+            display_statics: Default::default(),
+            glyph_names: None,
+            last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
+            customization_complaints: 0,
+        }
+    }
+}
+
 /// An unexplored spot drawn as a blank.
 /// C: nul_gbuf
 const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
@@ -613,7 +668,7 @@ impl Game {
         }
         let info = self.glyph_info(x, y, glyph, 0);
         let tells = self.tells_glyph_change(x, y, glyph);
-        let mut buffer = self.glyph_buffer.borrow_mut();
+        let mut buffer = self.display.glyph_buffer.borrow_mut();
         let entry = &mut buffer.rows[y as usize][x as usize];
         if entry.glyph != glyph
             || entry.tty_char != info.tty_char
@@ -659,7 +714,7 @@ impl Game {
         {
             return false;
         }
-        let old = self.glyph_buffer.borrow().rows[y as usize][x as usize];
+        let old = self.display.glyph_buffer.borrow().rows[y as usize][x as usize];
         if old.glyph == glyph && !old.changed {
             return false;
         }
@@ -742,7 +797,7 @@ impl Game {
             && self.monster_types[m.species.index()]
                 .flags3
                 .intersects(M3_INFRAVISIBLE)
-            && self.vision.could_see(m.position.x, m.position.y)
+            && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
     /// Telepathy senses the monster.
@@ -778,7 +833,9 @@ impl Game {
         let seen = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.position.x, m.position.y)
+            self.display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
                 || self.see_with_infrared(monster)
         };
         seen && self.monster_visible(monster)
@@ -812,7 +869,10 @@ impl Game {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         m.invisible
-            && ((self.vision.can_see_location(m.position.x, m.position.y)
+            && ((self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
                 && (self.see_invisible() || self.detect_monsters()))
                 || (!self.blind()
                     && (p.intrinsic & !INTRINSIC) != 0
@@ -849,7 +909,7 @@ impl Game {
     /// held something else.
     /// C: display.c:clear_glyph_buffer()
     pub fn clear_glyph_buffer(&mut self) {
-        let corner = self.glyph_buffer.borrow().rows[0][0];
+        let corner = self.display.glyph_buffer.borrow().rows[0][0];
         let has_changed = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
             || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
@@ -857,7 +917,7 @@ impl Game {
             changed: has_changed,
             ..NUL_GBUF
         };
-        let mut g = self.glyph_buffer.borrow_mut();
+        let mut g = self.display.glyph_buffer.borrow_mut();
         g.rows = [[entry; COLNO]; ROWNO];
         g.start = [1; ROWNO];
         g.stop = [COLNO as i16 - 1; ROWNO];
@@ -1063,19 +1123,23 @@ impl Game {
     pub(crate) fn flash_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let mut count = if self.vision.could_see(x, y) { 8 } else { 4 };
+        let mut count = if self.display.vision.could_see(x, y) {
+            8
+        } else {
+            4
+        };
         if !self.flags.sparkle {
             count /= 2;
         }
-        let saved = self.vision.could_see_bits_at(x, y);
-        self.vision.set_could_see_bits_at(
+        let saved = self.display.vision.could_see_bits_at(x, y);
+        self.display.vision.set_could_see_bits_at(
             x,
             y,
             saved | crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,
         );
         let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
         self.flash_glyph_at(x, y, glyph, count);
-        self.vision.set_could_see_bits_at(x, y, saved);
+        self.display.vision.set_could_see_bits_at(x, y, saved);
         self.update_location(x, y);
     }
 

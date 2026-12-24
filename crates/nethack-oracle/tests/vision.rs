@@ -95,13 +95,13 @@ fn assert_same_vision(game: &Game, context: &str) {
             for x in 0..COLNO {
                 assert_eq!(
                     *row.add(x),
-                    game.vision.could_see_bits_at(x as i16, y as i16),
+                    game.display.vision.could_see_bits_at(x as i16, y as i16),
                     "{context}: viz_array[{y}][{x}]"
                 );
             }
             assert_eq!(
                 (*gv.viz_rmin.add(y), *gv.viz_rmax.add(y)),
-                game.vision.row_bounds(y),
+                game.display.vision.row_bounds(y),
                 "{context}: row {y} bounds"
             );
         }
@@ -124,7 +124,7 @@ fn assert_same_vision(game: &Game, context: &str) {
                 );
                 assert_eq!(
                     gg.gbuf[y][x].glyphinfo.glyph,
-                    game.glyph_buffer.borrow().rows[y][x].glyph,
+                    game.display.glyph_buffer.borrow().rows[y][x].glyph,
                     "{context}: glyph buffer at ({x}, {y})"
                 );
             }
@@ -196,12 +196,12 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             }
             // Not trivially equal: the hero always sees their own spot.
             assert!(
-                game.vision.can_see_location(spot.x, spot.y),
+                game.display.vision.can_see_location(spot.x, spot.y),
                 "{context}: hero not in sight"
             );
             seen_total += (0..COLNO as i16)
                 .flat_map(|x| (0..ROWNO as i16).map(move |y| (x, y)))
-                .filter(|&(x, y)| game.vision.can_see_location(x, y))
+                .filter(|&(x, y)| game.display.vision.can_see_location(x, y))
                 .count();
             recalcs += 1;
         }
@@ -221,7 +221,7 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             let c_clear = unsafe { c::clear_path(x1, y1, x2, y2) } != 0;
             assert_eq!(
                 c_clear,
-                game.vision.clear_path(x1, y1, x2, y2),
+                game.display.vision.clear_path(x1, y1, x2, y2),
                 "{context}: clear_path(({x1}, {y1}), ({x2}, {y2}))"
             );
         }
@@ -391,7 +391,7 @@ fn rogue_level_vision_matches() {
                 game.recalculate_vision(0);
                 assert_same_vision(&game, &format!("{context}, hero at ({x}, {y})"));
                 assert!(
-                    game.vision.can_see_location(x, y),
+                    game.display.vision.can_see_location(x, y),
                     "{context}: hero at ({x}, {y}) not in sight"
                 );
                 recalcs += 1;

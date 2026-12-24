@@ -557,7 +557,7 @@ impl Game {
         }
         // A change also resets the exercise.
         self.hero.attribute_exercise.values[attribute] = 0;
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if message_flag <= 0 {
             self.you_feel(&format!(
                 "{}{attribute_text}!",
@@ -1179,11 +1179,11 @@ impl Game {
         if new_experience != old_experience {
             self.hero.experience = new_experience;
             if self.flags.showexp {
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             // A percentage highlight rule may depend on the points.
-            if !self.display_state.update_status && self.experience_percent_changing() {
-                self.display_state.update_status = true;
+            if !self.display.display_state.update_status && self.experience_percent_changing() {
+                self.display.display_state.update_status = true;
             }
         }
         if new_score != old_score {
@@ -1262,7 +1262,7 @@ impl Game {
             }
             self.hero.peak_experience_level = self.hero.peak_experience_level.max(hero_level);
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// The hero loses a level; at level 1 that is death by `drainer`, or
@@ -1333,7 +1333,7 @@ impl Game {
                 self.return_to_own_form();
             }
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// Random experience points for the hero's level; `gaining` if from a
@@ -1489,7 +1489,7 @@ impl Game {
         n: i32,
         killer: impl Into<crate::end_of_game::Killer<'a>>,
     ) {
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.end_running(true);
         if self.hero_polymorphed() {
             let hero = &mut self.hero;
@@ -1579,7 +1579,7 @@ impl Game {
         if legs.intrinsic == 0 && legs.extrinsic.is_empty() {
             return;
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if self.hero.attribute_temporary.values[A_DEX] < 0 {
             self.hero.attribute_temporary.values[A_DEX] += 1;
         }
@@ -1617,7 +1617,7 @@ impl Game {
         if new_max != hero.polymorph_max_hit_points || hero.polymorph_hit_points > new_max {
             hero.polymorph_max_hit_points = new_max;
             hero.polymorph_hit_points = hero.polymorph_hit_points.min(new_max);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
     }
 
@@ -1627,11 +1627,11 @@ impl Game {
         if new_max != self.hero.max_hit_points {
             self.hero.max_hit_points = new_max;
             self.hero.peak_hit_points = self.hero.peak_hit_points.max(new_max);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
         if self.hero.hit_points > self.hero.max_hit_points {
             self.hero.hit_points = self.hero.max_hit_points;
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
     }
 
@@ -1685,7 +1685,7 @@ impl Game {
     /// The hero's `side` leg is hurt for `turns` turns.
     /// C: do.c:set_wounded_legs()
     pub(crate) fn set_wounded_legs(&mut self, side: WornSlots, turns: i32) {
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         let legs = self.hero.properties[WOUNDED_LEGS];
         let wounded = legs.intrinsic != 0 || !legs.extrinsic.is_empty();
         if !wounded {

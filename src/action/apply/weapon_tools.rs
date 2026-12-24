@@ -38,8 +38,9 @@ fn is_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
     }
     let (min, max) = game.loop_state.polearm_range;
     (min..=max).contains(&game.distance_to_hero(x, y))
-        && (game.vision.can_see_location(x, y)
-            || (game.vision.could_see(x, y) && glyph_is_polearm_target(game.glyph_at(x, y))))
+        && (game.display.vision.can_see_location(x, y)
+            || (game.display.vision.could_see(x, y)
+                && glyph_is_polearm_target(game.glyph_at(x, y))))
 }
 
 /// C: apply.c:display_polearm_positions()
@@ -50,7 +51,7 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 /// C: apply.c:can_grapple_location()
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
-        && game.vision.can_see_location(x, y)
+        && game.display.vision.can_see_location(x, y)
         && game.distance_to_hero(x, y) <= game.grapple_range()
 }
 
@@ -231,7 +232,7 @@ impl Game {
                 self.you("yank yourself out of the pit!");
                 self.free_hero_from_trap(true);
                 self.teleport_hero_to(spot, crate::hero::teleport::MOVE_ALLOW_DRAG);
-                self.vision.full_recalc = true;
+                self.display.vision.full_recalc = true;
             }
         } else {
             self.print_message("The bullwhip slips free.");
@@ -438,10 +439,10 @@ impl Game {
         if self.distance_to_hero(spot.x, spot.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
-        } else if !self.vision.can_see_location(spot.x, spot.y) {
+        } else if !self.display.vision.can_see_location(spot.x, spot.y) {
             self.you(CANT_SEE_SPOT);
             return ECMD_OK;
-        } else if !self.vision.could_see(spot.x, spot.y) {
+        } else if !self.display.vision.could_see(spot.x, spot.y) {
             self.you(CANT_REACH);
             return ECMD_OK;
         }
@@ -664,10 +665,10 @@ impl Game {
                 "Too close!"
             });
             return ECMD_FAIL;
-        } else if !self.vision.can_see_location(x, y) && !glyph_is_polearm_target(glyph) {
+        } else if !self.display.vision.can_see_location(x, y) && !glyph_is_polearm_target(glyph) {
             self.you(CANT_SEE_SPOT);
             return ECMD_FAIL;
-        } else if !self.vision.could_see(x, y) {
+        } else if !self.display.vision.could_see(x, y) {
             self.you(CANT_REACH);
             return ECMD_FAIL;
         }

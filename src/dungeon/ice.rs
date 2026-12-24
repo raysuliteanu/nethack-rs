@@ -88,11 +88,11 @@ impl Game {
             self.recalculate_vision(1);
         }
         self.update_location(x, y);
-        if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
+        if self.display.vision.can_see_location(x, y) || self.hero_at(x, y) {
             self.message_no_repeat(message.unwrap_or("The ice crackles and melts."));
         }
         if let Some(first) = self.object_kind_id_at(BOULDER, x, y) {
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.object_name(first);
                 let name = crate::object::names::grammar::capitalized(
                     crate::object::names::grammar::an(&name),

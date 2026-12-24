@@ -298,7 +298,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         let numbers = game.numbers_in(value, 1, "BOULDER");
         if let Some(&symbol) = numbers.first().filter(|&&symbol| symbol != 0) {
             let at = crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X;
-            game.symbols.override_primary_symbols[at] = symbol;
+            game.display.symbols.override_primary_symbols[at] = symbol;
         }
         true
     }),

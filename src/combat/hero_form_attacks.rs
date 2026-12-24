@@ -686,7 +686,7 @@ impl Game {
                 && self.wields_artifact(ART_TROLLSBANE);
         }
         // Dead without damage means already killed.
-        if tame && !self.vision.can_see_location(x, y) {
+        if tame && !self.display.vision.can_see_location(x, y) {
             self.you_feel("embarrassed for a moment.");
             if hit.damage != 0 {
                 self.hero_kills_monster(monster, XKILL_NOMSG);
@@ -1239,7 +1239,7 @@ impl Game {
                         let more = self.rng.roll(4) as i8;
                         let value = &mut self.hero.attributes.values[A_INT];
                         *value = (*value + more).min(most);
-                        self.display_state.update_status = true;
+                        self.display.display_state.update_status = true;
                     }
                     self.exercise(A_WIS, true);
                 }

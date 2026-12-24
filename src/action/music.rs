@@ -174,7 +174,7 @@ impl Game {
         };
         self.level.traps[chasm].seen = true;
         let monster = self.monster_at_position(x, y);
-        let seen = self.vision.can_see_location(x, y);
+        let seen = self.display.vision.can_see_location(x, y);
         if let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
             if seen {
                 let below = if self.hero_at(x, y) { " below you" } else { "" };
@@ -328,7 +328,7 @@ impl Game {
 
     /// C: music.c:do_earthquake(), at one place
     fn earthquake_shakes(&mut self, x: i16, y: i16, force: i32, hero_in_pit: bool) {
-        let seen = |g: &Self| g.vision.can_see_location(x, y);
+        let seen = |g: &Self| g.display.vision.can_see_location(x, y);
         if let Some(monster) = self.monster_at_position(x, y) {
             self.wake_up(monster, true); // Peaceful monster will become hostile.
             if self.monsters.get(monster).undetected {
@@ -662,7 +662,7 @@ impl Game {
         }
         let loudness = if mundane { 5 } else { 40 };
         self.noise_wakes_monsters(self.hero.experience_level * loudness);
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// The hero plays a fire or frost horn, which works like the wand.

@@ -187,7 +187,12 @@ impl Game {
             return;
         }
         // No map_invisible() -- no way to tell where _this_ is coming from.
-        if !self.flags.verbose || !self.vision.can_see_location(m.position.x, m.position.y) {
+        if !self.flags.verbose
+            || !self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+        {
             return;
         }
         // Maybe it's attacking an image around the corner?
@@ -510,7 +515,10 @@ impl Game {
         // Make eels visible the moment they try to attack.
         if t.symbol == S_EEL
             && m.invisible
-            && self.vision.can_see_location(m.position.x, m.position.y)
+            && self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
         {
             self.monsters.get_mut(monster).invisible = false;
             self.update_location(m.position.x, m.position.y);
@@ -588,7 +596,7 @@ impl Game {
                 continue; // C's `continue` skips what follows too.
             };
             results[index] = result;
-            if self.display_state.update_status {
+            if self.display.display_state.update_status {
                 self.update_status_lines();
             }
             // Give player a chance of waking up before dying -kaa.
@@ -1052,13 +1060,13 @@ impl Game {
         } else if *most > minimum {
             *most = minimum;
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// The hero loses `damage` hit points to monster `monster`.
     /// C: mhitu.c:mdamageu()
     pub(crate) fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if self.hero_polymorphed() {
             self.hero.polymorph_hit_points -= damage;
             self.show_damage(damage);
@@ -1207,7 +1215,7 @@ impl Game {
             if self.hero.energy != 0 || self.hero.max_energy != 0 {
                 self.hero.energy = 0;
                 self.hero.max_energy = 0;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             "momentarily lethargic"
         } else {
@@ -1227,7 +1235,7 @@ impl Game {
             } else if self.hero.energy > self.hero.max_energy {
                 self.hero.energy = self.hero.max_energy;
             }
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
             "your magical energy drain away"
         };
         self.you_feel(&format!("{what}{mark}"));
@@ -1293,7 +1301,7 @@ impl Game {
             let loss = 6 + self.rng.dice(4, 6);
             if self.hero.hit_points <= loss {
                 self.hero.hit_points = -1;
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
                 self.print_message_the("poison was deadly...");
                 let death = if killer.name().contains("poison") {
                     crate::end_of_game::Death::Died // "Poisoned by poison" is redundant.

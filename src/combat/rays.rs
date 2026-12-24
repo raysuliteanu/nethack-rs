@@ -284,12 +284,12 @@ impl Game {
             y += dy as i16;
             let came_in_sight = |g: &Game| {
                 crate::dungeon::level::is_on_map(last_x, last_y)
-                    && g.vision.can_see_location(last_x, last_y)
+                    && g.display.vision.can_see_location(last_x, last_y)
             };
             let mut bounces = self.terrain_or_stone(x, y) == Terrain::Stone;
             if !bounces {
                 let mut monster = self.monster_at_position(x, y);
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     // Reveal/unreveal invisible monsters before tmp_at().
                     match monster {
                         Some(m) if !self.can_spot_monster(m) => self.map_invisible(x, y),
@@ -326,7 +326,7 @@ impl Game {
                         RayMeets::Reflected => {
                             range -= 2;
                             (dx, dy) = (-dx, -dy);
-                            if self.vision.can_see_location(x, y) {
+                            if self.display.vision.can_see_location(x, y) {
                                 gas_hit = false;
                             }
                         }
@@ -347,7 +347,7 @@ impl Game {
                             RayMeets::Reflected => {
                                 range -= 2;
                                 (dx, dy) = (-dx, -dy);
-                                if self.vision.can_see_location(x, y) {
+                                if self.display.vision.can_see_location(x, y) {
                                     gas_hit = false;
                                 }
                             }
@@ -512,7 +512,7 @@ impl Game {
             return RayMeets::Missed;
         }
         if self.monster_reflects(monster) {
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let what = self.flash_text(flash);
                 self.report_missile(&what, monster, "hit", exclamation(0));
                 self.shield_effect(x, y);
@@ -1382,7 +1382,7 @@ impl Game {
                     Coord { x, y },
                     m.believed_hero_position,
                 );
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.observe_object(object);
                     let name = self.monster_name_upper(monster);
                     let what = self.singular(object, Game::full_object_name);
@@ -1420,7 +1420,7 @@ impl Game {
                 self.monster_beam_hits(monster, None, wand);
                 range -= 3;
             } else if let Some(target) = self.monster_at_position(x, y) {
-                if self.vision.can_see_location(x, y) && !self.can_spot_monster(target) {
+                if self.display.vision.can_see_location(x, y) && !self.can_spot_monster(target) {
                     self.map_invisible(x, y);
                 }
                 self.monster_beam_hits(monster, Some(target), wand);
@@ -1541,7 +1541,7 @@ impl Game {
                 }
                 // Need to see the wand being zapped and also the spot where
                 // the target is hit; don't have to see the target itself.
-                if learn && seen && self.vision.can_see_location(x, y) {
+                if learn && seen && self.display.vision.can_see_location(x, y) {
                     self.make_known(WAN_STRIKING);
                 }
             }
@@ -1557,7 +1557,7 @@ impl Game {
                 let (x, y, priest) = (m.position.x, m.position.y, m.is_priest);
                 let temple = crate::dungeon::level::RoomKind::Temple;
                 if priest && !self.level.in_rooms(x, y, Some(temple)).is_empty() {
-                    if self.vision.can_see_location(x, y) {
+                    if self.display.vision.can_see_location(x, y) {
                         let name = self.monster_name_upper(target);
                         self.print_monster_message(
                             Some(target),
@@ -1599,7 +1599,7 @@ impl Game {
         if reveals
             && let Some(target) = target
             && !self.monsters.get(target).is_dead()
-            && self.vision.can_see_location(at.x, at.y)
+            && self.display.vision.can_see_location(at.x, at.y)
             && !self.can_spot_monster(target)
         {
             self.map_invisible(at.x, at.y);
@@ -1640,7 +1640,7 @@ impl Game {
             if seen {
                 self.make_known(SCR_EARTH);
             }
-        } else if self.vision.can_see_location(at_x, at_y) {
+        } else if self.display.vision.can_see_location(at_x, at_y) {
             self.print_message_the(&format!("{ceiling} rumbles in the middle of nowhere!"));
             if invisible {
                 self.map_invisible(at_x, at_y);

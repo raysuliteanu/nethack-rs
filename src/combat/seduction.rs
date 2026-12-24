@@ -433,13 +433,13 @@ impl Game {
                 self.you("are down in the dumps.");
                 self.adjust_attribute(A_CON, -1, 1);
                 self.exercise(A_CON, false);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             2 => {
                 self.your("senses are dulled.");
                 self.adjust_attribute(A_WIS, -1, 1);
                 self.exercise(A_WIS, false);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             3 => {
                 if self.resists_level_drain(Creature::Hero) {
@@ -483,14 +483,14 @@ impl Game {
                 self.you_feel("good enough to do it again.");
                 self.adjust_attribute(A_CON, 1, 1);
                 self.exercise(A_CON, true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             2 => {
                 let name = self.monster_name_never_it(monster);
                 self.you(&format!("will always remember {name}..."));
                 self.adjust_attribute(A_WIS, 1, 1);
                 self.exercise(A_WIS, true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
             3 => {
                 self.print_message("That was a very educational experience.");
@@ -504,7 +504,7 @@ impl Game {
                     self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
                 }
                 self.exercise(A_STR, true);
-                self.display_state.update_status = true;
+                self.display.display_state.update_status = true;
             }
         }
     }
@@ -558,7 +558,7 @@ impl Game {
             &format!("{name} takes {cost} {currency} for services rendered!"),
         );
         self.pay_monster(monster, cost);
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// The hero loses an ability that they had by themselves, if they have one

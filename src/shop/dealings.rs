@@ -124,7 +124,7 @@ impl Game {
         }
         self.remove_from_inventory(gold);
         self.add_to_monster_inventory(monster, gold);
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
     }
 
     /// `monster` gives the hero `amount` of gold.
@@ -147,7 +147,7 @@ impl Game {
             self.drop_free(gold, false);
         } else {
             self.add_to_inventory(gold);
-            self.display_state.update_status = true;
+            self.display.display_state.update_status = true;
         }
     }
 
@@ -166,7 +166,7 @@ impl Game {
         } else if balance < 0 {
             self.paid_by_monster(shopkeeper, -balance);
         }
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         if robbed != 0 {
             self.shop_of_mut(shopkeeper).robbed = (robbed - amount).max(0);
         }
@@ -487,7 +487,7 @@ impl Game {
             return ECMD_OK;
         }
         let monster = self.monster_at_position(at.x, at.y);
-        if !self.vision.can_see_location(at.x, at.y)
+        if !self.display.vision.can_see_location(at.x, at.y)
             && monster.is_none_or(|m| !self.can_spot_monster(m))
         {
             let sense = if self.blind() { "sense" } else { "see" };
@@ -1217,7 +1217,7 @@ impl Game {
             // The simplifying principle is that first-come already took
             // everything you had.
             if count > 1 {
-                if self.vision.can_see_location(x, y) && !quit && !quiet {
+                if self.display.vision.can_see_location(x, y) && !quit && !quiet {
                     let mut shakes = String::new();
                     let t = self.monster_type_of(shopkeeper);
                     if t.has_head() && self.rng.below(2) == 0 {
@@ -2317,7 +2317,7 @@ impl Game {
             },
         );
         // If player saw damage, display as a wall forever.
-        if !self.level_generation.making_level && self.vision.can_see_location(x, y) {
+        if !self.level_generation.making_level && self.display.vision.can_see_location(x, y) {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }

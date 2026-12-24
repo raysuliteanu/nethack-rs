@@ -348,7 +348,7 @@ impl Game {
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         // Not canseemon; amulets are on the head, so you don't want to show
         // this for a long worm with only a tail visible.
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.print_message("But wait...");
             let name = possessive(&self.monster_name_upper(monster));
             self.print_message(&format!("{name} medallion begins to glow!"));
@@ -381,7 +381,7 @@ impl Game {
         self.restore_monster_hit_points(monster, 10);
         if !survives {
             // Genocided monster can't be life-saved.
-            if self.vision.can_see_location(x, y) {
+            if self.display.vision.can_see_location(x, y) {
                 let name = self.monster_name(monster);
                 self.print_message(&format!("Unfortunately, {name} is still genocided..."));
             }
@@ -463,7 +463,7 @@ impl Game {
         // Changing while under a closed door breaks it.
         if self.closed_door(x, y) {
             let trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
-            let seen = self.vision.can_see_location(x, y);
+            let seen = self.display.vision.can_see_location(x, y);
             self.set_message_location(x, y);
             if !seen {
                 self.you_hear(if trapped {
@@ -607,7 +607,12 @@ impl Game {
             was_swallowed = true;
         }
         if m.species == PM_VLAD_THE_IMPALER || t.symbol == S_LICH {
-            if self.vision.can_see_location(m.position.x, m.position.y) && !was_swallowed {
+            if self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
+                && !was_swallowed
+            {
                 let name = possessive(&self.monster_name_upper(monster));
                 self.print_monster_message(
                     Some(monster),
@@ -772,7 +777,7 @@ impl Game {
         if crate::display::glyph_is_invisible(remembered) {
             self.unmap_object(x, y);
         }
-        if self.vision.can_see_location(x, y) {
+        if self.display.vision.can_see_location(x, y) {
             self.update_location(x, y);
         }
         // We don't currently trap the hero in the statue in this case but we
@@ -798,7 +803,9 @@ impl Game {
         let seen = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.position.x, m.position.y)
+            self.display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
         };
         if let Some(weapon) = weapon.filter(|_| seen) {
             let verb = if t.nonliving() { "destroyed" } else { "killed" };
@@ -910,7 +917,7 @@ impl Game {
     /// The hero is stuck to `monster`, or to nothing.
     /// C: mon.c:set_ustuck()
     pub(crate) fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
-        self.display_state.update_status = true;
+        self.display.display_state.update_status = true;
         self.hero.stuck_to = monster;
         if monster.is_none() {
             self.hero.swallowed = false;
@@ -955,7 +962,7 @@ impl Game {
             {
                 self.place_ball_and_chain();
             }
-            self.vision.full_recalc = true;
+            self.display.vision.full_recalc = true;
             self.redraw_screen();
         }
         // Prevent holder/engulfer from immediately re-holding/re-engulfing.
@@ -1058,7 +1065,8 @@ impl Game {
         if !self.monsters.get(monster).is_dead() {
             // Monster lifesaved.
             self.death_state.stoned = false;
-            if !self.vision.can_see_location(x, y) && !self.death_state.vampire_rise_message {
+            if !self.display.vision.can_see_location(x, y) && !self.death_state.vampire_rise_message
+            {
                 self.print_message("Maybe not...");
             }
             return;
@@ -1152,7 +1160,7 @@ impl Game {
         self.zombify = false;
         if bury_corpse
             && let Some(corpse) = corpse
-            && self.vision.can_see_location(x, y)
+            && self.display.vision.can_see_location(x, y)
             && !m.invisible
             && self.objects.get(corpse).location == crate::object::OBJ_BURIED
             && !no_message
@@ -1476,7 +1484,11 @@ impl Game {
         // speed (comparable to similar effect on the hero).
         self.monster_adjust_speed(monster, -3);
         let m = self.monsters.get(monster);
-        if self.vision.can_see_location(m.position.x, m.position.y) {
+        if self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y)
+        {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} turns to stone."));
         }
@@ -1508,7 +1520,11 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        if self.vision.can_see_location(m.position.x, m.position.y) {
+        if self
+            .display
+            .vision
+            .can_see_location(m.position.x, m.position.y)
+        {
             const CXN_PFX_THE: u32 = 4;
             let name = if prefix.is_some() {
                 self.monster_name(monster)

@@ -1517,7 +1517,7 @@ impl Game {
         let near = self
             .object_location(object)
             .is_some_and(|(object_x, object_y)| {
-                self.vision.can_see_location(object_x, object_y)
+                self.display.vision.can_see_location(object_x, object_y)
                     && (self.objects.get(object).artifact != 0
                         || self.distance_to_hero(object_x, object_y) <= near_distance)
             });

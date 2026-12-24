@@ -38,7 +38,10 @@ impl Game {
         use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
         let m = self.monsters.get(monster);
         let sees = !self.blind()
-            && self.vision.can_see_location(m.position.x, m.position.y)
+            && self
+                .display
+                .vision
+                .can_see_location(m.position.x, m.position.y)
             && self.can_see_monster(monster);
         let name = self.monster_name_with(
             monster,
@@ -101,7 +104,7 @@ impl Game {
         }
         // Oil doesn't instantly evaporate; neither does a saddle hit.
         let kind = self.objects.get(potion).kind;
-        if kind != POT_OIL && hits_saddle.is_none() && self.vision.can_see_location(x, y) {
+        if kind != POT_OIL && hits_saddle.is_none() && self.display.vision.can_see_location(x, y) {
             let evaporates = self.the_object_with_verb(potion, Some("evaporate"));
             self.print_message(&format!("{evaporates}."));
         }
@@ -124,7 +127,9 @@ impl Game {
             });
         if near && (!t.breathless() || t.has_eyes()) {
             self.potion_vapors(potion);
-        } else if self.objects.get(potion).description_known && self.vision.can_see_location(x, y) {
+        } else if self.objects.get(potion).description_known
+            && self.display.vision.can_see_location(x, y)
+        {
             self.try_call(potion);
         }
         if self.hero.shops[0] != 0 && self.objects.get(potion).unpaid {
@@ -168,7 +173,7 @@ impl Game {
         x: i16,
         y: i16,
     ) {
-        if !self.vision.can_see_location(x, y) {
+        if !self.display.vision.can_see_location(x, y) {
             self.print_message("Crash!");
             return;
         }
@@ -289,7 +294,7 @@ impl Game {
                 angers = self.monsters.get(monster).invisible && cursed;
                 self.make_monster_invisible(monster, cursed);
                 if spotted && !self.can_spot_monster(monster) {
-                    if self.vision.can_see_location(x, y) {
+                    if self.display.vision.can_see_location(x, y) {
                         self.map_invisible(x, y);
                     }
                 } else if spotted && cursed {

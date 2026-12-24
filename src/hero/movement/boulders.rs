@@ -291,7 +291,7 @@ impl Game {
                 // If the boulder remains, it should fill the pit.
                 let hero = self.hero.position;
                 self.fill_pit(hero.x, hero.y);
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
             }
@@ -299,9 +299,9 @@ impl Game {
                 self.extract_object(boulder);
                 // To get the messages right, the pit is seen for now.
                 if !self.blind() {
-                    let seen =
-                        self.vision.could_see_bits_at(x, y) | crate::display::vision::IN_SIGHT;
-                    self.vision.set_could_see_bits_at(x, y, seen);
+                    let seen = self.display.vision.could_see_bits_at(x, y)
+                        | crate::display::vision::IN_SIGHT;
+                    self.display.vision.set_could_see_bits_at(x, y, seen);
                 }
                 if !self.floor_effects_with(boulder, x, y, "fall") {
                     self.place_object(boulder, x, y);
@@ -337,7 +337,7 @@ impl Game {
                     .expect("on the map");
                 cell.door_flags &= !crate::dungeon::level::W_NONDIGGABLE;
                 cell.can_dig = true;
-                if self.vision.can_see_location(x, y) {
+                if self.display.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
             }

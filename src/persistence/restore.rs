@@ -1623,7 +1623,8 @@ impl Game {
             self.delete_save_file();
         }
         if self.topology.is_named(self.hero.level, "rogue") {
-            self.symbols
+            self.display
+                .symbols
                 .assign_graphics(crate::display::symbols::GraphicsSet::Rogue);
         }
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
@@ -1636,7 +1637,7 @@ impl Game {
         self.finish_objects_in_use(false);
         self.reglyph_dark_room();
         self.vision_reset();
-        self.vision.full_recalc = true;
+        self.display.vision.full_recalc = true;
         self.run_timers(); // Expire all timers that have gone off while away.
         self.program.state.restoring = Restoring::No;
         if self.interface.message_state.early_raw_messages != 0
