@@ -1,6 +1,6 @@
 # 0021. Message output keeps taking the game in phase C
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-24
 - Deciders: project maintainer
 - Supersedes: none
