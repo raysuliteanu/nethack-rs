@@ -29,6 +29,7 @@ use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
+use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{Monster, MonsterExtensions};
 use crate::object::names::Fruit;
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
@@ -285,6 +286,26 @@ impl Game {
             let shifter = monster.shapeshifter_species;
             if shifter != NON_PM && !(LOW_PM.0..NUMMONS).contains(&shifter.0) {
                 return Err(SaveError::Invalid("kind of shape-shifter"));
+            }
+            // C draws what a mimic looks like from these, as an index into
+            // its map symbols or object types, and for a corpse or such, the
+            // monster types; none (NON_PM) is a tengu's. On other monsters
+            // the species means something else.
+            let (kind, appearance) = (monster.appearance_kind(), monster.appearance);
+            let looks_like_corpse = kind == APPEARANCE_OBJECT
+                && [STATUE, FIGURINE, CORPSE, EGG, TIN].contains(&ObjectTypeId(appearance as i16));
+            let fits = match kind {
+                APPEARANCE_FURNITURE => appearance < MAXPCHARS,
+                APPEARANCE_OBJECT => appearance < NUM_OBJECTS as u32,
+                _ => true,
+            } && !(looks_like_corpse
+                && monster.extensions.as_ref().is_some_and(|x| {
+                    let species = x.corpse_species;
+                    species != i32::from(NON_PM.0)
+                        && !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&species)
+                }));
+            if !fits {
+                return Err(SaveError::Invalid("mimic"));
             }
             monster.species = species;
             if source == LevelSource::Bones {
@@ -1726,5 +1747,54 @@ mod tests {
             panic_from(&save_carrying(LEASH, 5000), name_inventory),
             None
         );
+    }
+
+    /// The save file of a new game with a giant mimic next to the hero that
+    /// looks like `appearance` of `kind`, with `corpse_species` if any.
+    fn save_with_mimic(kind: u8, appearance: u32, corpse_species: Option<i32>) -> Vec<u8> {
+        use crate::tables::ids::{NO_MM_FLAGS, PM_GIANT_MIMIC};
+        damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let mimic = g.make_monster(Some(PM_GIANT_MIMIC), at, NO_MM_FLAGS);
+            let mimic = g.monsters.get_mut(mimic.expect("there is room"));
+            mimic.appearance_type = kind;
+            mimic.appearance = appearance;
+            if let Some(species) = corpse_species {
+                let extensions = mimic.extensions.get_or_insert_with(Default::default);
+                extensions.corpse_species = species;
+            }
+        })
+    }
+
+    /// Writes the map to the dumplog as a swallowed hero, who sees what they
+    /// remember of it.
+    fn dump_remembered_map(game: &mut Game) {
+        game.hero.swallowed = true;
+        game.dump_map();
+    }
+
+    #[test]
+    fn impossible_mimics_are_refused() {
+        use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        use crate::tables::ids::{CORPSE, NON_PM, S_altar, SLIME_MOLD};
+        let corpse = CORPSE.0 as u32;
+        let save = save_with_mimic(APPEARANCE_OBJECT, corpse, Some(9000));
+        assert_refused(&save, dump_remembered_map);
+        let save = save_with_mimic(APPEARANCE_FURNITURE, 30000, None);
+        assert_refused(&save, dump_remembered_map);
+        let save = save_with_mimic(APPEARANCE_OBJECT, 30000, None);
+        assert_refused(&save, dump_remembered_map);
+        // A tengu's corpse, a fruit, and an altar's alignment, which the
+        // species also holds.
+        let none = Some(i32::from(NON_PM.0));
+        let fine = [
+            save_with_mimic(APPEARANCE_OBJECT, corpse, none),
+            save_with_mimic(APPEARANCE_OBJECT, SLIME_MOLD.0 as u32, Some(5000)),
+            save_with_mimic(APPEARANCE_FURNITURE, S_altar, Some(4)),
+        ];
+        for save in fine {
+            assert_eq!(panic_from(&save, dump_remembered_map), None);
+        }
     }
 }
