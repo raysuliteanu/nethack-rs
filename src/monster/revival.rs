@@ -346,10 +346,11 @@ impl Game {
         if by_hero {
             self.report_revival_by_hero(corpse, monster, one_of);
         }
-        self.reunite_ghost(corpse, monster);
+        let use_corpse_name = self.reunite_ghost(corpse, monster);
         // Monster retains its name.
         let name = self.objects.get(corpse).given_name().map(str::to_owned);
         if let Some(name) = name
+            && use_corpse_name
             && !self.monster_type_of(monster).unique_corpse_statue()
         {
             self.name_monster(monster, &name);
@@ -446,9 +447,11 @@ impl Game {
         }
     }
 
-    /// An active ghost returns to the body it had, `corpse`, now `monster`.
+    /// An active ghost returns to the body it had, `corpse`, now `monster`:
+    /// false if `monster` took the ghost's name, which the name on the
+    /// corpse must not override.
     /// C: zap.c:revive()
-    fn reunite_ghost(&mut self, corpse: ObjectId, monster: MonsterId) {
+    fn reunite_ghost(&mut self, corpse: ObjectId, monster: MonsterId) -> bool {
         let id = self
             .objects
             .get(corpse)
@@ -456,8 +459,9 @@ impl Game {
             .as_ref()
             .map_or(0, |e| e.monster_id);
         if id == 0 {
-            return;
+            return true;
         }
+        let mut use_corpse_name = true;
         let ghost = self
             .monsters
             .monster_chain(self.level.monsters)
@@ -482,6 +486,46 @@ impl Game {
             {
                 self.monsters.get_mut(monster).tameness = tameness;
             }
+            // Copy over the ghost's name and remnant record to the newly
+            // revived "hero". A ghost always has a name, as it cannot be
+            // renamed, but check it just to be sure.
+            let ghost_extensions = self.monsters.get(ghost).extensions.clone();
+            if let Some(name) = ghost_extensions.as_ref().and_then(|x| x.given_name.clone()) {
+                self.name_monster(monster, &name);
+                use_corpse_name = false;
+            }
+            // Copy what the ghost has, as mon.c:copy_mextra() does.
+            if let Some(from) = ghost_extensions {
+                let to = self
+                    .monsters
+                    .get_mut(monster)
+                    .extensions
+                    .get_or_insert_with(Default::default);
+                if from.given_name.is_some() {
+                    to.given_name = from.given_name;
+                }
+                if from.guard.is_some() {
+                    to.guard = from.guard;
+                }
+                if from.priest.is_some() {
+                    to.priest = from.priest;
+                }
+                if from.shopkeeper.is_some() {
+                    to.shopkeeper = from.shopkeeper;
+                }
+                if from.minion.is_some() {
+                    to.minion = from.minion;
+                }
+                if from.pet.is_some() {
+                    to.pet = from.pet;
+                }
+                if from.remnant.is_some() {
+                    to.remnant = from.remnant;
+                }
+                if from.corpse_species != i32::from(NON_PM.0) {
+                    to.corpse_species = from.corpse_species;
+                }
+            }
             // Was ghost, now alive, it's all very confusing.
             self.monsters.get_mut(monster).confused = true;
             self.remove_monster(ghost);
@@ -489,6 +533,7 @@ impl Game {
         if let Some(e) = self.objects.get_mut(corpse).extensions.as_mut() {
             e.monster_id = 0;
         }
+        use_corpse_name
     }
 
     /// `corpse` comes back to life by itself, if it can: whether it did.
