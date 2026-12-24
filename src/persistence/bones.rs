@@ -642,6 +642,9 @@ impl Game {
             self.adopt_objects(self.objects.get(object).contents);
             let o = self.objects.get(object);
             if o.in_use {
+                // A bag of holding that was blowing up when the hero died
+                // takes what it still holds with it.
+                self.delete_contents(object);
                 self.extract_object(object);
                 self.objects.remove(object);
                 continue;
@@ -742,6 +745,9 @@ impl Game {
         for object in self.objects.object_chain(head) {
             self.forget_objects(self.objects.get(object).contents);
             if self.objects.get(object).in_use {
+                // A bag of holding that was blowing up when the hero died
+                // takes what it still holds with it.
+                self.delete_contents(object);
                 self.extract_object(object);
                 self.objects.remove(object);
                 continue;

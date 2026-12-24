@@ -1641,11 +1641,15 @@ impl Game {
                 continue;
             }
             let o = self.objects.get(object);
-            let (quantity, boulder) = (o.quantity, o.kind == BOULDER);
+            let (quantity, boulder, in_use) = (o.quantity, o.kind == BOULDER, o.in_use);
             object_count += quantity;
             if Some(object) == self.hero_extras.worn.ball
                 || Some(object) == self.hero_extras.worn.chain
             {
+                continue;
+            }
+            // An object in use, such as a bag of holding blowing up, stays.
+            if in_use {
                 continue;
             }
             if (is_rock && boulder) || self.rng.below(if boulder { 30 } else { 3 }) != 0 {
