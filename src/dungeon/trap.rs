@@ -287,7 +287,7 @@ impl Game {
         &mut self,
         count: i32,
         flags: u32,
-        current_room: Option<crate::dungeon::level::RoomRef>,
+        current_room: Option<crate::dungeon::level::RoomHandle>,
         boulder_spot: Option<Coord>,
     ) {
         let difficulty = self.level_difficulty();

@@ -291,8 +291,8 @@ impl Level {
         mut spec: RoomSpec,
         depth: i32,
         themed: bool,
-        parent: Option<crate::dungeon::level::RoomRef>,
-    ) -> Result<Option<crate::dungeon::level::RoomRef>, LevelError> {
+        parent: Option<crate::dungeon::level::RoomHandle>,
+    ) -> Result<Option<crate::dungeon::level::RoomHandle>, LevelError> {
         if spec.chance != 0 && rng.below(100) >= i32::from(spec.chance) {
             spec.kind = RoomKind::Ordinary;
         }
@@ -304,7 +304,7 @@ impl Level {
             else {
                 return Ok(None);
             };
-            Some(crate::dungeon::level::RoomRef::Room(index))
+            Some(crate::dungeon::level::RoomHandle::Room(index))
         };
         let Some(reference) = reference else {
             return Ok(None);
@@ -321,10 +321,10 @@ impl Level {
     fn create_subroom(
         &mut self,
         rng: &mut GameRng,
-        parent: crate::dungeon::level::RoomRef,
+        parent: crate::dungeon::level::RoomHandle,
         spec: RoomSpec,
         depth: i32,
-    ) -> Option<crate::dungeon::level::RoomRef> {
+    ) -> Option<crate::dungeon::level::RoomHandle> {
         let parent_room = self.room(parent).clone();
         let width = parent_room.high_x - parent_room.low_x + 1;
         let height = parent_room.high_y - parent_room.low_y + 1;
@@ -413,7 +413,7 @@ impl Level {
         parent_room.subrooms.push(index);
         parent_room.irregular = true;
         self.wallify(left - 1, top - 1, right + 1, bottom + 1);
-        Some(crate::dungeon::level::RoomRef::Subroom(index))
+        Some(crate::dungeon::level::RoomHandle::Subroom(index))
     }
 
     /// Adds the metadata for an irregular region whose terrain already exists.

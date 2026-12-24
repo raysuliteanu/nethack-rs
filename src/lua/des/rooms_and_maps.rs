@@ -68,7 +68,7 @@ unsafe fn set_string(state: *mut ffi::lua_State, name: &CStr, value: &CStr) {
 unsafe fn push_room_table(
     state: *mut ffi::lua_State,
     game: &Game,
-    reference: crate::dungeon::level::RoomRef,
+    reference: crate::dungeon::level::RoomHandle,
 ) {
     let room = game.level.room(reference);
     unsafe {
@@ -104,7 +104,7 @@ unsafe fn push_size_table(state: *mut ffi::lua_State, width: i16, height: i16) {
 /// C: sp_lev.c:update_croom()
 unsafe fn call_room_contents(
     state: *mut ffi::lua_State,
-    reference: crate::dungeon::level::RoomRef,
+    reference: crate::dungeon::level::RoomHandle,
 ) -> c_int {
     unsafe {
         let game = game(state);
@@ -890,7 +890,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
             }
 
             let room_index = game.level.rooms.len();
-            let reference = crate::dungeon::level::RoomRef::Room(room_index);
+            let reference = crate::dungeon::level::RoomHandle::Room(room_index);
             if irregular {
                 let mut bounds = crate::level_generation::rooms::Rect {
                     low_x: dx1,

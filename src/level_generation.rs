@@ -63,7 +63,7 @@ pub struct LevelGeneration {
     pub(crate) themed_room_failed: bool,
     /// The room whose contents callback is running.
     /// C: gc.coder->croom
-    pub(crate) current_room: Option<crate::dungeon::level::RoomRef>,
+    pub(crate) current_room: Option<crate::dungeon::level::RoomHandle>,
     /// The objects Lua scripts refer to: each `obj` userdata holds an index
     /// here. `Some(id)` names a live object; `None` one freed while the
     /// script held it or no object.
@@ -169,7 +169,7 @@ impl Game {
                 }
                 let index = self.level.rooms.len() - 1;
                 self.level
-                    .topologize_by_reference(crate::dungeon::level::RoomRef::Room(index));
+                    .topologize_by_reference(crate::dungeon::level::RoomHandle::Room(index));
             }
             return Ok(());
         };
@@ -445,7 +445,7 @@ impl Game {
         for index in 0..self.level.rooms.len() {
             let is_fillable = fillable(&self.level.rooms[index]);
             self.fill_ordinary_room(
-                crate::dungeon::level::RoomRef::Room(index),
+                crate::dungeon::level::RoomHandle::Room(index),
                 is_fillable && bonus_item_room_countdown == 0,
             );
             if is_fillable {
@@ -456,7 +456,7 @@ impl Game {
         for index in 0..self.level.rooms.len() {
             // Upstream bug UB-014 (docs/upstream-bugs.md): bug-compatible
             // with C, which fills a vault here a second time.
-            self.fill_special_room(crate::dungeon::level::RoomRef::Room(index))
+            self.fill_special_room(crate::dungeon::level::RoomHandle::Room(index))
                 .map_err(LevelGenerationError::Unsupported)?;
         }
         Ok(())
@@ -636,7 +636,7 @@ impl Game {
         *room_threshold += 1;
         let vault = self.level.rooms.len() - 1;
         self.level.rooms[vault].fill = FILL_NORMAL;
-        self.fill_special_room(crate::dungeon::level::RoomRef::Room(vault))
+        self.fill_special_room(crate::dungeon::level::RoomHandle::Room(vault))
             .expect("vaults are ported");
         self.make_knox_portal(vault_x + w, vault_y + h);
         if !self.level.no_teleport && self.rng.below(3) == 0 {
@@ -649,13 +649,13 @@ impl Game {
     /// C: sp_lev.c:fill_special_room()
     fn fill_special_room(
         &mut self,
-        reference: crate::dungeon::level::RoomRef,
+        reference: crate::dungeon::level::RoomHandle,
     ) -> Result<(), &'static str> {
         use crate::dungeon::level::RoomKind;
         // Subrooms first, so neither an ordinary outer room nor an unfilled
         // one keeps a special subroom from being filled.
         for subroom in self.level.room(reference).subrooms.clone() {
-            self.fill_special_room(crate::dungeon::level::RoomRef::Subroom(subroom))?;
+            self.fill_special_room(crate::dungeon::level::RoomHandle::Subroom(subroom))?;
         }
         let room = self.level.room(reference).clone();
         if matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) || room.fill == FILL_NONE {
@@ -850,7 +850,7 @@ impl Game {
     /// A free spot in `room` away from doors and features, if one turns up
     /// in 200 tries.
     /// C: mklev.c:find_okay_roompos()
-    fn find_ok_room_position(&mut self, room: crate::dungeon::level::RoomRef) -> Option<Coord> {
+    fn find_ok_room_position(&mut self, room: crate::dungeon::level::RoomHandle) -> Option<Coord> {
         for _ in 0..200 {
             let (found, coordinate) = self.level.random_room_free_spot(room, &mut self.rng);
             if !found {
@@ -864,7 +864,7 @@ impl Game {
     }
 
     /// C: mklev.c:mkfount()
-    fn make_fountain(&mut self, room: crate::dungeon::level::RoomRef) {
+    fn make_fountain(&mut self, room: crate::dungeon::level::RoomHandle) {
         let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
@@ -880,7 +880,7 @@ impl Game {
     }
 
     /// C: mklev.c:mksink()
-    fn make_sink(&mut self, room: crate::dungeon::level::RoomRef) {
+    fn make_sink(&mut self, room: crate::dungeon::level::RoomHandle) {
         let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
@@ -891,7 +891,7 @@ impl Game {
     }
 
     /// C: mklev.c:mkaltar()
-    fn make_altar(&mut self, room: crate::dungeon::level::RoomRef) {
+    fn make_altar(&mut self, room: crate::dungeon::level::RoomHandle) {
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
             return;
         }
@@ -913,7 +913,7 @@ impl Game {
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
-    fn make_grave(&mut self, room: crate::dungeon::level::RoomRef) {
+    fn make_grave(&mut self, room: crate::dungeon::level::RoomHandle) {
         use nethack_data::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
         let make_bell = self.rng.below(10) == 0;
         if self.level.room(room).kind != crate::dungeon::level::RoomKind::Ordinary {
@@ -954,7 +954,7 @@ impl Game {
     /// C: mklev.c:fill_ordinary_room()
     fn fill_ordinary_room(
         &mut self,
-        current_room: crate::dungeon::level::RoomRef,
+        current_room: crate::dungeon::level::RoomHandle,
         bonus_items: bool,
     ) {
         use crate::dungeon::level::RoomKind;
@@ -968,7 +968,7 @@ impl Game {
         // Subrooms first, so an unfilled outer room cannot block a filled
         // inner one.
         for subroom in room.subrooms.clone() {
-            self.fill_ordinary_room(crate::dungeon::level::RoomRef::Subroom(subroom), false);
+            self.fill_ordinary_room(crate::dungeon::level::RoomHandle::Subroom(subroom), false);
         }
         if room.fill != FILL_NORMAL {
             return;
@@ -1273,7 +1273,7 @@ impl Game {
         if !self.level.is_maze {
             for index in 0..self.level.rooms.len() {
                 self.level
-                    .topologize_by_reference(crate::dungeon::level::RoomRef::Room(index));
+                    .topologize_by_reference(crate::dungeon::level::RoomHandle::Room(index));
             }
         }
         self.level.set_wall_state();
@@ -1334,7 +1334,7 @@ impl Game {
         self.free_dead_monsters();
         // As C's `makelevel()`, after makemaz().
         for index in 0..self.level.rooms.len() {
-            self.fill_special_room(crate::dungeon::level::RoomRef::Room(index))
+            self.fill_special_room(crate::dungeon::level::RoomHandle::Room(index))
                 .map_err(LevelGenerationError::Unsupported)?;
         }
         Ok(())

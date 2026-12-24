@@ -125,8 +125,8 @@ fn finish(game: &mut Game, output: &Path, trace: &str, states: &str, saved: &Sav
 /// The window events in the shim oracle's format, one per line.
 fn window_trace(log: &[WindowEvent]) -> String {
     let mut trace = String::new();
-    for (seq, event) in log.iter().enumerate() {
-        writeln!(trace, "{}", shim_event(seq, event)).expect("writing to a String");
+    for (index, event) in log.iter().enumerate() {
+        writeln!(trace, "{}", shim_event(index, event)).expect("writing to a String");
     }
     trace
 }
@@ -149,7 +149,7 @@ fn state_line(game: &Game, input: usize) -> String {
 
 /// One event in the shim oracle's JSON-lines format (`window_callback()` in
 /// `oracle/shim_oracle.c`).
-fn shim_event(seq: usize, event: &WindowEvent) -> String {
+fn shim_event(index: usize, event: &WindowEvent) -> String {
     let fields = match event {
         WindowEvent::Create { id, kind } => format!(
             "\"shim_create_nhwindow\",\"window_type\":{},\"id\":{}",
@@ -289,7 +289,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             json_string(text)
         ),
     };
-    format!("{{\"seq\":{seq},\"event\":{fields}}}")
+    format!("{{\"seq\":{index},\"event\":{fields}}}")
 }
 
 /// A JSON string escaped like the shim's `json_string()`.

@@ -153,7 +153,7 @@ impl ScriptCoord {
 
 /// The room whose contents are being made, for a `get_location()` call.
 /// C: gc.coder->croom
-fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
+fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomHandle> {
     game.level_generation.current_room
 }
 
@@ -204,7 +204,7 @@ fn get_location(
     x: &mut i16,
     y: &mut i16,
     humidity: i32,
-    current_room: Option<crate::dungeon::level::RoomRef>,
+    current_room: Option<crate::dungeon::level::RoomHandle>,
 ) {
     let (map_x, map_y, span_x, span_y) = if let Some(current_room) = current_room {
         let room = game.level.room(current_room);
@@ -278,7 +278,7 @@ fn get_location(
 pub(super) fn location_coord(
     game: &mut Game,
     humidity: i32,
-    room: Option<crate::dungeon::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomHandle>,
     coordinate: ScriptCoord,
 ) -> (i16, i16) {
     let (mut x, mut y, flags, is_random) = match coordinate {

@@ -329,7 +329,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
 fn create_object(
     game: &mut Game,
     o: &ScriptObject,
-    room: Option<crate::dungeon::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomHandle>,
 ) -> Result<Option<crate::game::ObjectId>, &'static str> {
     use nethack_data::tables::ids::{
         COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS,

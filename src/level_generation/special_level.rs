@@ -194,7 +194,7 @@ impl Game {
         self.fixup_special()?;
         self.level_finalize_topology();
         for room in 0..self.level.rooms.len() {
-            self.fill_special_room(crate::dungeon::level::RoomRef::Room(room))
+            self.fill_special_room(crate::dungeon::level::RoomHandle::Room(room))
                 .expect("every kind of room is ported");
         }
         Ok(())
@@ -374,12 +374,12 @@ impl Game {
                 crate::lua::des::features::set_door_orientation(self, x, y);
                 for i in 0..self.level.rooms.len() {
                     self.level
-                        .maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomRef::Room(i));
+                        .maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomHandle::Room(i));
                     for m in 0..self.level.rooms[i].subrooms.len() {
                         let needle = self.level.rooms[i].subrooms[m];
                         self.level.maybe_add_door(
                             Coord { x, y },
-                            crate::dungeon::level::RoomRef::Subroom(needle),
+                            crate::dungeon::level::RoomHandle::Subroom(needle),
                         );
                     }
                 }
@@ -1113,7 +1113,7 @@ impl Game {
         // bug UB-022: bug-compatible with C, which draws them in the lane's
         // argument order.
         let random_position = |game: &mut Game| {
-            let r = crate::dungeon::level::RoomRef::Room(0);
+            let r = crate::dungeon::level::RoomHandle::Room(0);
             if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
                 let y = game.level.random_y(r, &mut game.rng);
                 (game.level.random_x(r, &mut game.rng), y)
@@ -1127,7 +1127,7 @@ impl Game {
         };
         for _ in 0..self.rng.roll(4) {
             // Separate statements in C, so always x first.
-            let r = crate::dungeon::level::RoomRef::Room(0);
+            let r = crate::dungeon::level::RoomHandle::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
             let y = self.level.random_y(r, &mut self.rng);
             if self.good_position(x, y, None, NO_MM_FLAGS) {

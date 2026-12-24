@@ -368,7 +368,7 @@ const ROOM_TYPE_NAMES: [(&std::ffi::CStr, RoomKind); 26] = [
 
 /// A main room or an entry in C's separate `gs.subrooms` array.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RoomRef {
+pub(crate) enum RoomHandle {
     Room(usize),
     Subroom(usize),
 }
@@ -778,17 +778,17 @@ pub enum LevelError {
 }
 
 impl Level {
-    pub(crate) fn room(&self, reference: RoomRef) -> &Room {
+    pub(crate) fn room(&self, reference: RoomHandle) -> &Room {
         match reference {
-            RoomRef::Room(index) => &self.rooms[index],
-            RoomRef::Subroom(index) => &self.subrooms[index],
+            RoomHandle::Room(index) => &self.rooms[index],
+            RoomHandle::Subroom(index) => &self.subrooms[index],
         }
     }
 
-    pub(crate) fn room_mut(&mut self, reference: RoomRef) -> &mut Room {
+    pub(crate) fn room_mut(&mut self, reference: RoomHandle) -> &mut Room {
         match reference {
-            RoomRef::Room(index) => &mut self.rooms[index],
-            RoomRef::Subroom(index) => &mut self.subrooms[index],
+            RoomHandle::Room(index) => &mut self.rooms[index],
+            RoomHandle::Subroom(index) => &mut self.subrooms[index],
         }
     }
 
@@ -811,10 +811,10 @@ impl Level {
         }
     }
 
-    pub(crate) fn room_no(&self, reference: RoomRef) -> u8 {
+    pub(crate) fn room_no(&self, reference: RoomHandle) -> u8 {
         let index = match reference {
-            RoomRef::Room(index) => index,
-            RoomRef::Subroom(index) => SUBROOM_BASE + index,
+            RoomHandle::Room(index) => index,
+            RoomHandle::Subroom(index) => SUBROOM_BASE + index,
         };
         index as u8 + ROOM_OFFSET
     }
@@ -822,7 +822,7 @@ impl Level {
     /// Sets the room numbers of a room, its walls and its subrooms, unless
     /// it is irregular or already done.
     /// C: mklev.c:topologize()
-    pub(crate) fn topologize_by_reference(&mut self, reference: RoomRef) {
+    pub(crate) fn topologize_by_reference(&mut self, reference: RoomHandle) {
         let room = self.room(reference).clone();
         let room_no = self.room_no(reference);
         // Skip a room already done (a shop handled out of order) or one that
@@ -868,7 +868,7 @@ impl Level {
             }
         }
         for subroom in room.subrooms {
-            self.topologize_by_reference(RoomRef::Subroom(subroom));
+            self.topologize_by_reference(RoomHandle::Subroom(subroom));
         }
     }
 
@@ -1103,14 +1103,14 @@ impl Level {
 
     /// A random column of room `reference`'s floor.
     /// C: mkroom.c:somex()
-    pub(crate) fn random_x(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+    pub(crate) fn random_x(&self, reference: RoomHandle, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
         rng.range(i32::from(r.high_x - r.low_x + 1), i32::from(r.low_x)) as i16
     }
 
     /// A random row of room `reference`'s floor.
     /// C: mkroom.c:somey()
-    pub(crate) fn random_y(&self, reference: RoomRef, rng: &mut GameRng) -> i16 {
+    pub(crate) fn random_y(&self, reference: RoomHandle, rng: &mut GameRng) -> i16 {
         let r = self.room(reference);
         rng.range(i32::from(r.high_y - r.low_y + 1), i32::from(r.low_y)) as i16
     }
@@ -1120,7 +1120,7 @@ impl Level {
     /// C: mkroom.c:somexyspace()
     pub(crate) fn random_room_free_spot(
         &self,
-        reference: RoomRef,
+        reference: RoomHandle,
         rng: &mut GameRng,
     ) -> (bool, Coord) {
         let mut last = Coord::default();
@@ -1176,7 +1176,7 @@ impl Level {
         room: usize,
         rng: &mut GameRng,
     ) -> Option<Coord> {
-        let (found, position) = self.random_room_spot(RoomRef::Room(room), rng);
+        let (found, position) = self.random_room_spot(RoomHandle::Room(room), rng);
         found.then_some(position)
     }
 
@@ -1184,7 +1184,11 @@ impl Level {
     /// the coordinate is the last one C left in its `coord`, which some
     /// callers go on to use.
     /// C: mkroom.c:somexy()
-    pub(crate) fn random_room_spot(&self, reference: RoomRef, rng: &mut GameRng) -> (bool, Coord) {
+    pub(crate) fn random_room_spot(
+        &self,
+        reference: RoomHandle,
+        rng: &mut GameRng,
+    ) -> (bool, Coord) {
         let room = self.room(reference);
         let room_no = self.room_no(reference);
         let in_room = |position: Coord| {
@@ -1246,10 +1250,10 @@ impl Level {
     }
 
     /// C: mkroom.c:inside_room()
-    pub(crate) fn inside_ref(&self, reference: RoomRef, position: Coord) -> bool {
+    pub(crate) fn is_inside_room(&self, reference: RoomHandle, position: Coord) -> bool {
         let c_index = match reference {
-            RoomRef::Room(index) => index,
-            RoomRef::Subroom(index) => SUBROOM_BASE + index,
+            RoomHandle::Room(index) => index,
+            RoomHandle::Subroom(index) => SUBROOM_BASE + index,
         };
         self.inside(self.room(reference), c_index, position)
     }
@@ -2447,8 +2451,8 @@ mod tests {
         // C somexy() tests `try_cnt >= 100` after its loop, so a spot found
         // on the 100th and last try still reports failure.
         const SEED: u64 = 1113;
-        let mut probe = GameRng::new(SEED, 0);
-        let first_hit = (1..=100).find(|_| (probe.range(10, 1), probe.range(10, 1)) == (5, 5));
+        let mut trial = GameRng::new(SEED, 0);
+        let first_hit = (1..=100).find(|_| (trial.range(10, 1), trial.range(10, 1)) == (5, 5));
         assert_eq!(
             first_hit,
             Some(100),

@@ -264,7 +264,7 @@ impl Selection {
         let crit3 = -(b2 / 4 + b % 2);
         let mut t = -a2 * y;
         let (mut error_x, mut error_y) = (2 * b2 * x, -2 * a2 * y);
-        let (d2xt, d2yt) = (2 * b2, 2 * a2);
+        let (error_x_change, error_y_change) = (2 * b2, 2 * a2);
         let mut width = 1;
         let (center_x, center_y) = (i64::from(center_x), i64::from(center_y));
         let set = |selection: &mut Self, x: i64, y: i64| selection.set(x as i16, y as i16, true);
@@ -281,18 +281,18 @@ impl Selection {
                 }
                 if t + b2 * x <= crit1 || t + a2 * y <= crit3 {
                     x += 1;
-                    error_x += d2xt;
+                    error_x += error_x_change;
                     t += error_x;
                 } else if t - a2 * y > crit2 {
                     y -= 1;
-                    error_y += d2yt;
+                    error_y += error_y_change;
                     t += error_y;
                 } else {
                     x += 1;
-                    error_x += d2xt;
+                    error_x += error_x_change;
                     t += error_x;
                     y -= 1;
-                    error_y += d2yt;
+                    error_y += error_y_change;
                     t += error_y;
                 }
             }
@@ -300,7 +300,7 @@ impl Selection {
             while y >= 0 && x <= a {
                 if t + b2 * x <= crit1 || t + a2 * y <= crit3 {
                     x += 1;
-                    error_x += d2xt;
+                    error_x += error_x_change;
                     t += error_x;
                     width += 2;
                 } else {
@@ -314,14 +314,14 @@ impl Selection {
                     }
                     if t - a2 * y > crit2 {
                         y -= 1;
-                        error_y += d2yt;
+                        error_y += error_y_change;
                         t += error_y;
                     } else {
                         x += 1;
-                        error_x += d2xt;
+                        error_x += error_x_change;
                         t += error_x;
                         y -= 1;
-                        error_y += d2yt;
+                        error_y += error_y_change;
                         t += error_y;
                         width += 2;
                     }
@@ -515,7 +515,7 @@ fn selection_at(game: &mut Game, slot: usize) -> &mut Selection {
 }
 
 /// C `gc.coder ? gc.coder->croom : NULL`.
-fn selection_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
+fn selection_current_room(game: &Game) -> Option<crate::dungeon::level::RoomHandle> {
     game.level_generation
         .level_script
         .as_ref()
@@ -558,7 +558,7 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
             if argument_count == 1 {
                 let i = ffi::luaL_checkinteger(state, -1);
                 if (0..game.level.rooms.len() as i64).contains(&i) {
-                    current_room = Some(crate::dungeon::level::RoomRef::Room(i as usize));
+                    current_room = Some(crate::dungeon::level::RoomHandle::Room(i as usize));
                 }
             }
             let current_room = current_room.or(game.level_generation.current_room);

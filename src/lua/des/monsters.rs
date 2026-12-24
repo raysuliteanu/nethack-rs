@@ -312,7 +312,7 @@ pub(crate) fn monster_humidity(game: &Game, monster_type: Option<Species>) -> i3
 fn create_monster(
     game: &mut Game,
     m: &ScriptMonster,
-    room: Option<crate::dungeon::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomHandle>,
 ) -> Result<(), &'static str> {
     use nethack_data::tables::ids::{
         G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD,
@@ -381,7 +381,7 @@ fn create_monster(
     if let Some(room) = room
         && !game
             .level
-            .inside_ref(room, nethack_data::support::coord::Coord { x, y })
+            .is_inside_room(room, nethack_data::support::coord::Coord { x, y })
     {
         return Ok(());
     }

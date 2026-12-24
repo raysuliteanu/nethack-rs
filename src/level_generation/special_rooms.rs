@@ -189,7 +189,7 @@ impl Game {
         self.level.rooms[index].kind =
             RoomKind::from_c(RoomKind::Shop as u8 + i as u8).expect("a shop type");
         self.level
-            .topologize_by_reference(crate::dungeon::level::RoomRef::Room(index));
+            .topologize_by_reference(crate::dungeon::level::RoomHandle::Room(index));
         self.level.rooms[index].fill = FILL_NORMAL;
     }
 
@@ -385,7 +385,7 @@ impl Game {
         {
             // C ignores whether a free spot was found and takes the last
             // one tried.
-            let reference = crate::dungeon::level::RoomRef::Room(index);
+            let reference = crate::dungeon::level::RoomHandle::Room(index);
             return self.level.random_room_free_spot(reference, &mut self.rng).1;
         }
         center
@@ -648,7 +648,7 @@ impl Game {
     /// Stocks a throne room, zoo, beehive, graveyard, barracks, leprechaun
     /// hall, cockatrice nest or anthole with its monsters and treasure.
     /// C: mkroom.c:fill_zoo()
-    pub(super) fn fill_zoo(&mut self, reference: crate::dungeon::level::RoomRef) {
+    pub(super) fn fill_zoo(&mut self, reference: crate::dungeon::level::RoomHandle) {
         use crate::dungeon::level::RoomKind as K;
         let shop_room = self.level.room(reference).clone();
         let kind = shop_room.kind;
@@ -892,7 +892,7 @@ impl Game {
     pub(super) fn stock_room(
         &mut self,
         shop_index: usize,
-        reference: crate::dungeon::level::RoomRef,
+        reference: crate::dungeon::level::RoomHandle,
     ) {
         let room_number = self.level.room_no(reference);
         // First, try to place a shopkeeper in the room.
@@ -1088,7 +1088,10 @@ impl Game {
     /// The door of shop room `reference` a shopkeeper can stand inside: its
     /// index in `Level::doors` and the shopkeeper's spot.
     /// C: shknam.c:good_shopdoor()
-    fn good_shop_door(&self, reference: crate::dungeon::level::RoomRef) -> Option<(usize, Coord)> {
+    fn good_shop_door(
+        &self,
+        reference: crate::dungeon::level::RoomHandle,
+    ) -> Option<(usize, Coord)> {
         let shop_room = self.level.room(reference);
         let room_number = self.level.room_no(reference);
         for door_index in shop_room.first_door..shop_room.first_door + shop_room.door_count {
@@ -1133,7 +1136,7 @@ impl Game {
     fn init_shopkeeper(
         &mut self,
         shop_index: usize,
-        reference: crate::dungeon::level::RoomRef,
+        reference: crate::dungeon::level::RoomHandle,
     ) -> Option<usize> {
         let (door_index, spot) = self.good_shop_door(reference)?;
         if let Some(m) = self.monster_at_position(spot.x, spot.y) {

@@ -287,8 +287,8 @@ impl Game {
         // Join the areas; they are already in order.
         let (mut current_room, mut second_room) = (0, 1);
         while second_room < self.level.rooms.len() {
-            let a = crate::dungeon::level::RoomRef::Room(current_room);
-            let b = crate::dungeon::level::RoomRef::Room(second_room);
+            let a = crate::dungeon::level::RoomHandle::Room(current_room);
+            let b = crate::dungeon::level::RoomHandle::Room(second_room);
             let (ok_a, mut first_spot) = self.level.random_room_spot(a, &mut self.rng);
             let (ok_b, mut second_spot) = if ok_a {
                 self.level.random_room_spot(b, &mut self.rng)

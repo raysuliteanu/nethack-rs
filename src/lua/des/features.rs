@@ -125,7 +125,7 @@ fn create_door(
     mut mask: i32,
     position: i16,
     wall: i32,
-    broom: crate::dungeon::level::RoomRef,
+    broom: crate::dungeon::level::RoomHandle,
 ) {
     if mask == -1 {
         // Is it a locked door, closed, or a doorway?
@@ -344,7 +344,7 @@ fn create_altar(
     coordinate: ScriptCoord,
     script_mask: i32,
     shrine: i32,
-    room: Option<crate::dungeon::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomHandle>,
 ) -> Result<(), &'static str> {
     use crate::display::{AM_SANCTUM, AM_SHRINE};
     let (x, y);
@@ -1744,7 +1744,7 @@ fn create_trap(
     seen: bool,
     no_victim: bool,
     coordinate: ScriptCoord,
-    room: Option<crate::dungeon::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomHandle>,
 ) {
     use crate::dungeon::trap::{
         MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN,
@@ -1796,7 +1796,7 @@ fn create_trap(
 /// C: sp_lev.c:get_free_room_loc()
 fn free_room_location(
     game: &mut Game,
-    room: crate::dungeon::level::RoomRef,
+    room: crate::dungeon::level::RoomHandle,
     coordinate: ScriptCoord,
 ) -> (i16, i16) {
     let is_room = |game: &Game, x, y| {
@@ -1825,7 +1825,7 @@ fn room_location(
     game: &mut Game,
     mut x: i16,
     mut y: i16,
-    current_room: crate::dungeon::level::RoomRef,
+    current_room: crate::dungeon::level::RoomHandle,
 ) -> (i16, i16) {
     if x < 0 && y < 0 {
         let (found, c) = game.level.random_room_spot(current_room, &mut game.rng);

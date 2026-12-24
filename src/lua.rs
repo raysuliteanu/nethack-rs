@@ -1826,7 +1826,7 @@ mod tests {
     }
 
     #[test]
-    fn callback_errors_match_c_text_and_leave_the_state_usable() {
+    fn callback_errors_match_c_text_and_leave_the_state_working() {
         let mut game = Game::new(1, 1);
         let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
 

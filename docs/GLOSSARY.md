@@ -109,7 +109,7 @@ classDiagram
   lighting, doors, fill state, and optional subrooms.
 - **Room Kind (`RoomKind`)** — A room's functional classification, such as
   ordinary, themed, shop, temple, zoo, or vault.
-- **Subroom (`RoomRef::Subroom`)** — A room nested within another room but
+- **Subroom (`RoomHandle::Subroom`)** — A room nested within another room but
   stored in the level's separate subroom collection.
 - **Special Room** — A room with specialized generation or behavior, such as a
   shop, temple, zoo, beehive, or barracks.
