@@ -212,10 +212,9 @@ The port matched NetHack 5.0.0 until release 0.2.0, and was then moved to
   from a clone with no C build, with C's data files and Lua in the
   repository; and an audit of the unsafe code
 
-As of December 2026, 4,879 of the 5,453 C functions of the game and the Unix
-tty build are ported, 567 need no counterpart, and 7 that NetHack 5.0.1 adds
-to its saved files are still to come; run `just port-coverage` for the
-current count. What comes after parity is in the
+As of December 2026, 4,881 of the 5,453 C functions of the game and the Unix
+tty build are ported, and the other 572 need no counterpart; run
+`just port-coverage` for the current count. What comes after parity is in the
 [porting plan](docs/porting-plan.md#after-parity).
 
 The phases and their exit criteria are described in

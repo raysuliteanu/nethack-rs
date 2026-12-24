@@ -445,7 +445,7 @@ revisit them.
 ## Save and bones files
 
 Save and bones files must be exchangeable with the pinned C build in both
-directions ([ADR 0005](adr/0005-platform-lanes.md)). In 5.0.0:
+directions ([ADR 0005](adr/0005-platform-lanes.md)). In 5.0.1:
 
 - Saves and level files always use the `historical` backend: the struct-level
   binary writer (`create_savefile()` in `files.c` forces `do_historical`).
@@ -459,8 +459,9 @@ directions ([ADR 0005](adr/0005-platform-lanes.md)). In 5.0.0:
   `int`, `long`, pointers and every saved struct), then `struct
   version_info`.
 - `check_version()` requires:
-  - `incarnation` equal to the build's version number, which includes
-    `EDITLEVEL` (`VERSION_COMPATIBILITY` is commented out in 5.0.0);
+  - `incarnation` from `VERSION_COMPATIBILITY` (5.0.0, `0x05000000`) up to
+    the build's version number (`0x05000100`), so 5.0.0 files are read and
+    5.0.1 files are written;
   - an equal `feature_set` outside `SCORE_ON_BOTL` (bit 19) and the `sfctool`
     bit. The other bits are `MAIL_STRUCTURES` (6), colour (17, always set) and
     `INSURANCE` (18);
