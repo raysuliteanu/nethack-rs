@@ -70,7 +70,7 @@ unsafe fn reset_c_game(game: &Game) {
 
 fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     let mut oracle = Oracle::new();
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     // C startup sets up the status line before newgame(); set_uasmon()
     // rechecks its fields.
     // SAFETY: the oracle owns the C globals.

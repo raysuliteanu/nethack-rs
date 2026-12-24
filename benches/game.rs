@@ -16,8 +16,12 @@ use nethack_rs::program::startup::StartupOptions;
 
 const SEED: u64 = 1;
 
+/// The pinned upstream `dat/` directory that `just reference` prepares.
 fn data_dir() -> &'static Path {
-    Path::new(nethack_rs::REFERENCE_DAT_DIR)
+    Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/reference/NetHack-5.0.0/dat"
+    ))
 }
 
 /// A lawful male human Valkyrie named "bench", with the tutorial off, at a

@@ -44,7 +44,7 @@ fn new_hero_attributes_match_c() {
             };
             oracle.newgame(&options);
             let mut game = options.game();
-            game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+            game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
                 .expect("Rust newgame");
             game.init_artifacts();
             game.moves = 0;
@@ -118,7 +118,7 @@ fn raising_and_lowering_attributes_matches_c() {
         };
         oracle.newgame(&options);
         let mut game = options.game();
-        game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
             .expect("Rust newgame");
         game.hero.current_species = game.role.species;
         game.hero.original_species = game.role.species;

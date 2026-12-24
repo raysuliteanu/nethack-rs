@@ -51,7 +51,7 @@ fn assert_same_glyphmap(game: &Game, context: &str) {
 #[test]
 fn glyphmap_matches_c() {
     let mut oracle = Oracle::new();
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     for seed in 1..=5 {
         let options = OracleOptions {
             seed,

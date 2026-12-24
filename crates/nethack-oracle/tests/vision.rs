@@ -133,7 +133,7 @@ fn assert_same_vision(game: &Game, context: &str) {
 
 fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     let mut oracle = Oracle::new();
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     let (mut seen_total, mut recalcs) = (0, 0);
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
@@ -323,7 +323,7 @@ role_tests! {
 #[test]
 fn rogue_level_vision_matches() {
     let mut oracle = Oracle::new();
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     let mut recalcs = 0;
@@ -414,7 +414,7 @@ fn set_intrinsic(game: &mut Game, prop: u8, on: bool) {
 /// RNG is left in the same state.
 fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusive<u64>) {
     use nethack_rs::tables::ids::{BLINDED, DETECT_MONSTERS, HALLUC, TELEPAT, WARNING};
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     for seed in seeds {

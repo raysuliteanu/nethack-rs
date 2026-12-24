@@ -146,7 +146,7 @@ result = table.concat(out, "\n")
 fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
-    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game.hero.level = nethack_rs::dungeon::LevelAddress {
@@ -246,7 +246,7 @@ fn obj_api_matches_c() {
         rng_trace::start(&mut game.rng);
         let mut engine = LuaEngine::new(&mut game).expect("Rust Lua engine");
         engine
-            .load_file(&Path::new(nethack_rs::REFERENCE_DAT_DIR).join("nhlib.lua"))
+            .load_file(&Path::new(nethack_verification::REFERENCE_DAT_DIR).join("nhlib.lua"))
             .expect("load nhlib.lua");
         engine.execute("lua_obj", &source).expect("Rust Lua script");
         let rust_result = engine.global_string("result").expect("result");

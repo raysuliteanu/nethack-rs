@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let output = args.next().ok_or(USAGE)?;
     let mut dump = String::new();
     let rng_trace = args.next().ok_or(USAGE)?;
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
     let seed = Some(options.seed);
 
@@ -62,7 +62,7 @@ fn build_other_levels(
     output: &str,
     rng_trace: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     let mut levels = Vec::new();
     for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
         for level in 1..=d.level_count {

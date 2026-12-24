@@ -14,3 +14,10 @@ pub mod level_dump;
 pub mod object_trees;
 pub mod oracle_startup;
 pub mod rng_trace;
+
+/// The pinned upstream `dat/` directory that `just reference` prepares: the
+/// data files the comparisons give the port.
+pub const REFERENCE_DAT_DIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../reference/NetHack-5.0.0/dat"
+);

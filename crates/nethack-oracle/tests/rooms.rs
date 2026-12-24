@@ -15,8 +15,12 @@ use nethack_verification::rng_trace;
 /// lighting, with an empty level.
 fn level_one_game() -> Game {
     let mut game = Game::new(1, 1);
-    game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")
-        .expect("initialize dungeons");
+    game.init_dungeons(
+        Path::new(nethack_verification::REFERENCE_DAT_DIR),
+        false,
+        "Arc",
+    )
+    .expect("initialize dungeons");
     game.hero.level = LevelAddress {
         dungeon: 0,
         level: 1,

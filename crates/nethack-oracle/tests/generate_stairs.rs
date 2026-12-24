@@ -36,8 +36,12 @@ fn layouts() -> Vec<Level> {
 fn generate_stairs_matches_c() {
     let mut oracle = Oracle::new();
     let mut game = Game::new(1, 1);
-    game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")
-        .expect("initialize dungeons");
+    game.init_dungeons(
+        Path::new(nethack_verification::REFERENCE_DAT_DIR),
+        false,
+        "Arc",
+    )
+    .expect("initialize dungeons");
     let bottom = game.topology.dungeons[0].level_count;
 
     for (layout_index, layout) in layouts().into_iter().enumerate() {
@@ -74,8 +78,12 @@ fn generate_stairs_matches_c() {
 fn stairs_then_hero_placement_match_c() {
     let mut oracle = Oracle::new();
     let mut game = Game::new(1, 1);
-    game.init_dungeons(Path::new(nethack_rs::REFERENCE_DAT_DIR), false, "Arc")
-        .expect("initialize dungeons");
+    game.init_dungeons(
+        Path::new(nethack_verification::REFERENCE_DAT_DIR),
+        false,
+        "Arc",
+    )
+    .expect("initialize dungeons");
     let bottom = game.topology.dungeons[0].level_count;
 
     for (layout_index, layout) in layouts().into_iter().enumerate() {

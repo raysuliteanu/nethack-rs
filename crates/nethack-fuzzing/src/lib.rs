@@ -160,7 +160,7 @@ pub fn bones(input: &[u8]) -> bool {
     };
     // "y" to "Get bones?", then escapes for anything the bones bring up.
     let mut game = game(options, &[b'y', 0x1b, 0x1b, 0x1b, 0x1b]);
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     game.new_game(data_dir, true, Some(1))
         .expect("seed 1 makes a game");
     let level = bones_level(&game);
@@ -204,7 +204,7 @@ pub fn level_script(source: &[u8]) {
         ..OracleOptions::default()
     };
     let mut game = game(options, &[]);
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     game.new_game(data_dir, false, Some(1))
         .expect("seed 1 makes a game");
     game.des_coder();
@@ -225,7 +225,7 @@ pub fn sample_saved_game() -> Vec<u8> {
         ..OracleOptions::default()
     };
     let mut game = game(options, &[]);
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     game.new_game(data_dir, false, Some(1))
         .expect("seed 1 makes a game");
     assert!(game.save_game(), "a new game saves");
@@ -243,7 +243,7 @@ pub fn sample_bones() -> Vec<u8> {
         ..OracleOptions::default()
     };
     let mut game = game(options, b"y");
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     game.new_game(data_dir, true, Some(1))
         .expect("seed 1 makes a game");
     let level = bones_level(&game);

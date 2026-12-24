@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // C newgame() as far as it is ported. C runs more of it before
     // mklev(), which starts by reseeding both streams from the game seed.
     let mut game = options.game();
-    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
+    game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)?;
     game.rng
         .reseed_random(RngStream::Core, true, || options.seed);
     game.rng
@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     game.hero.experience_level = 1;
     game.hero.alignment.kind = 1;
     game.find_bones();
-    let result = game.generate_level(Path::new(nethack_rs::REFERENCE_DAT_DIR));
+    let result = game.generate_level(Path::new(nethack_verification::REFERENCE_DAT_DIR));
     if result.is_ok() {
         game.level_finalize_topology();
     }

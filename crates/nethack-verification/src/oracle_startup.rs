@@ -170,7 +170,7 @@ impl OracleOptions {
             no_monsters: self.no_monsters,
             wizard: self.wizard,
             playground: self.playground.clone(),
-            data_directory: Some(nethack_rs::REFERENCE_DAT_DIR.into()),
+            data_directory: Some(crate::REFERENCE_DAT_DIR.into()),
             dump_log_format: self.dump_log_format.clone(),
             live_log_kinds: self.live_log_kinds,
         }
@@ -209,7 +209,7 @@ impl OracleOptions {
             // The oracle's fixed seed is C's strong seed: mklev() reseeds from
             // it.
             game.new_game(
-                std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
+                std::path::Path::new(crate::REFERENCE_DAT_DIR),
                 self.wizard,
                 Some(self.seed),
             )?;

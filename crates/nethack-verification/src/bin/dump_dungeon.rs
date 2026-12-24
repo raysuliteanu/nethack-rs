@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if rng_trace.is_some() {
         rng_trace::start(&mut game.rng);
     }
-    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
+    game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)?;
     std::fs::write(
         output,
         nethack_verification::dungeon_dump::dump_dungeon(&game.topology),

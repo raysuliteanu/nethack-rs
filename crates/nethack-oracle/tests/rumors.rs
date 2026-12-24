@@ -11,9 +11,10 @@ use nethack_verification::rng_trace;
 
 /// The Rust build of a file matches what the C build's `makedefs` wrote.
 fn assert_same_file(name: &str) {
-    let source =
-        std::fs::read(Path::new(nethack_rs::REFERENCE_DAT_DIR).join(format!("{name}.txt")))
-            .expect("source text");
+    let source = std::fs::read(
+        Path::new(nethack_verification::REFERENCE_DAT_DIR).join(format!("{name}.txt")),
+    )
+    .expect("source text");
     let built = std::fs::read(Path::new(c::DAT_DIR).join(name)).expect("C-built file");
     assert!(
         random_access_file(name, &source, MD_PAD_RUMORS) == built,
@@ -26,7 +27,7 @@ fn rnd_access_files_match_makedefs() {
     c::claim_process();
     assert_same_file("epitaph");
     assert_same_file("engrave");
-    let dat = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let dat = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     let tru = std::fs::read(dat.join("rumors.tru")).expect("true rumors");
     let fal = std::fs::read(dat.join("rumors.fal")).expect("false rumors");
     let built = std::fs::read(Path::new(c::DAT_DIR).join("rumors")).expect("C-built rumors");
@@ -46,7 +47,7 @@ fn get_rnd_text_matches_c() {
     }
     assert!(unsafe { dlb_init() } != 0, "dlb_init");
     let mut rust = Game::new(0, 0);
-    rust.data_dir = nethack_rs::REFERENCE_DAT_DIR.into();
+    rust.data_dir = nethack_verification::REFERENCE_DAT_DIR.into();
     for seed in 1..=200 {
         for name in [c"epitaph", c"engrave"] {
             let context = format!("{} seed {seed}", name.to_string_lossy());
@@ -85,7 +86,7 @@ fn random_engraving_matches_c() {
     // SAFETY: as in level creation, which is when graffiti is made.
     unsafe { (*(&raw mut nethack_oracle_sys::globals::gi)).in_mklev = 1 };
     let mut rust = Game::new(0, 0);
-    rust.data_dir = nethack_rs::REFERENCE_DAT_DIR.into();
+    rust.data_dir = nethack_verification::REFERENCE_DAT_DIR.into();
     rust.making_level = true;
     for seed in 1..=300 {
         let context = format!("seed {seed}");

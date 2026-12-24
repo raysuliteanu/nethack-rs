@@ -24,7 +24,7 @@ use nethack_verification::rng_trace;
 fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
-    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game.hero.level = nethack_rs::dungeon::LevelAddress {

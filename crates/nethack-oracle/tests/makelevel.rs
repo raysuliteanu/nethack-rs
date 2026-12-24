@@ -95,7 +95,7 @@ fn assert_level_matches_c_as(
     unsafe { c::free_luathemes(c::lua_theme_group_all_themes) };
     oracle.newgame(&options);
     let mut rust = options.game();
-    rust.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    rust.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
         .expect("initialize new game");
     rust.hero.level = address;
     rust.hero.experience_level = 1;
@@ -129,7 +129,7 @@ fn assert_level_matches_c_as(
     });
     rng_trace::start(&mut rust.rng);
     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        rust.generate_level(Path::new(nethack_rs::REFERENCE_DAT_DIR))
+        rust.generate_level(Path::new(nethack_verification::REFERENCE_DAT_DIR))
     }));
     let made = match made {
         Ok(made) => made,
@@ -312,7 +312,7 @@ fn mazes_match_c() {
             ..OracleOptions::default()
         };
         let mut game = options.game();
-        game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let level = |name| game.topology.named_levels[name].level;
         for level in level("medusa") + 1..level("castle") {
@@ -338,7 +338,7 @@ fn special_levels_match_c() {
             ..OracleOptions::default()
         };
         let mut game = options.game();
-        game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let levels: Vec<_> = game
             .topology
@@ -380,7 +380,7 @@ fn all_levels_match_c() {
             ..OracleOptions::default()
         };
         let mut game = options.game();
-        game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+        game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
             .expect("initialize new game");
         let mut levels = Vec::new();
         for (dungeon, d) in game.topology.dungeons.iter().enumerate() {

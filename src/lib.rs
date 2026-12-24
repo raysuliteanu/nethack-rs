@@ -36,8 +36,10 @@ pub mod tables;
 pub mod timer;
 mod tributes;
 
-/// The pinned upstream `dat/` directory that `just reference` prepares.
-pub const REFERENCE_DAT_DIR: &str =
+/// The pinned upstream `dat/` directory that `just reference` prepares, for
+/// the unit tests.
+#[cfg(test)]
+pub(crate) const REFERENCE_DAT_DIR: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/reference/NetHack-5.0.0/dat");
 
 /// The proptest settings for this crate's property tests. Miri runs them

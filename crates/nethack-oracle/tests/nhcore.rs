@@ -79,7 +79,7 @@ fn c_nhcb_counts() -> [i32; NUM_NHCB] {
 #[test]
 fn core_state_matches_c() {
     let mut oracle = Oracle::new();
-    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_verification::REFERENCE_DAT_DIR);
     for seed in 1..=10 {
         let options = OracleOptions {
             seed,

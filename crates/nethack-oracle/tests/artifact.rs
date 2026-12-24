@@ -27,7 +27,7 @@ fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
     };
     oracle.newgame(&options);
     let mut game = options.game();
-    game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
+    game.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
         .expect("Rust newgame");
     game.init_artifacts();
     game
