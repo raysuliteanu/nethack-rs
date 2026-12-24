@@ -420,7 +420,7 @@ impl Game {
     /// C: mon.c:restrap()
     fn hide_again(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         if m.cancelled
             || m.appearance_kind() != APPEARANCE_NOTHING
             || self
@@ -528,7 +528,7 @@ impl Game {
     /// C: mon.c:mcalcmove()
     pub(crate) fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
         let m = self.monsters.get(monster);
-        let mut movement = i32::from(self.monster_types[m.species.index()].speed);
+        let mut movement = i32::from(self.catalog.monster_types[m.species.index()].speed);
         if m.speed == crate::object::worn::MSLOW {
             // Slowing works better against faster monsters.
             if movement < NORMAL_SPEED {
@@ -579,7 +579,7 @@ impl Game {
                 } else {
                     m.species.index()
                 };
-                if self.monster_vitals[species].seen_up_close {
+                if self.catalog.monster_vitals[species].seen_up_close {
                     continue;
                 }
                 let on_head = (x, y) == (m.position.x, m.position.y);

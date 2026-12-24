@@ -93,7 +93,7 @@ impl Game {
         let given_name = o.given_name().map(str::to_owned);
         let mut becomes_flesh = false;
         let other = crate::monster::revival::revives_as_other(
-            &self.monster_types,
+            &self.catalog.monster_types,
             species,
             true,
             has_traits,
@@ -107,7 +107,7 @@ impl Game {
                 other
             };
             (other, form, false)
-        } else if self.monster_types[species.index()].is_golem() && spell {
+        } else if self.catalog.monster_types[species.index()].is_golem() && spell {
             // Statue of any golem hit by stone-to-flesh becomes flesh golem.
             becomes_flesh = species != PM_FLESH_GOLEM;
             (PM_FLESH_GOLEM, PM_FLESH_GOLEM, has_traits && !becomes_flesh)
@@ -132,7 +132,7 @@ impl Game {
                     CORPSTAT_FEMALE => MM_FEMALE,
                     _ => NO_MM_FLAGS,
                 };
-            let guardian = self.monster_types[form.index()].sound == MS_GUARDIAN
+            let guardian = self.catalog.monster_types[form.index()].sound == MS_GUARDIAN
                 && Species(self.quest_info(MS_GUARDIAN)) != born;
             if (born == PM_DOPPELGANGER && form != PM_DOPPELGANGER) || guardian {
                 // Statues of unique monsters from bones or wishing, and quest
@@ -154,7 +154,7 @@ impl Game {
             }
         };
         let Some(monster) = monster else {
-            let unique = self.monster_types[species.index()].unique_corpse_statue();
+            let unique = self.catalog.monster_types[species.index()].unique_corpse_statue();
             return Err(if unique {
                 AnimationFailure::Unique
             } else {
@@ -225,7 +225,7 @@ impl Game {
         // Avoid hiding under nothing.
         if self.hero_at(x, y)
             && self.hero_polymorphed()
-            && self.monster_types[self.hero.current_species.index()].hides_under()
+            && self.catalog.monster_types[self.hero.current_species.index()].hides_under()
             && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
         {
             self.hero.undetected = false;

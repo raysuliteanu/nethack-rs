@@ -386,7 +386,7 @@ impl Game {
                     .object_chain(self.inventory)
                     .into_iter()
                     .find(|&o| {
-                        let t = &self.object_types.types[self.objects.get(o).kind.index()];
+                        let t = &self.catalog.object_types.types[self.objects.get(o).kind.index()];
                         t.class == ARMOR_CLASS && t.subtype == ARM_GLOVES
                     });
                 let owed = if let Some(gloves) = gloves {

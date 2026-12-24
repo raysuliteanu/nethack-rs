@@ -101,14 +101,14 @@ impl Game {
         }
         self.objects.get_mut(object).in_use = true;
         let object_type = self.objects.get(object).kind;
-        let occupant = match self.object_types.description(object_type.index()) {
+        let occupant = match self.catalog.object_types.description(object_type.index()) {
             Some("milky") => Some(PM_GHOST),
             Some("smoky") => Some(PM_DJINNI),
             _ => None,
         };
         if let Some(species) = occupant {
             const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
-            let v = &self.monster_vitals[species.index()];
+            let v = &self.catalog.monster_vitals[species.index()];
             let chance = 13 + 2 * i32::from(v.born);
             if !v.flags.intersects(G_GONE) && self.rng.below(chance) == 0 {
                 if species == PM_GHOST {
@@ -144,7 +144,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let object_type = o.kind;
-        if o.description_known && !self.object_types.types[object_type.index()].name_known {
+        if o.description_known && !self.catalog.object_types.types[object_type.index()].name_known {
             if feedback.unidentified == 0 {
                 self.make_known(object_type);
                 self.more_experienced(0, 10);
@@ -302,7 +302,7 @@ impl Game {
             POT_GAIN_ENERGY => self.potion_effect_gain_energy(cursed, blessed),
             POT_OIL => {
                 let refreshing = self.objects.get(object).lit
-                    && self.monster_types[self.hero.current_species.index()].likes_fire();
+                    && self.catalog.monster_types[self.hero.current_species.index()].likes_fire();
                 if refreshing {
                     self.print_message("Ahh, a refreshing drink.");
                     self.burn_away_slime();
@@ -558,14 +558,14 @@ impl Game {
         let lycanthropy = self.hero.lycanthropy;
         let is_lycanthrope = lycanthropy >= LOW_PM;
         let align = self.hero.alignment.kind;
-        let you = self.monster_types[self.hero.current_species.index()];
+        let you = self.catalog.monster_types[self.hero.current_species.index()];
         if align < 0 || you.hates_blessings() || self.hero_is_shifted_vampire() {
             if blessed {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
-                    let kind = self.monster_types[lycanthropy.index()].names
+                    let kind = self.catalog.monster_types[lycanthropy.index()].names
                         [nethack_data::tables::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
                     let kind = crate::object::names::grammar::plural(kind);
@@ -711,6 +711,7 @@ impl Game {
     /// C: objnam.c:fruitname()
     pub(in crate::action) fn fruit_name(&self, juice: bool) -> String {
         let name = self
+            .catalog
             .fruits
             .iter()
             .find(|f| f.id == self.context.action.current_fruit)
@@ -1200,7 +1201,7 @@ impl Game {
                 };
                 let hero = &mut self.hero;
                 for _ in 0..n {
-                    if self.monster_types[hero.current_species.index()].index
+                    if self.catalog.monster_types[hero.current_species.index()].index
                         != i32::from(hero.original_species.0)
                         && hero.polymorph_hit_points < hero.polymorph_max_hit_points
                     {

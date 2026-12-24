@@ -264,7 +264,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
         let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
-            self.monster_types[m.shapeshifter_species.index()]
+            self.catalog.monster_types[m.shapeshifter_species.index()]
         } else {
             t
         };
@@ -299,7 +299,7 @@ impl Game {
             let real_name = species_name(&real, m.female);
             let vampire = m.is_vampire_shapeshifter();
             let shape_type = if mimics {
-                self.monster_types[m.appearance as usize]
+                self.catalog.monster_types[m.appearance as usize]
             } else {
                 t
             };
@@ -396,7 +396,7 @@ impl Game {
         // vampires are genocided; ditto for wraiths.
         let rises_as = self.hero.rises_as;
         if rises_as >= LOW_PM.0
-            && self.monster_vitals[rises_as as usize]
+            && self.catalog.monster_vitals[rises_as as usize]
                 .flags
                 .intersects(G_GENOD)
         {
@@ -635,7 +635,7 @@ impl Game {
         } else if how == Death::Petrified {
             self.hero.rises_as = crate::persistence::bones::LEAVES_STATUE;
         } else if how == Death::Slimed
-            && !self.monster_vitals[PM_GREEN_SLIME.index()]
+            && !self.catalog.monster_vitals[PM_GREEN_SLIME.index()]
                 .flags
                 .intersects(G_GENOD)
         {
@@ -727,7 +727,7 @@ impl Game {
         let rises_as = self.hero.rises_as;
         if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program.state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
-            let t = self.monster_types[rises_as as usize];
+            let t = self.catalog.monster_types[rises_as as usize];
             let what = an(species_name(&t, self.hero_own_form_is_female()));
             let how = if rises_as == PM_GREEN_SLIME.0 {
                 "revenant persists"
@@ -1186,7 +1186,7 @@ impl Game {
         let mut valuables = Valuables::default();
         self.count_valuables(self.inventory, &mut valuables);
         for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
-            let cost = i64::from(self.object_types.types[kind.index()].cost);
+            let cost = i64::from(self.catalog.object_types.types[kind.index()].cost);
             self.add_to_score(count * cost);
         }
         let artifacts = self.carried_artifacts(self.inventory);
@@ -1211,7 +1211,7 @@ impl Game {
             }
         }
         if has_cat {
-            let cat = self.monster_types[PM_HOUSECAT.index()];
+            let cat = self.catalog.monster_types[PM_HOUSECAT.index()];
             let level = self.adjusted_level(&cat);
             let hit_points = self.rng.dice(level, 8);
             self.add_to_score(hit_points.into());
@@ -1244,7 +1244,7 @@ impl Game {
         valuables.gems.sort_by_key(|&(_, count)| -count);
         valuables.amulets.sort_by_key(|&(_, count)| -count);
         for (kind, count) in valuables.gems.into_iter().chain(valuables.amulets) {
-            let t = self.object_types.types[kind.index()];
+            let t = self.catalog.object_types.types[kind.index()];
             let line = if t.class != GEM_CLASS || kind <= LAST_REAL_GEM {
                 let object = self.make_object(kind, false, false);
                 self.discover_object(kind, true, true, false);
@@ -1288,7 +1288,7 @@ impl Game {
                     number.into(),
                 )
             } else {
-                self.object_types.types[kind.index()]
+                self.catalog.object_types.types[kind.index()]
                     .name
                     .unwrap_or_default()
             };

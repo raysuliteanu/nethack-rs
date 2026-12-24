@@ -110,14 +110,14 @@ impl Game {
             }
             let class = self.name_to_monster_class(&answer).0.or_else(|| {
                 let species = crate::monster::monster_type::name_to_monster(&answer, None);
-                (species != NON_PM).then(|| self.monster_types[species.index()].symbol)
+                (species != NON_PM).then(|| self.catalog.monster_types[species.index()].symbol)
             });
             let members: Vec<Species> = (LOW_PM.0..NUMMONS)
                 .map(Species)
-                .filter(|&s| Some(self.monster_types[s.index()].symbol) == class)
+                .filter(|&s| Some(self.catalog.monster_types[s.index()].symbol) == class)
                 .collect();
             let allowed = |g: &Self, s: Species| {
-                g.monster_types[s.index()]
+                g.catalog.monster_types[s.index()]
                     .generation_flags
                     .intersects(G_GENO) // May be wiped out.
             };
@@ -126,7 +126,7 @@ impl Game {
                 .any(|&s| allowed(self, s) && !self.genocided(s));
             let own = [self.role.species, self.race.species]
                 .iter()
-                .any(|&s| Some(self.monster_types[s.index()].symbol) == class);
+                .any(|&s| Some(self.catalog.monster_types[s.index()].symbol) == class);
             if !any && !own {
                 if members.iter().any(|&s| allowed(self, s)) {
                     self.print_message("All such monsters are already nonexistent.");
@@ -166,7 +166,7 @@ impl Game {
     fn wipe_out_class(&mut self, members: &[Species]) {
         let (mut game_over, mut told_of_death, mut logged) = (false, false, false);
         for &species in members {
-            let t = self.monster_types[species.index()];
+            let t = self.catalog.monster_types[species.index()];
             let name = t.names[2].unwrap_or_default();
             let names = plural(name);
             if self.is_own_kind(species)
@@ -259,7 +259,7 @@ impl Game {
 
     /// Setting no-corpse affects wishing and random tin generation.
     fn mark_genocided(&mut self, species: Species) {
-        self.monster_vitals[species.index()].flags |= G_GENOD | STATUS_NO_CORPSE;
+        self.catalog.monster_vitals[species.index()].flags |= G_GENOD | STATUS_NO_CORPSE;
     }
 
     /// Which species goes, and whether the hero is of it; `None` if nothing
@@ -331,7 +331,7 @@ impl Game {
             if self.is_own_kind(species) {
                 return Some((species, true));
             }
-            let t = self.monster_types[species.index()];
+            let t = self.catalog.monster_types[species.index()];
             let side = sign_of(i32::from(self.hero.alignment.kind));
             if t.is_human() {
                 self.adjust_alignment(-side);
@@ -367,7 +367,7 @@ impl Game {
                 None => return,
             }
         };
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         let name = t.names[2].unwrap_or_default();
         let mut which = "all ";
         let shown = if !self.hallucination() {
@@ -430,8 +430,8 @@ impl Game {
     /// C: read.c:do_genocide()
     fn send_in_monsters(&mut self, species: Species, name: &str) {
         let before = self.monster_census(false);
-        let flags = |g: &Self| g.monster_vitals[species.index()].flags;
-        let unique = self.monster_types[species.index()]
+        let flags = |g: &Self| g.catalog.monster_vitals[species.index()].flags;
+        let unique = self.catalog.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
         let mut any = false;
@@ -620,7 +620,8 @@ impl Game {
         let o = self.objects.get(object);
         let (blessed, cursed) = (o.blessed, o.cursed);
         // A spell's always is.
-        let known = o.class == SPBOOK_CLASS || self.object_types.types[o.kind.index()].name_known;
+        let known =
+            o.class == SPBOOK_CLASS || self.catalog.object_types.types[o.kind.index()].name_known;
         if !known {
             self.you("have found a scroll of genocide!");
         }

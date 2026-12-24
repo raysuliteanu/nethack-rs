@@ -197,7 +197,7 @@ impl Game {
             BlastSource::Wand(wand) => {
                 if kind < 0 {
                     exploding = Some(wand);
-                    let ray = self.object_types.types[wand.index()].direction == RAY;
+                    let ray = self.catalog.object_types.types[wand.index()].direction == RAY;
                     // Most attack wands produce specific explosions; other
                     // types produce a generic magical explosion.
                     kind = if ray && wand != WAN_DIGGING && wand != WAN_SLEEP {

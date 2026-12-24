@@ -235,7 +235,7 @@ impl Game {
             }
         }
         if got_mad != 0 && !self.hallucination() {
-            let mut who = self.monster_types[guardian.index()].names[2]
+            let mut who = self.catalog.monster_types[guardian.index()].names[2]
                 .unwrap_or_default()
                 .to_owned();
             if got_mad > 1 {
@@ -257,7 +257,7 @@ impl Game {
             if m.is_dead() || id == victim {
                 continue;
             }
-            let t = self.monster_types[m.species.index()];
+            let t = self.catalog.monster_types[m.species.index()];
             if t.mindless()
                 || !m.peaceful
                 || !self.display.vision.could_see(m.position.x, m.position.y)
@@ -275,7 +275,7 @@ impl Game {
                 } else {
                     self.humanoid_responds(id, victim_species);
                 }
-            } else if t.symbol == self.monster_types[victim_species.index()].symbol
+            } else if t.symbol == self.catalog.monster_types[victim_species.index()].symbol
                 && crate::monster::monster_type::big_little_match(
                     i32::from(victim_species.0),
                     i32::from(m.species.0),
@@ -337,7 +337,7 @@ impl Game {
             }
             return;
         }
-        let level = i32::from(self.monster_types[m.species.index()].level);
+        let level = i32::from(self.catalog.monster_types[m.species.index()].level);
         if level < self.rng.below(10) && m.species != guardian {
             let already_fleeing = m.fleeing || m.flee_timeout != 0;
             let time = self.rng.below(50) + 25;
@@ -457,7 +457,7 @@ impl Game {
                     None
                 } else {
                     let limit = self.hero_difficulty_limit();
-                    let worm = &self.monster_types[PM_PURPLE_WORM.index()];
+                    let worm = &self.catalog.monster_types[PM_PURPLE_WORM.index()];
                     Some(if worm.too_strong(limit) {
                         PM_BABY_PURPLE_WORM
                     } else {

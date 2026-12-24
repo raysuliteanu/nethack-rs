@@ -79,7 +79,7 @@ impl Game {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
             && (P_SHORT_SWORD.0..=P_SABER.0)
-                .contains(&self.object_types.types[o.kind.index()].subtype)
+                .contains(&self.catalog.object_types.types[o.kind.index()].subtype)
     }
 
     /// "sword", "axe" or "weapon".
@@ -239,7 +239,7 @@ impl Game {
     /// C macro: obj.h:pair_of()
     pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let subtype = self.object_types.types[o.kind.index()].subtype;
+        let subtype = self.catalog.object_types.types[o.kind.index()].subtype;
         o.kind == LENSES
             || (o.class == ARMOR_CLASS && (subtype == ARM_GLOVES || subtype == ARM_BOOTS))
     }
@@ -248,7 +248,7 @@ impl Game {
     /// C: wield.c:dowield()
     pub(crate) fn wield_command(&mut self) -> i32 {
         self.context.multi_turn = 0;
-        if self.monster_types[self.hero.current_species.index()].cant_wield() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
         }
@@ -368,7 +368,7 @@ impl Game {
     /// C: wield.c:doswapweapon()
     pub(crate) fn swap_weapon_command(&mut self) -> i32 {
         self.context.multi_turn = 0;
-        if self.monster_types[self.hero.current_species.index()].cant_wield() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
         }
@@ -572,7 +572,7 @@ impl Game {
             }
             return false;
         }
-        if self.monster_types[self.hero.current_species.index()].cant_wield() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.you_cant(&format!("hold {them} strongly enough."));
             return false;
         }
@@ -620,7 +620,7 @@ impl Game {
     /// Whether the hero can fight with two weapons, saying why not.
     /// C: wield.c:can_twoweapon()
     pub(crate) fn can_two_weapon(&mut self) -> bool {
-        if !self.monster_types[self.hero.current_species.index()].could_two_weapon() {
+        if !self.catalog.monster_types[self.hero.current_species.index()].could_two_weapon() {
             if self.hero_polymorphed() {
                 self.you_cant("use two weapons in your current form.");
                 return false;
@@ -787,7 +787,7 @@ impl Game {
             Some(o) => {
                 let item = self.objects.get(o);
                 if item.class == WEAPON_CLASS {
-                    let skill = self.object_types.types[item.kind.index()].subtype;
+                    let skill = self.catalog.object_types.types[item.kind.index()].subtype;
                     self.is_launcher(o)
                         || self.is_ammo(o)
                         || self.is_missile(o)

@@ -260,7 +260,10 @@ fn object_names_match_c() {
         oracle.seed(seed, seed);
         rust.rng = nethack_data::rng::GameRng::new(seed, seed);
         for object_type in (first..last).map(nethack_data::tables::ObjectTypeId) {
-            if rust.object_types.types[object_type.index()].name.is_none() {
+            if rust.catalog.object_types.types[object_type.index()]
+                .name
+                .is_none()
+            {
                 continue;
             }
             let context = format!("{role} otyp {}", object_type.0);

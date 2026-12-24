@@ -448,7 +448,7 @@ impl Game {
 
     /// Whether the hero's form has no hands.
     fn hero_has_no_hands(&self) -> bool {
-        self.monster_types[self.hero.current_species.index()].has_no_hands()
+        self.catalog.monster_types[self.hero.current_species.index()].has_no_hands()
     }
 
     /// The hero uses `tool` on a lock: of `container` at their feet, of the
@@ -833,7 +833,7 @@ impl Game {
         if o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon) {
             return o.class == ROCK_CLASS;
         }
-        let skill = SkillKind(self.object_types.types[o.kind.index()].subtype);
+        let skill = SkillKind(self.catalog.object_types.types[o.kind.index()].subtype);
         (P_DAGGER..=P_LANCE).contains(&skill) && skill != P_FLAIL
     }
 
@@ -909,7 +909,7 @@ impl Game {
                 self.you(&format!("start bashing it with {name}."));
             }
             let kind = self.objects.get(weapon).kind.index();
-            let chance = i32::from(self.object_types.types[kind].large_damage) * 2;
+            let chance = i32::from(self.catalog.object_types.types[kind].large_damage) * 2;
             self.context.loop_state.lock_work = LockWork {
                 container: Some(object),
                 chance,
@@ -1079,7 +1079,7 @@ impl Game {
             }
             return result;
         }
-        if self.monster_types[self.hero.current_species.index()].is_very_small() {
+        if self.catalog.monster_types[self.hero.current_species.index()].is_very_small() {
             self.print_message("You're too small to pull the door open.");
             return result;
         }
@@ -1217,7 +1217,8 @@ impl Game {
             return result;
         }
         if door.door_flags == D_ISOPEN {
-            let small = self.monster_types[self.hero.current_species.index()].is_very_small();
+            let small =
+                self.catalog.monster_types[self.hero.current_species.index()].is_very_small();
             let riding = self.hero.steed.is_some();
             if small && !riding {
                 self.print_message("You're too small to push the door closed.");
@@ -1298,7 +1299,7 @@ impl Game {
         let thing = self.singular(object, Game::object_name);
         self.hero.properties[BLINDED] = sight;
         let kind = self.objects.get(object).kind.index();
-        let how = match self.object_types.types[kind].material {
+        let how = match self.catalog.object_types.types[kind].material {
             PAPER => "is torn to shreds",
             WAX => "is crushed",
             VEGGY => "is pulped",

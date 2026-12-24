@@ -499,7 +499,7 @@ impl Game {
         let h = &self.hero;
         let (level, now, most) = if self.hero_polymorphed() {
             (
-                i32::from(self.monster_types[h.current_species.index()].level),
+                i32::from(self.catalog.monster_types[h.current_species.index()].level),
                 h.polymorph_hit_points,
                 h.polymorph_max_hit_points,
             )
@@ -526,7 +526,7 @@ impl Game {
         }
         let shifted = self.hero_is_shifted_vampire() && !form.is_vampire();
         if shifted {
-            let vampire = &self.monster_types[self.hero.shapeshifter_species.index()];
+            let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
             let name = crate::monster::names::species_name(vampire, self.flags.female);
             what = an(&format!("{what}{name} in "));
         } else {
@@ -1377,7 +1377,7 @@ impl Game {
             .into_iter()
             .map(|o| self.objects.get(o))
             .any(|o| {
-                let class = &self.object_types.types[o.kind.index()];
+                let class = &self.catalog.object_types.types[o.kind.index()];
                 o.worn_mask.intersects(mask)
                     && class.property == p
                     && class.name_known
@@ -1740,7 +1740,7 @@ impl Game {
                 self.you_were(report, &format!("aware of the presence of {whom}"));
             }
             if warned.species_index > Species(0) {
-                let species = self.monster_types[warned.species_index.index()];
+                let species = self.catalog.monster_types[warned.species_index.index()];
                 let name = plural(species_name_neutral(&species));
                 let text = format!("aware of the presence of {name}");
                 self.you_were_by(report, &text, WARN_OF_MON);
@@ -2077,7 +2077,7 @@ impl Game {
             let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
             let text = if self.hero_is_shifted_vampire() && !is_vampire {
-                let vampire = &self.monster_types[self.hero.shapeshifter_species.index()];
+                let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
                 let vampire = crate::monster::names::species_name(vampire, self.flags.female);
                 format!("polymorphed into {} in {name} form", an(vampire))
             } else {
@@ -2090,7 +2090,7 @@ impl Game {
             self.you_could(report, "lay eggs");
         }
         if lycanthropy >= Species(0) {
-            let species = self.monster_types[lycanthropy.index()];
+            let species = self.catalog.monster_types[lycanthropy.index()];
             let name = an(crate::monster::names::species_name(
                 &species,
                 self.flags.female,
@@ -2547,19 +2547,20 @@ impl Game {
         // Lizards, eels and so on follow zombies, in this order.
         let class = |i: usize| -> i32 {
             const PUNCTUATION: [i8; 6] = [S_LIZARD, S_EEL, S_GOLEM, S_GHOST, S_DEMON, S_HUMAN];
-            let symbol = self.monster_types[i].symbol;
+            let symbol = self.catalog.monster_types[i].symbol;
             match PUNCTUATION.iter().position(|&s| s == symbol) {
                 Some(place) if symbol > S_ZOMBIE => i32::from(S_ZOMBIE) + 1 + place as i32,
                 _ => i32::from(symbol),
             }
         };
-        let name = |i: usize| species_name_neutral(&self.monster_types[i]).to_ascii_lowercase();
-        let level = |i: usize| self.monster_types[i].level;
+        let name =
+            |i: usize| species_name_neutral(&self.catalog.monster_types[i]).to_ascii_lowercase();
+        let level = |i: usize| self.catalog.monster_types[i].level;
         species.sort_by(|&a, &b| {
             let believed_y = match order {
-                DIFFICULTY => self.monster_types[b]
+                DIFFICULTY => self.catalog.monster_types[b]
                     .difficulty
-                    .cmp(&self.monster_types[a].difficulty),
+                    .cmp(&self.catalog.monster_types[a].difficulty),
                 UNIQUE_FIRST => unique(b)
                     .cmp(&unique(a))
                     .then_with(|| name(a).cmp(&name(b))),
@@ -2567,7 +2568,7 @@ impl Game {
                 CLASS_HIGH_FIRST | CLASS_LOW_FIRST => {
                     // Riders are in the same class as major demons, yet
                     // have fewer levels than some of them; put them first.
-                    let rider = |i: usize| self.monster_types[i].is_rider();
+                    let rider = |i: usize| self.catalog.monster_types[i].is_rider();
                     let levels = level(a).cmp(&level(b));
                     class(a).cmp(&class(b)).then(rider(b).cmp(&rider(a))).then(
                         if order == CLASS_HIGH_FIRST {
@@ -2578,7 +2579,7 @@ impl Game {
                     )
                 }
                 MOST_FIRST | FEWEST_FIRST => {
-                    let died = |i: usize| self.monster_vitals[i].died;
+                    let died = |i: usize| self.catalog.monster_vitals[i].died;
                     let more = died(b).cmp(&died(a));
                     if order == FEWEST_FIRST {
                         more.reverse()
@@ -2594,7 +2595,7 @@ impl Game {
 
     /// C macro: insight.c:UniqCritterIndx()
     fn is_unique_species(&self, species: usize) -> bool {
-        self.monster_types[species]
+        self.catalog.monster_types[species]
             .generation_flags
             .intersects(G_UNIQ)
             && species != PM_HIGH_CLERIC.index()
@@ -2624,7 +2625,7 @@ impl Game {
         use sort_order::*;
         // Get totals first.
         let mut species: Vec<usize> = (0..NUMMONS as usize)
-            .filter(|&i| self.monster_vitals[i].died != 0)
+            .filter(|&i| self.catalog.monster_vitals[i].died != 0)
             .collect();
         if species.is_empty() {
             if !self.program.state.game_over {
@@ -2636,7 +2637,7 @@ impl Game {
         }
         let total: i64 = species
             .iter()
-            .map(|&i| i64::from(self.monster_vitals[i].died))
+            .map(|&i| i64::from(self.catalog.monster_vitals[i].died))
             .sum();
         let several = species.len() > 1;
         // 'A' menu_requested is handled by the caller.
@@ -2681,8 +2682,8 @@ impl Game {
         };
         let (mut last_class, mut after_rider, mut after_unique) = (None, false, false);
         for i in species {
-            let t = self.monster_types[i];
-            let died = i64::from(self.monster_vitals[i].died);
+            let t = self.catalog.monster_types[i];
+            let died = i64::from(self.catalog.monster_vitals[i].died);
             let rider = t.is_rider();
             if by_class && (last_class != Some(t.symbol) || (after_rider && !rider)) {
                 let text = if rider {
@@ -2748,7 +2749,7 @@ impl Game {
     pub(crate) fn count_wiped_out(&self, flag: SpeciesStatus) -> i64 {
         (0..NUMMONS as usize)
             .filter(|&i| {
-                let gone = self.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
+                let gone = self.catalog.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
                 if flag == G_GENOD {
                     gone.intersects(G_GENOD)
                 } else {
@@ -2791,7 +2792,7 @@ impl Game {
             };
         let mut species: Vec<usize> = (0..NUMMONS as usize)
             .filter(|&i| {
-                !self.is_unique_species(i) && self.monster_vitals[i].flags.intersects(mask)
+                !self.is_unique_species(i) && self.catalog.monster_vitals[i].flags.intersects(mask)
             })
             .collect();
         if species.is_empty() {
@@ -2860,7 +2861,7 @@ impl Game {
         };
         let mut last_class = None;
         for i in species {
-            let t = self.monster_types[i];
+            let t = self.catalog.monster_types[i];
             if by_class && last_class != Some(t.symbol) {
                 let text = self.class_heading(t.symbol);
                 self.window.put_string(window, heading, &text);
@@ -2868,7 +2869,7 @@ impl Game {
             }
             let name = plural(species_name_neutral(&t));
             // "Extinct" is unfortunate terminology.
-            let gone = self.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
+            let gone = self.catalog.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
             let how = if gone == G_EXTINCT { " (extinct)" } else { "" };
             put(self, &format!(" {name}{how}"));
         }

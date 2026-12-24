@@ -323,7 +323,9 @@ impl Game {
             self.you(&format!("hit yourself with {what}."));
             let his = if self.flags.female { "her" } else { "his" };
             let kind = self.objects.get(tool).kind;
-            let name = self.object_types.types[kind.index()].name.unwrap_or("");
+            let name = self.catalog.object_types.types[kind.index()]
+                .name
+                .unwrap_or("");
             let damage = self.maybe_half_physical_damage(damage.max(1));
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
             self.display.state.update_status = true;
@@ -1268,7 +1270,7 @@ impl Game {
             if you.metallivorous() {
                 // Arbitrary amount; unlike proper eating, nutrition is
                 // bestowed in a lump sum at the end.
-                let nutrition = self.object_types.types[HEAVY_IRON_BALL.index()].weight;
+                let nutrition = self.catalog.object_types.types[HEAVY_IRON_BALL.index()].weight;
                 self.more_hungry(-(nutrition as i32));
             }
             text = if self.hero_at(x, y) {

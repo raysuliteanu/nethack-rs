@@ -802,7 +802,7 @@ impl Game {
             .object_chain(self.monsters.get(monster).inventory)
         {
             let kind = self.objects.get(object).kind.index();
-            let resists = self.object_types.types[kind].property == DISINT_RES
+            let resists = self.catalog.object_types.types[kind].property == DISINT_RES
                 || self.object_resists(object, 5, 50)
                 || self.is_quest_artifact(object)
                 || amulet == Some(object);
@@ -826,9 +826,9 @@ impl Game {
     /// C: mcastu.c:death_inflicted_by()
     pub(crate) fn death_by_monster(&self, what: &str, verb: &str, monster: MonsterId) -> String {
         let m = self.monsters.get(monster);
-        let shown = self.monster_types[m.species.index()];
+        let shown = self.catalog.monster_types[m.species.index()];
         let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
-            self.monster_types[m.shapeshifter_species.index()]
+            self.catalog.monster_types[m.shapeshifter_species.index()]
         } else {
             shown
         };

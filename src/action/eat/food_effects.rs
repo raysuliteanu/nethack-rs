@@ -52,7 +52,7 @@ impl Game {
         let hallucinating = self.hallucination();
         let orc = self.hero_counts_as(PM_ORC, MonsterType::is_orc);
         let elf = self.hero_counts_as(PM_ELF, MonsterType::is_elf);
-        let you = self.monster_types[self.hero.current_species.index()];
+        let you = self.catalog.monster_types[self.hero.current_species.index()];
         match object_type {
             EGG if species == i32::from(PM_PYROLISK.0) => {
                 if self.carried(object) {
@@ -181,7 +181,7 @@ impl Game {
         let (object_type, cursed, species) = (o.kind, o.cursed, o.corpse_species);
         match object_type {
             SPRIG_OF_WOLFSBANE => {
-                let you = &self.monster_types[self.hero.current_species.index()];
+                let you = &self.catalog.monster_types[self.hero.current_species.index()];
                 if self.hero.lycanthropy >= LOW_PM || you.is_were() {
                     self.hero_turns_back(true);
                 }
@@ -232,13 +232,14 @@ impl Game {
             }
             EGG => {
                 if species >= 0
-                    && self.monster_types[species as usize].flesh_petrifies()
+                    && self.catalog.monster_types[species as usize].flesh_petrifies()
                     && !self.resists_stoning(Creature::Hero)
                     && !self.stone_makes_golem()
                     && !self.resists_stoning(Creature::Hero)
                     && self.hero.properties[STONED].intrinsic == 0
                 {
-                    let name = self.monster_types[species as usize].names[2].expect("a name");
+                    let name =
+                        self.catalog.monster_types[species as usize].names[2].expect("a name");
                     self.make_stoned(5, None, Some(Killer::An(&format!("{name} egg"))));
                 }
             }

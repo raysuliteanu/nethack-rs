@@ -900,7 +900,7 @@ impl Game {
         self.display.symbols.init_symbols();
         self.switch_symbols(false);
         self.display.symbols.init_rogue_symbols();
-        self.player_fruit = "slime mold".to_owned();
+        self.catalog.player_fruit = "slime mold".to_owned();
     }
 
     /// Uses the symbols that suit some old terminals.
@@ -930,11 +930,12 @@ impl Game {
     /// Does what needs all options.
     /// C: options.c:initoptions_finish()
     pub(crate) fn settle_options(&mut self) {
-        let fruit = self.player_fruit.clone();
+        let fruit = self.catalog.player_fruit.clone();
         self.set_player_fruit(&fruit, None);
         // Wishing for "fruit" gives the player's fruit, and for "slime mold"
         // only one that someone named.
-        self.object_types.types[nethack_data::tables::ids::SLIME_MOLD.index()].name = Some("fruit");
+        self.catalog.object_types.types[nethack_data::tables::ids::SLIME_MOLD.index()].name =
+            Some("fruit");
         let set = if self.hero_on_rogue_level() {
             GraphicsSet::Rogue
         } else {
@@ -1409,12 +1410,12 @@ impl Game {
             .find_map(|size| name.strip_prefix(size));
         // Like C, this compares with no food before the objects are set up
         // (UB-015).
-        let is_food = self.object_types.types.iter().any(|kind| {
+        let is_food = self.catalog.object_types.types.iter().any(|kind| {
             kind.class == FOOD_CLASS
                 && kind
                     .name
                     .is_some_and(|food| food == name || Some(food) == unsized_name)
-                && self.object_types.bases[FOOD_CLASS as usize] != 0
+                && self.catalog.object_types.bases[FOOD_CLASS as usize] != 0
         });
         let after_digits = name.trim_start_matches(|c: char| c.is_ascii_digit());
         let is_number = after_digits.is_empty() || after_digits.starts_with([' ', '\t']);
@@ -1438,14 +1439,14 @@ impl Game {
             let room = FRUIT_NAME_SIZE - "candied ".len();
             name = format!("candied {}", name_up_to_comma(&name, room));
         }
-        self.player_fruit.clone_from(&name);
+        self.catalog.player_fruit.clone_from(&name);
         self.flags.made_fruit = false;
         let id = if let Some(index) = replaced {
-            self.fruits[index].name = name.into_bytes();
-            self.fruits[index].id
+            self.catalog.fruits[index].name = name.into_bytes();
+            self.catalog.fruits[index].id
         } else {
             match self.fruit_from_name(name.as_bytes(), false) {
-                Ok(index) => self.fruits[index].id,
+                Ok(index) => self.catalog.fruits[index].id,
                 // Too many fruits: any of them will do.
                 Err(highest) if highest >= 127 => {
                     self.rng.roll(127);
@@ -1456,7 +1457,7 @@ impl Game {
                         name: name.into_bytes(),
                         id: highest + 1,
                     };
-                    self.fruits.insert(0, fruit);
+                    self.catalog.fruits.insert(0, fruit);
                     highest + 1
                 }
             }

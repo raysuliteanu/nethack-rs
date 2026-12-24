@@ -322,7 +322,7 @@ impl Game {
             return;
         }
         let kind = self.objects.get(whistle).kind;
-        let discovered = self.object_types.types[kind.index()].name_known;
+        let discovered = self.catalog.object_types.types[kind.index()].name_known;
         let (mut shift, mut appear, mut disappear, mut trapped) = (0, 0, 0, 0);
         let (mut shifts, mut appears, mut disappears) =
             (String::new(), String::new(), String::new());
@@ -469,7 +469,7 @@ impl Game {
             let what = match pose {
                 APPEARANCE_OBJECT => {
                     let kind = ObjectTypeId(appearance as i16);
-                    let t = &self.object_types.types[kind.index()];
+                    let t = &self.catalog.object_types.types[kind.index()];
                     plural = kind == LENSES
                         || (t.class == ARMOR_CLASS && [ARM_BOOTS, ARM_GLOVES].contains(&t.subtype));
                     // A mimicked fruit has its own name.
@@ -500,7 +500,7 @@ impl Game {
                 }
                 APPEARANCE_MONSTER => {
                     // Ignore hallucination here.
-                    let t = &self.monster_types[appearance as usize];
+                    let t = &self.catalog.monster_types[appearance as usize];
                     crate::monster::names::species_name(t, female).to_owned()
                 }
                 APPEARANCE_FURNITURE => nethack_data::tables::DEFSYMS[appearance as usize]

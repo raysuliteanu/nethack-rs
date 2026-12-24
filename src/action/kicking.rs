@@ -383,7 +383,7 @@ impl Game {
             if self.fumbling() {
                 clumsy = true;
             } else if let Some(suit) = self.worn.body_armor
-                && self.object_types.types[self.objects.get(suit).kind.index()].big
+                && self.catalog.object_types.types[self.objects.get(suit).kind.index()].big
                 && i32::from(self.current_attribute(A_DEX)) < self.rng.roll(25)
             {
                 clumsy = true;
@@ -663,7 +663,8 @@ impl Game {
             }
         } else {
             let o = self.objects.get(gold);
-            let value = o.quantity * i64::from(self.object_types.types[o.kind.index()].cost);
+            let value =
+                o.quantity * i64::from(self.catalog.object_types.types[o.kind.index()].cost);
             self.monsters.get_mut(monster).sleeping = false;
             self.finish_monster_meal(monster);
             if !is_guard && self.rng.below(4) == 0 {
@@ -803,7 +804,7 @@ impl Game {
         }
         if self.worn.boots.is_none()
             && kind == CORPSE
-            && self.monster_types[self.objects.get(object).corpse_species as usize]
+            && self.catalog.monster_types[self.objects.get(object).corpse_species as usize]
                 .touch_petrifies()
             && !self.resists_stoning(Creature::Hero)
         {
@@ -1501,8 +1502,11 @@ impl Game {
 
     /// C: dokick.c:kick_nondoor()
     fn kick_tree(&mut self, x: i16, y: i16) {
-        let gone =
-            |g: &Self, species: Species| g.monster_vitals[species.index()].flags.intersects(GONE);
+        let gone = |g: &Self, species: Species| {
+            g.catalog.monster_vitals[species.index()]
+                .flags
+                .intersects(GONE)
+        };
         // Nothing, fruit or trouble? 75:23.5:1.5%
         if self.rng.below(3) != 0 {
             if self.rng.below(6) == 0 && !gone(self, PM_KILLER_BEE) {
@@ -1568,8 +1572,11 @@ impl Game {
 
     /// C: dokick.c:kick_nondoor()
     fn kick_sink(&mut self, x: i16, y: i16) {
-        let gone =
-            |g: &Self, species: Species| g.monster_vitals[species.index()].flags.intersects(GONE);
+        let gone = |g: &Self, species: Species| {
+            g.catalog.monster_vitals[species.index()]
+                .flags
+                .intersects(GONE)
+        };
         let gender = self.hero_form_gender();
         if self.rng.below(5) != 0 {
             self.print_message(if self.deaf() {

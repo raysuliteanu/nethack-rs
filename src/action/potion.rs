@@ -60,7 +60,7 @@ impl Game {
             if self.hero.steed.is_some() {
                 self.you("wobble in the saddle.");
             } else {
-                let form = &self.monster_types[self.hero.current_species.index()];
+                let form = &self.catalog.monster_types[self.hero.current_species.index()];
                 let verb = form.stagger("stagger");
                 self.you(&format!("{verb}..."));
             }

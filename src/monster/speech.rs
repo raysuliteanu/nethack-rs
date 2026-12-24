@@ -437,7 +437,7 @@ impl Game {
             return ECMD_OK;
         }
         let hero = self.creature_type(Creature::Hero);
-        let race = self.monster_types[self.race.species.index()];
+        let race = self.catalog.monster_types[self.race.species.index()];
         let mut sound = t.sound;
         if m.id == self.quest_status.leader_id && sound > MS_ANIMAL {
             // Leader might be poly'd; if he can still speak, give leader speech.
@@ -445,7 +445,7 @@ impl Game {
         } else if sound == MS_GUARDIAN && m.species != self.role.guard_species {
             // Make sure it's your role's quest guardian; adjust if not.
             let kind = crate::monster::monster_type::genus(m.species, true);
-            sound = self.monster_types[kind.index()].sound;
+            sound = self.catalog.monster_types[kind.index()].sound;
         } else if m.is_shopkeeper {
             // Even polymorphed, shopkeepers retain their minds and capitalist
             // bent.

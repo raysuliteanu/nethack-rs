@@ -308,8 +308,8 @@ fn supply_exact_object(game: &mut Game, name: &str) {
         game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
         return;
     }
-    let kind = (1..game.object_types.types.len())
-        .find(|&kind| game.object_types.types[kind].name == Some(name));
+    let kind = (1..game.catalog.object_types.types.len())
+        .find(|&kind| game.catalog.object_types.types[kind].name == Some(name));
     if let Some(kind) = kind {
         let object = game.make_object(nethack_data::tables::ObjectTypeId(kind as i16), true, false);
         let what = game.full_object_name(object);

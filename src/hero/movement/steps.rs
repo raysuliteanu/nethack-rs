@@ -166,7 +166,7 @@ impl Game {
     /// Whether the hero's form cannot move, with a message.
     /// C: hack.c:u_rooted()
     pub(crate) fn hero_is_rooted(&mut self) -> bool {
-        if self.monster_types[self.hero.current_species.index()].speed != 0 {
+        if self.catalog.monster_types[self.hero.current_species.index()].speed != 0 {
             return false;
         }
         let hero_level = self.hero.level;
@@ -389,12 +389,12 @@ impl Game {
         if !self.levitation()
             && !self.flying()
             && !self.stealth()
-            && self.monster_types[self.hero.current_species.index()].corpse_weight as i32
+            && self.catalog.monster_types[self.hero.current_species.index()].corpse_weight as i32
                 >= WT_ELF / 2
         {
             self.disturb_buried_zombies(new_x, new_y);
         }
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if you.hides_under()
             || you.symbol == nethack_data::tables::ids::S_EEL
             || self.hero.dx != 0
@@ -465,7 +465,7 @@ impl Game {
             self.set_hero_stuck_to(None);
             return false;
         }
-        if self.monster_types[self.hero.current_species.index()].sticks() {
+        if self.catalog.monster_types[self.hero.current_species.index()].sticks() {
             // The monster is stuck to the hero, not the hero to it.
             self.set_hero_stuck_to(None);
             let name = self.monster_name_your(holder);
@@ -974,7 +974,7 @@ impl Game {
                     );
                 }
                 let dead = self.monsters.get(monster).clone();
-                let killed = i32::from(self.monster_vitals[dead.species.index()].died);
+                let killed = i32::from(self.catalog.monster_vitals[dead.species.index()].died);
                 let experience = self.experience_for_kill(&dead, killed);
                 self.more_experienced(experience, 0);
                 self.check_new_experience_level(); // Will decide if you go up.
@@ -1200,7 +1200,7 @@ impl Game {
 
     /// C macro: mondata.h:grounded()
     fn grounded_hero(&self) -> bool {
-        self.monster_types[self.hero.current_species.index()]
+        self.catalog.monster_types[self.hero.current_species.index()]
             .grounded(self.has_ceiling(self.hero.level))
     }
 
@@ -1425,7 +1425,7 @@ impl Game {
         if !self.context.action.force_fight && !(remembered && !self.context.action.no_pickup) {
             return false;
         }
-        let form = self.monster_types[self.hero.current_species.index()];
+        let form = self.catalog.monster_types[self.hero.current_species.index()];
         let explosion = form
             .attacks
             .iter()

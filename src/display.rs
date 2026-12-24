@@ -794,7 +794,7 @@ impl Game {
         let m = self.monsters.get(monster);
         !self.blind()
             && (p.intrinsic != 0 || !p.extrinsic.is_empty())
-            && self.monster_types[m.species.index()]
+            && self.catalog.monster_types[m.species.index()]
                 .flags3
                 .intersects(M3_INFRAVISIBLE)
             && self.display.vision.could_see(m.position.x, m.position.y)
@@ -805,7 +805,7 @@ impl Game {
     pub(crate) fn telepathy_senses_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
-        let mindless = self.monster_types[m.species.index()].mindless();
+        let mindless = self.catalog.monster_types[m.species.index()].mindless();
         let d = self.distance_to_hero(m.position.x, m.position.y);
         !mindless
             && ((self.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
@@ -819,7 +819,7 @@ impl Game {
             return false;
         }
         let data = self.monsters.get(monster).species;
-        let flags2 = self.monster_types[data.index()].flags2;
+        let flags2 = self.catalog.monster_types[data.index()].flags2;
         let w = &self.context.action.warning_type;
         w.object.intersects(flags2)
             || w.polymorphed.intersects(flags2)
@@ -1150,7 +1150,7 @@ impl Game {
     fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {
         let m = self.monsters.get(monster);
         let (species, female) = (
-            self.monster_types[m.species.index()].species_index_of(),
+            self.catalog.monster_types[m.species.index()].species_index_of(),
             m.female,
         );
         i32::from(self.what_monster(species).0) + if female { female_off } else { male_off }

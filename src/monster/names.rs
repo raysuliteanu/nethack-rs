@@ -80,7 +80,7 @@ impl Game {
     /// C: do_name.c:Mgender()
     pub(crate) fn monster_species_name(&self, monster: MonsterId) -> &'static str {
         let m = self.monsters.get(monster);
-        species_name(&self.monster_types[m.species.index()], m.female)
+        species_name(&self.catalog.monster_types[m.species.index()], m.female)
     }
 
     /// Whether monster `monster` has a given name.
@@ -123,7 +123,7 @@ impl Game {
         let mut article = article;
         let mut suppress = suppress;
         let m = self.monsters.get(monster);
-        let monster_type = self.monster_types[m.species.index()];
+        let monster_type = self.catalog.monster_types[m.species.index()];
         let (invisible, tame, female) = (m.invisible, m.tameness != 0, m.female);
         let (is_priest, is_minion, is_shopkeeper) = (m.is_priest, m.is_minion, m.is_shopkeeper);
         let (worn_mask, level, appearance) = (m.worn_mask, m.level, m.appearance);
@@ -178,7 +178,7 @@ impl Game {
         }
 
         let monster_name = if use_appearance {
-            species_name(&self.monster_types[appearance as usize], female)
+            species_name(&self.catalog.monster_types[appearance as usize], female)
         } else {
             species_name(&monster_type, female)
         };
@@ -371,7 +371,8 @@ impl Game {
     /// C: do_name.c:minimal_monnam()
     pub(crate) fn minimal_monster_name(&self, monster: MonsterId) -> String {
         let m = self.monsters.get(monster);
-        let name = |species: Species| species_name(&self.monster_types[species.index()], m.female);
+        let name =
+            |species: Species| species_name(&self.catalog.monster_types[species.index()], m.female);
         let manner = match (m.tameness != 0, m.peaceful) {
             (true, _) => "tame ",
             (false, true) => "peaceful ",
@@ -481,7 +482,7 @@ impl Game {
             return 2;
         }
         let m = self.monsters.get(monster);
-        let monster_type = &self.monster_types[m.species.index()];
+        let monster_type = &self.catalog.monster_types[m.species.index()];
         if monster_type.is_neuter() {
             return 2;
         }
@@ -576,7 +577,7 @@ impl Game {
             if name >= i32::from(SPECIAL_PM.0) {
                 break name;
             }
-            let monster_type = &self.monster_types[name as usize];
+            let monster_type = &self.catalog.monster_types[name as usize];
             if !monster_type.type_is_proper_name()
                 && !monster_type.generation_flags.intersects(G_NOGEN)
             {
@@ -587,7 +588,7 @@ impl Game {
             return self.bogus_monster_name_and_code();
         }
         let gender = self.rng.below_on_display_rng(2) as usize;
-        let names = &self.monster_types[name as usize].names;
+        let names = &self.catalog.monster_types[name as usize].names;
         let name = names[gender].or(names[2]).expect("a name");
         (name.to_owned(), None)
     }

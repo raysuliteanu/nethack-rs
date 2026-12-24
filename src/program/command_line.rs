@@ -173,7 +173,7 @@ impl Game {
                             print!(
                                 "{}",
                                 crate::monster::creation::species_choice::monster_order_text(
-                                    &self.monster_types
+                                    &self.catalog.monster_types
                                 )
                             );
                             std::process::exit(0);
@@ -322,7 +322,7 @@ impl Game {
             if species == nethack_data::tables::ids::PM_LONG_WORM_TAIL.index() {
                 continue;
             }
-            let monster = self.monster_types[species];
+            let monster = self.catalog.monster_types[species];
             let name = monster.names[2].unwrap_or_default();
             let unique = monster
                 .generation_flags
@@ -340,14 +340,14 @@ impl Game {
             ));
         }
         for kind in (0..nethack_data::tables::ids::NUM_OBJECTS).map(ObjectTypeId) {
-            let info = &self.object_types.types[kind.index()];
+            let info = &self.catalog.object_types.types[kind.index()];
             let weight = info.weight;
             if weight == 0 || (info.name.is_none() && kind != nethack_data::tables::ids::SLIME_MOLD)
             {
                 continue;
             }
             let unique = info.unique;
-            self.object_types.types[kind.index()].name_known = true;
+            self.catalog.object_types.types[kind.index()].name_known = true;
             let name = if kind == nethack_data::tables::ids::SLIME_MOLD {
                 "slime mold".to_owned()
             } else {

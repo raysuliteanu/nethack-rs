@@ -88,7 +88,7 @@ impl Game {
             BALL_CLASS | CHAIN_CLASS => self.weight(object),
             _ if kind == SCR_MAIL => 0,
             // This is usually weight anyway.
-            _ => i32::from(self.object_types.types[kind.index()].nutrition),
+            _ => i32::from(self.catalog.object_types.types[kind.index()].nutrition),
         };
         let satiated = self.hero.hunger_state == SATIATED;
         let meal = &mut self.context.action.meal;
@@ -105,7 +105,7 @@ impl Game {
             let text = format!("ate for the first time ({what})");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
-        let material = self.object_types.types[kind.index()].material;
+        let material = self.catalog.object_types.types[kind.index()].material;
         if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {
             if self.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);
@@ -178,10 +178,10 @@ impl Game {
             self.guard_sees_crime(crate::monster::vault::GoldCrime::Eaten);
             return;
         }
-        if self.object_types.types[kind.index()].material == PAPER {
+        if self.catalog.object_types.types[kind.index()].material == PAPER {
             let mark = if blessed { '!' } else { '.' };
             let yum = class == SCROLL_CLASS
-                && self.object_types.description(kind.index()) == Some("YUM YUM");
+                && self.catalog.object_types.description(kind.index()) == Some("YUM YUM");
             if kind == SCR_MAIL {
                 self.print_message("This junk mail is less than satisfying.");
             } else if kind == SCR_SCARE_MONSTER {
@@ -265,7 +265,7 @@ impl Game {
     fn eat_accessory(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let (kind, class, special) = (o.kind, o.class, i32::from(o.special));
-        let property = self.object_types.types[kind.index()].property;
+        let property = self.catalog.object_types.types[kind.index()].property;
         let before = self.hero.properties[property].intrinsic;
         if self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object) {
             self.ring_off(object, true);
@@ -383,7 +383,7 @@ impl Game {
             RIN_SEE_INVISIBLE => {
                 self.set_mimic_blocking();
                 self.see_monsters();
-                let you = &self.monster_types[self.hero.current_species.index()];
+                let you = &self.catalog.monster_types[self.hero.current_species.index()];
                 if self.hero_invisible()
                     && before == 0
                     && self.hero.properties[SEE_INVIS].extrinsic.is_empty()

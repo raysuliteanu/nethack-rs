@@ -104,7 +104,9 @@ impl Game {
             }
             self.monsters.get_mut(monster).next = None;
             self.discard_monster_inventory(monster, false);
-            if self.monster_types[self.monsters.get(monster).species.index()].emits_light() != 0 {
+            if self.catalog.monster_types[self.monsters.get(monster).species.index()].emits_light()
+                != 0
+            {
                 self.delete_light_source(
                     crate::display::light::LS_MONSTER,
                     crate::display::light::LightId::Monster(monster),
@@ -299,7 +301,7 @@ impl Game {
             self.worn.chain = None;
         }
         // The game's state, which comes after the level, has them unworn.
-        let property = self.object_types.types[object.kind.index()].property;
+        let property = self.catalog.object_types.types[object.kind.index()].property;
         self.hero.properties[property].extrinsic &= !mask;
     }
 
@@ -817,7 +819,7 @@ impl Game {
             self.off_level_lists.migrating_monsters = None;
             self.worn = Default::default();
         }
-        for vitals in &mut self.monster_vitals {
+        for vitals in &mut self.catalog.monster_vitals {
             writer.structure(vitals);
         }
         self.save_dungeon(writer);
@@ -829,10 +831,10 @@ impl Game {
         for spell in &mut self.spellbook {
             writer.structure(spell);
         }
-        for state in &mut self.artifacts.states {
+        for state in &mut self.catalog.artifacts.states {
             writer.structure(state);
         }
-        for &artifact in &self.artifacts.discovered {
+        for &artifact in &self.catalog.artifacts.discovered {
             writer.i16(artifact.map_or(0, |artifact| artifact.0));
         }
         let oracles = self.oracle_offsets.as_deref().unwrap_or_default();
@@ -841,7 +843,7 @@ impl Game {
             writer.u64(offset as u64);
         }
         writer.text(32, &self.role_name);
-        writer.text(32, &self.player_fruit);
+        writer.text(32, &self.catalog.player_fruit);
         self.save_fruits(writer);
         self.save_object_types(writer);
         writer.start_part("message history");
@@ -875,7 +877,7 @@ impl Game {
     /// Writes the names of slime molds that are in use.
     /// C: save.c:savefruitchn()
     pub(super) fn save_fruits(&mut self, writer: &mut SaveWriter) {
-        for fruit in self.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
+        for fruit in self.catalog.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
             writer.structure(fruit);
         }
         writer.bytes(&[0; <crate::object::names::Fruit as SavedLayout>::SIZE]);
@@ -883,20 +885,23 @@ impl Game {
 
     /// C: o_init.c:savenames()
     fn save_object_types(&mut self, writer: &mut SaveWriter) {
-        for &base in &self.object_types.bases {
+        for &base in &self.catalog.object_types.bases {
             writer.i32(base);
         }
-        for &object_type in &self.object_types.discoveries {
+        for &object_type in &self.catalog.object_types.discoveries {
             writer.i16(object_type.0);
         }
-        let count = self.object_types.discoveries.len();
+        let count = self.catalog.object_types.discoveries.len();
         for index in 0..count {
             writer.structure(&mut SavedObjectType {
-                types: &mut self.object_types,
+                types: &mut self.catalog.object_types,
                 index,
             });
         }
-        for name in self.object_types.called_names[..count].iter().flatten() {
+        for name in self.catalog.object_types.called_names[..count]
+            .iter()
+            .flatten()
+        {
             writer.sized_text(Some(name));
         }
     }

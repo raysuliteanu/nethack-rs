@@ -226,12 +226,12 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "l_obj_objects_to_table: Wrong args");
             }
             let object_type = object_type as usize;
-            let o = game.object_types.types[object_type];
+            let o = game.catalog.object_types.types[object_type];
             ffi::lua_createtable(state, 0, 0);
             if let Some(name) = o.name {
                 set_string_field(state, c"name", name);
             }
-            if let Some(description) = game.object_types.description(object_type) {
+            if let Some(description) = game.catalog.object_types.description(object_type) {
                 set_string_field(state, c"descr", description);
             }
             set_int(state, c"name_known", i64::from(o.name_known));
@@ -240,7 +240,7 @@ unsafe extern "C" fn obj_objects_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(
                 state,
                 c"encountered",
-                i64::from(game.object_types.encountered[object_type]),
+                i64::from(game.catalog.object_types.encountered[object_type]),
             );
             set_int(state, c"magic", i64::from(o.magic));
             set_int(state, c"charged", i64::from(o.charged));
@@ -289,10 +289,10 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"ox", i64::from(o.position.x));
             set_int(state, c"oy", i64::from(o.position.y));
             set_int(state, c"otyp", i64::from(o.kind.0));
-            if let Some(name) = game.object_types.types[object_type].name {
+            if let Some(name) = game.catalog.object_types.types[object_type].name {
                 set_string_field(state, c"otyp_name", name);
             }
-            if let Some(description) = game.object_types.description(object_type) {
+            if let Some(description) = game.catalog.object_types.description(object_type) {
                 set_string_field(state, c"otyp_descr", description);
             }
             set_int(state, c"owt", i64::from(o.weight));
@@ -354,8 +354,8 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             if o.corpse_species != i32::from(NON_PM.0)
                 && matches!(o.kind, TIN | CORPSE | EGG | FIGURINE | STATUE)
             {
-                let name =
-                    game.monster_types[o.corpse_species as usize].names[2].unwrap_or_default();
+                let name = game.catalog.monster_types[o.corpse_species as usize].names[2]
+                    .unwrap_or_default();
                 set_string_field(state, c"corpsenm_name", name);
             }
             set_int(state, c"usecount", i64::from(o.use_count));
@@ -438,13 +438,14 @@ pub(super) unsafe fn find_object_type(
         }
     }
     let count = NUM_OBJECTS as usize;
-    for (i, o) in game.object_types.types[..count].iter().enumerate() {
+    for (i, o) in game.catalog.object_types.types[..count].iter().enumerate() {
         if (class == 0 || class == o.class) && o.name.is_some_and(|n| is_equal(s, n)) {
             return ObjectTypeId(i as i16);
         }
     }
     for i in 0..count {
         if game
+            .catalog
             .object_types
             .description(i)
             .is_some_and(|d| is_equal(s, d))

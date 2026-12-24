@@ -209,7 +209,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             o.coord = ScriptCoord::from_script(object_x, object_y);
             let game = game(state);
             if o.class == -1 && o.id > STRANGE_OBJECT {
-                o.class = i32::from(game.object_types.types[o.id.index()].class);
+                o.class = i32::from(game.catalog.object_types.types[o.id.index()].class);
             } else if o.class > -1 && o.id == STRANGE_OBJECT {
                 o.id = ObjectTypeId(-1);
             }
@@ -237,7 +237,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                         );
                     } else {
                         species = (LOW_PM.0..NUMMONS).map(Species).find(|&i| {
-                            game.monster_types[i.index()]
+                            game.catalog.monster_types[i.index()]
                                 .names
                                 .iter()
                                 .flatten()
@@ -271,7 +271,8 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                 }
             }
 
-            let merges = |game: &Game, id: ObjectTypeId| game.object_types.types[id.index()].merge;
+            let merges =
+                |game: &Game, id: ObjectTypeId| game.catalog.object_types.types[id.index()].merge;
             let mut quantity_left = if o.id > STRANGE_OBJECT { o.quantity } else { 0 };
             if !game.level_generation.filling_containers.is_empty() {
                 o.containment |= SP_OBJ_CONTENT;
@@ -411,7 +412,7 @@ fn create_object(
     }
     item.greased = o.greased;
     let object_type = item.kind;
-    if o.quantity > 0 && game.object_types.types[object_type.index()].merge {
+    if o.quantity > 0 && game.catalog.object_types.types[object_type.index()].merge {
         game.objects.get_mut(object).quantity = o.quantity;
         game.objects.get_mut(object).weight = game.weight(object) as u32;
     }

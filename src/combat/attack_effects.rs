@@ -1839,7 +1839,7 @@ impl Game {
             result.damage = 1;
             let name = self.monster_name_upper(aggressor);
             let species = self.objects.get(weapon).corpse_species;
-            let what = self.monster_types[species as usize].names[2].expect("a name");
+            let what = self.catalog.monster_types[species as usize].names[2].expect("a name");
             self.print_monster_message(
                 Some(aggressor),
                 &format!("{name} hits you with the {what} corpse."),
@@ -1950,7 +1950,9 @@ impl Game {
             return;
         };
         let o = self.objects.get(weapon);
-        if o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies() {
+        if o.kind == CORPSE
+            && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
+        {
             self.attack_turns_to_stone(aggressor, defender, attack, result);
             if result.done {
                 return;
@@ -2321,7 +2323,7 @@ impl Game {
         // corpses.
         let species = Species(t.index as i16);
         if self.tame_pet_memory(aggressor).is_some()
-            && !self.monster_vitals[species.index()]
+            && !self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         {
@@ -2987,6 +2989,6 @@ impl Game {
         const WHACK: u8 = 4;
         let o = self.objects.get(object);
         self.is_weapon_or_tool(object)
-            && self.object_types.types[o.kind.index()].direction & WHACK != 0
+            && self.catalog.object_types.types[o.kind.index()].direction & WHACK != 0
     }
 }

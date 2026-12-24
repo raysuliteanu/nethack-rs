@@ -49,10 +49,11 @@ pub(crate) fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let named = game.object_types.called_names[o.kind.index()].is_some();
+    let named = game.catalog.object_types.called_names[o.kind.index()].is_some();
     if !game.object_type_is_callable(o.kind) {
         ObjectSuitability::Exclude
-    } else if !o.description_known || (game.object_types.types[o.kind.index()].name_known && !named)
+    } else if !o.description_known
+        || (game.catalog.object_types.types[o.kind.index()].name_known && !named)
     {
         ObjectSuitability::Downplay
     } else {
@@ -64,13 +65,13 @@ impl Game {
     /// Whether the hero can name object type `object_type`.
     /// C: do_name.c:objtyp_is_callable()
     pub(crate) fn object_type_is_callable(&self, object_type: ObjectTypeId) -> bool {
-        if self.object_types.called_names[object_type.index()].is_some() {
+        if self.catalog.object_types.called_names[object_type.index()].is_some() {
             return true;
         }
         // The Amulet and its copies would give themselves away.
         !matches!(object_type, AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR)
             && matches!(
-                self.object_types.types[object_type.index()].class,
+                self.catalog.object_types.types[object_type.index()].class,
                 AMULET_CLASS
                     | SCROLL_CLASS
                     | POTION_CLASS
@@ -82,7 +83,11 @@ impl Game {
                     | TOOL_CLASS
                     | VENOM_CLASS
             )
-            && self.object_types.description(object_type.index()).is_some()
+            && self
+                .catalog
+                .object_types
+                .description(object_type.index())
+                .is_some()
     }
 
     /// A name from the player for `prompt`, without extra spaces, or
@@ -304,7 +309,7 @@ impl Game {
         }
         let object_type = o.kind;
         if let Some((artifact_name, named_type)) = crate::object::artifact::find_artifact_by_name(
-            &self.artifacts.list,
+            &self.catalog.artifacts.list,
             buf.as_bytes(),
             true,
         ) {
@@ -457,7 +462,7 @@ impl Game {
         } else if o.kind == FIGURINE {
             o.corpse_species = i32::from(NON_PM.0);
         } else if o.kind == HEAVY_IRON_BALL {
-            o.weight = self.object_types.types[o.kind.index()].weight;
+            o.weight = self.catalog.object_types.types[o.kind.index()].weight;
         } else if o.class == FOOD_CLASS && o.globby {
             o.weight = 120;
         }
@@ -478,7 +483,7 @@ impl Game {
         let o = self.objects.get(object);
         let name = if o.class == POTION_CLASS && o.corpse_species != 0 {
             // C's `fromsink`: sink water.
-            let look = self.object_types.description(object_type.index());
+            let look = self.catalog.object_types.description(object_type.index());
             format!("a stream of {} fluid", look.unwrap_or_default())
         } else {
             self.fit_name(
@@ -492,7 +497,7 @@ impl Game {
         let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
             return;
         };
-        let had_name = self.object_types.called_names[object_type.index()]
+        let had_name = self.catalog.object_types.called_names[object_type.index()]
             .take()
             .is_some();
         if buf.is_empty() {
@@ -500,7 +505,7 @@ impl Game {
                 self.undiscover_object(object_type);
             }
         } else {
-            self.object_types.called_names[object_type.index()] = Some(buf);
+            self.catalog.object_types.called_names[object_type.index()] = Some(buf);
             self.discover_object(object_type, false, true, true);
         }
         if self.carried(object) || self.carrying(object_type).is_some() {
@@ -514,7 +519,7 @@ impl Game {
     pub(crate) fn call_object_type_by_kind(&mut self, object_type: ObjectTypeId) {
         let tmp = self.objects.insert(crate::object::Object {
             kind: object_type,
-            class: self.object_types.types[object_type.index()].class,
+            class: self.catalog.object_types.types[object_type.index()].class,
             description_known: true,
             ..Default::default()
         });
@@ -526,8 +531,8 @@ impl Game {
     /// C: do.c:trycall()
     pub(crate) fn try_call(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind.index();
-        if !self.object_types.types[object_type].name_known
-            && self.object_types.called_names[object_type].is_none()
+        if !self.catalog.object_types.types[object_type].name_known
+            && self.catalog.object_types.called_names[object_type].is_none()
         {
             self.call_object_type(object);
         }
@@ -537,7 +542,7 @@ impl Game {
     /// C: do_name.c:namefloorobj()
     fn name_floor_object(&mut self) {
         let mut spot = self.hero.position;
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let under = if self.hero.undetected && you.hides_under() {
             "over"
         } else {

@@ -1345,7 +1345,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
             let i = crate::monster::monster_type::name_to_monster(&name, Some(&mut gender));
             let game = &*game_from_upvalue(state);
             let genocided = i != nethack_data::tables::ids::NON_PM
-                && game.monster_vitals[i.index()]
+                && game.catalog.monster_vitals[i.index()]
                     .flags
                     .intersects(nethack_data::tables::ids::G_GENOD);
             ffi::lua_pushboolean(state, genocided.into());

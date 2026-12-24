@@ -168,7 +168,7 @@ impl Game {
     fn weapon_skill_of(&self, object: ObjectId) -> Option<SkillKind> {
         let o = self.objects.get(object);
         matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
-            .then(|| SkillKind(self.object_types.types[o.kind.index()].subtype))
+            .then(|| SkillKind(self.catalog.object_types.types[o.kind.index()].subtype))
     }
 
     /// C macro: obj.h:is_pick()
@@ -206,7 +206,7 @@ impl Game {
             // Never select non-cockatrice corpses or eggs.
             if matches!(kind, CORPSE | EGG)
                 && (o.corpse_species == i32::from(NON_PM.0)
-                    || !self.monster_types[o.corpse_species as usize].touch_petrifies())
+                    || !self.catalog.monster_types[o.corpse_species as usize].touch_petrifies())
             {
                 continue;
             }
@@ -220,7 +220,7 @@ impl Game {
     /// Whether monster `monster` has the hands for weapons of type `kind`
     /// and does not mind their silver.
     fn can_handle_weapon_kind(&self, monster: MonsterId, kind: ObjectTypeId, strong: bool) -> bool {
-        let t = &self.object_types.types[kind.index()];
+        let t = &self.catalog.object_types.types[kind.index()];
         (strong || !t.big) && (t.material != SILVER || !self.monster_hates_silver_of(monster))
     }
 
@@ -316,7 +316,7 @@ impl Game {
             }
             // KMH -- belongs here so daggers (and orcish daggers) work.
             propellor = Propellor::Hands;
-            let skill = i32::from(self.object_types.types[kind.index()].subtype);
+            let skill = i32::from(self.catalog.object_types.types[kind.index()].subtype);
             if skill < 0 {
                 let launchers: &[ObjectTypeId] = match SkillKind((-skill) as i8) {
                     P_BOW => &[YUMI, ELVEN_BOW, BOW, ORCISH_BOW],
@@ -391,7 +391,8 @@ impl Game {
             if o.class == WEAPON_CLASS
                 && o.artifact != 0
                 && self.monster_can_touch_artifact(monster, id)
-                && (two_hands || !self.object_types.types[self.objects.get(id).kind.index()].big)
+                && (two_hands
+                    || !self.catalog.object_types.types[self.objects.get(id).kind.index()].big)
             {
                 return Some(id);
             }

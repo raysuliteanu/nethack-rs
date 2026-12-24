@@ -61,7 +61,11 @@ fn assert_same_creation(
         c_timer_id, game.level_extras.next_timer_id,
         "{context}: timer id"
     );
-    assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
+    assert_eq!(
+        c_artiexist(),
+        game.catalog.artifacts.states,
+        "{context}: artiexist"
+    );
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
     assert_eq!(ident, game.context.action.next_id, "{context}: ident");
@@ -119,10 +123,9 @@ fn mkobj_matches_c_for_every_class() {
             // RANDOM_CLASS, the classes with random objects, and
             // SPBOOK_no_NOVEL.
             let classes = std::iter::once(0)
-                .chain(
-                    (2..MAXOCLASSES)
-                        .filter(|&c| game.object_types.class_probability_totals[c as usize] > 0),
-                )
+                .chain((2..MAXOCLASSES).filter(|&c| {
+                    game.catalog.object_types.class_probability_totals[c as usize] > 0
+                }))
                 .chain(std::iter::once(
                     nethack_rs::object::creation::SPBOOK_NO_NOVEL,
                 ));

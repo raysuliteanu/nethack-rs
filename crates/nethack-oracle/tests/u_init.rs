@@ -91,7 +91,8 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types
+            game.catalog
+                .object_types
                 .discoveries
                 .iter()
                 .map(|kind| kind.0)
@@ -103,8 +104,8 @@ fn assert_same_state(oracle: &Oracle, game: &Game, context: &str) {
             assert_eq!(
                 (o.oc_name_known() != 0, o.oc_encountered() != 0),
                 (
-                    game.object_types.types[i].name_known,
-                    game.object_types.encountered[i]
+                    game.catalog.object_types.types[i].name_known,
+                    game.catalog.object_types.encountered[i]
                 ),
                 "{context}: object type {i} known, encountered"
             );

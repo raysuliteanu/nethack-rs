@@ -366,7 +366,7 @@ impl Game {
         ];
         let o = self.objects.get(object);
         let object_name = |object_type: ObjectTypeId| {
-            self.object_types.types[object_type.index()]
+            self.catalog.object_types.types[object_type.index()]
                 .name
                 .unwrap_or_default()
         };
@@ -411,7 +411,7 @@ impl Game {
     pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-            && self.object_types.types[o.kind.index()].big
+            && self.catalog.object_types.types[o.kind.index()].big
     }
 
     /// C macro: obj.h:is_ammo()
@@ -440,7 +440,7 @@ impl Game {
     }
 
     pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
-        self.object_types.types[self.objects.get(object).kind.index()].subtype
+        self.catalog.object_types.types[self.objects.get(object).kind.index()].subtype
     }
 
     /// C: weapon.c:unrestrict_weapon_skill()

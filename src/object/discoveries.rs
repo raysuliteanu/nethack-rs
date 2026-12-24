@@ -148,7 +148,7 @@ impl Game {
     /// Whether discovered object type `kind` is worth listing.
     /// C: o_init.c:interesting_to_discover()
     fn is_worth_listing(&self, kind: ObjectTypeId) -> bool {
-        let types = &self.object_types;
+        let types = &self.catalog.object_types;
         let i = kind.index();
         // Pre-discovered objects are now printed with a '*'.
         self.has_samurai_name(kind)
@@ -178,7 +178,7 @@ impl Game {
     /// `name` of object type `kind`, with its ordinary name.
     /// C: o_init.c:disco_typename()
     fn add_ordinary_name(&self, kind: ObjectTypeId, name: String) -> String {
-        let t = &self.object_types.types[kind.index()];
+        let t = &self.catalog.object_types.types[kind.index()];
         let ordinary = if !matches!(kind, MAGIC_HARP | WOODEN_HARP) || t.name_known {
             t.name.unwrap_or_default()
         } else {
@@ -194,7 +194,7 @@ impl Game {
 
     /// The types of `class` that the hero knows of, in order of discovery.
     fn discovered_types(&self, class: i8) -> Vec<ObjectTypeId> {
-        let types = &self.object_types;
+        let types = &self.catalog.object_types;
         (types.bases[class as usize] as usize..types.types.len())
             .take_while(|&i| types.types[i].class == class)
             .map(|i| types.discoveries[i])
@@ -219,8 +219,8 @@ impl Game {
             .filter(|&kind| {
                 let i = kind.index();
 
-                self.object_types.types[i].name_known
-                    || (self.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
+                self.catalog.object_types.types[i].name_known
+                    || (self.catalog.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
             })
             .collect()
     }
@@ -228,11 +228,11 @@ impl Game {
     /// The line for unique item `kind`.
     /// C: o_init.c:disco_fmt_uniq()
     fn unique_item_line(&self, kind: ObjectTypeId) -> String {
-        let t = &self.object_types.types[kind.index()];
+        let t = &self.catalog.object_types.types[kind.index()];
         if t.name_known {
             return format!("  {}", t.name.unwrap_or_default());
         }
-        let look = self.object_types.description(kind.index());
+        let look = self.catalog.object_types.description(kind.index());
         let what = if t.class == SPBOOK_CLASS {
             " spellbook"
         } else {
@@ -244,14 +244,20 @@ impl Game {
     /// Lists the discovered artifacts in `window`: how many there are.
     /// C: artifact.c:disp_artifact_discoveries()
     fn list_discovered_artifacts(&mut self, window: WindowId) -> usize {
-        let found: Vec<ArtifactNumber> =
-            self.artifacts.discovered.iter().map_while(|&m| m).collect();
+        let found: Vec<ArtifactNumber> = self
+            .catalog
+            .artifacts
+            .discovered
+            .iter()
+            .map_while(|&m| m)
+            .collect();
         if !found.is_empty() {
             self.put_discovery_heading(window, "Artifacts");
         }
         for &m in &found {
-            let a = self.artifacts.list[m.0 as usize];
-            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m.0.into());
+            let a = self.catalog.artifacts.list[m.0 as usize];
+            let name =
+                crate::object::artifact::artifact_name(&self.catalog.artifacts.list, m.0.into());
             let alignment = match crate::hero::role::alignment_text(a.alignment) {
                 "unaligned" => "non-aligned",
                 alignment => alignment,
@@ -275,13 +281,13 @@ impl Game {
     /// not met. `by_loot` puts what to sort by in front of it.
     /// C: o_init.c:sortloot_descr()
     fn discovery_line(&mut self, kind: ObjectTypeId, by_loot: bool) -> (String, String) {
-        let mark = if self.object_types.encountered[kind.index()] {
+        let mark = if self.catalog.object_types.encountered[kind.index()] {
             "  "
         } else {
             "* "
         };
         let key = if by_loot {
-            let t = &self.object_types.types[kind.index()];
+            let t = &self.catalog.object_types.types[kind.index()];
             let example = self.objects.insert(crate::object::Object {
                 id: EXAMPLE,
                 kind,
@@ -389,7 +395,7 @@ impl Game {
         if !self.discovered_unique_items().is_empty() {
             choices.push((Choice::Unique, b'r', "unique items or relics".to_owned()));
         }
-        if self.artifacts.discovered[0].is_some() {
+        if self.catalog.artifacts.discovered[0].is_some() {
             choices.push((Choice::Artifacts, 0, "artifacts".to_owned()));
         }
         for class in self.classes_to_discover() {
@@ -496,7 +502,7 @@ impl Game {
                     && self.ask_yes_or_no("Dump information about all artifacts?") == b'y'
                 {
                     self.list_all_artifacts(window);
-                } else if self.artifacts.discovered[0].is_none() {
+                } else if self.catalog.artifacts.discovered[0].is_none() {
                     missing = Some("artifacts".to_owned());
                 } else {
                     self.list_discovered_artifacts(window);
@@ -539,7 +545,7 @@ impl Game {
     fn list_all_artifacts(&mut self, window: WindowId) {
         self.put_discovery_heading(window, "Artifacts");
         for m in 1..=NROFARTIFACTS as usize {
-            let a = &self.artifacts.states[m];
+            let a = &self.catalog.artifacts.states[m];
             let facts: String = [
                 (a.exists, "exists;"),
                 (a.found, " hero knows;"),
@@ -555,7 +561,8 @@ impl Game {
             .filter(|&(so, _)| so)
             .map(|(_, text)| text)
             .collect();
-            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m as i32);
+            let name =
+                crate::object::artifact::artifact_name(&self.catalog.artifacts.list, m as i32);
             self.put_discovery(window, &format!("  {name:<36.36}[{facts}]"));
         }
     }
@@ -596,7 +603,7 @@ impl Game {
             let picks = self.select_menu(window, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|picks| picks.first()) {
                 let kind = lines[pick.line];
-                let t = &self.object_types.types[kind.index()];
+                let t = &self.catalog.object_types.types[kind.index()];
                 let example = self.objects.insert(crate::object::Object {
                     id: EXAMPLE,
                     kind,

@@ -73,7 +73,7 @@ impl Game {
             return;
         }
         let object_type = o.kind;
-        if self.object_types.types[object_type.index()].name_known {
+        if self.catalog.object_types.types[object_type.index()].name_known {
             self.observe_object(object);
         } else {
             if !self.blind() {
@@ -158,7 +158,7 @@ impl Game {
             _ => {}
         }
         if known {
-            if !self.object_types.types[object_type.index()].name_known {
+            if !self.catalog.object_types.types[object_type.index()].name_known {
                 self.more_experienced(0, 10);
             }
             self.learn_wand(object);
@@ -365,7 +365,7 @@ impl Game {
     /// C: spell.c:spelleffects()
     pub(crate) fn zap_spell(&mut self, pseudo: ObjectId, at_hero: bool) {
         let object_type = self.objects.get(pseudo).kind;
-        if self.object_types.types[object_type.index()].direction == NODIR {
+        if self.catalog.object_types.types[object_type.index()].direction == NODIR {
             self.wand_effects(pseudo);
             return;
         }
@@ -394,7 +394,7 @@ impl Game {
     /// The `z` command.
     /// C: zap.c:dozap()
     pub(crate) fn zap_command(&mut self) -> i32 {
-        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
+        if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to zap anything in your current form.");
             return ECMD_OK;
         }
@@ -407,7 +407,7 @@ impl Game {
         self.charge_for_use(object, false);
         let o = self.objects.get(object);
         let (object_type, cursed) = (o.kind, o.cursed);
-        let need_dir = self.object_types.types[object_type.index()].direction != NODIR;
+        let need_dir = self.catalog.object_types.types[object_type.index()].direction != NODIR;
         let mut wand = Some(object);
         if !self.zappable(object) {
             self.print_message("Nothing happens.");
@@ -1070,7 +1070,7 @@ impl Game {
         }
         let enchanted = special != 0
             && (class == ARMOR_CLASS || class == WEAPON_CLASS || self.is_weapon_tool(object));
-        if self.object_types.types[object_type.index()].magic
+        if self.catalog.object_types.types[object_type.index()].magic
             || enchanted
             || object_type == POT_ACID
             || object_type == POT_SICKNESS
@@ -1137,7 +1137,7 @@ impl Game {
         let o = self.objects.get(object);
         if o.kind == CORPSE
             && o.timer_count != 0
-            && !self.monster_types[o.corpse_species as usize].is_rider()
+            && !self.catalog.monster_types[o.corpse_species as usize].is_rider()
         {
             let arg = TimerArg::Object(object);
             let timeout = self.peek_timer(REVIVE_MON, arg);
@@ -1284,7 +1284,7 @@ impl Game {
             self.zap_map(x, y, object);
         }
         // A zap upward hits what the hero hides under.
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if dz < 0
             && self.hero.undetected
             && you.hides_under()
@@ -1317,7 +1317,7 @@ impl Game {
     /// C: zap.c:zapwrapup()
     fn wand_effects(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         self.exercise(A_WIS, true);
         let mut disclose = false;

@@ -47,7 +47,7 @@ impl Game {
         matches!(o.kind, CORPSE | EGG | TIN)
             && species >= i32::from(LOW_PM.0)
             && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)).is_some()
-                || self.monster_types[species as usize].has_damage_type(AD_POLY))
+                || self.catalog.monster_types[species as usize].has_damage_type(AD_POLY))
     }
 
     /// C macro: objclass.h:is_metallic()
@@ -56,7 +56,7 @@ impl Game {
     }
 
     fn species_of_corpse(&self, object: ObjectId) -> &nethack_data::tables::MonsterType {
-        &self.monster_types[self.objects.get(object).corpse_species as usize]
+        &self.catalog.monster_types[self.objects.get(object).corpse_species as usize]
     }
 
     /// Whether eating `object` turns the eater to stone.
@@ -111,7 +111,7 @@ impl Game {
         // Non-pet: heal up to the object's weight in hp.
         if !is_pet && m.hit_points < m.max_hit_points {
             let kind = self.objects.get(object).kind;
-            let amount = self.object_types.types[kind.index()].weight as i32;
+            let amount = self.catalog.object_types.types[kind.index()].weight as i32;
             self.heal_monster(monster, amount, 0);
         }
         if self.objects.get(object).contents.is_some() {
@@ -137,7 +137,7 @@ impl Game {
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
             && (crate::monster::shapechange::shapeshifter_of(species).is_some()
-                || self.monster_types[species.index()].has_damage_type(AD_POLY));
+                || self.catalog.monster_types[species.index()].has_damage_type(AD_POLY));
         let grows = of_species(PM_WRAITH);
         let heals = of_species(PM_NURSE);
         let restores_sight = kind == CARROT;
@@ -154,7 +154,7 @@ impl Game {
             }
         }
         if petrifies {
-            let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+            let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
                 .flags
                 .intersects(G_GENOD);
             if self
@@ -405,7 +405,7 @@ impl Game {
                     self.report_monster_eats(monster, object);
                     // Give this one even if !verbose.
                     if class == SCROLL_CLASS
-                        && self.object_types.description(kind.index()) == Some("YUM YUM")
+                        && self.catalog.object_types.description(kind.index()) == Some("YUM YUM")
                     {
                         let mark = if self.objects.get(object).blessed {
                             '!'
@@ -595,7 +595,7 @@ impl Game {
     /// C: mon.c:curr_mon_load()
     pub(crate) fn monster_load(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
-        let throws_rocks = self.monster_types[m.species.index()].throws_rocks();
+        let throws_rocks = self.catalog.monster_types[m.species.index()].throws_rocks();
         self.objects
             .object_chain(m.inventory)
             .into_iter()

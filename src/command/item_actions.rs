@@ -75,8 +75,9 @@ impl Game {
             } else if !self.is_plural(object) {
                 called_name = plural(&called_name);
             }
-            let verb = if self.object_types.called_names[self.objects.get(object).kind.index()]
-                .is_none()
+            let verb = if self.catalog.object_types.called_names
+                [self.objects.get(object).kind.index()]
+            .is_none()
             {
                 "Call"
             } else {
@@ -92,7 +93,7 @@ impl Game {
     fn item_reading_classification(&mut self, object: ObjectId) -> Option<String> {
         let o = self.objects.get(object);
         let (object_type, class, description_known) = (o.kind, o.class, o.description_known);
-        let known = self.object_types.types[object_type.index()].name_known;
+        let known = self.catalog.object_types.types[object_type.index()].name_known;
         Some(match object_type {
             FORTUNE_COOKIE => "Read the message inside this cookie".to_owned(),
             T_SHIRT => "Read the slogan on the shirt".to_owned(),
@@ -136,7 +137,7 @@ impl Game {
     fn item_apply_text(&mut self, object: ObjectId) -> Option<(&'static str, String)> {
         let o = self.objects.get(object);
         let (object_type, class, lit, quantity) = (o.kind, o.class, o.lit, o.quantity);
-        let known = self.object_types.types[object_type.index()].name_known;
+        let known = self.catalog.object_types.types[object_type.index()].name_known;
         let light = if lit { "Extinguish" } else { "Light" };
         let text = match object_type {
             _ if class == COIN_CLASS => "Flip a coin",
@@ -212,7 +213,8 @@ impl Game {
     /// Whether `a` is ammunition for launcher `l`.
     /// C macro: obj.h:ammo_and_launcher()
     pub(crate) fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
-        let skill = |o: ObjectId| self.object_types.types[self.objects.get(o).kind.index()].subtype;
+        let skill =
+            |o: ObjectId| self.catalog.object_types.types[self.objects.get(o).kind.index()].subtype;
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
     }
 
@@ -220,12 +222,12 @@ impl Game {
     /// C: eat.c:is_edible()
     pub(crate) fn is_edible(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind.index()];
+        let class = &self.catalog.object_types.types[o.kind.index()];
         if class.unique {
             return false;
         }
         let species = self.hero.current_species;
-        let t = &self.monster_types[species.index()];
+        let t = &self.catalog.monster_types[species.index()];
         if species == PM_FIRE_ELEMENTAL && self.is_flammable(object) {
             return true;
         }
@@ -237,7 +239,8 @@ impl Game {
         }
         // Ghouls only eat non-veggy corpses or eggs.
         if species == PM_GHOUL {
-            return (o.kind == CORPSE && !self.monster_types[o.corpse_species as usize].vegan())
+            return (o.kind == CORPSE
+                && !self.catalog.monster_types[o.corpse_species as usize].vegan())
                 || o.kind == EGG;
         }
         if species == PM_GELATINOUS_CUBE && self.is_organic(object) && o.contents.is_none() {
@@ -262,7 +265,7 @@ impl Game {
         let o = self.objects.get(object).clone();
         let (object_type, class) = (o.kind, o.class);
         let letter = o.inventory_letter as u8;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let one = o.quantity <= 1;
         let weapon = self.worn.weapon;
         let is_wielded = Some(object) == weapon;
@@ -532,7 +535,7 @@ impl Game {
             let text = "Try to invoke a unique power of this object";
             add(self, &["invoke"], &[letter], b'V', text);
         }
-        let form = &self.monster_types[self.hero.current_species.index()];
+        let form = &self.catalog.monster_types[self.hero.current_species.index()];
         let (cannot_wield, two_weapon) = (form.cant_wield(), form.could_two_weapon());
         if is_wielded || cannot_wield {
             // Already wielded, or never.

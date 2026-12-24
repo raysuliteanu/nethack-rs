@@ -17,7 +17,10 @@ impl Game {
     /// hero's form.
     /// C: polyself.c:body_part()
     pub(crate) fn body_part(&self, part: usize) -> &'static str {
-        body_part_of(&self.monster_types[self.hero.current_species.index()], part)
+        body_part_of(
+            &self.catalog.monster_types[self.hero.current_species.index()],
+            part,
+        )
     }
 
     /// The name of monster `monster`'s body part `part`.

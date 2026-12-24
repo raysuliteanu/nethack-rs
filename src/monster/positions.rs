@@ -125,7 +125,7 @@ impl Game {
     /// C: mon.c:mon_allowflags()
     pub(super) fn monster_allow_flags(&mut self, monster: MonsterId) -> StepPermissions {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let can_open = !(t.has_no_hands() || t.is_very_small());
         let can_unlock =
             (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
@@ -215,7 +215,7 @@ impl Game {
     ) -> Vec<MonsterPosition> {
         let mut flags = flags;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
         let terrain_here = self.terrain_at(x, y);
         let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);

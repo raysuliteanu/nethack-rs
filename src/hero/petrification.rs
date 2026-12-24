@@ -34,7 +34,7 @@ impl Game {
     /// Whether `object` is a corpse that turns whoever touches it to stone.
     pub(crate) fn is_petrifying_corpse(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
+        o.kind == CORPSE && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
     }
 
     /// Whether touching `object` with the hand petrifies the hero.
@@ -210,7 +210,7 @@ impl Game {
         };
         let gloves = how.is_some_and(|h| {
             let kind = self.objects.get(h).kind.index();
-            self.object_types.types[kind].subtype == ARM_GLOVES
+            self.catalog.object_types.types[kind].subtype == ARM_GLOVES
         });
         let verb = if gloves { "now wield" } else { "are wielding" };
         let what = self.corpse_name(object, None, CXN_ARTICLE);

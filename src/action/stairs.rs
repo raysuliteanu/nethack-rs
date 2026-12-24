@@ -83,7 +83,7 @@ impl Game {
         let Some(holder) = self.hero.stuck_to else {
             return false;
         };
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if !self.hero.swallowed && you.sticks() {
             self.set_hero_stuck_to(None);
             let name = self.monster_name(holder);
@@ -166,7 +166,7 @@ impl Game {
             }
             return ECMD_OK;
         }
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             self.hero.undetected = false;
             if self.flying() {
@@ -770,7 +770,10 @@ impl Game {
             self.hero_arrives_on_quest();
         } else if self.topology.is_named(hero_level, "knox") {
             // Alarm stops working once Croesus has died.
-            if new || self.monster_vitals[nethack_data::tables::ids::PM_CROESUS.index()].died == 0 {
+            if new
+                || self.catalog.monster_vitals[nethack_data::tables::ids::PM_CROESUS.index()].died
+                    == 0
+            {
                 self.you("have penetrated a high security area!");
                 self.print_message("An alarm sounds!");
                 for monster in self.monsters.monster_chain(self.level.monsters) {

@@ -90,7 +90,8 @@ impl Game {
                 self.print_message(&format!("{whose} flame{flames} {burn}{end}"));
                 let hero = self.hero.position;
                 let o = self.objects.get(object);
-                let new = o.age == 20 * i64::from(self.object_types.types[o.kind.index()].cost);
+                let new =
+                    o.age == 20 * i64::from(self.catalog.object_types.types[o.kind.index()].cost);
                 if o.unpaid && self.is_costly_spot(hero.x, hero.y) && new {
                     let it = if o.quantity > 1 { "them" } else { "it" };
                     self.verbalize(&format!("You burn {it}, you bought {it}!"));

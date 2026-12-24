@@ -67,7 +67,7 @@ impl Game {
         y: i16,
         special: bool,
     ) -> Option<MonsterId> {
-        if !self.monster_types[monster_type.index()].is_player_monster() {
+        if !self.catalog.monster_types[monster_type.index()].is_player_monster() {
             return None;
         }
         if let Some(m) = self.monster_at_position(x, y) {
@@ -278,7 +278,7 @@ impl Game {
             }
             // Usually more of a stackable weapon.
             let o = self.objects.get(object);
-            let class = &self.object_types.types[o.kind.index()];
+            let class = &self.catalog.object_types.types[o.kind.index()];
             if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
                 let spear = o.class == WEAPON_CLASS && class.subtype == P_SPEAR.0;
                 let more = self.rng.below(if spear { 4 } else { 8 });
@@ -463,7 +463,7 @@ impl Game {
                 i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0 + 1),
                 i32::from(PM_ARCHEOLOGIST.0),
             ) as i16);
-            let t = self.monster_types[species.index()];
+            let t = self.catalog.monster_types[species.index()];
             let model = crate::monster::Monster {
                 species,
                 movement: t.speed.into(),

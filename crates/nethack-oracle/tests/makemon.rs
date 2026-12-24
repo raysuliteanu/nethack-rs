@@ -111,7 +111,8 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let svd = &*(&raw const g::svd);
         assert_eq!(
             svd.disco[..],
-            game.object_types
+            game.catalog
+                .object_types
                 .discoveries
                 .iter()
                 .map(|kind| kind.0)
@@ -122,7 +123,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         for (i, o) in objects.iter().enumerate() {
             assert_eq!(
                 o.oc_encountered() != 0,
-                game.object_types.encountered[i],
+                game.catalog.object_types.encountered[i],
                 "{context}: encountered {i}"
             );
         }
@@ -138,7 +139,11 @@ fn assert_same_state(game: &mut Game, context: &str) {
         game.level_extras.lights,
         "{context}: light sources"
     );
-    assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
+    assert_eq!(
+        c_artiexist(),
+        game.catalog.artifacts.states,
+        "{context}: artiexist"
+    );
     // SAFETY: as above.
     unsafe {
         let svc = &(*(&raw const g::svc)).context;
@@ -148,7 +153,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
             "{context}: wizards"
         );
         let svm = &*(&raw const g::svm);
-        for (i, v) in game.monster_vitals.iter().enumerate() {
+        for (i, v) in game.catalog.monster_vitals.iter().enumerate() {
             assert_eq!(
                 (svm.mvitals[i].born, svm.mvitals[i].mvflags),
                 (v.born, v.flags.bits()),

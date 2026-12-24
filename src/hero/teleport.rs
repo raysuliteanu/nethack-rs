@@ -292,7 +292,7 @@ impl Game {
         if known && !know {
             self.spellbook[at].id = NO_SPELL;
         } else if !known && know {
-            let level = self.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
+            let level = self.catalog.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
             let spell = &mut self.spellbook[at];
             spell.id = SPE_TELEPORT_AWAY;
             spell.level = level as _;
@@ -405,7 +405,7 @@ impl Game {
                 return Some(ECMD_OK);
             }
         }
-        let spell_level = self.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
+        let spell_level = self.catalog.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
         let energy = 5 * i32::from(spell_level);
         let trouble = if self.hero.nutrition <= 10 {
             Some("are too weak from hunger")
@@ -1023,7 +1023,7 @@ impl Game {
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = x0;
         self.hero.previous_position.y = y0;
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let is_mimic = you.symbol == nethack_data::tables::ids::S_MIMIC;
         if !self.hero_hide_under() && is_mimic {
             // Mimics stop being unnoticed.

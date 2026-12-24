@@ -80,15 +80,15 @@ impl Game {
     pub(crate) fn object_type_name(&self, object_type: ObjectTypeId) -> String {
         self.type_name(
             object_type,
-            self.object_types.called_names[object_type.index()].as_deref(),
+            self.catalog.object_types.called_names[object_type.index()].as_deref(),
         )
     }
 
     /// [`Game::object_type_name`] with the player's name `un`.
     fn type_name(&self, object_type: ObjectTypeId, un: Option<&str>) -> String {
-        let object_class = &self.object_types.types[object_type.index()];
+        let object_class = &self.catalog.object_types.types[object_type.index()];
         let mut actual_name = object_class.name;
-        let mut description = self.object_types.description(object_type.index());
+        let mut description = self.catalog.object_types.description(object_type.index());
         let mut name_known = object_class.name_known;
         if self.role.species == PM_SAMURAI {
             actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
@@ -199,12 +199,12 @@ impl Game {
     fn object_name_with_flags(&mut self, object: ObjectId, singular: bool) -> String {
         let o = self.objects.get(object);
         let object_type = o.kind;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let mut name_known = object_class.name_known;
         let species = o.corpse_species;
         let mut actual_name = object_class.name;
-        let mut description = self.object_types.description(object_type.index());
-        let un = self.object_types.called_names[object_type.index()].clone();
+        let mut description = self.catalog.object_types.description(object_type.index());
+        let un = self.catalog.object_types.called_names[object_type.index()].clone();
         let un = un.as_deref();
         let called = |buf: &mut String, prefix: &str, un: &str| {
             called_name(buf, crate::interface::message::BUFSZ - PREFIX, prefix, un);
@@ -323,7 +323,11 @@ impl Game {
             }
             FOOD_CLASS => {
                 if object_type == SLIME_MOLD {
-                    let f = self.fruits.iter().find(|f| f.id == i32::from(o.special));
+                    let f = self
+                        .catalog
+                        .fruits
+                        .iter()
+                        .find(|f| f.id == i32::from(o.special));
                     match f {
                         None => buf.push_str("fruit"),
                         Some(f) => {
@@ -362,7 +366,7 @@ impl Game {
             ROCK_CLASS => {
                 if object_type == STATUE && species != i32::from(NON_PM.0) {
                     let statue_species_name = self.object_monster_name(object);
-                    let monster_type = &self.monster_types[species as usize];
+                    let monster_type = &self.catalog.monster_types[species as usize];
                     let article = if monster_type.type_is_proper_name() {
                         ""
                     } else if the_unique_monster(monster_type) {
@@ -615,7 +619,7 @@ impl Game {
             } else {
                 buf.push_str(" of ");
             }
-            let monster_type = &self.monster_types[species as usize];
+            let monster_type = &self.catalog.monster_types[species as usize];
             let name = monster_type.names[NEUTRAL as usize].expect("a neuter name");
             if monster_type.vegetarian() {
                 buf.push_str(name);
@@ -635,7 +639,8 @@ impl Game {
         } else if o.kind == FAKE_AMULET_OF_YENDOR && !known {
             true // lie
         } else {
-            self.object_types.types[o.kind.index()].unique && (known || o.kind == AMULET_OF_YENDOR)
+            self.catalog.object_types.types[o.kind.index()].unique
+                && (known || o.kind == AMULET_OF_YENDOR)
         }
     }
 
@@ -740,7 +745,7 @@ impl Game {
         // A fruit given an artifact's name is formatted like the artifact.
         let artifact_name = if o.kind == SLIME_MOLD {
             crate::object::artifact::find_artifact_by_name(
-                &self.artifacts.list,
+                &self.catalog.artifacts.list,
                 base.as_bytes(),
                 false,
             )
@@ -786,7 +791,7 @@ impl Game {
         if buc_known
             && o.class != COIN_CLASS
             && (o.kind != POT_WATER
-                || !self.object_types.types[POT_WATER.index()].name_known
+                || !self.catalog.object_types.types[POT_WATER.index()].name_known
                 || (!o.cursed && !o.blessed))
         {
             if o.cursed {
@@ -795,7 +800,7 @@ impl Game {
                 prefix.push_str("blessed ");
             } else if !self.flags.implicit_uncursed
                 || ((!known
-                    || !self.object_types.types[o.kind.index()].charged
+                    || !self.catalog.object_types.types[o.kind.index()].charged
                     || o.class == ARMOR_CLASS
                     || o.class == RING_CLASS)
                     && o.kind != SCR_MAIL
@@ -907,7 +912,7 @@ impl Game {
                 {
                     if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
                         let full_burn_time =
-                            20 * i64::from(self.object_types.types[o.kind.index()].cost);
+                            20 * i64::from(self.catalog.object_types.types[o.kind.index()].cost);
                         // While it is lit its timer has the rest.
                         let mut turns_left = o.age;
                         if o.lit {
@@ -922,7 +927,7 @@ impl Game {
                     if o.lit {
                         base.push_str(" (lit)");
                     }
-                } else if self.object_types.types[o.kind.index()].charged && known {
+                } else if self.catalog.object_types.types[o.kind.index()].charged && known {
                     base.push_str(&format!(" ({}:{})", o.recharge_count, o.special));
                 }
             }
@@ -949,11 +954,11 @@ impl Game {
                 } else if o.kind == EGG {
                     if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
                         && (known
-                            || self.monster_vitals[o.corpse_species as usize]
+                            || self.catalog.monster_vitals[o.corpse_species as usize]
                                 .flags
                                 .intersects(MV_KNOWS_EGG))
                     {
-                        let name = self.monster_types[o.corpse_species as usize].names
+                        let name = self.catalog.monster_types[o.corpse_species as usize].names
                             [NEUTRAL as usize]
                             .expect("a neuter name");
                         prefix.push_str(&format!("{name} "));
@@ -990,7 +995,7 @@ impl Game {
             if o.worn_mask.intersects(W_RING) {
                 base.push_str(&format!("{})", self.body_part(HAND)));
             }
-            if known && self.object_types.types[o.kind.index()].charged {
+            if known && self.catalog.object_types.types[o.kind.index()].charged {
                 prefix.push_str(&format!("{:+} ", o.special));
             }
         }
@@ -1086,7 +1091,7 @@ impl Game {
                 WEAPON_CLASS => {
                     if !self.is_ammo(object) {
                         3
-                    } else if self.object_types.types[o.kind.index()].subtype != -P_BOW.0 {
+                    } else if self.catalog.object_types.types[o.kind.index()].subtype != -P_BOW.0 {
                         2
                     } else {
                         1
@@ -1138,7 +1143,7 @@ impl Game {
         if !o.known
             || !o.description_known
             || (!o.buc_known && o.kind != SCR_MAIL)
-            || !self.object_types.types[o.kind.index()].name_known
+            || !self.catalog.object_types.types[o.kind.index()].name_known
         {
             return true;
         }
@@ -1199,8 +1204,12 @@ impl Game {
         let mut insert_the = false;
         let fruit_like_artifact = || {
             self.fruit_from_name(b, true).is_ok()
-                && crate::object::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
-                    .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
+                && crate::object::artifact::find_artifact_by_name(
+                    &self.catalog.artifacts.list,
+                    b,
+                    false,
+                )
+                .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
         };
         if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capitalized_monster_name(s) {
             insert_the = true;
@@ -1272,7 +1281,7 @@ impl Game {
         let glob = o.kind != CORPSE && o.globby;
         let mut possessive = false;
         let monster_name = if glob {
-            self.object_types.types[o.kind.index()]
+            self.catalog.object_types.types[o.kind.index()]
                 .name
                 .unwrap_or("")
                 .to_owned()
@@ -1280,7 +1289,7 @@ impl Game {
             "thing".to_owned()
         } else {
             let mut monster_name = self.object_monster_name(object).to_owned();
-            let monster_type = &self.monster_types[species as usize];
+            let monster_type = &self.catalog.monster_types[species as usize];
             if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
                 monster_name = String::from_utf8_lossy(&nethack_data::support::util::s_suffix(
                     monster_name.as_bytes(),
@@ -1383,8 +1392,8 @@ impl Game {
             }
         }
         let object_type = saved_object.kind;
-        let saved_name_known = self.object_types.types[object_type.index()].name_known;
-        self.object_types.types[object_type.index()].name_known = true;
+        let saved_name_known = self.catalog.object_types.types[object_type.index()].name_known;
+        self.catalog.object_types.types[object_type.index()].name_known = true;
         let mut buf = if object_type == CORPSE {
             self.corpse_name(object, None, CXN_NORMAL)
         } else if object_type == SLIME_MOLD {
@@ -1399,7 +1408,7 @@ impl Game {
                 an(&buf)
             };
         }
-        self.object_types.types[object_type.index()].name_known = saved_name_known;
+        self.catalog.object_types.types[object_type.index()].name_known = saved_name_known;
         *self.objects.get_mut(object) = saved_object;
         buf
     }
@@ -1456,12 +1465,12 @@ impl Game {
     fn minimal_object_name(&mut self, object: ObjectId) -> String {
         let o = self.objects.get(object).clone();
         let object_type = o.kind;
-        let saved_name_known = self.object_types.types[object_type.index()].name_known;
-        let save_un = self.object_types.called_names[object_type.index()].take();
+        let saved_name_known = self.catalog.object_types.types[object_type.index()].name_known;
+        let save_un = self.catalog.object_types.called_names[object_type.index()].take();
         if self.options.instance_flags.override_id != 0 {
-            self.object_types.types[object_type.index()].name_known = true;
+            self.catalog.object_types.types[object_type.index()].name_known = true;
         } else if !o.description_known {
-            self.object_types.types[object_type.index()].name_known = false;
+            self.catalog.object_types.types[object_type.index()].name_known = false;
         }
         let mut bare = crate::object::Object {
             kind: object_type,
@@ -1470,7 +1479,7 @@ impl Game {
             known: if o.class == AMULET_CLASS {
                 o.known
             } else {
-                !self.object_types.types[object_type.index()].uses_known
+                !self.catalog.object_types.types[object_type.index()].uses_known
             },
             quantity: 1,
             corpse_species: if object_type != BOULDER {
@@ -1491,8 +1500,8 @@ impl Game {
         if let Some(rest) = s.strip_prefix("uncursed ") {
             s = rest.to_owned();
         }
-        self.object_types.types[object_type.index()].name_known = saved_name_known;
-        self.object_types.called_names[object_type.index()] = save_un;
+        self.catalog.object_types.types[object_type.index()].name_known = saved_name_known;
+        self.catalog.object_types.called_names[object_type.index()] = save_un;
         s
     }
 
@@ -1553,7 +1562,7 @@ impl Game {
         if object_type == FAKE_AMULET_OF_YENDOR {
             object_type = AMULET_OF_YENDOR;
         }
-        let object_class = &self.object_types.types[object_type.index()];
+        let object_class = &self.catalog.object_types.types[object_type.index()];
         if object_class.unique && object_class.name.is_some_and(|n| n == s) {
             self.the(&s)
         } else if self.objects.get(object).quantity == 1 {
@@ -1584,9 +1593,11 @@ impl Game {
     pub fn bare_artifact_name(&mut self, object: ObjectId) -> String {
         let art = self.objects.get(object).artifact;
         if art != 0 {
-            let mut out =
-                crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(art))
-                    .to_owned();
+            let mut out = crate::object::artifact::artifact_name(
+                &self.catalog.artifacts.list,
+                i32::from(art),
+            )
+            .to_owned();
             if out.starts_with("The ") {
                 out.replace_range(0..1, "t");
             }
@@ -1602,11 +1613,13 @@ impl Game {
     pub(crate) fn shopkeeper_your(&mut self, object: ObjectId) -> String {
         let o = self.objects.get(object).clone();
         let check_species = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
-        if check_species && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
+        if check_species
+            && self.catalog.monster_types[o.corpse_species as usize].type_is_proper_name()
+        {
             return String::new();
         }
         let mut buf = if check_species
-            && the_unique_monster(&self.monster_types[o.corpse_species as usize])
+            && the_unique_monster(&self.catalog.monster_types[o.corpse_species as usize])
         {
             "the".to_owned()
         } else {
@@ -1712,14 +1725,16 @@ impl Game {
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn safe_type_name(&mut self, object_type: ObjectTypeId) -> String {
         if !(0..NUM_OBJECTS).contains(&object_type.0)
-            || self.object_types.types[object_type.index()].name.is_none()
+            || self.catalog.object_types.types[object_type.index()]
+                .name
+                .is_none()
         {
             return format!("glorkum[{}]", object_type.0);
         }
-        let save = self.object_types.types[object_type.index()].name_known;
-        self.object_types.types[object_type.index()].name_known = true;
+        let save = self.catalog.object_types.types[object_type.index()].name_known;
+        self.catalog.object_types.types[object_type.index()].name_known = true;
         let result = self.simple_type_name(object_type);
-        self.object_types.types[object_type.index()].name_known = save;
+        self.catalog.object_types.types[object_type.index()].name_known = save;
         result
     }
 
@@ -1743,7 +1758,7 @@ impl Game {
             if species == i32::from(PM_ALIGNED_CLERIC.0) && gender_bits == CORPSTAT_RANDOM {
                 species = i32::from(PM_CLERIC.0);
             }
-            let names = &self.monster_types[species as usize].names;
+            let names = &self.catalog.monster_types[species as usize].names;
             return names[gender as usize]
                 .or(names[NEUTRAL as usize])
                 .expect("a name");
@@ -1765,7 +1780,7 @@ impl Game {
         let o = self.objects.get(armor);
         let object_type = o.kind;
         let description_known = o.description_known;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         match object_class.subtype {
             ARM_SUIT => {
                 if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type) {
@@ -1803,7 +1818,7 @@ impl Game {
                 let n = if object_class.name_known {
                     object_class.name
                 } else {
-                    self.object_types.description(object_type.index())
+                    self.catalog.object_types.description(object_type.index())
                 };
                 if description_known && n.is_some_and(|n| n.contains("gauntlets")) {
                     "gauntlets"
@@ -1813,7 +1828,7 @@ impl Game {
                 .to_owned()
             }
             ARM_BOOTS => {
-                let d = self.object_types.description(object_type.index());
+                let d = self.catalog.object_types.description(object_type.index());
                 if description_known
                     && (d.is_some_and(|d| d.contains("shoes"))
                         || (object_class.name_known
@@ -1875,10 +1890,11 @@ impl Game {
         if w.is_empty() || w[0] == lower_char(w[0]) {
             return false;
         }
-        if self.capitalized_monsters.is_none() {
+        if self.catalog.capitalized_monsters.is_none() {
             self.init_capitalized_monsters();
         }
-        self.capitalized_monsters
+        self.catalog
+            .capitalized_monsters
             .as_ref()
             .expect("initialized")
             .iter()
@@ -1897,7 +1913,13 @@ impl Game {
     /// C: do_name.c:bogon_is_pname()
     fn init_capitalized_monsters(&mut self) {
         let mut names = Vec::new();
-        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM.index()) {
+        for (i, monster_type) in self
+            .catalog
+            .monster_types
+            .iter()
+            .enumerate()
+            .skip(LOW_PM.index())
+        {
             if i >= NUMMONS as usize {
                 break;
             }
@@ -1932,7 +1954,7 @@ impl Game {
                 names.push(String::from_utf8_lossy(start).into_owned());
             }
         }
-        self.capitalized_monsters = Some(names);
+        self.catalog.capitalized_monsters = Some(names);
     }
 }
 

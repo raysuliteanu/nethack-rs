@@ -530,7 +530,7 @@ impl Game {
             }
         }
         let species = species.unwrap_or_else(|| SQUADPROB[self.rng.below(4) as usize].0);
-        (!self.monster_vitals[species.index()]
+        (!self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GONE))
         .then_some(species)
@@ -570,7 +570,7 @@ impl Game {
         let mut index = (self.clock.birthday % 3) as i32;
         index += self.level_difficulty();
         let gone = |kind_species: Species| {
-            self.monster_vitals[kind_species.index()]
+            self.catalog.monster_vitals[kind_species.index()]
                 .flags
                 .intersects(G_GONE)
         };
@@ -1328,7 +1328,7 @@ impl Game {
     /// them.
     /// C: shknam.c:veggy_item()
     fn is_vegetarian_type(&self, object_type: usize) -> bool {
-        let class = &self.object_types.types[object_type];
+        let class = &self.catalog.object_types.types[object_type];
         if class.class != FOOD_CLASS {
             return false;
         }
@@ -1337,7 +1337,7 @@ impl Game {
         }
         // The vegetarian stand-in for a corpse type, a lichen.
         (object_type == TIN.index() || object_type == CORPSE.index())
-            && self.monster_types[PM_LICHEN.index()].vegetarian()
+            && self.catalog.monster_types[PM_LICHEN.index()].vegetarian()
     }
 
     /// Whether `object` is something a health food store deals in.
@@ -1347,10 +1347,10 @@ impl Game {
         if o.class != FOOD_CLASS {
             return false;
         }
-        let class = &self.object_types.types[o.kind.index()];
+        let class = &self.catalog.object_types.types[o.kind.index()];
         let vegetarian = usize::try_from(o.corpse_species)
             .ok()
-            .and_then(|species| self.monster_types.get(species))
+            .and_then(|species| self.catalog.monster_types.get(species))
             .is_some_and(|t| t.vegetarian());
         match o.kind {
             _ if class.material == VEGGY => true,
@@ -1366,21 +1366,21 @@ impl Game {
     /// A random vegetarian food type.
     /// C: shknam.c:shkveg()
     fn shopkeeper_vegetarian_food(&mut self) -> usize {
-        let base = self.object_types.bases[FOOD_CLASS as usize] as usize;
+        let base = self.catalog.object_types.bases[FOOD_CLASS as usize] as usize;
         let ok: Vec<usize> = (base..nethack_data::tables::ids::NUM_OBJECTS as usize)
-            .take_while(|&i| self.object_types.types[i].class == FOOD_CLASS)
+            .take_while(|&i| self.catalog.object_types.types[i].class == FOOD_CLASS)
             .filter(|&i| self.is_vegetarian_type(i))
             .collect();
         let max_probability: i32 = ok
             .iter()
-            .map(|&i| i32::from(self.object_types.types[i].probability))
+            .map(|&i| i32::from(self.catalog.object_types.types[i].probability))
             .sum();
         assert!(max_probability >= 1, "shkveg no veggy objects");
         let mut prob = self.rng.roll(max_probability);
         let mut j = 0;
         let mut i = ok[0];
         loop {
-            prob -= i32::from(self.object_types.types[i].probability);
+            prob -= i32::from(self.catalog.object_types.types[i].probability);
             if prob <= 0 {
                 break;
             }

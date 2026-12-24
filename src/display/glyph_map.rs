@@ -58,7 +58,7 @@ impl Game {
             && (GLYPH_PET_OFF..GLYPH_INVIS_OFF).contains(&glyph)
             && let Some(species) = glyph_species(glyph)
         {
-            let class = self.monster_types[species.index()].symbol;
+            let class = self.catalog.monster_types[species.index()].symbol;
             mapping.symbol_index = (class as usize + SYM_OFF_M) as u16;
         }
         GlyphInfo {
@@ -101,8 +101,8 @@ impl Game {
         }
         let use_color = self.options.instance_flags.wc_color;
         let shown_symbols = self.display.symbols.shown_symbols;
-        let monster = |i: i32| &self.monster_types[i as usize];
-        let object_color = |i: i32| self.object_types.types[i as usize].color;
+        let monster = |i: i32| &self.catalog.monster_types[i as usize];
+        let object_color = |i: i32| self.catalog.object_types.types[i as usize].color;
         // What screen readers know pets by. C looks up the symbol's value as if
         // it were a place in the table (UB-094, bug-compatible with C).
         let pet_override = self.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
@@ -134,7 +134,7 @@ impl Game {
                 flags |= MG_STATUE | MG_MALE | MG_OBJPILE;
             } else if glyph >= GLYPH_BODY_PILETOP_OFF {
                 symbol_position =
-                    self.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
+                    self.catalog.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
                 color = monster(glyph - GLYPH_BODY_PILETOP_OFF).color;
                 flags |= MG_CORPSE | MG_OBJPILE;
             } else if glyph >= GLYPH_OBJ_PILETOP_OFF {
@@ -142,7 +142,7 @@ impl Game {
                 symbol_position = if offset == i32::from(BOULDER.0) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
-                    self.object_types.types[offset as usize].class as usize + SYM_OFF_O
+                    self.catalog.object_types.types[offset as usize].class as usize + SYM_OFF_O
                 };
                 color = object_color(offset);
                 flags |= MG_OBJPILE;
@@ -225,7 +225,7 @@ impl Game {
                 symbol_position = if offset == i32::from(BOULDER.0) {
                     SYM_BOULDER + SYM_OFF_X
                 } else {
-                    self.object_types.types[offset as usize].class as usize + SYM_OFF_O
+                    self.catalog.object_types.types[offset as usize].class as usize + SYM_OFF_O
                 };
                 color = object_color(offset);
             } else if glyph >= GLYPH_RIDDEN_FEM_OFF {
@@ -239,7 +239,7 @@ impl Game {
                 flags |= MG_RIDDEN | MG_MALE;
             } else if glyph >= GLYPH_BODY_OFF {
                 symbol_position =
-                    self.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
+                    self.catalog.object_types.types[CORPSE.index()].class as usize + SYM_OFF_O;
                 color = monster(glyph - GLYPH_BODY_OFF).color;
                 flags |= MG_CORPSE;
             } else if glyph >= GLYPH_DETECT_FEM_OFF {
@@ -319,11 +319,13 @@ impl Game {
             None
         };
         if let Some(object) = object {
-            return Some(match self.object_types.types[object as usize].class {
-                COIN_CLASS => CLR_YELLOW,
-                FOOD_CLASS => CLR_RED,
-                _ => CLR_BRIGHT_BLUE,
-            });
+            return Some(
+                match self.catalog.object_types.types[object as usize].class {
+                    COIN_CLASS => CLR_YELLOW,
+                    FOOD_CLASS => CLR_RED,
+                    _ => CLR_BRIGHT_BLUE,
+                },
+            );
         }
         match glyph {
             GLYPH_MON_MALE_OFF..GLYPH_MON_FEM_OFF => Some(CLR_YELLOW),

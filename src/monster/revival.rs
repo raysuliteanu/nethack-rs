@@ -140,7 +140,7 @@ impl Game {
         let extensions = self.objects.get(corpse).extensions.as_ref()?;
         let mut old = extensions.monster.as_ref()?.as_ref().clone();
         old.species = old.species_index;
-        let t = self.monster_types[old.species.index()];
+        let t = self.catalog.monster_types[old.species.index()];
         if old.max_hit_points <= 0 && !t.is_rider() {
             return None;
         }
@@ -234,7 +234,7 @@ impl Game {
         let species = Species(o.corpse_species as i16);
         let location = o.location;
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         // Treat buried auto-reviver (troll, Rider?) like a zombie so that it
         // can dig itself out of the ground if it revives.
         let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
@@ -300,31 +300,32 @@ impl Game {
             .extensions
             .as_ref()
             .is_some_and(|e| e.monster.is_some());
-        let monster =
-            if let Some(other) = revives_as_other(&self.monster_types, species, true, has_traits) {
-                // Make a zombie or doppelganger instead.
-                let monster = self.make_monster(Some(other), Coord { x, y }, flags)?;
-                // Skip ghost handling.
-                self.forget_corpse_identity(corpse);
-                if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
-                    self.change_shape(monster, Some(species), false, false); // To match the corpse.
-                } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
-                    let m = self.monsters.get_mut(monster);
-                    m.hit_points = 100;
-                    m.max_hit_points = 100;
-                    self.monster_changes_speed(monster, 2, None, false); // MFAST
-                }
-                monster
-            } else if has_traits {
-                let monster = self.revive_remembered_monster(corpse, Coord { x, y }, false)?;
-                let m = self.monsters.get(monster);
-                if m.tameness != 0 && !m.is_minion {
-                    self.make_pet_wary(monster, true);
-                }
-                monster
-            } else {
-                self.make_monster(Some(species), Coord { x, y }, flags | MM_NOCOUNTBIRTH)?
-            };
+        let monster = if let Some(other) =
+            revives_as_other(&self.catalog.monster_types, species, true, has_traits)
+        {
+            // Make a zombie or doppelganger instead.
+            let monster = self.make_monster(Some(other), Coord { x, y }, flags)?;
+            // Skip ghost handling.
+            self.forget_corpse_identity(corpse);
+            if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
+                self.change_shape(monster, Some(species), false, false); // To match the corpse.
+            } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
+                let m = self.monsters.get_mut(monster);
+                m.hit_points = 100;
+                m.max_hit_points = 100;
+                self.monster_changes_speed(monster, 2, None, false); // MFAST
+            }
+            monster
+        } else if has_traits {
+            let monster = self.revive_remembered_monster(corpse, Coord { x, y }, false)?;
+            let m = self.monsters.get(monster);
+            if m.tameness != 0 && !m.is_minion {
+                self.make_pet_wary(monster, true);
+            }
+            monster
+        } else {
+            self.make_monster(Some(species), Coord { x, y }, flags | MM_NOCOUNTBIRTH)?
+        };
         // Hiders shouldn't already be re-hidden when they revive.
         if std::mem::take(&mut self.monsters.get_mut(monster).undetected) {
             let m = self.monsters.get(monster);
@@ -494,7 +495,7 @@ impl Game {
         let chewed = o.nutrition_left != 0;
         let wielded = self.worn.weapon == Some(corpse);
         let mut carrier = o.carrier.filter(|_| location == OBJ_MINVENT);
-        let t = self.monster_types[o.corpse_species as usize];
+        let t = self.catalog.monster_types[o.corpse_species as usize];
         let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
         let adjective = chewed.then_some("bite-covered");
@@ -621,7 +622,7 @@ impl Game {
     /// C: pickup.c:rider_corpse_revival()
     pub(crate) fn riders_corpse_revives(&mut self, corpse: ObjectId, remotely: bool) -> bool {
         let o = self.objects.get(corpse);
-        if o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].is_rider() {
+        if o.kind != CORPSE || !self.catalog.monster_types[o.corpse_species as usize].is_rider() {
             return false;
         }
         let how = if remotely {
@@ -640,7 +641,7 @@ impl Game {
     /// C: timeout.c:obj_has_timer()
     pub(crate) fn corpse_timer_revives(&mut self, corpse: ObjectId) {
         let o = self.objects.get(corpse);
-        let t = self.monster_types[o.corpse_species as usize];
+        let t = self.catalog.monster_types[o.corpse_species as usize];
         // Corpse will revive somewhere else if there is a monster in the way;
         // Riders get a chance to try to bump the obstacle out of their way.
         if t.is_displacer()
@@ -693,9 +694,9 @@ impl Game {
     /// C: do.c:zombify_mon()
     pub(crate) fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
         let species = self.objects.get(corpse).corpse_species as usize;
-        let zombie = crate::object::creation::zombie_form(&self.monster_types[species]);
+        let zombie = crate::object::creation::zombie_form(&self.catalog.monster_types[species]);
         if zombie != i32::from(NON_PM.0)
-            && !self.monster_vitals[zombie as usize]
+            && !self.catalog.monster_vitals[zombie as usize]
                 .flags
                 .intersects(G_GENOD)
         {
@@ -746,11 +747,13 @@ impl Game {
         if let Some((x, y)) = place {
             hatched = self.rng.roll(quantity as i32);
             sees_spot = self.display.vision.can_see_location(x, y) && !silent;
-            let unique = self.monster_types[species as usize]
+            let unique = self.catalog.monster_types[species as usize]
                 .generation_flags
                 .intersects(G_UNIQ);
             let gone = |g: &Game, what: SpeciesStatus| {
-                g.monster_vitals[species as usize].flags.intersects(what)
+                g.catalog.monster_vitals[species as usize]
+                    .flags
+                    .intersects(what)
             };
             if !unique && !gone(self, G_GENOD | G_EXTINCT) {
                 let mut left = hatched;
@@ -984,7 +987,7 @@ impl Game {
         // The monster that it will be, if the corpse has its traits.
         let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());
         let species = traits.map_or(Species(o.corpse_species as i16), |m| m.species);
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         let name = self.corpse_name(corpse, None, CXN_SINGULAR);
         // Explicit revival magic overrides timer-based no-revive.
         let never = std::mem::take(&mut self.objects.get_mut(corpse).corrosion);

@@ -553,7 +553,8 @@ impl Game {
         let mut count = 0;
         for object in pile {
             let o = self.objects.get(object);
-            if o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].touch_petrifies()
+            if o.kind != CORPSE
+                || !self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
             {
                 return None;
             }

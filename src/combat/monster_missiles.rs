@@ -200,7 +200,7 @@ impl Game {
     pub(super) fn missile_breaks(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
-        let t = &self.object_types.types[kind.index()];
+        let t = &self.catalog.object_types.types[kind.index()];
         let (magic, tough) = (t.magic, t.tough);
         // Only ammo (excluding magic stones) or missiles will break.
         if !(self.is_ammo(object) || self.is_missile(object)) || kind == BOOMERANG || magic {
@@ -572,7 +572,7 @@ impl Game {
             if kind == EGG {
                 let o = self.objects.get(object);
                 let what = if o.known {
-                    let egg = self.monster_types[o.corpse_species as usize];
+                    let egg = self.catalog.monster_types[o.corpse_species as usize];
                     an(crate::monster::names::species_name(&egg, false))
                 } else {
                     "an".to_owned()
@@ -646,7 +646,7 @@ impl Game {
         }
         if kind == EGG {
             let species = self.objects.get(object).corpse_species;
-            if self.monster_types[species as usize].touch_petrifies() {
+            if self.catalog.monster_types[species as usize].touch_petrifies() {
                 if !self.monster_cures_stoning(monster, false) {
                     self.petrify_monster(monster, false);
                 }
@@ -843,7 +843,7 @@ impl Game {
         let o = self.objects.get(object);
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         let bigger_than_tiny =
-            || species >= 0 && self.monster_types[species as usize].size > MZ_TINY;
+            || species >= 0 && self.catalog.monster_types[species as usize].size > MZ_TINY;
         let skill = self.object_skill(object);
         always
             || match class {

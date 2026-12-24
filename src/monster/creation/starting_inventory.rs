@@ -362,7 +362,7 @@ impl Game {
                                 i32::from(BEC_DE_CORBIN.0 - PARTISAN.0) + 1,
                                 i32::from(PARTISAN.0),
                             ) as i16);
-                            if self.object_types.types[w1.index()].subtype == P_POLEARMS.0 {
+                            if self.catalog.object_types.types[w1.index()].subtype == P_POLEARMS.0 {
                                 break;
                             }
                         }

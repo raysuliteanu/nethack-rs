@@ -629,7 +629,7 @@ impl Game {
             return false;
         }
         let o = self.objects.get(object);
-        let t = self.object_types.types[kind.index()];
+        let t = self.catalog.object_types.types[kind.index()];
         // Destroy liquid (venom), wax, veggy, flesh, paper (except for scrolls
         // and spellbooks, which have special feedback), cloth and leather.
         let burns = t.material < DRAGON_HIDE

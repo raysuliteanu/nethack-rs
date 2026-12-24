@@ -316,7 +316,7 @@ impl Game {
             return 0;
         }
         let species = Species(o.corpse_species as i16);
-        let t = &self.monster_types[species.index()];
+        let t = &self.catalog.monster_types[species.index()];
         let mut factor = 1;
         for (power, cost) in POWERS {
             if self.intrinsic_possible(power, species) {
@@ -338,7 +338,7 @@ impl Game {
     /// C: artifact.c:arti_cost()
     pub(crate) fn artifact_value(&self, object: ObjectId) -> i64 {
         let o = self.objects.get(object);
-        let base = i64::from(self.object_types.types[o.kind.index()].cost);
+        let base = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
         if o.artifact == 0 {
             return base;
         }
@@ -352,7 +352,7 @@ impl Game {
     /// C: shk.c:getprice()
     fn base_price(&self, object: ObjectId, buying: bool) -> i64 {
         let o = self.objects.get(object);
-        let base = i64::from(self.object_types.types[o.kind.index()].cost);
+        let base = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
         let mut price = base;
         if o.artifact != 0 {
             price = self.artifact_value(object);
@@ -406,7 +406,7 @@ impl Game {
         let (mut multiplier, mut divisor) = (1, 1);
         // Shopkeeper may notice if the player isn't very knowledgeable -
         // especially when gem prices are concerned.
-        let class = &self.object_types.types[o.kind.index()];
+        let class = &self.catalog.object_types.types[o.kind.index()];
         if !o.description_known || !class.name_known {
             if o.class == GEM_CLASS && class.material == GLASS {
                 // Get a value that's 'random' from game to game, but the same
@@ -426,7 +426,7 @@ impl Game {
                 let pseudorandom = (self.clock.birthday as i32 % kind) >= kind / 2;
                 let real =
                     PASSED_FOR[(o.kind.0 - FIRST_GLASS_GEM.0) as usize][usize::from(pseudorandom)];
-                price = i64::from(self.object_types.types[real.index()].cost);
+                price = i64::from(self.catalog.object_types.types[real.index()].cost);
             } else if self.object_id_price_adjustment(o, o.id) > 0 {
                 // Unid'd, arbitrarily impose surcharge.
                 multiplier *= 4;
@@ -463,7 +463,7 @@ impl Game {
     pub(super) fn pricing_units(&self, object: ObjectId) -> i64 {
         let o = self.objects.get(object);
         if o.globby {
-            let unit = i64::from(self.object_types.types[o.kind.index()].weight);
+            let unit = i64::from(self.catalog.object_types.types[o.kind.index()].weight);
             let weight = if o.weight > 0 {
                 i64::from(o.weight)
             } else {
@@ -489,7 +489,7 @@ impl Game {
         // Shopkeeper may notice if the player isn't very knowledgeable -
         // especially when gem prices are concerned.
         let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind.index()];
+        let class = &self.catalog.object_types.types[o.kind.index()];
         let id = i64::from(self.monsters.get(shopkeeper).id);
         if !o.description_known || !class.name_known {
             if o.class == GEM_CLASS {
@@ -544,7 +544,7 @@ impl Game {
                 continue;
             }
             if to_sell {
-                let base = i64::from(self.object_types.types[o.kind.index()].cost);
+                let base = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
                 if self.is_saleable(shopkeeper, item)
                     && !o.unpaid
                     && o.class != BALL_CLASS
@@ -677,7 +677,7 @@ impl Game {
     /// (`to_buy`) or to sell.
     /// C: shk.c:record_price_quote()
     pub(super) fn record_price_quote(&mut self, kind: ObjectTypeId, price: i64, to_buy: bool) {
-        let seen = &mut self.object_types.quoted_prices[kind.index()];
+        let seen = &mut self.catalog.object_types.quoted_prices[kind.index()];
         let range = if to_buy {
             &mut seen.to_buy
         } else {
@@ -691,7 +691,7 @@ impl Game {
     /// The prices quoted for objects of type `kind`, if any, to add to its name.
     /// C: shk.c:append_price_quote()
     pub(crate) fn price_quote(&self, kind: ObjectTypeId) -> String {
-        let seen = self.object_types.quoted_prices[kind.index()];
+        let seen = self.catalog.object_types.quoted_prices[kind.index()];
         let quotes: Vec<String> = [("buy", seen.to_buy), ("sell", seen.to_sell)]
             .into_iter()
             .filter_map(|(what, range)| {
@@ -1490,7 +1490,7 @@ impl Game {
         let (kind, class) = (o.kind, o.class);
         if !o.unpaid
             || self.hero.shops[0] == 0
-            || (o.special <= 0 && self.object_types.types[kind.index()].charged)
+            || (o.special <= 0 && self.catalog.object_types.types[kind.index()].charged)
         {
             return;
         }
@@ -1559,7 +1559,7 @@ impl Game {
                 if unusual {
                     fee += fee / 3; // Djinni is being released.
                 } else {
-                    fee = i64::from(self.object_types.types[OIL_LAMP.index()].cost);
+                    fee = i64::from(self.catalog.object_types.types[OIL_LAMP.index()].cost);
                 }
             }
             MAGIC_MARKER => fee /= 2,
@@ -1661,7 +1661,7 @@ impl Game {
         // Use real name for ordinary weapons/armor, and spell-less scrolls/
         // books (that is, blank and mail), but only if such objects are
         // allowed to be sold by the shopkeeper.
-        let t = &self.object_types.types[kind.index()];
+        let t = &self.catalog.object_types.types[kind.index()];
         let (magic, known) = (t.magic, t.name_known);
         if !magic
             && self.is_saleable(shopkeeper, object)

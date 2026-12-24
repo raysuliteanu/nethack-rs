@@ -71,7 +71,7 @@ fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     } else if Game::is_container(o.kind)
         || (o.kind == HORN_OF_PLENTY
             && o.description_known
-            && game.object_types.types[o.kind.index()].name_known)
+            && game.catalog.object_types.types[o.kind.index()].name_known)
     {
         ObjectSuitability::Suggest
     } else {
@@ -127,7 +127,7 @@ impl Game {
     /// Whether the hero has hands to open things with, saying why not.
     /// C: pickup.c:u_handsy()
     pub(crate) fn hero_has_hands(&mut self) -> bool {
-        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
+        if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("have no hands!");
             false
         } else if !self.freehand() {
@@ -165,7 +165,7 @@ impl Game {
             ));
             return false;
         }
-        if self.monster_types[self.hero.current_species.index()].has_no_limbs() {
+        if self.catalog.monster_types[self.hero.current_species.index()].has_no_limbs() {
             self.print_message(&format!("Without limbs, you cannot {verb} anything."));
             return false;
         }
@@ -364,7 +364,8 @@ impl Game {
             let question = format!("Do you want to remove the saddle from {whom}?");
             match self.ask_yes_no(&question, "ynq", b'n', true) {
                 b'y' => {
-                    if self.monster_types[self.hero.current_species.index()].has_no_limbs() {
+                    if self.catalog.monster_types[self.hero.current_species.index()].has_no_limbs()
+                    {
                         self.you_cant("do that without limbs.");
                         return 0;
                     }
@@ -410,7 +411,7 @@ impl Game {
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
+        if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("have no hands!");
             return ECMD_OK;
         }
@@ -747,7 +748,8 @@ impl Game {
         // Boxes, boulders and big statues fit in nothing.
         let o = self.objects.get(object);
         if matches!(object_type, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
-            || (object_type == STATUE && self.monster_types[o.corpse_species as usize].is_big())
+            || (object_type == STATUE
+                && self.catalog.monster_types[o.corpse_species as usize].is_big())
         {
             let name = self.the_object_name(object);
             let into = self.the_object_name(container);
@@ -1200,7 +1202,7 @@ impl Game {
             Some(String::from_utf8_lossy(&b).into_owned())
         };
         let object_type = self.objects.get(object).kind.index();
-        let called_name = self.object_types.called_names[object_type].clone();
+        let called_name = self.catalog.object_types.called_names[object_type].clone();
         let given_name = self.objects.get(object).given_name().map(str::to_owned);
         let (short_u, short_o) = (short(&called_name), short(&given_name));
         let set_given_name = |g: &mut Game, name: &Option<String>| {
@@ -1220,7 +1222,7 @@ impl Game {
         }
         let mut found = None;
         for (u, o) in tries {
-            self.object_types.called_names[object_type].clone_from(u);
+            self.catalog.object_types.called_names[object_type].clone_from(u);
             set_given_name(self, o);
             let name = function(self, object);
             if name.len() <= limit {
@@ -1230,7 +1232,7 @@ impl Game {
         }
         // C's last tries restore the names first unless it shortened both.
         if found.is_none() && !(short_u.is_some() && short_o.is_some()) {
-            self.object_types.called_names[object_type].clone_from(&called_name);
+            self.catalog.object_types.called_names[object_type].clone_from(&called_name);
             set_given_name(self, &given_name);
         }
         let name = found.unwrap_or_else(|| {
@@ -1265,7 +1267,7 @@ impl Game {
             ) = save;
             name
         });
-        self.object_types.called_names[object_type] = called_name;
+        self.catalog.object_types.called_names[object_type] = called_name;
         set_given_name(self, &given_name);
         name
     }
@@ -1965,7 +1967,7 @@ impl Game {
                 || !Self::is_container(object_type)
                 || (object_type == BAG_OF_TRICKS
                     && o.description_known
-                    && self.object_types.types[object_type.index()].name_known)
+                    && self.catalog.object_types.types[object_type.index()].name_known)
             {
                 continue;
             }

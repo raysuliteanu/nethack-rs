@@ -330,7 +330,8 @@ impl Game {
                     && (self.closed_door(x, y)
                         || (trajectory != ANY && door_blocks(Coord { x, y }))))
                 && !(self.object_kind_at(BOULDER, x, y)
-                    && !self.monster_types[self.hero.current_species.index()].throws_rocks())
+                    && !self.catalog.monster_types[self.hero.current_species.index()]
+                        .throws_rocks())
         };
         walk_path(at, Coord { x, y }, passes).map(|_| "There is an obstacle preventing that jump.")
     }

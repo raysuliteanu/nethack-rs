@@ -107,7 +107,7 @@ fn touchstone_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let known = o.description_known && game.object_types.types[o.kind.index()].name_known;
+    let known = o.description_known && game.catalog.object_types.types[o.kind.index()].name_known;
     if o.class == COIN_CLASS || (o.class == GEM_CLASS && !known) {
         ObjectSuitability::Suggest
     } else {
@@ -150,7 +150,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let class = &game.object_types.types[o.kind.index()];
+    let class = &game.catalog.object_types.types[o.kind.index()];
     match o.class {
         TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
         COIN_CLASS => return ObjectSuitability::Downplay,
@@ -180,7 +180,8 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.description_known
                 && o.kind != TOUCHSTONE
-                && (game.object_types.types[TOUCHSTONE.index()].name_known || class.name_known)
+                && (game.catalog.object_types.types[TOUCHSTONE.index()].name_known
+                    || class.name_known)
             {
                 ObjectSuitability::ExcludeSelectable
             } else {
@@ -197,7 +198,7 @@ impl Game {
     /// C: do_wear.c:cursed()
     /// C macro: obj.h:is_pole()
     pub(crate) fn apply_command(&mut self) -> i32 {
-        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
+        if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
             return ECMD_OK;
         }
@@ -357,7 +358,7 @@ impl Game {
             }
             _ => {
                 let skill = if self.objects.get(object).class == WEAPON_CLASS {
-                    SkillKind(self.object_types.types[object_type.index()].subtype)
+                    SkillKind(self.catalog.object_types.types[object_type.index()].subtype)
                 } else {
                     P_NONE
                 };
@@ -387,7 +388,7 @@ impl Game {
     fn do_break_wand(&mut self, object: ObjectId) -> i32 {
         let object_type = self.objects.get(object).kind;
         let fragile = matches!(
-            self.object_types.description(object_type.index()),
+            self.catalog.object_types.description(object_type.index()),
             Some("balsa" | "glass")
         );
         if self.creature_type(Creature::Hero).has_no_hands() {

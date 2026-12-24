@@ -281,7 +281,7 @@ impl Game {
     /// C: insight.c:doborn()
     pub(super) fn show_births_command(&mut self) -> i32 {
         let mut lines = vec!["died born".to_owned()];
-        for (species, vitals) in self.monster_vitals.iter().enumerate() {
+        for (species, vitals) in self.catalog.monster_vitals.iter().enumerate() {
             let gone = vitals.flags & (G_GENOD | G_EXTINCT);
             if vitals.born == 0 && vitals.died == 0 && gone.is_empty() {
                 continue;
@@ -292,7 +292,8 @@ impl Game {
                 G_GENOD => 'G',
                 _ => 'X',
             };
-            let name = self.monster_types[species].names[NEUTRAL as usize].unwrap_or_default();
+            let name =
+                self.catalog.monster_types[species].names[NEUTRAL as usize].unwrap_or_default();
             lines.push(format!(
                 "{:4} {:4} {mark} {name:<30}",
                 vitals.died, vitals.born
@@ -307,7 +308,7 @@ impl Game {
     /// The `#wizobjprobs` command: how often each kind of object is made.
     /// C: wizcmds.c:wiz_objprobs()
     pub(super) fn show_object_odds_command(&mut self) -> i32 {
-        let types = &self.object_types.types[FIRST_OBJECT.index()..];
+        let types = &self.catalog.object_types.types[FIRST_OBJECT.index()..];
         let mut sums = std::collections::HashMap::new();
         for t in types {
             *sums.entry(t.class).or_insert(0) += i32::from(t.probability);
@@ -340,7 +341,7 @@ impl Game {
     /// C: wizcmds.c:wiz_mon_diff()
     pub(super) fn show_monster_difficulties_command(&mut self) -> i32 {
         let mut lines = Vec::new();
-        for (species, t) in self.monster_types.iter().enumerate() {
+        for (species, t) in self.catalog.monster_types.iter().enumerate() {
             if t.symbol == 0 {
                 break;
             }
@@ -1121,7 +1122,7 @@ impl Game {
             false,
         );
         let mut names = Tally::default();
-        for name in self.object_types.called_names.iter().flatten() {
+        for name in self.catalog.object_types.called_names.iter().flatten() {
             names.add(name.len() as i64 + 1);
         }
         list("object type names, text".to_owned(), names, false);

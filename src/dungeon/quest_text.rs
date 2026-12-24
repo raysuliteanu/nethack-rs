@@ -256,14 +256,14 @@ impl Game {
             b'l' => self.quest_figure_name(self.role.leader_species),
             b'n' => self.quest_figure_name(self.role.nemesis_species),
             b'g' => {
-                let guard = &self.monster_types[self.role.guard_species.index()];
+                let guard = &self.catalog.monster_types[self.role.guard_species.index()];
                 guard.names[2].unwrap_or_default().to_owned()
             }
             b'i' => self.role.intermediate_goal.unwrap_or_default().to_owned(),
             b'H' => self.role.home_base.unwrap_or_default().to_owned(),
             b'O' | b'o' => {
                 let name = crate::object::artifact::artifact_name(
-                    &self.artifacts.list,
+                    &self.catalog.artifacts.list,
                     i32::from(self.role.quest_artifact.0),
                 );
                 let name = self.the(name);
@@ -280,7 +280,7 @@ impl Game {
     /// C: questpgr.c:ldrname()
     /// C: questpgr.c:neminame()
     pub(super) fn quest_figure_name(&self, species: Species) -> String {
-        let t = &self.monster_types[species.index()];
+        let t = &self.catalog.monster_types[species.index()];
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
     }

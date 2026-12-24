@@ -358,7 +358,7 @@ impl Game {
     /// C: monmove.c:disturb()
     fn disturb_monster(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         // Nymphs, jabberwocks and leprechauns sleep soundly.
         let sound_sleeper =
             t.symbol == S_NYMPH || m.species == PM_JABBERWOCK || t.symbol == S_LEPRECHAUN;
@@ -399,7 +399,7 @@ impl Game {
     /// The first living monster of type `species` on the level.
     /// C: monmove.c:find_pmmonst()
     pub(super) fn find_monster_of_species(&self, species: Species) -> Option<MonsterId> {
-        if self.monster_vitals[species.index()]
+        if self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GENOD)
         {
@@ -439,7 +439,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} eats {what}."));
         }
         self.destroy_object(jelly);
-        let queen_level = self.monster_types[PM_QUEEN_BEE.index()].level;
+        let queen_level = self.catalog.monster_types[PM_QUEEN_BEE.index()].level;
         let m = self.monsters.get_mut(monster);
         if i32::from(m.level) < i32::from(queen_level) - 1 {
             m.level = (queen_level - 1) as u8;
@@ -1037,7 +1037,7 @@ impl Game {
     /// C: monmove.c:dochug()
     fn prefers_to_move(&mut self, monster: MonsterId, nearby: bool, scared: bool) -> bool {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         !nearby
             || m.fleeing
             || scared
@@ -1107,9 +1107,9 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species.index()];
+        let t = &self.catalog.monster_types[m.species.index()];
         let o = self.objects.get(object);
-        let material = self.object_types.types[o.kind.index()].material;
+        let material = self.catalog.object_types.types[o.kind.index()].material;
         let load = self.monster_load(monster) * 100 / self.monster_max_load(monster);
         // Pets avoid cursed objects, and unicorns take only gems.
         if (m.tameness != 0 && o.cursed) || (t.is_unicorn() && material != GEMSTONE) {
@@ -1129,7 +1129,7 @@ impl Game {
                 && o.class != ROCK_CLASS
                 && o.class != BALL_CLASS
                 && !(o.kind == CORPSE
-                    && self.monster_types[o.corpse_species as usize].touch_petrifies()))
+                    && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()))
     }
 
     /// Whether monster `monster` would eat `object` where it lies.
@@ -1137,7 +1137,7 @@ impl Game {
     fn monster_would_eat_item(&mut self, monster: MonsterId, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.kind == CORPSE
-            && !self.monster_types[o.corpse_species as usize].touch_petrifies()
+            && !self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
             && self.monster_type_of(monster).corpse_eater()
         {
             return true;
@@ -1429,7 +1429,7 @@ impl Game {
     ) -> bool {
         const SEARCH_RADIUS: i32 = 5;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (old_x, old_y) = (m.position.x, m.position.y);
         let hero_distance =
             chebyshev_distance(m.believed_hero_position, Coord { x: old_x, y: old_y });
@@ -1651,7 +1651,7 @@ impl Game {
             let t = if moved == MonsterMove::Moved {
                 self.monster_type_of(monster)
             } else {
-                self.monster_types[skills.species.index()]
+                self.catalog.monster_types[skills.species.index()]
             };
             let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
             if objects_here && m.can_move {
@@ -2065,7 +2065,7 @@ impl Game {
     ) -> Option<MonsterMove> {
         let (old_x, old_y) = old;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         // Teleport if that lies in our nature, and not a pet.
         if m.tameness != 0 {
             let moved = self.move_pet(monster, after);
@@ -2154,7 +2154,7 @@ impl Game {
     ) -> Option<MonsterPosition> {
         let mut approach = approach;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let count = positions.len() as i32;
         let track_count = MTSZ.min(positions.len().saturating_sub(1));
         let mut choices = 0;
@@ -2334,7 +2334,7 @@ impl Game {
     /// fog.
     /// C: monmove.c:can_fog()
     pub(crate) fn hero_can_turn_to_fog(&self) -> bool {
-        !self.monster_vitals[PM_FOG_CLOUD.index()]
+        !self.catalog.monster_vitals[PM_FOG_CLOUD.index()]
             .flags
             .intersects(G_GENOD)
             && self.hero_is_shifted_vampire()
@@ -2358,14 +2358,14 @@ impl Game {
                 if kind == ObjectTypeId(i16::from(COIN_CLASS)) && o.quantity > 100 {
                     return true;
                 }
-                let subtype =
-                    (o.class == ARMOR_CLASS).then(|| self.object_types.types[kind.index()].subtype);
+                let subtype = (o.class == ARMOR_CLASS)
+                    .then(|| self.catalog.object_types.types[kind.index()].subtype);
                 let small = o.class == GEM_CLASS
                     || (ARROW..=BOOMERANG).contains(&kind)
                     || (DAGGER..=CRYSKNIFE).contains(&kind)
                     || matches!(subtype, Some(ARM_CLOAK | ARM_GLOVES | ARM_SHIRT))
                     || (kind == CORPSE
-                        && self.monster_types[o.corpse_species as usize].is_very_small())
+                        && self.catalog.monster_types[o.corpse_species as usize].is_very_small())
                     || matches!(o.class, AMULET_CLASS | RING_CLASS | VENOM_CLASS)
                     || matches!(
                         kind,
@@ -2403,7 +2403,7 @@ impl Game {
     /// under a door.
     /// C: monmove.c:can_fog()
     pub(crate) fn can_turn_to_fog(&self, monster: MonsterId) -> bool {
-        !self.monster_vitals[PM_FOG_CLOUD.index()]
+        !self.catalog.monster_vitals[PM_FOG_CLOUD.index()]
             .flags
             .intersects(G_GENOD)
             && self.monsters.get(monster).is_vampire_shapeshifter()
@@ -2433,7 +2433,7 @@ impl Game {
     /// C: monmove.c:onscary()
     pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
         use nethack_data::tables::ids::{PM_ANGEL, PM_MINOTAUR};
-        let monster_type = &self.monster_types[monster.species.index()];
+        let monster_type = &self.catalog.monster_types[monster.species.index()];
         // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
         if monster.is_wizard
             || self.minion_is_lawful(monster)

@@ -536,7 +536,7 @@ impl Game {
             .extensions
             .get_or_insert_with(Default::default)
             .name = Some(String::from_utf8_lossy(gang).into_owned());
-        if self.object_types.types[object_type.index()].class == FOOD_CLASS {
+        if self.catalog.object_types.types[object_type.index()].class == FOOD_CLASS {
             if object_type == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.below(ORCFRUIT.len() as i32) as usize];
                 let fruit_id = self.add_fruit(fruit);
@@ -586,7 +586,7 @@ impl Game {
             ) as i16);
 
             if object_type != LEMBAS_WAFER
-                && (self.object_types.types[object_type.index()].probability != 0
+                && (self.catalog.object_types.types[object_type.index()].probability != 0
                     || object_type == C_RATION
                     || object_type == K_RATION)
                 && object_type != CORPSE
@@ -621,7 +621,7 @@ impl Game {
             if m.hit_points < 1 {
                 continue;
             }
-            if self.monster_types[m.species.index()].is_orc()
+            if self.catalog.monster_types[m.species.index()].is_orc()
                 && !m
                     .extensions
                     .as_ref()

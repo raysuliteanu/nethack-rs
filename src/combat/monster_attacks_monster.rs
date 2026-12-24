@@ -431,7 +431,7 @@ impl Game {
     /// Whether monster `monster` turns into a stone golem instead of a statue.
     /// C: mondata.c:poly_when_stoned()
     pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
-        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+        let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         self.monster_type_of(monster)
@@ -552,7 +552,8 @@ impl Game {
     /// Whether a monster that wields `weapon` uses its effect, not its own.
     fn overrides_weapon_attack(&self, weapon: ObjectId) -> bool {
         let o = self.objects.get(weapon);
-        (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies())
+        (o.kind == CORPSE
+            && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies())
             || matches!(
                 ArtifactNumber(o.artifact as i16),
                 ART_STORMBRINGER | ART_VORPAL_BLADE
@@ -1697,7 +1698,7 @@ impl Game {
     pub(super) fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
         const PIERCE: u8 = 1;
         let o = self.objects.get(weapon);
-        let t = &self.object_types.types[o.kind.index()];
+        let t = &self.catalog.object_types.types[o.kind.index()];
         let lash = t.subtype == P_WHIP.0 || (o.kind == TOWEL && o.special > 0);
         // Some weapons can have more than one strike type; for those, give a
         // mix of thrust and swing.
@@ -1941,14 +1942,14 @@ impl Game {
             Creature::Hero => (self.hero_form_gender(), self.hero_invisible()),
             Creature::Monster(a) => {
                 let a = self.monsters.get(a);
-                (a.gender(&self.monster_types), a.invisible)
+                (a.gender(&self.catalog.monster_types), a.invisible)
             }
         };
         let (perceives, other_gender) = match defender {
             Creature::Hero => (self.has_property(SEE_INVIS), self.hero_form_gender()),
             Creature::Monster(d) => (
                 self.monster_type_of(d).perceives(),
-                self.monsters.get(d).gender(&self.monster_types),
+                self.monsters.get(d).gender(&self.catalog.monster_types),
             ),
         };
         let damage_type = match attack {

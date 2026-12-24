@@ -324,7 +324,7 @@ impl Game {
     /// C: region.c:region_danger()
     pub(crate) fn region_danger(&self) -> bool {
         use nethack_data::tables::ids::MAGICAL_BREATHING;
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         self.is_hero_inside_gas_cloud()
             && !you.nonliving()
             && !self.hero_breathless()

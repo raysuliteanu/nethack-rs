@@ -345,7 +345,7 @@ impl Game {
         if self.hero.polymorph_turns_left != 0 {
             self.hero.polymorph_turns_left -= 1;
             if self.hero.polymorph_turns_left == 0 {
-                let t = &self.monster_types[self.hero.current_species.index()];
+                let t = &self.catalog.monster_types[self.hero.current_species.index()];
                 let (level, were) = (i32::from(t.level), t.is_were());
                 if self.unchanging() {
                     self.hero.polymorph_turns_left = self.rng.roll(100 * level + 1);
@@ -416,7 +416,8 @@ impl Game {
             self.update_location(hero.x, hero.y);
         }
         if turns % 2 != 0 && half < 5 {
-            let no_limbs = self.monster_types[self.hero.current_species.index()].has_no_limbs();
+            let no_limbs =
+                self.catalog.monster_types[self.hero.current_species.index()].has_no_limbs();
             let text = match half {
                 4 if self.blind() => None,
                 4 => {
@@ -489,7 +490,7 @@ impl Game {
         );
         // Polymorph into a green slime, which might destroy some worn armor
         // (potentially affecting bones). Temporarily ungenocide if necessary.
-        let you = self.monster_types[self.hero.current_species.index()];
+        let you = self.catalog.monster_types[self.hero.current_species.index()];
         if you.emits_light() != 0 {
             self.delete_light_source(
                 crate::display::light::LS_MONSTER,
@@ -497,10 +498,10 @@ impl Game {
             );
         }
         let slime = PM_GREEN_SLIME.index();
-        let flags = self.monster_vitals[slime].flags;
-        self.monster_vitals[slime].flags = flags & !G_GENOD;
+        let flags = self.catalog.monster_vitals[slime].flags;
+        self.catalog.monster_vitals[slime].flags = flags & !G_GENOD;
         self.become_monster(PM_GREEN_SLIME);
-        self.monster_vitals[slime].flags = flags;
+        self.catalog.monster_vitals[slime].flags = flags;
         // Affects final disclosure.
         self.hero.properties[SLIMED].intrinsic |= I_SPECIAL;
         self.hero_dies(Death::Slimed, killer);
@@ -531,7 +532,7 @@ impl Game {
         let mut cause = killer.map(|k| k.name).unwrap_or_default();
         let species = crate::monster::monster_type::name_to_monster(&cause, None);
         if species >= LOW_PM {
-            let t = self.monster_types[species.index()];
+            let t = self.catalog.monster_types[species.index()];
             if t.type_is_proper_name() {
                 proper = true;
             } else if t.generation_flags.intersects(G_UNIQ) {
@@ -808,7 +809,7 @@ impl Game {
                     let warning = &mut self.context.action.warning_type;
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
-                        let names = self.monster_types[species].names;
+                        let names = self.catalog.monster_types[species].names;
                         let name = names[nethack_data::tables::monster_type::NEUTRAL as usize];
                         let what = crate::object::names::grammar::plural(name.unwrap_or_default());
                         self.you(&format!("are no longer warned about {what}."));
@@ -845,7 +846,7 @@ impl Game {
     /// C: timeout.c:learn_egg_type()
     pub(crate) fn learn_egg_type(&mut self, species: i32) {
         let species = crate::monster::monster_type::little_to_big(species);
-        self.monster_vitals[species as usize].flags |=
+        self.catalog.monster_vitals[species as usize].flags |=
             crate::object::names::formatting::MV_KNOWS_EGG;
         self.update_inventory();
     }
@@ -897,7 +898,7 @@ impl Game {
                 && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let species = self.objects.get(object).corpse_species;
-                let name = self.monster_types[species as usize].names[2].expect("a name");
+                let name = self.catalog.monster_types[species as usize].names[2].expect("a name");
                 let name = crate::object::names::grammar::an(name);
                 self.petrify_hero(&format!("tripping over {name} corpse"));
             }
@@ -994,7 +995,8 @@ impl Game {
     fn vomiting_dialogue(&mut self) {
         use nethack_data::tables::ids::*;
         let hallucinating = self.hallucination();
-        let cannot_vomit = self.monster_types[self.hero.current_species.index()].cant_vomit();
+        let cannot_vomit =
+            self.catalog.monster_types[self.hero.current_species.index()].cant_vomit();
         let mut text = None;
         // This turn's count is still to come.
         let v = self.intrinsic_timeout_of(VOMITING) - 1;
@@ -1088,7 +1090,7 @@ impl Game {
             // Flesh from lizards and acidic critters stops petrification.
             STONED => {
                 species == i32::from(nethack_data::tables::ids::PM_LIZARD.0)
-                    || self.monster_types[species as usize].acidic()
+                    || self.catalog.monster_types[species as usize].acidic()
             }
             // Polymorph into a fiery monster.
             SLIMED => self.is_polymorphing_food(tin),
@@ -1202,7 +1204,7 @@ impl Game {
         {
             return false;
         }
-        let monster_type = &self.monster_types[o.corpse_species as usize];
+        let monster_type = &self.catalog.monster_types[o.corpse_species as usize];
         (prop == ACID_RES && monster_type.acidic())
             || (prop == STONE_RES && monster_type.flesh_petrifies())
     }
@@ -1255,7 +1257,7 @@ impl Game {
         let mut shrinks = false;
         if o.weight > 0 {
             // Two messages per glob, when going from 20 to 19 and from 10 to 9.
-            let base = self.object_types.types[o.kind.index()].weight;
+            let base = self.catalog.object_types.types[o.kind.index()].weight;
             let threshold = base.max(1).div_ceil(2);
             let o = self.objects.get_mut(object);
             shrinks = o.weight.is_multiple_of(threshold);
@@ -1556,7 +1558,7 @@ impl Game {
             {
                 self.monsters.get_mut(monster).undetected = false;
             }
-            let you = &self.monster_types[self.hero.current_species.index()];
+            let you = &self.catalog.monster_types[self.hero.current_species.index()];
             if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
                 self.hero_hide_under();
             }

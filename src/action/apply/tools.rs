@@ -99,7 +99,7 @@ impl Game {
             ];
             const MAX_SPELL_STUDY: i32 = 3;
             let fade = FADENESS[studied.min(MAX_SPELL_STUDY) as usize];
-            let magical = if self.object_types.types[object_type.index()].magic {
+            let magical = if self.catalog.object_types.types[object_type.index()].magic {
                 " magical"
             } else {
                 ""
@@ -280,7 +280,8 @@ impl Game {
             } else {
                 "Nothing happens."
             });
-            if description_known && self.object_types.types[object_type.index()].name_known {
+            if description_known && self.catalog.object_types.types[object_type.index()].name_known
+            {
                 self.objects.get_mut(bag).contents_known = true;
                 self.update_inventory();
             }
@@ -352,7 +353,7 @@ impl Game {
         let (object, what) = if self.rng.below(13) == 0 {
             let object = self.make_random_object(POTION_CLASS, false);
             let object_type = self.objects.get(object).kind;
-            if self.object_types.types[object_type.index()].magic {
+            if self.catalog.object_types.types[object_type.index()].magic {
                 let object_type = loop {
                     let object_type = self.random_type_in_range(POT_BOOZE, POT_WATER);
                     if object_type != POT_SICKNESS {
@@ -511,7 +512,7 @@ impl Game {
         let (blessed, cursed) = (t.blessed, t.cursed);
         let known = touchstone
             && t.description_known
-            && self.object_types.types[TOUCHSTONE.index()].name_known;
+            && self.catalog.object_types.types[TOUCHSTONE.index()].name_known;
         let stones = format!("stone{}", plural_suffix(t.quantity));
         let ok = if known {
             touchstone_ok
@@ -557,7 +558,7 @@ impl Game {
             self.print_message("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let color = OBJ_COLORS[object_class.color as usize];
         let gemmy = class == GEM_CLASS
             || (class == RING_CLASS && matches!(object_class.material, GEMSTONE | MINERAL));
@@ -640,7 +641,7 @@ impl Game {
             }
             self.petrify_hero(&format!("trying to tin {name} without gloves"));
         }
-        let monster_type = &self.monster_types[corpse_species as usize];
+        let monster_type = &self.catalog.monster_types[corpse_species as usize];
         if monster_type.is_rider() {
             if self.revive_corpse(corpse) {
                 self.verbalize("Yes...  But War does not preserve its enemies...");
@@ -879,7 +880,7 @@ impl Game {
         );
         let reaches = self.can_reach_floor(true);
         let tiny = |g: &Game, o: ObjectId| {
-            g.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
+            g.catalog.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
         };
         // Whichever is on top.
         let top = pile.iter().position(|&o| match self.objects.get(o).kind {
@@ -901,7 +902,7 @@ impl Game {
             .collect();
         let one = quantity == 1 && corpses.len() == 1;
         let here = self.hero_at(target_x, target_y);
-        let monster_type = &self.monster_types[corpse_species as usize];
+        let monster_type = &self.catalog.monster_types[corpse_species as usize];
         let healer = self.role.species == PM_HEALER;
         if self.hallucination() {
             let who = if !is_corpse {
@@ -997,7 +998,7 @@ impl Game {
                 self.you_cant(&format!("see your {visage} {face}."));
             } else if self.hero.current_species == PM_FLOATING_EYE {
                 self.gaze_at_own_reflection(&mirror);
-            } else if self.monster_types[self.hero.current_species.index()].is_vampire()
+            } else if self.catalog.monster_types[self.hero.current_species.index()].is_vampire()
                 || self.hero_is_shifted_vampire()
             {
                 self.you("don't have a reflection.");
@@ -1142,9 +1143,11 @@ impl Game {
         let nymphs = [PM_WOOD_NYMPH, PM_WATER_NYMPH, PM_MOUNTAIN_NYMPH];
         if cursed
             && self.rng.below(4) == 0
-            && nymphs
-                .iter()
-                .all(|&n| !self.monster_vitals[n.index()].flags.intersects(G_GONE))
+            && nymphs.iter().all(|&n| {
+                !self.catalog.monster_vitals[n.index()]
+                    .flags
+                    .intersects(G_GONE)
+            })
         {
             let species = self.random_species_of_class(S_NYMPH, GenerationFlags::empty());
             let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -1394,7 +1397,8 @@ impl Game {
         if self.hero.swallowed && self.carried(object) {
             return Some("don't have enough room in here.");
         }
-        let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
+        let monster_type =
+            &self.catalog.monster_types[self.objects.get(object).corpse_species as usize];
         if !crate::dungeon::level::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }

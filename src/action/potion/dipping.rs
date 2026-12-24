@@ -516,7 +516,7 @@ impl Game {
         let at = self.hero.position;
         let mut made = 0;
         while (limit == 0 || made < limit)
-            && !self.monster_vitals[PM_ERINYS.index()]
+            && !self.catalog.monster_vitals[PM_ERINYS.index()]
                 .flags
                 .intersects(G_GENOD | G_EXTINCT)
         {
@@ -582,7 +582,7 @@ impl Game {
         let (old_type, old_looks_known, many) = (p.kind, p.description_known, p.quantity > 1);
         let mut old_text = String::new();
         if old_looks_known {
-            let description = self.object_types.description(old_type.index());
+            let description = self.catalog.object_types.description(old_type.index());
             old_text = format!("{} ", self.hallucination_color(description));
         }
         let single = if many {
@@ -610,14 +610,14 @@ impl Game {
             let how = if mixture == POT_WATER && self.objects.get(single).description_known {
                 "clears".to_owned()
             } else {
-                let description = self.object_types.description(mixture.index());
+                let description = self.catalog.object_types.description(mixture.index());
                 format!("turns {}", self.hallucination_color(description))
             };
             let dipped = if many { " that you dipped into" } else { "" };
             self.print_message_the(&format!("{old_text}potion{dipped} {how}."));
             if old_looks_known
-                && !self.object_types.types[old_type.index()].name_known
-                && self.object_types.called_names[old_type.index()].is_none()
+                && !self.catalog.object_types.types[old_type.index()].name_known
+                && self.catalog.object_types.called_names[old_type.index()].is_none()
             {
                 self.call_object_type_by_kind(old_type);
             }
@@ -635,7 +635,7 @@ impl Game {
         let (quantity, diluted, object_type) = (o.quantity, o.erosion != 0, o.kind);
         let mut amount = quantity as i32;
         let mixture = self.mix_type(object, potion);
-        let is_magic = |g: &Game, t: ObjectTypeId| g.object_types.types[t.index()].magic;
+        let is_magic = |g: &Game, t: ObjectTypeId| g.catalog.object_types.types[t.index()].magic;
         let magic = if let Some(mixture) = mixture {
             is_magic(self, mixture)
         } else {
@@ -719,7 +719,7 @@ impl Game {
             let clears = if self.blind() { "" } else { ", then clears" };
             self.print_message_the(&format!("mixture bubbles{clears}."));
         } else if !self.blind() {
-            let description = self.object_types.description(object_type.index());
+            let description = self.catalog.object_types.description(object_type.index());
             let color = self.hallucination_color(description);
             self.print_message_the(&format!("mixture looks {color}."));
         }

@@ -542,7 +542,11 @@ impl Game {
             PM_KOP_KAPTAIN,
         ]
         .iter()
-        .all(|&kop| self.monster_vitals[kop.index()].flags.intersects(G_GONE));
+        .all(|&kop| {
+            self.catalog.monster_vitals[kop.index()]
+                .flags
+                .intersects(G_GONE)
+        });
         let deaf = self.deaf();
         if !self.anger_guards(deaf) && no_kops {
             if self.flags.verbose && !deaf {
@@ -620,7 +624,10 @@ impl Game {
             if count == 0 {
                 break;
             }
-            if self.monster_vitals[kop.index()].flags.intersects(G_GONE) {
+            if self.catalog.monster_vitals[kop.index()]
+                .flags
+                .intersects(G_GONE)
+            {
                 continue;
             }
             for _ in 0..count {

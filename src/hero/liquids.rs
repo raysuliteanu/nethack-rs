@@ -101,7 +101,7 @@ impl Game {
             return true;
         }
         // If hiding on ceiling then don't automatically enter pool.
-        let you = self.monster_types[self.hero.current_species.index()];
+        let you = self.catalog.monster_types[self.hero.current_species.index()];
         if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             return false;
         }
@@ -613,7 +613,7 @@ impl Game {
             // For invocation items.
             if (self.is_organic(object) || class == POTION_CLASS)
                 && !proof
-                && self.object_types.types[kind.index()].property != FIRE_RES
+                && self.catalog.object_types.types[kind.index()].property != FIRE_RES
                 && kind != SCR_FIRE
                 && kind != SPE_FIREBALL
                 && !self.object_resists(object, 0, 0)

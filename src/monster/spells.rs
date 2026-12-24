@@ -1026,7 +1026,7 @@ impl Game {
                         continue 'next;
                     }
                     let species = self.pick_nasty(hardest);
-                    let t = self.monster_types[species.index()];
+                    let t = self.catalog.monster_types[species.index()];
                     let chains = hardest > 0
                         && i32::from(t.difficulty) >= hardest
                         && t.has_attack_type(AT_MAGC);
@@ -1079,9 +1079,9 @@ impl Game {
                 // If creating an arch-lich or Archon, further directly selected
                 // nasties will have to be less difficult.
                 if [PM_ARCH_LICH, PM_ARCHON].contains(&Species(t.index as i16)) {
-                    let cap = self.monster_types[PM_ARCHON.index()]
+                    let cap = self.catalog.monster_types[PM_ARCHON.index()]
                         .difficulty
-                        .min(self.monster_types[PM_ARCH_LICH.index()].difficulty);
+                        .min(self.catalog.monster_types[PM_ARCH_LICH.index()].difficulty);
                     let cap = i32::from(cap);
                     if hardest == 0 || hardest > cap {
                         hardest = cap; // Rest must be lower difficulty.
@@ -1106,10 +1106,10 @@ impl Game {
     /// C: makemon.c:unmakemon()
     fn unmake_monster(&mut self, monster: MonsterId) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species.index()]
+        let unique = self.catalog.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
-        let vitals = &mut self.monster_vitals[species.index()];
+        let vitals = &mut self.catalog.monster_vitals[species.index()];
         // If count has reached the limit of 255, we don't know whether that
         // just happened when creating this monster.
         if (1..255).contains(&vitals.born) {

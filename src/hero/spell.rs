@@ -94,7 +94,7 @@ fn spell_letter_to_index(letter: u8) -> Option<usize> {
 impl Game {
     /// What spell type `object_type` is called.
     fn spell_name(&self, object_type: ObjectTypeId) -> &'static str {
-        self.object_types.types[object_type.index()]
+        self.catalog.object_types.types[object_type.index()]
             .name
             .unwrap_or_default()
     }
@@ -104,7 +104,7 @@ impl Game {
     /// C: spell.c:cursed_book()
     fn cursed_book(&mut self, book: ObjectId) -> bool {
         let object_type = self.objects.get(book).kind;
-        let level = self.object_types.types[object_type.index()].spell_level();
+        let level = self.catalog.object_types.types[object_type.index()].spell_level();
         match self.rng.below(level.into()) {
             0 => {
                 self.you_feel("a wrenching sensation.");
@@ -340,7 +340,7 @@ impl Game {
             return 0;
         }
         let name = self.spell_name(book_type);
-        let spell_name = if self.object_types.types[book_type.index()].name_known {
+        let spell_name = if self.catalog.object_types.types[book_type.index()].name_known {
             format!("\"{name}\"")
         } else {
             format!("the \"{name}\" spell")
@@ -379,7 +379,7 @@ impl Game {
         } else {
             self.spellbook[i] = KnownSpell {
                 id: book_type,
-                level: self.object_types.types[book_type.index()]
+                level: self.catalog.object_types.types[book_type.index()]
                     .spell_level()
                     .into(),
                 retention: KEEN + 1,
@@ -411,12 +411,12 @@ impl Game {
     /// C: spell.c:study_book()
     pub(crate) fn study_book(&mut self, book: ObjectId) -> bool {
         let book_type = self.objects.get(book).kind;
-        let object_class = self.object_types.types[book_type.index()];
+        let object_class = self.catalog.object_types.types[book_type.index()];
         let level = i32::from(object_class.spell_level());
         let confused = self.confusion();
         let continuing = self.context.action.spellbook.delay != 0
             && self.context.action.spellbook.book == Some(book);
-        let dull = self.object_types.description(book_type.index()) == Some("dull");
+        let dull = self.catalog.object_types.description(book_type.index()) == Some("dull");
         if !confused && !self.has_property(SLEEP_RES) && dull {
             let mut dullness = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
@@ -600,7 +600,7 @@ impl Game {
         }
         self.spellbook[i] = KnownSpell {
             id: object_type,
-            level: self.object_types.types[object_type.index()]
+            level: self.catalog.object_types.types[object_type.index()]
                 .spell_level()
                 .into(),
             retention: KEEN, // Set spl_book[i].sp_know to KEEN.
@@ -1409,7 +1409,7 @@ impl Game {
         }
         let key = |i: usize| {
             let object_type = self.spellbook[i].id;
-            let object_class = &self.object_types.types[object_type.index()];
+            let object_class = &self.catalog.object_types.types[object_type.index()];
             let (level, skill) = (
                 i32::from(object_class.spell_level()),
                 i32::from(object_class.subtype),
@@ -1542,7 +1542,8 @@ impl Game {
         let metallic = |object: Option<ObjectId>| {
             object.is_some_and(|o| {
                 let object_type = self.objects.get(o).kind;
-                (IRON..=MITHRIL).contains(&self.object_types.types[object_type.index()].material)
+                (IRON..=MITHRIL)
+                    .contains(&self.catalog.object_types.types[object_type.index()].material)
             })
         };
         let is = |object: Option<ObjectId>, object_type: ObjectTypeId| {
@@ -1604,7 +1605,7 @@ impl Game {
                 .map_or(0, |learning| learning.min(20));
         }
         chance = chance.clamp(0, 120);
-        let small = self.object_types.types[SMALL_SHIELD.index()].weight as i32;
+        let small = self.catalog.object_types.types[SMALL_SHIELD.index()].weight as i32;
         if w.shield.is_some_and(|s| self.weight(s) > small) {
             chance /= if special { 2 } else { 4 };
         }
@@ -1666,6 +1667,6 @@ impl Game {
 
     /// C: spell.c:spell_skilltype()
     pub(crate) fn spell_skill_type(&self, book_type: ObjectTypeId) -> SkillKind {
-        SkillKind(self.object_types.types[book_type.index()].subtype)
+        SkillKind(self.catalog.object_types.types[book_type.index()].subtype)
     }
 }

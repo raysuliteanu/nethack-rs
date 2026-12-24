@@ -176,7 +176,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                 "{context}: life list"
             );
             let svm = &*(&raw const g::svm);
-            for (i, v) in game.monster_vitals.iter().enumerate() {
+            for (i, v) in game.catalog.monster_vitals.iter().enumerate() {
                 let cv = &svm.mvitals[i];
                 assert_eq!(
                     (

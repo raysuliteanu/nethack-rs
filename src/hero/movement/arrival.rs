@@ -115,7 +115,7 @@ impl Game {
     /// C: mon.c:hideunder()
     pub(crate) fn hero_hide_under(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let at = nethack_data::support::coord::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.

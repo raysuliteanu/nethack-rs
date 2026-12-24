@@ -250,7 +250,8 @@ impl Game {
                     let helmet = worn(self, W_ARMH);
                     let name = helmet.map_or_else(String::new, |h| {
                         let object_type = self.objects.get(h).kind;
-                        let material = self.object_types.types[object_type.index()].material;
+                        let material =
+                            self.catalog.object_types.types[object_type.index()].material;
                         let helm = self.armor_simple_name(h);
                         format!("{} {helm}", MATERIALNM[material as usize])
                     });
@@ -368,7 +369,7 @@ impl Game {
         // What keeps the hero up or changes their form goes last.
         let deferred = |g: &Game, object: ObjectId| {
             let o = g.objects.get(object);
-            let prop = g.object_types.types[o.kind.index()].property;
+            let prop = g.catalog.object_types.types[o.kind.index()].property;
             let turns_lycanthrope = o.kind == POT_WATER
                 && g.hero.lycanthropy >= LOW_PM
                 && if g.hero_polymorphed() {
@@ -446,13 +447,16 @@ impl Game {
                 let shielded = worn.intersects(W_RING)
                     && self.worn.gloves.is_some_and(|g| {
                         let object_type = self.objects.get(g).kind;
-                        let material = self.object_types.types[object_type.index()].material;
+                        let material =
+                            self.catalog.object_types.types[object_type.index()].material;
                         !(IRON..=MITHRIL).contains(&material)
                     });
                 if shielded || object_type == RIN_SHOCK_RESISTANCE {
                     return 0;
                 }
-                if self.object_types.types[object_type.index()].charged && self.rng.below(3) != 0 {
+                if self.catalog.object_types.types[object_type.index()].charged
+                    && self.rng.below(3) != 0
+                {
                     if is_hero {
                         self.recharge(object, 0); // C only handles the hero's.
                     }

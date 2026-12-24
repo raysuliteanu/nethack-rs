@@ -98,7 +98,7 @@ impl Game {
             Object(ObjectId),
         }
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species.index()];
+        let t = &self.catalog.monster_types[m.species.index()];
         let wielded = m.weapon;
         let (mut pick, mut horn, mut key) = (Kept::Nothing, Kept::Nothing, Kept::Nothing);
         if t.is_animal() || t.mindless() {
@@ -211,11 +211,11 @@ impl Game {
         // as a human, but gets more nutritional value.
         let o = self.objects.get(object);
         let (class, kind, quantity, weight) = (o.class, o.kind, o.quantity, o.weight as i32);
-        let object_type = &self.object_types.types[kind.index()];
+        let object_type = &self.catalog.object_types.types[kind.index()];
         let (mut time, mut nutrition);
         if class == FOOD_CLASS {
             if kind == CORPSE {
-                let corpse = &self.monster_types[o.corpse_species as usize];
+                let corpse = &self.catalog.monster_types[o.corpse_species as usize];
                 time = 3 + (corpse.corpse_weight >> 6) as i32;
                 nutrition = i32::from(corpse.corpse_nutrition);
             } else {
@@ -873,7 +873,8 @@ impl Game {
             // fog cloud, maybe wolf) will attack as if in vampire form.
             let mut strength = level;
             if m.is_vampire_shapeshifter() && self.monster_type_of(monster).symbol != S_VAMPIRE {
-                strength = i32::from(self.monster_types[m.shapeshifter_species.index()].level);
+                strength =
+                    i32::from(self.catalog.monster_types[m.shapeshifter_species.index()].level);
                 // Actual vampire level would range from 1.0*mlvl to
                 // 1.5*mlvl.
                 strength += self.rng.below(strength / 2 + 1);
@@ -1527,9 +1528,9 @@ impl Game {
     pub(super) fn is_leashable_species(&self, species: Species) -> bool {
         (LOW_PM.0..NUMMONS).contains(&species.0)
             && species != PM_LONG_WORM
-            && !self.monster_types[species.index()].unsolid()
-            && (!self.monster_types[species.index()].has_no_limbs()
-                || self.monster_types[species.index()].has_head())
+            && !self.catalog.monster_types[species.index()].unsolid()
+            && (!self.catalog.monster_types[species.index()].has_no_limbs()
+                || self.catalog.monster_types[species.index()].has_head())
     }
 
     /// Pet `monster` has eaten a mimic, and poses as something.
@@ -1560,7 +1561,7 @@ impl Game {
         if self.hero.steed == Some(monster) {
             self.dismount(crate::monster::death::DismountReason::Polymorph);
         }
-        let symbol = self.monster_types[species.index()].symbol;
+        let symbol = self.catalog.monster_types[species.index()].symbol;
         let mut pose = POSES[POSES.len() - 1];
         for _ in 0..5 {
             let p = POSES[self.rng.below(POSES.len() as i32) as usize];
@@ -1588,11 +1589,12 @@ impl Game {
                 .explanation
                 .unwrap_or("something"),
             APPEARANCE_OBJECT => self
+                .catalog
                 .object_types
                 .description(pose.2 as usize)
-                .or(self.object_types.types[pose.2 as usize].name)
+                .or(self.catalog.object_types.types[pose.2 as usize].name)
                 .unwrap_or("something"),
-            _ => species_name(&self.monster_types[pose.2 as usize], female),
+            _ => species_name(&self.catalog.monster_types[pose.2 as usize], female),
         };
         self.update_location(x, y);
         if was_leashed

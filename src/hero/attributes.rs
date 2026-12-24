@@ -317,7 +317,7 @@ impl Game {
                 let o = self.objects.get(boots);
                 property.extrinsic.contains(W_ARMF)
                     && o.description_known
-                    && self.object_types.types[o.kind.index()].name_known
+                    && self.catalog.object_types.types[o.kind.index()].name_known
             });
             if property.intrinsic & TIMEOUT != 0 {
                 "a potion or spell".to_owned()
@@ -429,7 +429,7 @@ impl Game {
             };
         } else if attribute == A_CHA {
             if tmp < 18
-                && (self.monster_types[h.current_species.index()].symbol == S_NYMPH
+                && (self.catalog.monster_types[h.current_species.index()].symbol == S_NYMPH
                     || h.current_species == PM_AMOROUS_DEMON)
             {
                 result = 18;
@@ -978,20 +978,20 @@ impl Game {
     pub(crate) fn swimming(&self) -> bool {
         self.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
-                self.monster_types[self.monsters.get(s).species.index()].is_swimmer()
+                self.catalog.monster_types[self.monsters.get(s).species.index()].is_swimmer()
             })
     }
 
     /// C macro: youprop.h:Amphibious
     pub(crate) fn hero_amphibious(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
-            || self.monster_types[self.hero.current_species.index()].amphibious()
+            || self.catalog.monster_types[self.hero.current_species.index()].amphibious()
     }
 
     /// C macro: youprop.h:Breathless
     pub(crate) fn hero_breathless(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
-            || self.monster_types[self.hero.current_species.index()].breathless()
+            || self.catalog.monster_types[self.hero.current_species.index()].breathless()
     }
 }
 
@@ -1551,10 +1551,9 @@ impl Game {
     /// C macro: youprop.h:Flying
     pub(crate) fn flying(&self) -> bool {
         let p = self.hero.properties[FLYING];
-        let steed_flies = self
-            .hero
-            .steed
-            .is_some_and(|s| self.monster_types[self.monsters.get(s).species.index()].is_flyer());
+        let steed_flies = self.hero.steed.is_some_and(|s| {
+            self.catalog.monster_types[self.monsters.get(s).species.index()].is_flyer()
+        });
         (p.intrinsic != 0 || !p.extrinsic.is_empty() || steed_flies) && p.blocked.is_empty()
     }
 

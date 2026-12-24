@@ -819,7 +819,7 @@ impl Game {
 
         let leader_species = self.role.leader_species;
         if leader_species >= Species(0) {
-            let leader = &mut self.monster_types[leader_species.index()];
+            let leader = &mut self.catalog.monster_types[leader_species.index()];
             leader.sound = MS_LEADER;
             leader.flags2 |= M2_PEACEFUL;
             leader.flags3 |= M3_CLOSE;
@@ -828,13 +828,13 @@ impl Game {
         }
         let guardian_species = self.role.guard_species;
         if guardian_species >= Species(0) {
-            let guardian = &mut self.monster_types[guardian_species.index()];
+            let guardian = &mut self.catalog.monster_types[guardian_species.index()];
             guardian.flags2 |= M2_PEACEFUL;
             guardian.alignment = alignment.wrapping_mul(3);
         }
         let nemesis_species = self.role.nemesis_species;
         if nemesis_species >= Species(0) {
-            let nemesis = &mut self.monster_types[nemesis_species.index()];
+            let nemesis = &mut self.catalog.monster_types[nemesis_species.index()];
             nemesis.sound = MS_NEMESIS;
             nemesis.flags2 &= !M2_PEACEFUL;
             nemesis.flags2 |= M2_NASTY | M2_STALK | M2_HOSTILE;
@@ -872,7 +872,7 @@ impl Game {
             u8::from(alignment_god_title(&self.role, alignment) == "goddess");
 
         if self.role.species == PM_CLERIC {
-            self.object_types.types[SPE_LIGHT.index()].subtype = P_CLERIC_SPELL.0;
+            self.catalog.object_types.types[SPE_LIGHT.index()].subtype = P_CLERIC_SPELL.0;
         }
     }
 

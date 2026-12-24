@@ -128,7 +128,7 @@ impl Game {
         Some(Occupant {
             who: Creature::Monster(monster),
             species: if tail {
-                self.monster_types[PM_LONG_WORM_TAIL.index()]
+                self.catalog.monster_types[PM_LONG_WORM_TAIL.index()]
             } else {
                 self.monster_type_of(monster)
             },

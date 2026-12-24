@@ -107,7 +107,7 @@ fn monster_symbol_upper(monster_type: &MonsterType) -> bool {
 
 impl Game {
     pub(crate) fn genocided(&self, species: Species) -> bool {
-        self.monster_vitals[species.index()]
+        self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GENOD)
     }
@@ -116,11 +116,12 @@ impl Game {
     /// C: wizard.c:pick_nasty()
     pub(super) fn pick_nasty(&mut self, difficulty_cap: i32) -> Species {
         let mut result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
-        if self.hero_on_rogue_level() && !monster_symbol_upper(&self.monster_types[result.index()])
+        if self.hero_on_rogue_level()
+            && !monster_symbol_upper(&self.catalog.monster_types[result.index()])
         {
             result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         }
-        let m = &self.monster_types[result.index()];
+        let m = &self.catalog.monster_types[result.index()];
         let wrong_place = m.generation_flags
             & if self.hero_in_gehennom() {
                 G_NOHELL
@@ -137,7 +138,7 @@ impl Game {
             result
         };
         if alt != result && !self.genocided(alt) {
-            let name = self.monster_types[alt.index()].names[2].unwrap_or_default();
+            let name = self.catalog.monster_types[alt.index()].names[2].unwrap_or_default();
             let last = name.rsplit_once(' ').map(|(_, l)| l);
             if !name.starts_with("baby ") && !matches!(last, Some("hatchling" | "pup" | "cub")) {
                 result = alt;
@@ -152,10 +153,11 @@ impl Game {
     fn pick_animal(&mut self) -> Species {
         let animals: Vec<Species> = (LOW_PM.0..SPECIAL_PM.0)
             .map(Species)
-            .filter(|&i| self.monster_types[i.index()].is_animal())
+            .filter(|&i| self.catalog.monster_types[i.index()].is_animal())
             .collect();
         let mut result = animals[self.rng.below(animals.len() as i32) as usize];
-        if self.hero_on_rogue_level() && !monster_symbol_upper(&self.monster_types[result.index()])
+        if self.hero_on_rogue_level()
+            && !monster_symbol_upper(&self.catalog.monster_types[result.index()])
         {
             result = animals[self.rng.below(animals.len() as i32) as usize];
         }
@@ -239,7 +241,7 @@ impl Game {
             return false;
         }
         if self.is_special_monster(monster) {
-            let monster_type = &self.monster_types[species.index()];
+            let monster_type = &self.catalog.monster_types[species.index()];
             if monster_type.cant_pick_up() || !monster_type.has_head() {
                 return false;
             }
@@ -256,13 +258,15 @@ impl Game {
         match self.monsters.get(monster).shapeshifter_species {
             PM_SANDESTIN => {
                 if self.rng.below(7) != 0 {
-                    let cap = i32::from(self.monster_types[PM_ARCHON.index()].difficulty) - 1;
+                    let cap =
+                        i32::from(self.catalog.monster_types[PM_ARCHON.index()].difficulty) - 1;
                     species = self.pick_nasty(cap);
                 }
             }
             PM_DOPPELGANGER => {
                 if self.rng.below(7) == 0 {
-                    let cap = i32::from(self.monster_types[PM_JABBERWOCK.index()].difficulty) - 1;
+                    let cap =
+                        i32::from(self.catalog.monster_types[PM_JABBERWOCK.index()].difficulty) - 1;
                     species = self.pick_nasty(cap);
                 } else if self.rng.below(3) != 0 {
                     species = self.doppelganger_form(monster);
@@ -282,7 +286,7 @@ impl Game {
                                 .range(i32::from(SPECIAL_PM.0 - LOW_PM.0), i32::from(LOW_PM.0))
                                 as i16,
                         );
-                        let m = &self.monster_types[species.index()];
+                        let m = &self.catalog.monster_types[species.index()];
                         if m.humanoid() && m.can_polymorph_into() {
                             break;
                         }
@@ -327,7 +331,7 @@ impl Game {
                     && !self.valid_special_monster(monster, species)
                     && (tries > 40
                         && self.hero_on_rogue_level()
-                        && !monster_symbol_upper(&self.monster_types[species.index()]));
+                        && !monster_symbol_upper(&self.catalog.monster_types[species.index()]));
                 if !retry {
                     break;
                 }
@@ -355,7 +359,7 @@ impl Game {
         if own == PM_VLAD_THE_IMPALER && self.monster_has_special_item(monster) {
             return Some(own);
         }
-        if species >= LOW_PM && self.monster_types[species.index()].is_shapeshifter() {
+        if species >= LOW_PM && self.catalog.monster_types[species.index()].is_shapeshifter() {
             return Some(own);
         }
         match species {
@@ -444,7 +448,7 @@ impl Game {
         if species == NON_PM || self.genocided(species) {
             return None;
         }
-        let monster_kind = &self.monster_types[species.index()];
+        let monster_kind = &self.catalog.monster_types[species.index()];
         if monster_kind.is_placeholder() {
             return None;
         }
@@ -465,7 +469,7 @@ impl Game {
     /// random.
     /// C: mon.c:mgender_from_permonst()
     fn gender_from_species(&mut self, monster: MonsterId, monster_kind: Species) {
-        let monster_type = self.monster_types[monster_kind.index()];
+        let monster_type = self.catalog.monster_types[monster_kind.index()];
         let shifter_species = self.monsters.get(monster).shapeshifter_species;
         let vampshifter = matches!(
             shifter_species,
@@ -567,7 +571,7 @@ impl Game {
             // Put the head back; it will morph into the new form.
             self.place_monster(monster, x, y);
         }
-        let new = self.monster_types[new_species.index()];
+        let new = self.catalog.monster_types[new_species.index()];
         if self.monsters.get(monster).appearance_kind() != 0 && new.symbol != S_MIMIC {
             self.reveal_mimic(monster); // Revert to normal monster.
         }
@@ -587,7 +591,7 @@ impl Game {
             m.hit_points = 1;
         }
         // Take on the new form...
-        m.set_monster_species(&self.monster_types, new_species);
+        m.set_monster_species(&self.catalog.monster_types, new_species);
         if self.monsters.get(monster).leashed {
             if self.is_leashable_species(new_species) {
                 self.update_inventory();
@@ -676,7 +680,9 @@ impl Game {
             // For the first several tries we require upper-case on the rogue
             // level.
             let form = form.filter(|&f| {
-                !(tries_left > 15 && rogue && !monster_symbol_upper(&self.monster_types[f.index()]))
+                !(tries_left > 15
+                    && rogue
+                    && !monster_symbol_upper(&self.catalog.monster_types[f.index()]))
             });
             if form.is_some() {
                 return form;
@@ -794,7 +800,7 @@ impl Game {
         if !hero.olfaction() {
             return false;
         }
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         match species {
             PM_ROTHE | PM_MINOTAUR => self.you("notice a bovine smell."),
             PM_CAVE_DWELLER | PM_BARBARIAN | PM_NEANDERTHAL => self.you("smell body odor."),

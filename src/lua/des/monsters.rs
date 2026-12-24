@@ -79,7 +79,7 @@ fn find_monster_type(game: &mut Game, s: &str) -> (Species, i32) {
     let mut gender = NEUTRAL;
     let (i, _) = crate::monster::monster_type::name_to_monster_plus(s, Some(&mut gender));
     if (LOW_PM.0..NUMMONS).contains(&i.0) {
-        let data = &game.monster_types[i.index()];
+        let data = &game.catalog.monster_types[i.index()];
         let gender = if data.is_male() || data.is_female() {
             if data.is_female() { FEMALE } else { MALE }
         } else if gender == FEMALE {
@@ -224,7 +224,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                     }
                 }
                 if gender != NEUTRAL {
-                    let data = &self::game(state).monster_types[m.id.index()];
+                    let data = &self::game(state).catalog.monster_types[m.id.index()];
                     if m.female == BOOL_RANDOM || data.is_female() || data.is_male() {
                         m.female = gender;
                     }
@@ -250,7 +250,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
             m.coord = ScriptCoord::from_script(monster_x, monster_y);
             let game = self::game(state);
             if m.id != nethack_data::tables::ids::NON_PM && m.class == -1 {
-                let symbol = game.monster_types[m.id.index()].symbol;
+                let symbol = game.catalog.monster_types[m.id.index()].symbol;
                 m.class =
                     i32::from(nethack_data::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
@@ -284,7 +284,7 @@ pub(crate) fn monster_humidity(game: &Game, monster_type: Option<Species>) -> i3
     let Some(monster_type) = monster_type else {
         return DRY;
     };
-    let monster_type = &game.monster_types[monster_type.index()];
+    let monster_type = &game.catalog.monster_types[monster_type.index()];
     let mut humidity = DRY;
     if monster_type.symbol == nethack_data::tables::ids::S_EEL
         || monster_type.amphibious()
@@ -331,8 +331,8 @@ fn create_monster(
     let mut species = if class == 0 {
         None
     } else if m.id != nethack_data::tables::ids::NON_PM {
-        let vitals_flags = game.monster_vitals[m.id.index()].flags;
-        if game.monster_types[m.id.index()]
+        let vitals_flags = game.catalog.monster_vitals[m.id.index()].flags;
+        if game.catalog.monster_types[m.id.index()]
             .generation_flags
             .intersects(G_UNIQ)
             && vitals_flags.intersects(G_EXTINCT)
@@ -346,7 +346,7 @@ fn create_monster(
     };
     if game.topology.in_mines(game.hero.level)
         && species.is_some_and(|species| {
-            game.monster_types[species.index()].your_race(game.race.self_mask)
+            game.catalog.monster_types[species.index()].your_race(game.race.self_mask)
         })
         && matches!(
             game.race.species,
@@ -407,7 +407,7 @@ fn create_monster(
         && !game.protected_from_shape_changers()
     {
         let target_monster = game.monsters.get(monster);
-        let is_mimic = game.monster_types[target_monster.species.index()].symbol
+        let is_mimic = game.catalog.monster_types[target_monster.species.index()].symbol
             == nethack_data::tables::ids::S_MIMIC;
         let shapechanger = target_monster.shapeshifter_species != nethack_data::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appearance_type == APPEARANCE_MONSTER) {
@@ -424,8 +424,9 @@ fn create_monster(
                     }
                 }
                 APPEARANCE_OBJECT => {
-                    let found = (0..nethack_data::tables::ids::NUM_OBJECTS as usize)
-                        .find(|&i| game.object_types.types[i].name == Some(appear_as.as_str()));
+                    let found = (0..nethack_data::tables::ids::NUM_OBJECTS as usize).find(|&i| {
+                        game.catalog.object_types.types[i].name == Some(appear_as.as_str())
+                    });
                     // C reports an unknown object with impossible().
                     if let Some(i) = found {
                         let target_monster = game.monsters.get_mut(monster);
@@ -497,7 +498,7 @@ fn create_monster(
         // back unless the script asked for a shape.
         let (shifter_species, data) = (target_monster.shapeshifter_species, target_monster.species);
         let shifted_vampire = target_monster.is_vampire_shapeshifter()
-            && !game.monster_types[data.index()].is_vampire();
+            && !game.catalog.monster_types[data.index()].is_vampire();
         if shifted_vampire && m.appearance_type != APPEARANCE_MONSTER {
             game.change_shape(monster, Some(shifter_species), false, false);
         }

@@ -556,7 +556,7 @@ impl Game {
                 } else {
                     let what = self.simple_type_name(ObjectTypeId(appearance as i16));
                     let what = self.the_upper(&what);
-                    let color = self.object_types.types[appearance as usize].color;
+                    let color = self.catalog.object_types.types[appearance as usize].color;
                     let color = crate::action::apply::OBJ_COLORS[color as usize];
                     self.print_monster_message(
                         Some(monster),
@@ -823,7 +823,7 @@ impl Game {
             }
             APPEARANCE_MONSTER => {
                 if how.other_monsters {
-                    let shown = &self.monster_types[m.appearance as usize];
+                    let shown = &self.catalog.monster_types[m.appearance as usize];
                     let name = crate::monster::names::species_name(shown, m.female);
                     if how.prefix {
                         text.push_str(", masquerading as ");

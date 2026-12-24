@@ -89,7 +89,7 @@ impl Game {
             if self.context.action.no_pickup {
                 let old_glyph = self.glyph_at(boulder_x, boulder_y);
                 self.feel_location(boulder_x, boulder_y);
-                if self.monster_types[self.hero.current_species.index()].throws_rocks() {
+                if self.catalog.monster_types[self.hero.current_species.index()].throws_rocks() {
                     let how = self.hero_locomotion("step");
                     self.you(&format!("{how} over a boulder here."));
                     self.sokoban_guilt();
@@ -118,7 +118,7 @@ impl Game {
                 self.you(&format!("don't have enough leverage to push {what}."));
                 return -1;
             }
-            if self.monster_types[self.hero.current_species.index()].is_very_small()
+            if self.catalog.monster_types[self.hero.current_species.index()].is_very_small()
                 && self.hero.steed.is_none()
             {
                 if self.blind() {
@@ -438,7 +438,8 @@ impl Game {
         } else {
             String::new()
         };
-        let easy_push = self.monster_types[self.hero.current_species.index()].throws_rocks()
+        let easy_push = self.catalog.monster_types[self.hero.current_species.index()]
+            .throws_rocks()
             || self.hero.steed.is_some();
         if let Some(steed) = self.hero.steed {
             if give_message {
@@ -529,7 +530,7 @@ impl Game {
         boulder_x: i16,
         boulder_y: i16,
     ) -> i32 {
-        if self.monster_types[self.hero.current_species.index()].throws_rocks() {
+        if self.catalog.monster_types[self.hero.current_species.index()].throws_rocks() {
             // Similar exception as when lifting one.
             let can_pick_up = !self.topology.in_sokoban(self.hero.level)
                 && (self.inventory_count(false) < 52
@@ -598,7 +599,7 @@ impl Game {
             let object = self.objects.get(corpse);
             let species = object.corpse_species;
             if object.kind != CORPSE
-                || !(self.monster_types[species as usize].is_rider()
+                || !(self.catalog.monster_types[species as usize].is_rider()
                     || species == i32::from(PM_WIZARD_OF_YENDOR.0))
             {
                 continue;

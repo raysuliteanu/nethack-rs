@@ -161,7 +161,7 @@ impl Game {
     /// C: detect.c:o_material()
     fn object_of_material(&self, object: ObjectId, material: u8) -> Option<ObjectId> {
         let o = self.objects.get(object);
-        if self.object_types.types[o.kind.index()].material == material {
+        if self.catalog.object_types.types[o.kind.index()].material == material {
             return Some(object);
         }
         self.objects
@@ -208,7 +208,8 @@ impl Game {
             return pile.is_none()
                 && monster.is_none_or(|m| self.monsters.get(m).inventory.is_none());
         }
-        let shown = &self.object_types.types[crate::command::look::glyph_object(glyph).index()];
+        let shown =
+            &self.catalog.object_types.types[crate::command::look::glyph_object(glyph).index()];
         let sought = if gold_too && shown.material == GOLD {
             Sought::Gold
         } else if class != 0 && shown.class == class {
@@ -592,7 +593,8 @@ impl Game {
             let m = g.monsters.get(monster);
             cursed
                 && m.appearance_kind() == APPEARANCE_OBJECT
-                && (class == 0 || class == g.object_types.types[m.appearance as usize].class)
+                && (class == 0
+                    || class == g.catalog.object_types.types[m.appearance as usize].class)
         };
         let gold_too = class == 0 || class == COIN_CLASS;
         for monster in self.detectable_monsters() {
@@ -801,7 +803,7 @@ impl Game {
             };
             if kind == GOLD_PIECE {
                 self.rng.roll(10);
-            } else if self.object_types.types[kind.index()].merge {
+            } else if self.catalog.object_types.types[kind.index()].merge {
                 self.rng.roll(2);
             }
             let species = self.rng.below(i32::from(NUMMONS)); // For a corpse.

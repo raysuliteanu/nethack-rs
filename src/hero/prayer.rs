@@ -1023,8 +1023,10 @@ impl Game {
 
     /// The hero's god makes `artifact`, of `kind`, out of `object` or anew.
     fn god_makes_artifact(&mut self, object: ObjectId, artifact: ArtifactNumber) -> ObjectId {
-        let name =
-            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(artifact.0));
+        let name = crate::object::artifact::artifact_name(
+            &self.catalog.artifacts.list,
+            i32::from(artifact.0),
+        );
         self.name_object(object, name, ONAME_GIFT | ONAME_KNOW_ARTI)
     }
 
@@ -1068,8 +1070,10 @@ impl Game {
         } else {
             LONG_SWORD
         };
-        let sword_name =
-            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(sword.0));
+        let sword_name = crate::object::artifact::artifact_name(
+            &self.catalog.artifacts.list,
+            i32::from(sword.0),
+        );
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
         use crate::command::chronicle::{
@@ -1214,7 +1218,7 @@ impl Game {
             let wanted = if kind == SPE_BLANK_PAPER {
                 // Blank paper is acceptable if not discovered yet or if hero
                 // has a magic marker to write something on it.
-                !self.object_types.types[kind.index()].name_known
+                !self.catalog.object_types.types[kind.index()].name_known
                     || self.carrying(MAGIC_MARKER).is_some()
             } else {
                 let skill = self.spell_skill_type(kind);
@@ -1226,7 +1230,7 @@ impl Game {
             if wanted {
                 break;
             }
-            let first = ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16);
+            let first = ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16);
             let kind = self.random_type_in_range(first, SPE_BLANK_PAPER);
             self.objects.get_mut(book).kind = kind;
         }
@@ -1236,7 +1240,7 @@ impl Game {
         let knowledge = self.spell_knowledge(kind);
         if kind != SPE_BLANK_PAPER && self.rng.below(4) == 0 && knowledge != SpellKnowledge::Fresh {
             if let Some(letter) = self.learn_spell_at_once(kind) {
-                let name = self.object_types.types[kind.index()]
+                let name = self.catalog.object_types.types[kind.index()]
                     .name
                     .unwrap_or_default();
                 let letter = char::from(letter);
@@ -2099,7 +2103,7 @@ impl Game {
         {
             return 0;
         }
-        let value = i32::from(self.monster_types[o.corpse_species as usize].difficulty) + 1;
+        let value = i32::from(self.catalog.monster_types[o.corpse_species as usize].difficulty) + 1;
         if o.nutrition_left != 0 {
             self.eaten_portion(value, offering)
         } else {
@@ -2116,7 +2120,7 @@ impl Game {
             return 0;
         }
         let species = self.objects.get(offering).corpse_species as usize;
-        let t = self.monster_types[species];
+        let t = self.catalog.monster_types[species];
         let own = self.hero.alignment.kind;
         if t.is_undead() {
             // Not demons--no demon corpses. Reaching the second part means
@@ -2179,7 +2183,7 @@ impl Game {
             return;
         }
         let species = self.objects.get(offering).corpse_species as usize;
-        if self.monster_types[species].your_race(self.race.self_mask) {
+        if self.catalog.monster_types[species].your_race(self.race.self_mask) {
             self.sacrifice_own_race(offering, high, altar);
             return;
         }

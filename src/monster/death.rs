@@ -66,7 +66,7 @@ impl Game {
         self.topology.is_named(self.hero.level, "rogue")
             || !self.level.death_drops
             || (self.level.graveyard
-                && self.monster_types[species.index()].is_undead()
+                && self.catalog.monster_types[species.index()].is_undead()
                 && self.rng.below(3) != 0)
     }
 
@@ -74,7 +74,7 @@ impl Game {
     /// C macro: mon.c:KEEPTRAITS()
     fn corpse_keeps_traits(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species.index()];
+        let t = &self.catalog.monster_types[m.species.index()];
         m.is_shopkeeper
             || m.tameness != 0
             || t.unique_corpse_statue()
@@ -108,7 +108,7 @@ impl Game {
     /// C: mon.c:make_corpse()
     fn make_monster_corpse(&mut self, monster: MonsterId, flags: i8) -> Option<ObjectId> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         let buried = flags & CORPSTAT_BURIED != 0;
         let mut flags = flags;
@@ -269,7 +269,7 @@ impl Game {
             _ => ordinary = true,
         }
         if ordinary {
-            if self.monster_vitals[species.index()]
+            if self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
             {
@@ -320,7 +320,8 @@ impl Game {
     /// C: mon.c:mlifesaver()
     pub(crate) fn monster_life_saver(&self, monster: MonsterId) -> Option<ObjectId> {
         let m = self.monsters.get(monster);
-        if self.monster_types[m.species.index()].nonliving() && !m.is_vampire_shapeshifter() {
+        if self.catalog.monster_types[m.species.index()].nonliving() && !m.is_vampire_shapeshifter()
+        {
             return None;
         }
         self.which_armor(monster, W_AMUL)
@@ -369,7 +370,7 @@ impl Game {
         self.monster_uses_up(monster, amulet);
         // The amulet is gone; it may want another.
         self.check_gear_next_turn(monster);
-        let survives = !self.monster_vitals[species.index()]
+        let survives = !self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GENOD);
         let m = self.monsters.get_mut(monster);
@@ -397,7 +398,7 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         if own_species < LOW_PM
             || own_species == m.species
-            || self.monster_vitals[own_species.index()]
+            || self.catalog.monster_vitals[own_species.index()]
                 .flags
                 .intersects(G_GENOD)
         {
@@ -546,18 +547,18 @@ impl Game {
             if m.shapeshifter_species >= LOW_PM {
                 m.shapeshifter_species = NON_PM;
             }
-            m.set_monster_species(&self.monster_types, species);
+            m.set_monster_species(&self.catalog.monster_types, species);
         }
         // If it's a mimic or similar, its type counts as killed; `died` stops
         // at 255, which is used by extinction.
         let m = self.monsters.get(monster);
         let (species, id) = (m.species, m.id);
-        let vitals = &mut self.monster_vitals[species.index()];
+        let vitals = &mut self.catalog.monster_vitals[species.index()];
         vitals.died = vitals.died.saturating_add(1);
         if id == self.quest_status.leader_id {
             self.quest_status.leader_is_dead = true;
         }
-        if self.monster_types[species.index()].symbol == S_KOP {
+        if self.catalog.monster_types[species.index()].symbol == S_KOP {
             // Dead Kops may come back.
             let stairs = self
                 .level
@@ -596,7 +597,7 @@ impl Game {
         was_swallowed: bool,
     ) -> bool {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (mut killer, mut was_swallowed) = (killer, was_swallowed);
         if killer.is_none()
             && let Some(swallower) = self.context.death_state.swallower
@@ -717,7 +718,7 @@ impl Game {
         // (See m_detach().)
         self.monsters.get_mut(monster).trapped = false;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
         // Tiny monsters may leave only a rock.
         let makes_statue = t.size > MZ_TINY
@@ -1109,10 +1110,10 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         // Might be here after swallowed; might be here after a boulder.
         if self.rng.below(6) == 0
-            && !self.monster_vitals[m.species.index()].flags.intersects(STATUS_NO_CORPSE)
+            && !self.catalog.monster_vitals[m.species.index()].flags.intersects(STATUS_NO_CORPSE)
             // No extra item from swallower or steed.
             && !self.hero_at(x, y)
             // No extra item from kops -- too easy to abuse.
@@ -1123,7 +1124,7 @@ impl Game {
             let object = self.make_random_object(crate::object::creation::RANDOM_CLASS, true);
             let o = self.objects.get(object);
             let (class, kind, artifact, weight) = (o.class, o.kind, o.artifact, o.weight);
-            let big = self.object_types.types[kind.index()].big;
+            let big = self.catalog.object_types.types[kind.index()].big;
             // Don't create large objects from small monsters.
             if class == FOOD_CLASS && !t.flags2.intersects(M2_COLLECT) && artifact == 0 {
                 self.destroy_object(object);
@@ -1176,7 +1177,7 @@ impl Game {
     /// C: mon.c:xkilled()
     fn after_hero_kill(&mut self, dead: &crate::monster::Monster) {
         let species = dead.species;
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         // Punish bad behaviour.
         if t.is_human()
             && !t.always_hostile()
@@ -1202,7 +1203,7 @@ impl Game {
             self.you_feel("guilty...");
         }
         // Give experience points.
-        let died = i32::from(self.monster_vitals[species.index()].died);
+        let died = i32::from(self.catalog.monster_vitals[species.index()].died);
         let experience = self.experience_for_kill(dead, died);
         self.more_experienced(experience, 0);
         self.check_new_experience_level();
@@ -1281,7 +1282,7 @@ impl Game {
     /// C: exper.c:experience()
     pub(crate) fn experience_for_kill(&self, dead: &crate::monster::Monster, killed: i32) -> i32 {
         const NORMAL_SPEED: i32 = crate::game_loop::NORMAL_SPEED;
-        let t = &self.monster_types[dead.species.index()];
+        let t = &self.catalog.monster_types[dead.species.index()];
         let level = i32::from(dead.level);
         let mut experience = 1 + level * level;
         // For higher ac values, give extra experience.
@@ -1388,7 +1389,7 @@ impl Game {
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         if m.is_vampire_shapeshifter() {
             if own_species == species
-                || self.monster_vitals[own_species.index()]
+                || self.catalog.monster_vitals[own_species.index()]
                     .flags
                     .intersects(G_GENOD)
             {
@@ -1448,7 +1449,7 @@ impl Game {
             return false; // Didn't petrify.
         }
         if own_species >= LOW_PM
-            && self.monster_types[own_species.index()].species_resistance(MR_STONE)
+            && self.catalog.monster_types[own_species.index()].species_resistance(MR_STONE)
         {
             // Sandestins are stoning-immune so if hit by stoning damage they
             // revert to innate shape rather than become a statue.
@@ -1468,7 +1469,7 @@ impl Game {
         if self.resists_stoning(Creature::Monster(monster)) {
             return;
         }
-        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+        let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         if self
@@ -1513,7 +1514,8 @@ impl Game {
         let creature = Creature::Monster(monster);
         let Some(corpse) = self.monsters.get(monster).weapon.filter(|&w| {
             let o = self.objects.get(w);
-            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
+            o.kind == CORPSE
+                && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
         }) else {
             return;
         };

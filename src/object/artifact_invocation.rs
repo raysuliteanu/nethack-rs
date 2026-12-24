@@ -50,7 +50,7 @@ fn invoke_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     };
     let o = game.objects.get(object);
     if o.artifact != 0
-        || game.object_types.types[o.kind.index()].unique
+        || game.catalog.object_types.types[o.kind.index()].unique
         // A fake Amulet, synonymous with the real one.
         || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known)
         // Crystal balls are invoked, not applied, as far as players know.

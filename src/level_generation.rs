@@ -459,7 +459,7 @@ impl Game {
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
         let gone = |game: &Game, species: Species| {
-            game.monster_vitals[species.index()]
+            game.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(G_GONE)
         };
@@ -505,7 +505,7 @@ impl Game {
             .topology
             .ledger_no(self.hero.level)
             .min(self.topology.max_ledger_number());
-        self.object_types.set_gem_probabilities(level);
+        self.catalog.object_types.set_gem_probabilities(level);
     }
 
     /// Starts a new, empty level. The level's object and monster records
@@ -1221,7 +1221,8 @@ impl Game {
                 for _ in 0..passes {
                     let second_object = self.make_random_object(class, false);
                     let level = |game: &Game, o| {
-                        game.object_types.types[game.objects.get(o).kind.index()].spell_level()
+                        game.catalog.object_types.types[game.objects.get(o).kind.index()]
+                            .spell_level()
                     };
                     if level(self, object) <= level(self, second_object) {
                         self.free_object(second_object);
@@ -1544,7 +1545,7 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
     fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
         use nethack_data::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
         let gone = |species: Species| {
-            self.monster_vitals[species.index()]
+            self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(G_GONE)
         };

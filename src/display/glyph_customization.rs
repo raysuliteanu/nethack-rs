@@ -383,7 +383,7 @@ impl Game {
                     NamedGlyphs::MonsterClass(class) => {
                         glyph_is_monster(glyph)
                             && glyph_species(glyph).is_some_and(|species| {
-                                self.monster_types[species.index()].symbol == class
+                                self.catalog.monster_types[species.index()].symbol == class
                             })
                     }
                     NamedGlyphs::Object(object) => {
@@ -457,7 +457,7 @@ impl Game {
         if !std::mem::take(&mut self.options.instance_flags.pending_customizations) {
             return;
         }
-        let appearances: Vec<usize> = (self.object_types.description_index.iter())
+        let appearances: Vec<usize> = (self.catalog.object_types.description_index.iter())
             .map(|&at| at as usize)
             .collect();
         for start in [GLYPH_OBJ_OFF, GLYPH_OBJ_PILETOP_OFF] {

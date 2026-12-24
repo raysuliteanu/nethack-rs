@@ -441,7 +441,7 @@ impl Game {
             return ObjectSuitability::Exclude;
         };
         let o = self.objects.get(object);
-        let oil_known = self.object_types.types[POT_OIL.index()].name_known;
+        let oil_known = self.catalog.object_types.types[POT_OIL.index()].name_known;
         if o.kind == CAN_OF_GREASE || (o.kind == POT_OIL && o.description_known && oil_known) {
             ObjectSuitability::Suggest
         } else if o.class == POTION_CLASS {

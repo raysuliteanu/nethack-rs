@@ -384,7 +384,7 @@ impl Game {
     /// The hero lays an egg, if they can.
     /// C: sit.c:lay_an_egg()
     fn lay_egg(&mut self) -> i32 {
-        let nutrition = i32::from(self.object_types.types[EGG.index()].nutrition);
+        let nutrition = i32::from(self.catalog.object_types.types[EGG.index()].nutrition);
         let in_water = self.creature_type(Creature::Hero).eggs_in_water();
         if !self.flags.female {
             let who = if self.hallucination() {
@@ -530,7 +530,7 @@ impl Game {
             "sit on"
         };
         self.you(&format!("{how} {name}."));
-        if kind == CORPSE && self.monster_types[species as usize].amorphous() {
+        if kind == CORPSE && self.catalog.monster_types[species as usize].amorphous() {
             self.print_message("It's squishy...");
         } else if kind == CREAM_PIE {
             if !self.deaf() {
@@ -538,7 +538,7 @@ impl Game {
             }
             self.use_up_count(object, quantity);
         } else if !matches!(kind, LARGE_BOX | CHEST)
-            && self.object_types.types[kind.index()].material != CLOTH
+            && self.catalog.object_types.types[kind.index()].material != CLOTH
         {
             self.print_message("It's not very comfortable...");
         }

@@ -82,7 +82,7 @@ impl Game {
         // C macro: obj.h:polyfood()
         let polymorphs = corpse
             && (crate::monster::shapechange::shapeshifter_of(species).is_some()
-                || self.monster_types[species.index()].has_damage_type(AD_POLY));
+                || self.catalog.monster_types[species.index()].has_damage_type(AD_POLY));
         if kind == GLOB_OF_GREEN_SLIME {
             self.change_shape(engulfer, Some(PM_GREEN_SLIME), true, false);
         } else if polymorphs {

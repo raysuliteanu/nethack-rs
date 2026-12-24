@@ -205,7 +205,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        let object_class = &self.object_types.types[object_type.index()];
+        let object_class = &self.catalog.object_types.types[object_type.index()];
         let discovered = object_class.name_known;
         let seen = o.description_known;
 
@@ -324,9 +324,15 @@ impl Game {
         };
         item.discovery = if !seen {
             1
-        } else if discovered || self.object_types.description(object_type.index()).is_none() {
+        } else if discovered
+            || self
+                .catalog
+                .object_types
+                .description(object_type.index())
+                .is_none()
+        {
             4
-        } else if self.object_types.called_names[object_type.index()].is_some() {
+        } else if self.catalog.object_types.called_names[object_type.index()].is_some() {
             3
         } else {
             2
@@ -409,7 +415,7 @@ impl Game {
         if let Some(&d) = diffs.iter().find(|&&d| d != 0) {
             return d;
         }
-        if self.object_types.types[o1.kind.index()].uses_known && o1.class != FOOD_CLASS {
+        if self.catalog.object_types.types[o1.kind.index()].uses_known && o1.class != FOOD_CLASS {
             let special =
                 |o: &crate::object::Object| if o.known { i32::from(o.special) } else { -1000 };
             return special(o2) - special(o1);
@@ -1129,7 +1135,7 @@ impl Game {
     pub(crate) fn empty_handed(&self) -> &'static str {
         if self.worn.gloves.is_some() {
             "empty handed"
-        } else if self.monster_types[self.hero.current_species.index()].humanoid() {
+        } else if self.catalog.monster_types[self.hero.current_species.index()].humanoid() {
             "bare handed"
         } else {
             "not wielding anything"
@@ -2681,7 +2687,7 @@ impl Game {
             }
         }
         self.destroy_object(object);
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
             self.hero_hide_under();
         }
@@ -2975,7 +2981,7 @@ impl Game {
             && o.class == SCROLL_CLASS
             && object_type != SCR_BLANK_PAPER
             && !self.blind()
-            && !self.object_types.types[object_type.index()].name_known
+            && !self.catalog.object_types.types[object_type.index()].name_known
         {
             // Archeologists can read a scroll's label.
             self.observe_object(object);

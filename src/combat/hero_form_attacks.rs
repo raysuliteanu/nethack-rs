@@ -432,7 +432,7 @@ impl Game {
             let kind = worn
                 .filter(|_| sears)
                 .map_or(STRANGE_OBJECT, |r| g.objects.get(r).kind);
-            let silver = g.object_types.types[kind.index()].material == SILVER && known;
+            let silver = g.catalog.object_types.types[kind.index()].material == SILVER && known;
             (kind, known, silver)
         };
         let (left_kind, left_known, left_silver) = ring(self, self.worn.left_ring, left);
@@ -1159,7 +1159,7 @@ impl Game {
         let whose = possessive(&self.monster_name(monster));
         let why = if greased { "greased" } else { "slippery" };
         // Avoid "slippery slippery cloak" for undiscovered oilskin cloak.
-        let what = if greased || self.object_types.types[kind.index()].name_known {
+        let what = if greased || self.catalog.object_types.types[kind.index()].name_known {
             self.object_name(object)
         } else {
             self.armor_simple_name(object)
@@ -1381,7 +1381,10 @@ impl Game {
             let name = self.monster_name(monster);
             let (he, his) =
                 self.in_call_order(|g| g.monster_he(monster), |g| g.monster_his(monster));
-            let gender = self.monsters.get(monster).gender(&self.monster_types);
+            let gender = self
+                .monsters
+                .get(monster)
+                .gender(&self.catalog.monster_types);
             let nymph = self.creature_type(Creature::Hero).symbol == S_NYMPH;
             if nymph && gender == i32::from(self.hero.own_female) {
                 let he = capitalized(he.to_string());
@@ -1707,7 +1710,7 @@ impl Game {
             ));
         } else {
             let mut turns = 1 + (t.corpse_weight as i32 >> 8);
-            let no_corpse = self.monster_vitals[species.index()]
+            let no_corpse = self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE);
             if self.leaves_corpse(monster, Some(Creature::Hero), true) && !no_corpse {

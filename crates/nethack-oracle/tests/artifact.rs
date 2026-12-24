@@ -35,7 +35,7 @@ fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
 
 /// The port's `artidisco[]` as C holds it, an empty slot as 0.
 fn discoveries(game: &Game) -> Vec<i16> {
-    let numbers = game.artifacts.discovered.iter();
+    let numbers = game.catalog.artifacts.discovered.iter();
     numbers.map(|d| d.map_or(0, |a| a.0)).collect()
 }
 
@@ -48,7 +48,7 @@ fn c_str(p: *const std::ffi::c_char) -> Option<String> {
 fn artifact_names_match_c() {
     let mut oracle = Oracle::new();
     let game = start(&mut oracle, "Kni", 1);
-    let list = &game.artifacts.list;
+    let list = &game.catalog.artifacts.list;
     for m in -1..=i32::from(NROFARTIFACTS) + 1 {
         // SAFETY: artiname() checks its argument.
         let c_name = c_str(unsafe { c::artiname(m) }).expect("artiname");
@@ -91,7 +91,7 @@ fn restricted_names_match_c() {
     let mut oracle = Oracle::new();
     for (role, seed) in [("Arc", 1), ("Val", 2), ("Sam", 3)] {
         let mut game = start(&mut oracle, role, seed);
-        let names: Vec<&str> = game.artifacts.list[1..]
+        let names: Vec<&str> = game.catalog.artifacts.list[1..]
             .iter()
             .take_while(|a| a.object_type != ObjectTypeId(0))
             .map(|a| a.name.expect("named"))
@@ -128,10 +128,14 @@ fn existence_and_discoveries_match_c() {
     let mut oracle = Oracle::new();
     for seed in 1..=5 {
         let mut game = start(&mut oracle, "Val", seed);
-        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: init");
+        assert_eq!(
+            c_artiexist(),
+            game.catalog.artifacts.states,
+            "seed {seed}: init"
+        );
         assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: init");
         // Make every artifact that can be made from an ordinary object.
-        let types: Vec<ObjectTypeId> = game.artifacts.list[1..]
+        let types: Vec<ObjectTypeId> = game.catalog.artifacts.list[1..]
             .iter()
             .take_while(|a| a.object_type != ObjectTypeId(0))
             .map(|a| a.object_type)
@@ -167,7 +171,11 @@ fn existence_and_discoveries_match_c() {
         let rust_luck = game.make_object(LUCKSTONE, false, false);
         // SAFETY: luck is live.
         assert!(unsafe { c::confers_luck(luck) } != 0 && game.confers_luck(rust_luck));
-        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: found");
+        assert_eq!(
+            c_artiexist(),
+            game.catalog.artifacts.states,
+            "seed {seed}: found"
+        );
 
         // Discover artifacts in a seeded order, some twice.
         for i in 0..2 * i32::from(NROFARTIFACTS) {
@@ -190,7 +198,11 @@ fn existence_and_discoveries_match_c() {
         // SAFETY: the oracle owns the C globals.
         unsafe { c::init_artifacts() };
         game.init_artifacts();
-        assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: reinit");
+        assert_eq!(
+            c_artiexist(),
+            game.catalog.artifacts.states,
+            "seed {seed}: reinit"
+        );
         assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: reinit");
     }
 }

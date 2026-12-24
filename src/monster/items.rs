@@ -144,7 +144,8 @@ impl Game {
     /// Whether `object`'s appearance is `description`.
     /// C: o_init.c:objdescr_is()
     pub(crate) fn looks_like(&self, object: ObjectId, description: &str) -> bool {
-        self.object_types
+        self.catalog
+            .object_types
             .description(self.objects.get(object).kind.index())
             == Some(description)
     }
@@ -173,7 +174,7 @@ impl Game {
         let class = self.objects.get(object).class;
         if class == POTION_CLASS {
             for (look, species) in [("milky", PM_GHOST), ("smoky", PM_DJINNI)] {
-                let vitals = self.monster_vitals[species.index()];
+                let vitals = self.catalog.monster_vitals[species.index()];
                 if !self.looks_like(object, look)
                     || vitals.flags.intersects(G_GONE)
                     || self.rng.below(13 + 2 * i32::from(vitals.born)) != 0
@@ -484,7 +485,7 @@ impl Game {
         trying_to_flee: bool,
     ) -> Option<(Defense, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let creature = Creature::Monster(monster);
         let stuck = self.hero.stuck_to == Some(monster);
         if t.is_animal() || t.mindless() {
@@ -554,9 +555,10 @@ impl Game {
         // use it now even if 'mtmp' isn't wounded.
         let hero_wields_cockatrice = self.worn.weapon.is_some_and(|w| {
             let o = self.objects.get(w);
-            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
+            o.kind == CORPSE
+                && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
         });
-        let golem_genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+        let golem_genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         if !m.peaceful
@@ -728,7 +730,7 @@ impl Game {
         stuck: bool,
     ) -> Option<(Defense, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
         if stuck || t.speed == 0 || m.trapped {
             return None; // Fleeing by stairs or traps is not possible.
@@ -1431,7 +1433,7 @@ impl Game {
         monster: MonsterId,
     ) -> Option<(Offense, ObjectId)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         if m.peaceful || t.is_animal() || t.mindless() || t.has_no_hands() {
             return None;
         }
@@ -1730,7 +1732,7 @@ impl Game {
         monster: MonsterId,
     ) -> Option<(MiscUse, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         if t.is_animal() || t.mindless() {
             return None;
         }
@@ -2392,7 +2394,7 @@ impl Game {
     pub(super) fn seeks_item(&self, monster: MonsterId, object: ObjectId) -> bool {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species.index()];
+        let t = &self.catalog.monster_types[m.species.index()];
         let o = self.objects.get(object);
         let kind = o.kind;
         // Don't let monsters interact with protected items on the floor.
@@ -2413,7 +2415,7 @@ impl Game {
             WAN_SPEED_MONSTER | POT_SPEED => return m.speed != MFAST,
             _ => {}
         }
-        let corpse_type = || &self.monster_types[o.corpse_species as usize];
+        let corpse_type = || &self.catalog.monster_types[o.corpse_species as usize];
         match o.class {
             WAND_CLASS => {
                 o.special > 0
@@ -2422,7 +2424,10 @@ impl Game {
                         WAN_POLYMORPH => t.difficulty < 6,
                         WAN_STRIKING | WAN_UNDEAD_TURNING | WAN_TELEPORTATION
                         | WAN_CREATE_MONSTER => true,
-                        _ => i32::from(self.object_types.types[kind.index()].direction) == RAY,
+                        _ => {
+                            i32::from(self.catalog.object_types.types[kind.index()].direction)
+                                == RAY
+                        }
                     }
             }
             POTION_CLASS => {
@@ -2533,7 +2538,7 @@ impl Game {
                 // don't.
                 o.corpse_species != i32::from(NON_PM.0)
                     && (o.corpse_species == i32::from(PM_LIZARD.0)
-                        || self.monster_types[o.corpse_species as usize].acidic())
+                        || self.catalog.monster_types[o.corpse_species as usize].acidic())
             }
             _ => false,
         }
@@ -2572,7 +2577,7 @@ impl Game {
                 o.kind == TIN_OPENER
                     || (o.class == WEAPON_CLASS
                         && matches!(
-                            SkillKind(self.object_types.types[o.kind.index()].subtype),
+                            SkillKind(self.catalog.object_types.types[o.kind.index()].subtype),
                             P_DAGGER | P_KNIFE
                         ))
             })
@@ -2594,7 +2599,8 @@ impl Game {
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         let tinned = kind == TIN;
         let food = kind == CORPSE || tinned;
-        let acid = kind == POT_ACID || (food && self.monster_types[species as usize].acidic());
+        let acid =
+            kind == POT_ACID || (food && self.catalog.monster_types[species as usize].acidic());
         let lizard = food && species == i32::from(PM_LIZARD.0);
         let nutrition = if food {
             self.pet_nutrition(monster, object) // Also sets meating.
@@ -2751,7 +2757,8 @@ impl Game {
         monster: crate::game::MonsterId,
     ) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        let difficulty =
+            i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }
@@ -2811,7 +2818,8 @@ impl Game {
     /// C: muse.c:rnd_misc_item()
     pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        let difficulty =
+            i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }
@@ -2865,7 +2873,8 @@ impl Game {
         monster: crate::game::MonsterId,
     ) -> ObjectTypeId {
         let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
+        let difficulty =
+            i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }

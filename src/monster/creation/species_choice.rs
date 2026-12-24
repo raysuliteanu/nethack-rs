@@ -178,11 +178,14 @@ impl Game {
     /// Whether monster type `species` is too rare for random generation here.
     /// C: makemon.c:uncommon()
     fn uncommon(&self, species: usize) -> bool {
-        let m = &self.monster_types[species];
+        let m = &self.catalog.monster_types[species];
         if m.generation_flags.intersects(G_NOGEN | G_UNIQ) {
             return true;
         }
-        if self.monster_vitals[species].flags.intersects(G_GONE) {
+        if self.catalog.monster_vitals[species]
+            .flags
+            .intersects(G_GONE)
+        {
             return true;
         }
         if self.hero_in_gehennom() {
@@ -271,7 +274,7 @@ impl Game {
         let mut total_weight = 0;
         let mut selected = None;
         for species in LOW_PM.index()..SPECIAL_PM.index() {
-            let monster_type = self.monster_types[species];
+            let monster_type = self.catalog.monster_types[species];
             if monster_type.too_weak(min_level) || monster_type.too_strong(max_level) {
                 continue;
             }
@@ -338,15 +341,18 @@ impl Game {
             return None;
         }
         let generation_order = Arc::clone(
-            self.monster_generation_order
-                .get_or_insert_with(|| Arc::new(MonsterGenerationOrder::new(&self.monster_types))),
+            self.catalog
+                .monster_generation_order
+                .get_or_insert_with(|| {
+                    Arc::new(MonsterGenerationOrder::new(&self.catalog.monster_types))
+                }),
         );
         let species_at = |i: usize| generation_order.order[i] as usize;
         let zero_frequency_for_entire_class =
             generation_order.class_max_frequency[class as usize] == 0;
         let special = SPECIAL_PM.index();
         let mut first = LOW_PM.index();
-        while first < special && self.monster_types[species_at(first)].symbol != class {
+        while first < special && self.catalog.monster_types[species_at(first)].symbol != class {
             first += 1;
         }
         if first == special {
@@ -362,10 +368,10 @@ impl Game {
         let mut class_counts = vec![0i32; special + 1];
         let mut count = 0;
         let mut last = first;
-        while last < special && self.monster_types[species_at(last)].symbol == class {
+        while last < special && self.catalog.monster_types[species_at(last)].symbol == class {
             let m = species_at(last);
             if attack_type != A_NONE
-                && sign_of(i32::from(self.monster_types[m].alignment))
+                && sign_of(i32::from(self.catalog.monster_types[m].alignment))
                     != sign_of(i32::from(attack_type))
             {
                 last += 1;
@@ -378,19 +384,19 @@ impl Game {
             excluded_generation &= !class_flags;
             if self.can_generate(m, excluded_vitals, excluded_generation) {
                 if count != 0
-                    && self.monster_types[m].too_strong(max_level)
-                    && self.monster_types[m].difficulty
-                        > self.monster_types[species_at(last - 1)].difficulty
+                    && self.catalog.monster_types[m].too_strong(max_level)
+                    && self.catalog.monster_types[m].difficulty
+                        > self.catalog.monster_types[species_at(last - 1)].difficulty
                     && self.rng.below(2) != 0
                 {
                     break;
                 }
-                let mut k = i32::from(self.monster_types[m].generation_flags.frequency());
+                let mut k = i32::from(self.catalog.monster_types[m].generation_flags.frequency());
                 if k == 0 && zero_frequency_for_entire_class {
                     k = 1;
                 }
                 if k > 0 {
-                    let monster_type = self.monster_types[m];
+                    let monster_type = self.catalog.monster_types[m];
                     class_counts[m] = k + 1
                         - i32::from(
                             self.adjusted_level(&monster_type) > self.hero.experience_level * 2,
@@ -422,8 +428,10 @@ impl Game {
         vitals_mask: SpeciesStatus,
         generation_mask: GenerationFlags,
     ) -> bool {
-        let monster_type = &self.monster_types[species];
-        !self.monster_vitals[species].flags.intersects(vitals_mask)
+        let monster_type = &self.catalog.monster_types[species];
+        !self.catalog.monster_vitals[species]
+            .flags
+            .intersects(vitals_mask)
             && !monster_type.generation_flags.intersects(generation_mask)
             && !monster_type.is_placeholder()
             && monster_type.index != i32::from(PM_MAIL_DAEMON.0)
@@ -435,7 +443,7 @@ impl Game {
     pub(crate) fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
         let monster_level = i32::from(monster_type.level);
         if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR.0) {
-            let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR.index()].died);
+            let died = i32::from(self.catalog.monster_vitals[PM_WIZARD_OF_YENDOR.index()].died);
             return (monster_level + died).min(49);
         }
         if monster_level > 49 {
@@ -466,7 +474,9 @@ impl Game {
         };
         if count != NON_PM
             && self.rng.below(5) != 0
-            && !self.monster_vitals[count.index()].flags.intersects(G_GENOD)
+            && !self.catalog.monster_vitals[count.index()]
+                .flags
+                .intersects(G_GENOD)
         {
             return Some(count);
         }

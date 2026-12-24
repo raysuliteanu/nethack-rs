@@ -833,6 +833,56 @@ impl Default for Context {
     }
 }
 
+/// What this game knows of the kinds of things: the object and monster types
+/// as this game shuffled and changed them, the monster records, the artifacts,
+/// the names given to fruits, and monster tables read when first needed.
+pub struct Catalog {
+    /// The object types, with each class's first entry and total
+    /// probability.
+    /// C: objects
+    pub object_types: ObjectTypes,
+    /// The monster types; `role_init()` changes the quest
+    /// monsters for each game.
+    /// C: mons[]
+    pub monster_types: Vec<MonsterType>,
+    /// One per monster type.
+    /// C: svm.mvitals
+    pub monster_vitals: Vec<MonsterVitals>,
+    /// The artifacts of this game.
+    pub artifacts: crate::object::artifact::Artifacts,
+    /// The names given to slime molds, newest first.
+    /// C: gf.ffruit
+    pub(crate) fruits: Vec<crate::object::names::Fruit>,
+    /// C: mongen_order[]
+    pub(crate) monster_generation_order:
+        Option<std::sync::Arc<crate::monster::creation::species_choice::MonsterGenerationOrder>>,
+    /// Capitalized monster names that take "the", read when first needed.
+    /// C: CapMons
+    pub(crate) capitalized_monsters: Option<Vec<String>>,
+    /// The player's own fruit.
+    /// C: svp.pl_fruit
+    pub(crate) player_fruit: String,
+    /// The names of slime molds in bones being read.
+    /// C: go.oldfruit
+    pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
+}
+
+impl Default for Catalog {
+    fn default() -> Self {
+        Self {
+            object_types: ObjectTypes::default(),
+            monster_types: MONSTERS.to_vec(),
+            monster_vitals: vec![MonsterVitals::default(); MONSTERS.len() - 1],
+            artifacts: crate::object::artifact::Artifacts::default(),
+            fruits: Vec::new(),
+            monster_generation_order: None,
+            capitalized_monsters: None,
+            player_fruit: "slime mold".to_owned(),
+            bones_fruits: Vec::new(),
+        }
+    }
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -856,17 +906,9 @@ pub struct Game {
     pub context: Context,
     /// The turn counter and the time of day.
     pub clock: Clock,
-    /// The object types, with each class's first entry and total
-    /// probability.
-    /// C: objects
-    pub object_types: ObjectTypes,
-    /// The monster types; `role_init()` changes the quest
-    /// monsters for each game.
-    /// C: mons[]
-    pub monster_types: Vec<MonsterType>,
-    /// One per monster type.
-    /// C: svm.mvitals
-    pub monster_vitals: Vec<MonsterVitals>,
+    /// The object and monster types, the monster records, the artifacts and the
+    /// fruits: what this game knows of the kinds of things.
+    pub catalog: Catalog,
     /// The hero's role and race, which `role_init()` copies from the tables
     /// and adjusts.
     /// C: gu.urole
@@ -960,34 +1002,17 @@ pub struct Game {
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
-    /// The artifacts of this game.
-    pub artifacts: crate::object::artifact::Artifacts,
-    /// The names given to slime molds, newest first.
-    /// C: gf.ffruit
-    pub(crate) fruits: Vec<crate::object::names::Fruit>,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
     pub(crate) oracle_offsets: Option<Vec<usize>>,
-    /// C: mongen_order[]
-    pub(crate) monster_generation_order:
-        Option<std::sync::Arc<crate::monster::creation::species_choice::MonsterGenerationOrder>>,
-    /// Capitalized monster names that take "the", read when first needed.
-    /// C: CapMons
-    pub(crate) capitalized_monsters: Option<Vec<String>>,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
     pub(crate) user_name_length: usize,
-    /// The player's own fruit.
-    /// C: svp.pl_fruit
-    pub(crate) player_fruit: String,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
-    /// The names of slime molds in bones being read.
-    /// C: go.oldfruit
-    pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -1026,9 +1051,7 @@ impl Game {
             options: Options::default(),
             context: Context::default(),
             clock: Clock::default(),
-            object_types: ObjectTypes::default(),
-            monster_types: MONSTERS.to_vec(),
-            monster_vitals: vec![MonsterVitals::default(); MONSTERS.len() - 1],
+            catalog: Catalog::default(),
             // C's zeroed globals; the tables' terminators are all zero.
             role: ROLES[NUM_ROLES],
             race: RACES[RACES.len() - 1],
@@ -1069,15 +1092,9 @@ impl Game {
             level_extras: LevelExtras::default(),
             level_generation: Default::default(),
             core_script: Default::default(),
-            artifacts: crate::object::artifact::Artifacts::default(),
-            fruits: Vec::new(),
             oracle_offsets: None,
-            monster_generation_order: None,
-            capitalized_monsters: None,
             user_name_length: 0,
-            player_fruit: "slime mold".to_owned(),
             last_killer: Default::default(),
-            bones_fruits: Vec::new(),
             strong_seed: None,
         }
     }
@@ -1150,14 +1167,19 @@ impl Game {
         self.context.action.tribute.enabled = true;
         self.context.action.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
-        for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
+        for (vitals, monster) in self
+            .catalog
+            .monster_vitals
+            .iter_mut()
+            .zip(&self.catalog.monster_types)
+        {
             vitals.flags = if monster.generation_flags.intersects(G_NOCORPSE) {
                 STATUS_NO_CORPSE
             } else {
                 SpeciesStatus::empty()
             };
         }
-        self.object_types.init_objects(&mut self.rng);
+        self.catalog.object_types.init_objects(&mut self.rng);
         self.flags.pantheon = -1; // role_init() sets it
         self.role_init();
 

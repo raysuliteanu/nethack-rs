@@ -1055,7 +1055,7 @@ impl Game {
                 {
                     if !self.flags.made_fruit {
                         replaced = self
-                            .fruit_from_name(self.player_fruit.as_bytes(), false)
+                            .fruit_from_name(self.catalog.player_fruit.as_bytes(), false)
                             .ok();
                     }
                     if replaced.is_none() && highest >= 100 {
@@ -1066,15 +1066,15 @@ impl Game {
                 name
             }
         };
-        self.player_fruit = sanitized(&name_up_to_comma(&name, FRUIT_NAME_SIZE));
-        if self.player_fruit.is_empty() {
-            self.player_fruit = "slime mold".to_owned();
+        self.catalog.player_fruit = sanitized(&name_up_to_comma(&name, FRUIT_NAME_SIZE));
+        if self.catalog.player_fruit.is_empty() {
+            self.catalog.player_fruit = "slime mold".to_owned();
         }
         if !self.options.state.initial {
-            let name = self.player_fruit.clone();
+            let name = self.catalog.player_fruit.clone();
             self.set_player_fruit(&name, replaced);
             if self.options.state.tells_changes {
-                self.print_message(&format!("Fruit is now \"{}\".", self.player_fruit));
+                self.print_message(&format!("Fruit is now \"{}\".", self.catalog.player_fruit));
             }
         }
         OptionResult::Ok
@@ -2129,7 +2129,7 @@ impl Game {
             O::FontSizeMessage => return or_default(session.wc_font_size_message, DEFAULT),
             O::FontSizeStatus => return or_default(session.wc_font_size_status, DEFAULT),
             O::FontSizeText => return or_default(session.wc_font_size_text, DEFAULT),
-            O::Fruit => &self.player_fruit,
+            O::Fruit => &self.catalog.player_fruit,
             O::HiliteStatus if for_file => "",
             O::HiliteStatus if self.status_highlight_count() != 0 => {
                 "(see \"status highlight rules\" below)"

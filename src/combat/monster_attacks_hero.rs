@@ -1149,7 +1149,7 @@ impl Game {
         };
         let why = if greased { "greased" } else { "slippery" };
         // Avoid "slippery slippery cloak" for undiscovered oilskin cloak.
-        let what = if greased || self.object_types.types[kind.index()].name_known {
+        let what = if greased || self.catalog.object_types.types[kind.index()].name_known {
             self.object_name(object)
         } else {
             "cloak".to_owned()

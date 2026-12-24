@@ -1575,7 +1575,7 @@ impl Game {
                 return;
             }
         }
-        let base = i64::from(self.object_types.types[kind.index()].cost);
+        let base = i64::from(self.catalog.object_types.types[kind.index()].cost);
         if (!saleable && !(container && contents > 0))
             || self.shop_of(shopkeeper).bill_count as usize == BILLSZ
             || matches!(class, BALL_CLASS | CHAIN_CLASS)
@@ -2131,7 +2131,7 @@ impl Game {
             4 if cost < 10 => ".",
             4 if class == FOOD_CLASS => ", gourmets' delight!",
             4 => {
-                let t = &self.object_types.types[kind.index()];
+                let t = &self.catalog.object_types.types[kind.index()];
                 let magic = if t.name_known {
                     t.magic
                 } else {

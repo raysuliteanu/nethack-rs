@@ -142,7 +142,7 @@ impl Game {
             // Activating a figurine provides one way to exceed the maximum
             // number of the target critter created, unless it has a special
             // limit (erinys, Nazgul).
-            let extinct = self.monster_vitals[species.index()]
+            let extinct = self.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(G_EXTINCT);
             if extinct && matches!(species, PM_NAZGUL | PM_ERINYS) {
@@ -315,7 +315,7 @@ impl Game {
         if species == PM_LONG_WORM && self.context.not_on_head {
             species = PM_LONG_WORM_TAIL;
         }
-        let vitals = &mut self.monster_vitals[species.index()];
+        let vitals = &mut self.catalog.monster_vitals[species.index()];
         if !vitals.seen_up_close {
             vitals.seen_up_close = true;
             self.context.action.lifelist.total_seen_upclose += 1;
@@ -329,9 +329,9 @@ impl Game {
             && !m.undetected
             && (m.appearance_kind() == APPEARANCE_NOTHING
                 || m.appearance_kind() == APPEARANCE_MONSTER)
-            && !self.monster_vitals[species.index()].photographed
+            && !self.catalog.monster_vitals[species.index()].photographed
         {
-            self.monster_vitals[species.index()].photographed = true;
+            self.catalog.monster_vitals[species.index()].photographed = true;
             self.context.action.lifelist.total_photographed += 1;
             let is_starting_pet = m.id == self.context.action.starting_pet_id
                 && i32::from(species.0) == self.context.action.starting_pet_species;

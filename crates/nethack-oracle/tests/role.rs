@@ -205,9 +205,12 @@ fn role_init_matches_c() {
                 ),
                 "{context}: leader, nemesis and god genders"
             );
-            assert!(c_monsters() == game.monster_types, "{context}: mons[]");
             assert!(
-                c_objects() == game.object_types.types,
+                c_monsters() == game.catalog.monster_types,
+                "{context}: mons[]"
+            );
+            assert!(
+                c_objects() == game.catalog.object_types.types,
                 "{context}: objects[]"
             );
         }

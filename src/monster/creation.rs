@@ -84,20 +84,20 @@ impl Game {
     pub(crate) fn propagate(&mut self, species: Species, tally: bool, ghostly: bool) -> bool {
         let limit = birth_limit(species);
         let i = species.index();
-        let gone = self.monster_vitals[i].flags.intersects(G_GONE);
-        let result = i32::from(self.monster_vitals[i].born) < limit && !gone;
-        let generation_flags = self.monster_types[i].generation_flags;
+        let gone = self.catalog.monster_vitals[i].flags.intersects(G_GONE);
+        let result = i32::from(self.catalog.monster_vitals[i].born) < limit && !gone;
+        let generation_flags = self.catalog.monster_types[i].generation_flags;
         if generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
-            self.monster_vitals[i].flags |= G_EXTINCT;
+            self.catalog.monster_vitals[i].flags |= G_EXTINCT;
         }
-        if self.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
-            self.monster_vitals[i].born += 1;
+        if self.catalog.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
+            self.catalog.monster_vitals[i].born += 1;
         }
-        if i32::from(self.monster_vitals[i].born) >= limit
+        if i32::from(self.catalog.monster_vitals[i].born) >= limit
             && !generation_flags.intersects(G_NOGEN)
-            && !self.monster_vitals[i].flags.intersects(G_EXTINCT)
+            && !self.catalog.monster_vitals[i].flags.intersects(G_EXTINCT)
         {
-            self.monster_vitals[i].flags |= G_EXTINCT;
+            self.catalog.monster_vitals[i].flags |= G_EXTINCT;
         }
         result
     }
@@ -109,7 +109,7 @@ impl Game {
         monster: crate::game::MonsterId,
         species: Species,
     ) {
-        let monster_type = self.monster_types[species.index()];
+        let monster_type = self.catalog.monster_types[species.index()];
         let level = self.adjusted_level(&monster_type);
         let mut base_hit_points = 0;
         let mut level = level;
@@ -217,7 +217,7 @@ impl Game {
     /// C: makemon.c:set_malign()
     pub(crate) fn set_malign(&mut self, monster: crate::game::MonsterId) {
         let m = self.monster(monster);
-        let monster_type = self.monster_types[m.species.index()];
+        let monster_type = self.catalog.monster_types[m.species.index()];
         let mut alignment = i32::from(monster_type.alignment);
         if m.is_priest || m.is_minion {
             // Some monsters have individual alignments.

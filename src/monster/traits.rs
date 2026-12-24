@@ -96,7 +96,7 @@ impl Game {
     /// C: the `data` of a `struct monst`, `youmonst` included
     pub(crate) fn creature_type(&self, creature: Creature) -> MonsterType {
         match creature {
-            Creature::Hero => self.monster_types[self.hero.current_species.index()],
+            Creature::Hero => self.catalog.monster_types[self.hero.current_species.index()],
             Creature::Monster(id) => self.monster_type_of(id),
         }
     }
@@ -181,7 +181,7 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(super) fn monster_sees_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.hero_invisible() || self.monster_types[m.species.index()].perceives())
+        (!self.hero_invisible() || self.catalog.monster_types[m.species.index()].perceives())
             && !self.underwater()
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
@@ -375,7 +375,7 @@ impl Game {
             .any(|id| {
                 let o = self.objects.get(id);
                 (o.worn_mask.intersects(slots)
-                    && self.object_types.types[o.kind.index()].property == ANTIMAGIC)
+                    && self.catalog.object_types.types[o.kind.index()].property == ANTIMAGIC)
                     || (o.artifact != 0 && self.defends_when_carried(AD_MAGM, id))
             })
     }
@@ -514,7 +514,8 @@ impl Game {
                 .any(|id| {
                     let o = self.objects.get(id);
                     o.worn_mask.contains(W_ARMH)
-                        && self.object_types.description(o.kind.index()) == Some("visored helmet")
+                        && self.catalog.object_types.description(o.kind.index())
+                            == Some("visored helmet")
                 });
             if visor {
                 return false;
@@ -666,7 +667,7 @@ impl Game {
         if m.tameness != 0 || m.is_wizard || following_shopkeeper {
             return true;
         }
-        self.monster_types[m.species.index()]
+        self.catalog.monster_types[m.species.index()]
             .flags2
             .intersects(M2_STALK)
             && (!m.fleeing || self.hero.special_items.amulet)
@@ -739,7 +740,7 @@ impl Game {
         let max_distance = if lit { 7 * 7 } else { 2 };
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            let t = &self.monster_types[m.species.index()];
+            let t = &self.catalog.monster_types[m.species.index()];
             if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
                 continue;
             }
@@ -815,7 +816,7 @@ impl Game {
 
     /// See [`Game::monster_armor_class`]; for a copy of a monster.
     pub(super) fn armor_class_of(&self, m: &Monster) -> i32 {
-        let mut base = i32::from(self.monster_types[m.species.index()].armor_class);
+        let mut base = i32::from(self.catalog.monster_types[m.species.index()].armor_class);
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             if o.worn_mask.intersects(m.worn_mask) {
@@ -848,7 +849,7 @@ impl Game {
 
     /// C: mon.c:m_in_air()
     pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
-        let monster_type = &self.monster_types[monster.species.index()];
+        let monster_type = &self.catalog.monster_types[monster.species.index()];
         monster_type.is_flyer()
             || monster_type.is_floater()
             || (monster_type.is_clinger()

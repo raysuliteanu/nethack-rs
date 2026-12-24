@@ -149,7 +149,7 @@ impl Game {
                         let hero = self.hero.position;
                         let top = self.level.objects_at
                             [crate::dungeon::level::cell_index(hero.x, hero.y)];
-                        let you = &self.monster_types[self.hero.current_species.index()];
+                        let you = &self.catalog.monster_types[self.hero.current_species.index()];
                         let cover =
                             top == Some(object) && self.hero.undetected && you.hides_under();
                         learn_it = self.display.vision.can_see_location(x, y);
@@ -406,7 +406,7 @@ impl Game {
         o.erosion_proof_known = false;
         o.extensions = None;
         let (x, y, floor) = (o.position.x, o.position.y, o.location == OBJ_FLOOR);
-        let known = !self.object_types.types[ROCK.index()].uses_known;
+        let known = !self.catalog.object_types.types[ROCK.index()].uses_known;
         let weight = self.weight(object) as u32;
         let o = self.objects.get_mut(object);
         o.weight = weight;
@@ -458,7 +458,7 @@ impl Game {
     /// C: zap.c:drain_item()
     pub(crate) fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
         let o = self.objects.get(object);
-        let object_class = self.object_types.types[o.kind.index()];
+        let object_class = self.catalog.object_types.types[o.kind.index()];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
         if (!object_class.charged && !weapon) || o.special <= 0 {
             return false;
@@ -511,7 +511,8 @@ impl Game {
     /// C: teleport.c:rloco()
     pub(crate) fn relocate_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let is_rider = o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider();
+        let is_rider =
+            o.kind == CORPSE && self.catalog.monster_types[o.corpse_species as usize].is_rider();
         if is_rider && self.revive_corpse(object) {
             return false;
         }
@@ -651,7 +652,7 @@ impl Game {
             for _ in 0..quantity {
                 if self.rng.below(luck + 45) == 0 {
                     self.context.loop_state.polymorph_zapped =
-                        Some(self.object_types.types[object_type.index()].material);
+                        Some(self.catalog.object_types.types[object_type.index()].material);
                     break;
                 }
             }
@@ -722,7 +723,7 @@ impl Game {
         // A genocided golem leaves room for anything.
         let born = (!self.genocided(species)).then_some(species);
         let golem = self.make_monster(born, Coord { x, y }, MM_NOMSG);
-        let mut min_weight = self.monster_types[species.index()].corpse_weight as i32;
+        let mut min_weight = self.catalog.monster_types[species.index()].corpse_weight as i32;
         for object in pile {
             if min_weight <= 0 {
                 break;
@@ -736,7 +737,7 @@ impl Game {
             {
                 continue;
             }
-            let same = self.object_types.types[object_type.index()].material == material;
+            let same = self.catalog.object_types.types[object_type.index()].material == material;
             if same == (self.rng.below(min_weight + 1) != 0) {
                 self.charge_for_zapped_goods(object);
                 min_weight -= quantity as i32;
@@ -787,7 +788,7 @@ impl Game {
             self.change_luck(-1);
         }
         let new = if any {
-            let mut magic = self.object_types.types[o.kind.index()].magic;
+            let mut magic = self.catalog.object_types.types[o.kind.index()].magic;
             // C `degraded_horn`
             if o.kind == UNICORN_HORN && o.lock_broken {
                 magic = false;
@@ -797,7 +798,9 @@ impl Game {
                 let new = self.make_random_object(o.class, false);
                 try_limit -= 1;
                 let object_type = self.objects.get(new).kind;
-                if try_limit == 0 || self.object_types.types[object_type.index()].magic == magic {
+                if try_limit == 0
+                    || self.catalog.object_types.types[object_type.index()].magic == magic
+                {
                     break new;
                 }
                 self.destroy_object(new);
@@ -875,7 +878,7 @@ impl Game {
         let n = self.objects.get(new);
         let (new_type, new_quantity) = (n.kind, n.quantity);
         if new_quantity > 1
-            && (!self.object_types.types[new_type.index()].merge
+            && (!self.catalog.object_types.types[new_type.index()].merge
                 || (any && new_quantity > i64::from(self.rng.below(1000))))
         {
             self.objects.get_mut(new).quantity = 1;
@@ -925,7 +928,8 @@ impl Game {
             }
             SPBOOK_CLASS => {
                 while self.objects.get(new).kind == SPE_POLYMORPH {
-                    let first = ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16);
+                    let first =
+                        ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16);
                     let object_type = self.random_type_in_range(first, SPE_BLANK_PAPER);
                     self.objects.get_mut(new).kind = object_type;
                 }
@@ -945,7 +949,7 @@ impl Game {
             GEM_CLASS => {
                 let quantity = self.objects.get(new).quantity;
                 let mineral = |g: &Game, object_type: ObjectTypeId| {
-                    g.object_types.types[object_type.index()].material == MINERAL
+                    g.catalog.object_types.types[object_type.index()].material == MINERAL
                 };
                 if quantity > i64::from(self.rng.roll(4))
                     && mineral(self, o.kind)
@@ -1075,7 +1079,7 @@ impl Game {
     /// C: worn.c:wearslot()
     fn wear_slot(&self, object: ObjectId) -> WornSlots {
         let o = self.objects.get(object);
-        let object_class = &self.object_types.types[o.kind.index()];
+        let object_class = &self.catalog.object_types.types[o.kind.index()];
         match o.class {
             AMULET_CLASS => W_AMUL,
             RING_CLASS => W_RING,
@@ -1143,7 +1147,7 @@ impl Game {
         };
         let o = self.objects.get(object);
         let species = Species(o.corpse_species as i16);
-        let golem = self.monster_types[species.index()].is_golem();
+        let golem = self.catalog.monster_types[species.index()].is_golem();
         let turns_to_flesh = golem && species != PM_FLESH_GOLEM;
         let born = if o.kind == STATUE {
             // This forces all golems to become flesh golems.
@@ -1196,7 +1200,7 @@ impl Game {
         if born.is_some() {
             return 1;
         }
-        let flags = self.monster_types[species.index()].generation_flags;
+        let flags = self.catalog.monster_types[species.index()].generation_flags;
         if flags.intersects(G_NOCORPSE | G_UNIQ) {
             return 0; // Didn't revive but can't leave corpse either.
         }
@@ -1217,7 +1221,7 @@ impl Game {
     fn stone_to_flesh_object(&mut self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let object_type = o.kind;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         if !matches!(object_class.material, MINERAL | GEMSTONE)
             || self.object_resists(object, 2, 98)
         {
@@ -1229,7 +1233,7 @@ impl Game {
                 BOULDER => ENORMOUS_MEATBALL,
                 STATUE | FIGURINE => {
                     let species = self.objects.get(object).corpse_species;
-                    let monster_type = &self.monster_types[species as usize];
+                    let monster_type = &self.catalog.monster_types[species as usize];
                     // Don't animate monsters that aren't flesh.
                     if monster_type.is_golem() || !monster_type.vegetarian() {
                         return self.stone_comes_to_life(object);

@@ -91,7 +91,7 @@ impl Game {
     /// C: objnam.c:fruit_from_name()
     pub(crate) fn fruit_from_name(&self, fruit_name: &[u8], exact: bool) -> Result<usize, i32> {
         let mut highest = 0;
-        for (i, f) in self.fruits.iter().enumerate() {
+        for (i, f) in self.catalog.fruits.iter().enumerate() {
             if f.name == fruit_name {
                 return Ok(i);
             }
@@ -99,12 +99,12 @@ impl Game {
         }
         // The longest prefix that matches.
         let longest = |found: Option<usize>, i: usize, k: usize| match found {
-            Some(t) if k <= self.fruits[t].name.len() => found,
+            Some(t) if k <= self.catalog.fruits[t].name.len() => found,
             _ => Some(i),
         };
         let mut found = None;
         if !exact {
-            for (i, f) in self.fruits.iter().enumerate() {
+            for (i, f) in self.catalog.fruits.iter().enumerate() {
                 let k = f.name.len();
                 if fruit_name.starts_with(&f.name)
                     && (fruit_name.len() == k || fruit_name[k] == b' ')
@@ -115,11 +115,11 @@ impl Game {
         }
         if found.is_none() {
             let alt = make_singular(fruit_name);
-            found = self.fruits.iter().position(|f| f.name == alt);
+            found = self.catalog.fruits.iter().position(|f| f.name == alt);
         }
         if found.is_none() && !exact {
             let name_length = fruit_name.len();
-            for (i, f) in self.fruits.iter().enumerate() {
+            for (i, f) in self.catalog.fruits.iter().enumerate() {
                 let k = f.name.len();
                 // Truncated at the first space past the fruit's length.
                 if name_length >= k
@@ -143,14 +143,14 @@ impl Game {
         sanitize_name(&mut alternative_name);
         self.flags.made_fruit = true;
         let highest = match self.fruit_from_name(&alternative_name, false) {
-            Ok(i) => return self.fruits[i].id,
+            Ok(i) => return self.catalog.fruits[i].id,
             Err(highest) => highest,
         };
         // At most 127 named fruits; then any one will do.
         if highest >= 127 {
             return self.rng.roll(127);
         }
-        self.fruits.insert(
+        self.catalog.fruits.insert(
             0,
             Fruit {
                 name: alternative_name,

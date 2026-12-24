@@ -244,8 +244,8 @@ impl Game {
             moves: self.clock.moves,
             inventory,
             hero: self.hero,
-            discoveries: self.object_types.discoveries.clone(),
-            monster_vitals: self.monster_vitals.clone(),
+            discoveries: self.catalog.object_types.discoveries.clone(),
+            monster_vitals: self.catalog.monster_vitals.clone(),
             spellbook: self.spellbook.clone(),
         }));
         self.spellbook.fill(KnownSpell::default());
@@ -274,9 +274,9 @@ impl Game {
         self.hero = stored.hero;
         self.hero.level = level;
         self.hero.previous_level = previous_level;
-        self.object_types.discoveries = stored.discoveries;
-        self.monster_vitals = stored.monster_vitals;
-        self.object_types.called_names.fill(None);
+        self.catalog.object_types.discoveries = stored.discoveries;
+        self.catalog.monster_vitals = stored.monster_vitals;
+        self.catalog.object_types.called_names.fill(None);
         self.init_hero_hunger();
         self.spellbook = stored.spellbook;
     }

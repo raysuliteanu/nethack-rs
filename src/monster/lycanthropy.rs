@@ -113,7 +113,7 @@ impl Game {
             return;
         }
         if self.can_see_monster(monster) && !self.hallucination() {
-            let new = self.monster_types[species.index()];
+            let new = self.catalog.monster_types[species.index()];
             let what = if new.is_human() {
                 "human"
             } else {
@@ -125,7 +125,7 @@ impl Game {
         }
         self.monsters
             .get_mut(monster)
-            .set_monster_species(&self.monster_types, species);
+            .set_monster_species(&self.catalog.monster_types, species);
         let m = self.monsters.get_mut(monster);
         if m.is_helpless() {
             // Transformation wakens and revitalizes.

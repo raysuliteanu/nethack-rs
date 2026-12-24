@@ -178,7 +178,7 @@ impl Game {
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
         let is_artifact = o.artifact != 0;
         let t = self.creature_type(creature);
-        let object_type = &self.object_types.types[kind.index()];
+        let object_type = &self.catalog.object_types.types[kind.index()];
         let mut bonus = i32::from(object_type.to_hit_bonus());
         let is_spear = class == WEAPON_CLASS && object_type.subtype == P_SPEAR.0;
         if self.is_weapon_or_tool(object) {
@@ -221,13 +221,13 @@ impl Game {
             return 0;
         }
         let t = self.creature_type(creature);
-        let object_type = &self.object_types.types[kind.index()];
+        let object_type = &self.catalog.object_types.types[kind.index()];
         let (small, large) = (
             i32::from(object_type.small_damage),
             i32::from(object_type.large_damage),
         );
         let material = object_type.material;
-        let ball_weight = self.object_types.types[HEAVY_IRON_BALL.index()].weight as i32;
+        let ball_weight = self.catalog.object_types.types[HEAVY_IRON_BALL.index()].weight as i32;
         let sides = if t.is_big() { large } else { small };
         let mut damage = if sides != 0 { self.rng.roll(sides) } else { 0 };
         damage += if t.is_big() {
@@ -386,7 +386,7 @@ impl Game {
         tell: bool,
     ) -> bool {
         let m = self.monsters.get(monster);
-        let t = self.monster_types[m.species.index()];
+        let t = self.catalog.monster_types[m.species.index()];
         // Fake players always pass resistance test against Conflict.
         if class == RING_CLASS && damage == 0 && !tell && t.is_player_monster() {
             return true;
@@ -472,7 +472,7 @@ impl Game {
             let o = self.objects.get(id);
             // A_can field is only applicable for armor (which must be worn).
             if o.worn_mask.intersects(W_ARMOR) {
-                let t = &self.object_types.types[o.kind.index()];
+                let t = &self.catalog.object_types.types[o.kind.index()];
                 negation = negation.max(i32::from(t.magic_cancellation()));
             } else if o.worn_mask.contains(W_AMUL) {
                 guarding = o.kind == AMULET_OF_GUARDING;
@@ -510,7 +510,9 @@ impl Game {
     /// C: artifact.c:protects()
     fn object_protects(&self, object: ObjectId, worn: bool) -> bool {
         let o = self.objects.get(object);
-        if worn && i32::from(self.object_types.types[o.kind.index()].property) == PROTECTION as i32
+        if worn
+            && i32::from(self.catalog.object_types.types[o.kind.index()].property)
+                == PROTECTION as i32
         {
             return true;
         }

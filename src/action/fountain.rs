@@ -573,7 +573,7 @@ impl Game {
             return false;
         }
         let name = crate::object::artifact::artifact_name(
-            &self.artifacts.list,
+            &self.catalog.artifacts.list,
             i32::from(ART_EXCALIBUR.0),
         );
         !self.exist_artifact(LONG_SWORD, name)
@@ -596,7 +596,7 @@ impl Game {
             self.objects.get_mut(sword).erosion_proof = false;
             self.exercise(A_WIS, false);
             let name = crate::object::artifact::artifact_name(
-                &self.artifacts.list,
+                &self.catalog.artifacts.list,
                 i32::from(ART_EXCALIBUR.0),
             );
             let him = if self.flags.female { "her" } else { "him" };
@@ -608,7 +608,7 @@ impl Game {
             self.print_message("From the murky depths, a hand reaches up to bless the sword.");
             self.print_message("As the hand retreats, the fountain disappears!");
             let name = crate::object::artifact::artifact_name(
-                &self.artifacts.list,
+                &self.catalog.artifacts.list,
                 i32::from(ART_EXCALIBUR.0),
             );
             let sword = self.name_object(sword, name, ONAME_VIA_DIP | ONAME_KNOW_ARTI);
@@ -647,7 +647,7 @@ impl Game {
             if o.class != COIN_CLASS {
                 continue;
             }
-            let worth = i64::from(self.object_types.types[o.kind.index()].cost);
+            let worth = i64::from(self.catalog.object_types.types[o.kind.index()].cost);
             let coins = ((lost + worth - 1) / worth).min(o.quantity);
             lost -= coins * worth;
             let o = self.objects.get_mut(object);
@@ -832,7 +832,7 @@ impl Game {
         let color = if self.blind() {
             "odd"
         } else {
-            let color = self.object_types.description(kind.index());
+            let color = self.catalog.object_types.description(kind.index());
             self.hallucination_color(color)
         };
         self.print_message(&format!("Some {color} liquid flows from the faucet."));

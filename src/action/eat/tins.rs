@@ -93,7 +93,8 @@ impl Game {
     /// C: eat.c:consume_tin()
     fn consume_tin(&mut self, message: &str) {
         // A metal eater who has eaten the tin itself can't refuse its contents.
-        let eats_metal = self.monster_types[self.hero.current_species.index()].metallivorous();
+        let eats_metal =
+            self.catalog.monster_types[self.hero.current_species.index()].metallivorous();
         let tin = self.context.action.tin.tin.expect("a tin");
         let r = self.tin_variety(tin, false);
         let o = self.objects.get(tin);
@@ -176,7 +177,7 @@ impl Game {
             return;
         }
         let species = Species(species as i16);
-        let name = self.monster_types[species.index()].names[2].expect("a name");
+        let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
         let chicken = species == PM_COCKATRICE || species == PM_CHICKATRICE;
         let what = if chicken && (hallucinating || self.has_property(STONE_RES)) {
             "chicken".to_owned()
@@ -184,10 +185,10 @@ impl Game {
             let name = self.random_monster_name();
             plural(&name)
         } else if crate::object::names::formatting::the_unique_monster(
-            &self.monster_types[species.index()],
+            &self.catalog.monster_types[species.index()],
         ) {
             self.the(name)
-        } else if self.monster_types[species.index()].type_is_proper_name() {
+        } else if self.catalog.monster_types[species.index()].type_is_proper_name() {
             name.to_owned()
         } else {
             plural(name)
@@ -230,7 +231,7 @@ impl Game {
             let mut nut = nut;
             if r == HOMEMADE_TIN {
                 nut = nut.min(i32::from(
-                    self.monster_types[species.index()].corpse_nutrition,
+                    self.catalog.monster_types[species.index()].corpse_nutrition,
                 ));
             }
             if eats_metal {
@@ -278,13 +279,13 @@ impl Game {
     /// Starts opening tin `object`.
     /// C: eat.c:start_tin()
     pub(super) fn start_tin(&mut self, object: ObjectId) {
-        if self.monster_types[self.hero.current_species.index()].metallivorous() {
+        if self.catalog.monster_types[self.hero.current_species.index()].metallivorous() {
             self.context.action.tin.tin = Some(object);
             self.context.action.tin.tin_id = self.objects.get(object).id;
             self.consume_tin("You bite right into the metal tin...");
             return;
         }
-        if self.monster_types[self.hero.current_species.index()].cant_wield() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.you("cannot handle the tin properly to open it.");
             return;
         }

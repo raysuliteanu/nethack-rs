@@ -195,7 +195,7 @@ impl Game {
             } else {
                 prizes.sokoban_prize_type
             };
-            let prize = self.object_types.types[kind.index()].name;
+            let prize = self.catalog.object_types.types[kind.index()].name;
             format!("{text} {}", prize.unwrap_or_default())
         } else {
             text.to_owned()
@@ -287,7 +287,7 @@ impl Game {
     pub(crate) fn log_monster_death(&mut self, monster: MonsterId, species: Species) {
         use nethack_data::tables::ids::{PM_HIGH_CLERIC, PM_MEDUSA};
         const KILLED_MEDUSA: i8 = 12;
-        let mut count = i32::from(self.monster_vitals[species.index()].died);
+        let mut count = i32::from(self.catalog.monster_vitals[species.index()].died);
         if species == PM_MEDUSA && count == 1 {
             self.record_achievement(KILLED_MEDUSA);
             return;

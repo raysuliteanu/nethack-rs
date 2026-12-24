@@ -127,7 +127,7 @@ impl Game {
             count += 1;
         }
         let data = self.monster(monster).species;
-        let monster_type = self.monster_types[data.index()];
+        let monster_type = self.catalog.monster_types[data.index()];
         let (mut monster_x, mut monster_y) = (x, y);
         while count > 0 {
             count -= 1;
@@ -335,7 +335,7 @@ impl Game {
             && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN)
         {
             let mut species = self.random_monster_species();
-            let no_corpse = self.monster_vitals[species as usize]
+            let no_corpse = self.catalog.monster_vitals[species as usize]
                 .flags
                 .intersects(STATUS_NO_CORPSE);
             if appear16 == CORPSE && no_corpse {
@@ -399,7 +399,7 @@ impl Game {
     /// C: mon.c:hideunder(), for a monster
     pub(in crate::monster) fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
-        let monster_type = self.monster_types[m.species.index()];
+        let monster_type = self.catalog.monster_types[m.species.index()];
         let (x, y) = (m.position.x, m.position.y);
         let seen = !self.level_generation.making_level && self.can_see_monster(monster);
         let mut undetected = false;
@@ -442,7 +442,7 @@ impl Game {
                 if !self.resists_stoning(crate::monster::traits::Creature::Monster(monster)) {
                     while let Some(o) = object
                         && self.objects.get(o).kind == CORPSE
-                        && self.monster_types[self.objects.get(o).corpse_species as usize]
+                        && self.catalog.monster_types[self.objects.get(o).corpse_species as usize]
                             .touch_petrifies()
                     {
                         object = self.objects.get(o).next_here;
@@ -579,7 +579,8 @@ impl Game {
                     }
                 }
             }
-            if side == 0 && monster.is_none_or(|m| self.monster_types[m.species.index()].speed != 0)
+            if side == 0
+                && monster.is_none_or(|m| self.catalog.monster_types[m.species.index()].speed != 0)
             {
                 let hero_level = self.hero.level;
                 for stair in self.level.stairs.clone() {
@@ -627,7 +628,7 @@ impl Game {
                 ..Default::default()
             };
             let fake = monster_type.map(|p| {
-                candidate_monster.set_monster_species(&self.monster_types, p);
+                candidate_monster.set_monster_species(&self.catalog.monster_types, p);
                 candidate_monster.clone()
             });
             let spot = self.random_good_position_for_monster(fake.as_ref(), flags)?;
@@ -665,7 +666,10 @@ impl Game {
         }
         let (monster_type, species_index) = match monster_type {
             Some(p) => {
-                if self.monster_vitals[p.index()].flags.intersects(G_GENOD) {
+                if self.catalog.monster_vitals[p.index()]
+                    .flags
+                    .intersects(G_GENOD)
+                {
                     return None;
                 }
                 (p, p)
@@ -679,9 +683,9 @@ impl Game {
                         species: Species(-1),
                         ..Default::default()
                     };
-                    candidate_monster.set_monster_species(&self.monster_types, p);
+                    candidate_monster.set_monster_species(&self.catalog.monster_types, p);
                     tries += 1;
-                    let chosen_species = self.monster_types[p.index()];
+                    let chosen_species = self.catalog.monster_types[p.index()];
                     let retry = tries <= 50
                         && ((tries == 1
                             && chosen_species.throws_rocks()
@@ -694,7 +698,7 @@ impl Game {
                 (p, p)
             }
         };
-        let chosen_species = self.monster_types[monster_type.index()];
+        let chosen_species = self.catalog.monster_types[monster_type.index()];
         self.propagate(species_index, count_birth, false);
 
         let m_id = self.next_id();
@@ -730,7 +734,7 @@ impl Game {
         if creation_flags.contains(MM_ASLEEP) {
             monster_record.sleeping = true;
         }
-        monster_record.set_monster_species(&self.monster_types, monster_type);
+        monster_record.set_monster_species(&self.catalog.monster_types, monster_type);
         let monster = self.monsters.insert(monster_record);
         self.level.monsters = Some(monster);
         if chosen_species.sound == MS_LEADER && Species(self.quest_info(MS_LEADER)) == species_index
@@ -850,7 +854,8 @@ impl Game {
             }
             _ => {}
         }
-        let light_range = self.monster_types[self.monster(monster).species.index()].emits_light();
+        let light_range =
+            self.catalog.monster_types[self.monster(monster).species.index()].emits_light();
         if light_range > 0 {
             let m = self.monster(monster);
             let (monster_x, monster_y) = (m.position.x, m.position.y);

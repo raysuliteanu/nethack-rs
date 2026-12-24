@@ -737,14 +737,14 @@ impl Game {
         if self.hero.roleplay.pauper {
             return;
         }
-        let first = self.object_types.bases[symbol as usize];
-        let last = self.object_types.bases[symbol as usize + 1];
+        let first = self.catalog.object_types.bases[symbol as usize];
+        let last = self.catalog.object_types.bases[symbol as usize + 1];
         for kind in first..last {
             let kind = ObjectTypeId(kind as i16);
             if kind == CORNUTHAUM || kind == DUNCE_CAP || kind == SMALL_SHIELD {
                 continue;
             }
-            let skill = self.object_types.types[kind.index()].subtype;
+            let skill = self.catalog.object_types.types[kind.index()].subtype;
             if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS.0 || skill == P_LANCE.0;
@@ -761,7 +761,7 @@ impl Game {
                     continue;
                 }
             }
-            let class = &self.object_types.types[kind.index()];
+            let class = &self.catalog.object_types.types[kind.index()];
             if class.class == symbol && !class.magic {
                 self.knows_object(kind, false);
             }
@@ -865,7 +865,7 @@ impl Game {
                 self.knows_class(WEAPON_CLASS);
                 self.knows_class(ARMOR_CLASS);
                 for i in (MAXOCLASSES as i16..NUM_OBJECTS).map(ObjectTypeId) {
-                    if self.object_types.types[i.index()].magic {
+                    if self.catalog.object_types.types[i.index()].magic {
                         continue;
                     }
                     if crate::object::types::JAPANESE_ITEMS.contains(&i) {
@@ -1181,7 +1181,7 @@ impl Game {
             || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
             || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
             || (self.objects.get(object).class == SPBOOK_CLASS
-                && (i32::from(self.object_types.types[object_type.index()].spell_level())
+                && (i32::from(self.catalog.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
                     || self.restricted_spell_discipline(object_type)))
             || object_type == SPE_NOVEL
@@ -1222,7 +1222,7 @@ impl Game {
             self.objects.get_mut(object).quantity = self.hero.starting_gold;
         } else {
             let object_type = self.objects.get(object).kind;
-            let class = self.object_types.types[object_type.index()];
+            let class = self.catalog.object_types.types[object_type.index()];
             let chaotic = self.hero.alignment.kind == A_CHAOTIC;
             let o = self.objects.get_mut(object);
             if class.uses_known {
@@ -1276,8 +1276,14 @@ impl Game {
     /// C: u_init.c:ini_inv_use_obj()
     fn initial_inventory_use_object(&mut self, object: ObjectId) {
         let o = self.objects.get(object).clone();
-        let class = self.object_types.types[o.kind.index()];
-        if self.object_types.description(o.kind.index()).is_some() && o.known {
+        let class = self.catalog.object_types.types[o.kind.index()];
+        if self
+            .catalog
+            .object_types
+            .description(o.kind.index())
+            .is_some()
+            && o.known
+        {
             self.discover_object(o.kind, true, true, false);
         }
         if o.kind == OIL_LAMP {
@@ -1372,7 +1378,8 @@ impl Game {
             }
             let object = self.add_to_inventory(object);
             let o = self.objects.get(object);
-            if o.class == SPBOOK_CLASS && self.object_types.types[o.kind.index()].spell_level() == 1
+            if o.class == SPBOOK_CLASS
+                && self.catalog.object_types.types[o.kind.index()].spell_level() == 1
             {
                 got_level1_spell = true;
             }
@@ -1756,8 +1763,8 @@ impl Game {
         if !self.role_if(PM_WIZARD) {
             return;
         }
-        let first = self.object_types.bases[SPBOOK_CLASS as usize];
-        let last = self.object_types.bases[SPBOOK_CLASS as usize + 1];
+        let first = self.catalog.object_types.bases[SPBOOK_CLASS as usize];
+        let last = self.catalog.object_types.bases[SPBOOK_CLASS as usize + 1];
         for book_type in first..last {
             let book_type = ObjectTypeId(book_type as i16);
             let skill = self.spell_skill_type(book_type);
@@ -1776,7 +1783,8 @@ impl Game {
                     }
                 }
             };
-            if self.object_types.types[book_type.index()].spell_level() <= known_up_to_level {
+            if self.catalog.object_types.types[book_type.index()].spell_level() <= known_up_to_level
+            {
                 self.discover_object(book_type, true, false, false);
             }
         }
@@ -1796,7 +1804,7 @@ impl Game {
             Some(i) => {
                 self.spellbook[i] = KnownSpell {
                     id: object_type,
-                    level: self.object_types.types[object_type.index()]
+                    level: self.catalog.object_types.types[object_type.index()]
                         .spell_level()
                         .into(),
                     retention: KEEN,

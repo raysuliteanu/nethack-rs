@@ -163,7 +163,7 @@ impl Game {
         } else {
             0
         };
-        let monster_type = self.monster_types[self.hero.current_species.index()];
+        let monster_type = self.catalog.monster_types[self.hero.current_species.index()];
         let name = monster_type.names[hero_gender as usize]
             .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
@@ -311,7 +311,7 @@ impl Game {
     ) -> ObjectId {
         use nethack_data::tables::ids::{COIN_CLASS, LEASH, SLIME_MOLD};
         let kind = glyph_object(glyph);
-        let t = self.object_types.types[kind.index()];
+        let t = self.catalog.object_types.types[kind.index()];
         let object = if t.name.is_some() {
             self.make_object(kind, false, false)
         } else {
@@ -1509,7 +1509,7 @@ impl Game {
             "The perpetrator was last seen hanging around the",
             "stairs leading to the Gnomish Mines.",
         ];
-        if !self.monster_types[species.index()].is_orc() {
+        if !self.catalog.monster_types[species.index()].is_orc() {
             return;
         }
         let gang = find_substring_ignore_case(name.as_bytes(), b" of ");

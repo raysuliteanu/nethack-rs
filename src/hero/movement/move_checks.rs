@@ -59,7 +59,7 @@ impl Game {
             self.print_message(&msg);
             // A reminder of the hero's form.
             if self.hero_polymorphed() && msg.starts_with("You survived that ") {
-                let t = &self.monster_types[self.hero.current_species.index()];
+                let t = &self.catalog.monster_types[self.hero.current_species.index()];
                 let form = crate::object::names::grammar::an(crate::monster::names::species_name(
                     t,
                     self.hero_own_form_is_female(),
@@ -186,7 +186,7 @@ impl Game {
 
     /// C: hack.c:bad_rock()
     pub(crate) fn bad_rock(&self, monster_kind: Species, x: i16, y: i16) -> bool {
-        let monster_type = &self.monster_types[monster_kind.index()];
+        let monster_type = &self.catalog.monster_types[monster_kind.index()];
         (self.topology.in_sokoban(self.hero.level)
             && self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y))
             || (self.terrain_at(x, y).is_obstructed()
@@ -242,21 +242,24 @@ impl Game {
                 return false;
             } else if location.terrain == Terrain::IronBars {
                 if mode == DO_MOVE
-                    && (self.monster_types[you].has_damage_type(nethack_data::tables::ids::AD_RUST)
-                        || self.monster_types[you]
+                    && (self.catalog.monster_types[you]
+                        .has_damage_type(nethack_data::tables::ids::AD_RUST)
+                        || self.catalog.monster_types[you]
                             .has_damage_type(nethack_data::tables::ids::AD_CORR)
-                        || self.monster_types[you].metallivorous())
+                        || self.catalog.monster_types[you].metallivorous())
                     && self.still_chewing(x, y)
                 {
                     return false;
                 }
-                if !(self.hero_passes_walls() || self.monster_types[you].passes_bars()) {
+                if !(self.hero_passes_walls() || self.catalog.monster_types[you].passes_bars()) {
                     if mode == DO_MOVE && self.flags.mention_walls {
                         self.you("cannot pass through the bars.");
                     }
                     return false;
                 }
-            } else if self.monster_types[you].tunnels() && !self.monster_types[you].needs_pick() {
+            } else if self.catalog.monster_types[you].tunnels()
+                && !self.catalog.monster_types[you].needs_pick()
+            {
                 if mode == DO_MOVE && self.still_chewing(x, y) {
                     return false;
                 }
@@ -328,14 +331,15 @@ impl Game {
                         self.print_message("There is an obstacle there.");
                     }
                     return false;
-                } else if self.monster_types[you].tunnels() && !self.monster_types[you].needs_pick()
+                } else if self.catalog.monster_types[you].tunnels()
+                    && !self.catalog.monster_types[you].needs_pick()
                 {
                     if mode == DO_MOVE && self.still_chewing(x, y) {
                         return false;
                     }
                 } else {
                     if mode == DO_MOVE {
-                        if self.monster_types[you].amorphous() {
+                        if self.catalog.monster_types[you].amorphous() {
                             self.you(
                                 "try to ooze under the door, but can't squeeze your possessions through.",
                             );
@@ -502,8 +506,8 @@ impl Game {
             }
             if mode == DO_MOVE {
                 // Tunneling monsters would chew before pushing.
-                let chews = self.monster_types[you.index()].tunnels()
-                    && !self.monster_types[you.index()].needs_pick()
+                let chews = self.catalog.monster_types[you.index()].tunnels()
+                    && !self.catalog.monster_types[you.index()].needs_pick()
                     && !sokoban;
                 if chews {
                     if self.still_chewing(x, y) {
@@ -522,8 +526,8 @@ impl Game {
                 if self.object_kind_at(nethack_data::tables::ids::BOULDER, hero_x, hero_y)
                     && !self.hero_passes_walls()
                     && !self.could_move_onto_boulder(hero_x, hero_y)
-                    && !(self.monster_types[you.index()].tunnels()
-                        && !self.monster_types[you.index()].needs_pick())
+                    && !(self.catalog.monster_types[you.index()].tunnels()
+                        && !self.catalog.monster_types[you.index()].needs_pick())
                     && self.carrying(nethack_data::tables::ids::PICK_AXE).is_none()
                     && self
                         .carrying(nethack_data::tables::ids::DWARVISH_MATTOCK)
@@ -531,7 +535,8 @@ impl Game {
                     && !self
                         .carrying(nethack_data::tables::ids::WAN_DIGGING)
                         .is_some_and(|o| {
-                            !self.object_types.types[self.objects.get(o).kind.index()].name_known
+                            !self.catalog.object_types.types[self.objects.get(o).kind.index()]
+                                .name_known
                         })
                 {
                     return false;

@@ -235,7 +235,7 @@ impl Game {
     }
 
     fn class_of_type(&self, object_type: ObjectTypeId) -> &nethack_data::tables::ObjectType {
-        &self.object_types.types[object_type.index()]
+        &self.catalog.object_types.types[object_type.index()]
     }
 
     /// Whether the hero cannot see what things look like.
@@ -445,15 +445,15 @@ impl Game {
         let mut i;
         if class == SPBOOK_NO_NOVEL {
             i = self.random_type_in_range(
-                ObjectTypeId(self.object_types.bases[SPBOOK_CLASS as usize] as i16),
+                ObjectTypeId(self.catalog.object_types.bases[SPBOOK_CLASS as usize] as i16),
                 SPE_BLANK_PAPER,
             );
             class = SPBOOK_CLASS;
         } else {
             let mut prob = self.rng.roll(i32::from(
-                self.object_types.class_probability_totals[class as usize],
+                self.catalog.object_types.class_probability_totals[class as usize],
             ));
-            i = ObjectTypeId(self.object_types.bases[class as usize] as i16);
+            i = ObjectTypeId(self.catalog.object_types.bases[class as usize] as i16);
             loop {
                 prob -= i32::from(self.class_of_type(i).probability);
                 if prob <= 0 {
@@ -463,7 +463,7 @@ impl Game {
             }
         }
         if self.class_of_type(i).class != class || self.class_of_type(i).name.is_none() {
-            i = ObjectTypeId(self.object_types.bases[class as usize] as i16);
+            i = ObjectTypeId(self.catalog.object_types.bases[class as usize] as i16);
         }
         self.make_object(i, true, artifact)
     }
@@ -600,7 +600,7 @@ impl Game {
             let i = self
                 .rng
                 .range(i32::from(SPECIAL_PM.0 - LOW_PM.0), i32::from(LOW_PM.0));
-            if self.monster_types[i as usize].generation_flags & excluded_flags
+            if self.catalog.monster_types[i as usize].generation_flags & excluded_flags
                 == GenerationFlags::empty()
             {
                 return i;
@@ -684,7 +684,7 @@ impl Game {
                             let species = undead_to_corpse(self.random_monster_species());
                             self.object_mut(object).corpse_species = species;
                             tries -= 1;
-                            if !(self.monster_vitals[species as usize]
+                            if !(self.catalog.monster_vitals[species as usize]
                                 .flags
                                 .intersects(STATUS_NO_CORPSE)
                                 && tries > 0)
@@ -718,8 +718,9 @@ impl Game {
                         } else {
                             for _ in 0..200 {
                                 let species = undead_to_corpse(self.random_monster_species());
-                                if self.monster_types[species as usize].corpse_nutrition != 0
-                                    && !self.monster_vitals[species as usize]
+                                if self.catalog.monster_types[species as usize].corpse_nutrition
+                                    != 0
+                                    && !self.catalog.monster_vitals[species as usize]
                                         .flags
                                         .intersects(STATUS_NO_CORPSE)
                                 {
@@ -888,7 +889,7 @@ impl Game {
                     let species = self.random_monster_species();
                     self.object_mut(object).corpse_species = species;
                     let difficulty = self.level_difficulty();
-                    if !self.monster_types[species as usize].is_very_small()
+                    if !self.catalog.monster_types[species as usize].is_very_small()
                         && self.rng.below(difficulty / 2 + 10) > 10
                     {
                         let book = self.make_random_object(SPBOOK_NO_NOVEL, false);
@@ -972,7 +973,7 @@ impl Game {
                 loop {
                     let species = self.random_monster_species_adjusted(5, 10);
                     self.object_mut(object).corpse_species = species;
-                    let human = self.monster_types[species as usize].is_human();
+                    let human = self.catalog.monster_types[species as usize].is_human();
                     let again = tries < 30;
                     tries += 1;
                     if !(human && again) {
@@ -1036,7 +1037,7 @@ impl Game {
         };
         if kind == CORPSE && self.object(object).corpse_species == i32::from(NON_PM.0) {
             let mut species = undead_to_corpse(self.random_monster_species());
-            if self.monster_vitals[species as usize]
+            if self.catalog.monster_vitals[species as usize]
                 .flags
                 .intersects(STATUS_NO_CORPSE | G_GONE)
             {
@@ -1051,7 +1052,7 @@ impl Game {
             }
             let species = self.object(object).corpse_species;
             if species != i32::from(NON_PM.0) {
-                let monster_type = self.monster_types[species as usize];
+                let monster_type = self.catalog.monster_types[species as usize];
                 let special = if monster_type.is_neuter() {
                     CORPSTAT_NEUTER
                 } else if monster_type.is_female() {
@@ -1111,12 +1112,12 @@ impl Game {
         let o = self.object(object);
         if o.kind == CORPSE
             && o.nutrition_left != 0
-            && self.monster_types[old_id as usize].corpse_nutrition
-                != self.monster_types[id as usize].corpse_nutrition
+            && self.catalog.monster_types[old_id as usize].corpse_nutrition
+                != self.catalog.monster_types[id as usize].corpse_nutrition
         {
             let nutrition_left = i64::from(o.nutrition_left)
-                * i64::from(self.monster_types[id as usize].corpse_nutrition)
-                / i64::from(self.monster_types[old_id as usize].corpse_nutrition);
+                * i64::from(self.catalog.monster_types[id as usize].corpse_nutrition)
+                / i64::from(self.catalog.monster_types[old_id as usize].corpse_nutrition);
             self.object_mut(object).nutrition_left = nutrition_left as u32;
         }
         self.object_mut(object).corpse_species = id;
@@ -1184,7 +1185,7 @@ impl Game {
         let hero_level = self.hero.experience_level;
         when += i64::from(self.rng.rnz_distribution(rot_adjust, hero_level) - rot_adjust);
 
-        let monster_type = self.monster_types[corpse_species as usize];
+        let monster_type = self.catalog.monster_types[corpse_species as usize];
         if monster_type.is_rider() {
             action = REVIVE_MON;
             when = self.rider_revival_time(body, false);
@@ -1235,7 +1236,7 @@ impl Game {
         species = crate::monster::monster_type::little_to_big(species);
         if species == i32::from(PM_KILLER_BEE.0)
             || species == i32::from(PM_GARGOYLE.0)
-            || (self.monster_types[species as usize].lays_eggs()
+            || (self.catalog.monster_types[species as usize].lays_eggs()
                 && (self.rng.below(77) == 0
                     || (species != i32::from(PM_QUEEN_BEE.0)
                         && species != i32::from(PM_WINGED_GARGOYLE.0))))
@@ -1258,7 +1259,11 @@ impl Game {
         } else {
             species
         };
-        let is_genocided = |m: i32| self.monster_vitals[m as usize].flags.intersects(G_GENOD);
+        let is_genocided = |m: i32| {
+            self.catalog.monster_vitals[m as usize]
+                .flags
+                .intersects(G_GENOD)
+        };
         is_genocided(species) || is_genocided(alternative_species)
     }
 
@@ -1271,7 +1276,7 @@ impl Game {
             || (forced_type == HEALTHY_TIN
                 // Empty or already spinach, or replace meat.
                 && (species == i32::from(NON_PM.0)
-                    || !self.monster_types[species as usize].vegetarian()))
+                    || !self.catalog.monster_types[species as usize].vegetarian()))
         {
             let o = self.object_mut(object);
             o.corpse_species = i32::from(NON_PM.0);
@@ -1504,7 +1509,7 @@ impl Game {
         let is_species = (0..i32::from(NUMMONS)).contains(&o.corpse_species);
         if Self::is_container(o.kind) || o.kind == STATUE {
             if o.kind == STATUE && is_species {
-                let m = &self.monster_types[o.corpse_species as usize];
+                let m = &self.catalog.monster_types[o.corpse_species as usize];
                 let monster_size = i32::from(m.size);
                 let min_weight = (monster_size + monster_size + 1) * 100;
                 total_weight = (3 * m.corpse_weight as i32 / 2).max(min_weight);
@@ -1528,8 +1533,8 @@ impl Game {
             return total_weight + container_weight;
         }
         if o.kind == CORPSE && is_species {
-            let long_weight =
-                o.quantity * i64::from(self.monster_types[o.corpse_species as usize].corpse_weight);
+            let long_weight = o.quantity
+                * i64::from(self.catalog.monster_types[o.corpse_species as usize].corpse_weight);
             let total_weight = long_weight.min(LARGEST_INT) as i32;
             return if o.nutrition_left != 0 {
                 self.eaten_portion(total_weight, object)
@@ -2021,7 +2026,7 @@ impl Game {
         if (b.kind == EGG && (b.timer_count != 0 || a.timer_count != 0))
             || (b.kind == CORPSE
                 && a.corpse_species >= i32::from(LOW_PM.0)
-                && self.monster_types[a.corpse_species as usize].is_reviver())
+                && self.catalog.monster_types[a.corpse_species as usize].is_reviver())
         {
             return false;
         }
@@ -2565,8 +2570,8 @@ impl Game {
                 count >= 0
                     && (count == i32::from(PM_LIZARD.0)
                         || count == i32::from(PM_LICHEN.0)
-                        || game.monster_types[count as usize].symbol == S_TROLL
-                        || game.monster_types[count as usize].is_rider())
+                        || game.catalog.monster_types[count as usize].symbol == S_TROLL
+                        || game.catalog.monster_types[count as usize].is_rider())
             };
             if self.object(object).kind == CORPSE
                 && (self.context.zombify
@@ -2595,7 +2600,7 @@ impl Game {
         traits.worm_number = 0;
         // It might have been killed by repeated life draining; make sure it can
         // survive if revived.
-        let base = i32::from(self.monster_types[traits.species.index()].level);
+        let base = i32::from(self.catalog.monster_types[traits.species.index()].level);
         if traits.max_hit_points <= base {
             traits.max_hit_points = base + 1;
         }
@@ -2652,7 +2657,9 @@ impl Game {
     ) -> ObjectId {
         // Don't give a revive timer to a cancelled troll's corpse.
         let never = self.context.corpses_never_revive;
-        if self.monsters.get(monster).cancelled && !self.monster_types[species.index()].is_rider() {
+        if self.monsters.get(monster).cancelled
+            && !self.catalog.monster_types[species.index()].is_rider()
+        {
             self.context.corpses_never_revive = true;
         }
         let remains = self.make_corpse_or_statue(kind, Some(species), x, y, flags);

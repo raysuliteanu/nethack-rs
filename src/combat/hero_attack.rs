@@ -505,7 +505,7 @@ impl Game {
             format!("{that} {name} {are}")
         } else if crate::display::glyph_is_monster(glyph) {
             let species = crate::display::glyph_species(glyph).expect("a monster glyph");
-            let shown = &self.monster_types[species.index()];
+            let shown = &self.catalog.monster_types[species.index()];
             let name = crate::monster::names::species_name(shown, m.female);
             format!("Wait!  That {name} is really")
         } else {
@@ -1486,8 +1486,9 @@ impl Game {
             && self.object_skill(object) == P_KNIFE.0
         {
             // Healer who has killed enough of this type knows its anatomy.
-            let killed =
-                i32::from(self.monster_vitals[self.monsters.get(monster).species.index()].died);
+            let killed = i32::from(
+                self.catalog.monster_vitals[self.monsters.get(monster).species.index()].died,
+            );
             blow.damage += (killed / 6).min(3);
         }
         if !blow.trains_skill
@@ -1658,7 +1659,7 @@ impl Game {
                 blow.outcome = Some(true);
             }
             CORPSE => {
-                if species >= 0 && self.monster_types[species as usize].touch_petrifies() {
+                if species >= 0 && self.catalog.monster_types[species as usize].touch_petrifies() {
                     blow.damage = 1;
                     blow.reported = true;
                     let name = self.monster_name(monster);
@@ -1675,7 +1676,7 @@ impl Game {
                     }
                 }
                 blow.damage = 1 + if species >= 0 {
-                    i32::from(self.monster_types[species as usize].size)
+                    i32::from(self.catalog.monster_types[species as usize].size)
                 } else {
                     0
                 };
@@ -1791,7 +1792,7 @@ impl Game {
         }
         let s = if count == 1 { "" } else { "s" };
         let name = self.monster_name(monster);
-        if is_species && self.monster_types[species.index()].touch_petrifies() {
+        if is_species && self.catalog.monster_types[species.index()].touch_petrifies() {
             let some = if known {
                 "the"
             } else if count > 1 {
@@ -1800,7 +1801,7 @@ impl Game {
                 "a"
             };
             let kind = if known {
-                self.monster_types[species.index()].names[2].unwrap_or_default()
+                self.catalog.monster_types[species.index()].names[2].unwrap_or_default()
             } else {
                 "petrifying"
             };
@@ -1814,7 +1815,7 @@ impl Game {
         }
         // Ordinary egg(s).
         let what = if is_species && known {
-            let kind = self.monster_types[species.index()].names[2].unwrap_or_default();
+            let kind = self.catalog.monster_types[species.index()].names[2].unwrap_or_default();
             self.the(kind)
         } else if count > 1 {
             "some".to_owned()

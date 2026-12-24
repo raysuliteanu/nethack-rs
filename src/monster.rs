@@ -555,7 +555,7 @@ impl crate::game::Game {
         if self.off_level_lists.following_pets == Some(id) {
             self.off_level_lists.following_pets = next;
         }
-        let kind = self.monster_types[species.index()];
+        let kind = self.catalog.monster_types[species.index()];
         self.detach_monster(id, &kind, false);
     }
 
@@ -783,7 +783,7 @@ impl crate::game::Game {
     }
 
     pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
-        self.monster_types[self.monster(id).species.index()]
+        self.catalog.monster_types[self.monster(id).species.index()]
     }
 
     pub(crate) fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {

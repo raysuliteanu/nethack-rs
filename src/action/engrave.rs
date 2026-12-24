@@ -159,13 +159,13 @@ impl Game {
     /// C: trap.c:uescaped_shaft()
     pub(crate) fn can_reach_floor(&self, check_pit: bool) -> bool {
         use nethack_data::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let on_planes = self.topology.is_named(self.hero.level, "air")
             || self.topology.is_named(self.hero.level, "water");
         if self.hero.swallowed
             || self.hero.stuck_to.is_some_and(|m| {
                 !you.sticks()
-                    && self.monster_types[self.monsters.get(m).species.index()]
+                    && self.catalog.monster_types[self.monsters.get(m).species.index()]
                         .has_attack_type(AT_HUGS)
             })
             || (self.levitation() && !on_planes)
@@ -568,7 +568,7 @@ impl Game {
             self.you_cant("write here.");
             return false;
         }
-        if self.monster_types[self.hero.current_species.index()].cant_wield() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.you_cant("even hold anything!");
             return false;
         }
@@ -683,7 +683,7 @@ impl Game {
                     WAN_FIRE => "fire",
                     _ => "lightning",
                 };
-                if !self.object_types.types[object_type.index()].name_known {
+                if !self.catalog.object_types.types[object_type.index()].name_known {
                     if self.flags.verbose {
                         let name = self.object_name(object);
                         self.print_message(&format!("This {name} is a wand of {what}!"));
@@ -725,7 +725,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
         let (object_type, class, special, cursed) = (o.kind, o.class, o.special, o.cursed);
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let kind = self
             .engraving_at(x, y)
             .map(|i| self.level.engravings[i].kind);
@@ -840,7 +840,8 @@ impl Game {
     pub(crate) fn is_blade(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
-            && (P_DAGGER.0..=P_SABER.0).contains(&self.object_types.types[o.kind.index()].subtype)
+            && (P_DAGGER.0..=P_SABER.0)
+                .contains(&self.catalog.object_types.types[o.kind.index()].subtype)
     }
 
     /// Dries towel `object`: to wetness `amount`, or by `-amount`.
@@ -894,7 +895,7 @@ impl Game {
             return ECMD_FAIL;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let writes_in_blood = you.is_demon() || you.is_vampire();
         let mut attempt = EngravingAttempt {
             can_write: true,
@@ -1016,7 +1017,7 @@ impl Game {
             && let Some(o) = object
         {
             self.learn_wand(o);
-            if self.object_types.types[self.objects.get(o).kind.index()].name_known {
+            if self.catalog.object_types.types[self.objects.get(o).kind.index()].name_known {
                 self.more_experienced(0, 10);
             }
         }

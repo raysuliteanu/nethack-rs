@@ -1059,10 +1059,10 @@ impl Game {
     /// C: mondata.c:poly_when_stoned()
     fn poly_when_stoned_now(&self, species: i32) -> bool {
         use nethack_data::tables::ids::{G_GENOD, PM_STONE_GOLEM};
-        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
+        let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
-        self.monster_types[species as usize].polymorphs_when_stoned(genocided)
+        self.catalog.monster_types[species as usize].polymorphs_when_stoned(genocided)
     }
 
     /// Makes statue `otmp` on Medusa's level a petrified monster: of a type
@@ -1123,7 +1123,7 @@ impl Game {
             }
         };
         let resists = |game: &Game, species: i32| {
-            game.monster_types[species as usize].resists & MR_STONE != 0
+            game.catalog.monster_types[species as usize].resists & MR_STONE != 0
         };
         for _ in 0..self.rng.roll(4) {
             // Separate statements in C, so always x first.

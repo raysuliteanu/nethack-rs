@@ -240,7 +240,7 @@ pub(crate) fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabil
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let object_class = &game.object_types.types[o.kind.index()];
+    let object_class = &game.catalog.object_types.types[o.kind.index()];
     let known = o.description_known && object_class.name_known;
     if o.class == WAND_CLASS || (o.class == RING_CLASS && object_class.charged && known) {
         ObjectSuitability::Suggest
@@ -274,7 +274,7 @@ impl Game {
     /// Learns what scrolls of type `object_type` are: whether that is news.
     /// C: read.c:learnscrolltyp()
     fn learn_scroll_type(&mut self, object_type: ObjectTypeId) -> bool {
-        if self.object_types.types[object_type.index()].name_known {
+        if self.catalog.object_types.types[object_type.index()].name_known {
             return false;
         }
         self.make_known(object_type);
@@ -441,7 +441,7 @@ impl Game {
             }
         }
         if !self.scroll_effects(scroll) {
-            if !self.object_types.types[object_type.index()].name_known {
+            if !self.catalog.object_types.types[object_type.index()].name_known {
                 if self.context.loop_state.effect_known {
                     self.learn_scroll(scroll);
                 } else {
@@ -580,7 +580,7 @@ impl Game {
                     self.print_message("It reads:");
                 }
                 let species = RED_MONS[o_id as usize % RED_MONS.len()];
-                let name = self.monster_types[species.index()].names[2].expect("a name");
+                let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
                 nethack_data::support::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
@@ -677,7 +677,7 @@ impl Game {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         if class == WAND_CLASS {
             let limit = if object_type == WAN_WISHING {
                 1
@@ -1213,7 +1213,7 @@ impl Game {
     pub(crate) fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
-        if self.object_types.types[object_type.index()].magic {
+        if self.catalog.object_types.types[object_type.index()].magic {
             self.exercise(A_WIS, true);
         }
         let confused = self.confusion();
@@ -1330,7 +1330,7 @@ impl Game {
                 false
             }
             SCR_STINKING_CLOUD => {
-                let known = self.object_types.types[object_type.index()].name_known;
+                let known = self.catalog.object_types.types[object_type.index()].name_known;
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
                 }
@@ -1450,7 +1450,7 @@ impl Game {
             return true;
         };
         let object_type = self.objects.get(object).kind;
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         if self.confusion() {
             let layer = if object_class.subtype == ARM_SHIELD {
                 "layer"
@@ -1635,7 +1635,7 @@ impl Game {
             w.shirt,
         ];
         if armor.is_some() && scroll_blessed && worn.iter().flatten().count() > 1 {
-            if !self.object_types.types[scroll_type.index()].name_known {
+            if !self.catalog.object_types.types[scroll_type.index()].name_known {
                 let name = an(&self.actual_object_name(source_scroll));
                 self.print_message(&format!("This is {name}!"));
             }
@@ -1682,7 +1682,7 @@ impl Game {
         // C `Invisible`: invisible even to the hero.
         let dull = self.blind() || (self.invisible() && !self.see_invisible());
         let hands = plural(self.body_part(HAND));
-        let human = self.monster_types[self.hero.current_species.index()].symbol == S_HUMAN;
+        let human = self.catalog.monster_types[self.hero.current_species.index()].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
         if !human || scroll_cursed {
             if confusion == 0 {
@@ -1775,7 +1775,9 @@ impl Game {
                         worn = self.hero.two_weapon;
                     } else if self.worn.quiver == Some(object) {
                         worn = match class {
-                            WEAPON_CLASS => self.object_types.types[picked_type.index()].merge,
+                            WEAPON_CLASS => {
+                                self.catalog.object_types.types[picked_type.index()].merge
+                            }
                             GEM_CLASS => self
                                 .worn
                                 .weapon
@@ -2049,7 +2051,7 @@ impl Game {
         } else {
             PM_YELLOW_LIGHT
         };
-        if self.monster_vitals[species.index()]
+        if self.catalog.monster_vitals[species.index()]
             .flags
             .intersects(G_GONE)
         {
@@ -2277,7 +2279,7 @@ impl Game {
             self.display.state.update_status = true;
             return false;
         }
-        if !self.object_types.types[object_type.index()].name_known {
+        if !self.catalog.object_types.types[object_type.index()].name_known {
             self.print_message("This is a charging scroll.");
             self.learn_scroll(source_scroll);
         }
@@ -2290,7 +2292,7 @@ impl Game {
 
     /// C: read.c:seffect_fire()
     fn scroll_effect_fire(&mut self, source_scroll: ObjectId) -> bool {
-        let known = self.object_types.types[SCR_FIRE.index()].name_known;
+        let known = self.catalog.object_types.types[SCR_FIRE.index()].name_known;
         let blessing = self.blessing_sign(source_scroll);
         let mut damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
         self.use_up(source_scroll);
@@ -2542,7 +2544,7 @@ impl Game {
             return self.drop_boulder_on_monster(at.x, at.y, confused, true);
         }
         let object = self.falling_rock(confused);
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let hits = !you.amorphous()
             && !self.has_property(PASSES_WALLS)
             && !you.noncorporeal()
@@ -2578,7 +2580,7 @@ impl Game {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let is_scroll = o.class == SCROLL_CLASS;
-        let known = !is_scroll || self.object_types.types[o.kind.index()].name_known;
+        let known = !is_scroll || self.catalog.object_types.types[o.kind.index()].name_known;
         let confused = self.confusion();
         if is_scroll {
             self.use_up(source_scroll);

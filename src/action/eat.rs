@@ -35,7 +35,7 @@ impl Game {
         if self.hero.invulnerable || self.options.instance_flags.debug_hunger {
             return;
         }
-        let monster_type = &self.monster_types[self.hero.current_species.index()];
+        let monster_type = &self.catalog.monster_types[self.hero.current_species.index()];
         let eats = monster_type.carnivorous()
             || monster_type.herbivorous()
             || monster_type.metallivorous();
@@ -82,7 +82,7 @@ impl Game {
                         let extrinsic_protection = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.types[ring.kind.index()].charged
+                                || !self.catalog.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
                                     && ((extrinsic_protection & !W_RINGL).is_empty()
                                         || (extrinsic_protection & !W_RINGL == W_RINGR
@@ -110,7 +110,7 @@ impl Game {
                         let extrinsic_protection = self.hero.properties[PROTECTION].extrinsic;
                         if ring.kind != MEAT_RING
                             && (ring.special != 0
-                                || !self.object_types.types[ring.kind.index()].charged
+                                || !self.catalog.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
                                     && (extrinsic_protection & !W_RINGR).is_empty()))
                         {
@@ -324,7 +324,7 @@ fn tinnable(game: &Game, object: ObjectId) -> bool {
     let o = game.objects.get(object);
     o.kind == CORPSE
         && o.nutrition_left == 0
-        && game.monster_types[o.corpse_species as usize].corpse_nutrition != 0
+        && game.catalog.monster_types[o.corpse_species as usize].corpse_nutrition != 0
 }
 
 /// C: eat.c:tin_ok()
@@ -374,7 +374,7 @@ fn tin_open_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 fn non_rotting_corpse(g: &Game, species: i32) -> bool {
     species == i32::from(PM_LIZARD.0)
         || species == i32::from(PM_LICHEN.0)
-        || g.monster_types[species as usize].is_rider()
+        || g.catalog.monster_types[species as usize].is_rider()
         || species == i32::from(PM_ACID_BLOB.0)
 }
 
@@ -411,11 +411,11 @@ impl Game {
     pub(crate) fn object_nutrition(&self, object: ObjectId) -> u32 {
         let o = self.objects.get(object);
         if o.kind == CORPSE {
-            u32::from(self.monster_types[o.corpse_species as usize].corpse_nutrition)
+            u32::from(self.catalog.monster_types[o.corpse_species as usize].corpse_nutrition)
         } else if o.globby {
             o.weight
         } else {
-            u32::from(self.object_types.types[o.kind.index()].nutrition)
+            u32::from(self.catalog.object_types.types[o.kind.index()].nutrition)
         }
     }
 
@@ -439,7 +439,7 @@ impl Game {
         let mut with_the = with_the;
         let name = if o.kind == CORPSE {
             let is_proper_name =
-                self.monster_types[o.corpse_species as usize].type_is_proper_name();
+                self.catalog.monster_types[o.corpse_species as usize].type_is_proper_name();
             let flags = CXN_SINGULAR | if with_the { CXN_PFX_THE } else { 0 };
             with_the &= !is_proper_name;
             self.corpse_name(food, None, flags)
@@ -773,7 +773,7 @@ impl Game {
         }
         let (object_type, gem, description_known) =
             (o.kind, o.class == GEM_CLASS, o.description_known);
-        let material = self.object_types.types[object_type.index()].material;
+        let material = self.catalog.object_types.types[object_type.index()].material;
         if gem && material == GLASS && description_known {
             self.make_known(object_type);
         }
@@ -849,11 +849,11 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, species, quantity) = (o.kind, o.corpse_species, o.quantity);
         let (cursed, blessed, is_rotten) = (o.cursed, o.blessed, o.erosion != 0);
-        let material = self.object_types.types[object_type.index()].material;
+        let material = self.catalog.object_types.types[object_type.index()].material;
         let smell = self.the_object_with_verb(object, Some("smell"));
         let it = if quantity == 1 { "it" } else { "they" };
         let cadaver = object_type == CORPSE;
-        let monster_type = (species >= 0).then(|| &self.monster_types[species as usize]);
+        let monster_type = (species >= 0).then(|| &self.catalog.monster_types[species as usize]);
         let is = |f: fn(&nethack_data::tables::MonsterType) -> bool| monster_type.is_some_and(f);
         let mut dangerous = false;
         let mut rotted = 0;
@@ -863,7 +863,7 @@ impl Game {
                 && !self.has_property(STONE_RES)
                 && !self.becomes_golem_when_stoned(Creature::Hero);
             if species == i32::from(PM_GREEN_SLIME.0) || object_type == GLOB_OF_GREEN_SLIME {
-                let you = &self.monster_types[self.hero.current_species.index()];
+                let you = &self.catalog.monster_types[self.hero.current_species.index()];
                 dangerous = !self.unchanging() && !you.slimeproof();
             }
             if cadaver && !non_rotting_corpse(self, species) {
@@ -1072,7 +1072,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         let (age, is_rotten) = (o.age, o.erosion != 0);
-        let object_class = self.object_types.types[object_type.index()];
+        let object_class = self.catalog.object_types.types[object_type.index()];
         if object_class.material == FLESH {
             if self.first_breach(|c| &mut c.unvegan) && !logged {
                 self.log_animal_product(object);
@@ -1394,7 +1394,7 @@ impl Game {
     /// C: eat.c:vomit()
     pub(crate) fn vomit(&mut self) {
         let mut vomited = false;
-        if self.monster_types[self.hero.current_species.index()].cant_vomit() {
+        if self.catalog.monster_types[self.hero.current_species.index()].cant_vomit() {
             self.your("jaw gapes convulsively.");
         } else {
             if self.hero.properties[SICK].intrinsic != 0
@@ -1417,7 +1417,7 @@ impl Game {
         if !vomited {
             return;
         }
-        let you = self.monster_types[self.hero.current_species.index()];
+        let you = self.catalog.monster_types[self.hero.current_species.index()];
         let acid_breath = you.attack_for_damage_type(
             nethack_data::tables::ids::AT_BREA,
             Some(nethack_data::tables::ids::AD_ACID),

@@ -194,7 +194,8 @@ impl Game {
         while reader.another(Object::SIZE)? {
             let mut object = reader.object(self.clock.moves)?;
             let kind = object.kind;
-            if usize::try_from(kind.0).map_or(true, |k| k >= self.object_types.types.len()) {
+            if usize::try_from(kind.0).map_or(true, |k| k >= self.catalog.object_types.types.len())
+            {
                 return Err(SaveError::Invalid("object type"));
             }
             // C indexes its classes of objects with this.
@@ -225,7 +226,7 @@ impl Game {
                 self.program.bones_ids.insert(object.id, id);
                 object.id = id;
                 if kind == SLIME_MOLD {
-                    let old = self.bones_fruits.iter();
+                    let old = self.catalog.bones_fruits.iter();
                     let old = old.clone().find(|f| f.id == i32::from(object.special));
                     match old.map(|f| f.name.clone()) {
                         Some(name) => object.special = self.add_fruit(&name) as i8,
@@ -756,7 +757,7 @@ impl Game {
     ) -> Result<(), SaveError> {
         self.program.bones_ids.clear();
         if source == LevelSource::Bones {
-            self.bones_fruits = reader.fruits()?;
+            self.catalog.bones_fruits = reader.fruits()?;
         }
         let process_id = reader.i32()?;
         let found = i32::from(reader.i8()?);
@@ -907,7 +908,7 @@ impl Game {
             self.hero_track[index] = reader.coord()?;
         }
         if source == LevelSource::Bones {
-            self.bones_fruits.clear();
+            self.catalog.bones_fruits.clear();
             self.fit_bones_into_dungeon(ledger.unwrap_or(0));
         }
         self.relink(source, &restored)?;
@@ -1227,7 +1228,7 @@ impl Game {
             self.restore_objects(reader, LevelSource::Game, false)?;
         self.off_level_lists.migrating_monsters =
             self.restore_monsters(reader, LevelSource::Game)?;
-        for vitals in &mut self.monster_vitals {
+        for vitals in &mut self.catalog.monster_vitals {
             *vitals = reader.structure(MonsterVitals::default())?;
         }
         // Some things from here on can show the map too early.
@@ -1252,10 +1253,10 @@ impl Game {
         for spell in &mut self.spellbook {
             *spell = reader.structure(Default::default())?;
         }
-        for state in &mut self.artifacts.states {
+        for state in &mut self.catalog.artifacts.states {
             *state = reader.structure(Default::default())?;
         }
-        for artifact in &mut self.artifacts.discovered {
+        for artifact in &mut self.catalog.artifacts.discovered {
             let number = reader.i16()?;
             // C indexes its artifacts with this; 0 is an empty place.
             if !(0..=NROFARTIFACTS).contains(&number) {
@@ -1269,8 +1270,8 @@ impl Game {
         let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
         self.oracle_offsets = (oracles > 0).then_some(offsets);
         self.role_name = reader.text(32)?;
-        self.player_fruit = reader.text(32)?;
-        self.fruits = reader.fruits()?;
+        self.catalog.player_fruit = reader.text(32)?;
+        self.catalog.fruits = reader.fruits()?;
         self.restore_object_types(reader)?;
         self.restore_messages(reader)?;
         let size = reader.count()?;
@@ -1319,17 +1320,17 @@ impl Game {
 
     /// C: o_init.c:restnames()
     fn restore_object_types(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        for base in &mut self.object_types.bases {
+        for base in &mut self.catalog.object_types.bases {
             *base = reader.i32()?;
         }
         // C indexes the object types with these; a game's are in order.
-        let bases = &self.object_types.bases;
+        let bases = &self.catalog.object_types.bases;
         let in_range = bases.iter().all(|&b| (0..=NUM_OBJECTS as i32).contains(&b));
         if !in_range || !bases.is_sorted() {
             return Err(SaveError::Invalid("first object of a class"));
         }
-        let count = self.object_types.discoveries.len();
-        for discovery in &mut self.object_types.discoveries {
+        let count = self.catalog.object_types.discoveries.len();
+        for discovery in &mut self.catalog.object_types.discoveries {
             let object_type = reader.i16()?;
             if !usize::try_from(object_type).is_ok_and(|t| t < count) {
                 return Err(SaveError::Invalid("object type"));
@@ -1338,11 +1339,14 @@ impl Game {
         }
         for index in 0..count {
             reader.structure(SavedObjectType {
-                types: &mut self.object_types,
+                types: &mut self.catalog.object_types,
                 index,
             })?;
         }
-        for name in self.object_types.called_names[..count].iter_mut().flatten() {
+        for name in self.catalog.object_types.called_names[..count]
+            .iter_mut()
+            .flatten()
+        {
             let size = reader.count()?;
             *name = reader.text(size)?;
         }
@@ -1592,7 +1596,7 @@ impl Game {
             return Err(SaveError::Invalid("dungeon"));
         }
         // After the object classes are known.
-        self.object_types.init_class_probabilities();
+        self.catalog.object_types.init_class_probabilities();
         if self.flags.insurance_checkpoint {
             self.save_state_for_recovery();
         }
@@ -1871,7 +1875,7 @@ mod tests {
             g.add_to_inventory(sword);
         });
         assert_refused(&save, name_inventory);
-        let save = damaged_save(|g| g.artifacts.discovered[0] = Some(ArtifactNumber(100)));
+        let save = damaged_save(|g| g.catalog.artifacts.discovered[0] = Some(ArtifactNumber(100)));
         assert_refused(&save, |g| {
             g.discoveries_command();
         });

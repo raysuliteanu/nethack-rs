@@ -451,7 +451,7 @@ impl Game {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for kind in (SPE_DIG.0..SPE_BLANK_PAPER.0).map(ObjectTypeId) {
-            let name = self.object_types.types[kind.index()]
+            let name = self.catalog.object_types.types[kind.index()]
                 .name
                 .unwrap_or_default();
             self.add_choice(win, 0, name, MENU_ITEMFLAGS_NONE);
@@ -913,14 +913,18 @@ impl Game {
         let chosen = (!request.random).then_some(request.species);
         let mut species = chosen;
         if let Some(wanted) = chosen
-            && let Some(other) =
-                crate::monster::revival::revives_as_other(&self.monster_types, wanted, false, false)
+            && let Some(other) = crate::monster::revival::revives_as_other(
+                &self.catalog.monster_types,
+                wanted,
+                false,
+                false,
+            )
         {
             species = Some(other);
             if wanted != PM_LONG_WORM_TAIL {
                 // Wizard mode can override handling of special monsters.
                 let name = |g: &Self, species: Species| {
-                    let names = &g.monster_types[species.index()].names;
+                    let names = &g.catalog.monster_types[species.index()].names;
                     names[nethack_data::tables::monster_type::NEUTRAL as usize].unwrap_or_default()
                 };
                 let question = format!(
@@ -941,7 +945,7 @@ impl Game {
                 species = self.random_species();
             }
             let one_gender = species.is_some_and(|s| {
-                let t = &self.monster_types[s.index()];
+                let t = &self.catalog.monster_types[s.index()];
                 t.is_male() || t.is_female()
             });
             let mut flags = match request.female {
@@ -1234,10 +1238,10 @@ impl Game {
     /// C: wizcmds.c:makemap_unmakemon()
     fn remove_monster_without_trace(&mut self, monster: MonsterId, migrating: bool) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species.index()]
+        let unique = self.catalog.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
-        let vitals = &mut self.monster_vitals[species.index()];
+        let vitals = &mut self.catalog.monster_vitals[species.index()];
         if unique {
             vitals.flags &= !G_EXTINCT;
         }

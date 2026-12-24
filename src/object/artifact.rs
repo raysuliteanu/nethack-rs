@@ -96,7 +96,7 @@ impl Game {
     pub(crate) fn customize_artifacts(&mut self) {
         let alignment = ALIGNS[self.flags.initial_alignment as usize].value;
         let role = self.role.species;
-        let list = &mut self.artifacts.list;
+        let list = &mut self.catalog.artifacts.list;
         for art in list[1..]
             .iter_mut()
             .take_while(|art| art.object_type != ObjectTypeId(0))
@@ -118,15 +118,15 @@ impl Game {
     /// Forgets every artifact, then adjusts them for the hero's role.
     /// C: artifact.c:init_artifacts()
     pub fn init_artifacts(&mut self) {
-        self.artifacts.states.fill(ArtifactState::default());
-        self.artifacts.discovered.fill(None);
+        self.catalog.artifacts.states.fill(ArtifactState::default());
+        self.catalog.artifacts.discovered.fill(None);
         self.customize_artifacts();
     }
 
     /// How many artifacts exist.
     /// C: artifact.c:nartifact_exist()
     pub(crate) fn artifact_count(&self) -> i32 {
-        self.artifacts.states[1..]
+        self.catalog.artifacts.states[1..]
             .iter()
             .filter(|info| info.exists)
             .count() as i32
@@ -138,14 +138,15 @@ impl Game {
         if object_type == ObjectTypeId(0) || name.is_empty() {
             return false;
         }
-        self.artifacts
+        self.catalog
+            .artifacts
             .list
             .iter()
             .enumerate()
             .skip(1)
             .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
             .find(|(_, a)| a.object_type == object_type && a.name == Some(name))
-            .is_some_and(|(m, _)| self.artifacts.states[m].exists)
+            .is_some_and(|(m, _)| self.catalog.artifacts.states[m].exists)
     }
 
     /// Records that object `object` named `name` became (`made`) or stopped
@@ -157,6 +158,7 @@ impl Game {
         }
         let object_type = self.objects.get(object).kind;
         let Some(m) = self
+            .catalog
             .artifacts
             .list
             .iter()
@@ -190,7 +192,7 @@ impl Game {
             }
             self.artifact_origin(object, flags);
         } else {
-            self.artifacts.states[m] = ArtifactState::default();
+            self.catalog.artifacts.states[m] = ArtifactState::default();
         }
     }
 
@@ -205,7 +207,7 @@ impl Game {
             return;
         }
         let has = |flag: u32| origin_flags & flag != 0;
-        self.artifacts.states[a as usize] = ArtifactState {
+        self.catalog.artifacts.states[a as usize] = ArtifactState {
             exists: true,
             found: has(ONAME_KNOW_ARTI),
             wish: has(ONAME_WISH),
@@ -263,7 +265,7 @@ impl Game {
                 if o.artifact == 0 || !warned {
                     return !bits.is_empty() && bits == worn & o.worn_mask;
                 }
-                let a = &self.artifacts.list[o.artifact as usize];
+                let a = &self.catalog.artifacts.list[o.artifact as usize];
                 // Conferred when carried, or when worn.
                 (damage_type != DamageType(0)
                     && (a.carried_defense.damage_type == damage_type
@@ -292,18 +294,18 @@ impl Game {
         let mut eligible = Vec::new();
         // Resorted to if there is nothing better.
         let mut fallback = Vec::new();
-        for m in 1..self.artifacts.list.len() {
-            let a = self.artifacts.list[m];
+        for m in 1..self.catalog.artifacts.list.len() {
+            let a = self.catalog.artifacts.list[m];
             if a.object_type == ObjectTypeId(0) {
                 break;
             }
-            if self.artifacts.states[m].exists
+            if self.catalog.artifacts.states[m].exists
                 || a.special_effects.contains(SPFX_NOGEN)
                 || (a.gift_value > max_gift_value && a.role != role)
                 || (a.alignment != alignment && a.alignment != A_NONE)
                 // Avoid enemies' equipment.
                 || (a.race != NON_PM
-                    && self.monster_types[a.race.index()].race_hostile(self.race.hate_mask))
+                    && self.catalog.monster_types[a.race.index()].race_hostile(self.race.hate_mask))
             {
                 continue;
             }
@@ -313,7 +315,7 @@ impl Game {
                 break;
             }
             // Check if this is skill-compatible.
-            let t = &self.object_types.types[a.object_type.index()];
+            let t = &self.catalog.object_types.types[a.object_type.index()];
             let skill = if t.class == WEAPON_CLASS {
                 self.hero.weapon_skills[t.subtype.unsigned_abs() as usize].max_skill
             } else {
@@ -339,7 +341,7 @@ impl Game {
             return None;
         }
         let m = eligible[self.rng.below(eligible.len() as i32) as usize];
-        let kind = self.artifacts.list[m].object_type;
+        let kind = self.catalog.artifacts.list[m].object_type;
         let object = self.make_object(kind, true, false);
         Some(self.christen_artifact(object, m, true))
     }
@@ -355,9 +357,10 @@ impl Game {
         adjust_special: bool,
     ) -> ObjectId {
         let object_type = self.objects.get(object).kind;
-        let unique = self.object_types.types[object_type.index()].unique;
+        let unique = self.catalog.object_types.types[object_type.index()].unique;
         let role = self.role.species;
         let eligible: Vec<usize> = self
+            .catalog
             .artifacts
             .list
             .iter()
@@ -365,7 +368,7 @@ impl Game {
             .skip(1)
             .take_while(|(_, a)| a.object_type != ObjectTypeId(0))
             .filter(|&(m, a)| {
-                !self.artifacts.states[m].exists
+                !self.catalog.artifacts.states[m].exists
                     && !a.special_effects.contains(SPFX_NOGEN)
                     && !unique
                     && !(a.gift_value > max_gift_value && a.role != role)
@@ -386,7 +389,7 @@ impl Game {
     /// Makes object `object` the artifact numbered `m`.
     /// C: artifact.c:mk_artifact()
     fn christen_artifact(&mut self, object: ObjectId, m: usize, adjust_special: bool) -> ObjectId {
-        let art = self.artifacts.list[m];
+        let art = self.catalog.artifacts.list[m];
         // Prevent erosion from generating.
         let o = self.objects.get_mut(object);
         o.erosion = 0;
@@ -523,10 +526,10 @@ impl Game {
     fn found_artifact(&mut self, a: i32) {
         if a < 1 || a > i32::from(NROFARTIFACTS) {
             panic!("found_artifact: invalid artifact index! ({a})");
-        } else if !self.artifacts.states[a as usize].exists {
+        } else if !self.catalog.artifacts.states[a as usize].exists {
             panic!("found_artifact: artifact doesn't exist yet? ({a})");
         } else {
-            self.artifacts.states[a as usize].found = true;
+            self.catalog.artifacts.states[a as usize].found = true;
         }
     }
 
@@ -534,7 +537,7 @@ impl Game {
     /// C: artifact.c:find_artifact()
     pub fn find_artifact(&mut self, object: ObjectId) {
         let a = i32::from(self.objects.get(object).artifact);
-        if a != 0 && !self.artifacts.states[a as usize].found {
+        if a != 0 && !self.catalog.artifacts.states[a as usize].found {
             self.found_artifact(a);
             let o = self.objects.get(object);
             let place = match o.location {
@@ -562,26 +565,28 @@ impl Game {
         let name = skip_the(name);
         let o = self.objects.get(object);
         let object_type = o.kind.index();
-        let object_class = self.object_types.types[object_type].class;
+        let object_class = self.catalog.object_types.types[object_type].class;
         let mut same_type = vec![false; NUM_OBJECTS as usize];
         same_type[object_type] = true;
-        if !self.object_types.types[object_type].name_known
-            && let Some(description) = self.object_types.description(object_type)
+        if !self.catalog.object_types.types[object_type].name_known
+            && let Some(description) = self.catalog.object_types.description(object_type)
         {
-            let (low, high) = self.object_types.shuffle_range(object_type);
-            for i in self.object_types.bases[object_class as usize] as usize..NUM_OBJECTS as usize {
-                if self.object_types.types[i].class != object_class {
+            let (low, high) = self.catalog.object_types.shuffle_range(object_type);
+            for i in self.catalog.object_types.bases[object_class as usize] as usize
+                ..NUM_OBJECTS as usize
+            {
+                if self.catalog.object_types.types[i].class != object_class {
                     break;
                 }
-                if !self.object_types.types[i].name_known
-                    && let Some(other) = self.object_types.description(i)
+                if !self.catalog.object_types.types[i].name_known
+                    && let Some(other) = self.catalog.object_types.description(i)
                     && (description == other || (low..=high).contains(&i))
                 {
                     same_type[i] = true;
                 }
             }
         }
-        for a in self.artifacts.list[1..]
+        for a in self.catalog.artifacts.list[1..]
             .iter()
             .take_while(|a| a.object_type != ObjectTypeId(0))
         {
@@ -625,6 +630,7 @@ impl Game {
         // Artifact 0 is stored as the empty slot it is in C.
         let entry = (m.0 != 0).then_some(m);
         match self
+            .catalog
             .artifacts
             .discovered
             .iter_mut()
@@ -640,7 +646,7 @@ impl Game {
     pub fn undiscovered_artifact(&self, m: ArtifactNumber) -> bool {
         // Artifact 0 matches the first empty slot, as in C.
         let entry = (m.0 != 0).then_some(m);
-        for &d in &self.artifacts.discovered {
+        for &d in &self.catalog.artifacts.discovered {
             if d == entry {
                 return false;
             } else if d.is_none() {
@@ -660,7 +666,7 @@ impl Game {
         } else {
             0
         };
-        &self.artifacts.list[index]
+        &self.catalog.artifacts.list[index]
     }
 
     /// Whether object `object`, wielded or worn, protects from damage type
@@ -779,7 +785,7 @@ impl Game {
             let mut damage = self.rng.dice(dice, if self_willed { 10 } else { 4 });
             // Add half (maybe quarter) of the usual silver damage bonus.
             let kind = self.objects.get(object).kind;
-            if self.object_types.types[kind.index()].material == SILVER
+            if self.catalog.object_types.types[kind.index()].material == SILVER
                 && self.creature_hates_silver(crate::monster::traits::Creature::Hero)
             {
                 let extra = self.rng.roll(10);
@@ -948,7 +954,8 @@ impl Game {
     /// C: artifact.c:get_artifact()
     pub(crate) fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
         let number = self.objects.get(object).artifact as i16;
-        (number > 0 && number < AFTER_LAST_ARTIFACT).then(|| self.artifacts.list[number as usize])
+        (number > 0 && number < AFTER_LAST_ARTIFACT)
+            .then(|| self.catalog.artifacts.list[number as usize])
     }
 
     /// C macro: obj.h:u_wield_art()

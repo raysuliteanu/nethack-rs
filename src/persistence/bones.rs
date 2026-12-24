@@ -193,7 +193,7 @@ impl Game {
             self.race.species
         };
         if self.hero.rises_as != NON_PM.0
-            || self.monster_vitals[self.hero.current_species.index()]
+            || self.catalog.monster_vitals[self.hero.current_species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         {
@@ -337,7 +337,7 @@ impl Game {
             (engraving.read, engraving.revealed) = (false, false);
         }
         // Those that turn up on the level are kept.
-        for fruit in &mut self.fruits {
+        for fruit in &mut self.catalog.fruits {
             fruit.id = -fruit.id;
         }
         self.mark_ghostly(self.inventory);
@@ -727,7 +727,7 @@ impl Game {
         let o = self.objects.get(object);
         let id = i32::from(o.special);
         if o.kind == SLIME_MOLD
-            && let Some(fruit) = self.fruits.iter_mut().find(|fruit| fruit.id == -id)
+            && let Some(fruit) = self.catalog.fruits.iter_mut().find(|fruit| fruit.id == -id)
         {
             fruit.id = id;
         }
@@ -746,7 +746,7 @@ impl Game {
             }
             let uses_known = {
                 let kind = self.objects.get(object).kind.index();
-                self.object_types.types[kind].uses_known
+                self.catalog.object_types.types[kind].uses_known
             };
             let o = self.objects.get_mut(object);
             if uses_known {
@@ -781,7 +781,7 @@ impl Game {
                 // Make tins of unique monster's meat be empty.
                 let species = o.corpse_species;
                 if usize::try_from(species)
-                    .is_ok_and(|s| self.monster_types[s].unique_corpse_statue())
+                    .is_ok_and(|s| self.catalog.monster_types[s].unique_corpse_statue())
                 {
                     self.objects.get_mut(object).corpse_species = i32::from(NON_PM.0);
                 }
@@ -790,7 +790,7 @@ impl Game {
                 let species = Species(o.corpse_species as i16);
                 let remembers = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
                 let other = crate::monster::revival::revives_as_other(
-                    &self.monster_types,
+                    &self.catalog.monster_types,
                     species,
                     false,
                     false,

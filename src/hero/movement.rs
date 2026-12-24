@@ -91,7 +91,7 @@ impl Game {
         }
         let spots = self.can_spot_monster(monster);
         let m = self.monsters.get(monster);
-        let species = self.monster_types[m.species.index()];
+        let species = self.catalog.monster_types[m.species.index()];
         let is_disguised = species.is_hider()
             && (m.undetected
                 || matches!(
@@ -192,7 +192,7 @@ impl Game {
         } else {
             " further away"
         };
-        let verb = self.monster_types[m.species.index()].locomotion("move");
+        let verb = self.catalog.monster_types[m.species.index()].locomotion("move");
         let verb = crate::object::names::grammar::verb_tense(None, verb);
         let name = self.monster_name_upper(monster);
         self.set_message_location(x, y);
@@ -473,8 +473,8 @@ impl Game {
                 1 => self.your("movements are slowed slightly because of your load."),
                 2 => self.you("rebalance your load.  Movement is difficult."),
                 3 => {
-                    let verb =
-                        self.monster_types[self.hero.current_species.index()].stagger("stagger");
+                    let verb = self.catalog.monster_types[self.hero.current_species.index()]
+                        .stagger("stagger");
                     self.you(&format!(
                         "{verb} under your heavy load.  Movement is very hard."
                     ));
@@ -495,8 +495,8 @@ impl Game {
                 1 => self.your("movements are only slowed slightly by your load."),
                 2 => self.you("rebalance your load.  Movement is still difficult."),
                 3 => {
-                    let verb =
-                        self.monster_types[self.hero.current_species.index()].stagger("stagger");
+                    let verb = self.catalog.monster_types[self.hero.current_species.index()]
+                        .stagger("stagger");
                     self.you(&format!(
                         "{verb} under your load.  Movement is still very hard."
                     ));
@@ -532,7 +532,7 @@ impl Game {
         if self.hero.steed.is_some() {
             return false;
         }
-        let you = &self.monster_types[self.hero.current_species.index()];
+        let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if you.throws_rocks() {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             return self.hero.dx == 0
@@ -561,7 +561,7 @@ impl Game {
         if self.hero_passes_walls() {
             return 0;
         }
-        let monster_type = &self.monster_types[self.hero.current_species.index()];
+        let monster_type = &self.catalog.monster_types[self.hero.current_species.index()];
         if monster_type.is_big()
             && !(monster_type.amorphous()
                 || monster_type.is_whirly()
@@ -586,8 +586,9 @@ impl Game {
     fn known_water_walking(&self) -> bool {
         let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
         boots == Some(nethack_data::tables::ids::WATER_WALKING_BOOTS)
-            && self.object_types.types[nethack_data::tables::ids::WATER_WALKING_BOOTS.index()]
-                .name_known
+            && self.catalog.object_types.types
+                [nethack_data::tables::ids::WATER_WALKING_BOOTS.index()]
+            .name_known
             && self.hero.steed.is_none()
     }
 
@@ -890,7 +891,7 @@ impl Game {
         } else if self.flying() {
             if capital { "Fly" } else { "fly" }.to_owned()
         } else {
-            self.monster_types[self.hero.current_species.index()]
+            self.catalog.monster_types[self.hero.current_species.index()]
                 .locomotion(default)
                 .to_owned()
         }
@@ -901,7 +902,8 @@ impl Game {
     pub(crate) fn inventory_weight(&mut self) -> i32 {
         let mut weight = 0;
         let mut object = self.inventory;
-        let throws_rocks = self.monster_types[self.hero.current_species.index()].throws_rocks();
+        let throws_rocks =
+            self.catalog.monster_types[self.hero.current_species.index()].throws_rocks();
         while let Some(o) = object {
             let item = self.objects.get(o);
             if item.class == COIN_CLASS {
@@ -938,7 +940,7 @@ impl Game {
             + WT_WEIGHTCAP_SPARE;
         if self.hero_polymorphed() {
             // Consistent with what monsters can carry.
-            let t = &self.monster_types[self.hero.current_species.index()];
+            let t = &self.catalog.monster_types[self.hero.current_species.index()];
             let weight = i64::from(t.corpse_weight);
             if t.symbol == S_NYMPH {
                 carrying_capacity = MAX_CARR_CAP;

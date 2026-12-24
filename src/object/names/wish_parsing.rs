@@ -425,8 +425,8 @@ impl Game {
         let check_of = find_substring_ignore_case(name, b" of ").is_none();
         let (low, high) = if class != 0 {
             (
-                self.object_types.bases[class as usize],
-                self.object_types.bases[class as usize + 1] - 1,
+                self.catalog.object_types.bases[class as usize],
+                self.catalog.object_types.bases[class as usize + 1] - 1,
             )
         } else {
             (MAXOCLASSES as i32, NUM_OBJECTS as i32 - 1)
@@ -439,10 +439,10 @@ impl Game {
         let mut valid_objects = Vec::new();
         let mut max_probability = 0;
         for i in low..=high {
-            let Some(type_name) = self.object_types.types[i as usize].name else {
+            let Some(type_name) = self.catalog.object_types.types[i as usize].name else {
                 continue;
             };
-            let description = self.object_types.description(i as usize);
+            let description = self.catalog.object_types.description(i as usize);
             let kind = ObjectTypeId(i as i16);
             if wish_match(name, type_name.as_bytes(), true)
                 || (kind != BELL_OF_OPENING
@@ -450,21 +450,23 @@ impl Game {
                     && partial(type_name))
                 || description.is_some_and(|d| wish_match(name, d.as_bytes(), false))
                 || description.is_some_and(partial)
-                || self.object_types.called_names[i as usize]
+                || self.catalog.object_types.called_names[i as usize]
                     .as_ref()
                     .is_some_and(|called| wish_match(name, called.as_bytes(), false))
             {
                 valid_objects.push(kind);
                 max_probability +=
-                    i32::from(self.object_types.types[i as usize].probability) + extra_probability;
+                    i32::from(self.catalog.object_types.types[i as usize].probability)
+                        + extra_probability;
             }
         }
         if !valid_objects.is_empty() && max_probability != 0 {
             let mut prob = self.rng.below(max_probability);
             let mut i = 0;
             while i < valid_objects.len() - 1 {
-                prob -= i32::from(self.object_types.types[valid_objects[i].index()].probability)
-                    + extra_probability;
+                prob -= i32::from(
+                    self.catalog.object_types.types[valid_objects[i].index()].probability,
+                ) + extra_probability;
                 if prob < 0 {
                     break;
                 }
@@ -830,6 +832,7 @@ impl Game {
             d.contents = TIN_SPINACH;
         }
         let yendor = self
+            .catalog
             .object_types
             .description(AMULET_OF_YENDOR.index())
             .expect("the Amulet has a description");
@@ -901,7 +904,7 @@ impl Game {
             if d.count < 2 && d.find_ignore_case(d.cursor, b"globs").is_some() {
                 d.count = 2;
             }
-            let name = self.monster_types[d.species.index()].names[NEUTRAL as usize]
+            let name = self.catalog.monster_types[d.species.index()].names[NEUTRAL as usize]
                 .expect("every monster has a neuter name");
             let glob = format!("glob of {name}");
             d.write_string_at(GLOBBUF, glob.as_bytes());
@@ -1259,7 +1262,7 @@ impl Game {
                             .below(i32::from(LAST_GLASS_GEM.0 - FIRST_GLASS_GEM.0 + 1))
                             as i16,
                 );
-                if self.object_types.types[d.kind.index()].class == GEM_CLASS {
+                if self.catalog.object_types.types[d.kind.index()].class == GEM_CLASS {
                     return Next::Typfnd;
                 }
                 d.kind = ObjectTypeId(0);
@@ -1286,8 +1289,10 @@ impl Game {
             && let Some(actual_name) = d.actual_name
         {
             let actual = d.s(actual_name);
-            for i in self.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM.0) {
-                if self.object_types.types[i as usize]
+            for i in
+                self.catalog.object_types.bases[GEM_CLASS as usize]..=i32::from(LAST_REAL_GEM.0)
+            {
+                if self.catalog.object_types.types[i as usize]
                     .name
                     .is_some_and(|type_name| compare_ignore_case(actual, type_name.as_bytes()) == 0)
                 {
@@ -1380,7 +1385,7 @@ impl Game {
             fruit_cursor += l;
         }
         let fruit_cursor = d.s(fruit_cursor).to_vec();
-        for fruit in &self.fruits {
+        for fruit in &self.catalog.fruits {
             // 1 exact, 2 singular, 3 plural; case matters.
             let fruit_kind = if fruit_cursor == fruit.name {
                 1
@@ -1408,7 +1413,7 @@ impl Game {
         if d.class == 0
             && let Some(actual) = d.actual_name
             && let Some((name, kind)) = crate::object::artifact::find_artifact_by_name(
-                &self.artifacts.list,
+                &self.catalog.artifacts.list,
                 d.s(actual),
                 true,
             )
@@ -1422,7 +1427,7 @@ impl Game {
         if d.class != 0 && d.kind == ObjectTypeId(0) {
             let class = d.class;
             if let Some(&(_, object_type)) = SPELLINGS.iter().find(|(spelled, object_type)| {
-                self.object_types.types[object_type.index()].class == class
+                self.catalog.object_types.types[object_type.index()].class == class
                     && wish_match(d.s(d.cursor), spelled, true)
             }) {
                 d.kind = object_type;
@@ -1435,11 +1440,11 @@ impl Game {
     /// A random type of weapon that `skill` applies to.
     /// C: objnam.c:rnd_otyp_by_wpnskill()
     fn random_weapon_of_skill(&mut self, skill: SkillKind) -> ObjectTypeId {
-        let kinds: Vec<ObjectTypeId> = (self.object_types.bases[WEAPON_CLASS as usize] as i16
-            ..NUM_OBJECTS)
+        let kinds: Vec<ObjectTypeId> = (self.catalog.object_types.bases[WEAPON_CLASS as usize]
+            as i16..NUM_OBJECTS)
             .map(ObjectTypeId)
-            .take_while(|&k| self.object_types.types[k.index()].class == WEAPON_CLASS)
-            .filter(|&k| self.object_types.types[k.index()].subtype == skill.0)
+            .take_while(|&k| self.catalog.object_types.types[k.index()].class == WEAPON_CLASS)
+            .filter(|&k| self.catalog.object_types.types[k.index()].subtype == skill.0)
             .collect();
         if kinds.is_empty() {
             return STRANGE_OBJECT;
@@ -1456,14 +1461,14 @@ impl Game {
             species
         };
         let no_corpse = |g: &Self, species: Species| {
-            g.monster_vitals[species.index()]
+            g.catalog.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         };
         // Werecreatures in beast form are all flagged no-corpse so for corpses
         // and tins, switch to their corresponding human form.
         if kind != FIGURINE
-            && self.monster_types[species.index()].is_were()
+            && self.catalog.monster_types[species.index()].is_were()
             && no_corpse(self, species)
         {
             let human = crate::monster::lycanthropy::other_were_form(species);
@@ -1471,7 +1476,7 @@ impl Game {
                 species = human;
             }
         }
-        let t = self.monster_types[species.index()];
+        let t = self.catalog.monster_types[species.index()];
         let common = !t.generation_flags.intersects(G_UNIQ) || self.options.wizard_mode;
         match kind {
             TIN => {
@@ -1523,7 +1528,7 @@ impl Game {
         d: &mut ObjectNameParse,
     ) -> Result<Wish, &'static str> {
         if d.kind != ObjectTypeId(0) {
-            d.class = self.object_types.types[d.kind.index()].class;
+            d.class = self.catalog.object_types.types[d.kind.index()].class;
         }
         if d.kind != ObjectTypeId(0) && !self.options.wizard_mode {
             match d.kind {
@@ -1534,7 +1539,7 @@ impl Game {
                 BELL_OF_OPENING => d.kind = BELL,
                 SPE_BOOK_OF_THE_DEAD => d.kind = SPE_BLANK_PAPER,
                 MAGIC_LAMP => d.kind = OIL_LAMP,
-                _ if self.object_types.types[d.kind.index()].no_wish => {
+                _ if self.catalog.object_types.types[d.kind.index()].no_wish => {
                     return Ok(Wish::Nothing);
                 }
                 _ => {}
@@ -1542,7 +1547,7 @@ impl Game {
         }
         if d.kind == CORPSE
             && d.species >= LOW_PM
-            && self.monster_types[d.species.index()].symbol == S_PUDDING
+            && self.catalog.monster_types[d.species.index()].symbol == S_PUDDING
         {
             d.kind = ObjectTypeId(GLOB_OF_GRAY_OOZE.0 + (d.species.0 - PM_GRAY_OOZE.0));
             d.species = NON_PM;
@@ -1554,7 +1559,7 @@ impl Game {
         };
         let o = self.objects.get(object);
         (d.kind, d.class) = (o.kind, o.class);
-        let class = &self.object_types.types[d.kind.index()];
+        let class = &self.catalog.object_types.types[d.kind.index()];
         if o.globby {
             // Asking for two globs or for two small globs produces one small
             // glob weighing 40 instead of normal 20.
@@ -1601,7 +1606,7 @@ impl Game {
             self.extract_object(object);
         }
         let o = self.objects.get(object);
-        let class = &self.object_types.types[d.kind.index()];
+        let class = &self.catalog.object_types.types[d.kind.index()];
         let luck = self.luck();
         if d.enchantment_sign == 0 {
             d.enchantment = i32::from(o.special);
@@ -1656,7 +1661,7 @@ impl Game {
             STATUE | FIGURINE | CORPSE => {
                 let mut gender = CORPSTAT_RANDOM;
                 if d.species >= LOW_PM {
-                    let t = self.monster_types[d.species.index()];
+                    let t = self.catalog.monster_types[d.species.index()];
                     gender = if t.is_neuter() {
                         CORPSTAT_NEUTER
                     } else if t.is_male() || (d.monster_gender == 0 && !t.is_female()) {
@@ -1790,7 +1795,7 @@ impl Game {
             }
             // An artifact name might need capitalization fixing.
             let real = crate::object::artifact::find_artifact_by_name(
-                &self.artifacts.list,
+                &self.catalog.artifacts.list,
                 name.as_bytes(),
                 true,
             )

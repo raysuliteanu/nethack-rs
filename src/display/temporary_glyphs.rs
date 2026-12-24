@@ -230,7 +230,7 @@ impl Game {
             .stuck_to
             .expect("a swallowed hero has an engulfer");
         let swallower =
-            self.monster_types[self.monsters.get(stuck).species.index()].species_index_of();
+            self.catalog.monster_types[self.monsters.get(stuck).species.index()].species_index_of();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let left_ok = crate::dungeon::level::is_on_map(hero_x - 1, hero_y);
         let right_ok = crate::dungeon::level::is_on_map(hero_x + 1, hero_y);

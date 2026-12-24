@@ -85,7 +85,7 @@ pub(crate) fn resistance_to_monster_resistance(r: u8) -> u16 {
 impl Game {
     fn armor_category(&self, object: ObjectId) -> Option<i8> {
         let o = self.objects.get(object);
-        (o.class == ARMOR_CLASS).then(|| self.object_types.types[o.kind.index()].subtype)
+        (o.class == ARMOR_CLASS).then(|| self.catalog.object_types.types[o.kind.index()].subtype)
     }
 
     /// The property `object` blocks when worn in `mask`.
@@ -135,7 +135,7 @@ impl Game {
         let boots = self.objects.object_chain(inventory).into_iter().any(|o| {
             let object = self.objects.get(o);
             !object.worn_mask.is_empty()
-                && self.object_types.types[object.kind.index()].property == FAST
+                && self.catalog.object_types.types[object.kind.index()].property == FAST
         });
         let m = self.monsters.get_mut(monster);
         m.speed = if boots { MFAST } else { m.permanent_speed };
@@ -188,8 +188,9 @@ impl Game {
         let m = self.monsters.get(monster);
         let resistance_mask = 1u16 << (property - 1);
         // C mon_resistancebits()
-        let bits =
-            u16::from(self.monster_types[m.species.index()].resists) | m.extrinsics | m.intrinsics;
+        let bits = u16::from(self.catalog.monster_types[m.species.index()].resists)
+            | m.extrinsics
+            | m.intrinsics;
         if bits & resistance_mask != 0 {
             return true;
         }
@@ -207,7 +208,7 @@ impl Game {
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             if (o.worn_mask.intersects(slot_mask)
-                && self.object_types.types[o.kind.index()].property == property)
+                && self.catalog.object_types.types[o.kind.index()].property == property)
                 || (o.worn_mask.contains(W_ARMC)
                     && o.kind == ALCHEMY_SMOCK
                     && (property == POISON_RES || property == ACID_RES))
@@ -321,7 +322,7 @@ impl Game {
     ) {
         let seen = self.can_see_monster(monster);
         let object_type = self.objects.get(object).kind;
-        let object_property = self.object_types.types[object_type.index()].property;
+        let object_property = self.catalog.object_types.types[object_type.index()].property;
         let alternative_property = if object_type == ALCHEMY_SMOCK {
             POISON_RES + ACID_RES - object_property
         } else {
@@ -356,7 +357,7 @@ impl Game {
                             let still = self.objects.object_chain(inventory).into_iter().any(|o| {
                                 let other = self.objects.get(o);
                                 let object_property =
-                                    self.object_types.types[other.kind.index()].property;
+                                    self.catalog.object_types.types[other.kind.index()].property;
                                 let alt = if other.kind == ALCHEMY_SMOCK {
                                     POISON_RES + ACID_RES - object_property
                                 } else {
@@ -439,7 +440,7 @@ impl Game {
     /// Has monster `monster` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
     pub(crate) fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
-        let monster_type = self.monster_types[self.monsters.get(monster).species.index()];
+        let monster_type = self.catalog.monster_types[self.monsters.get(monster).species.index()];
         if monster_type.is_very_small() || monster_type.has_no_hands() || monster_type.is_animal() {
             return;
         }
@@ -468,7 +469,7 @@ impl Game {
         let bimanual_weapon = self.monsters.get(monster).weapon.is_some_and(|w| {
             let o = self.objects.get(w);
             (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-                && self.object_types.types[o.kind.index()].big
+                && self.catalog.object_types.types[o.kind.index()].big
         });
         if !bimanual_weapon {
             self.monster_wear_type(monster, W_ARMS, creation, false);
@@ -505,7 +506,7 @@ impl Game {
         } else {
             self.monster_name(monster)
         };
-        let monster_type = self.monster_types[m.species.index()];
+        let monster_type = self.catalog.monster_types[m.species.index()];
         let old = self.which_armor(monster, flag);
         if let Some(old) = old {
             let o = self.objects.get(old);
@@ -562,7 +563,7 @@ impl Game {
                     if o.kind == HELM_OF_OPPOSITE_ALIGNMENT && (m.is_priest || m.is_minion) {
                         continue;
                     }
-                    let class = &self.object_types.types[o.kind.index()];
+                    let class = &self.catalog.object_types.types[o.kind.index()];
                     let flimsy = class.material <= LEATHER || o.kind == RUBBER_HOSE;
                     if monster_type.has_horns() && !flimsy {
                         continue;
@@ -617,7 +618,7 @@ impl Game {
         let always_cursed =
             (b.kind == HELM_OF_OPPOSITE_ALIGNMENT || b.kind == DUNCE_CAP) && !b.cursed;
         let delay_of = |g: &Self, o: ObjectId| {
-            i32::from(g.object_types.types[g.objects.get(o).kind.index()].delay)
+            i32::from(g.catalog.object_types.types[g.objects.get(o).kind.index()].delay)
         };
         // If wearing a cloak, account for the time spent removing and
         // re-wearing it when putting on a suit or shirt.
@@ -744,7 +745,7 @@ impl Game {
     /// C macro: hack.h:ARM_BONUS()
     pub(crate) fn armor_bonus(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
-        let armor_bonus = i32::from(self.object_types.types[o.kind.index()].armor_class());
+        let armor_bonus = i32::from(self.catalog.object_types.types[o.kind.index()].armor_class());
         armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
 
@@ -766,7 +767,7 @@ impl Game {
             let item = self.objects.get_mut(o);
             item.worn_mask &= !worn_mask;
             let (object_type, artifact) = (item.kind, item.artifact);
-            let p = self.object_types.types[object_type.index()].property;
+            let p = self.catalog.object_types.types[object_type.index()].property;
             self.hero.properties[p].extrinsic &= !worn_mask;
             // Remove this extrinsic from what monsters have seen.
             self.monsters_forget_resistance(
@@ -816,7 +817,7 @@ impl Game {
                 }
                 self.objects.get_mut(old_object).worn_mask &= !slot_mask;
                 if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
-                    let p = self.object_types.types[object_type.index()].property;
+                    let p = self.catalog.object_types.types[object_type.index()].property;
                     self.hero.properties[p].extrinsic &= !slot_mask;
                     // If the hero removed an extrinsic-granting item, nearby
                     // monsters will notice and attempt attacks of that type
@@ -840,7 +841,7 @@ impl Game {
                 if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
                     let item = self.objects.get(o);
                     if item.class == WEAPON_CLASS || self.is_weapon_tool(o) || mask != W_WEP {
-                        let p = self.object_types.types[item.kind.index()].property;
+                        let p = self.catalog.object_types.types[item.kind.index()].property;
                         self.hero.properties[p].extrinsic |= slot_mask;
                         let p = self.worn_blocks(o, mask);
                         if p != 0 {
@@ -920,7 +921,8 @@ impl Game {
         let mut object_count = 0;
         for worn_mask in WORN_MASKS {
             if let Some(o) = *self.worn_slot(worn_mask)
-                && self.object_types.types[self.objects.get(o).kind.index()].property == TELEPAT
+                && self.catalog.object_types.types[self.objects.get(o).kind.index()].property
+                    == TELEPAT
             {
                 object_count += 1;
             }

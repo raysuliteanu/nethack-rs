@@ -433,7 +433,8 @@ impl Game {
             return 0;
         }
         // In the middle of some other action, or not picking up.
-        let cannot_take = self.monster_types[self.hero.current_species.index()].cant_pick_up();
+        let cannot_take =
+            self.catalog.monster_types[self.hero.current_species.index()].cant_pick_up();
         if (self.context.multi_turn != 0 && self.context.action.run_mode == 0)
             || (autopickup && !self.flags.autopickup)
             || cannot_take
@@ -645,7 +646,7 @@ impl Game {
             self.context.loop_state.menu_classes.add(0);
             return i32::from(tried);
         }
-        if self.monster_types[self.hero.current_species.index()].hides_under() {
+        if self.catalog.monster_types[self.hero.current_species.index()].hides_under() {
             self.hero_hide_under();
         }
         // The spot may need redrawing, for an invisible hero.
@@ -1349,7 +1350,7 @@ impl Game {
             return -1;
         }
         let room = self.inventory_count(false) < INVLET_BASIC;
-        let giant = self.monster_types[self.hero.current_species.index()].throws_rocks();
+        let giant = self.catalog.monster_types[self.hero.current_species.index()].throws_rocks();
         if object_type == LOADSTONE || (object_type == BOULDER && giant) {
             if room || self.carrying(object_type).is_none() || self.merge_choice(object).is_some() {
                 // Lifted regardless.

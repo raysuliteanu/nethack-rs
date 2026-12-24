@@ -393,7 +393,7 @@ impl crate::game::Game {
         let i = object_type.index();
         let japanese =
             self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&object_type);
-        let types = &mut self.object_types;
+        let types = &mut self.catalog.object_types;
         let known = types.types[i].name_known;
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {
             let class = types.types[i].class as usize;
@@ -414,7 +414,7 @@ impl crate::game::Game {
                 }
                 // Not for the initial inventory or the final disclosure.
                 if self.program.state.in_move_loop && !self.program.state.game_over {
-                    if self.object_types.types[i].class == ids::GEM_CLASS {
+                    if self.catalog.object_types.types[i].class == ids::GEM_CLASS {
                         // Could affect price of unpaid gems.
                         self.reprice_gems(Some(object_type));
                     }
@@ -428,7 +428,7 @@ impl crate::game::Game {
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
     pub(crate) fn undiscover_object(&mut self, object_type: ObjectTypeId) {
-        let types = &mut self.object_types;
+        let types = &mut self.catalog.object_types;
         let i = object_type.index();
         if types.types[i].name_known || types.encountered[i] {
             return;

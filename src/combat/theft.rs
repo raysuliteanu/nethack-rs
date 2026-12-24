@@ -101,7 +101,7 @@ impl Game {
                 self.monster_flees(monster, 0, false, false);
             }
         } else if let Some(mut gold) = carried {
-            let price = i64::from(self.object_types.types[GOLD_PIECE.index()].cost);
+            let price = i64::from(self.catalog.object_types.types[GOLD_PIECE.index()].cost);
             let money = self.money_count();
             let amount = (self.some_gold(money) + price - 1) / price;
             let quantity = self.objects.get(gold).quantity;
@@ -518,7 +518,7 @@ impl Game {
             if class != ARMOR_CLASS {
                 self.monster_takes_off(monster, object);
             } else {
-                let mut delay = i32::from(self.object_types.types[kind.index()].delay);
+                let mut delay = i32::from(self.catalog.object_types.types[kind.index()].delay);
                 if old_delay > 0 && old_delay < delay {
                     delay = old_delay;
                 }
@@ -567,8 +567,8 @@ impl Game {
         self.encumbrance_message();
         let o = self.objects.get_mut(object);
         o.how_lost = LOST_STOLEN;
-        let deadly =
-            o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies();
+        let deadly = o.kind == CORPSE
+            && self.catalog.monster_types[o.corpse_species as usize].touch_petrifies();
         self.monster_pick_up(monster, object); // May free it.
         if deadly && !self.monsters.get(monster).worn_mask.contains(W_ARMG) {
             self.petrify_monster(monster, true);

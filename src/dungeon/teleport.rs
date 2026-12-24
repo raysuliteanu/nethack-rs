@@ -36,7 +36,7 @@ impl Game {
     /// C: teleport.c:goodpos_onscary()
     fn good_position_on_scary(&self, x: i16, y: i16, species: Species) -> bool {
         use nethack_data::tables::ids::PM_MINOTAUR;
-        let m = &self.monster_types[species.index()];
+        let m = &self.catalog.monster_types[species.index()];
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
         }
@@ -104,7 +104,7 @@ impl Game {
             {
                 return false;
             }
-            let monster_type = self.monster_types[monster.species.index()];
+            let monster_type = self.catalog.monster_types[monster.species.index()];
             monster_kind = Some(monster_type);
             if self.is_pool(x, y) && !ignore_water {
                 return monster_type.is_swimmer()
@@ -261,7 +261,7 @@ impl Game {
         } else {
             monster_kind
         };
-        candidate_monster.set_monster_species(&self.monster_types, monster_kind);
+        candidate_monster.set_monster_species(&self.catalog.monster_types, monster_kind);
         let near = self.collect_coordinates(xx, yy, 3, CC_NO_FLAGS);
         for spot in &near {
             if self.good_position(spot.x, spot.y, Some(&candidate_monster), flags) {
@@ -752,8 +752,8 @@ impl Game {
                     // C DEADMONSTER() and mon_offmap()
                     let on_floor = m.hit_points >= 1 && m.state == 0;
                     on_floor
-                        && (self.monster_types[m.species.index()].is_demon_lord()
-                            || self.monster_types[m.species.index()].is_demon_prince())
+                        && (self.catalog.monster_types[m.species.index()].is_demon_lord()
+                            || self.catalog.monster_types[m.species.index()].is_demon_prince())
                 });
             if blocked {
                 return true;
