@@ -700,7 +700,9 @@ impl Game {
             }
         }
         // Now check again in case it died.
-        if self.monster_at_position(chain_at.x, chain_at.y).is_none() {
+        if self.monster_at_position(chain_at.x, chain_at.y).is_none()
+            && self.in_out_region(chain_at.x, chain_at.y)
+        {
             self.hero.position = self.object_position(chain);
             self.update_location(self.hero.previous_position.x, self.hero.previous_position.y);
         }
@@ -740,15 +742,17 @@ impl Game {
                 || self.trap_at(Coord { x, y }).is_some_and(|t| {
                     let kind = i32::from(self.level.traps[t].kind);
                     is_pit(kind) || is_hole(kind)
-                }));
-        self.hero.position = if falls_in {
-            Coord { x, y }
-        } else {
-            Coord {
-                x: x - self.hero.dx as i16,
-                y: y - self.hero.dy as i16,
-            }
+                }))
+            && self.in_out_region(x, y);
+        let short = Coord {
+            x: x - self.hero.dx as i16,
+            y: y - self.hero.dy as i16,
         };
+        if falls_in {
+            self.hero.position = Coord { x, y };
+        } else if self.in_out_region(short.x, short.y) {
+            self.hero.position = short;
+        }
         self.display.vision.full_recalc = true; // Hero has moved, recalc vision later.
         let chain = self.chain_object();
         let hero = self.hero.position;
