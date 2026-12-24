@@ -1101,7 +1101,7 @@ impl Game {
         if ball_active && self.hero_extras.chain_is_free(&self.objects) {
             self.place_ball_and_chain(); // Put it back if it was taken off map.
         }
-        self.update_hero_regions();
+        self.level.update_hero_regions(&self.hero);
         self.update_location(x0, y0);
         self.see_monsters();
         self.display.vision.full_recalc = true;

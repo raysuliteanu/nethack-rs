@@ -2416,8 +2416,8 @@ impl Game {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
-        if (monster.is_shopkeeper && self.monster_in_own_shop(monster))
-            || (monster.is_priest && self.monster_in_own_temple(monster))
+        if (monster.is_shopkeeper && self.level.monster_in_own_shop(&self.hero, monster))
+            || (monster.is_priest && self.level.monster_in_own_temple(&self.hero, monster))
         {
             return false;
         }

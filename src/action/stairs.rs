@@ -183,9 +183,10 @@ impl Game {
                 x: hero_x,
                 y: hero_y,
             });
-            if let Some(trap) =
-                trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
-            {
+            if let Some(trap) = trap.filter(|&t| {
+                self.hero.hero_teeters_at_pit(&self.level, t)
+                    || self.hero.hero_escaped_shaft(&self.level, t)
+            }) {
                 self.trigger_trap(trap, crate::monster::trap_effects::TOOKPLUNGE);
                 return ECMD_TIME;
             }

@@ -17,6 +17,7 @@
 
 use crate::dungeon::level::{Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::flags::Flags;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
@@ -200,61 +201,13 @@ impl Game {
         self.print_message(&format!("{name} {verb}{how}."));
     }
 
-    /// Records which rooms and shops the hero is in, has just entered and
-    /// has just left; `new_level` clears them for a new level.
-    /// C: hack.c:move_update()
-    fn move_update(&mut self, new_level: bool) {
-        let h = &mut self.hero;
-        h.previous_rooms = h.rooms;
-        h.previous_shops = h.shops;
-        if new_level {
-            h.rooms = [0; 5];
-            h.entered_rooms = [0; 5];
-            h.shops = [0; 5];
-            h.entered_shops = [0; 5];
-            h.left_shops = h.previous_shops;
-            return;
-        }
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let hero_rooms = self.level.in_rooms(hero_x, hero_y, None);
-        let previous_rooms = self.hero.previous_rooms;
-        let previous_shops = self.hero.previous_shops;
-        let (mut entered, mut shops, mut shops_entered) = (Vec::new(), Vec::new(), Vec::new());
-        for &c in &hero_rooms {
-            if !room_chars(&previous_rooms).contains(&c) {
-                entered.push(c);
-            }
-            let is_shop = self
-                .level
-                .room_by_c_index(usize::from(c - ROOM_OFFSET))
-                .is_some_and(|room| room.kind >= RoomKind::Shop);
-            if is_shop {
-                shops.push(c);
-                if !room_chars(&previous_shops).contains(&c) {
-                    shops_entered.push(c);
-                }
-            }
-        }
-        let left: Vec<u8> = room_chars(&previous_shops)
-            .iter()
-            .copied()
-            .filter(|c| !shops.contains(c))
-            .collect();
-        let h = &mut self.hero;
-        h.rooms = to_room_string(&hero_rooms);
-        h.entered_rooms = to_room_string(&entered);
-        h.shops = to_room_string(&shops);
-        h.entered_shops = to_room_string(&shops_entered);
-        h.left_shops = to_room_string(&left);
-    }
-
     /// Updates the rooms the hero is in and reacts to entering one: shops,
     /// special rooms and Minetown. Entering an ordinary or themed room
     /// does nothing; the rest says something, which needs messages
     /// (Phase 5.5.6), and panics until then.
     /// C: hack.c:check_special_room()
     pub(crate) fn check_special_room(&mut self, new_level: bool) {
-        self.move_update(new_level);
+        self.hero.move_update(&self.level, new_level);
         if self.hero.previous_shops[0] != 0 {
             let left = room_chars(&self.hero.left_shops).to_vec();
             self.hero_left_shop(&left, new_level);
@@ -485,6 +438,53 @@ impl Game {
             self.display.state.update_status = true;
         }
         self.hero_extras.last_encumbrance = new_load;
+    }
+}
+
+impl Hero {
+    /// Records which rooms and shops the hero is in, has just entered and
+    /// has just left; `new_level` clears them for a new level.
+    /// C: hack.c:move_update()
+    fn move_update(&mut self, level: &Level, new_level: bool) {
+        self.previous_rooms = self.rooms;
+        self.previous_shops = self.shops;
+        if new_level {
+            self.rooms = [0; 5];
+            self.entered_rooms = [0; 5];
+            self.shops = [0; 5];
+            self.entered_shops = [0; 5];
+            self.left_shops = self.previous_shops;
+            return;
+        }
+        let (hero_x, hero_y) = (self.position.x, self.position.y);
+        let hero_rooms = level.in_rooms(hero_x, hero_y, None);
+        let previous_rooms = self.previous_rooms;
+        let previous_shops = self.previous_shops;
+        let (mut entered, mut shops, mut shops_entered) = (Vec::new(), Vec::new(), Vec::new());
+        for &c in &hero_rooms {
+            if !room_chars(&previous_rooms).contains(&c) {
+                entered.push(c);
+            }
+            let is_shop = level
+                .room_by_c_index(usize::from(c - ROOM_OFFSET))
+                .is_some_and(|room| room.kind >= RoomKind::Shop);
+            if is_shop {
+                shops.push(c);
+                if !room_chars(&previous_shops).contains(&c) {
+                    shops_entered.push(c);
+                }
+            }
+        }
+        let left: Vec<u8> = room_chars(&previous_shops)
+            .iter()
+            .copied()
+            .filter(|c| !shops.contains(c))
+            .collect();
+        self.rooms = to_room_string(&hero_rooms);
+        self.entered_rooms = to_room_string(&entered);
+        self.shops = to_room_string(&shops);
+        self.entered_shops = to_room_string(&shops_entered);
+        self.left_shops = to_room_string(&left);
     }
 }
 

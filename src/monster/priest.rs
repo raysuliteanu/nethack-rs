@@ -12,6 +12,7 @@
 //! C: priest.c
 
 use crate::dungeon::level::{Level, ROOM_OFFSET, RoomKind, Terrain};
+use crate::game::Hero;
 use crate::game::{Catalog, Game, MonsterId};
 use crate::monster::Monster;
 use crate::monster::movement::MonsterMove;
@@ -990,46 +991,8 @@ impl Game {
     /// C: priest.c:histemple_at()
     /// C: priest.c:has_shrine()
     pub(crate) fn in_own_temple(&self, priest: MonsterId) -> bool {
-        self.monster_in_own_temple(self.monsters.get(priest))
-    }
-
-    /// C: priest.c:inhistemple(), for a monster by value.
-    /// C macro: align.h:Amask2align()
-    pub(crate) fn monster_in_own_temple(&self, m: &Monster) -> bool {
-        use crate::display::AM_SHRINE;
-        if !m.is_priest {
-            return false;
-        }
-        let Some(priest_info) = m.extensions.as_ref().and_then(|x| x.priest.as_ref()) else {
-            return false;
-        };
-        let temple = self
-            .level
-            .in_rooms(
-                m.position.x,
-                m.position.y,
-                Some(crate::dungeon::level::RoomKind::Temple),
-            )
-            .first()
-            .copied()
-            .unwrap_or(0);
-        if priest_info.shrine_room as u8 != temple || priest_info.shrine_level != self.hero.level {
-            return false;
-        }
-        let Ok(level) = self.level.cell(priest_info.shrine_position) else {
-            return false;
-        };
-        if level.terrain != crate::dungeon::level::Terrain::Altar
-            || level.door_flags & AM_SHRINE == 0
-        {
-            return false;
-        }
-        let align = match level.door_flags & !AM_SHRINE & 7 {
-            0 => crate::game::A_NONE,
-            4 => 1,
-            mask => mask as i8 - 2,
-        };
-        priest_info.shrine_alignment == align
+        self.level
+            .monster_in_own_temple(&self.hero, self.monsters.get(priest))
     }
 
     /// A monster's alignment, its minion alignment if it is one.
@@ -1055,6 +1018,46 @@ impl Game {
         } else {
             alignment.signum()
         }
+    }
+}
+
+impl Level {
+    /// C: priest.c:inhistemple(), for a monster by value.
+    /// C macro: align.h:Amask2align()
+    pub(crate) fn monster_in_own_temple(&self, hero: &Hero, m: &Monster) -> bool {
+        use crate::display::AM_SHRINE;
+        if !m.is_priest {
+            return false;
+        }
+        let Some(priest_info) = m.extensions.as_ref().and_then(|x| x.priest.as_ref()) else {
+            return false;
+        };
+        let temple = self
+            .in_rooms(
+                m.position.x,
+                m.position.y,
+                Some(crate::dungeon::level::RoomKind::Temple),
+            )
+            .first()
+            .copied()
+            .unwrap_or(0);
+        if priest_info.shrine_room as u8 != temple || priest_info.shrine_level != hero.level {
+            return false;
+        }
+        let Ok(level) = self.cell(priest_info.shrine_position) else {
+            return false;
+        };
+        if level.terrain != crate::dungeon::level::Terrain::Altar
+            || level.door_flags & AM_SHRINE == 0
+        {
+            return false;
+        }
+        let align = match level.door_flags & !AM_SHRINE & 7 {
+            0 => crate::game::A_NONE,
+            4 => 1,
+            mask => mask as i8 - 2,
+        };
+        priest_info.shrine_alignment == align
     }
 }
 

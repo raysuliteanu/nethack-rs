@@ -138,25 +138,6 @@ pub(crate) struct Prayer {
 }
 
 impl Game {
-    /// Whether the hero is at an altar.
-    /// C macro: pray.c:on_altar()
-    fn hero_is_at_altar(&self) -> bool {
-        let hero = self.hero.position;
-        self.level.terrain_at(hero.x, hero.y) == Terrain::Altar
-    }
-
-    /// The altar's flags where the hero is.
-    fn altar_flags(&self) -> u8 {
-        let hero = self.hero.position;
-        self.level.door_flags_at(hero.x, hero.y)
-    }
-
-    /// Whether the altar where the hero is belongs to a temple.
-    /// C macro: pray.c:on_shrine()
-    fn hero_is_at_shrine(&self) -> bool {
-        self.altar_flags() & AM_SHRINE != 0
-    }
-
     /// The god of the altar where the hero is.
     /// C: pray.c:a_gname()
     /// C: pray.c:a_gname_at()
@@ -827,7 +808,8 @@ impl Game {
             7 | 8 => {
                 self.god_speaks(god, None);
                 let hero = self.hero.position;
-                let scorns = self.hero_is_at_altar() && self.level.altar_alignment_at(hero) != god;
+                let scorns = self.hero.hero_is_at_altar(&self.level)
+                    && self.level.altar_alignment_at(hero) != god;
                 let how = if scorns { "scorn" } else { "call upon" };
                 self.verbalize(&format!("Thou durst {how} me?"));
                 let who = self.hero_is_mortal_or_creature();
@@ -1272,7 +1254,7 @@ impl Game {
         };
         let how = if hallucinating { tripping } else { sober };
         self.you_feel(&format!("that {name} is {how}."));
-        let at_altar = self.hero_is_at_altar();
+        let at_altar = self.hero.hero_is_at_altar(&self.level);
         let major = |trouble: Option<Trouble>| trouble.filter(|trouble| trouble.is_major());
         // Not your deity.
         if at_altar && self.context.loop_state.prayer.alignment != self.hero.alignment.kind {
@@ -1296,7 +1278,7 @@ impl Game {
         } else {
             let luck = self.luck().max(-1);
             let bonus = if at_altar {
-                3 + i32::from(self.hero_is_at_shrine())
+                3 + i32::from(self.hero.hero_is_at_shrine(&self.level))
             } else {
                 2
             };
@@ -1647,7 +1629,7 @@ impl Game {
     /// C: pray.c:can_pray()
     pub(crate) fn hero_can_pray(&mut self, praying: bool) -> bool {
         let hero = self.hero.position;
-        let at_altar = self.hero_is_at_altar();
+        let at_altar = self.hero.hero_is_at_altar(&self.level);
         let own = self.hero.alignment.kind;
         let god = if at_altar {
             self.level.altar_alignment_at(hero)
@@ -1806,7 +1788,7 @@ impl Game {
             }
             return;
         }
-        let foreign = self.hero_is_at_altar() && own != alignment;
+        let foreign = self.hero.hero_is_at_altar(&self.level) && own != alignment;
         match kind {
             PrayerKind::TooSoon => {
                 if foreign {
@@ -1830,7 +1812,7 @@ impl Game {
             }
             _ => {
                 // Coaligned.
-                if self.hero_is_at_altar() {
+                if self.hero.hero_is_at_altar(&self.level) {
                     self.god_revives_pet();
                     self.pray_over_water(true);
                 }
@@ -1894,6 +1876,29 @@ impl Game {
         );
         // Throw everything we have at the player.
         self.god_strikes_hero(alignment);
+    }
+}
+
+impl Level {
+    /// The altar's flags where the hero is.
+    fn altar_flags(&self, hero: &Hero) -> u8 {
+        let hero = hero.position;
+        self.door_flags_at(hero.x, hero.y)
+    }
+}
+
+impl Hero {
+    /// Whether the hero is at an altar.
+    /// C macro: pray.c:on_altar()
+    fn hero_is_at_altar(&self, level: &Level) -> bool {
+        let hero = self.position;
+        level.terrain_at(hero.x, hero.y) == Terrain::Altar
+    }
+
+    /// Whether the altar where the hero is belongs to a temple.
+    /// C macro: pray.c:on_shrine()
+    fn hero_is_at_shrine(&self, level: &Level) -> bool {
+        level.altar_flags(self) & AM_SHRINE != 0
     }
 }
 
@@ -2156,7 +2161,7 @@ impl Game {
     /// The `#offer` command.
     /// C: pray.c:dosacrifice()
     pub(crate) fn offer_command(&mut self) -> i32 {
-        if !self.hero_is_at_altar() || self.hero.swallowed {
+        if !self.hero.hero_is_at_altar(&self.level) || self.hero.swallowed {
             let place = if self.hero.levitation() || self.flying() {
                 "over"
             } else {
@@ -2171,7 +2176,7 @@ impl Game {
         }
         let hero = self.hero.position;
         let alignment = self.level.altar_alignment_at(hero);
-        let high = self.altar_flags() & AM_SANCTUM != 0;
+        let high = self.level.altar_flags(&self.hero) & AM_SANCTUM != 0;
         let Some(offering) = self.floor_food("sacrifice") else {
             return ECMD_OK;
         };
@@ -2536,7 +2541,7 @@ impl Game {
             self.you_feel(&format!("the power of {god} increase."));
             self.exercise(A_WIS, true);
             self.hero.change_luck(1);
-            let shrine = self.altar_flags() & AM_SHRINE;
+            let shrine = self.level.altar_flags(&self.hero) & AM_SHRINE;
             let hero = self.hero.position;
             self.level.cell_mut(hero).expect("on the map").door_flags =
                 crate::lua::des::alignment_to_mask(own) as u8 | shrine;

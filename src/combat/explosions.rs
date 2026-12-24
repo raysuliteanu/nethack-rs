@@ -12,9 +12,11 @@
 //!
 //! C: explode.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_NOTHING;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
@@ -168,14 +170,6 @@ impl Game {
         }
     }
 
-    /// The monster at `at`, or the hero's steed if the hero is there. It can be
-    /// both the hero and a monster if the hero is swallowed or riding.
-    fn monster_in_blast(&self, at: Coord) -> Option<MonsterId> {
-        self.level
-            .monster_at_position(at.x, at.y)
-            .or(self.hero.steed.filter(|_| self.hero.hero_at(at.x, at.y)))
-    }
-
     /// An explosion at (`x`, `y`), of `damage`. `kind` is C's beam type:
     /// negative if not the hero's doing, or [`FORCE_BLAST`]. Whoever is at
     /// the middle dies by the hero's hand if `hero_aimed`.
@@ -289,7 +283,8 @@ impl Game {
                 let here = self.hero.hero_at(at.x, at.y);
                 let hero_immune = here && self.immune_to_blast(Creature::Hero, damage_type, source);
                 let monster = self
-                    .monster_in_blast(at)
+                    .level
+                    .monster_in_blast(&self.hero, at)
                     .filter(|&m| !self.monsters.get(m).is_dead());
                 let monster_immune = monster.is_some_and(|m| {
                     self.immune_to_blast(Creature::Monster(m), damage_type, source)
@@ -355,7 +350,7 @@ impl Game {
                 if !self.hero.swallowed || self.context.action.monster_moving {
                     self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
                 }
-                let Some(monster) = self.monster_in_blast(at) else {
+                let Some(monster) = self.level.monster_in_blast(&self.hero, at) else {
                     continue;
                 };
                 if hallucinated {
@@ -1024,5 +1019,14 @@ impl Game {
             fragment.stopped = true;
         }
         self.context.loop_state.thrown_object = None;
+    }
+}
+
+impl Level {
+    /// The monster at `at`, or the hero's steed if the hero is there. It can be
+    /// both the hero and a monster if the hero is swallowed or riding.
+    fn monster_in_blast(&self, hero: &Hero, at: Coord) -> Option<MonsterId> {
+        self.monster_at_position(at.x, at.y)
+            .or(hero.steed.filter(|_| hero.hero_at(at.x, at.y)))
     }
 }

@@ -17,6 +17,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::game::Hero;
 use crate::game::{Game, LevelExtras};
 use crate::monster::Monster;
 use nethack_data::support::coord::Coord;
@@ -392,20 +393,6 @@ impl Game {
                     )))
     }
 
-    /// The stairs or ladder within this dungeon that the Wizard would go to.
-    /// C: teleport.c:stairway_find_forwiz()
-    fn stairway_for_wizard(&self, is_ladder: bool, up: bool) -> Option<Coord> {
-        self.level
-            .stairs
-            .iter()
-            .find(|s| {
-                s.is_ladder == is_ladder
-                    && s.up == up
-                    && s.destination.dungeon == self.hero.level.dungeon
-            })
-            .map(|s| s.position)
-    }
-
     /// Moves monster `monster` to a random good spot on the level; false if
     /// there is none.
     /// C: teleport.c:rloc()
@@ -478,12 +465,16 @@ impl Game {
             // the up staircase, to block the hero's escaping before he's healed.
             let here = self.hero.position;
             let stairs = if !self.in_wizards_tower(here) {
-                self.stairway_for_wizard(false, true)
-            } else if self.stairway_for_wizard(true, false).is_none() {
+                self.level.stairway_for_wizard(&self.hero, false, true)
+            } else if self
+                .level
+                .stairway_for_wizard(&self.hero, true, false)
+                .is_none()
+            {
                 // Bottom of the tower.
-                self.stairway_for_wizard(true, true)
+                self.level.stairway_for_wizard(&self.hero, true, true)
             } else {
-                self.stairway_for_wizard(true, false)
+                self.level.stairway_for_wizard(&self.hero, true, false)
             };
             let at = stairs.unwrap_or(Coord { x: 0, y: 0 });
             let wizard = self.monsters.get(monster).clone();
@@ -713,6 +704,21 @@ impl Game {
         }) {
             self.make_known(nethack_data::tables::ids::WAN_TELEPORTATION);
         }
+    }
+}
+
+impl Level {
+    /// The stairs or ladder within this dungeon that the Wizard would go to.
+    /// C: teleport.c:stairway_find_forwiz()
+    fn stairway_for_wizard(&self, hero: &Hero, is_ladder: bool, up: bool) -> Option<Coord> {
+        self.stairs
+            .iter()
+            .find(|s| {
+                s.is_ladder == is_ladder
+                    && s.up == up
+                    && s.destination.dungeon == hero.level.dungeon
+            })
+            .map(|s| s.position)
     }
 }
 

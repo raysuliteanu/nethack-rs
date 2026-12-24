@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from dig.c, trap.c, cmd.c, hack.c, mkobj.c
-// and apply.c. The Git history records each change and its date.
+// from 2026. This file is derived from dig.c, cmd.c, hack.c, mkobj.c, apply.c
+// and trap.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2012.
@@ -126,41 +126,6 @@ impl DigCheck {
 }
 
 impl Game {
-    /// Whether the hero goes from the pit `from`, where they are, into pit
-    /// `into` without a wall between them.
-    /// C: trap.c:conjoined_pits(), with `u_entering_trap2`
-    pub(crate) fn enters_joined_pit(&self, into: usize, from: Option<usize>) -> bool {
-        self.hero.hero_is_in_pit() && self.level.pits_are_joined(Some(into), from)
-    }
-
-    /// Whether the hero goes from the pit `from`, where they are, into another
-    /// next to it.
-    /// C: trap.c:adj_nonconjoined_pit()
-    pub(crate) fn enters_adjacent_pit(&self, into: usize, from: Option<usize>) -> bool {
-        let pit = |t: usize| is_pit(i32::from(self.level.traps[t].kind));
-        self.hero.hero_is_in_pit()
-            && from.is_some_and(pit)
-            && pit(into)
-            && direction_from_delta(self.hero.dx, self.hero.dy).is_some()
-    }
-
-    /// Whether the hero is at the edge of trap `trap`, a pit they know of.
-    /// C: trap.c:uteetering_at_seen_pit()
-    pub(crate) fn hero_teeters_at_pit(&self, trap: usize) -> bool {
-        let t = &self.level.traps[trap];
-        is_pit(i32::from(t.kind))
-            && t.seen
-            && self.hero.hero_at(t.position.x, t.position.y)
-            && !self.hero.hero_is_in_pit()
-    }
-
-    /// Whether the hero is at the edge of trap `trap`, a hole they know of.
-    /// C: trap.c:uescaped_shaft()
-    pub(crate) fn hero_escaped_shaft(&self, trap: usize) -> bool {
-        let t = &self.level.traps[trap];
-        is_hole(i32::from(t.kind)) && t.seen && self.hero.hero_at(t.position.x, t.position.y)
-    }
-
     /// C: dig.c:pick_can_reach()
     fn pick_can_reach(&self, pick: ObjectId, at: Coord) -> bool {
         let trap = self.level.trap_at(at);
@@ -461,9 +426,10 @@ impl Game {
                 " the lava"
             };
             self.you(&format!("cannot stay under{what} long enough."));
-        } else if let Some(trap) =
-            trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
-        {
+        } else if let Some(trap) = trap.filter(|&t| {
+            self.hero.hero_teeters_at_pit(&self.level, t)
+                || self.hero.hero_escaped_shaft(&self.level, t)
+        }) {
             self.trigger_trap(trap, FORCEBUNGLE);
             // Might escape trap and still be teetering at brink.
             if self.hero.trap_turns == 0 {
@@ -930,26 +896,12 @@ impl Game {
         self.context.finish_digging();
     }
 
-    /// Whether any place near the hero was lit.
-    /// C: dig.c:rm_waslit()
-    fn was_lit_around_hero(&self) -> bool {
-        let hero = self.hero.position;
-        if self.level.terrain_at(hero.x, hero.y) == Terrain::Room && self.level.was_lit_at(hero) {
-            return true;
-        }
-        (hero.x - 2..=hero.x + 2).any(|x| {
-            (hero.y - 1..=hero.y + 1).any(|y| {
-                crate::dungeon::level::is_on_map(x, y) && self.level.was_lit_at(Coord { x, y })
-            })
-        })
-    }
-
     /// On the Plane of Earth, a cave opens around the hero, or if it `collapses`
     /// is filled with rock.
     /// C: dig.c:mkcavearea()
     fn change_cave_around_hero(&mut self, collapses: bool) {
         let hero = self.hero.position;
-        let was_lit = self.was_lit_around_hero();
+        let was_lit = self.hero.was_lit_around_hero(&self.level);
         let in_corridor = self.level.terrain_at(hero.x, hero.y) == Terrain::Corridor;
         self.print_message(if collapses {
             "Crash!  The ceiling collapses around you!"
@@ -1935,15 +1887,6 @@ impl Game {
         }
     }
 
-    /// Whether the zap digs another pit at `at` next to the one the hero is in.
-    /// C: dig.c:zap_dig()
-    pub(super) fn zap_would_join_pits(&self, at: Coord) -> bool {
-        !self.level.pits_are_joined(
-            self.level.trap_at(at),
-            self.level.trap_at(self.hero.position),
-        )
-    }
-
     /// Liquid fills pit `pit` and, through it, those joined to it.
     /// C: dig.c:pit_flow()
     fn liquid_fills_pits(&mut self, pit: usize, filling: Terrain) {
@@ -2284,7 +2227,7 @@ impl Game {
             self.window.delay_output();
             if from_pit {
                 // We are already in a pit if this is true.
-                if self.zap_would_join_pits(at) {
+                if self.level.zap_would_join_pits(&self.hero, at) {
                     self.zap_digs_from_pit(at); // Limited to the adjacent location only.
                     return;
                 }
@@ -2370,6 +2313,74 @@ impl Game {
         if let Some(how) = shop_damage {
             self.pay_for_damage(how, false);
         }
+    }
+}
+
+impl Hero {
+    /// Whether the hero goes from the pit `from`, where they are, into pit
+    /// `into` without a wall between them.
+    /// C: trap.c:conjoined_pits(), with `u_entering_trap2`
+    pub(crate) fn enters_joined_pit(
+        &self,
+        level: &Level,
+        into: usize,
+        from: Option<usize>,
+    ) -> bool {
+        self.hero_is_in_pit() && level.pits_are_joined(Some(into), from)
+    }
+
+    /// Whether the hero goes from the pit `from`, where they are, into another
+    /// next to it.
+    /// C: trap.c:adj_nonconjoined_pit()
+    pub(crate) fn enters_adjacent_pit(
+        &self,
+        level: &Level,
+        into: usize,
+        from: Option<usize>,
+    ) -> bool {
+        let pit = |t: usize| is_pit(i32::from(level.traps[t].kind));
+        self.hero_is_in_pit()
+            && from.is_some_and(pit)
+            && pit(into)
+            && direction_from_delta(self.dx, self.dy).is_some()
+    }
+
+    /// Whether the hero is at the edge of trap `trap`, a pit they know of.
+    /// C: trap.c:uteetering_at_seen_pit()
+    pub(crate) fn hero_teeters_at_pit(&self, level: &Level, trap: usize) -> bool {
+        let t = &level.traps[trap];
+        is_pit(i32::from(t.kind))
+            && t.seen
+            && self.hero_at(t.position.x, t.position.y)
+            && !self.hero_is_in_pit()
+    }
+
+    /// Whether the hero is at the edge of trap `trap`, a hole they know of.
+    /// C: trap.c:uescaped_shaft()
+    pub(crate) fn hero_escaped_shaft(&self, level: &Level, trap: usize) -> bool {
+        let t = &level.traps[trap];
+        is_hole(i32::from(t.kind)) && t.seen && self.hero_at(t.position.x, t.position.y)
+    }
+
+    /// Whether any place near the hero was lit.
+    /// C: dig.c:rm_waslit()
+    fn was_lit_around_hero(&self, level: &Level) -> bool {
+        let hero = self.position;
+        if level.terrain_at(hero.x, hero.y) == Terrain::Room && level.was_lit_at(hero) {
+            return true;
+        }
+        (hero.x - 2..=hero.x + 2).any(|x| {
+            (hero.y - 1..=hero.y + 1)
+                .any(|y| crate::dungeon::level::is_on_map(x, y) && level.was_lit_at(Coord { x, y }))
+        })
+    }
+}
+
+impl Level {
+    /// Whether the zap digs another pit at `at` next to the one the hero is in.
+    /// C: dig.c:zap_dig()
+    pub(super) fn zap_would_join_pits(&self, hero: &Hero, at: Coord) -> bool {
+        !self.pits_are_joined(self.trap_at(at), self.trap_at(hero.position))
     }
 }
 

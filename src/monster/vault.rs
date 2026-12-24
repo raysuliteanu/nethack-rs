@@ -426,7 +426,7 @@ impl Game {
         let Some(goal) = self.find_guard_goal(None) else {
             return;
         };
-        let Some(door) = self.guard_entrance(goal) else {
+        let Some(door) = self.level.guard_entrance(&self.hero, goal) else {
             return;
         };
         // Make something interesting happen.
@@ -466,48 +466,6 @@ impl Game {
             return;
         }
         self.guard_questions_hero(guard, door, goal);
-    }
-
-    /// Where in the vault's wall a guard enters, to lead the hero to `goal`.
-    /// C: vault.c:invault()
-    fn guard_entrance(&self, goal: Coord) -> Option<Coord> {
-        let hero = self.hero.position;
-        let Coord { mut x, mut y } = hero;
-        let is_room = |x: i16, y: i16| self.level.terrain_at(x, y) == Terrain::Room;
-        if !is_room(x, y) {
-            // The hero dug a door and is in it.
-            const AROUND: [(i16, i16); 8] = [
-                (1, 0),
-                (0, 1),
-                (-1, 0),
-                (0, -1),
-                (1, 1),
-                (-1, -1),
-                (1, -1),
-                (-1, 1),
-            ];
-            if let Some((dx, dy)) = AROUND.iter().find(|(dx, dy)| is_room(x + dx, y + dy)) {
-                (x, y) = (x + dx, y + dy);
-            }
-        }
-        while is_room(x, y) {
-            if (goal.x - x).abs() >= (goal.y - y).abs() {
-                x += (goal.x - x).signum();
-            } else {
-                y += (goal.y - y).signum();
-            }
-        }
-        if (x, y) == (hero.x, hero.y) {
-            let at = |dx: i16, dy: i16, wall: Terrain| {
-                let terrain = self.level.terrain_at(x + dx, y + dy);
-                (terrain == wall || terrain == Terrain::Door).then_some((x + dx, y + dy))
-            };
-            (x, y) = at(1, 0, Terrain::HorizontalWall)
-                .or_else(|| at(-1, 0, Terrain::HorizontalWall))
-                .or_else(|| at(0, 1, Terrain::VerticalWall))
-                .or_else(|| at(0, -1, Terrain::VerticalWall))?;
-        }
-        Some(Coord { x, y })
     }
 
     /// Destroys any boulders in the way of `guard`, who would otherwise keep
@@ -1386,6 +1344,50 @@ impl Game {
         {
             self.monsters.guard_info_mut(guard).witness = Some(crime);
         }
+    }
+}
+
+impl Level {
+    /// Where in the vault's wall a guard enters, to lead the hero to `goal`.
+    /// C: vault.c:invault()
+    fn guard_entrance(&self, hero: &Hero, goal: Coord) -> Option<Coord> {
+        let hero = hero.position;
+        let Coord { mut x, mut y } = hero;
+        let is_room = |x: i16, y: i16| self.terrain_at(x, y) == Terrain::Room;
+        if !is_room(x, y) {
+            // The hero dug a door and is in it.
+            const AROUND: [(i16, i16); 8] = [
+                (1, 0),
+                (0, 1),
+                (-1, 0),
+                (0, -1),
+                (1, 1),
+                (-1, -1),
+                (1, -1),
+                (-1, 1),
+            ];
+            if let Some((dx, dy)) = AROUND.iter().find(|(dx, dy)| is_room(x + dx, y + dy)) {
+                (x, y) = (x + dx, y + dy);
+            }
+        }
+        while is_room(x, y) {
+            if (goal.x - x).abs() >= (goal.y - y).abs() {
+                x += (goal.x - x).signum();
+            } else {
+                y += (goal.y - y).signum();
+            }
+        }
+        if (x, y) == (hero.x, hero.y) {
+            let at = |dx: i16, dy: i16, wall: Terrain| {
+                let terrain = self.terrain_at(x + dx, y + dy);
+                (terrain == wall || terrain == Terrain::Door).then_some((x + dx, y + dy))
+            };
+            (x, y) = at(1, 0, Terrain::HorizontalWall)
+                .or_else(|| at(-1, 0, Terrain::HorizontalWall))
+                .or_else(|| at(0, 1, Terrain::VerticalWall))
+                .or_else(|| at(0, -1, Terrain::VerticalWall))?;
+        }
+        Some(Coord { x, y })
     }
 }
 

@@ -14,6 +14,7 @@
 
 use crate::combat::theft::some_gold;
 use crate::command::enlightenment::LookedAt;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -125,17 +126,6 @@ impl Game {
         };
         self.print_message(&format!("{name} earnestly {how}!"));
         true
-    }
-
-    /// The flags of the furniture where the hero is.
-    fn furniture_flags(&self) -> u8 {
-        let hero = self.hero.position;
-        self.level.door_flags_at(hero.x, hero.y)
-    }
-
-    fn furniture_flags_mut(&mut self) -> &mut u8 {
-        let hero = self.hero.position;
-        &mut self.level.cell_mut(hero).expect("on the map").door_flags
     }
 
     /// The hero floats too high above the `what` to reach it.
@@ -315,7 +305,7 @@ impl Game {
             ObjectTypeId(LUCKSTONE.0 - 1),
         );
         self.make_object_at(kind, hero.x, hero.y, false, false);
-        *self.furniture_flags_mut() |= LOOTED;
+        *self.level.furniture_flags_mut(&self.hero) |= LOOTED;
         self.update_location(hero.x, hero.y);
         self.exercise(A_WIS, true); // A discovery!
     }
@@ -399,7 +389,7 @@ impl Game {
                 }
                 self.exercise(A_WIS, true);
             }
-            27 if self.furniture_flags() & LOOTED == 0 => self.find_fountain_gem(),
+            27 if self.level.furniture_flags(&self.hero) & LOOTED == 0 => self.find_fountain_gem(),
             27 | 28 => self.water_nymph_appears(),
             29 => {
                 let water = water(self);
@@ -524,7 +514,7 @@ impl Game {
             21 => self.water_demon_appears(),
             22 => self.water_nymph_appears(),
             23 => self.water_snakes_appear(),
-            24 if self.furniture_flags() & LOOTED == 0 => self.find_fountain_gem(),
+            24 if self.level.furniture_flags(&self.hero) & LOOTED == 0 => self.find_fountain_gem(),
             24 | 25 => self.fountain_gushes(false),
             26 => {
                 let arm = self.body_part(ARM);
@@ -536,8 +526,8 @@ impl Game {
                 self.lose_gold_in_fountain();
             }
             29 => {
-                if self.furniture_flags() & LOOTED == 0 {
-                    *self.furniture_flags_mut() |= LOOTED;
+                if self.level.furniture_flags(&self.hero) & LOOTED == 0 {
+                    *self.level.furniture_flags_mut(&self.hero) |= LOOTED;
                     let level = self.hero.level;
                     let count = self.topology.dungeon(level).level_count;
                     let below = i32::from(count - level.level) + 1;
@@ -632,7 +622,7 @@ impl Game {
         self.update_inventory();
         let hero = self.hero.position;
         self.set_terrain_if_allowed(hero.x, hero.y, Terrain::Room as i8);
-        *self.furniture_flags_mut() = 0;
+        *self.level.furniture_flags_mut(&self.hero) = 0;
         self.update_location(hero.x, hero.y);
         if self.level.in_town(hero) {
             self.anger_guards(false);
@@ -664,7 +654,7 @@ impl Game {
             }
         }
         self.you("lost some of your gold in the fountain!");
-        *self.furniture_flags_mut() &= !LOOTED;
+        *self.level.furniture_flags_mut(&self.hero) &= !LOOTED;
         self.exercise(A_WIS, false);
     }
 
@@ -751,10 +741,10 @@ impl Game {
             }
             4 => self.drink_potion_from_sink(),
             5 => {
-                if self.furniture_flags() & SINK_RING_FOUND == 0 {
+                if self.level.furniture_flags(&self.hero) & SINK_RING_FOUND == 0 {
                     self.you("find a ring in the sink!");
                     self.make_random_object_at(RING_CLASS, hero.x, hero.y, true);
-                    *self.furniture_flags_mut() |= SINK_RING_FOUND;
+                    *self.level.furniture_flags_mut(&self.hero) |= SINK_RING_FOUND;
                     self.exercise(A_WIS, true);
                     self.update_location(hero.x, hero.y);
                 } else {
@@ -857,7 +847,7 @@ impl Game {
     /// C: fountain.c:dipsink()
     pub(super) fn dip_into_sink(&mut self, what: Dipped) {
         let hero = self.hero.position;
-        let ring_there = self.furniture_flags() & SINK_RING_FOUND == 0;
+        let ring_there = self.level.furniture_flags(&self.hero) & SINK_RING_FOUND == 0;
         let object = match what {
             Dipped::Object(object) if Some(object) != self.hero_extras.worn.gloves => Some(object),
             _ => None,
@@ -970,8 +960,8 @@ impl Game {
         if self.level.terrain_at(x, y) != Terrain::Sink {
             return;
         }
-        let looted = self.furniture_flags() != 0;
-        *self.furniture_flags_mut() = 0;
+        let looted = self.level.furniture_flags(&self.hero) != 0;
+        *self.level.furniture_flags_mut(&self.hero) = 0;
         let symbol = match self.rng.below(4) {
             0 => {
                 self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
@@ -985,7 +975,7 @@ impl Game {
             1 => {
                 self.set_terrain_if_allowed(x, y, Terrain::Throne as i8);
                 if looted {
-                    *self.furniture_flags_mut() = LOOTED;
+                    *self.level.furniture_flags_mut(&self.hero) = LOOTED;
                 }
                 S_throne
             }
@@ -994,7 +984,7 @@ impl Game {
                 // -1 chaotic, 0 neutral or +1 lawful.
                 let alignment = self.rng.below(3) - 1;
                 let unaligned = self.topology.in_hell(self.hero.level) && self.rng.below(3) != 0;
-                *self.furniture_flags_mut() = if unaligned {
+                *self.level.furniture_flags_mut(&self.hero) = if unaligned {
                     0
                 } else {
                     crate::lua::des::alignment_to_mask(alignment as i8) as u8
@@ -1043,10 +1033,10 @@ impl Game {
             {
                 continue;
             }
-            let looted = self.furniture_flags();
+            let looted = self.level.furniture_flags(&self.hero);
             // Remove old sink.
             self.set_terrain_if_allowed(hero.x, hero.y, Terrain::Room as i8);
-            *self.furniture_flags_mut() = 0;
+            *self.level.furniture_flags_mut(&self.hero) = 0;
             self.update_location(hero.x, hero.y);
             // Create sink at new position.
             self.set_terrain_if_allowed(x, y, Terrain::Sink as i8);
@@ -1262,6 +1252,19 @@ impl Game {
             }
             _ => {}
         }
+    }
+}
+
+impl Level {
+    /// The flags of the furniture where the hero is.
+    fn furniture_flags(&self, hero: &Hero) -> u8 {
+        let hero = hero.position;
+        self.door_flags_at(hero.x, hero.y)
+    }
+
+    fn furniture_flags_mut(&mut self, hero: &Hero) -> &mut u8 {
+        let hero = hero.position;
+        &mut self.cell_mut(hero).expect("on the map").door_flags
     }
 }
 

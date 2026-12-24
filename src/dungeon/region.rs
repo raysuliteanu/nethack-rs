@@ -10,6 +10,7 @@
 
 use crate::dungeon::level::Level;
 use crate::game::Game;
+use crate::game::Hero;
 use crate::level_generation::rooms::Rect;
 use nethack_data::tables::ids::{POISON_RES, TOWEL};
 
@@ -153,20 +154,6 @@ impl Default for Region {
 }
 
 impl Game {
-    /// Finds which regions the hero is in, after they moved some other
-    /// way than walking.
-    /// C: region.c:update_player_regions()
-    pub(crate) fn update_hero_regions(&mut self) {
-        let nethack_data::support::coord::Coord { x, y } = self.hero.position;
-        for region in &mut self.level.regions {
-            if !region.attached_to_hero && region.contains(x, y) {
-                region.player_flags |= REG_HERO_INSIDE;
-            } else {
-                region.player_flags &= !REG_HERO_INSIDE;
-            }
-        }
-    }
-
     /// Lets monster `monster` go from region to region on its way to (`x`,
     /// `y`); false if a region keeps it from doing so.
     /// C: region.c:m_in_out_region()
@@ -441,6 +428,20 @@ impl Game {
 }
 
 impl Level {
+    /// Finds which regions the hero is in, after they moved some other
+    /// way than walking.
+    /// C: region.c:update_player_regions()
+    pub(crate) fn update_hero_regions(&mut self, hero: &Hero) {
+        let nethack_data::support::coord::Coord { x, y } = hero.position;
+        for region in &mut self.regions {
+            if !region.attached_to_hero && region.contains(x, y) {
+                region.player_flags |= REG_HERO_INSIDE;
+            } else {
+                region.player_flags &= !REG_HERO_INSIDE;
+            }
+        }
+    }
+
     /// Whether the hero is in a gas cloud.
     /// C: region.c:is_hero_inside_gas_cloud()
     fn is_hero_inside_gas_cloud(&self) -> bool {

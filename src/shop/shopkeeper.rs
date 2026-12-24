@@ -1858,18 +1858,20 @@ impl Game {
 
     /// C: shk.c:inhishop()
     pub(crate) fn in_own_shop(&self, shopkeeper: MonsterId) -> bool {
-        self.monster_in_own_shop(self.monsters.get(shopkeeper))
+        self.level
+            .monster_in_own_shop(&self.hero, self.monsters.get(shopkeeper))
     }
+}
 
+impl Level {
     /// C: shk.c:inhishop(), for a monster by value.
-    pub(crate) fn monster_in_own_shop(&self, m: &Monster) -> bool {
+    pub(crate) fn monster_in_own_shop(&self, hero: &Hero, m: &Monster) -> bool {
         let Some(shopkeeper_info) = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref())
         else {
             return false;
         };
-        shopkeeper_info.shop_level == self.hero.level
+        shopkeeper_info.shop_level == hero.level
             && self
-                .level
                 .in_rooms(
                     m.position.x,
                     m.position.y,

@@ -89,8 +89,8 @@ impl Game {
             "a"
         };
         let from = self.level.trap_at(self.hero.previous_position);
-        let joined_pit = self.enters_joined_pit(trap, from);
-        let adjacent_pit = self.enters_adjacent_pit(trap, from);
+        let joined_pit = self.hero.enters_joined_pit(&self.level, trap, from);
+        let adjacent_pit = self.hero.enters_adjacent_pit(&self.level, trap, from);
         if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
             // KMH -- You can't escape the Sokoban level traps.
             let whose = if own { "your" } else { "a" };
@@ -551,8 +551,8 @@ impl Game {
             return;
         }
         let from = self.level.trap_at(self.hero.previous_position);
-        let joined = self.enters_joined_pit(trap, from);
-        let adjacent = self.enters_adjacent_pit(trap, from);
+        let joined = self.hero.enters_joined_pit(&self.level, trap, from);
+        let adjacent = self.hero.enters_adjacent_pit(&self.level, trap, from);
         let mut deliberate = false;
         if !sokoban {
             if let Some(steed) = self.hero.steed {

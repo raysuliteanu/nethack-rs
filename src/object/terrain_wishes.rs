@@ -11,8 +11,10 @@
 //! C: objnam.c
 
 use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain, W_NONDIGGABLE, W_NONPASSWALL};
 use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
+use crate::game::Hero;
 use crate::game::{A_NONE, Game};
 use crate::object::names::grammar::{an, an_upper, capitalized};
 use crate::object::names::wish_parsing::starts_with_ignore_case;
@@ -101,18 +103,21 @@ impl Game {
         let looted = |flags: u8| if wish.looted { flags } else { 0 };
         if is("fountain") {
             let blessed = wish.blessed || starts_with_ignore_case(text, b"magic ");
-            self.put_wished_terrain(Terrain::Fountain, looted(1));
-            self.wished_cell().horizontal = blessed;
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Fountain, looted(1));
+            self.level.wished_cell(&self.hero).horizontal = blessed;
             if old != Terrain::Fountain {
                 self.level.fountain_count += 1;
             }
             let magic = if blessed { "magic " } else { "" };
             self.print_message(&format!("A {magic}fountain."));
         } else if is("throne") {
-            self.put_wished_terrain(Terrain::Throne, looted(1));
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Throne, looted(1));
             self.print_message("A throne.");
         } else if is("sink") {
-            self.put_wished_terrain(Terrain::Sink, looted(1 | 2 | 4));
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Sink, looted(1 | 2 | 4));
             if old != Terrain::Sink {
                 self.level.sink_count += 1;
             }
@@ -146,7 +151,8 @@ impl Game {
                 None => self.rng.below(3) as i8 - 1,
             };
             let mask = crate::lua::des::alignment_to_mask(alignment) as u8;
-            self.put_wished_terrain(Terrain::Altar, mask);
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Altar, mask);
             let what = an_upper(crate::hero::role::alignment_text(alignment));
             self.print_message(&format!("{what} altar."));
         } else if is("grave") || is("headstone") {
@@ -155,21 +161,23 @@ impl Game {
                 self.print_message("Can't place a grave here.");
                 return Some(false);
             }
-            let cell = self.wished_cell();
+            let cell = self.level.wished_cell(&self.hero);
             cell.door_flags = 0;
             cell.horizontal = wish.looted;
             let disturbed = if wish.looted { "disturbed " } else { "" };
             self.print_message(&format!("A {disturbed}grave."));
         } else if is("tree") {
-            self.put_wished_terrain(Terrain::Tree, looted(1 | 2));
-            self.set_wished_wall_property(text);
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Tree, looted(1 | 2));
+            self.level.set_wished_wall_property(&self.hero, text);
             self.print_message("A tree.");
         } else if is("bars") {
-            self.put_wished_terrain(Terrain::IronBars, 0);
-            self.set_wished_wall_property(text);
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::IronBars, 0);
+            self.level.set_wished_wall_property(&self.hero, text);
             self.print_message("Iron bars.");
         } else if is("cloud") {
-            self.put_wished_terrain(Terrain::Cloud, 0);
+            self.level.put_wished_terrain(&self.hero, Terrain::Cloud, 0);
             self.print_message("A cloud.");
             self.level.delete_engraving_at(hero.x, hero.y);
         } else if is("door") || (wish.doorless && is("doorway")) {
@@ -184,8 +192,8 @@ impl Game {
             } else {
                 Terrain::HorizontalWall
             };
-            self.put_wished_terrain(wall, 0);
-            self.set_wished_wall_property(text);
+            self.level.put_wished_terrain(&self.hero, wall, 0);
+            self.level.set_wished_wall_property(&self.hero, text);
             self.level.fix_wall_spines(
                 (hero.x - 1).max(0),
                 (hero.y - 1).max(0),
@@ -198,7 +206,7 @@ impl Game {
                 self.print_message("Secret corridor requires corridor location.");
                 return Some(false);
             }
-            self.wished_cell().terrain = Terrain::SecretCorridor;
+            self.level.wished_cell(&self.hero).terrain = Terrain::SecretCorridor;
             self.print_message("Secret corridor.");
         } else if is("room") || is("floor") || is("ground") {
             return Some(self.wish_for_floor(old));
@@ -208,36 +216,9 @@ impl Game {
         Some(true)
     }
 
-    /// The hero's own place on the map.
-    fn wished_cell(&mut self) -> &mut crate::dungeon::level::Cell {
-        let hero = self.hero.position;
-        self.level.cell_mut(hero).expect("the hero is on the map")
-    }
-
-    fn put_wished_terrain(&mut self, terrain: Terrain, flags: u8) {
-        let cell = self.wished_cell();
-        cell.terrain = terrain;
-        cell.door_flags = flags;
-    }
-
-    /// Whether the hero is at a drawbridge, under or in front of which terrain
-    /// `under` now is. Says so as `name`.
-    /// C: objnam.c:dbterrainmesg()
-    fn put_under_drawbridge(&mut self, under: u8) -> bool {
-        let cell = self.wished_cell();
-        let bridge = matches!(
-            cell.terrain,
-            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
-        );
-        if bridge {
-            cell.door_flags = cell.door_flags & !DB_UNDER | under;
-        }
-        bridge
-    }
-
     /// C: objnam.c:dbterrainmesg()
     fn tell_of_drawbridge(&mut self, what: &str) {
-        let place = if self.wished_cell().terrain == Terrain::DrawbridgeUp {
+        let place = if self.level.wished_cell(&self.hero).terrain == Terrain::DrawbridgeUp {
             "in front of"
         } else {
             "under"
@@ -248,9 +229,9 @@ impl Game {
     /// C: objnam.c:wizterrainwish()
     fn wish_for_water(&mut self, kind: Terrain) {
         let hero = self.hero.position;
-        let bridge = self.put_under_drawbridge(DB_MOAT);
+        let bridge = self.level.put_under_drawbridge(&self.hero, DB_MOAT);
         if !bridge {
-            self.put_wished_terrain(kind, 0);
+            self.level.put_wished_terrain(&self.hero, kind, 0);
         }
         self.level.delete_engraving_at(hero.x, hero.y);
         if bridge {
@@ -269,9 +250,9 @@ impl Game {
     /// C: objnam.c:wizterrainwish()
     fn wish_for_lava(&mut self, kind: Terrain) {
         let hero = self.hero.position;
-        let bridge = self.put_under_drawbridge(DB_LAVA);
+        let bridge = self.level.put_under_drawbridge(&self.hero, DB_LAVA);
         if !bridge {
-            self.put_wished_terrain(kind, 0);
+            self.level.put_wished_terrain(&self.hero, kind, 0);
         }
         self.level.delete_engraving_at(hero.x, hero.y);
         if bridge {
@@ -298,7 +279,7 @@ impl Game {
         const ICED_POOL: u8 = 8;
         const ICED_MOAT: u8 = 16;
         let hero = self.hero.position;
-        let bridge = self.put_under_drawbridge(DB_ICE);
+        let bridge = self.level.put_under_drawbridge(&self.hero, DB_ICE);
         if !bridge {
             // What the ice will melt into.
             let melts_into = if old == Terrain::Room {
@@ -306,7 +287,8 @@ impl Game {
             } else {
                 ICED_MOAT
             };
-            self.put_wished_terrain(Terrain::Ice, melts_into);
+            self.level
+                .put_wished_terrain(&self.hero, Terrain::Ice, melts_into);
         }
         self.level.delete_engraving_at(hero.x, hero.y);
         if melting {
@@ -324,7 +306,7 @@ impl Game {
     fn wish_for_door(&mut self, secret: bool, wish: TerrainWish) -> bool {
         let mut wish = wish;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
-        let cell = self.wished_cell();
+        let cell = self.level.wished_cell(&self.hero);
         let old = cell.terrain;
         let possible = matches!(old, Terrain::Door | Terrain::SecretDoor | Terrain::IronBars)
             || (old.is_wall() && old != Terrain::DrawbridgeWall);
@@ -412,7 +394,7 @@ impl Game {
             || self.is_pool(hero.x, hero.y)
             || self.level.is_lava(hero.x, hero.y)
         {
-            self.wished_cell().terrain = Terrain::Room;
+            self.level.wished_cell(&self.hero).terrain = Terrain::Room;
             self.print_message("Room floor.");
             if furniture {
                 self.level.count_level_features();
@@ -423,29 +405,13 @@ impl Game {
                 self.delete_trap(trap);
             }
             true
-        } else if self.put_under_drawbridge(DB_FLOOR) {
+        } else if self.level.put_under_drawbridge(&self.hero, DB_FLOOR) {
             self.tell_of_drawbridge("Floor");
             true
         } else {
             self.print_message("Room|floor|ground not allowed here.");
             false
         }
-    }
-
-    /// C: objnam.c:set_wallprop_from_str()
-    fn set_wished_wall_property(&mut self, text: &[u8]) {
-        let says = |words: [&str; 2]| {
-            let text = String::from_utf8_lossy(text);
-            words.iter().any(|word| text.contains(word))
-        };
-        let mut flags = 0;
-        if says(["undiggable ", "nondiggable "]) {
-            flags |= W_NONDIGGABLE;
-        }
-        if says(["unphaseable ", "nonpasswall "]) {
-            flags |= W_NONPASSWALL;
-        }
-        self.wished_cell().door_flags |= flags;
     }
 
     /// Adjusts the hero, who may have left, and the level to the terrain that
@@ -499,5 +465,50 @@ impl Game {
         // Might have changed terrain from something that blocked levitation
         // and flying to something that doesn't.
         self.switch_terrain();
+    }
+}
+
+impl Level {
+    /// The hero's own place on the map.
+    fn wished_cell(&mut self, hero: &Hero) -> &mut crate::dungeon::level::Cell {
+        let hero = hero.position;
+        self.cell_mut(hero).expect("the hero is on the map")
+    }
+
+    fn put_wished_terrain(&mut self, hero: &Hero, terrain: Terrain, flags: u8) {
+        let cell = self.wished_cell(hero);
+        cell.terrain = terrain;
+        cell.door_flags = flags;
+    }
+
+    /// Whether the hero is at a drawbridge, under or in front of which terrain
+    /// `under` now is. Says so as `name`.
+    /// C: objnam.c:dbterrainmesg()
+    fn put_under_drawbridge(&mut self, hero: &Hero, under: u8) -> bool {
+        let cell = self.wished_cell(hero);
+        let bridge = matches!(
+            cell.terrain,
+            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+        );
+        if bridge {
+            cell.door_flags = cell.door_flags & !DB_UNDER | under;
+        }
+        bridge
+    }
+
+    /// C: objnam.c:set_wallprop_from_str()
+    fn set_wished_wall_property(&mut self, hero: &Hero, text: &[u8]) {
+        let says = |words: [&str; 2]| {
+            let text = String::from_utf8_lossy(text);
+            words.iter().any(|word| text.contains(word))
+        };
+        let mut flags = 0;
+        if says(["undiggable ", "nondiggable "]) {
+            flags |= W_NONDIGGABLE;
+        }
+        if says(["unphaseable ", "nonpasswall "]) {
+            flags |= W_NONPASSWALL;
+        }
+        self.wished_cell(hero).door_flags |= flags;
     }
 }

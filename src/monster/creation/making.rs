@@ -26,6 +26,7 @@ use super::{
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::dungeon::level::Level;
+use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
@@ -234,7 +235,7 @@ impl Game {
                 (false, false) => S_vcdoor,
             };
         } else if self.level.is_maze
-            && !(self.topology.in_mines(self.hero.level) && self.hero_in_town())
+            && !(self.topology.in_mines(self.hero.level) && self.hero.hero_in_town(&self.level))
             && !self.topology.in_sokoban(self.hero.level)
             && self.rng.below(2) != 0
         {
@@ -387,12 +388,6 @@ impl Game {
         if self.does_block(x, y) != 0 {
             self.display.block_point(x, y);
         }
-    }
-
-    /// Whether the hero is in a town.
-    /// C: hack.c:in_town()
-    fn hero_in_town(&self) -> bool {
-        self.level.in_town(self.hero.position)
     }
 
     /// Hides monster `monster` under an object or in water where it is, if it
@@ -1108,6 +1103,14 @@ impl Game {
                 break;
             }
         }
+    }
+}
+
+impl Hero {
+    /// Whether the hero is in a town.
+    /// C: hack.c:in_town()
+    fn hero_in_town(&self, level: &Level) -> bool {
+        level.in_town(self.position)
     }
 }
 

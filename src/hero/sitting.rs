@@ -480,7 +480,8 @@ impl Game {
         // Ensure we're not standing on the precipice.
         let on_edge = trap.is_some_and(|trap| {
             let t = &self.level.traps[trap];
-            self.hero_teeters_at_pit(trap) || (is_hole(i32::from(t.kind)) && t.seen)
+            self.hero.hero_teeters_at_pit(&self.level, trap)
+                || (is_hole(i32::from(t.kind)) && t.seen)
         });
         if let Some(object) = self.level.objects_at[cell_index(x, y)].filter(|_| !on_edge) {
             self.sit_on_object(object);

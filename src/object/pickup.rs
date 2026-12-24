@@ -267,7 +267,7 @@ impl Game {
         });
         let trap_type = trap.map(|t| i32::from(self.level.traps[t].kind));
         if !self.can_reach_floor(trap_type.is_some_and(crate::dungeon::trap::is_pit)) {
-            if trap.is_some_and(|t| self.hero_teeters_at_pit(t)) {
+            if trap.is_some_and(|t| self.hero.hero_teeters_at_pit(&self.level, t)) {
                 self.you("cannot reach the bottom of the pit.");
             } else if self.hero.rides_unskilled() {
                 self.rider_cant_reach();
@@ -421,7 +421,10 @@ impl Game {
             self.describe_decor();
             if (self.context.multi_turn != 0 && self.context.action.run_mode == 0)
                 || (autopickup && !self.flags.autopickup)
-                || t.is_some_and(|t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
+                || t.is_some_and(|t| {
+                    self.hero.hero_teeters_at_pit(&self.level, t)
+                        || self.hero.hero_escaped_shaft(&self.level, t)
+                })
             {
                 self.read_engraving_at(hero_x, hero_y);
             }

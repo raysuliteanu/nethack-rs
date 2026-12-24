@@ -679,10 +679,10 @@ impl Game {
             return self.water_damage(object, false)
                 == crate::object::erosion::ErosionOutcome::Destroyed;
         } else if here
-            && let Some(trap) = self
-                .level
-                .trap_at(Coord { x, y })
-                .filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
+            && let Some(trap) = self.level.trap_at(Coord { x, y }).filter(|&t| {
+                self.hero.hero_teeters_at_pit(&self.level, t)
+                    || self.hero.hero_escaped_shaft(&self.level, t)
+            })
         {
             let t = &self.level.traps[trap];
             if !crate::dungeon::trap::is_pit(i32::from(t.kind)) {
