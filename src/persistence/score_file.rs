@@ -15,7 +15,7 @@
 use crate::command::chronicle::ChronicleEvents;
 use crate::dungeon::level::COLNO;
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, MonsterId, ObjectId, Options};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::program::playground::{Playground, user_id};
 use nethack_data::support::calendar::{LocalTime, yyyymmdd};
@@ -318,7 +318,7 @@ impl Game {
                 ranking.changed = true;
             }
             let Some(next) = next else { break };
-            if self.is_same_player(&next, score) && next.role == score.role {
+            if self.options.is_same_player(&next, score) && next.role == score.role {
                 left -= 1;
                 if left <= 0 && !known {
                     known = true;
@@ -345,15 +345,6 @@ impl Game {
         ranking
     }
 
-    /// Whether two scores are of one player, told by user id or else by name.
-    fn is_same_player(&self, one: &Score, other: &Score) -> bool {
-        if self.options.system.player_is_user {
-            one.user == other.user
-        } else {
-            one.name == other.name
-        }
-    }
-
     /// Shows the part of the list that the player wants to see.
     /// C: topten.c:topten()
     /// C: topten.c:outheader()
@@ -370,7 +361,7 @@ impl Game {
         for (index, entry) in ranking.scores.iter().enumerate() {
             let rank = index as i32 + 1;
             let near = (reached - around..=reached + around).contains(&rank);
-            if rank <= top || near || (own && self.is_same_player(entry, score)) {
+            if rank <= top || near || (own && self.options.is_same_player(entry, score)) {
                 if rank == reached - around && reached > top + around + 1 && !own {
                     self.window.raw_print("");
                 }
@@ -418,7 +409,7 @@ impl Game {
         let entries: Vec<(i32, Score)> = (1..).zip(scores).collect();
         let is_wanted = |entry: &&(i32, Score)| {
             (!only_current || entry.1.version == VERSION)
-                && self.score_is_wanted(entry.0, &entry.1, &wanted)
+                && self.options.score_is_wanted(entry.0, &entry.1, &wanted)
         };
         let shown: Vec<&(i32, Score)> = entries.iter().filter(is_wanted).collect();
         if !shown.is_empty() {
@@ -463,42 +454,6 @@ impl Game {
         ));
         self.window
             .raw_print("Player types are: [-p role] [-r race]");
-    }
-
-    /// Whether one of the `wanted` names, roles, races or highest ranks fits a
-    /// score; without any, whether it is the user's.
-    /// C: topten.c:score_wanted()
-    fn score_is_wanted(&self, rank: i32, score: &Score, wanted: &[String]) -> bool {
-        if wanted.is_empty() {
-            return self.options.system.player_is_user && score.user == user_id() as i32;
-        }
-        let is_name = |name: &str| name == "all" || cut(name, NAME_LENGTH) == score.name;
-        let mut wanted = wanted.iter().map(String::as_str).peekable();
-        while let Some(argument) = wanted.next() {
-            let argument = match argument.strip_prefix("-u") {
-                Some(name) if !name.is_empty() => name,
-                _ => argument,
-            };
-            let fits = if matches!(argument, "-p" | "-r" | "-u") && wanted.peek().is_some() {
-                let value = wanted.next().unwrap_or_default();
-                match argument {
-                    "-p" => role_from_name(value) == role_from_name(&score.role),
-                    "-r" => race_from_name(value) == race_from_name(&score.race),
-                    _ => is_name(value),
-                }
-            } else {
-                let leading_digits = argument.chars().take_while(char::is_ascii_digit);
-                let highest = leading_digits.collect::<String>().parse::<i32>();
-                let letter = argument.strip_prefix('-').filter(|rest| rest.len() == 1);
-                is_name(argument)
-                    || letter.is_some_and(|letter| score.role.starts_with(letter))
-                    || highest.is_ok_and(|highest| rank <= highest)
-            };
-            if fits {
-                return true;
-            }
-        }
-        false
     }
 
     /// Shows one score, in bold if it is this game's.
@@ -991,6 +946,53 @@ impl Game {
         {
             self.print_message("Cannot open live log file!");
         }
+    }
+}
+
+impl Options {
+    /// Whether two scores are of one player, told by user id or else by name.
+    fn is_same_player(&self, one: &Score, other: &Score) -> bool {
+        if self.system.player_is_user {
+            one.user == other.user
+        } else {
+            one.name == other.name
+        }
+    }
+
+    /// Whether one of the `wanted` names, roles, races or highest ranks fits a
+    /// score; without any, whether it is the user's.
+    /// C: topten.c:score_wanted()
+    fn score_is_wanted(&self, rank: i32, score: &Score, wanted: &[String]) -> bool {
+        if wanted.is_empty() {
+            return self.system.player_is_user && score.user == user_id() as i32;
+        }
+        let is_name = |name: &str| name == "all" || cut(name, NAME_LENGTH) == score.name;
+        let mut wanted = wanted.iter().map(String::as_str).peekable();
+        while let Some(argument) = wanted.next() {
+            let argument = match argument.strip_prefix("-u") {
+                Some(name) if !name.is_empty() => name,
+                _ => argument,
+            };
+            let fits = if matches!(argument, "-p" | "-r" | "-u") && wanted.peek().is_some() {
+                let value = wanted.next().unwrap_or_default();
+                match argument {
+                    "-p" => role_from_name(value) == role_from_name(&score.role),
+                    "-r" => race_from_name(value) == race_from_name(&score.race),
+                    _ => is_name(value),
+                }
+            } else {
+                let leading_digits = argument.chars().take_while(char::is_ascii_digit);
+                let highest = leading_digits.collect::<String>().parse::<i32>();
+                let letter = argument.strip_prefix('-').filter(|rest| rest.len() == 1);
+                is_name(argument)
+                    || letter.is_some_and(|letter| score.role.starts_with(letter))
+                    || highest.is_ok_and(|highest| rank <= highest)
+            };
+            if fits {
+                return true;
+            }
+        }
+        false
     }
 }
 

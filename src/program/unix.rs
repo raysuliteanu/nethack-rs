@@ -23,7 +23,7 @@ use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::command::ECMD_OK;
-use crate::game::{Game, HeroExtras};
+use crate::game::{Game, HeroExtras, Options};
 use crate::options::environment_variable;
 
 /// The terminal is a Linux virtual console, which draws the game's lines with
@@ -70,7 +70,7 @@ extern "C" fn linux_console_map_on_at_exit() {
     linux_console_map_on();
 }
 
-impl Game {
+impl Options {
     /// Sets a Linux console up for the game: its character set, and colors
     /// if it has them.
     /// C: unixtty.c:init_linux_cons()
@@ -80,7 +80,7 @@ impl Game {
             unsafe { libc::atexit(linux_console_map_on_at_exit) };
             linux_console_map_off();
             if crate::interface::terminal::capabilities::has_colors() {
-                self.options.instance_flags.wc_color = true;
+                self.instance_flags.wc_color = true;
             }
         }
     }

@@ -16,7 +16,7 @@ use crate::command::{
     AUTOCOMPLETE, CMD_NOT_AVAILABLE, INTERNALCMD, MOVE_CMDS, MOVEMENTCMD, MV_RUN, MV_RUSH, MV_WALK,
     N_DIRS, command_function, visible_control,
 };
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE, key_text};
 use nethack_data::tables::{Command, EXTCMDLIST};
@@ -602,30 +602,6 @@ impl Game {
         true
     }
 
-    /// Binds mouse button `button` to the command named `name`, or to nothing.
-    /// C: cmd.c:bind_mousebtn()
-    pub(crate) fn bind_mouse_button(&mut self, button: usize, name: &str) -> bool {
-        if name.eq_ignore_ascii_case("nothing") {
-            self.options.key_bindings.mouse_buttons[button - 1] = None;
-            return true;
-        }
-        let found = EXTCMDLIST.iter().position(|command| {
-            command.name.eq_ignore_ascii_case(name) && command.flags & FOR_MOUSE != 0
-        });
-        if found.is_some() {
-            self.options.key_bindings.mouse_buttons[button - 1] = found;
-        }
-        found.is_some()
-    }
-
-    /// The key bindings that are not as they are by default, as statements of
-    /// a configuration file.
-    /// C: cmd.c:get_changed_key_binds()
-    pub(crate) fn changed_key_bindings(&self) -> String {
-        let lines = self.options.key_bindings.changes().into_iter();
-        lines.map(|line| line + "\n").collect()
-    }
-
     /// Asks what to bind, until the player has enough.
     /// C: cmd.c:handler_rebind_keys()
     pub(crate) fn edit_key_bindings(&mut self) {
@@ -815,10 +791,36 @@ impl Game {
         }
         self.destroy_window(window);
     }
+}
+
+impl Options {
+    /// Binds mouse button `button` to the command named `name`, or to nothing.
+    /// C: cmd.c:bind_mousebtn()
+    pub(crate) fn bind_mouse_button(&mut self, button: usize, name: &str) -> bool {
+        if name.eq_ignore_ascii_case("nothing") {
+            self.key_bindings.mouse_buttons[button - 1] = None;
+            return true;
+        }
+        let found = EXTCMDLIST.iter().position(|command| {
+            command.name.eq_ignore_ascii_case(name) && command.flags & FOR_MOUSE != 0
+        });
+        if found.is_some() {
+            self.key_bindings.mouse_buttons[button - 1] = found;
+        }
+        found.is_some()
+    }
+
+    /// The key bindings that are not as they are by default, as statements of
+    /// a configuration file.
+    /// C: cmd.c:get_changed_key_binds()
+    pub(crate) fn changed_key_bindings(&self) -> String {
+        let lines = self.key_bindings.changes().into_iter();
+        lines.map(|line| line + "\n").collect()
+    }
 
     /// C: cmd.c:count_autocompletions()
     pub(crate) fn changed_completion_count(&self) -> usize {
-        let keys = &self.options.key_bindings;
+        let keys = &self.key_bindings;
         keys.completions.iter().filter(|c| c.changed).count()
     }
 
@@ -828,8 +830,8 @@ impl Game {
     pub(crate) fn completion_settings(&self) -> String {
         let mut text = String::new();
         for (at, command) in EXTCMDLIST.iter().enumerate() {
-            if self.options.key_bindings.completion_changed(at) {
-                let not = if self.options.key_bindings.completes(at) {
+            if self.key_bindings.completion_changed(at) {
+                let not = if self.key_bindings.completes(at) {
                     ""
                 } else {
                     "!"
@@ -848,11 +850,7 @@ impl Game {
         let Some(command) = EXTCMDLIST.iter().find(|e| e.name == command_name) else {
             return String::new();
         };
-        match self
-            .options
-            .key_bindings
-            .command_by_function(command.function)
-        {
+        match self.key_bindings.command_by_function(command.function) {
             0 => format!("#{command_name}"),
             key => visible_control(key),
         }
@@ -921,12 +919,15 @@ mod tests {
         assert!(game.bind_key(b'9', "Kick", true));
         assert!(game.bind_key(b'?', "nothing", true));
         assert!(!game.bind_key(b'9', "dance", true));
-        assert_eq!(game.changed_key_bindings(), "BIND=9:kick\nBIND=?:nothing\n");
+        assert_eq!(
+            game.options.changed_key_bindings(),
+            "BIND=9:kick\nBIND=?:nothing\n"
+        );
         game.parse_completions("!untrap,zap", true);
         assert_eq!(
-            game.completion_settings(),
+            game.options.completion_settings(),
             "AUTOCOMPLETE=!untrap\nAUTOCOMPLETE=zap\n"
         );
-        assert_eq!(game.changed_completion_count(), 2);
+        assert_eq!(game.options.changed_completion_count(), 2);
     }
 }

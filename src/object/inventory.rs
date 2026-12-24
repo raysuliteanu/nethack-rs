@@ -2285,9 +2285,9 @@ impl Game {
         // The player asked, so show even what rules for messages hide.
         use crate::interface::message::{MSGTYP_NOREP, MSGTYP_NOSHOW};
         const HIDING: u32 = 1 << MSGTYP_NOREP | 1 << MSGTYP_NOSHOW;
-        self.suspend_message_rules(true, HIDING);
+        self.options.suspend_message_rules(true, HIDING);
         let result = self.look_here(0, 0);
-        self.suspend_message_rules(false, HIDING);
+        self.options.suspend_message_rules(false, HIDING);
         result
     }
 }

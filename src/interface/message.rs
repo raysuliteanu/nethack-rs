@@ -16,7 +16,7 @@
 //! C: pline.c
 
 use crate::command::chronicle::ChronicleEvents;
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::Interface;
 use crate::interface::window::TextAttribute;
 
@@ -161,7 +161,7 @@ impl Game {
 
         let no_repeat = self.interface.message_state.flags & PLINE_NOREPEAT != 0;
         if self.interface.message_state.flags & OVERRIDE_MSGTYPE == 0 {
-            message_type = self.message_type(&line, no_repeat);
+            message_type = self.options.message_type(&line, no_repeat);
             if self.interface.message_state.flags & URGENT_MESSAGE == 0
                 && (message_type == MSGTYP_NOSHOW
                     || (message_type == MSGTYP_NOREP
@@ -182,7 +182,7 @@ impl Game {
         }
         self.put_message(&line);
 
-        self.exec_message_handler(&line);
+        self.options.exec_message_handler(&line);
         self.options.instance_flags.last_msg = PLNMSG_UNKNOWN;
         self.interface.message_state.previous_message = line;
         if message_type == MSGTYP_STOP {
@@ -253,7 +253,7 @@ impl Game {
         b.truncate(BUFSZ - 1);
         let line = String::from_utf8_lossy(&b).into_owned();
         self.window.raw_print(&line);
-        self.exec_message_handler(&line);
+        self.options.exec_message_handler(&line);
         if !self.program.state.beyond_savefile_load {
             self.interface.message_state.early_raw_messages += 1;
         }
@@ -306,20 +306,6 @@ impl Game {
         self.interface
             .game_log_add(ll_type, self.clock.moves, &text);
         self.write_live_log(ll_type, &text);
-    }
-
-    /// Runs the program that the system configuration names with the message.
-    /// C: pline.c:execplinehandler()
-    fn exec_message_handler(&self, line: &str) {
-        let Some(handler) = &self.options.system.message_handler else {
-            return;
-        };
-        let mut command = std::process::Command::new(handler);
-        crate::program::unix::give_up_privileges(&mut command);
-        if let Err(error) = command.arg(line).status() {
-            let text = crate::program::unix::error_text(&error);
-            eprintln!("{text}\nExec to message handler {handler} failed.");
-        }
     }
 
     /// Shows `line` with `message_flags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
@@ -425,9 +411,26 @@ impl Game {
         let (_, more) = self.window.capabilities();
         if self.window.asks_itself() && more & crate::options::capabilities::STATUS_LINES != 0 {
             let changed_by = crate::options::ChangedBy::InGame;
-            self.set_option_changed_by("statuslines", changed_by);
+            self.options
+                .set_option_changed_by("statuslines", changed_by);
         }
         self.options.instance_flags.window_initialized = true;
+    }
+}
+
+impl Options {
+    /// Runs the program that the system configuration names with the message.
+    /// C: pline.c:execplinehandler()
+    fn exec_message_handler(&self, line: &str) {
+        let Some(handler) = &self.system.message_handler else {
+            return;
+        };
+        let mut command = std::process::Command::new(handler);
+        crate::program::unix::give_up_privileges(&mut command);
+        if let Err(error) = command.arg(line).status() {
+            let text = crate::program::unix::error_text(&error);
+            eprintln!("{text}\nExec to message handler {handler} failed.");
+        }
     }
 }
 

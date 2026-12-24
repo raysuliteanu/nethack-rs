@@ -17,7 +17,7 @@
 
 use crate::display::symbols::SymbolHandling;
 use crate::display::{GlyphInfo, NO_GLYPH};
-use crate::game::{Context, Game};
+use crate::game::{Context, Game, Options};
 use crate::interface::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::interface::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
@@ -264,7 +264,7 @@ impl Game {
             return self.extended_command_menu();
         }
         if self.window.asks_itself() {
-            let commands = self.known_extended_commands();
+            let commands = self.options.known_extended_commands();
             self.window.set_extended_commands(commands);
             let key = self
                 .options
@@ -405,7 +405,7 @@ impl Game {
     ) {
         if self.options.instance_flags.use_menu_color
             && item_flags & MENU_ITEMFLAGS_SKIPMENUCOLORS == 0
-            && let Some(style) = self.menu_line_style(text)
+            && let Some(style) = self.options.menu_line_style(text)
         {
             (attribute, color) = (style.attribute, style.color);
         }
@@ -755,21 +755,6 @@ impl Game {
         (None, s)
     }
 
-    /// Whether a menu item may be inverted (selected by a group key):
-    /// one flagged to skip it only by the `menuinvertmode` option.
-    /// C: windows.c:menuitem_invert_test()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn menu_item_invert_test(&self, _mode: i32, item_flags: u32, is_selected: bool) -> bool {
-        if item_flags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
-            return true;
-        }
-        match self.options.instance_flags.menuinvertmode {
-            2 => false,
-            1 => is_selected,
-            _ => true,
-        }
-    }
-
     /// C macro: hack.h:y_n()
     pub(crate) fn ask_yes_or_no(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "yn", b'n', true)
@@ -790,6 +775,23 @@ impl Game {
         question: &str,
     ) -> bool {
         self.ask_carefully(self.is_careful(bit), question)
+    }
+}
+
+impl Options {
+    /// Whether a menu item may be inverted (selected by a group key):
+    /// one flagged to skip it only by the `menuinvertmode` option.
+    /// C: windows.c:menuitem_invert_test()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn menu_item_invert_test(&self, _mode: i32, item_flags: u32, is_selected: bool) -> bool {
+        if item_flags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
+            return true;
+        }
+        match self.instance_flags.menuinvertmode {
+            2 => false,
+            1 => is_selected,
+            _ => true,
+        }
     }
 }
 

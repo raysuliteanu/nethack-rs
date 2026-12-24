@@ -136,7 +136,7 @@ impl Game {
         if self.options.state.status[OptionId::CondPrefix as usize].set_by_player {
             file.push_str(&self.interface.condition_options());
         }
-        file.push_str(&self.changed_key_bindings());
+        file.push_str(&self.options.changed_key_bindings());
         file.push_str(&self.display.symbol_settings());
         // The oldest come first, so that reading them gives the same order;
         // C does that for no other list (UB-085, bug-compatible with C).
@@ -153,7 +153,7 @@ impl Game {
             let pattern = &exception.pattern.text;
             let _ = writeln!(file, "autopickup_exception=\"{sign}{pattern}\"");
         }
-        file.push_str(&self.completion_settings());
+        file.push_str(&self.options.completion_settings());
         file.push_str(&self.interface.status_highlight_settings());
         if !self.options.state.wizard_kit.is_empty() {
             let _ = writeln!(file, "WIZKIT={}", self.options.state.wizard_kit);

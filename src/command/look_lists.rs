@@ -15,7 +15,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::pick_position::{
     GPCOORDS_COMPASS, GPCOORDS_MAP, GPCOORDS_NONE, GPCOORDS_SCREEN, glyph_is_object,
     glyph_is_warning,
@@ -48,14 +48,6 @@ impl Game {
             .collect()
     }
 
-    /// How the lists tell of places.
-    fn list_coordinates(&self) -> u8 {
-        match self.options.instance_flags.position_coordinates as u8 {
-            GPCOORDS_NONE => GPCOORDS_MAP,
-            mode => mode,
-        }
-    }
-
     /// Starts a list in `window` with a `title`.
     fn put_list_title(&mut self, window: WindowId, title: &str) {
         self.window.put_string(window, TextAttribute::NONE, title);
@@ -73,7 +65,7 @@ impl Game {
         gap: &str,
         text: &str,
     ) {
-        let mode = self.list_coordinates();
+        let mode = self.options.list_coordinates();
         let mut place = self.coordinate_description(at, mode);
         if pad {
             place.push(' ');
@@ -123,7 +115,7 @@ impl Game {
             if !any {
                 let title = if nearby {
                     let hero = self.hero.position;
-                    let mode = self.list_coordinates();
+                    let mode = self.options.list_coordinates();
                     let near = if mode != GPCOORDS_COMPASS {
                         self.coordinate_description(hero, mode)
                     } else if self.can_spot_self() {
@@ -142,7 +134,7 @@ impl Game {
             }
             any = true;
             // Line up one-digit rows, as only this list does.
-            let pad = self.list_coordinates() == GPCOORDS_MAP && y < 10;
+            let pad = self.options.list_coordinates() == GPCOORDS_MAP && y < 10;
             self.put_list_line(window, at, glyph, pad, "  ", &text);
         }
         if any {
@@ -377,5 +369,15 @@ impl Game {
             _ => self.show_terrain_code_legend(),
         }
         ECMD_OK
+    }
+}
+
+impl Options {
+    /// How the lists tell of places.
+    fn list_coordinates(&self) -> u8 {
+        match self.instance_flags.position_coordinates as u8 {
+            GPCOORDS_NONE => GPCOORDS_MAP,
+            mode => mode,
+        }
     }
 }

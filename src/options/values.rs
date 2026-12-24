@@ -16,7 +16,7 @@ use super::{
 };
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
 use crate::flags::*;
-use crate::game::{Game, HeroExtras};
+use crate::game::{Game, HeroExtras, Options};
 use crate::interface::colors::{attribute_name, collapsed, style_name};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::NO_COLOR;
@@ -725,7 +725,7 @@ impl Game {
             _ => {}
         }
         let chosen = self.role_option_name(id);
-        self.save_role_value(id, chosen);
+        self.options.save_role_value(id, chosen);
         OptionResult::Ok
     }
 
@@ -985,13 +985,13 @@ impl Game {
         if id == OptionId::FontPrefix {
             return self.unknown_value("font", text);
         }
-        if let Some(size) = self.font_size(id) {
+        if let Some(size) = self.options.font_size(id) {
             let _ = size;
             if self.options.state.is_duplicate {
                 self.complain_about_duplicate(id);
             }
             if !negated && let Some(value) = self.option_value_in(text, false) {
-                *self.font_size(id).expect("the option is a size") = leading_integer(value);
+                *self.options.font_size(id).expect("the option is a size") = leading_integer(value);
             }
             return OptionResult::Ok;
         }
@@ -1010,19 +1010,6 @@ impl Game {
             }
             None if negated => self.negated_with_value(id.name()),
             None => OptionResult::Ok,
-        }
-    }
-
-    /// The font size that option `id` sets, if it sets one.
-    fn font_size(&mut self, id: OptionId) -> Option<&mut i32> {
-        let flags = &mut self.options.instance_flags;
-        match id {
-            OptionId::FontSizeMap => Some(&mut flags.wc_font_size_map),
-            OptionId::FontSizeMenu => Some(&mut flags.wc_font_size_menu),
-            OptionId::FontSizeMessage => Some(&mut flags.wc_font_size_message),
-            OptionId::FontSizeStatus => Some(&mut flags.wc_font_size_status),
-            OptionId::FontSizeText => Some(&mut flags.wc_font_size_text),
-            _ => None,
         }
     }
 
@@ -1224,7 +1211,7 @@ impl Game {
                 choices.find(matches).map_or(0, |(at, _)| at as i32)
             }
         };
-        self.set_menu_object_symbols(choice);
+        self.options.set_menu_object_symbols(choice);
         OptionResult::Ok
     }
 
@@ -1303,25 +1290,13 @@ impl Game {
                 if !(-1..=4).contains(&mode) || (mode == 0 && !value.starts_with('0')) {
                     return self.illegal_value(name, value);
                 }
-                self.set_number_pad_mode(mode);
+                self.options.set_number_pad_mode(mode);
             }
         }
         self.reset_commands(false);
         let on = self.options.instance_flags.num_pad;
         self.window.use_number_pad(i32::from(on));
         OptionResult::Ok
-    }
-
-    /// Sets the flags for `number_pad` value `mode`: -1 swaps y and z, 2 and 4
-    /// are as on MS-DOS, and 3 and 4 as on a telephone.
-    pub(super) fn set_number_pad_mode(&mut self, mode: i32) {
-        self.options.instance_flags.num_pad = mode > 0;
-        self.options.instance_flags.num_pad_mode = match mode {
-            -1 | 2 => 1,
-            3 => 2,
-            4 => 3,
-            _ => 0,
-        };
     }
 
     /// C: options.c:optfn_paranoid_confirmation()
@@ -2039,7 +2014,7 @@ impl Game {
         match id {
             O::Role | O::Race | O::Gender | O::Alignment => {
                 if for_file {
-                    self.role_value_for_file(id).unwrap_or("none")
+                    self.options.role_value_for_file(id).unwrap_or("none")
                 } else {
                     self.role_option_name(id)
                 }
@@ -2183,7 +2158,7 @@ impl Game {
                     names.join(" ")
                 };
             }
-            O::PerminvMode => return self.inventory_mode_text(for_file, true),
+            O::PerminvMode => return self.options.inventory_mode_text(for_file, true),
             O::Petattr => attribute_name(session.wc2_petattr),
             O::Pettype if for_file => {
                 return match self.hero_extras.preferred_pet {
@@ -2336,7 +2311,7 @@ impl Game {
             O::AutopickupExceptions => {
                 return currently_set(self.options.state.autopickup_exceptions.len());
             }
-            O::Autocomplete => return currently_set(self.changed_completion_count()),
+            O::Autocomplete => return currently_set(self.options.changed_completion_count()),
             O::BindKeys => return currently_set(self.options.key_bindings.bound_by_player()),
             O::MenuColors => return currently_set(self.options.state.menu_color_rules.len()),
             O::MessageTypes => return currently_set(self.options.state.message_rules.len()),
@@ -2347,18 +2322,45 @@ impl Game {
         }
         .to_owned()
     }
+}
+
+impl Options {
+    /// The font size that option `id` sets, if it sets one.
+    fn font_size(&mut self, id: OptionId) -> Option<&mut i32> {
+        let flags = &mut self.instance_flags;
+        match id {
+            OptionId::FontSizeMap => Some(&mut flags.wc_font_size_map),
+            OptionId::FontSizeMenu => Some(&mut flags.wc_font_size_menu),
+            OptionId::FontSizeMessage => Some(&mut flags.wc_font_size_message),
+            OptionId::FontSizeStatus => Some(&mut flags.wc_font_size_status),
+            OptionId::FontSizeText => Some(&mut flags.wc_font_size_text),
+            _ => None,
+        }
+    }
+
+    /// Sets the flags for `number_pad` value `mode`: -1 swaps y and z, 2 and 4
+    /// are as on MS-DOS, and 3 and 4 as on a telephone.
+    pub(super) fn set_number_pad_mode(&mut self, mode: i32) {
+        self.instance_flags.num_pad = mode > 0;
+        self.instance_flags.num_pad_mode = match mode {
+            -1 | 2 => 1,
+            3 => 2,
+            4 => 3,
+            _ => 0,
+        };
+    }
 
     /// What the permanent inventory window shows; `with_state` also if it is
     /// off.
     /// C: options.c:optfn_perminv_mode()
     pub(super) fn inventory_mode_text(&self, for_file: bool, with_state: bool) -> String {
-        let mode = self.options.instance_flags.perminv_mode;
+        let mode = self.instance_flags.perminv_mode;
         let [name, _, description] =
             INVENTORY_MODES[usize::from(mode)].expect("the mode is one of those known");
         if for_file {
             return name.to_owned();
         }
-        if mode == INVENTORY_NONE || self.options.instance_flags.perm_invent || !with_state {
+        if mode == INVENTORY_NONE || self.instance_flags.perm_invent || !with_state {
             return description.to_owned();
         }
         // Make room to say so.

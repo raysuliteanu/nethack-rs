@@ -1396,7 +1396,7 @@ unsafe extern "C" fn extended_command_key_callback(state: *mut ffi::lua_State) -
                     .to_string_lossy()
                     .into_owned();
             let game = &*game_from_upvalue(state);
-            let key = CString::new(game.command_by_name(&name)).expect("keys have no NUL");
+            let key = CString::new(game.options.command_by_name(&name)).expect("keys have no NUL");
             ffi::lua_pushstring(state, key.as_ptr());
         }
         1

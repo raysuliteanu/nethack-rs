@@ -394,7 +394,7 @@ impl Game {
             started: false,
             ended: false,
         });
-        self.begin_config_errors(true, "symbols", false);
+        self.options.begin_config_errors(true, "symbols", false);
         self.parse_config_text(&text, Self::parse_symbol_line);
         let reader = self
             .display

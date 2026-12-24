@@ -19,7 +19,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
 };
 use crate::display::NO_GLYPH;
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -154,7 +154,9 @@ impl Game {
             let text = match topic {
                 HelpTopic::File(WIZARD_HELP) if !self.options.wizard_mode => continue,
                 HelpTopic::File(USAGE_HELP) if self.options.system.hides_usage => continue,
-                HelpTopic::File(OPTION_MENU_HELP) => text.replace("%s", &self.option_keys()),
+                HelpTopic::File(OPTION_MENU_HELP) => {
+                    text.replace("%s", &self.options.option_keys())
+                }
                 _ => text.to_owned(),
             };
             self.add_choice(window, 0, &text, MENU_ITEMFLAGS_NONE);
@@ -200,29 +202,6 @@ impl Game {
         ECMD_OK
     }
 
-    /// The keys that show all options, in quotes.
-    /// C: pager.c:setopt_cmd()
-    /// C: cmd.c:cmdname_from_func()
-    fn option_keys(&self) -> String {
-        let keys = |name: &str| {
-            let key = self
-                .options
-                .key_bindings
-                .command_by_function(command_function(name));
-            (key != 0).then(|| visible_control(key))
-        };
-        let named = |name: &str| keys(name).unwrap_or_else(|| format!("#{name}"));
-        match keys("optionsfull") {
-            Some(key) => format!("'{key}'"),
-            // There's no key bound to #optionsfull, so include 'm O'.
-            None => format!(
-                "'#optionsfull' or '{} {}'",
-                named("reqmenu"),
-                named("options")
-            ),
-        }
-    }
-
     /// Whom to ask for support: first the local one, if the system configuration
     /// has any.
     /// C: pager.c:docontact()
@@ -257,7 +236,7 @@ impl Game {
     /// C: options.c:show_menu_controls()
     /// C: pager.c:domenucontrols()
     fn put_menu_controls(&mut self, window: WindowId, list: bool) {
-        let key_of = |key| visible_control(self.menu_key_for(key));
+        let key_of = |key| visible_control(self.options.menu_key_for(key));
         let mut lines = vec!["Menu control keys:".to_owned()];
         if list {
             lines.extend(
@@ -426,7 +405,7 @@ impl Game {
                 _ => {}
             }
         }
-        let special = self.miscellaneous_keys();
+        let special = self.options.miscellaneous_keys();
         if let Some((_, what)) = special
             .iter()
             .find(|(it, _)| self.options.key_bindings.special_key(*it) == key)
@@ -451,17 +430,6 @@ impl Game {
         Some(text)
     }
 
-    /// The keys that are no commands, and what they do. The number pad needs one
-    /// that starts a count.
-    /// C: misc_keys[]
-    fn miscellaneous_keys(&self) -> Vec<(SpecialKey, &'static str)> {
-        let mut keys = vec![(SpecialKey::Escape, ESCAPE_HELP)];
-        if self.options.instance_flags.num_pad {
-            keys.push((SpecialKey::Count, COUNT_HELP));
-        }
-        keys
-    }
-
     /// Lists every key and what it does, then the commands without keys.
     /// C: cmd.c:dokeylist()
     fn list_keys(&mut self) {
@@ -469,7 +437,7 @@ impl Game {
         used[usize::from(INTERRUPT_KEY)] = true;
         // Two of the keys may be the same, or not be set.
         let (mut shown, mut missing) = (Vec::new(), Vec::new());
-        for (special, text) in self.miscellaneous_keys() {
+        for (special, text) in self.options.miscellaneous_keys() {
             let key = self.options.key_bindings.special_key(special);
             if key != 0 && !used[usize::from(key)] {
                 used[usize::from(key)] = true;
@@ -483,7 +451,9 @@ impl Game {
         let indented = |text: &str| format!("{:7} {text}", "");
         put(self, "");
         put(self, &indented("    Full Current Key Bindings List"));
-        if !missing.is_empty() || (0..EXTCMDLIST.len()).any(|c| !self.command_has_key(c, &used)) {
+        if !missing.is_empty()
+            || (0..EXTCMDLIST.len()).any(|c| !self.options.command_has_key(c, &used))
+        {
             put(self, &indented("(also commands with no key assignment)"));
         }
         put(self, "");
@@ -574,22 +544,12 @@ impl Game {
             used[usize::from(key)] = true;
         }
         for (index, command) in EXTCMDLIST.iter().enumerate() {
-            if listed(command) && !self.command_has_key(index, &used_before) {
+            if listed(command) && !self.options.command_has_key(index, &used_before) {
                 let text = command.description.unwrap_or("(null)");
                 lines.push(format!("#{:<20} {text}", command.name));
             }
         }
         lines
-    }
-
-    /// Whether a key that is not in `skipped` is bound to command `command`.
-    /// C: cmd.c:keylist_func_has_key()
-    fn command_has_key(&self, command: usize, skipped: &[bool; 256]) -> bool {
-        self.options
-            .key_bindings
-            .bindings
-            .iter()
-            .any(|b| b.command == Some(command) && !skipped[usize::from(b.key)])
     }
 
     /// The `#?` command: lists the extended commands.
@@ -752,5 +712,49 @@ impl Game {
         }
         self.destroy_window(window);
         ECMD_OK
+    }
+}
+
+impl Options {
+    /// The keys that show all options, in quotes.
+    /// C: pager.c:setopt_cmd()
+    /// C: cmd.c:cmdname_from_func()
+    fn option_keys(&self) -> String {
+        let keys = |name: &str| {
+            let key = self
+                .key_bindings
+                .command_by_function(command_function(name));
+            (key != 0).then(|| visible_control(key))
+        };
+        let named = |name: &str| keys(name).unwrap_or_else(|| format!("#{name}"));
+        match keys("optionsfull") {
+            Some(key) => format!("'{key}'"),
+            // There's no key bound to #optionsfull, so include 'm O'.
+            None => format!(
+                "'#optionsfull' or '{} {}'",
+                named("reqmenu"),
+                named("options")
+            ),
+        }
+    }
+
+    /// The keys that are no commands, and what they do. The number pad needs one
+    /// that starts a count.
+    /// C: misc_keys[]
+    fn miscellaneous_keys(&self) -> Vec<(SpecialKey, &'static str)> {
+        let mut keys = vec![(SpecialKey::Escape, ESCAPE_HELP)];
+        if self.instance_flags.num_pad {
+            keys.push((SpecialKey::Count, COUNT_HELP));
+        }
+        keys
+    }
+
+    /// Whether a key that is not in `skipped` is bound to command `command`.
+    /// C: cmd.c:keylist_func_has_key()
+    fn command_has_key(&self, command: usize, skipped: &[bool; 256]) -> bool {
+        self.key_bindings
+            .bindings
+            .iter()
+            .any(|b| b.command == Some(command) && !skipped[usize::from(b.key)])
     }
 }

@@ -141,7 +141,7 @@ impl Game {
         let Some(text) = self.wizard_kit_text() else {
             return;
         };
-        self.begin_config_errors(true, "WIZKIT", false);
+        self.options.begin_config_errors(true, "WIZKIT", false);
         self.parse_config_text(&text, |game, line| {
             match game.read_object_name(Some(line.as_bytes())) {
                 Ok(Wish::Object(object)) => {

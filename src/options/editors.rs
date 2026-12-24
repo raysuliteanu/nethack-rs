@@ -17,7 +17,7 @@ use super::values::{
 use super::{MESSAGE_TYPES, OptionId, OptionResult};
 use crate::display::symbols::GraphicsSet;
 use crate::flags::{ColorAttr, MenuStyle, PARANOID_BONES, ParanoidConfirmations};
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::colors::{attribute_name, collapsed, color_name};
 use crate::interface::message::BUFSZ;
 use crate::interface::window::TextAttribute;
@@ -124,15 +124,6 @@ impl Game {
         }
     }
 
-    /// The character between the columns of a menu.
-    fn menu_separator(&self) -> char {
-        if self.options.instance_flags.menu_tab_sep {
-            '\t'
-        } else {
-            ' '
-        }
-    }
-
     /// Asks for one of four styles, each described on two lines; `selected` is
     /// what it is now.
     fn choose_style(
@@ -141,7 +132,7 @@ impl Game {
         selected: usize,
         prompt: &str,
     ) -> Option<usize> {
-        let separator = self.menu_separator();
+        let separator = self.options.menu_separator();
         let lines = styles.map(|[name, first, second]| {
             [
                 format!("{name:<12.12}{separator}{first}"),
@@ -220,7 +211,7 @@ impl Game {
     /// C: options.c:handler_autounlock()
     fn edit_autounlock(&mut self) {
         let old = self.flags.autounlock;
-        let separator = self.menu_separator();
+        let separator = self.options.menu_separator();
         let lines = UNLOCK_WAYS.map(|(name, remark)| format!("{name:<10.10}{separator}{remark}"));
         let choices: Vec<MenuChoice> = (lines.iter().enumerate())
             .map(|(bit, line)| MenuChoice {
@@ -324,7 +315,7 @@ impl Game {
 
     /// C: options.c:handler_menu_objsyms()
     fn edit_object_symbols(&mut self) {
-        let separator = self.menu_separator();
+        let separator = self.options.menu_separator();
         let now = self.options.instance_flags.menu_object_symbols as usize;
         let lines = OBJECT_SYMBOL_CHOICES
             .map(|(name, description)| format!("{name:<12.12}{separator}{description}"));
@@ -338,7 +329,7 @@ impl Game {
         let prompt = "Set object symbols in menus to what?";
         let picks = self.choose_from_menu(&choices, prompt, PICK_ONE);
         if let Some(choice) = new_pick(&picks.unwrap_or_default(), Some(now)) {
-            self.set_menu_object_symbols(choice as i32);
+            self.options.set_menu_object_symbols(choice as i32);
         }
     }
 
@@ -360,7 +351,8 @@ impl Game {
             .collect();
         let picks = self.choose_from_menu(&choices, "Select number_pad mode:", PICK_ONE);
         if let Some(&line) = picks.as_deref().and_then(<[usize]>::first) {
-            self.set_number_pad_mode(if line == 5 { -1 } else { line as i32 });
+            self.options
+                .set_number_pad_mode(if line == 5 { -1 } else { line as i32 });
             self.reset_commands(false);
             let on = self.options.instance_flags.num_pad;
             self.window.use_number_pad(i32::from(on));
@@ -439,7 +431,7 @@ impl Game {
             None => (old, modes[selected.unwrap_or(0)].1),
         };
         self.options.instance_flags.perminv_mode = new;
-        let description = self.inventory_mode_text(false, false);
+        let description = self.options.inventory_mode_text(false, false);
         let state = changed_or_still(new != old);
         self.print_message(&format!("'perminv_mode' {state} '{name}' ({description})."));
         if new != INVENTORY_NONE && !was_on {
@@ -815,6 +807,17 @@ impl Game {
             .collect();
         let picks = self.choose_from_menu(&choices, "How to show the message", PICK_ONE)?;
         picks.first().map(|&line| types[line].0)
+    }
+}
+
+impl Options {
+    /// The character between the columns of a menu.
+    fn menu_separator(&self) -> char {
+        if self.instance_flags.menu_tab_sep {
+            '\t'
+        } else {
+            ' '
+        }
     }
 }
 

@@ -14,7 +14,7 @@
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
-use crate::game::{Catalog, Game};
+use crate::game::{Catalog, Game, Options};
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -203,15 +203,6 @@ impl Game {
     /// C macro: insight.c:you_can()
     fn you_could(&mut self, report: &Report, what: &str) {
         self.report_fact(report, "You ", "can ", "could ", what);
-    }
-
-    /// " (n)", which only a wizard-mode player sees.
-    fn wizard_note(&self, n: i64) -> String {
-        if self.options.wizard_mode {
-            format!(" ({n})")
-        } else {
-            String::new()
-        }
     }
 
     /// [`Game::you_were`], with the source of property `p` in wizard mode.
@@ -1031,7 +1022,9 @@ impl Game {
             if over && strangled & I_SPECIAL != 0 {
                 self.report_line(report, " You died from strangulation.");
             } else {
-                let left = self.wizard_note(strangled & crate::hero::attributes::TIMEOUT);
+                let left = self
+                    .options
+                    .wizard_note(strangled & crate::hero::attributes::TIMEOUT);
                 self.you_were_by(report, &format!("being strangled{left}"), STRANGLED);
             }
         }
@@ -1090,7 +1083,7 @@ impl Game {
                     .blindfold
                     .is_none_or(|blindfold| self.objects.get(blindfold).kind == LENSES);
             let left = if only_timed {
-                self.wizard_note(blinded)
+                self.options.wizard_note(blinded)
             } else {
                 String::new()
             };
@@ -1155,7 +1148,7 @@ impl Game {
                 } else {
                     " and were being digested"
                 };
-                let left = self.wizard_note(self.hero.swallow_turns.into());
+                let left = self.options.wizard_note(self.hero.swallow_turns.into());
                 self.you_were(report, &format!("{how} by {name}{digestion}{left}"));
             } else {
                 let m = self.monsters.get(monster);
@@ -1200,7 +1193,7 @@ impl Game {
         let timeout = crate::hero::attributes::TIMEOUT;
         if property(self, GLIB) != 0 {
             let what = self.fingers_or_gloves(true);
-            let left = self.wizard_note(property(self, GLIB) & timeout);
+            let left = self.options.wizard_note(property(self, GLIB) & timeout);
             self.you_had(report, &format!("slippery {what}{left}"));
         }
         if self.fumbling() && (magic || self.knows_cause(FUMBLING)) {
@@ -1209,7 +1202,7 @@ impl Game {
         }
         if self.sleepy() && (magic || self.knows_cause(SLEEPY)) {
             let why = self.source_of_property(SLEEPY);
-            let left = self.wizard_note(property(self, SLEEPY) & timeout);
+            let left = self.options.wizard_note(property(self, SLEEPY) & timeout);
             let how = format!(" asleep uncontrollably{why}{left}");
             self.report_fact(report, "You ", "fall", "fell", &how);
         }
@@ -1790,7 +1783,7 @@ impl Game {
             let left = if left == 0 {
                 String::new()
             } else {
-                self.wizard_note(left)
+                self.options.wizard_note(left)
             };
             self.you_were(report, &format!("sensing the presence of monsters{left}"));
         }
@@ -2101,7 +2094,9 @@ impl Game {
             } else {
                 format!("polymorphed into {}", an(name))
             };
-            let left = self.wizard_note(self.hero.polymorph_turns_left.into());
+            let left = self
+                .options
+                .wizard_note(self.hero.polymorph_turns_left.into());
             self.you_were(report, &format!("{text}{left}"));
         }
         if self.creature_type(Creature::Hero).lays_eggs() && self.flags.female {
@@ -2114,7 +2109,9 @@ impl Game {
                 self.flags.female,
             ));
             let beast = if form == lycanthropy {
-                let left = self.wizard_note(self.hero.polymorph_turns_left.into());
+                let left = self
+                    .options
+                    .wizard_note(self.hero.polymorph_turns_left.into());
                 format!(" in beast form{left}")
             } else {
                 String::new()
@@ -2158,7 +2155,7 @@ impl Game {
                 _ => "",
             };
             let un = if luck < 0 { "un" } else { "" };
-            let exactly = self.wizard_note(luck.into());
+            let exactly = self.options.wizard_note(luck.into());
             self.you_were(report, &format!("{how}{un}lucky{exactly}"));
         } else if self.options.wizard_mode {
             self.report_fact(report, "Your luck ", "is", "was", " zero");
@@ -2187,7 +2184,7 @@ impl Game {
             let god = self
                 .hero_extras
                 .alignment_god_name(self.hero.alignment.kind);
-            let exactly = self.wizard_note(self.hero.god_anger.into());
+            let exactly = self.options.wizard_note(self.hero.god_anger.into());
             self.report_fact(
                 report,
                 god,
@@ -2204,7 +2201,7 @@ impl Game {
                 } else {
                     "not "
                 };
-                let timeout = self.wizard_note(self.hero.prayer_timeout.into());
+                let timeout = self.options.wizard_note(self.hero.prayer_timeout.into());
                 self.you_could(report, &format!("{not}safely pray{timeout}"));
             }
         }
@@ -2833,6 +2830,17 @@ impl Game {
         self.window.display_window(window, true);
         self.destroy_window(window);
         false
+    }
+}
+
+impl Options {
+    /// " (n)", which only a wizard-mode player sees.
+    fn wizard_note(&self, n: i64) -> String {
+        if self.wizard_mode {
+            format!(" ({n})")
+        } else {
+            String::new()
+        }
     }
 }
 

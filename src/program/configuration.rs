@@ -18,7 +18,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::display::symbols::GraphicsSet;
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
@@ -448,20 +448,6 @@ struct LineReader {
 }
 
 impl Game {
-    /// Begins to count complaints about `source`, until
-    /// `end_config_errors()`.
-    /// C: cfgfiles.c:config_error_init()
-    pub(crate) fn begin_config_errors(&mut self, _from_file: bool, source: &str, is_secret: bool) {
-        self.options.config.frames.push(ErrorFrame {
-            line_number: 0,
-            error_count: 0,
-            line_shown: false,
-            is_secret,
-            line: String::new(),
-            source: limited(source, BUFSZ),
-        });
-    }
-
     /// Ends what `begin_config_errors()` began, and returns how many
     /// complaints there were.
     /// C: cfgfiles.c:config_error_done()
@@ -488,22 +474,6 @@ impl Game {
         }
         self.options.config.frames.pop();
         count
-    }
-
-    /// Notes the line that complaints are now about. False if no more lines
-    /// should be read.
-    /// C: cfgfiles.c:config_error_nextline()
-    fn next_config_line(&mut self, line: &str) -> bool {
-        let Some(frame) = self.options.config.frames.last_mut() else {
-            return false;
-        };
-        if frame.error_count != 0 && frame.is_secret {
-            return false;
-        }
-        frame.line_number += 1;
-        frame.line_shown = false;
-        line.clone_into(&mut frame.line);
-        true
     }
 
     /// Tells the player what is wrong with a configuration file or an option,
@@ -721,22 +691,6 @@ impl Game {
             && self.options.config.current_section != self.options.config.chosen_section
     }
 
-    /// C: cfgfiles.c:heed_all_config_statements()
-    pub(crate) fn heed_all_config_statements(&mut self) {
-        self.options.config.disregarded_statements = 0;
-    }
-
-    /// C: cfgfiles.c:disregard_all_config_statements()
-    pub(crate) fn disregard_all_config_statements(&mut self) {
-        self.options.config.disregarded_statements = (1 << (STATEMENTS.len() + 1)) - 1;
-    }
-
-    /// C: cfgfiles.c:free_config_sections()
-    fn forget_config_sections(&mut self) {
-        self.options.config.chosen_section = None;
-        self.options.config.current_section = None;
-    }
-
     /// Takes one of the sections that `text` lists, at random.
     /// C: cfgfiles.c:choose_random_part()
     fn choose_config_section(&mut self, text: &str) {
@@ -761,7 +715,7 @@ impl Game {
         text: &str,
         read_line: fn(&mut Self, &str) -> bool,
     ) -> bool {
-        self.forget_config_sections();
+        self.options.forget_config_sections();
         let mut reader = LineReader {
             all_good: true,
             skips_rest: false,
@@ -778,7 +732,7 @@ impl Game {
                 break;
             }
         }
-        self.forget_config_sections();
+        self.options.forget_config_sections();
         reader.all_good
     }
 
@@ -806,7 +760,7 @@ impl Game {
             None => (line, false),
         };
         let line = line.trim_end_matches([' ', '\t', '\r']);
-        if !self.next_config_line(line) {
+        if !self.options.next_config_line(line) {
             reader.all_good = false;
             return false;
         }
@@ -855,7 +809,8 @@ impl Game {
     /// asks with `nh.parse_config()`.
     /// C: cfgfiles.c:parse_conf_str()
     pub(crate) fn parse_config(&mut self, text: &str) -> bool {
-        self.begin_config_errors(false, "parse_conf_str", false);
+        self.options
+            .begin_config_errors(false, "parse_conf_str", false);
         let good = self.parse_config_text(text, Self::parse_config_line);
         self.end_config_errors();
         good
@@ -865,11 +820,11 @@ impl Game {
     /// something in it is wrong.
     /// C: cfgfiles.c:read_config_file()
     fn read_config_text(&mut self, text: &str, source: ChangedBy) -> bool {
-        self.forget_options_seen();
-        self.forget_config_sections();
+        self.options.forget_options_seen();
+        self.options.forget_config_sections();
         self.options.instance_flags.config_file_source = source as i32;
         let good = self.parse_config_text(text, Self::parse_config_line);
-        self.forget_options_seen();
+        self.options.forget_options_seen();
         good
     }
 
@@ -896,7 +851,7 @@ impl Game {
             self.end_program_with(1);
         };
         let name = path.display().to_string();
-        self.begin_config_errors(true, &name, false);
+        self.options.begin_config_errors(true, &name, false);
         self.options.state.phase = OptionPhase::SystemConfig;
         self.options.config.file_name = name;
         let good = self.read_config_text(&decode_text(&bytes), ChangedBy::InSystemConfig);
@@ -918,7 +873,7 @@ impl Game {
                 (Some(rest), Some(home)) => format!("{home}/{rest}"),
                 _ => name.to_owned(),
             };
-            self.set_config_file_name(&path);
+            self.options.set_config_file_name(&path);
             match read_as_player(&path) {
                 Ok(bytes) => return Some(bytes),
                 Err(error) => {
@@ -933,7 +888,7 @@ impl Game {
         let default = home
             .as_ref()
             .map_or(".nethackrc".to_owned(), |home| format!("{home}/.nethackrc"));
-        self.set_config_file_name(&default);
+        self.options.set_config_file_name(&default);
         let mut error = match read_as_player(&default) {
             Ok(bytes) => return Some(bytes),
             Err(error) => error,
@@ -945,7 +900,7 @@ impl Game {
             for name in ["NetHack Defaults", "NetHack Defaults.txt"] {
                 let other = format!("{home}/Library/Preferences/{name}");
                 if let Ok(bytes) = read_as_player(&other) {
-                    self.set_config_file_name(&other);
+                    self.options.set_config_file_name(&other);
                     return Some(bytes);
                 }
             }
@@ -964,11 +919,6 @@ impl Game {
             self.window.wait_synch();
         }
         None
-    }
-
-    /// C: cfgfiles.c:set_configfile_name()
-    pub(super) fn set_config_file_name(&mut self, name: &str) {
-        self.options.config.file_name = limited(name, BUFSZ);
     }
 
     /// Reads the player's options: from the file that the command line or the
@@ -1003,7 +953,7 @@ impl Game {
             };
         self.options.state.phase = OptionPhase::ConfigFile;
         if let Some(name) = file.take_if(|name| name.len() >= BUFSZ / 2) {
-            self.begin_config_errors(true, source, false);
+            self.options.begin_config_errors(true, source, false);
             self.config_error(&format!(
                 "nethackrc file name \"{name:.40}\"... too long; using default"
             ));
@@ -1013,7 +963,7 @@ impl Game {
         // allowed to read files that the player is not.
         let is_secret = file.is_some();
         let name = file.as_deref().unwrap_or_default();
-        self.begin_config_errors(true, name, is_secret);
+        self.options.begin_config_errors(true, name, is_secret);
         if let Some(bytes) = self.open_player_config(file.as_deref()) {
             self.read_config_text(&decode_text(&bytes), ChangedBy::InConfig);
         }
@@ -1028,7 +978,7 @@ impl Game {
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_default_config(&mut self, bytes: &[u8]) {
         self.options.state.phase = OptionPhase::ConfigFile;
-        self.begin_config_errors(true, "", false);
+        self.options.begin_config_errors(true, "", false);
         self.read_config_text(&decode_text(bytes), ChangedBy::InConfig);
         self.end_config_errors();
     }
@@ -1037,9 +987,62 @@ impl Game {
     /// C: cfgfiles.c:rcfile()
     pub(super) fn read_environment_options(&mut self, variable: &str, options: &str) {
         self.options.state.phase = OptionPhase::Environment;
-        self.begin_config_errors(false, variable, false);
+        self.options.begin_config_errors(false, variable, false);
         self.parse_options(options, true, false);
         self.end_config_errors();
+    }
+}
+
+impl Options {
+    /// Begins to count complaints about `source`, until
+    /// `end_config_errors()`.
+    /// C: cfgfiles.c:config_error_init()
+    pub(crate) fn begin_config_errors(&mut self, _from_file: bool, source: &str, is_secret: bool) {
+        self.config.frames.push(ErrorFrame {
+            line_number: 0,
+            error_count: 0,
+            line_shown: false,
+            is_secret,
+            line: String::new(),
+            source: limited(source, BUFSZ),
+        });
+    }
+
+    /// Notes the line that complaints are now about. False if no more lines
+    /// should be read.
+    /// C: cfgfiles.c:config_error_nextline()
+    fn next_config_line(&mut self, line: &str) -> bool {
+        let Some(frame) = self.config.frames.last_mut() else {
+            return false;
+        };
+        if frame.error_count != 0 && frame.is_secret {
+            return false;
+        }
+        frame.line_number += 1;
+        frame.line_shown = false;
+        line.clone_into(&mut frame.line);
+        true
+    }
+
+    /// C: cfgfiles.c:heed_all_config_statements()
+    pub(crate) fn heed_all_config_statements(&mut self) {
+        self.config.disregarded_statements = 0;
+    }
+
+    /// C: cfgfiles.c:disregard_all_config_statements()
+    pub(crate) fn disregard_all_config_statements(&mut self) {
+        self.config.disregarded_statements = (1 << (STATEMENTS.len() + 1)) - 1;
+    }
+
+    /// C: cfgfiles.c:free_config_sections()
+    fn forget_config_sections(&mut self) {
+        self.config.chosen_section = None;
+        self.config.current_section = None;
+    }
+
+    /// C: cfgfiles.c:set_configfile_name()
+    pub(super) fn set_config_file_name(&mut self, name: &str) {
+        self.config.file_name = limited(name, BUFSZ);
     }
 }
 
@@ -1066,7 +1069,7 @@ mod tests {
     #[test]
     fn lines_go_on_after_a_backslash() {
         let mut game = Game::new(1, 1);
-        game.begin_config_errors(false, "test", false);
+        game.options.begin_config_errors(false, "test", false);
         let good = game.parse_config_text(
             "# comment\nOPTIONS=!autopickup, \\\n  time\nCHOOSE=a\n[a]\nOPTIONS=showexp\n\
              [b]\nOPTIONS=!verbose\n[]\nOPTIONS=number_pad:0",

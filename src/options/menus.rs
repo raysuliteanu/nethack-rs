@@ -12,7 +12,7 @@
 
 use super::{ChangedBy, OPTIONS, OptionId, OptionKind, OptionPhase, Section, Term};
 use crate::command::{ECMD_FAIL, ECMD_OK};
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::message::BUFSZ;
 use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
 
@@ -152,7 +152,7 @@ impl Game {
                 None if *heading => MenuChoice::heading(line),
                 None => MenuChoice::text(line),
             }));
-            self.forget_needed_visuals();
+            self.options.forget_needed_visuals();
             // C takes the menu down only after changing the option.
             let (window, picks) = self.open_choice_menu(&choices, "Options", PICK_ONE);
             let Some(&line) = picks.as_deref().and_then(<[usize]>::first) else {
@@ -194,18 +194,6 @@ impl Game {
         }
         self.options.state.tells_changes = true;
         ECMD_OK
-    }
-
-    /// A line of the full options menu; `is_fixed` if it can't be picked.
-    /// C: options.c:doset_add_menu()
-    fn option_line(&self, name: &str, value: &str, width: usize, is_fixed: bool) -> String {
-        // The spaces are where other lines have "a - ".
-        let indent = if is_fixed { "    " } else { "" };
-        if self.options.instance_flags.menu_tab_sep {
-            format!("{indent}{name}\t[{value}]")
-        } else {
-            format!("{indent}{name:<width$} [{value}]")
-        }
     }
 
     /// The `#optionsfull` command: changes any options from a list of all.
@@ -265,9 +253,9 @@ impl Game {
                 // C's format indents these only without tabs.
                 let word = word_for(info.term, on);
                 let line = if can_change || tabs {
-                    self.option_line(info.name, word, width, false)
+                    self.options.option_line(info.name, word, width, false)
                 } else {
-                    self.option_line(info.name, word, width, true)
+                    self.options.option_line(info.name, word, width, true)
                 };
                 lines.push((line, can_change.then_some(info.id), false));
             }
@@ -299,7 +287,7 @@ impl Game {
                     }
                     let is_fixed = group == ChangedBy::ShownInGame;
                     let value = self.shown_value(info.id);
-                    let line = self.option_line(info.name, &value, width, is_fixed);
+                    let line = self.options.option_line(info.name, &value, width, is_fixed);
                     lines.push((line, (!is_fixed).then_some(info.id), false));
                 }
             }
@@ -312,7 +300,7 @@ impl Game {
             for kind in crate::program::playground::FileKind::ALL {
                 let value = prefixes.get(kind).unwrap_or("unknown");
                 lines.push((
-                    self.option_line(kind.name(), value, width, true),
+                    self.options.option_line(kind.name(), value, width, true),
                     None,
                     false,
                 ));
@@ -370,14 +358,6 @@ impl Game {
         (picked_help, picks.len())
     }
 
-    fn forget_needed_visuals(&mut self) {
-        let options = &mut self.options.state;
-        options.needs_redraw = false;
-        options.needs_glyph_reset = false;
-        options.reset_custom_colors = false;
-        options.reset_custom_symbols = false;
-    }
-
     /// Redoes what the options changed since the last time need.
     /// C: options.c:reset_needed_visuals()
     fn reset_needed_visuals(&mut self) {
@@ -404,7 +384,7 @@ impl Game {
         if self.display.state.update_status || self.display.state.redraw_status {
             self.update_status_lines();
         }
-        self.forget_needed_visuals();
+        self.options.forget_needed_visuals();
     }
 
     /// Toggles the boolean options whose names start with `name`, as commands
@@ -426,6 +406,28 @@ impl Game {
             }
         }
         result
+    }
+}
+
+impl Options {
+    /// A line of the full options menu; `is_fixed` if it can't be picked.
+    /// C: options.c:doset_add_menu()
+    fn option_line(&self, name: &str, value: &str, width: usize, is_fixed: bool) -> String {
+        // The spaces are where other lines have "a - ".
+        let indent = if is_fixed { "    " } else { "" };
+        if self.instance_flags.menu_tab_sep {
+            format!("{indent}{name}\t[{value}]")
+        } else {
+            format!("{indent}{name:<width$} [{value}]")
+        }
+    }
+
+    fn forget_needed_visuals(&mut self) {
+        let options = &mut self.state;
+        options.needs_redraw = false;
+        options.needs_glyph_reset = false;
+        options.reset_custom_colors = false;
+        options.reset_custom_symbols = false;
     }
 }
 

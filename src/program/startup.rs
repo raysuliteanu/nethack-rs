@@ -91,7 +91,7 @@ impl StartupOptions {
             game.rng.set_observer(observer);
         }
         game.init_options();
-        game.set_config_file_name(".nethackrc");
+        game.options.set_config_file_name(".nethackrc");
         if let Some(bytes) = &self.options_file {
             game.read_default_config(bytes);
         }

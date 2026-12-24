@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use crate::display::Display;
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::colors::{MenuColorRule, collapsed};
 use crate::interface::message::BUFSZ;
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
@@ -685,7 +685,7 @@ impl Game {
             negated = !negated;
         }
 
-        let Some((id, by_alias)) = self.find_option(text) else {
+        let Some((id, by_alias)) = self.options.find_option(text) else {
             return self.parse_symbol_option(text, all_good);
         };
         if by_alias {
@@ -726,28 +726,6 @@ impl Game {
         }
     }
 
-    /// The option that `text` sets, and whether it has its other name.
-    /// C: options.c:parseoptions()
-    fn find_option(&self, text: &str) -> Option<(OptionId, bool)> {
-        let by_name = OPTIONS
-            .iter()
-            .zip(&self.options.state.status)
-            .find(|(info, status)| {
-                (info.is_prefix && has_prefix(text, info.name))
-                    || matches_name(text, info.name, status.shortest_match, true)
-            });
-        if let Some((info, _)) = by_name {
-            return Some((info.id, false));
-        }
-        OPTIONS
-            .iter()
-            .find(|info| {
-                info.alias
-                    .is_some_and(|alias| matches_name(text, alias, alias.len(), true))
-            })
-            .map(|info| (info.id, true))
-    }
-
     /// Takes `text`, which is no option, as a symbol, `S_name:x`.
     /// C: options.c:parseoptions()
     /// C: cfgfiles.c:config_unmatched_ignored()
@@ -769,35 +747,6 @@ impl Game {
         false
     }
 
-    /// Lets configuration lines set every option, and `OPTIONS` lines be read.
-    /// C: options.c:heed_all_options()
-    pub(crate) fn heed_all_options(&mut self) {
-        self.options.config.disregarded_statements &= !1;
-        for status in &mut self.options.state.status {
-            status.disregarded = false;
-        }
-    }
-
-    /// C: options.c:disregard_all_options()
-    fn disregard_all_options(&mut self) {
-        for status in &mut self.options.state.status {
-            status.disregarded = true;
-        }
-    }
-
-    /// Lets configuration lines set option `id`, and `OPTIONS` lines be read.
-    /// C: options.c:heed_this_option()
-    /// C: cfgfiles.c:heed_this_config_statement()
-    fn heed_this_option(&mut self, id: OptionId) {
-        self.options.config.disregarded_statements &= !1;
-        self.options.state.status[id as usize].disregarded = false;
-    }
-
-    /// C: options.c:disregard_this_option()
-    fn disregard_this_option(&mut self, id: OptionId) {
-        self.options.state.status[id as usize].disregarded = true;
-    }
-
     /// Reads the player's configuration again for option `id` alone, without
     /// complaints about the rest.
     /// C: cfgfiles.c:rcfile_only_this_option()
@@ -806,14 +755,14 @@ impl Game {
     pub(crate) fn read_player_config_for(&mut self, id: OptionId) {
         // Upstream bug UB-112 (docs/upstream-bugs.md): bug-compatible with C,
         // which no longer has the file that the command line named.
-        self.disregard_all_options();
-        self.disregard_all_config_statements();
-        self.heed_this_option(id);
+        self.options.disregard_all_options();
+        self.options.disregard_all_config_statements();
+        self.options.heed_this_option(id);
         self.options.config.ignores_unknown = true;
         self.options.config.ignores_statement_errors = true;
         self.read_player_config();
-        self.heed_all_config_statements();
-        self.heed_all_options();
+        self.options.heed_all_config_statements();
+        self.options.heed_all_options();
         self.options.config.ignores_unknown = false;
         self.options.config.ignores_statement_errors = false;
     }
@@ -876,15 +825,6 @@ impl Game {
         ));
     }
 
-    /// Forgets which options the file just read has.
-    /// C: options.c:reset_duplicate_opt_detection()
-    /// C: options.c:duplicate_opt_detection()
-    pub(crate) fn forget_options_seen(&mut self) {
-        for status in &mut self.options.state.status {
-            status.times_seen = 0;
-        }
-    }
-
     /// Finds how much of each option's name must be given, at least three
     /// characters, and sets every option to its default.
     /// C: options.c:allopt_array_init()
@@ -907,7 +847,7 @@ impl Game {
         }
         self.set_boolean_defaults();
         self.flags.autounlock = crate::flags::AUTOUNLOCK_APPLY_KEY;
-        self.set_menu_object_symbols(4);
+        self.options.set_menu_object_symbols(4);
         self.flags.discoveries_sort = b'o' as i8;
         self.flags.vanquished_sort_mode = 0;
         self.options.state.window_colors_set = [0; 4];
@@ -931,7 +871,8 @@ impl Game {
         self.init_option_table();
         if let Some(name) = self.options.state.command_line_window_type.take() {
             self.options.state.chosen_window_type = name_up_to_comma(&name, WINDOW_TYPE_SIZE);
-            self.begin_config_errors(false, "command line", false);
+            self.options
+                .begin_config_errors(false, "command line", false);
             self.choose_window_port(&name);
             self.end_config_errors();
             if self.window.name().eq_ignore_ascii_case(&name) {
@@ -987,7 +928,7 @@ impl Game {
     pub(crate) fn finish_options(&mut self) {
         // The player's mention_decor waits until the tutorial has been offered,
         // whose level turns it on.
-        self.disregard_this_option(OptionId::MentionDecor);
+        self.options.disregard_this_option(OptionId::MentionDecor);
         self.read_player_config();
         self.settle_options();
     }
@@ -1042,13 +983,6 @@ impl Game {
     /// The hero is on the Rogue level, if there is a dungeon yet.
     pub(crate) fn hero_on_rogue_level(&self) -> bool {
         self.topology.is_named(self.hero.level, "rogue")
-    }
-
-    /// C: options.c:set_menuobjsyms_flags()
-    fn set_menu_object_symbols(&mut self, choice: i32) {
-        self.options.instance_flags.menu_object_symbols = choice;
-        self.options.instance_flags.menu_heading_object_symbol = choice & 1 != 0;
-        self.options.instance_flags.use_menu_glyphs = choice & (2 | 4) != 0;
     }
 
     /// Changes the order of the inventory to that of the class symbols in
@@ -1163,7 +1097,7 @@ impl Game {
         let command = command.trim_matches([' ', '\t']);
         for (button, name) in [(1, "mouse1"), (2, "mouse2")] {
             if key_text == name {
-                if self.bind_mouse_button(button, command) {
+                if self.options.bind_mouse_button(button, command) {
                     return all_good;
                 }
                 self.config_error(&format!("Error binding mouse button {button}"));
@@ -1239,38 +1173,6 @@ impl Game {
         }
     }
 
-    /// How to show message `text`, as the first rule that matches says;
-    /// without one, only `no_repeat` changes it.
-    /// C: options.c:msgtype_type()
-    pub(crate) fn message_type(&self, text: &str, no_repeat: bool) -> i32 {
-        let rule = self
-            .options
-            .state
-            .message_rules
-            .iter()
-            .find(|rule| rule.pattern.matches(text));
-        match rule {
-            Some(rule) => rule.message_type,
-            None if no_repeat => crate::interface::message::MSGTYP_NOREP,
-            None => crate::interface::message::MSGTYP_NORMAL,
-        }
-    }
-
-    /// Turns the rules for messages whose types are in `mask` off, or on again.
-    /// C: options.c:hide_unhide_msgtypes()
-    pub(crate) fn suspend_message_rules(&mut self, suspend: bool, mask: u32) {
-        for rule in &mut self.options.state.message_rules {
-            let message_type = if suspend {
-                rule.message_type
-            } else {
-                -rule.message_type
-            };
-            if message_type > 0 && (1 << message_type) & mask != 0 {
-                rule.message_type = -rule.message_type;
-            }
-        }
-    }
-
     /// Whether `text` is a valid pattern; says why not after `what`.
     /// C: options.c:test_regex_pattern()
     fn check_pattern(&mut self, text: &str, what: &str) -> bool {
@@ -1323,36 +1225,6 @@ impl Game {
         }
     }
 
-    /// What was given for role, race, gender or alignment option `id` in
-    /// `phase`.
-    /// C: options.c:getoptstr()
-    /// C: options.c:opt2roleopt()
-    fn saved_role_value(&self, id: OptionId, phase: OptionPhase) -> Option<&str> {
-        self.options.state.role_values[role_option_index(id)][phase as usize].as_deref()
-    }
-
-    /// C: options.c:saveoptstr()
-    fn save_role_value(&mut self, id: OptionId, value: &str) {
-        let phase = self.options.state.phase as usize;
-        // Without the option's name, if the value has one.
-        let value = value_start(value).map_or(value, |at| &value[at..]);
-        self.options.state.role_values[role_option_index(id)][phase] = Some(value.to_owned());
-    }
-
-    /// The role, race, gender or alignment for a new configuration file: what
-    /// the player chose in a file or the game, not just for this run.
-    /// C: options.c:get_cnf_role_opt()
-    fn role_value_for_file(&self, id: OptionId) -> Option<&str> {
-        [
-            OptionPhase::Play,
-            OptionPhase::ConfigFile,
-            OptionPhase::SystemConfig,
-            OptionPhase::NotSet,
-        ]
-        .into_iter()
-        .find_map(|phase| self.saved_role_value(id, phase))
-    }
-
     /// Reads the value of a role, race, gender or alignment option: one, or
     /// several to exclude. `None` if it is wrong, which the player is told.
     /// C: options.c:parse_role_opt()
@@ -1387,6 +1259,7 @@ impl Game {
 
             let phase = self.options.state.phase;
             let was_excluded = self
+                .options
                 .saved_role_value(id, phase)
                 .is_some_and(|value| value.starts_with('!'));
             if excluded || negated {
@@ -1399,14 +1272,14 @@ impl Game {
                     return None;
                 }
                 let all = self.hero_extras.role_filter.describe(which);
-                self.save_role_value(id, &all);
+                self.options.save_role_value(id, &all);
                 choice = RoleChoice::Excluded;
             } else {
                 if self.options.state.is_duplicate && was_excluded {
                     self.complain_about_duplicate(id);
                     return None;
                 }
-                self.save_role_value(id, word);
+                self.options.save_role_value(id, word);
                 choice = RoleChoice::Chosen(word.to_owned());
             }
         }
@@ -1446,14 +1319,6 @@ impl Game {
             None => keys.push((key, standard)),
         }
         self.window.set_menu_keys(&self.options.state.menu_keys);
-    }
-
-    /// The key that does in menus what `standard` does by default.
-    /// C: options.c:get_menu_cmd_key()
-    pub(crate) fn menu_key_for(&self, standard: u8) -> u8 {
-        let mut keys = self.options.state.menu_keys.iter();
-        keys.find(|&&(_, command)| command == standard)
-            .map_or(standard, |&(key, _)| key)
     }
 
     /// Makes `name` the player's fruit, in its singular; "candied" comes
@@ -1522,14 +1387,6 @@ impl Game {
             }
         };
         self.context.action.current_fruit = id as _;
-    }
-
-    /// Changes where option `name` can be set.
-    /// C: options.c:set_option_mod_status()
-    pub(crate) fn set_option_changed_by(&mut self, name: &str, changed_by: ChangedBy) {
-        if let Some(at) = OPTIONS.iter().position(|info| abbreviates(name, info.name)) {
-            self.options.state.status[at].changed_by = changed_by;
-        }
     }
 
     /// Whether the window port supports option `name`, if that is one of those
@@ -1697,6 +1554,152 @@ impl Game {
     }
 }
 
+impl Options {
+    /// The option that `text` sets, and whether it has its other name.
+    /// C: options.c:parseoptions()
+    fn find_option(&self, text: &str) -> Option<(OptionId, bool)> {
+        let by_name = OPTIONS
+            .iter()
+            .zip(&self.state.status)
+            .find(|(info, status)| {
+                (info.is_prefix && has_prefix(text, info.name))
+                    || matches_name(text, info.name, status.shortest_match, true)
+            });
+        if let Some((info, _)) = by_name {
+            return Some((info.id, false));
+        }
+        OPTIONS
+            .iter()
+            .find(|info| {
+                info.alias
+                    .is_some_and(|alias| matches_name(text, alias, alias.len(), true))
+            })
+            .map(|info| (info.id, true))
+    }
+
+    /// Lets configuration lines set every option, and `OPTIONS` lines be read.
+    /// C: options.c:heed_all_options()
+    pub(crate) fn heed_all_options(&mut self) {
+        self.config.disregarded_statements &= !1;
+        for status in &mut self.state.status {
+            status.disregarded = false;
+        }
+    }
+
+    /// C: options.c:disregard_all_options()
+    fn disregard_all_options(&mut self) {
+        for status in &mut self.state.status {
+            status.disregarded = true;
+        }
+    }
+
+    /// Lets configuration lines set option `id`, and `OPTIONS` lines be read.
+    /// C: options.c:heed_this_option()
+    /// C: cfgfiles.c:heed_this_config_statement()
+    fn heed_this_option(&mut self, id: OptionId) {
+        self.config.disregarded_statements &= !1;
+        self.state.status[id as usize].disregarded = false;
+    }
+
+    /// C: options.c:disregard_this_option()
+    fn disregard_this_option(&mut self, id: OptionId) {
+        self.state.status[id as usize].disregarded = true;
+    }
+
+    /// Forgets which options the file just read has.
+    /// C: options.c:reset_duplicate_opt_detection()
+    /// C: options.c:duplicate_opt_detection()
+    pub(crate) fn forget_options_seen(&mut self) {
+        for status in &mut self.state.status {
+            status.times_seen = 0;
+        }
+    }
+
+    /// C: options.c:set_menuobjsyms_flags()
+    fn set_menu_object_symbols(&mut self, choice: i32) {
+        self.instance_flags.menu_object_symbols = choice;
+        self.instance_flags.menu_heading_object_symbol = choice & 1 != 0;
+        self.instance_flags.use_menu_glyphs = choice & (2 | 4) != 0;
+    }
+
+    /// How to show message `text`, as the first rule that matches says;
+    /// without one, only `no_repeat` changes it.
+    /// C: options.c:msgtype_type()
+    pub(crate) fn message_type(&self, text: &str, no_repeat: bool) -> i32 {
+        let rule = self
+            .state
+            .message_rules
+            .iter()
+            .find(|rule| rule.pattern.matches(text));
+        match rule {
+            Some(rule) => rule.message_type,
+            None if no_repeat => crate::interface::message::MSGTYP_NOREP,
+            None => crate::interface::message::MSGTYP_NORMAL,
+        }
+    }
+
+    /// Turns the rules for messages whose types are in `mask` off, or on again.
+    /// C: options.c:hide_unhide_msgtypes()
+    pub(crate) fn suspend_message_rules(&mut self, suspend: bool, mask: u32) {
+        for rule in &mut self.state.message_rules {
+            let message_type = if suspend {
+                rule.message_type
+            } else {
+                -rule.message_type
+            };
+            if message_type > 0 && (1 << message_type) & mask != 0 {
+                rule.message_type = -rule.message_type;
+            }
+        }
+    }
+
+    /// What was given for role, race, gender or alignment option `id` in
+    /// `phase`.
+    /// C: options.c:getoptstr()
+    /// C: options.c:opt2roleopt()
+    fn saved_role_value(&self, id: OptionId, phase: OptionPhase) -> Option<&str> {
+        self.state.role_values[role_option_index(id)][phase as usize].as_deref()
+    }
+
+    /// C: options.c:saveoptstr()
+    fn save_role_value(&mut self, id: OptionId, value: &str) {
+        let phase = self.state.phase as usize;
+        // Without the option's name, if the value has one.
+        let value = value_start(value).map_or(value, |at| &value[at..]);
+        self.state.role_values[role_option_index(id)][phase] = Some(value.to_owned());
+    }
+
+    /// The role, race, gender or alignment for a new configuration file: what
+    /// the player chose in a file or the game, not just for this run.
+    /// C: options.c:get_cnf_role_opt()
+    fn role_value_for_file(&self, id: OptionId) -> Option<&str> {
+        [
+            OptionPhase::Play,
+            OptionPhase::ConfigFile,
+            OptionPhase::SystemConfig,
+            OptionPhase::NotSet,
+        ]
+        .into_iter()
+        .find_map(|phase| self.saved_role_value(id, phase))
+    }
+
+    /// The key that does in menus what `standard` does by default.
+    /// C: options.c:get_menu_cmd_key()
+    pub(crate) fn menu_key_for(&self, standard: u8) -> u8 {
+        let mut keys = self.state.menu_keys.iter();
+        keys.find(|&&(_, command)| command == standard)
+            .map_or(standard, |&(key, _)| key)
+    }
+
+    /// Changes where option `name` can be set.
+    /// C: options.c:set_option_mod_status()
+    pub(crate) fn set_option_changed_by(&mut self, name: &str, changed_by: ChangedBy) {
+        if let Some(at) = OPTIONS.iter().position(|info| abbreviates(name, info.name)) {
+            self.state.status[at].changed_by = changed_by;
+        }
+    }
+}
+
 impl Display {
     /// Shows the hero's warnings as `symbols`, where 0 is no change.
     /// C: options.c:assign_warnings()
@@ -1829,7 +1832,7 @@ mod tests {
         let mut game = Game::new(1, 1);
         assert!(game.parse_options("menu_next_page:^N", true, false));
         assert!(game.parse_options("menu_next_page:^F", true, false));
-        assert_eq!(game.menu_key_for(MENU_NEXT_PAGE), 0x06);
+        assert_eq!(game.options.menu_key_for(MENU_NEXT_PAGE), 0x06);
         assert_eq!(game.options.state.menu_keys, vec![(0x06, MENU_NEXT_PAGE)]);
     }
 }

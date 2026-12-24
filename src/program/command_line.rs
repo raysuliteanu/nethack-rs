@@ -145,7 +145,8 @@ impl Game {
         {
             dump_glyph_names();
         }
-        self.begin_config_errors(false, "command line", false);
+        self.options
+            .begin_config_errors(false, "command line", false);
         if arguments.get(1).is_some_and(|argument| argument == "?") {
             self.show_usage(&choices);
         }
@@ -538,7 +539,8 @@ impl Game {
     /// Reads the options of the command line that are left.
     /// C: unixmain.c:process_options()
     fn command_line_options(&mut self, arguments: &[String]) {
-        self.begin_config_errors(false, "command line", false);
+        self.options
+            .begin_config_errors(false, "command line", false);
         let mut at = 1;
         let mut last_option = None;
         while at < arguments.len() && arguments[at].starts_with('-') {
@@ -878,7 +880,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     crate::program::unix::check_linux_console();
     game.init_options();
     game.finish_options();
-    game.start_linux_console();
+    game.options.start_linux_console();
     if game.hero_extras.name_hero_after_user() {
         game.hero_extras.user_name_length = game.hero_extras.player_name.len();
     }

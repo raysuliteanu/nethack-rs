@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use crate::display::{CLR_BLACK, CLR_WHITE};
 use crate::flags::ColorAttr;
-use crate::game::Game;
+use crate::game::{Game, Options};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_ONE};
 use nethack_data::support::regular_expression::Pattern;
@@ -540,7 +540,7 @@ impl Game {
     /// C: coloratt.c:query_color()
     pub(crate) fn ask_color(&mut self, prompt: Option<&str>, default: i32) -> Option<i32> {
         // Show each name in its color.
-        let saved = self.use_color_name_patterns();
+        let saved = self.options.use_color_name_patterns();
         let choices = COLOR_NAMES.map(|(name, color)| MenuChoice {
             selected: color == default,
             ..MenuChoice::new(0, name)
@@ -558,32 +558,6 @@ impl Game {
             2 if picked(0) == NO_COLOR => picked(1),
             _ => picked(0),
         })
-    }
-
-    /// Replaces the player's patterns for menu colors with the names of the
-    /// colors, and returns what they were. Black and white are left out, since
-    /// one of them is likely to be the background.
-    /// C: coloratt.c:basic_menu_colors()
-    fn use_color_name_patterns(&mut self) -> (bool, Vec<MenuColorRule>) {
-        let rules = COLOR_NAMES
-            .iter()
-            .filter(|&&(_, color)| {
-                ![i32::from(CLR_BLACK), i32::from(CLR_WHITE), NO_COLOR].contains(&color)
-            })
-            .map(|&(name, color)| MenuColorRule {
-                pattern: Rc::new(Pattern::new(name).expect("a name is a valid pattern")),
-                style: ColorAttr {
-                    color,
-                    attribute: TextAttribute::NONE.0,
-                },
-            })
-            // The light colors first, whose names have the others' in them.
-            .rev()
-            .collect();
-        (
-            std::mem::replace(&mut self.options.instance_flags.use_menu_color, true),
-            std::mem::replace(&mut self.options.state.menu_color_rules, rules),
-        )
     }
 
     /// Colors menu lines that match `text` from now on, and turns menu colors
@@ -641,12 +615,39 @@ impl Game {
             });
         self.add_menu_color_rule(unquoted.unwrap_or(pattern), ColorAttr { color, attribute })
     }
+}
+
+impl Options {
+    /// Replaces the player's patterns for menu colors with the names of the
+    /// colors, and returns what they were. Black and white are left out, since
+    /// one of them is likely to be the background.
+    /// C: coloratt.c:basic_menu_colors()
+    fn use_color_name_patterns(&mut self) -> (bool, Vec<MenuColorRule>) {
+        let rules = COLOR_NAMES
+            .iter()
+            .filter(|&&(_, color)| {
+                ![i32::from(CLR_BLACK), i32::from(CLR_WHITE), NO_COLOR].contains(&color)
+            })
+            .map(|&(name, color)| MenuColorRule {
+                pattern: Rc::new(Pattern::new(name).expect("a name is a valid pattern")),
+                style: ColorAttr {
+                    color,
+                    attribute: TextAttribute::NONE.0,
+                },
+            })
+            // The light colors first, whose names have the others' in them.
+            .rev()
+            .collect();
+        (
+            std::mem::replace(&mut self.instance_flags.use_menu_color, true),
+            std::mem::replace(&mut self.state.menu_color_rules, rules),
+        )
+    }
 
     /// The style of menu line `text`, if a pattern matches it.
     /// C: windows.c:get_menu_coloring()
     pub(super) fn menu_line_style(&self, text: &str) -> Option<ColorAttr> {
-        self.options
-            .state
+        self.state
             .menu_color_rules
             .iter()
             .find(|rule| rule.pattern.matches(text))

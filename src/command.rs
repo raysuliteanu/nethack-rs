@@ -25,7 +25,7 @@ pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 
-use crate::game::{Context, Game};
+use crate::game::{Context, Game, Options};
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
@@ -1199,18 +1199,6 @@ impl Game {
         self.end_program();
     }
 
-    /// The extended commands that this player has, and whether each completes.
-    /// C: cmd.c:extcmds_match()
-    pub(crate) fn known_extended_commands(&self) -> Vec<(&'static str, bool)> {
-        let commands = EXTCMDLIST.iter().enumerate().filter(|(_, command)| {
-            command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
-                && (self.options.wizard_mode || command.flags & WIZMODECMD == 0)
-        });
-        commands
-            .map(|(at, command)| (command.name, self.options.key_bindings.completes(at)))
-            .collect()
-    }
-
     /// Asks for an extended command with menus, one letter of its name at a
     /// time (the `extmenu` option): its name, or nothing.
     /// C: cmd.c:extcmd_via_menu()
@@ -1457,6 +1445,20 @@ impl Game {
                 ECMD_OK
             }
         }
+    }
+}
+
+impl Options {
+    /// The extended commands that this player has, and whether each completes.
+    /// C: cmd.c:extcmds_match()
+    pub(crate) fn known_extended_commands(&self) -> Vec<(&'static str, bool)> {
+        let commands = EXTCMDLIST.iter().enumerate().filter(|(_, command)| {
+            command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
+                && (self.wizard_mode || command.flags & WIZMODECMD == 0)
+        });
+        commands
+            .map(|(at, command)| (command.name, self.key_bindings.completes(at)))
+            .collect()
     }
 }
 
