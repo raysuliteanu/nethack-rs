@@ -1260,18 +1260,20 @@ impl Level {
         terrain == Terrain::Tree || (self.arboreal && terrain == Terrain::Stone)
     }
 
-    /// Whether `position` is in the level's town: inside a room with
-    /// subrooms, or anywhere when no room has any.
+    /// Whether `position` is in the level's town: within the bounding box,
+    /// walls included, of a room with subrooms, or anywhere when no room has
+    /// any. Not `inside_room()`: a room with subrooms is irregular, which
+    /// would leave out the town's buildings.
     /// C: hack.c:in_town()
     pub(crate) fn in_town(&self, position: Coord) -> bool {
         if !self.has_town {
             return false;
         }
         let mut has_subrooms = false;
-        for (index, room) in self.rooms.iter().enumerate() {
+        for room in &self.rooms {
             if !room.subrooms.is_empty() {
                 has_subrooms = true;
-                if self.inside_room(index, position) {
+                if room.contains(position.x, position.y) {
                     return true;
                 }
             }
