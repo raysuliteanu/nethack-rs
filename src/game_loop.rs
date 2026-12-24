@@ -149,7 +149,7 @@ impl Game {
                     game.add_kit_object(object);
                     true
                 }
-                Ok(Wish::NoWish | Wish::Denied) => true,
+                Ok(Wish::NoWish | Wish::Denied | Wish::Terrain) => true,
                 Ok(Wish::Nothing) | Err(_) => {
                     let start: String = line.chars().take(60).collect();
                     game.config_error(&format!("Bad wizkit item: \"{start}\""));

@@ -251,7 +251,11 @@ pub enum Wish {
     /// C: no_wish
     NoWish,
     /// An artifact that the hero does not get after all.
+    /// C: &pseudoobj[pseudo_failedwish]
     Denied,
+    /// A wizard-mode wish for a trap or terrain, made or not.
+    /// C: &pseudoobj[pseudo_terrain], &pseudoobj[pseudo_failedterrain]
+    Terrain,
 }
 
 /// How a parse step continues (C's `goto` targets).
@@ -577,7 +581,7 @@ impl Game {
                         };
                         let text = d.s(d.cursor).to_vec();
                         if self.wish_for_terrain(&text, wish) {
-                            return Ok(Wish::Denied); // C has no object either.
+                            return Ok(Wish::Terrain);
                         }
                     }
                     if d.class == 0 && d.kind == ObjectTypeId(0) {
@@ -1833,6 +1837,7 @@ impl Game {
             self.print_message(&format!(
                 "For a moment, you feel something in your {hands}, but it disappears!"
             ));
+            self.hero.conduct.failed_wishes += 1;
             return Ok(Wish::Denied);
         }
         if d.half_eaten && self.objects.get(object).class == FOOD_CLASS {

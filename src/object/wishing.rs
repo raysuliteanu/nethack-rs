@@ -11,7 +11,7 @@
 //! C: zap.c, potion.c
 
 use crate::dungeon::level::Terrain;
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::object::names::wish_parsing::Wish;
 use nethack_data::tables::ids::*;
@@ -121,14 +121,19 @@ impl Game {
     /// The hero makes a wish.
     /// C: zap.c:makewish()
     pub(crate) fn make_wish(&mut self) {
-        use crate::command::chronicle::{ChronicleEvents, LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
-        let artifact_wishes = self.hero.conduct.artifact_wishes;
+        use crate::command::chronicle::LOG_WISH;
+        let conduct = &self.hero.conduct;
+        let before = (
+            conduct.wishes,
+            conduct.artifact_wishes,
+            conduct.failed_wishes,
+        );
         self.context.action.resume_wish = false;
         if self.flags.verbose {
             self.you("may wish for an object.");
         }
         let mut tries = 0;
-        let (object, text) = loop {
+        let (wish, text) = loop {
             let hint = if self.options.instance_flags.cmdassist && tries > 0 {
                 " (enter 'help' for assistance)"
             } else {
@@ -154,14 +159,10 @@ impl Game {
                 .read_object_name(Some(answer.as_bytes()))
                 .expect("wishes of every kind are ported");
             match wish {
-                Wish::Object(object) => break (object, answer),
+                Wish::Object(_) | Wish::Denied | Wish::Terrain => break (wish, answer),
                 // Declined to make a wish.
                 Wish::NoWish => {
                     self.live_log(LOG_WISH, "declined to make a wish");
-                    return;
-                }
-                Wish::Denied => {
-                    self.remember_wish(&answer);
                     return;
                 }
                 Wish::Nothing => {
@@ -172,35 +173,28 @@ impl Game {
                     }
                     self.print_message("That's enough tries!");
                     match self.read_object_name(None) {
-                        Ok(Wish::Object(object)) => break (object, answer),
+                        Ok(wish @ Wish::Object(_)) => break (wish, answer),
                         _ => return, // For safety; should never happen.
                     }
                 }
             }
         };
         self.remember_wish(&text);
-        if self.objects.get(object).artifact != 0 {
+        let object = match wish {
+            Wish::Object(object) => Some(object),
+            _ => None,
+        };
+        if let Some(object) = object
+            && self.objects.get(object).artifact != 0
+        {
             // Update artifact bookkeeping.
             self.artifact_origin(object, ONAME_WISH | ONAME_KNOW_ARTI);
         }
-        let name = self.full_object_name(object);
-        let wish = format!("\"{text}\", got \"{name}\"");
-        let wished_for_artifact = artifact_wishes < self.hero.conduct.artifact_wishes;
-        let artifact = if wished_for_artifact {
-            LOG_ARTIFACT
-        } else {
-            ChronicleEvents::empty()
+        self.tally_wish(&text, object, before);
+        let Some(object) = object else {
+            return;
         };
-        let his = self.hero_his();
-        let (flags, event) = if self.first_breach(|c| &mut c.wishes) {
-            (LOG_CONDUCT, format!("made {his} first wish - {wish}"))
-        } else if artifact_wishes == 0 && wished_for_artifact {
-            let event = format!("made {his} first artifact wish - {wish}");
-            (LOG_CONDUCT, event)
-        } else {
-            (ChronicleEvents::empty(), format!("wished for {wish}"))
-        };
-        self.live_log(LOG_WISH | artifact | flags, &event);
+        // Only real objects beyond this point.
         let fatal = self.hand_is_petrified_by(object);
         if fatal {
             self.objects.get_mut(object).use_count = 1; // C `wishedfor`.
@@ -233,6 +227,50 @@ impl Game {
         };
         self.hold_another_object(object, Some(&dropped), None);
         self.hero.prayer_timeout += self.rng.range(100, 50); // The gods take notice.
+    }
+
+    /// Logs the wish for `text`, which gave `object` if any, and counts it
+    /// against the wishless conduct; `before` holds the counts of wishes,
+    /// artifact wishes and failed wishes before it.
+    /// C: zap.c:tally_wish()
+    fn tally_wish(&mut self, text: &str, object: Option<ObjectId>, before: (i64, i64, i64)) {
+        use crate::command::chronicle::{ChronicleEvents, LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
+        // C keeps a flag so that a wish is tallied once; makewish() is its
+        // only caller and tallies each wish once, so the flag is left out.
+        let (wishes, artifact_wishes, failed_wishes) = before;
+        // Artifact wishes are counted by read_object_name().
+        let wished_for_artifact = artifact_wishes < self.hero.conduct.artifact_wishes;
+        let artifact = if wished_for_artifact {
+            LOG_ARTIFACT
+        } else {
+            ChronicleEvents::empty()
+        };
+        let wish = match object {
+            Some(object) => {
+                let name = self.full_object_name(object);
+                format!("\"{text}\", got \"{name}\"")
+            }
+            None => format!("\"{text}\""),
+        };
+        let his = self.hero_his();
+        if self.first_breach(|c| &mut c.wishes) {
+            let event = format!("made {his} first wish - {wish}");
+            self.live_log(LOG_CONDUCT | LOG_WISH | artifact, &event);
+        } else if wished_for_artifact {
+            let (whose, first) = if artifact_wishes == 0 {
+                (his, " first")
+            } else {
+                ("an", "")
+            };
+            let event = format!("made {whose}{first} artifact wish - {wish}");
+            self.live_log(LOG_CONDUCT | LOG_WISH | LOG_ARTIFACT, &event);
+        } else if wishes < self.hero.conduct.wishes {
+            let event = format!("made a wish - {wish}");
+            self.live_log(LOG_CONDUCT | LOG_WISH | artifact, &event);
+        }
+        if failed_wishes < self.hero.conduct.failed_wishes {
+            self.live_log(LOG_WISH | artifact, &format!("wish failed for {wish}"));
+        }
     }
 
     /// `monster` grants a wish and is gone.
