@@ -813,6 +813,24 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   drop the line from the fixes list.
 - **Port:** bug-compatible: `Game::make_wish()` tallies them.
 
+### UB-115: a monster hidden under an object shows itself when its level is loaded
+
+- **Where:** `src/restore.c` (5.0.1, `08eef34d8`), `getlev()`: the monster
+  loop calls `hideunder()` for each `mundetected` monster that hides under
+  objects, and `find_lev_obj()`, which puts the floor's objects on their
+  squares, now comes after that loop (so that shopkeepers are in their shops
+  first, the fix of UB-047).
+- **Bug:** `hideunder()` finds no object on the square yet, so it clears
+  `mundetected`; `hide_monst()` after it fails the same way.
+- **Reproduction:** found by reading the code: leave a level on which a snake
+  hides under an object, or save and restore there.
+- **Symptom:** the monster is in sight on the hero's return, until it hides
+  again on its next move.
+- **Fix:** place the floor's objects (`find_lev_obj()`) before the monster
+  loop and set the shopkeepers' residency in a loop of their own before that.
+- **Port:** bug-compatible: `Game::restore_level()` places the objects after
+  `Game::restore_level_monsters()`, as C does.
+
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls

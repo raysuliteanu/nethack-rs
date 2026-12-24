@@ -885,12 +885,13 @@ impl Game {
             self.level.traps.insert(0, trap);
         }
         let floor = self.restore_objects(reader, source, false)?;
-        self.place_restored_objects(floor)?;
         self.level.buried_objects = self.restore_objects(reader, source, false)?;
         self.off_level_lists.bill_objects = self.restore_objects(reader, source, false)?;
         self.restore_engravings(reader)?;
         self.restore_level_monsters(elapsed, source)?;
         self.level_generation.shops_ready = true;
+        // Once the shopkeepers are in their shops.
+        self.place_restored_objects(floor)?;
         for _ in 0..reader.count()? {
             let mut damage = reader.structure(crate::dungeon::level::Damage {
                 when: 0,
@@ -951,10 +952,6 @@ impl Game {
             }
         }
         for &id in objects.iter().rev() {
-            // C's shops have no shopkeeper yet, so the hero's goods there are
-            // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
-            // with C.
-            self.objects.get_mut(id).no_charge = false;
             let (x, y) = (
                 self.objects.get(id).position.x,
                 self.objects.get(id).position.y,
