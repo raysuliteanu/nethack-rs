@@ -271,6 +271,8 @@ fix-up working.
   "avoid newsym(0,0) for vault guard"). No report needed.
 - **Port:** bug-compatible: `Game::after_monster_move()`, and
   `Game::update_location()` reports the misuse like C.
+- Fixed in NetHack 5.0.1 (`postmov()` calls `newsym()` only when `mtmp->mx`
+  is not 0); the port does the same.
 
 ### UB-047: the hero's goods in a shop become the shop's when the hero returns
 

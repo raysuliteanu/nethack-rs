@@ -69,6 +69,12 @@ impl Monster {
         self.sleeping || !self.can_move
     }
 
+    /// A vault guard waiting at 0,0 for its corridor to go.
+    /// C macro: monst.h:PARKEDMONSTER()
+    pub(crate) fn is_parked(&self) -> bool {
+        self.is_guard && self.position.x == 0
+    }
+
     /// Asleep for a time (from a sleep attack, say), not paralysed.
     /// C macro: monst.h:timed_sleep()
     pub(crate) fn is_timed_asleep(&self) -> bool {

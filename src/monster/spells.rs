@@ -848,9 +848,7 @@ impl Game {
             .into_iter()
             .filter(|&id| {
                 let m = self.monsters.get(id);
-                !m.is_dead()
-                    && !(m.is_guard && m.position.x == 0)
-                    && (!spotted || self.can_spot_monster(id))
+                !m.is_dead() && !m.is_parked() && (!spotted || self.can_spot_monster(id))
             })
             .count() as i32
     }

@@ -271,7 +271,9 @@ impl Game {
     /// C: vault.c:restfakecorr()
     fn remove_corridor_and_guard(&mut self, guard: MonsterId) {
         if self.clear_guard_corridor(guard, false) {
-            self.monsters.get_mut(guard).is_guard = false;
+            let m = self.monsters.get_mut(guard);
+            m.is_guard = false;
+            m.state &= !crate::monster::MON_PARKED;
             self.remove_monster(guard);
         }
     }
@@ -288,6 +290,9 @@ impl Game {
             self.update_location(x, y);
         }
         if self.monster_at_position(0, 0) != Some(guard) {
+            let m = self.monsters.get_mut(guard);
+            m.state &= !crate::monster::TERRAIN_FALLOUT_MASK;
+            m.state |= crate::monster::MON_PARKED;
             self.place_monster(guard, 0, 0);
         }
         self.guard_info_mut(guard).last_position = Coord { x: 0, y: 0 };
@@ -1201,7 +1206,9 @@ impl Game {
             self.announce_angry_guard(guard);
             return Some(SpecialMove::Ordinary);
         }
-        self.guard_says("Well, begone.");
+        if self.monster_distance_to_hero(guard) <= 10 * 10 {
+            self.guard_says("Well, begone.");
+        }
         self.guard_info_mut(guard).done = true;
         Some(self.guard_leaves(guard, false, false))
     }

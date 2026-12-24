@@ -72,14 +72,16 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         // A vault guard that has left the map still extends its corridor.
-        if m.is_guard && m.position.x == 0 && m.state & MON_MIGRATING == 0 {
+        if m.is_parked() && m.state & MON_MIGRATING == 0 {
             if self.clock.moves > m.last_move {
                 self.move_guard(monster);
                 self.monsters.get_mut(monster).last_move = self.clock.moves;
             }
+            self.monsters.get_mut(monster).movement = 0;
             return false;
         }
         if m.is_dead() || m.is_off_map() {
+            self.monsters.get_mut(monster).movement = 0;
             return false;
         }
         self.monster_every_turn_effect(Creature::Monster(monster));
