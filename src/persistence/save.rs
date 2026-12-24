@@ -316,8 +316,11 @@ impl Game {
             if monster.is_priest {
                 self.forget_temple_entry(id);
             }
-            writer.monster(self.monsters.get(id).clone(), self.clock.moves);
             let carried = self.monsters.get(id).inventory;
+            if self.monsters.get(id).is_dead() && carried.is_some() {
+                self.impossible("Dead monster still has minvent");
+            }
+            writer.monster(self.monsters.get(id).clone(), self.clock.moves);
             if carried.is_some() {
                 self.save_objects(writer, carried, free);
             }
