@@ -404,8 +404,7 @@ impl Game {
     /// The `#wizcustom` command: the glyphs with symbols of the player's own.
     /// C: wizcmds.c:wiz_custom()
     /// C: wizcmds.c:wizcustom_callback()
-    /// C: glyphs.c:wizcustom_glyphids()
-    /// C: glyphs.c:find_glyphid_in_cache_by_glyphnum()
+    /// C: glyphs.c:wizcustom_glyphnames()
     pub(super) fn show_custom_glyphs_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);

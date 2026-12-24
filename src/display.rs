@@ -254,7 +254,7 @@ pub struct Display {
     /// `display.c`'s function statics.
     pub(crate) statics: crate::display::DisplayStatics,
     /// Each glyph's name in lower case, once one is asked for.
-    /// C: glyphid_cache
+    /// C: glyphname_hash_indices_ptr
     pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
     /// The symbol set whose file was read last.
     /// C: gs.symset_which_set

@@ -620,6 +620,9 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   (2026-05-28, "glyphs: code-review fixes and parse_id off-by-one"). No report
   needed.
 - **Port:** bug-compatible: `glyph_customization::glyph_name()`.
+- Fixed in NetHack 5.0.1 (both ranges include the last generic object, and
+  `compose_glyph_name()` names the generic piletop glyphs
+  `G_piletop_generic_...`); the port does the same.
 
 ### UB-100: `libnh.a` holds the Lua library as a member
 

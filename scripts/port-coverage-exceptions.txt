@@ -83,7 +83,7 @@ botl.c: status_hilite_linestr_done
 cmd.c: cmdbind_freeall ext_func_tab_from_func extcmds_getentry
 coloratt.c: free_menu_coloring
 files.c: free_saved_games
-glyphs.c: free_glyphid_cache purge_all_custom_entries
+glyphs.c: empty_glyphname_hash_indices purge_all_custom_entries
 mail.c: free_maildata
 options.c: free_autopickup_exceptions freeroleoptvals msgtype_free options_free_window_colors unsaveoptstr
 symbols.c: free_symsets savedsym_free
@@ -147,9 +147,9 @@ sys.c: sysopt_seduce_set
 unixtty.c: tty_utf8graphics_fixup
 wintty.c: term_curs_set term_start_bgcolor win_tty_init
 
-# Debugging aids for C's developers: `--debug` and the glyph cache's report
+# Debugging aids for C's developers: `--debug` and the glyph name index's report
 earlyarg.c: debug_fields
-glyphs.c: glyphid_cache_status
+glyphs.c: glyphname_hash_indices_loaded
 
 # Only for ports with a permanent inventory window, which C's tty game does not
 # build

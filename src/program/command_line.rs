@@ -144,8 +144,7 @@ impl Game {
             .iter()
             .any(|argument| asks_for(argument, 4).is_some())
         {
-            print!("{}", crate::display::glyph_customization::all_glyph_names());
-            std::process::exit(0);
+            dump_glyph_names();
         }
         self.begin_config_errors(false, "command line", false);
         if arguments.get(1).is_some_and(|argument| argument == "?") {
@@ -168,7 +167,7 @@ impl Game {
                         } else if asks_for(&argument, 3).is_some() {
                             self.dump_enums();
                         } else if asks_for(&argument, 4).is_some() {
-                            dump_glyph_ids();
+                            dump_glyph_names();
                         } else if asks_for(&argument, 5).is_some() {
                             print!(
                                 "{}",
@@ -792,14 +791,12 @@ fn new_game_id() -> String {
 }
 
 /// Lists every glyph that has a name, with its number, and ends the program.
-/// C: earlyarg.c:dump_glyphids()
-/// C: glyphs.c:dump_all_glyphids()
-fn dump_glyph_ids() -> ! {
-    for glyph in 0..nethack_data::tables::ids::MAX_GLYPH {
-        if let Some(name) = crate::display::glyph_customization::glyph_name(glyph) {
-            println!("({glyph:04}) {name}");
-        }
-    }
+/// C: earlyarg.c:dump_glyphnames()
+fn dump_glyph_names() -> ! {
+    print!(
+        "{}",
+        crate::display::glyph_customization::all_glyph_names(super::version::GIT_HASH)
+    );
     std::process::exit(0);
 }
 

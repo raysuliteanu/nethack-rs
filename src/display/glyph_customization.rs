@@ -126,6 +126,7 @@ fn object_glyph_name(kind: i32) -> Option<String> {
 }
 
 /// The name of map symbol `symbol`, without its "S_".
+/// C: glyphs.c:get_cmap_offset()
 fn map_symbol_name(symbol: u32) -> &'static str {
     LOADSYMS
         .iter()
@@ -137,7 +138,7 @@ fn map_symbol_name(symbol: u32) -> &'static str {
 
 /// The name of `glyph`, which starts with "G_"; `None` for a glyph that has
 /// none.
-/// C: glyphs.c:parse_id()
+/// C: glyphs.c:compose_glyph_name()
 pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
     let monster = |offset: i32| nethack_data::tables::monster_identifier(offset as usize);
     // Each range of glyphs for monsters, the highest first.
@@ -166,20 +167,14 @@ pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
     } else if glyph >= GLYPH_UNEXPLORED_OFF {
         "unexplored".to_owned()
     } else if (GLYPH_CMAP_STONE_OFF..GLYPH_WARNING_OFF).contains(&glyph) {
-        map_glyph_name(glyph)
+        map_glyph_name(glyph)?
     } else {
         let &(start, prefix) = of_monsters
             .iter()
             .find(|&&(start, _)| glyph >= start)
             .expect("the last range starts with 0");
         let offset = glyph - start;
-        let generic = i32::from(nethack_data::tables::ids::FIRST_OBJECT.0) - 1;
         match start {
-            // C's ranges leave the generic objects on top of piles out of the
-            // piles, and the last of them out of the objects (UB-099,
-            // bug-compatible with C).
-            GLYPH_OBJ_PILETOP_OFF if (1..generic).contains(&offset) => object_glyph_name(offset)?,
-            GLYPH_OBJ_PILETOP_OFF if offset == generic => return Some(String::new()),
             GLYPH_OBJ_PILETOP_OFF => format!("piletop_{}", object_glyph_name(offset)?),
             GLYPH_OBJ_OFF => object_glyph_name(offset)?,
             GLYPH_WARNING_OFF => format!("warning{offset}"),
@@ -191,9 +186,9 @@ pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
 }
 
 /// The name of a glyph of the map, an effect, a swallowing monster or an
-/// explosion.
-/// C: glyphs.c:parse_id()
-fn map_glyph_name(glyph: i32) -> String {
+/// explosion; `None` for the stomach of a monster that cannot engulf.
+/// C: glyphs.c:compose_glyph_name()
+fn map_glyph_name(glyph: i32) -> Option<String> {
     const ALTARS: [&str; 4] = ["unaligned", "chaotic", "neutral", "lawful"];
     const ZAPS: [&str; 8] = [
         "missile",
@@ -223,43 +218,46 @@ fn map_glyph_name(glyph: i32) -> String {
     let name = map_symbol_name(symbol);
     if glyph >= GLYPH_EXPLODE_OFF {
         let offset = (glyph - GLYPH_EXPLODE_OFF) as usize;
-        return format!(
+        return Some(format!(
             "{} expl_{}",
             EXPLOSIONS[offset / 9],
             EXPLOSION_SIDES[offset % 9]
-        );
+        ));
     }
     if glyph >= GLYPH_SWALLOW_OFF {
         let offset = (glyph - GLYPH_SWALLOW_OFF) as usize;
+        if !nethack_data::tables::MONSTERS[offset / 8].has_attack_type(AT_ENGL) {
+            return None;
+        }
         let monster = nethack_data::tables::monster_identifier(offset / 8);
-        return format!("swallow {monster} {}", SWALLOW_SIDES[offset % 8]);
+        return Some(format!("swallow {monster} {}", SWALLOW_SIDES[offset % 8]));
     }
     if glyph >= GLYPH_CMAP_C_OFF {
-        return name.to_owned();
+        return Some(name.to_owned());
     }
     if glyph >= GLYPH_ZAP_OFF {
         let offset = (glyph - GLYPH_ZAP_OFF) as usize;
-        return format!("{} zap {name}", ZAPS[offset / 4]);
+        return Some(format!("{} zap {name}", ZAPS[offset / 4]));
     }
     if glyph >= GLYPH_CMAP_B_OFF {
-        return name.to_owned();
+        return Some(name.to_owned());
     }
     if glyph >= GLYPH_ALTAR_OFF {
         let offset = (glyph - GLYPH_ALTAR_OFF) as usize;
-        return match ALTARS.get(offset) {
+        return Some(match ALTARS.get(offset) {
             Some(god) => format!("{god}_{name}"),
             None => "altar other".to_owned(),
-        };
+        });
     }
     if glyph >= GLYPH_CMAP_A_OFF {
-        return name.to_owned();
+        return Some(name.to_owned());
     }
     if glyph >= GLYPH_CMAP_MAIN_OFF {
         const BRANCHES: [&str; 5] = ["main", "mines", "gehennom", "knox", "sokoban"];
         let offset = (glyph - GLYPH_CMAP_MAIN_OFF) as usize;
-        return format!("{name}_{}", BRANCHES[offset / 11]);
+        return Some(format!("{name}_{}", BRANCHES[offset / 11]));
     }
-    "stone substrate".to_owned()
+    Some("stone substrate".to_owned())
 }
 
 /// The object type that `glyph` shows: an object, a body or a statue.
@@ -277,12 +275,13 @@ fn object_kind_of(glyph: i32) -> Option<i32> {
 }
 
 impl Game {
-    /// The glyphs that `id` names, a glyph's own name or a symbol's.
+    /// The glyphs that `id` names, a glyph's own name or a symbol's. Glyph
+    /// names are looked up in an index made the first time; where two glyphs
+    /// have one name, the first counts.
     /// C: glyphs.c:parse_id()
-    /// C: glyphs.c:find_glyph_in_cache()
-    /// C: glyphs.c:fill_glyphid_cache()
-    /// C: glyphs.c:init_glyph_cache()
-    /// C: glyphs.c:add_glyph_to_cache()
+    /// C: glyphs.c:find_glyph_in_hashtable()
+    /// C: glyphs.c:populate_glyphname_hash_indices()
+    /// C: glyphs.c:cmp_glyphname_entry()
     /// C: glyphs.c:glyph_hash()
     fn named_glyphs(&mut self, id: &str) -> Option<NamedGlyphs> {
         if id.starts_with("G_") {
@@ -510,11 +509,18 @@ impl Game {
     }
 }
 
-/// The names of all glyphs, each with its number, for `--dumpglyphids`.
-/// C: glyphs.c:dump_all_glyphids()
-pub(crate) fn all_glyph_names() -> String {
-    (0..MAX_GLYPH)
-        .filter_map(|glyph| glyph_name(glyph).map(|name| format!("({glyph:04}) {name}\n")))
+/// The names of all glyphs, each with its number, after the commit the
+/// source came from (`git_hash`) if the build knows it.
+/// C: glyphs.c:dump_all_glyphnames()
+/// C: glyphs.c:parse_id()
+pub(crate) fn all_glyph_names(git_hash: Option<&str>) -> String {
+    let header = git_hash.map(|hash| format!("NetHack Git SHA: {hash}\n\n"));
+    header
+        .into_iter()
+        .chain(
+            (0..MAX_GLYPH)
+                .filter_map(|glyph| glyph_name(glyph).map(|name| format!("({glyph:04}) {name}\n"))),
+        )
         .collect()
 }
 
