@@ -80,6 +80,15 @@ timers, light sources, the message state and the window port
 ([ADR 0004](adr/0004-game-state-model.md)). Ported functions are methods on
 `Game` and take `&mut self`, so their bodies read like the C.
 
+The busiest of these are fields of `Game` itself (`hero`, `level`,
+`objects`, `monsters`, `rng`, `flags`, `topology`, `window`). The rest sit
+in thirteen structs that `Game` holds, each for one subject: `Clock`,
+`Context`, `Catalog`, `Options`, `Display`, `Interface`, `Program`,
+`HeroExtras`, `LevelExtras`, `LevelGeneration`, `OffLevelLists`,
+`DungeonState` and `CoreScript`. A timer is `game.level_extras.timers`, the
+move counter `game.clock.moves`
+([ADR 0016](adr/0016-stage-2-frees-structure.md)).
+
 Objects and monsters live in stores keyed by their C ids (`ObjectId`,
 `MonsterId`). C's lists (a level's objects, a pile, a container, the
 monsters) are intrusive id links on the entities, walked and changed in C's
