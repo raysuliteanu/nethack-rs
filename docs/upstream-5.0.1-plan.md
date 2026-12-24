@@ -1,6 +1,7 @@
 # Moving the port to NetHack 5.0.1
 
-Status: approved on 2026-12-24 ([ADR 0020](adr/0020-move-to-nethack-5.0.1.md)).
+Status: done on 2026-12-24 ([ADR 0020](adr/0020-move-to-nethack-5.0.1.md));
+the "as done" sections at the end record each phase.
 Tracked as NH-143, with a task per step (NH-146 to NH-164, label
 `upstream-5.0.1`).
 
@@ -411,3 +412,66 @@ not run):
 | oracle tests | all but `layout` (`critical_sizes[]` gains the save revision, phase 5) |
 | `just check-data` | passes (phase 2's exit) |
 | `just port-coverage` | 4,879 of 5,453 C functions (89.5%), 567 excepted; the 7 missing are save functions, for phase 5 |
+
+## Phase 5 as done
+
+NH-163. What C 5.0.1 does with 5.0.0 files, found in the code
+(`version.c:check_version()`, `patchlevel.h`) and by experiment: saves and
+bones are accepted silently, since `VERSION_COMPATIBILITY` is 5.0.0 and the
+critical bytes are equal. The port does the same and writes 5.0.1 files.
+
+- The version word is `0x05000100` (`--version:dump` prints `05000100`), and
+  the last critical byte is the new save revision level, 0. `revision.c`
+  converts structs from an older revision; there is none yet, so it is a
+  coverage exception.
+- A level keeps the time it was left across save and restore (the one byte
+  of a saved level that differed), and what is counted from it: a level's
+  stasis and a pet's hunger.
+- `getlev()` places the floor's objects after the monsters (UB-047 fixed;
+  it brought UB-115), the hero's name is read through a local buffer
+  (UB-081 fixed), monsters from bones start with no movement, the codec
+  carries `mtimed_sleep`, and a checkpoint writes the steed's and the
+  engulfer's ids.
+- `dosave0()` now names the save file again, which drops the `.e` of a
+  panic save (UB-114, ported faithfully).
+- `just restore-corpus`, part of `verify-saves`: each restore point of
+  `oracle/saves-5.0.0` is restored by C 5.0.1 and by the port, and the two
+  games compared.
+
+## Phase 6 as done
+
+NH-160. Each of the 112 entries of `upstream-bugs.md` was checked against
+5.0.1: 79 are still there, 29 are fixed (3 of them in part: UB-028, UB-066,
+UB-072), UB-100 changed, 3 had been withdrawn. The port reproduces no bug
+that 5.0.1 fixed. Of the 281 lines of `doc/fixes5-0-1.txt`, 124 concern
+code the port has and are ported, 153 do not apply (other window ports,
+build, documentation, code compiled out), and 4 were save code, done in
+phase 5. The move found UB-106 to UB-116 in 5.0.1 itself.
+
+## Phase 7 as done
+
+NH-164. The notices of the Rust files are written from the 5.0.1 sources,
+and the documents and the scripts' test input say 5.0.1 and Lua 5.5.1.
+`compare-fedora` is parked: Fedora still packages 5.0.0.
+
+Three differences showed only once the whole of `just verify` ran:
+
+- A mimic the hero has looked at closely keeps a flag in its appearance,
+  which `#chat` and `#untrap` did not mask off as C's `M_AP_TYPE()` does;
+  5.0.1's message for silent monsters made it show.
+- On Linux, where C writes a dumplog, a wizard's death sent one more status
+  update than the port: `loot_xname()` sets `something_worth_saving` again
+  (UB-116), and 5.0.1's `bot()` asks for it.
+- A seed chosen on macOS for a wand scenario did not reach its message on
+  Linux; `shock.Val-1` does not depend on the starting kit.
+
+`just verify` on the last commit of the work, 2026-12-24:
+
+| Lane | Result |
+| --- | --- |
+| macOS arm64 | passes: oracle tests 115 of 115, save sweeps 130 of 130 three times, 12 of 12 games exchanged, 84 of 84 restore points, 88 of 88 endings |
+| Linux arm64 (Docker) | passes: the same, with 80 of 80 restore points |
+| Linux x86-64 (kidoni, Podman) | passes |
+
+`just port-coverage`: 4,881 of 5,453 C functions (89.5%), 572 excepted,
+none missing.
