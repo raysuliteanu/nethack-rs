@@ -1708,7 +1708,7 @@ pub(crate) static OPTIONS: [OptionInfo; OPTION_COUNT] = [
         kind: OptionKind::Compound,
         can_negate: true,
         value_allowed: true,
-        duplicates_allowed: false,
+        duplicates_allowed: true,
         is_prefix: false,
         term: Term::False,
         flag: None,
@@ -3431,7 +3431,7 @@ pub(crate) static OPTIONS: [OptionInfo; OPTION_COUNT] = [
         flag: Some(|g| &mut g.flags.nap),
         alias: None,
         description: Some("use delay when pausing for display effects"),
-        initial: false,
+        initial: true,
         has_editor: false,
     },
     OptionInfo {
