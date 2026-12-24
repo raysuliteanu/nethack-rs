@@ -2363,10 +2363,10 @@ impl Game {
             .any(|id| {
                 let o = self.objects.get(id);
                 let kind = o.kind;
-                // Upstream bug UB-028 (docs/upstream-bugs.md): bug-compatible
-                // with C, which compares the object's type with a class here,
-                // so any gold is too big.
-                if kind == ObjectTypeId(i16::from(COIN_CLASS)) && o.quantity > 100 {
+                // Upstream bug UB-028 (docs/upstream-bugs.md): fewer gold
+                // pieces fall through to the list below, which does not name
+                // gold, so any gold is too big; bug-compatible with C.
+                if o.class == COIN_CLASS && o.quantity > 100 {
                     return true;
                 }
                 let subtype = (o.class == ARMOR_CLASS)

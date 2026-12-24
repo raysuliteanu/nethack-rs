@@ -1166,6 +1166,10 @@ Move an entry here with a link to its report once it is filed.
   through.
 - **Reported:** 2026-12-21, [NetHack#1831](https://github.com/NetHack/NetHack/issues/1831).
 - **Port:** bug-compatible: `Game::belongings_prevent_passage()`.
+- Partly fixed in NetHack 5.0.1: the test is `obj->oclass == COIN_CLASS`
+  now, but 100 gold pieces or fewer still fall through to the list, which
+  does not name gold, so any gold still keeps a monster from passing. The
+  port does the same.
 
 ### UB-030: a leashed pet is not pulled to the squares beside the hero
 
