@@ -525,11 +525,17 @@ impl Game {
         }
     }
 
-    /// Frees the current level without writing it: the timers and light
-    /// sources of things on it, its monsters with their inventories, its
-    /// objects, then the level itself. Migrating monsters and objects stay.
+    /// Frees the current level without writing it: the dead monsters that
+    /// wait for the end of the turn (so that their count is credited, as
+    /// `save_level()` does), the timers and light sources of things on it,
+    /// its monsters with their inventories, its objects, then the level
+    /// itself. Migrating monsters and objects stay.
     /// C: save.c:savelev()
     pub fn save_level_and_free(&mut self) {
+        if self.options.instance_flags.monsters_to_purge != 0 {
+            self.free_dead_monsters();
+        }
+        self.free_dead_objects();
         self.level_extras
             .lights
             .retain(|light| light.id != LightId::Flash);
@@ -1120,6 +1126,21 @@ mod tests {
         assert_eq!(written.len(), 1, "one description per file written");
         assert!(!written[0].meaning.is_empty());
         assert!(!written[0].parts.is_empty());
+    }
+
+    /// Entering the endgame frees the level just after a kill; 5.0.1 then
+    /// credits the dead monster, so the next purge finds no mismatch.
+    #[test]
+    fn freeing_a_level_purges_its_dead_monsters() {
+        let mut game = Game::new(1, 1);
+        game.monsters.insert(crate::monster::Monster {
+            id: 2,
+            ..crate::monster::Monster::default()
+        });
+        game.level.monsters = Some(crate::game::MonsterId(2));
+        game.options.instance_flags.monsters_to_purge = 1;
+        game.save_level_and_free();
+        assert_eq!(game.options.instance_flags.monsters_to_purge, 0);
     }
 
     #[test]
