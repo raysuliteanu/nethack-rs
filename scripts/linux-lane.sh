@@ -20,15 +20,17 @@ esac
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
+# Docker by default; Podman runs the lane too (CONTAINER_TOOL=podman).
+readonly tool="${CONTAINER_TOOL:-docker}"
 readonly platform="linux/$arch"
 readonly image="nethack-rs-linux-$arch"
 
-docker build --quiet --platform "$platform" \
+"$tool" build --quiet --platform "$platform" \
     -f "$root/scripts/linux-lane.Dockerfile" -t "$image" "$root" >/dev/null
 
 # Volumes shadow the host's reference/ and target/, so each lane's worktrees
 # and build outputs stay separate from the macOS lane's and from each other.
-docker run --rm --init --platform "$platform" \
+"$tool" run --rm --init --platform "$platform" \
     -v "$root:/work" \
     -v "nethack-rs-linux-$arch-reference:/work/reference" \
     -v "nethack-rs-linux-$arch-target:/work/target" \

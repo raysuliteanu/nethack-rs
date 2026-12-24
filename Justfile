@@ -365,6 +365,12 @@ linux +recipe:
 linux-x86 +recipe:
     ./scripts/linux-x86-games.sh {{recipe}}
 
+# Run a recipe in the Linux lane of another machine, reached through Rex,
+# e.g. `NETHACK_RS_REMOTE_HOST=box just linux-remote verify` for a native
+# x86-64 run before a push. See scripts/linux-remote.sh.
+linux-remote +recipe:
+    ./scripts/linux-remote.sh {{recipe}}
+
 # Add a release to CHANGELOG.md from the commits since the last tag, before
 # tagging it, e.g. `just changelog 0.1.2`. Then add by hand what the commits do
 # not show; the section is also the text of the GitHub release.
