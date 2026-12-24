@@ -41,7 +41,10 @@ impl Game {
         while let Some(m) = monster {
             let monster_info = self.monsters.get(m);
             monster = monster_info.next;
-            if monster_info.hit_points < 1 || monster_info.state & MON_STILL_ARRIVING != 0 {
+            // A vault guard parked off the map.
+            let parked = monster_info.is_guard && monster_info.position.x == 0;
+            if monster_info.hit_points < 1 || parked || monster_info.state & MON_STILL_ARRIVING != 0
+            {
                 continue;
             }
             let (x, y, worm, data) = (

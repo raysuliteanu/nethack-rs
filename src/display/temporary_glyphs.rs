@@ -58,6 +58,7 @@ impl Game {
             DISP_BEAM | DISP_ALL | DISP_TETHER | DISP_FLASH | DISP_ALWAYS => {
                 self.display.statics.temporary_glyphs.push(TemporaryGlyph {
                     saved: Vec::new(),
+                    shown_on_map: Vec::new(),
                     style: x,
                     glyph: i32::from(y),
                 });
@@ -75,12 +76,7 @@ impl Game {
         };
         match x {
             DISP_CHANGE => {
-                self.display
-                    .statics
-                    .temporary_glyphs
-                    .last_mut()
-                    .expect("an effect")
-                    .glyph = i32::from(y);
+                self.current_temporary_glyph().glyph = i32::from(y);
             }
             DISP_END => {
                 if temporary.style == DISP_BEAM || temporary.style == DISP_ALL {
@@ -89,19 +85,34 @@ impl Game {
                     }
                 } else if temporary.style == DISP_TETHER {
                     let mut saved = temporary.saved.clone();
+                    let mut shown = temporary.shown_on_map.clone();
                     if y == BACKTRACK && saved.len() > 1 {
                         for i in (1..saved.len()).rev() {
-                            self.update_location(saved[i].x, saved[i].y);
-                            self.show_glyph(saved[i - 1].x, saved[i - 1].y, temporary.glyph);
-                            self.flush_screen(false);
-                            self.window.delay_output();
+                            if shown[i] {
+                                self.update_location(saved[i].x, saved[i].y);
+                                shown[i] = false;
+                            }
+                            if self
+                                .display
+                                .vision
+                                .can_see_location(saved[i - 1].x, saved[i - 1].y)
+                            {
+                                shown[i - 1] = true;
+                                self.show_glyph(saved[i - 1].x, saved[i - 1].y, temporary.glyph);
+                                self.flush_screen(false);
+                                self.window.delay_output();
+                            }
                         }
                         saved.truncate(1);
                     }
-                    for c in &saved {
-                        self.update_location(c.x, c.y);
+                    for (c, &was_shown) in saved.iter().zip(&shown) {
+                        if was_shown {
+                            self.update_location(c.x, c.y);
+                        }
                     }
-                } else if let Some(c) = temporary.saved.first() {
+                } else if let Some(c) = temporary.saved.first()
+                    && temporary.shown_on_map[0]
+                {
                     self.update_location(c.x, c.y);
                 }
                 self.display.statics.temporary_glyphs.pop();
@@ -111,69 +122,75 @@ impl Game {
                     return;
                 }
                 let style = temporary.style;
+                let mut suppress_show = false;
                 if style == DISP_BEAM || style == DISP_ALL {
-                    if style != DISP_ALL && !self.display.vision.can_see_location(x, y) {
-                        return;
-                    }
                     if temporary.saved.len() >= TMP_AT_MAX_GLYPHS {
                         return;
                     }
-                    self.display
-                        .statics
-                        .temporary_glyphs
-                        .last_mut()
-                        .expect("an effect")
-                        .saved
-                        .push(Coord { x, y });
+                    if style != DISP_ALL && !self.display.vision.can_see_location(x, y) {
+                        return;
+                    }
+                    // C never reads a beam's `shown_on_map`.
+                    let t = self.current_temporary_glyph();
+                    t.saved.push(Coord { x, y });
+                    t.shown_on_map.push(false);
                 } else if style == DISP_TETHER {
                     if temporary.saved.len() >= TMP_AT_MAX_GLYPHS {
                         return;
                     }
                     if let Some(&p) = temporary.saved.last() {
-                        let g = self.tether_glyph(p);
-                        self.show_glyph(p.x, p.y, g);
+                        let previous_shown = self.display.vision.can_see_location(p.x, p.y);
+                        if previous_shown {
+                            let g = self.tether_glyph(p);
+                            self.show_glyph(p.x, p.y, g);
+                        } else {
+                            suppress_show = true;
+                        }
+                        *self
+                            .current_temporary_glyph()
+                            .shown_on_map
+                            .last_mut()
+                            .expect("a previous position") = previous_shown;
                     }
-                    self.display
-                        .statics
-                        .temporary_glyphs
-                        .last_mut()
-                        .expect("an effect")
-                        .saved
-                        .push(Coord { x, y });
+                    let shown = self.display.vision.can_see_location(x, y);
+                    if !shown {
+                        suppress_show = true;
+                    }
+                    let t = self.current_temporary_glyph();
+                    t.saved.push(Coord { x, y });
+                    t.shown_on_map.push(shown);
                 } else {
                     if let Some(&p) = temporary.saved.first() {
                         self.update_location(p.x, p.y);
-                        self.display
-                            .statics
-                            .temporary_glyphs
-                            .last_mut()
-                            .expect("an effect")
-                            .saved
-                            .clear();
+                        let t = self.current_temporary_glyph();
+                        t.saved.clear();
+                        t.shown_on_map.clear();
                     }
                     if !self.display.vision.can_see_location(x, y) && style != DISP_ALWAYS {
                         return;
                     }
-                    let t = self
-                        .display
-                        .statics
-                        .temporary_glyphs
-                        .last_mut()
-                        .expect("an effect");
+                    let t = self.current_temporary_glyph();
                     t.saved.clear();
                     t.saved.push(Coord { x, y });
+                    t.shown_on_map.clear();
+                    t.shown_on_map.push(true);
                 }
-                let glyph = self
-                    .display
-                    .statics
-                    .temporary_glyphs
-                    .last()
-                    .expect("an effect")
-                    .glyph;
-                self.show_glyph(x, y, glyph);
+                if !suppress_show {
+                    let glyph = self.current_temporary_glyph().glyph;
+                    self.show_glyph(x, y, glyph);
+                }
                 self.flush_screen(false);
             }
         }
+    }
+
+    /// The innermost `temporary_glyph_at()` effect.
+    fn current_temporary_glyph(&mut self) -> &mut TemporaryGlyph {
+        self.display
+            .statics
+            .temporary_glyphs
+            .last_mut()
+            .expect("an effect")
     }
 
     /// Flashes glyph `temporary` at (`x`, `y`) `repeats` times, ending with what the

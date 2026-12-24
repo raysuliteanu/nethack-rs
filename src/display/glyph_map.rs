@@ -12,11 +12,11 @@
 
 use super::{
     ALTARCOLORS, CLR_BRIGHT_BLUE, CLR_BROWN, CLR_GRAY, CLR_GREEN, CLR_MAGENTA, CLR_RED, CLR_WHITE,
-    CLR_YELLOW, EXPLODECOLORS, GMAP_ROGUELEVEL, GMAP_SET, GlyphInfo, GlyphMap, GlyphMapTrigger,
-    HI_DOMESTIC, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK, MG_CORPSE, MG_DETECT, MG_FEMALE,
-    MG_FLAG_NOOVERRIDE, MG_HERO, MG_INVIS, MG_MALE, MG_NOTHING, MG_OBJPILE, MG_PET, MG_RIDDEN,
-    MG_STATUE, MG_UNEXPL, NO_COLOR, WALLCOLORS, ZAPCOLORS, glyph_is_monster, glyph_map_symbol,
-    glyph_species,
+    CLR_YELLOW, EXPLODECOLORS, GLYPH_UNEXPLORED, GMAP_ROGUELEVEL, GMAP_SET, GlyphInfo, GlyphMap,
+    GlyphMapTrigger, HI_DOMESTIC, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK, MG_CORPSE,
+    MG_DETECT, MG_FEMALE, MG_FLAG_NOOVERRIDE, MG_HERO, MG_INVIS, MG_MALE, MG_NOTHING, MG_OBJPILE,
+    MG_PET, MG_RIDDEN, MG_STATUE, MG_UNEXPL, NO_COLOR, WALLCOLORS, ZAPCOLORS, glyph_is_monster,
+    glyph_map_symbol, glyph_species,
 };
 use crate::display::symbols::{
     GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
@@ -31,6 +31,13 @@ impl Game {
     /// hero's own glyph flagged (and recolored for `showrace`).
     /// C: display.c:map_glyphinfo()
     pub(crate) fn glyph_info(&self, x: i16, y: i16, glyph: i32, glyph_flags: u32) -> GlyphInfo {
+        // An out-of-range glyph (a forged `\G` escape, say) is drawn as
+        // unexplored rather than read past the glyph map.
+        let glyph = if (0..MAX_GLYPH).contains(&glyph) {
+            glyph
+        } else {
+            GLYPH_UNEXPLORED
+        };
         let is_you = self.hero_at(x, y) && glyph_is_monster(glyph);
         let mut mapping = self.display.glyph_map[glyph as usize];
         if is_you {

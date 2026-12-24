@@ -122,6 +122,11 @@ impl Game {
             i += 1;
             j += 1;
         }
+        // The glyph comes from the player's text: one past the glyphs is
+        // shown as the text itself.
+        if !(0..nethack_data::tables::ids::MAX_GLYPH).contains(&glyph) {
+            return (0, glyph);
+        }
         (return_value, glyph)
     }
 

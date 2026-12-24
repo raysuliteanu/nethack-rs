@@ -963,6 +963,10 @@ const TMP_AT_MAX_GLYPHS: usize = COLNO * 2;
 #[derive(Clone, Debug)]
 struct TemporaryGlyph {
     saved: Vec<Coord>,
+    /// Whether the glyph was drawn at the matching `saved` position, so
+    /// that only drawn positions are redrawn when the effect moves on.
+    /// C: shown_on_map
+    shown_on_map: Vec<bool>,
     style: i16,
     glyph: i32,
 }
