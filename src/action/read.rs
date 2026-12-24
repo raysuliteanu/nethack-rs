@@ -316,7 +316,7 @@ impl Game {
 
     /// What T-shirt `object` says.
     /// C: read.c:tshirt_text()
-    pub(crate) fn t_shirt_text(&mut self, object: ObjectId) -> String {
+    pub fn t_shirt_text(&mut self, object: ObjectId) -> String {
         let id = self.objects.get(object).id as usize;
         self.erode_object_text(object, SHIRT_MSGS[id % SHIRT_MSGS.len()])
     }

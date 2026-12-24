@@ -358,3 +358,34 @@ fn object_names_match_c() {
     }
     assert!(named > 1000, "only {named} objects named");
 }
+
+/// What T-shirts say: `tshirt_text()`'s texts, picked by the shirt's id.
+#[test]
+fn t_shirt_texts_match_c() {
+    let mut oracle = Oracle::new();
+    let options = OracleOptions {
+        seed: 1,
+        role: "Tou".to_owned(),
+        ..OracleOptions::default()
+    };
+    oracle.newgame(&options);
+    let mut rust = options.game();
+    rust.new_game_prelude(Path::new(nethack_verification::REFERENCE_DAT_DIR), false)
+        .expect("initialize new game");
+    oracle.load_game(&rust);
+    let shirt = nethack_data::tables::ids::T_SHIRT;
+    // SAFETY: mksobj() makes a free object, not eroded when not initialized.
+    let (c_obj, _) = oracle.call(|| unsafe { c::mksobj(shirt.0.into(), 0, 0) });
+    let r_obj = rust.make_object(shirt, false, false);
+    // More ids than there are texts, so that each text comes up.
+    for id in 0..200u32 {
+        // SAFETY: the C object is alive.
+        unsafe { (*c_obj).o_id = id };
+        rust.objects.get_mut(r_obj).id = id;
+        let mut buf = [0 as std::ffi::c_char; 256];
+        // SAFETY: tshirt_text() writes a NUL-terminated text of at most
+        // BUFSZ bytes into the buffer.
+        let (text, _) = oracle.call(|| unsafe { c_str(c::tshirt_text(c_obj, buf.as_mut_ptr())) });
+        assert_eq!(text, rust.t_shirt_text(r_obj), "o_id {id}");
+    }
+}
