@@ -695,9 +695,8 @@ impl Game {
                     flip_coord(&mut shopkeeper_info.door);
                 }
             }
-            if !is_priest
-                && !is_shopkeeper
-                && worm_number != 0
+            // A priest or shopkeeper polymorphed into a long worm has segments.
+            if worm_number != 0
                 && let Some(segs) = self.level.worms.segments[worm_number].as_mut()
             {
                 for segment in segs {
@@ -1216,6 +1215,16 @@ impl Game {
         }
     }
 
+    /// A random point among the first `left` of `points`, swapped to the
+    /// last of them, so that calls with `left` counting down to 1 deal every
+    /// point once.
+    /// C: sp_lev.c:way_out_draw()
+    fn way_out_draw(&mut self, points: &mut [(i16, i16)], left: usize) -> (i16, i16) {
+        let i = self.rng.below(left as i32) as usize;
+        points.swap(i, left - 1);
+        points[left - 1]
+    }
+
     /// Connects the area around (`new_x`, `new_y`), apart from `overlay`, by a
     /// secret door, a hole or trap door, or an escape item; false if
     /// none could be made.
@@ -1234,11 +1243,21 @@ impl Game {
             RIN_TELEPORTATION,
         ];
         let on_map = crate::dungeon::level::is_on_map;
-        let mut second_overlay = Selection::default();
-        second_overlay.flood_fill(self, new_x, new_y, true, flood_fill_accessible);
-        let mut third_overlay = second_overlay.clone();
+        let mut area = Selection::default();
+        area.flood_fill(self, new_x, new_y, true, flood_fill_accessible);
+        // The area's points, listed once, then tried in random order.
+        let bounds = area.bounds_of();
+        let mut points = Vec::new();
+        for x in bounds.low_x..=bounds.high_x {
+            for y in bounds.low_y..=bounds.high_y {
+                if area.get(x, y) {
+                    points.push((x, y));
+                }
+            }
+        }
         // Try to make a secret door.
-        while let Some((x, y)) = third_overlay.random_coord(&mut self.rng, true) {
+        for left in (1..=points.len()).rev() {
+            let (x, y) = self.way_out_draw(&mut points, left);
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let (wall_x, wall_y) = (x + dx, y + dy);
                 let (beyond_x, beyond_y) = (x + 2 * dx, y + 2 * dy);
@@ -1262,8 +1281,8 @@ impl Game {
         }
         // Try to make a hole or a trap door.
         if self.can_fall_through(self.hero.level) {
-            let mut third_overlay = second_overlay.clone();
-            while let Some((x, y)) = third_overlay.random_coord(&mut self.rng, true) {
+            for left in (1..=points.len()).rev() {
+                let (x, y) = self.way_out_draw(&mut points, left);
                 let trap_type = if self.rng.below(2) != 0 {
                     HOLE
                 } else {
@@ -1275,7 +1294,8 @@ impl Game {
             }
         }
         // Make one of the escape items.
-        if let Some((x, y)) = second_overlay.random_coord(&mut self.rng, false) {
+        if !points.is_empty() {
+            let (x, y) = points[self.rng.below(points.len() as i32) as usize];
             let object_type = ESCAPEITEMS[self.rng.below(ESCAPEITEMS.len() as i32) as usize];
             self.make_object_at(object_type, x, y, true, false);
             return true;
