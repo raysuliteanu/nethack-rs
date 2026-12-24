@@ -313,12 +313,22 @@ impl Game {
             return;
         };
         // C runs in the playground, so that is where a relative name leads.
-        let path = self
-            .program
-            .playground
-            .path_in_root(&self.dump_log_name(format));
-        let Some(file) = path.and_then(|path| File::create(path).ok()) else {
+        let name = self.dump_log_name(format);
+        let path = self.program.playground.path_in_root(&name);
+        let Some(path) = path else {
             return;
+        };
+        let file = match create_user_file(&path) {
+            Ok(file) => file,
+            Err(error) => {
+                // Only the administrator can do anything about this.
+                let reason = format!(
+                    "can't create \"{name}\": {}",
+                    crate::program::unix::error_text(&error)
+                );
+                self.log_trouble("dumplog", &reason);
+                return;
+            }
         };
         let file = Rc::new(file);
         let redirected = Rc::new(Cell::new(false));
@@ -463,6 +473,50 @@ impl Game {
             self.dump_line(&line);
         }
     }
+}
+
+/// Creates the file at `path` for the player, or empties it if it is an
+/// ordinary file of the player's with no other name: a dumplog may go where
+/// others can make files, who could have put a link or a fifo there.
+/// C: hackperm.c:fcreate_userfile()
+fn create_user_file(path: &std::path::Path) -> std::io::Result<File> {
+    use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+    match File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o666)
+        .open(path)
+    {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        result => return result,
+    }
+    // Not truncated until it has been checked.
+    let file = File::options()
+        .write(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    // SAFETY: getuid() cannot fail.
+    let player = unsafe { libc::getuid() };
+    let is_own_plain_file = file.metadata().is_ok_and(|metadata| {
+        metadata.file_type().is_file() && metadata.uid() == player && metadata.nlink() == 1
+    }) && clear_nonblocking(&file)
+        && file.set_len(0).is_ok();
+    if is_own_plain_file {
+        Ok(file)
+    } else {
+        Err(std::io::Error::from_raw_os_error(libc::EEXIST))
+    }
+}
+
+/// Makes writes to `file` wait again; false if that failed.
+fn clear_nonblocking(file: &File) -> bool {
+    use std::os::fd::AsRawFd as _;
+    let descriptor = file.as_raw_fd();
+    // SAFETY: `descriptor` is open, and `file` owns it.
+    let flags = unsafe { libc::fcntl(descriptor, libc::F_GETFL, 0) };
+    // SAFETY: as above.
+    flags != -1
+        && unsafe { libc::fcntl(descriptor, libc::F_SETFL, flags & !libc::O_NONBLOCK) } != -1
 }
 
 #[cfg(test)]
