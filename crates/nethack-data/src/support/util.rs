@@ -437,16 +437,6 @@ pub fn substitute_n(s: &[u8], original: &[u8], replacement: &[u8], n: i32) -> (V
     (out, replaced_count)
 }
 
-/// The first `original` in `s`, found ignoring case, replaced by
-/// `replacement`.
-/// C: hacklib.c:strsubsti()
-pub fn substitute_ignore_case(s: &[u8], original: &[u8], replacement: &[u8]) -> Vec<u8> {
-    match find_substring_ignore_case(s, original) {
-        Some(at) => [&s[..at], replacement, &s[at + original.len()..]].concat(),
-        None => s.to_vec(),
-    }
-}
-
 /// The position of `word` in a space-separated `list`.
 /// C: hacklib.c:findword()
 pub fn find_word(list: &[u8], word: &[u8], ignore_case: bool) -> Option<usize> {

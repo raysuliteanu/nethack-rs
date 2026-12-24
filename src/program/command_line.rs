@@ -678,7 +678,7 @@ impl Game {
             }
             at += 1;
         }
-        // Upstream bug UB-108 (docs/upstream-bugs.md): bug-compatible with C,
+        // Upstream bug UB-111 (docs/upstream-bugs.md): bug-compatible with C,
         // which names the last option before the argument left over, not the
         // argument, and says nothing if there was none.
         if at < arguments.len()

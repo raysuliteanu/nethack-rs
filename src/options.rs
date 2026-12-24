@@ -806,7 +806,7 @@ impl Game {
     /// C: cfgfiles.c:set_ignore_errors_on_unmatched()
     /// C: cfgfiles.c:clear_ignore_errors_on_unmatch()
     pub(crate) fn read_player_config_for(&mut self, id: OptionId) {
-        // Upstream bug UB-109 (docs/upstream-bugs.md): bug-compatible with C,
+        // Upstream bug UB-112 (docs/upstream-bugs.md): bug-compatible with C,
         // which no longer has the file that the command line named.
         self.disregard_all_options();
         self.disregard_all_config_statements();

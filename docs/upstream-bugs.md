@@ -687,7 +687,59 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `libnhlua.a` to `lib/lua/liblua.a` first, then deletes the member as for
   UB-100.
 
-### UB-108: a stray command-line argument is blamed on the option before it
+### UB-108: stashing into a long-named container overflows the prompt
+
+- **Where:** `src/invent.c`, `getobj()` (5.0.1, `08eef34d8`).
+- **Bug:** when the word is "stash", `safe_qbuf()` fills `contbuf` with up to
+  `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
+  is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
+  appends the choices without a bound.
+- **Reproduction:** name a bag with a name of 70 or so characters, carry ten
+  things, `#loot` it or apply it and choose to put one thing in (`menustyle`
+  traditional, so that `getobj()` asks).
+- **Symptom:** a write past the end of `qbuf`; with the stack protector the
+  game aborts.
+- **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
+  for them in `safe_qbuf()`'s limit.
+- **Port:** shows the whole prompt; no Rust code is affected beyond a comment
+  in `Game::get_object()`.
+
+### UB-109: a giant ant corpse is always "puzzling"
+
+- **Where:** `src/invent.c`, `check_for_puzzling_nonmerge()` (5.0.1,
+  `08eef34d8`).
+- **Bug:** the function compares each pair of the 52 inventory letters, by the
+  species and gender of the corpse with that letter, to find corpses that did
+  not stack because their genders differ. A letter with no corpse keeps
+  species 0 (`PM_GIANT_ANT`) and gender 0, which no corpse has, so any giant
+  ant corpse differs from it. The function also follows `nobj` from the first
+  object of a floor pile, so it looks at objects all over the level, by the
+  letters they had when last carried, rather than at the pile (`nexthere`).
+- **Reproduction:** kill a giant ant, pick up its corpse, and look at the
+  inventory.
+- **Symptom:** "a female giant ant corpse" (or "male") where there is no other
+  giant ant corpse to tell it from.
+- **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
+  on the floor.
+- **Port:** bug-compatible: `Game::mark_puzzling_corpses()`.
+
+### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
+
+- **Where:** `src/wizcmds.c`, `wiz_throwranges()` (5.0.1, `08eef34d8`).
+- **Bug:** the command works out the "t-units" column itself instead of
+  taking it from `calc_othrow_ranges()`, and for ammunition thrown by hand
+  (not gems) it rounds up, `(urange + 1) / 2`, where `calc_othrow_ranges()`
+  rounds down; the notes at the end of each line compare the range with
+  that column. The heading marks the third column `^` when the hero levitates
+  or is on the Plane of Air, but every line puts a space there.
+- **Reproduction:** in wizard mode, with an odd strength such as 15 and no
+  launcher wielded, use `#wizthrowranges` and read the line for "arrow".
+- **Symptom:** t-units 4 where the arrow's throw is figured from 3.
+- **Fix:** have `calc_othrow_ranges()` return the throw units, and print
+  the marker on each line.
+- **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
+
+### UB-111: a stray command-line argument is blamed on the option before it
 
 - **Where:** `sys/unix/unixmain.c` (5.0.1, `08eef34d8`), `process_options()`:
   `if (argc > 1 && origarg) config_error_add("Unknown option: %.60s",
@@ -700,7 +752,7 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Fix:** name `argv[1]`.
 - **Port:** bug-compatible: `Game::command_line_options()`.
 
-### UB-109: `mention_decor` is read again from the wrong options file
+### UB-112: `mention_decor` is read again from the wrong options file
 
 - **Where:** `src/cfgfiles.c` (5.0.1, `08eef34d8`), `rcfile_only_this_option()`,
   which `allmain.c:moveloop()`, `maybe_do_tutorial()` and `end.c:done2()`
@@ -755,58 +807,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible (`support/regular_expression.rs` calls `regcomp()`
   too). The `options` fuzz target skips files with stacked quantifiers
   (`nethack_fuzzing::options()`), which find only this.
-
-### UB-108: stashing into a long-named container overflows the prompt
-
-- **Where:** `src/invent.c`, `getobj()` (5.0.1, `08eef34d8`).
-- **Bug:** when the word is "stash", `safe_qbuf()` fills `contbuf` with up to
-  `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
-  is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
-  appends the choices without a bound.
-- **Reproduction:** name a bag with a name of 70 or so characters, carry ten
-  things, `#loot` it or apply it and choose to put one thing in (`menustyle`
-  traditional, so that `getobj()` asks).
-- **Symptom:** a write past the end of `qbuf`; with the stack protector the
-  game aborts.
-- **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
-  for them in `safe_qbuf()`'s limit.
-- **Port:** shows the whole prompt; no Rust code is affected beyond a comment
-  in `Game::get_object()`.
-
-### UB-109: a giant ant corpse is always "puzzling"
-
-- **Where:** `src/invent.c`, `check_for_puzzling_nonmerge()` (5.0.1,
-  `08eef34d8`).
-- **Bug:** the function compares each pair of the 52 inventory letters, by the
-  species and gender of the corpse with that letter, to find corpses that did
-  not stack because their genders differ. A letter with no corpse keeps
-  species 0 (`PM_GIANT_ANT`) and gender 0, which no corpse has, so any giant
-  ant corpse differs from it. The function also follows `nobj` from the first
-  object of a floor pile, so it looks at objects all over the level, by the
-  letters they had when last carried, rather than at the pile (`nexthere`).
-- **Reproduction:** kill a giant ant, pick up its corpse, and look at the
-  inventory.
-- **Symptom:** "a female giant ant corpse" (or "male") where there is no other
-  giant ant corpse to tell it from.
-- **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
-  on the floor.
-- **Port:** bug-compatible: `Game::mark_puzzling_corpses()`.
-
-### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
-
-- **Where:** `src/wizcmds.c`, `wiz_throwranges()` (5.0.1, `08eef34d8`).
-- **Bug:** the command works out the "t-units" column itself instead of
-  taking it from `calc_othrow_ranges()`, and for ammunition thrown by hand
-  (not gems) it rounds up, `(urange + 1) / 2`, where `calc_othrow_ranges()`
-  rounds down; the notes at the end of each line compare the range with
-  that column. The heading marks the third column `^` when the hero levitates
-  or is on the Plane of Air, but every line puts a space there.
-- **Reproduction:** in wizard mode, with an odd strength such as 15 and no
-  launcher wielded, use `#wizthrowranges` and read the line for "arrow".
-- **Symptom:** t-units 4 where the arrow's throw is figured from 3.
-- **Fix:** have `calc_othrow_ranges()` return the throw units, and print
-  the marker on each line.
-- **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
 
 ## Reported
 
