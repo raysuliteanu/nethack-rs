@@ -4,6 +4,25 @@ What changed for players in each release. What the port supports, how it was
 checked and the known differences from C are in
 [docs/compatibility.md](docs/compatibility.md).
 
+## 0.2.0 (2026-12-24)
+
+This is the last release that matches NetHack 5.0.0. The next one moves to 5.0.1.
+
+### Fixed
+
+- Refuse bones and saves with an impossible shape-shifter species
+- Turn panics in every native Lua function into Lua errors
+- Let the hero past a shopkeeper through a broken shop door, as in C
+- Refuse save files with an impossible menu style
+- Refuse save files with impossible skill advances
+- Refuse save and bones files with objects of impossible species
+- Refuse save and bones files with impossible mimics
+- Refuse save and bones files with impossible artifacts
+- Refuse save, level and bones files with impossible remembered glyphs
+- Refuse save files with impossible pickup_burden, runmode or vanquished order
+- Refuse save files with an impossible pantheon
+- Refuse save and bones files with objects of impossible classes
+
 ## 0.1.1 (2026-12-19)
 
 Tag `v0.1.1`; the version is the crate's (`Cargo.toml`). The game plays as
