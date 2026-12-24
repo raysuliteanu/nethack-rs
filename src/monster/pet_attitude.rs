@@ -88,6 +88,14 @@ impl Game {
         if kind == CORPSE && food.is_rider() {
             return TABU;
         }
+        if kind == CORPSE
+            && self.peek_timer(
+                crate::timer::ZOMBIFY_MON,
+                crate::timer::TimerArg::Object(object),
+            ) != 0
+        {
+            return POISON;
+        }
         if matches!(kind, CORPSE | EGG)
             // Medusa's corpse doesn't pass the touch_petrifies() test but
             // does cause petrification if eaten.

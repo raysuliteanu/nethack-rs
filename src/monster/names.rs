@@ -296,6 +296,14 @@ impl Game {
         self.monster_name_with(monster, Article::Your, None, suppress, false)
     }
 
+    /// Like [`Game::monster_name`], but never "it"; "the", not "your", for
+    /// a pet.
+    /// C: do_name.c:noit_or_your_mon_nam()
+    pub(crate) fn monster_name_never_it_never_your(&mut self, monster: MonsterId) -> String {
+        let suppress = self.suppress_saddle_if_named(monster) | SUPPRESS_IT;
+        self.monster_name_with(monster, Article::The, None, suppress, false)
+    }
+
     /// Like [`Game::monster_name`], but "someone" or "something" for "it".
     /// C: do_name.c:some_mon_nam()
     pub(crate) fn monster_name_or_someone(&mut self, monster: MonsterId) -> String {
@@ -311,6 +319,11 @@ impl Game {
     /// C: do_name.c:noit_Monnam()
     pub(crate) fn monster_name_never_it_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.monster_name_never_it(monster))
+    }
+
+    /// C: do_name.c:noit_or_your_Monnam()
+    pub(crate) fn monster_name_never_it_never_your_upper(&mut self, monster: MonsterId) -> String {
+        capitalized(self.monster_name_never_it_never_your(monster))
     }
 
     /// C: do_name.c:Some_Monnam()

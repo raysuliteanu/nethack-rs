@@ -224,6 +224,9 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `9de45e513` (2026-10-27,
   "Fix: eaten pyrolisk eggs never explode."). No report needed.
 - **Port:** bug-compatible: `Game::monster_consumes()`.
+- Fixed in NetHack 5.0.1 (`m_consume_obj()` saves `pyroegg` before
+  `delobj()`, and `meatobj()` stops after such an egg); the port does the
+  same.
 
 ### UB-041: gaining a level in another form gives its hit points nothing
 

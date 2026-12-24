@@ -133,6 +133,7 @@ impl Game {
         let dead_mimic =
             corpse && matches!(species, PM_SMALL_MIMIC | PM_LARGE_MIMIC | PM_GIANT_MIMIC);
         let slimer = kind == GLOB_OF_GREEN_SLIME;
+        let pyrolisk_egg = kind == EGG && species == PM_PYROLISK;
         let of_species = |wanted: Species| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
@@ -181,8 +182,22 @@ impl Game {
         if is_pet && dead_mimic {
             self.pet_mimics(monster);
         }
-        // Upstream bug UB-029 (docs/upstream-bugs.md): bug-compatible with C,
-        // where a pyrolisk's egg never explodes here.
+        if pyrolisk_egg {
+            let (x, y) = {
+                let m = self.monsters.get(monster);
+                (m.position.x, m.position.y)
+            };
+            let damage = self.rng.dice(3, 6);
+            self.explode(
+                x,
+                y,
+                -11,
+                damage,
+                crate::combat::explosions::BlastSource::Magic,
+                crate::combat::explosions::BlastLook::Fiery,
+                false,
+            );
+        }
         if corpse {
             self.monster_gains_from_corpse(monster, species);
         }
@@ -400,6 +415,8 @@ impl Game {
                 self.monster_pick_up(monster, object);
             } else {
                 // Devour.
+                let pyrolisk_egg = kind == EGG
+                    && self.objects.get(object).corpse_species == i32::from(PM_PYROLISK.0);
                 eaten += 1;
                 if self.display.vision.can_see_location(x, y) {
                     self.report_monster_eats(monster, object);
@@ -421,6 +438,11 @@ impl Game {
                 // In case it polymorphed or died.
                 if self.monsters.get(monster).species != old_species {
                     return MonsterMeal::Ate;
+                }
+                // A pyrolisk egg's explosion can burn up the next object, so
+                // stop.
+                if pyrolisk_egg {
+                    next = None;
                 }
             }
             // Engulf & devour is instant, so don't set meating.
@@ -574,8 +596,8 @@ impl Game {
             };
             if self.display.vision.can_see_location(x, y) {
                 // Call distant_name() for its possible side-effects even if
-                // the result won't be printed. C names the pile left behind.
-                let what = self.distant_name(object, Game::full_object_name);
+                // the result won't be printed.
+                let what = self.distant_name(taken, Game::full_object_name);
                 if self.flags.verbose {
                     let name = self.monster_name_upper(monster);
                     self.print_monster_message(Some(monster), &format!("{name} picks up {what}."));

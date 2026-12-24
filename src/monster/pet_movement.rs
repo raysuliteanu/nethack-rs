@@ -318,7 +318,11 @@ impl Game {
                 // Call distant_name() for possible side-effects even if the
                 // result won't be printed.
                 let what = self.distant_name(object, Game::full_object_name);
-                let name = self.monster_name_never_it_upper(monster);
+                let name = if devour && !self.monster_type_of(monster).tunnels() {
+                    self.monster_name_never_it_never_your_upper(monster)
+                } else {
+                    self.monster_name_never_it_upper(monster)
+                };
                 let line = if self.monster_type_of(monster).tunnels() {
                     format!("{name} digs in.")
                 } else {
