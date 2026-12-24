@@ -1,16 +1,16 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from unixmain.c, earlyarg.c, version.c,
-// hack.c, windows.c, unixtty.c, files.c, cfgfiles.c, unixunix.c, allmain.c,
+// from 2026. This file is derived from unixmain.c, earlyarg.c, hack.c,
+// windows.c, unixtty.c, files.c, cfgfiles.c, unixunix.c, allmain.c, version.c,
 // end.c and report.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Michael Allison, 2018.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) D. Cohrs, 1993.
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) Michael Allison, 2018.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2024
 // NetHack may be freely redistributed.  See license for details.
 
@@ -25,6 +25,7 @@ use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::interface::terminal::TerminalWindowPort;
+use crate::program::Program;
 use nethack_data::tables::ObjectTypeId;
 
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
@@ -234,7 +235,7 @@ impl Game {
                     }
                     Some(b'v') => {
                         if let Some(rest) = asks_for(&argument, 1) {
-                            self.show_version(rest);
+                            self.program.show_version(rest);
                         }
                     }
                     Some(b'w') => {
@@ -256,38 +257,6 @@ impl Game {
         }
         self.end_config_errors();
         choices
-    }
-
-    /// Prints the version, or with `:dump` what save files have to match.
-    /// C: earlyarg.c:argcheck()
-    /// C: version.c:early_version_info()
-    /// C: version.c:dump_version_info()
-    /// C: unixmain.c:port_insert_pastebuf()
-    fn show_version(&mut self, argument: &str) -> ! {
-        let extra = argument.split_once([':', '=']).map(|(_, extra)| extra);
-        let matches = |name: &str, length| {
-            extra.is_some_and(|extra| crate::options::matches_name(extra, name, length, false))
-        };
-        let copies = matches("copy", 4);
-        if matches("dump", 4) {
-            let name = &self.program.name;
-            let name = &name[name.len().saturating_sub(33)..];
-            let (number, features, sanity) = crate::persistence::save_header::version_numbers();
-            // C prints the numbers as they are, with eight digits at least.
-            println!("{name:<12.33} {number:08x} {features:08x} {sanity:08x}");
-        } else if extra.is_some() && !copies && !matches("show", 4) {
-            let dashes = if argument.starts_with('-') { "-" } else { "" };
-            println!(
-                "-{dashes}version can only be extended with -{dashes}version:copy or :dump or :show.\n"
-            );
-        } else {
-            let text = crate::program::version::version_lines();
-            println!("{text}");
-            if copies {
-                copy_to_paste_buffer(&text);
-            }
-        }
-        std::process::exit(0);
     }
 
     /// C: earlyarg.c:dump_enums()
@@ -763,6 +732,40 @@ impl Game {
     }
 }
 
+impl Program {
+    /// Prints the version, or with `:dump` what save files have to match.
+    /// C: earlyarg.c:argcheck()
+    /// C: version.c:early_version_info()
+    /// C: version.c:dump_version_info()
+    /// C: unixmain.c:port_insert_pastebuf()
+    fn show_version(&self, argument: &str) -> ! {
+        let extra = argument.split_once([':', '=']).map(|(_, extra)| extra);
+        let matches = |name: &str, length| {
+            extra.is_some_and(|extra| crate::options::matches_name(extra, name, length, false))
+        };
+        let copies = matches("copy", 4);
+        if matches("dump", 4) {
+            let name = &self.name;
+            let name = &name[name.len().saturating_sub(33)..];
+            let (number, features, sanity) = crate::persistence::save_header::version_numbers();
+            // C prints the numbers as they are, with eight digits at least.
+            println!("{name:<12.33} {number:08x} {features:08x} {sanity:08x}");
+        } else if extra.is_some() && !copies && !matches("show", 4) {
+            let dashes = if argument.starts_with('-') { "-" } else { "" };
+            println!(
+                "-{dashes}version can only be extended with -{dashes}version:copy or :dump or :show.\n"
+            );
+        } else {
+            let text = crate::program::version::version_lines();
+            println!("{text}");
+            if copies {
+                copy_to_paste_buffer(&text);
+            }
+        }
+        std::process::exit(0);
+    }
+}
+
 /// A random UUID for a new game, which its save and bones carry; written as
 /// each system's library writes it.
 /// C: unixmain.c:get_nhuuid()
@@ -882,7 +885,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.command_line_options(&arguments);
     game.init_windows();
     if cfg!(target_os = "linux") {
-        game.get_mail_status();
+        game.program.get_mail_status();
     }
     game.set_play_mode();
     let length = game.hero_extras.user_name_length;

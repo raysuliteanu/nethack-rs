@@ -23,6 +23,7 @@ use crate::interface::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
+use crate::program::Program;
 use crate::program::playground::FileKind;
 use nethack_data::support::util::leading_integer;
 
@@ -80,20 +81,22 @@ pub(crate) struct ConfigState {
     pub(crate) ignores_statement_errors: bool,
 }
 
-/// Where files of `kind` go, if the build lets the configuration say so;
-/// otherwise the line is ignored. C reads the configuration in the
-/// playground, so it has one.
-fn directory(game: &mut Game, kind: FileKind, value: &str) -> bool {
-    if crate::program::playground::NOCWD_ASSUMPTIONS
-        && let Some(prefixes) = game.program.playground.prefixes_mut()
-    {
-        prefixes.set_from_configuration(kind, value);
-        // C opens its data files by DATAPREFIX.
-        if let Some(directory) = prefixes.get(FileKind::Data) {
-            game.program.data_dir = directory.into();
+impl Program {
+    /// Where files of `kind` go, if the build lets the configuration say so;
+    /// otherwise the line is ignored. C reads the configuration in the
+    /// playground, so it has one.
+    fn set_directory(&mut self, kind: FileKind, value: &str) -> bool {
+        if crate::program::playground::NOCWD_ASSUMPTIONS
+            && let Some(prefixes) = self.playground.prefixes_mut()
+        {
+            prefixes.set_from_configuration(kind, value);
+            // C opens its data files by DATAPREFIX.
+            if let Some(directory) = prefixes.get(FileKind::Data) {
+                self.data_dir = directory.into();
+            }
         }
+        true
     }
-    true
 }
 
 /// What a statement of a configuration file does with its value; false if
@@ -118,34 +121,34 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     ("MSGTYPE", 7, false, Game::read_message_rule),
     // Where files are, in a build with NOCWD_ASSUMPTIONS.
     ("HACKDIR", 4, false, |game, value| {
-        directory(game, FileKind::Hack, value)
+        game.program.set_directory(FileKind::Hack, value)
     }),
     ("LEVELDIR", 4, false, |game, value| {
-        directory(game, FileKind::Level, value)
+        game.program.set_directory(FileKind::Level, value)
     }),
     ("LEVELS", 4, false, |game, value| {
-        directory(game, FileKind::Level, value)
+        game.program.set_directory(FileKind::Level, value)
     }),
     ("SAVEDIR", 4, false, |game, value| {
-        directory(game, FileKind::Save, value)
+        game.program.set_directory(FileKind::Save, value)
     }),
     ("BONESDIR", 5, false, |game, value| {
-        directory(game, FileKind::Bones, value)
+        game.program.set_directory(FileKind::Bones, value)
     }),
     ("DATADIR", 4, false, |game, value| {
-        directory(game, FileKind::Data, value)
+        game.program.set_directory(FileKind::Data, value)
     }),
     ("SCOREDIR", 4, false, |game, value| {
-        directory(game, FileKind::Score, value)
+        game.program.set_directory(FileKind::Score, value)
     }),
     ("LOCKDIR", 4, false, |game, value| {
-        directory(game, FileKind::Lock, value)
+        game.program.set_directory(FileKind::Lock, value)
     }),
     ("CONFIGDIR", 4, false, |game, value| {
-        directory(game, FileKind::Config, value)
+        game.program.set_directory(FileKind::Config, value)
     }),
     ("TROUBLEDIR", 4, false, |game, value| {
-        directory(game, FileKind::Trouble, value)
+        game.program.set_directory(FileKind::Trouble, value)
     }),
     ("NAME", 4, false, |game, value| {
         game.hero_extras.player_name = limited(value, PLAYER_NAME_SIZE);

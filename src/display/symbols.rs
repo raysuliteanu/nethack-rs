@@ -420,7 +420,7 @@ impl Game {
                         .ok()?;
                 crate::program::configuration::decode_text(&bytes)
             }
-            None => self.read_data_text("symbols")?,
+            None => self.program.read_data_text("symbols")?,
         };
         self.display.symbols.reader = Some(SymbolFileReader {
             set,

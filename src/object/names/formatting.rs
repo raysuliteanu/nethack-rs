@@ -2015,7 +2015,7 @@ impl Game {
                 }
             }
         }
-        let file = self.data_file("bogusmon");
+        let file = self.program.data_file("bogusmon");
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {

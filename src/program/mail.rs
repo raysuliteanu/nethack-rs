@@ -21,6 +21,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use crate::game::{Game, MonsterId};
+use crate::program::Program;
 use nethack_data::support::util::distance_squared;
 use nethack_data::tables::ids::{NO_MM_FLAGS, PM_MAIL_DAEMON, SCR_MAIL};
 
@@ -60,19 +61,6 @@ fn modified(path: &PathBuf) -> u64 {
 }
 
 impl Game {
-    /// Finds the player's mailbox and notes when it last changed.
-    /// C: mail.c:getmailstatus()
-    pub(super) fn get_mail_status(&mut self) {
-        if self.program.mail.mailbox.is_none() {
-            self.program.mail.mailbox = match std::env::var_os("MAIL") {
-                Some(mailbox) => Some(mailbox.into()),
-                None => crate::program::unix::real_account_name()
-                    .map(|name| PathBuf::from(format!("{MAIL_DIRECTORY}{name}"))),
-            };
-        }
-        self.program.mail.last_change = self.program.mail.mailbox.as_ref().map_or(0, modified);
-    }
-
     /// Every so many moves, sends the mail daemon if new mail has come.
     /// C: mail.c:ckmailstatus()
     /// C: mail.c:ck_server_admin_msg()
@@ -93,7 +81,7 @@ impl Game {
             if data.len() != 0 {
                 self.new_mail("I have some mail for you");
             }
-            self.get_mail_status();
+            self.program.get_mail_status();
         }
     }
 
@@ -349,6 +337,21 @@ impl Game {
             .display_window(self.interface.windows.message, false);
         let reader = std::env::var_os("MAILREADER").unwrap_or_else(|| DEFAULT_MAIL_READER.into());
         self.run_child(std::process::Command::new(reader), true, "");
-        self.get_mail_status();
+        self.program.get_mail_status();
+    }
+}
+
+impl Program {
+    /// Finds the player's mailbox and notes when it last changed.
+    /// C: mail.c:getmailstatus()
+    pub(super) fn get_mail_status(&mut self) {
+        if self.mail.mailbox.is_none() {
+            self.mail.mailbox = match std::env::var_os("MAIL") {
+                Some(mailbox) => Some(mailbox.into()),
+                None => crate::program::unix::real_account_name()
+                    .map(|name| PathBuf::from(format!("{MAIL_DIRECTORY}{name}"))),
+            };
+        }
+        self.mail.last_change = self.mail.mailbox.as_ref().map_or(0, modified);
     }
 }

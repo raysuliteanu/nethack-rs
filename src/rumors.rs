@@ -10,6 +10,7 @@
 //! `makedefs` builds them.
 
 use crate::game::Game;
+use crate::program::Program;
 use nethack_data::support::util::xor_crypt;
 
 /// C `MD_PAD_RUMORS`: the line length rumors, epitaphs and engravings are
@@ -311,7 +312,7 @@ impl Game {
     /// C: rumors.c:outoracle()
     fn speak_oracle(&mut self, special: bool) {
         use crate::interface::window::{TextAttribute, WindowKind};
-        let file = self.data_file("oracles");
+        let file = self.program.data_file("oracles");
         if self.dungeon_state.oracle_offsets.0.is_none() {
             self.dungeon_state.oracle_offsets.load(&file);
         }
@@ -456,61 +457,11 @@ impl Game {
         self.verbalize(&rumor);
     }
 
-    /// The text of data file `name` as it is, or `None` if it is not there.
-    pub(crate) fn read_data_text(&self, name: &str) -> Option<String> {
-        let bytes = crate::program::data_library::read(&self.program.data_dir, name).ok()?;
-        Some(crate::program::configuration::decode_text(&bytes))
-    }
-
-    /// A data file built from `dat/` as `makedefs` builds it, read once and
-    /// kept.
-    pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
-        if let Some(file) = self.program.data_files.get(name) {
-            return file.clone();
-        }
-        let read = |file: &str| {
-            crate::program::data_library::read(&self.program.data_dir, file)
-                .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
-        };
-        // An installed game has what C's `makedefs` made of the sources.
-        let made = if name == "data.base" { "data" } else { name };
-        let file =
-            if let Ok(made) = crate::program::data_library::read(&self.program.data_dir, made) {
-                if name == "data.base" {
-                    crate::program::data_library::encyclopedia_source(&made)
-                        .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
-                } else {
-                    made
-                }
-            } else if name == "data.base" {
-                // The text C's "data" file is made from.
-                read(name)
-            } else if name == "rumors" {
-                rumors_file(&read("rumors.tru"), &read("rumors.fal"))
-            } else if name == "tribute" {
-                read(name)
-            } else if name == "oracles" {
-                oracles_file(&read("oracles.txt"))
-            } else {
-                let pad = if name == "bogusmon" {
-                    MD_PAD_BOGONS
-                } else {
-                    MD_PAD_RUMORS
-                };
-                random_access_file(name, &read(&format!("{name}.txt")), pad)
-            };
-        let file = std::rc::Rc::new(file);
-        self.program
-            .data_files
-            .insert(name.to_owned(), file.clone());
-        file
-    }
-
     /// A random line of data file `name`, decrypted and unpadded, picked
     /// with the core RNG, or with the display RNG if `display`.
     /// C: rumors.c:get_rnd_text()
     pub fn random_text_line(&mut self, name: &str, pad_length: usize, display: bool) -> String {
-        let file = self.data_file(name);
+        let file = self.program.data_file(name);
         let mut position = 0;
         // Skip the "don't edit" comment.
         read_line(&file, &mut position, BUFSZ);
@@ -583,7 +534,7 @@ impl Game {
     /// C: rumors.c:init_rumors()
     pub(crate) fn get_rumor(&mut self, truth: i32, exclude_cookie: bool) -> String {
         const COOKIE_MARKER: &str = "[cookie] ";
-        let file = self.data_file("rumors");
+        let file = self.program.data_file("rumors");
         let [(true_start, true_end), (false_start, false_end)] = rumor_sections(&file);
         let mut count = 0;
         let mut adjusted_truth;
@@ -612,6 +563,72 @@ impl Game {
             rumor = stripped.to_owned();
         }
         rumor
+    }
+
+    /// A random engraving, from the rumors or the engravings file, and the
+    /// copy wiped to look worn; returns (worn, pristine).
+    /// C: engrave.c:random_engraving()
+    pub fn random_engraving(&mut self) -> (String, String) {
+        let mut pristine = String::new();
+        if self.rng.below(4) != 0 {
+            pristine = self.get_rumor(0, true);
+        }
+        if pristine.is_empty() {
+            pristine = self.random_text_line("engrave", MD_PAD_RUMORS, false);
+        }
+        let mut decrypted = pristine.clone().into_bytes();
+        let count = (decrypted.len() / 4) as i32;
+        self.wipeout_text(&mut decrypted, count, 0);
+        (String::from_utf8_lossy(&decrypted).into_owned(), pristine)
+    }
+}
+
+impl Program {
+    /// The text of data file `name` as it is, or `None` if it is not there.
+    pub(crate) fn read_data_text(&self, name: &str) -> Option<String> {
+        let bytes = crate::program::data_library::read(&self.data_dir, name).ok()?;
+        Some(crate::program::configuration::decode_text(&bytes))
+    }
+
+    /// A data file built from `dat/` as `makedefs` builds it, read once and
+    /// kept.
+    pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
+        if let Some(file) = self.data_files.get(name) {
+            return file.clone();
+        }
+        let read = |file: &str| {
+            crate::program::data_library::read(&self.data_dir, file)
+                .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
+        };
+        // An installed game has what C's `makedefs` made of the sources.
+        let made = if name == "data.base" { "data" } else { name };
+        let file = if let Ok(made) = crate::program::data_library::read(&self.data_dir, made) {
+            if name == "data.base" {
+                crate::program::data_library::encyclopedia_source(&made)
+                    .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
+            } else {
+                made
+            }
+        } else if name == "data.base" {
+            // The text C's "data" file is made from.
+            read(name)
+        } else if name == "rumors" {
+            rumors_file(&read("rumors.tru"), &read("rumors.fal"))
+        } else if name == "tribute" {
+            read(name)
+        } else if name == "oracles" {
+            oracles_file(&read("oracles.txt"))
+        } else {
+            let pad = if name == "bogusmon" {
+                MD_PAD_BOGONS
+            } else {
+                MD_PAD_RUMORS
+            };
+            random_access_file(name, &read(&format!("{name}.txt")), pad)
+        };
+        let file = std::rc::Rc::new(file);
+        self.data_files.insert(name.to_owned(), file.clone());
+        file
     }
 
     /// Where the true and false rumors are, and the first and last of each.
@@ -675,23 +692,6 @@ impl Game {
             }
         }
         entries
-    }
-
-    /// A random engraving, from the rumors or the engravings file, and the
-    /// copy wiped to look worn; returns (worn, pristine).
-    /// C: engrave.c:random_engraving()
-    pub fn random_engraving(&mut self) -> (String, String) {
-        let mut pristine = String::new();
-        if self.rng.below(4) != 0 {
-            pristine = self.get_rumor(0, true);
-        }
-        if pristine.is_empty() {
-            pristine = self.random_text_line("engrave", MD_PAD_RUMORS, false);
-        }
-        let mut decrypted = pristine.clone().into_bytes();
-        let count = (decrypted.len() / 4) as i32;
-        self.wipeout_text(&mut decrypted, count, 0);
-        (String::from_utf8_lossy(&decrypted).into_owned(), pristine)
     }
 }
 

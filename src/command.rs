@@ -29,6 +29,7 @@ use crate::game::Game;
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
+use crate::program::Program;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::EXTCMDLIST;
 
@@ -1185,7 +1186,7 @@ impl Game {
             let input = self.window.poll_key();
             match self.window.take_signal() {
                 Some(signal) if self.program.state.ending => {
-                    self.stop_report(signal);
+                    self.program.stop_report(signal);
                     return input;
                 }
                 Some(Signal::Interrupt) if self.flags.ignintr => {
@@ -1204,16 +1205,6 @@ impl Game {
                 None => return input,
             }
         }
-    }
-
-    /// Stops the report of a game that has ended, because of `signal`.
-    /// C: end.c:done_intr()
-    /// C: end.c:done_hangup()
-    fn stop_report(&mut self, signal: Signal) {
-        if signal == Signal::HangUp {
-            self.program.state.hung_up = true;
-        }
-        self.program.state.output_stopped = true;
     }
 
     /// The terminal is gone: saves the game and ends the program.
@@ -1496,6 +1487,18 @@ impl Game {
                 ECMD_OK
             }
         }
+    }
+}
+
+impl Program {
+    /// Stops the report of a game that has ended, because of `signal`.
+    /// C: end.c:done_intr()
+    /// C: end.c:done_hangup()
+    fn stop_report(&mut self, signal: Signal) {
+        if signal == Signal::HangUp {
+            self.state.hung_up = true;
+        }
+        self.state.output_stopped = true;
     }
 }
 

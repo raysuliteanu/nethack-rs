@@ -379,7 +379,7 @@ impl Game {
     /// Shows the file that explains how keys are written.
     /// C: pager.c:whatdoes_help()
     fn explain_keys(&mut self) {
-        let Some(text) = self.read_data_text("keyhelp") else {
+        let Some(text) = self.program.read_data_text("keyhelp") else {
             self.print_message("Cannot open \"keyhelp\" data file!");
             return;
         };

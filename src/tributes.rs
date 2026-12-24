@@ -92,7 +92,7 @@ impl Game {
         title: &str,
         book_id: u32,
     ) -> Option<(Vec<String>, i32)> {
-        let file = self.data_file("tribute");
+        let file = self.program.data_file("tribute");
         let text = String::from_utf8_lossy(&file);
         let (mut in_section, mut in_title) = (false, false);
         let mut part = FilePart::File;

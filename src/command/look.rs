@@ -25,6 +25,7 @@ use crate::monster::creation::{
     APPEARANCE_SEEN_CLOSE,
 };
 use crate::object::names::grammar::an;
+use crate::program::Program;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, find_substring_ignore_case};
 use nethack_data::tables::ObjectTypeId;
@@ -1691,8 +1692,8 @@ impl Game {
         let Some((names, other)) = self.look_up_names(name) else {
             return false;
         };
-        self.encyclopedia_entry(&other).is_some()
-            || (other != names.name && self.encyclopedia_entry(&names.name).is_some())
+        self.program.encyclopedia_entry(&other).is_some()
+            || (other != names.name && self.program.encyclopedia_entry(&names.name).is_some())
     }
 
     /// Looks up `name` in the encyclopedia and shows what it has, after asking
@@ -1716,7 +1717,7 @@ impl Game {
         let passes = if other == names.name { 0..1 } else { 0..2 };
         for pass in passes.rev() {
             let wanted = if pass == 1 { &other } else { &names.name };
-            let Some(entry) = self.encyclopedia_entry(wanted) else {
+            let Some(entry) = self.program.encyclopedia_entry(wanted) else {
                 if typed && pass == 0 && shown.is_none() {
                     self.print_message("You don't have any information on those things.");
                 }
@@ -1730,7 +1731,7 @@ impl Game {
             if !typed && !without_asking && !self.ask_for_more_info(wanted) {
                 continue;
             }
-            let file = self.data_file("data.base");
+            let file = self.program.data_file("data.base");
             let window = self
                 .window
                 .create_window(crate::interface::window::WindowKind::Menu);
@@ -1754,7 +1755,9 @@ impl Game {
             self.destroy_window(window);
         }
     }
+}
 
+impl Program {
     /// Where in the encyclopedia the text is of the first entry with a key
     /// that matches `name`.
     /// C: pager.c:checkfile()

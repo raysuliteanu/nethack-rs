@@ -956,7 +956,7 @@ impl Game {
     /// C: wizcmds.c:wiz_rumor_check()
     /// C: rumors.c:rumor_check()
     pub(super) fn check_rumors_command(&mut self) -> i32 {
-        let mut lines = self.rumor_file_report();
+        let mut lines = self.program.rumor_file_report();
         for (what, file) in [
             ("Engravings:", "engrave"),
             ("Epitaphs:", "epitaph"),
@@ -964,7 +964,7 @@ impl Game {
         ] {
             lines.push(String::new());
             lines.push(what.to_owned());
-            lines.extend(self.text_file_report(file));
+            lines.extend(self.program.text_file_report(file));
         }
         self.show_report(WindowKind::Text, &lines, true);
         crate::command::ECMD_OK

@@ -41,6 +41,7 @@ use crate::persistence::save_structs::{
     DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
     SavedObjectType, SavedPlace,
 };
+use crate::program::Program;
 use crate::program::playground::MAX_LEVELS;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 use nethack_data::support::coord::Coord;
@@ -402,12 +403,6 @@ impl Game {
         Ok(first)
     }
 
-    /// The new id of the thing or monster that bones call `old`.
-    /// C: restore.c:lookup_id_mapping()
-    fn id_from_bones(&self, old: u32) -> Option<u32> {
-        self.program.bones_ids.get(&old).copied()
-    }
-
     /// Gives the timers, lights and corpses of bones the new ids of what they
     /// belong to, and checks that all of it is there.
     /// C: timeout.c:relink_timers()
@@ -420,7 +415,7 @@ impl Game {
             for index in 0..self.level_extras.timers.len() {
                 if timers.contains(&self.level_extras.timers[index].id)
                     && let TimerArg::Object(old) = self.level_extras.timers[index].argument
-                    && let Some(new) = self.id_from_bones(old.0)
+                    && let Some(new) = self.program.id_from_bones(old.0)
                 {
                     self.level_extras.timers[index].argument = TimerArg::Object(ObjectId(new));
                 }
@@ -428,9 +423,11 @@ impl Game {
             for index in 0..self.level_extras.lights.len() {
                 let new = match self.level_extras.lights[index].id {
                     LightId::Object(ObjectId(old)) => self
+                        .program
                         .id_from_bones(old)
                         .map(|id| LightId::Object(ObjectId(id))),
                     LightId::Monster(MonsterId(old)) => self
+                        .program
                         .id_from_bones(old)
                         .map(|id| LightId::Monster(MonsterId(id))),
                     LightId::Hero | LightId::Flash => None,
@@ -1670,6 +1667,14 @@ impl Game {
                 self.use_up(id);
             }
         }
+    }
+}
+
+impl Program {
+    /// The new id of the thing or monster that bones call `old`.
+    /// C: restore.c:lookup_id_mapping()
+    fn id_from_bones(&self, old: u32) -> Option<u32> {
+        self.bones_ids.get(&old).copied()
     }
 }
 
