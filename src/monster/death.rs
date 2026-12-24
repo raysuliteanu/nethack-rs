@@ -921,6 +921,7 @@ impl Game {
     pub(crate) fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
         self.display.state.update_status = true;
         self.hero.stuck_to = monster;
+        self.hero.saved_stuck_to = None;
         if monster.is_none() {
             self.hero.swallowed = false;
             self.hero.swallow_turns = 0;
