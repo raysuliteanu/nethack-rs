@@ -388,10 +388,6 @@ const MENU_COMMANDS: [MenuCommand; 13] = [
     ),
 ];
 
-/// How many keys for menus there can be.
-/// C: MAX_MENU_MAPPED_CMDS
-const MAX_MENU_KEYS: usize = 32;
-
 /// The names of ways to show a message, how to show it, and what that does
 /// for those that the menu has.
 /// C: msgtype_names[]
@@ -1445,13 +1441,16 @@ impl Game {
         false
     }
 
-    /// Makes `key` do in menus what `standard` does.
+    /// Makes `key` do in menus what `standard` does, in place of the key
+    /// that did it before. C's table starts with every command's standard
+    /// key, so each command has a place there and its "out of menu map
+    /// space" never shows.
     /// C: options.c:add_menu_cmd_alias()
     fn add_menu_key(&mut self, key: u8, standard: u8) {
-        if self.options.state.menu_keys.len() >= MAX_MENU_KEYS {
-            self.print_message("out of menu map space.");
-        } else {
-            self.options.state.menu_keys.push((key, standard));
+        let keys = &mut self.options.state.menu_keys;
+        match keys.iter_mut().find(|(_, known)| *known == standard) {
+            Some(entry) => entry.0 = key,
+            None => keys.push((key, standard)),
         }
         self.window.set_menu_keys(&self.options.state.menu_keys);
     }
@@ -1813,3 +1812,19 @@ const EXTRA_WINDOW_OPTIONS: [(&str, u64); 18] = [
     ("windowborders", 0x800),
     ("wraptext", 0x4),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_menu_command_bound_twice_keeps_the_last_key() {
+        // 5.0.1 add_menu_cmd_alias() replaces the command's entry; 5.0.0
+        // added another, and get_menu_cmd_key() found the first.
+        let mut game = Game::new(1, 1);
+        assert!(game.parse_options("menu_next_page:^N", true, false));
+        assert!(game.parse_options("menu_next_page:^F", true, false));
+        assert_eq!(game.menu_key_for(MENU_NEXT_PAGE), 0x06);
+        assert_eq!(game.options.state.menu_keys, vec![(0x06, MENU_NEXT_PAGE)]);
+    }
+}
