@@ -1,6 +1,7 @@
 # Refactoring plan, stage 2
 
-Status: approved on 2026-12-23. Nothing here is started.
+Status: approved on 2026-12-23. Phases A and B are done (2026-12-23); see
+"Phases A and B as done". Phases C to G are not started.
 
 [Stage 1](refactoring-plan.md) reorganised the code and kept every function
 in line with the C function it ports
@@ -246,6 +247,125 @@ names fields one by one and keeps its order.
 The field list per group is in
 `tmp/dependency-graph-stage1-end/game_fields.out`; the design record for
 each commit is written from it when the grouping is approved.
+
+## Phases A and B as done
+
+Done on 2026-12-23, in 26 commits. The measurements were taken again on
+the result (`tmp/dependency-graph-stage2-ab/`, not in version control).
+
+### Phase A
+
+Tasks 1 to 5 went as designed. Task 6 took two commits, because of one
+thing the design missed: 158 methods of `MonsterType` (the `mondata.h`
+macros and `mondata.c` predicates) were defined in game modules, and Rust
+does not allow inherent methods on another crate's type. None of them
+touches `Game` or `Monster`, so they moved first, to a hand-written
+`tables/monster_type.rs`, and the crate followed. The data crate therefore
+holds the pure queries on the monster table as well as the tables.
+
+| | before | after |
+| --- | ---: | ---: |
+| references from tables, RNG and support to the game | 293 | 0 |
+| `nethack-data`'s dependencies | | `bitflags`, `libc` |
+| references from the game to the data crate | 29,543 | 41,318 (`Coord` and the predicates are now counted there) |
+| files that name the new crate | | 222 in the game, 34 in the other crates |
+
+What to know about the result:
+
+- About 30 items became `pub` because the crate boundary parts them from
+  their users (the list is in the crate commit's message). Among them are
+  RNG internals such as `GameRng::init_random`.
+- `nethack-data` has a feature, `test-support`, that compiles the RNG's
+  test helpers for one unit test of the game. The game enables it as a
+  dev-dependency only.
+- `build_options_*.txt` moved with `tables/`; `program/version.rs`
+  includes them by a relative path into the other crate. They are game
+  text and could move back.
+- `port-coverage`, `naming-check`, `source-notices`, `just check`,
+  `check-miri` and `check-asan` cover the new crate. The naming check used
+  to skip every path containing `tables`; it now skips generated files and
+  `tables/mod.rs`, whose seven old naming problems are NH-144.
+- `just gen-tables` reproduces the generated files byte for byte, and the
+  ten generated tables are byte-identical to those before the move.
+
+### Phase B
+
+All 13 groups were made, in the order designed, each as a commit of field
+moves and, where a field then repeated its struct's name, a rename commit.
+No call site needed a reordering, a clone, a new binding or a changed
+borrow. `Game` has 23 fields, where it had 150.
+
+| Struct | `Game`'s field | Fields | Defined in | Name in the design |
+| --- | --- | ---: | --- | --- |
+| `CoreScript` | `core_script` | 4 | `lua/core_state.rs` | `LuaCore` (taken: it is the kept Lua state's type) |
+| `LevelGeneration` | `level_generation` | 18 | `level_generation.rs` | |
+| `Clock` | `clock` | 5 | `game.rs` | |
+| `Program` | `program` | 13 | `program.rs` | |
+| `DungeonState` | `dungeon_state` | 3 | `dungeon.rs` | |
+| `OffLevelLists` | `off_level_lists` | 4 | `game.rs` | `Travellers` (a shop bill's used-up objects travel nowhere; the four lists share being on no level's map) |
+| `LevelExtras` | `level_extras` | 9 | `game.rs` | |
+| `Interface` | `interface` | 10 | `interface.rs` | |
+| `Display` | `display` | 11 | `display.rs` | |
+| `Options` | `options` | 11 | `game.rs` | |
+| `Context` | `context` | 17 | `game.rs` | |
+| `Catalog` | `catalog` | 9 | `game.rs` | |
+| `HeroExtras` | `hero_extras` | 26 | `game.rs` | `Party` (in a game that means companions) |
+
+Ten fields are at the top of `Game`, not eight. The eight designed stay.
+`strong_seed` was the RNG group's second field in the measurements and was
+missing from the design's table; it stays beside `rng`. `oracle_offsets`
+was listed under `DungeonState`, but it records positions in the oracles
+file and is no fact of the dungeon, so it was left out. `made_branch` and
+`ransacked` (in `LevelExtras`) are only touched while a level is made and
+may belong in `LevelGeneration`; they were left where the design put them.
+
+Fields renamed because they repeated their struct's name: `CoreScript`'s
+`state`, `callbacks_available`, `callback_counts`; `Program`'s `state`,
+`name`; `Display`'s `state`, `statics`; `Options`' `state`, `system`;
+`Context`'s `action`; `HeroExtras`' `track`, `track_count`, `track_index`.
+
+The save codec reads and writes the same fields in the same order: only
+paths changed in it, and the three save sweeps pass.
+
+### What the grouping changed, measured
+
+Nothing in what functions touch, as intended: at the 14 groups of stage 1
+the shares are the same to the percent (`impl Game` functions that use
+0/1/2/3/4+ groups: 13/31/25/15/16% directly, 1/13/11/6/70% with their
+callees), the call-graph cycle is still 2,108 functions, and 657 of them
+call `print_message()`. The game's largest module cycle is 190 of 199
+modules (152 by edges of three symbols or more).
+
+What phase C starts from: the functions that take the game and name one
+group struct only.
+
+| Struct | Functions naming it | Only it, directly | Only it, with callees |
+| --- | ---: | ---: | ---: |
+| `hero_extras` | 790 | 83 | 39 |
+| `catalog` | 680 | 76 | 42 |
+| `context` | 647 | 78 | 33 |
+| `display` | 498 | 37 | 17 |
+| `options` | 471 | 113 | 40 |
+| `clock` | 163 | 5 | 3 |
+| `interface` | 134 | 33 | 27 |
+| `program` | 116 | 27 | 10 |
+| `level_generation` | 91 | 8 | 8 |
+| `level_extras` | 56 | 11 | 8 |
+| `off_level_lists` | 33 | 0 | 0 |
+| `dungeon_state` | 20 | 2 | 2 |
+| `core_script` | 13 | 7 | 6 |
+| all 13 | | 480 | 235 |
+
+So 235 functions can become methods of a group struct today without
+touching messages or the RNG; the rest wait for C.1.
+
+### Verified
+
+On the last commit of phase B: `just verify` on macOS, on Linux arm64
+(`just linux verify`) and on native x86-64 Linux (`just linux-remote
+verify`), each with exit status 0; `just port-coverage` unchanged at 4,825
+of 5,392. On macOS it was also run after each batch (the five type moves,
+the crate, groups 1 to 3, groups 4 to 7).
 
 ## Carried over from stage 1
 
