@@ -509,6 +509,7 @@ impl Game {
                 self.hero.fell_asleep_at = 0;
             }
             if resumes_play {
+                self.read_player_config_for(crate::options::OptionId::MentionDecor);
                 let text = Some("Resuming regular play.");
                 let arrival = crate::action::stairs::UTOTYPE_ATSTAIRS;
                 self.schedule_level_change(self.hero.came_from, arrival, text, None);

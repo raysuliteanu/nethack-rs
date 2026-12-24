@@ -381,6 +381,9 @@ impl Game {
             self.recalculate_vision(0);
             self.redraw_screen();
             self.options.instance_flags.no_followers = false;
+        } else {
+            // No tutorial, so the player's mention_decor counts now.
+            self.read_player_config_for(crate::options::OptionId::MentionDecor);
         }
     }
 

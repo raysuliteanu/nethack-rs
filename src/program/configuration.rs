@@ -67,6 +67,16 @@ pub(crate) struct ConfigState {
     /// The file that `--nethackrc` names.
     /// C: gc.cmdline_rcfile
     pub(crate) command_line_file: Option<String>,
+    /// Statements that are passed over, a bit each: `OPTIONS` is bit 0, then
+    /// those of [`STATEMENTS`] in order.
+    /// C: disregarded_config_lines[]
+    pub(crate) disregarded_statements: u64,
+    /// Unknown statements and options are passed over without a word.
+    /// C: ignore_errors_on_unmatched
+    pub(crate) ignores_unknown: bool,
+    /// A line that is no statement is passed over without a word.
+    /// C: ignore_statement_errors
+    pub(crate) ignores_statement_errors: bool,
 }
 
 /// Where files of `kind` go, if the build lets the configuration say so;
@@ -88,6 +98,8 @@ fn directory(game: &mut Game, kind: FileKind, value: &str) -> bool {
 /// What a statement of a configuration file does with its value; false if
 /// the value is wrong.
 type Statement = fn(&mut Game, &str) -> bool;
+
+const _: () = assert!(STATEMENTS.len() < 64, "a bit for each statement");
 
 /// Every statement but `OPTIONS`: its name, how much of it must be given,
 /// whether only `sysconf` can have it, and what it does.
@@ -651,26 +663,36 @@ impl Game {
         let line = line.trim_start_matches([' ', '\t']);
         let collapsed = crate::interface::colors::collapsed(line);
         let Some((_, value)) = collapsed.split_once(['=', ':']) else {
-            self.config_error("Not a config statement, missing '='");
+            if !self.options.config.ignores_statement_errors {
+                self.config_error("Not a config statement, missing '='");
+            }
             return false;
         };
         let value = value.strip_prefix(' ').unwrap_or(value);
-        if matches_name(&collapsed, "OPTIONS", 4, true) {
+        let disregarded =
+            |index: usize| self.options.config.disregarded_statements >> index & 1 != 0;
+        if matches_name(&collapsed, "OPTIONS", 4, true) && !disregarded(0) {
             // Spaces in values count, so this has the line as it is.
             let (_, value) = line.split_once(['=', ':']).expect("there is a value");
             return self.parse_options(value, true, true);
         }
         let in_system_config =
             self.options.instance_flags.config_file_source == ChangedBy::InSystemConfig as i32;
-        let found = STATEMENTS
-            .iter()
-            .find(|&&(name, shortest, system_only, _)| {
-                (in_system_config || !system_only) && matches_name(&collapsed, name, shortest, true)
-            });
+        let found =
+            STATEMENTS
+                .iter()
+                .enumerate()
+                .find(|&(index, &(name, shortest, system_only, _))| {
+                    (in_system_config || !system_only)
+                        && matches_name(&collapsed, name, shortest, true)
+                        && !disregarded(index + 1)
+                });
         match found {
-            Some((.., run)) => run(self, value),
+            Some((_, (.., run))) => run(self, value),
             None => {
-                self.config_error("Unknown config statement");
+                if !self.options.config.ignores_unknown {
+                    self.config_error("Unknown config statement");
+                }
                 false
             }
         }
@@ -693,6 +715,16 @@ impl Game {
         }
         self.options.config.current_section.is_some()
             && self.options.config.current_section != self.options.config.chosen_section
+    }
+
+    /// C: cfgfiles.c:heed_all_config_statements()
+    pub(crate) fn heed_all_config_statements(&mut self) {
+        self.options.config.disregarded_statements = 0;
+    }
+
+    /// C: cfgfiles.c:disregard_all_config_statements()
+    pub(crate) fn disregard_all_config_statements(&mut self) {
+        self.options.config.disregarded_statements = (1 << (STATEMENTS.len() + 1)) - 1;
     }
 
     /// C: cfgfiles.c:free_config_sections()

@@ -700,6 +700,24 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Fix:** name `argv[1]`.
 - **Port:** bug-compatible: `Game::command_line_options()`.
 
+### UB-109: `mention_decor` is read again from the wrong options file
+
+- **Where:** `src/cfgfiles.c` (5.0.1, `08eef34d8`), `rcfile_only_this_option()`,
+  which `allmain.c:moveloop()`, `maybe_do_tutorial()` and `end.c:done2()`
+  call to read `mention_decor`, which `options.c:initoptions_finish()` left
+  out of the first reading.
+- **Bug:** it calls `rcfile()` again, but the first `rcfile()` freed
+  `gc.cmdline_rcfile`, so the second reads `NETHACKOPTIONS` or
+  `~/.nethackrc` instead of the file that `--nethackrc` named
+  (`--no-nethackrc` names `/dev/null`).
+- **Reproduction:** `mention_decor` in `~/.nethackrc`, and start with
+  `--no-nethackrc` (or `--nethackrc:` a file without it).
+- **Symptom:** `mention_decor` is on once the game starts; a file named on
+  the command line that sets it is not heeded for it.
+- **Fix:** keep the command line's file name for the later readings.
+- **Port:** bug-compatible: `Game::read_player_config_for()` calls
+  `read_player_config()`, which forgets the command line's file as C does.
+
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls

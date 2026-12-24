@@ -757,6 +757,8 @@ impl Game {
             self.offer_tutorial();
             break;
         }
+        // The one option that waited for the tutorial.
+        self.read_player_config_for(crate::options::OptionId::MentionDecor);
         loop {
             self.move_loop_core();
         }

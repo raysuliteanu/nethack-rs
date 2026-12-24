@@ -131,14 +131,17 @@ wintty.c: assesstty play_usersound_via_idx print_vt_code print_vt_soundcode_idx 
 o_init.c: shuffle_tiles
 
 # Compiled, but only other systems and window ports call them: the tty game has
-# its own player selection, and only Windows reads the configuration file
-# twice; only curses, Qt and Windows save a checkpoint when the player is idle
+# its own player selection, and only Windows and other window ports read
+# parts of the configuration file again, and look for a portable sysconf;
+# only curses, Qt and Windows save a checkpoint when the player is idle
 role.c: genl_player_selection role_selection_prolog
 do.c: do_idlecheckpoint
 files.c: fname_decode fname_encode recover_savefile validate_prefix_locations
 version.c: get_critical_size_count
-cfgfiles.c: clear_ignore_errors_on_unmatched config_unmatched_ignored disregard_all_config_statements disregard_this_config_statement heed_all_config_statements heed_this_config_statement rcfile_interface_options set_ignore_errors_on_unmatched
-options.c: collect_menu_keys disregard_all_options disregard_this_option heed_all_options heed_this_option set_wc_option_mod_status set_wc2_option_mod_status
+cfgfiles.c: disregard_this_config_statement rcfile_interface_options rcfile_only_this_statement
+cfgfiles.c: check_for_portable_config disregard_some_mswin_options portable_sysconf_only_this_statement rcfile_only_some_mswin_options
+earlyarg.c: genl_prag
+options.c: collect_menu_keys set_wc_option_mod_status set_wc2_option_mod_status
 windows.c: check_tty_wincap check_tty_wincap2 def_raw_print win_choices_find
 mdlib.c: mkstemp
 unixmain.c: append_slash

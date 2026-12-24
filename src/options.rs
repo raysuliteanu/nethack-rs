@@ -145,6 +145,8 @@ pub(crate) struct OptionStatus {
     /// The player has set it, so that `#saveoptions` writes it.
     /// C: opt_set_in_config[]
     pub(crate) set_by_player: bool,
+    /// Configuration lines that set it are passed over.
+    disregarded: bool,
 }
 
 /// Where options are being read from, in the order in which later ones count
@@ -269,6 +271,7 @@ impl Default for OptionState {
                 changed_by: OPTIONS[i].changed_by,
                 times_seen: 0,
                 set_by_player: false,
+                disregarded: false,
             }),
             initialized: false,
             is_duplicate: false,
@@ -692,6 +695,9 @@ impl Game {
         }
         let info = id.info();
         let status = self.options.state.status[id as usize];
+        if status.disregarded {
+            return false;
+        }
         if !info.is_prefix && !by_alias && name_length(text) < status.shortest_match {
             // A prefix of several names: C gives up without another word. This
             // cannot happen, since find_option() has checked the length.
@@ -746,14 +752,72 @@ impl Game {
 
     /// Takes `text`, which is no option, as a symbol, `S_name:x`.
     /// C: options.c:parseoptions()
+    /// C: cfgfiles.c:config_unmatched_ignored()
     fn parse_symbol_option(&mut self, text: &str, all_good: bool) -> bool {
-        if text.starts_with("S_") && self.parse_symbols(text, GraphicsSet::Primary) {
+        let is_symbol = text.starts_with("S_") && self.parse_symbols(text, GraphicsSet::Primary);
+        if is_symbol {
             self.switch_symbols(true);
             self.check_gold_symbol();
+        }
+        // While only some options are read, the rest count as unknown and say
+        // nothing, symbols that were set included.
+        if self.options.config.ignores_unknown {
+            return false;
+        }
+        if is_symbol {
             return all_good;
         }
         self.config_error(&format!("Unknown option '{text}'"));
         false
+    }
+
+    /// Lets configuration lines set every option, and `OPTIONS` lines be read.
+    /// C: options.c:heed_all_options()
+    pub(crate) fn heed_all_options(&mut self) {
+        self.options.config.disregarded_statements &= !1;
+        for status in &mut self.options.state.status {
+            status.disregarded = false;
+        }
+    }
+
+    /// C: options.c:disregard_all_options()
+    fn disregard_all_options(&mut self) {
+        for status in &mut self.options.state.status {
+            status.disregarded = true;
+        }
+    }
+
+    /// Lets configuration lines set option `id`, and `OPTIONS` lines be read.
+    /// C: options.c:heed_this_option()
+    /// C: cfgfiles.c:heed_this_config_statement()
+    fn heed_this_option(&mut self, id: OptionId) {
+        self.options.config.disregarded_statements &= !1;
+        self.options.state.status[id as usize].disregarded = false;
+    }
+
+    /// C: options.c:disregard_this_option()
+    fn disregard_this_option(&mut self, id: OptionId) {
+        self.options.state.status[id as usize].disregarded = true;
+    }
+
+    /// Reads the player's configuration again for option `id` alone, without
+    /// complaints about the rest.
+    /// C: cfgfiles.c:rcfile_only_this_option()
+    /// C: cfgfiles.c:set_ignore_errors_on_unmatched()
+    /// C: cfgfiles.c:clear_ignore_errors_on_unmatch()
+    pub(crate) fn read_player_config_for(&mut self, id: OptionId) {
+        // Upstream bug UB-109 (docs/upstream-bugs.md): bug-compatible with C,
+        // which no longer has the file that the command line named.
+        self.disregard_all_options();
+        self.disregard_all_config_statements();
+        self.heed_this_option(id);
+        self.options.config.ignores_unknown = true;
+        self.options.config.ignores_statement_errors = true;
+        self.read_player_config();
+        self.heed_all_config_statements();
+        self.heed_all_options();
+        self.options.config.ignores_unknown = false;
+        self.options.config.ignores_statement_errors = false;
     }
 
     /// The value in `text`; complains if there is none, unless that is
@@ -923,6 +987,9 @@ impl Game {
     /// Reads the player's configuration, then does what needs all options.
     /// C: options.c:initoptions_finish()
     pub(crate) fn finish_options(&mut self) {
+        // The player's mention_decor waits until the tutorial has been offered,
+        // whose level turns it on.
+        self.disregard_this_option(OptionId::MentionDecor);
         self.read_player_config();
         self.settle_options();
     }
