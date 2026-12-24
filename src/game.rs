@@ -1056,9 +1056,6 @@ pub struct Game {
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
-    /// The game's seed when C has a strong one, which it reseeds from on
-    /// each level change.
-    pub strong_seed: Option<u64>,
 }
 
 impl Game {
@@ -1107,7 +1104,6 @@ impl Game {
             level_extras: LevelExtras::default(),
             level_generation: Default::default(),
             core_script: Default::default(),
-            strong_seed: None,
         }
     }
 
@@ -1141,7 +1137,7 @@ impl Game {
         wizard: bool,
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
-        self.strong_seed = strong_seed;
+        self.program.strong_seed = strong_seed;
         self.clock.play_time = crate::persistence::save::PlayTime {
             total: 0,
             counted_until: self.clock.now,

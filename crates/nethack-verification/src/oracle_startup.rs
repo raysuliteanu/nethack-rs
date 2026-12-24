@@ -215,7 +215,7 @@ impl OracleOptions {
                 Some(self.seed),
             )?;
         }
-        game.strong_seed = Some(self.seed);
+        game.program.strong_seed = Some(self.seed);
         game.move_loop_preamble(resuming);
         Ok(())
     }

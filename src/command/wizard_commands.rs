@@ -1153,7 +1153,7 @@ impl Game {
         let in_tower = self.in_wizards_tower(hero);
         self.discard_level();
         let data_dir = self.program.data_dir.clone();
-        let strong_seed = self.strong_seed;
+        let strong_seed = self.program.strong_seed;
         self.make_level(&data_dir, strong_seed)
             .unwrap_or_else(|e| panic!("mklev: {e:?}"));
         self.arrive_on_remade_level(in_tower);

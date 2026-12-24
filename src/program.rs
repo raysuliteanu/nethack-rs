@@ -60,6 +60,9 @@ pub struct Program {
     /// New ids of the things and monsters of bones being read.
     /// C: gi.id_map
     pub(crate) bones_ids: std::collections::HashMap<u32, u32>,
+    /// The game's seed when C has a strong one, which it reseeds from on
+    /// each level change.
+    pub strong_seed: Option<u64>,
 }
 
 impl Default for Program {
@@ -78,6 +81,7 @@ impl Default for Program {
             exit_status: 0,
             converted_save_loaded: false,
             bones_ids: Default::default(),
+            strong_seed: None,
         }
     }
 }

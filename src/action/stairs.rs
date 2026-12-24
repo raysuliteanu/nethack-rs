@@ -573,14 +573,14 @@ impl Game {
         let mut familiar = false;
         if new {
             let data_dir = self.program.data_dir.clone();
-            let strong_seed = self.strong_seed;
+            let strong_seed = self.program.strong_seed;
             self.make_level(&data_dir, strong_seed)
                 .unwrap_or_else(|e| panic!("mklev: {e:?}"));
             familiar = self.died_here_before();
         } else {
             // Returning to a level: C reseeds from a strong seed, then
             // reloads it.
-            if let Some(seed) = self.strong_seed {
+            if let Some(seed) = self.program.strong_seed {
                 self.rng
                     .reseed_random(nethack_data::rng::RngStream::Core, true, || seed);
                 self.rng
