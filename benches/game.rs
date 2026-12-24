@@ -33,6 +33,7 @@ fn options() -> StartupOptions {
         alignment: "lawful".to_owned(),
         birthday: 1_709_294_400,
         options: "!tutorial".to_owned(),
+        data_directory: Some(data_dir().into()),
         ..StartupOptions::default()
     }
 }

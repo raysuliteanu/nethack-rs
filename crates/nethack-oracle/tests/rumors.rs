@@ -46,6 +46,7 @@ fn get_rnd_text_matches_c() {
     }
     assert!(unsafe { dlb_init() } != 0, "dlb_init");
     let mut rust = Game::new(0, 0);
+    rust.data_dir = nethack_rs::REFERENCE_DAT_DIR.into();
     for seed in 1..=200 {
         for name in [c"epitaph", c"engrave"] {
             let context = format!("{} seed {seed}", name.to_string_lossy());
@@ -84,6 +85,7 @@ fn random_engraving_matches_c() {
     // SAFETY: as in level creation, which is when graffiti is made.
     unsafe { (*(&raw mut nethack_oracle_sys::globals::gi)).in_mklev = 1 };
     let mut rust = Game::new(0, 0);
+    rust.data_dir = nethack_rs::REFERENCE_DAT_DIR.into();
     rust.making_level = true;
     for seed in 1..=300 {
         let context = format!("seed {seed}");

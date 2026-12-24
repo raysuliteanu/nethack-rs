@@ -170,6 +170,7 @@ impl OracleOptions {
             no_monsters: self.no_monsters,
             wizard: self.wizard,
             playground: self.playground.clone(),
+            data_directory: Some(nethack_rs::REFERENCE_DAT_DIR.into()),
             dump_log_format: self.dump_log_format.clone(),
             live_log_kinds: self.live_log_kinds,
         }

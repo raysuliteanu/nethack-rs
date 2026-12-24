@@ -252,6 +252,7 @@ mod tests {
     #[test]
     fn every_novel_has_a_passage() {
         let mut game = Game::new(1, 1);
+        game.data_dir = crate::REFERENCE_DAT_DIR.into();
         for index in 0..41 {
             let title = game.novel_title(&mut { index });
             let (lines, number) = game

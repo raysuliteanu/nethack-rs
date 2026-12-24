@@ -49,6 +49,8 @@ pub struct StartupOptions {
     pub wizard: bool,
     /// The directory for the game's files; in memory if there is none.
     pub playground: Option<std::path::PathBuf>,
+    /// Where the game's data files are; the current directory if none.
+    pub data_directory: Option<std::path::PathBuf>,
     /// See [`Game::dump_log_format`].
     pub dump_log_format: Option<String>,
     /// See [`Game::live_log_kinds`].
@@ -79,6 +81,9 @@ impl StartupOptions {
         rng_observer: Option<Box<dyn RngObserver>>,
     ) -> Game {
         let mut game = Game::new(0, 0);
+        if let Some(directory) = &self.data_directory {
+            game.data_dir.clone_from(directory);
+        }
         game.window = window;
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);

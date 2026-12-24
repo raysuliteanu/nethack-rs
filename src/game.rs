@@ -891,8 +891,9 @@ pub struct Game {
     /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
     pub(crate) live_log_kinds: i64,
-    /// Where the game's data files (`dat/`) are.
-    pub(crate) data_dir: std::path::PathBuf,
+    /// Where the game's data files (`dat/`) are: the current directory, as
+    /// C opens them, unless the caller says otherwise.
+    pub data_dir: std::path::PathBuf,
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
     /// name, read when first needed.
     pub(crate) data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
@@ -1171,7 +1172,7 @@ impl Game {
             map_height: 0,
             birthday: 0,
             live_log_kinds: 0,
-            data_dir: std::path::PathBuf::from(crate::REFERENCE_DAT_DIR),
+            data_dir: std::path::PathBuf::from("."),
             data_files: std::collections::HashMap::new(),
             made_branch: false,
             launch_place: crate::dungeon::level::Coord { x: 0, y: 0 },
@@ -1366,6 +1367,14 @@ impl Game {
 mod tests {
     use super::*;
     use crate::dungeon::level::{Room, Terrain};
+
+    /// C reads its data files from the directory it runs in, the
+    /// playground; a game that nobody points elsewhere never reads them from
+    /// the build tree.
+    #[test]
+    fn data_files_are_read_from_the_current_directory_by_default() {
+        assert_eq!(Game::new(0, 0).data_dir, Path::new("."));
+    }
 
     #[test]
     fn first_level_continues_the_rng_stream_after_dungeon_init() {
