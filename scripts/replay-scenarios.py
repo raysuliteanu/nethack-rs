@@ -233,6 +233,7 @@ MESSAGES = {
     "candelabrum-lit": r"candelabrum's .*burns?|candles? burns? brightly",
     "trap-set": r"You finish (?:arming|setting)",
     "corpse-tinned": r"- a tin of",
+    "silent-chat": r"makes no sound",
     "horn-spilled": r"spills? out\\.",
     "pied": r"immerse your face",
     "polearm": r"Where do you want to hit",

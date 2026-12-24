@@ -296,7 +296,7 @@ monster-sweep count="46":
 # `monster-sweep` leaves out.
 feature-sweep count="151":
     ./scripts/replay-scenarios.py --prompts \
-        --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned \
+        --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned,silent-chat \
         oracle/scripts/wishes
     ./scripts/replay-scenarios.py --prompts --wizard \
         --require gehennom,vlads-tower,quest,endgame,shop-robbed,throw-ranges oracle/scripts/wishes-wizard
