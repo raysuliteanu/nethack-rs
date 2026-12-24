@@ -2295,7 +2295,7 @@ impl Game {
         self.clear_screen();
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        self.clip_around(x, y);
+        self.bring_into_view(x, y);
         self.show_monster_as_is(monster);
         self.display_self();
         let name = self.monster_name_never_it(monster);

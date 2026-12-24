@@ -566,7 +566,7 @@ impl Game {
             self.recalculate_vision(0);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        self.clip_around(x, y);
+        self.bring_into_view(x, y);
         // When running in non-tport mode, domove() does this.
         if (self.context.action.run_mode == 0 || self.flags.runmode == RUN_TPORT)
             && self.context.multi_turn != 0

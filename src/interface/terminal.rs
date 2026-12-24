@@ -141,7 +141,7 @@ enum TopLine {
 /// Which part of the map fits on the screen.
 /// C: clipx, clipxmax, clipy, clipymax
 #[derive(Clone, Copy, Debug)]
-struct Clip {
+struct MapView {
     x: i32,
     x_end: i32,
     y: i32,
@@ -193,7 +193,7 @@ pub(crate) struct TerminalWindowPort {
     /// The whole screen is being cleared.
     /// C: erasing_tty_screen
     erasing: bool,
-    clip: Option<Clip>,
+    map_view: Option<MapView>,
     /// The terminal shows line-drawing characters.
     /// C: GFlag
     in_graphics: bool,
@@ -247,7 +247,7 @@ impl TerminalWindowPort {
             status_window: None,
             map: None,
             erasing: false,
-            clip: None,
+            map_view: None,
             in_graphics: false,
             cursor_shown: None,
             settings: PortSettings::default(),
@@ -440,9 +440,9 @@ impl TerminalWindowPort {
         (window.x, window.y) = (x, y);
         let is_map = window.kind == Kind::Map;
         let (mut x, mut y) = (x + window.left, y + window.top);
-        if is_map && let Some(clip) = self.clip {
-            x -= clip.x;
-            y -= clip.y;
+        if is_map && let Some(view) = self.map_view {
+            x -= view.x;
+            y -= view.y;
         }
         if (x, y) == (old_x, old_y) {
             return;
@@ -574,8 +574,8 @@ impl TerminalWindowPort {
         if self.is_cut_off() {
             return;
         }
-        if let Some(clip) = self.clip
-            && (x <= clip.x || y < clip.y || x >= clip.x_end || y >= clip.y_end)
+        if let Some(view) = self.map_view
+            && (x <= view.x || y < view.y || x >= view.x_end || y >= view.y_end)
         {
             return;
         }
@@ -694,14 +694,14 @@ impl TerminalWindowPort {
             return;
         }
         let top = self.map.map_or(1, |map| self.window(map).top);
-        let (clip_x, clip_y) = self.clip.map_or((0, 0), |clip| (clip.x, clip.y));
+        let (view_x, view_y) = self.map_view.map_or((0, 0), |view| (view.x, view.y));
         for y in first_row.unwrap_or(0)..bottom.min(self.rows) {
             self.move_cursor(BASE, left, y);
             if first_row.is_none() {
                 self.clear_line();
             }
-            if y >= top && y + clip_y <= ROWNO as i32 {
-                self.refresh_row(left + clip_x, y + clip_y - top);
+            if y >= top && y + view_y <= ROWNO as i32 {
+                self.refresh_row(left + view_x, y + view_y - top);
             }
         }
         self.end_glyphs();
@@ -1368,7 +1368,7 @@ impl TerminalWindowPort {
             self.top_line = old_top_line;
         }
         if let (Some(map), Some((x, y))) = (map, cursor) {
-            self.renew_clip(x, y);
+            self.update_map_view(x, y);
             self.move_cursor(map, x, y);
         }
         self.redraw = Redraw::None;
@@ -1378,7 +1378,7 @@ impl TerminalWindowPort {
 
     /// Works out whether the map fits.
     /// C: wintty.c:newclipping()
-    fn renew_clip(&mut self, x: i32, y: i32) {
+    fn update_map_view(&mut self, x: i32, y: i32) {
         let rows = 1 + ROWNO as i32 + self.settings.status_rows();
         if self.columns < COLNO as i32 || self.rows < rows {
             self.start_clipping();
@@ -1386,13 +1386,13 @@ impl TerminalWindowPort {
                 self.keep_in_view(x, y);
             }
         } else {
-            self.clip = None;
+            self.map_view = None;
         }
     }
 
     /// C: wintty.c:setclipped()
     fn start_clipping(&mut self) {
-        self.clip = Some(Clip {
+        self.map_view = Some(MapView {
             x: 0,
             x_end: self.columns,
             y: 0,
@@ -1402,27 +1402,27 @@ impl TerminalWindowPort {
 
     /// C: wintty.c:tty_cliparound()
     fn keep_in_view(&mut self, x: i32, y: i32) {
-        let Some(old) = self.clip else {
+        let Some(old) = self.map_view else {
             return;
         };
         let rows = self.rows - 1 - self.settings.status_rows();
-        let mut clip = old;
-        if x < clip.x + 5 {
-            clip.x = (x - 20).max(0);
-            clip.x_end = clip.x + self.columns;
-        } else if x > clip.x_end - 5 {
-            clip.x_end = (clip.x_end + 20).min(COLNO as i32);
-            clip.x = clip.x_end - self.columns;
+        let mut view = old;
+        if x < view.x + 5 {
+            view.x = (x - 20).max(0);
+            view.x_end = view.x + self.columns;
+        } else if x > view.x_end - 5 {
+            view.x_end = (view.x_end + 20).min(COLNO as i32);
+            view.x = view.x_end - self.columns;
         }
-        if y < clip.y + 2 {
-            clip.y = (y - (clip.y_end - clip.y) / 2).max(0);
-            clip.y_end = clip.y + rows;
-        } else if y > clip.y_end - 2 {
-            clip.y_end = (clip.y_end + (clip.y_end - clip.y) / 2).min(ROWNO as i32);
-            clip.y = clip.y_end - rows;
+        if y < view.y + 2 {
+            view.y = (y - (view.y_end - view.y) / 2).max(0);
+            view.y_end = view.y + rows;
+        } else if y > view.y_end - 2 {
+            view.y_end = (view.y_end + (view.y_end - view.y) / 2).min(ROWNO as i32);
+            view.y = view.y_end - rows;
         }
-        self.clip = Some(clip);
-        if (clip.x, clip.y) != (old.x, old.y) {
+        self.map_view = Some(view);
+        if (view.x, view.y) != (old.x, old.y) {
             self.redraw = self.redraw.max(Redraw::Map);
         }
     }
@@ -1510,7 +1510,7 @@ impl WindowPort for TerminalWindowPort {
                 .map
                 .map(|map| (self.window(map).x + 1, self.window(map).y));
             let (x, y) = cursor.unwrap_or((0, 0));
-            self.renew_clip(x, y);
+            self.update_map_view(x, y);
             self.redraw = self.redraw.max(Redraw::Status);
         }
     }
@@ -1760,7 +1760,7 @@ impl WindowPort for TerminalWindowPort {
         self.prompt_style = style.clone();
     }
 
-    fn clip_around(&mut self, x: i16, y: i16) {
+    fn bring_into_view(&mut self, x: i16, y: i16) {
         if !self.is_cut_off() {
             self.keep_in_view(i32::from(x), i32::from(y));
         }

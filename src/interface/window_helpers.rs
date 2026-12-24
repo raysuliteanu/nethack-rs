@@ -271,8 +271,8 @@ impl Game {
 
     /// Keeps (`x`, `y`) of the map in view.
     /// C macro: winprocs.h:cliparound()
-    pub(crate) fn clip_around(&mut self, x: i16, y: i16) {
-        self.window.clip_around(x, y);
+    pub(crate) fn bring_into_view(&mut self, x: i16, y: i16) {
+        self.window.bring_into_view(x, y);
         self.redraw_for_port();
     }
 

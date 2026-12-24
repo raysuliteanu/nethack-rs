@@ -1123,7 +1123,7 @@ impl Game {
         let (mut cursor_x, mut cursor_y) = (cursor.x, cursor.y);
         self.interface.position_picker.cursor.x = cursor_x;
         self.interface.position_picker.cursor.y = cursor_y;
-        self.clip_around(cursor_x, cursor_y);
+        self.bring_into_view(cursor_x, cursor_y);
         let win_map = self.interface.windows.map;
         self.window.set_cursor(win_map, cursor_x, cursor_y);
         self.flush_screen(false);
@@ -1390,7 +1390,7 @@ impl Game {
             }
             self.interface.position_picker.cursor.x = cursor_x;
             self.interface.position_picker.cursor.y = cursor_y;
-            self.clip_around(cursor_x, cursor_y);
+            self.bring_into_view(cursor_x, cursor_y);
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }

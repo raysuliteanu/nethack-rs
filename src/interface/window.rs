@@ -473,7 +473,7 @@ pub trait WindowPort {
 
     /// Keep (`x`, `y`) in view.
     /// C: win_cliparound
-    fn clip_around(&mut self, x: i16, y: i16);
+    fn bring_into_view(&mut self, x: i16, y: i16);
 
     /// Whether status field `field` is shown, and how: `format` has `%s` for
     /// the value. Only ports that lay the status lines out care.
@@ -952,7 +952,7 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::Ctrl { id });
     }
 
-    fn clip_around(&mut self, x: i16, y: i16) {
+    fn bring_into_view(&mut self, x: i16, y: i16) {
         self.record(WindowEvent::Cliparound { x, y });
     }
 

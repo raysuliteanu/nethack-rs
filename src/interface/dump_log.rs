@@ -221,7 +221,7 @@ impl WindowPort for DumpLogWindows {
         enable_status_field(field: usize, name: &str, format: &str, enabled: bool);
         status_init();
         ctrl_window(id: WindowId);
-        clip_around(x: i16, y: i16);
+        bring_into_view(x: i16, y: i16);
         status_update(field: i32, value: Option<&str>, changed: i32, percent: i32, color: i32,
             condition_styles: Option<&ConditionStyles>);
         put_message_history(text: Option<&str>, restoring: bool);

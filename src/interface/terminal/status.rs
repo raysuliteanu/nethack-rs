@@ -493,7 +493,7 @@ impl TerminalWindowPort {
                     x = self.draw_bar(x, y);
                 } else {
                     if id == BL_VERS && row.last() == Some(&BL_VERS) {
-                        x = self.justify_version(x, y);
+                        x = self.align_version_right(x, y);
                     }
                     x = self.draw_field(id, x, y);
                 }
@@ -542,7 +542,7 @@ impl TerminalWindowPort {
 
     /// Puts the version at the end of its row.
     /// C: wintty.c:render_status()
-    fn justify_version(&mut self, x: i32, y: i32) -> i32 {
+    fn align_version_right(&mut self, x: i32, y: i32) -> i32 {
         let window = self.status_window.expect("there are status lines");
         let columns = self.window(window).columns;
         let start = columns - self.status.now[BL_VERS].length;
