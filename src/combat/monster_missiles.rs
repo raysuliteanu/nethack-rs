@@ -745,7 +745,11 @@ impl Game {
         let verb = verb_tense(Some(what), verb);
         let the = self.the_upper(what);
         let whom = if known {
-            self.monster_name(monster)
+            if verb == "miss" && self.monsters.get(monster).tameness != 0 {
+                self.monster_name_never_it(monster)
+            } else {
+                self.monster_name(monster)
+            }
         } else {
             "it".to_owned()
         };

@@ -22,7 +22,6 @@
 use crate::dungeon::level::Terrain;
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::names::Article;
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
@@ -1003,8 +1002,12 @@ impl Game {
         let mut learn = false;
         if self.display.vision.can_see_location(x, y) {
             if self.can_spot_monster(monster) {
-                let who = self.monster_name_without_given(monster, Article::The);
-                self.print_message(&format!("{} is resurrected!", capitalized(who)));
+                let who = if self.monsters.get(monster).tameness != 0 {
+                    self.monster_name_your_upper(monster)
+                } else {
+                    self.monster_name_upper(monster)
+                };
+                self.print_message(&format!("{who} is resurrected!"));
                 learn = by_hero || self.context.fight_state.zap_seen;
             } else {
                 let name = if t.type_is_proper_name() {
