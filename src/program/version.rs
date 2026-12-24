@@ -64,10 +64,10 @@ const BUILD_OPTIONS: &str = if cfg!(target_os = "macos") {
 /// C: rt_opts[]
 const MARKS: [(&str, &str); 3] = [
     (":PATMATCH:", "posixregex"),
-    (":LUAVERSION:", "5.4.8"),
+    (":LUAVERSION:", "5.5.1"),
     (
         ":LUACOPYRIGHT:",
-        "Lua 5.4.8  Copyright (C) 1994-2025 Lua.org, PUC-Rio",
+        "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio",
     ),
 ];
 
@@ -280,7 +280,7 @@ mod tests {
     fn marks_in_the_options_are_replaced() {
         let text = build_option_lines(BUILD_OPTIONS).join("\n");
         assert!(text.contains("posixregex,"));
-        assert!(text.contains("Lua 5.4.8  Copyright"));
+        assert!(text.contains("Lua 5.5.1  Copyright"));
         assert!(text.starts_with("\nOptions compiled into this edition:"));
     }
 }

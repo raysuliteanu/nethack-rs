@@ -102,7 +102,7 @@ naming-check: reference
 reference:
     ./scripts/prepare-reference.sh
 
-# Build the Lua 5.4.8 library that the game links, from the vendor/lua submodule.
+# Build the Lua 5.5.1 library that the game links, from the vendor/lua submodule.
 lua:
     ./scripts/build-lua.sh
 

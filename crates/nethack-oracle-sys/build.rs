@@ -14,7 +14,7 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join(format!("reference/build/{lane}-libnh-5.0.1/src")));
     // libnh's own Lua (5.5.1, in the NetHack tree), whose names oracle patch
-    // 0006 prefixes so that they do not meet the port's Lua 5.4.8.
+    // 0006 prefixes so that they do not meet the port's Lua, also 5.5.1.
     let lua_dir = libnh_dir.join("../nhlua/lua/src");
 
     let cflags = libnh_dir.join("nhrs-cflags.txt");

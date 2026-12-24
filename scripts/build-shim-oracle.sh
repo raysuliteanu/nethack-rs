@@ -150,7 +150,7 @@ cc -std=c99 -Wall -Wextra -Werror \
     "$build_dir/$lua_dir/libnhlua.a" \
     "${oracle_link[@]}" \
     -o "$build_dir/oracle/shim-oracle"
-# The oracle crates link the port's Lua 5.4.8 too, under the same names, so
+# The oracle crates link the port's Lua 5.5.1 too, under the same names, so
 # no Lua name may be left without the prefix of patch 0006.
 unprefixed="$(nm -g --defined-only "$build_dir/src/libnh.a" "$build_dir/$lua_dir/libnhlua.a" \
     | awk 'NF == 3 { print $3 }' | rg '^_?lua' || true)"

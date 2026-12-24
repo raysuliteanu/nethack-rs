@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the Lua 5.4.8 library that the game links, from the port's submodule
-# vendor/lua at the commit that C 5.0.0's own Lua submodule pins, into
-# target/lua-5.4.8. The sources are exported there, so that each lane (and the
-# Linux lanes share the repository with the host) builds its own copy.
+# Builds the Lua 5.5.1 library that the game links, from the port's submodule
+# vendor/lua at Lua's tag v5.5.1, into target/lua-5.5.1. C 5.0.1 carries the
+# same release in nhlua/lua; its only local change makes lua_error() noreturn.
+# The sources are exported there, so that each lane (and the Linux lanes share
+# the repository with the host) builds its own copy.
 # Moving it means moving vendor/lua too, which jj cannot record: see the
 # consequences in docs/adr/0015-game-data-files.md.
-readonly lua_commit="6e22fedb74cf0c9b6656e9fce8b7331db847c605"
+readonly lua_commit="7579fc9d7ed90240487251dfb69168f8e64e9294"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly lua_source="$root/vendor/lua"
-readonly build_dir="$root/target/lua-5.4.8"
+readonly build_dir="$root/target/lua-5.5.1"
 
 if [[ ! -e $lua_source/.git ]]; then
     git -C "$root" submodule update --init vendor/lua
@@ -40,4 +41,4 @@ else
 fi
 
 test -f "$build_dir/liblua.a"
-printf 'Lua 5.4.8 library: %s\n' "$build_dir/liblua.a"
+printf 'Lua 5.5.1 library: %s\n' "$build_dir/liblua.a"

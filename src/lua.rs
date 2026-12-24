@@ -6,7 +6,7 @@
 // Copyright (c) 1989 by Jean-Christophe Collet
 // NetHack may be freely redistributed.  See license for details.
 
-//! Minimal ownership wrapper around the pinned Lua 5.4.8 C API.
+//! Minimal ownership wrapper around the pinned Lua 5.5.1 C API.
 //!
 //! This currently implements the native callbacks needed while loading
 //! `dat/nhlib.lua` and `dat/dungeon.lua`, and the `obj` API (`lua/obj.rs`).
@@ -51,7 +51,7 @@ mod ffi {
     pub(super) type lua_KFunction =
         Option<unsafe extern "C" fn(*mut lua_State, c_int, lua_KContext) -> c_int>;
 
-    /// Lua 5.4.8 `struct lua_Debug`; layout checked against the pinned lua.h.
+    /// Lua 5.5.1 `struct lua_Debug`; layout checked against the pinned lua.h.
     #[repr(C)]
     pub(super) struct lua_Debug {
         pub(crate) event: c_int,
@@ -66,9 +66,10 @@ mod ffi {
         pub(crate) nups: u8,
         pub(crate) nparams: u8,
         pub(crate) isvararg: c_char,
+        pub(crate) extraargs: u8,
         pub(crate) istailcall: c_char,
-        pub(crate) ftransfer: u16,
-        pub(crate) ntransfer: u16,
+        pub(crate) ftransfer: c_int,
+        pub(crate) ntransfer: c_int,
         pub(crate) short_src: [c_char; LUA_IDSIZE],
         i_ci: *mut c_void,
     }
@@ -76,7 +77,7 @@ mod ffi {
     const LUA_IDSIZE: usize = 60;
 
     unsafe extern "C" {
-        pub(super) fn lua_newstate(f: lua_Alloc, ud: *mut c_void) -> *mut lua_State;
+        pub(super) fn lua_newstate(f: lua_Alloc, ud: *mut c_void, seed: u32) -> *mut lua_State;
         pub(super) fn lua_getallocf(state: *mut lua_State, ud: *mut *mut c_void) -> lua_Alloc;
         pub(super) fn lua_sethook(state: *mut lua_State, f: lua_Hook, mask: c_int, count: c_int);
         pub(super) fn luaL_requiref(
@@ -200,7 +201,7 @@ mod ffi {
         pub(super) fn luaL_loadstring(state: *mut lua_State, source: *const c_char) -> c_int;
     }
 
-    /// Lua 5.4.8 `luaL_Reg`.
+    /// Lua 5.5.1 `luaL_Reg`.
     #[repr(C)]
     pub(super) struct luaL_Reg {
         pub(crate) name: *const c_char,
@@ -222,7 +223,7 @@ const LUA_TNUMBER: i32 = 3;
 const LUA_TTABLE: i32 = 5;
 const LUA_TSTRING: i32 = 4;
 const LUA_TFUNCTION: i32 = 6;
-const LUA_REGISTRYINDEX: i32 = -1_001_000;
+const LUA_REGISTRYINDEX: i32 = -(i32::MAX / 2 + 1000);
 const LUA_UPVALUE_1: i32 = LUA_REGISTRYINDEX - 1;
 
 struct LuaState {
@@ -375,7 +376,9 @@ impl LuaState {
             exceeded: false,
         });
         let ud: *mut Sandbox = &mut *sandbox;
-        let pointer = unsafe { ffi::lua_newstate(Some(sandbox_alloc), ud.cast()) };
+        // C seeds the hashing of strings with 0, which makes the order of
+        // `pairs()` the same in every run.
+        let pointer = unsafe { ffi::lua_newstate(Some(sandbox_alloc), ud.cast(), 0) };
         if pointer.is_null() {
             return Err(LuaError::StateCreation);
         }
@@ -1665,6 +1668,18 @@ fn c_string(text: &str) -> Result<CString, LuaError> {
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
+
+    /// `lua_getinfo()` writes the whole of Lua 5.5.1's `lua_Debug` (as
+    /// measured with its lua.h), and pseudo-indices lie below its registry.
+    #[test]
+    #[cfg(target_pointer_width = "64")]
+    fn ffi_layout_matches_lua_5_5_1() {
+        assert_eq!(std::mem::size_of::<ffi::lua_Debug>(), 144);
+        assert_eq!(std::mem::offset_of!(ffi::lua_Debug, extraargs), 63);
+        assert_eq!(std::mem::offset_of!(ffi::lua_Debug, ftransfer), 68);
+        assert_eq!(std::mem::offset_of!(ffi::lua_Debug, short_src), 76);
+        assert_eq!(LUA_REGISTRYINDEX, -1_073_742_823);
+    }
 
     /// A protected call may run about a million instructions; C panics
     /// beyond that.
