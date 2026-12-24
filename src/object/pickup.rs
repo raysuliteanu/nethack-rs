@@ -710,6 +710,10 @@ impl Game {
         {
             return false;
         }
+        // Or if it's in use, such as a bag of holding blowing up.
+        if o.in_use {
+            return false;
+        }
         if (self.flags.pickup_thrown && o.how_lost == LOST_THROWN)
             || (self.flags.pickup_stolen && o.how_lost == LOST_STOLEN)
         {

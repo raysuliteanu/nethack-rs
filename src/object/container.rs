@@ -101,6 +101,23 @@ impl Game {
         );
     }
 
+    /// Adds a menu line to pick `object`, shown by its glyph; `ch` 0 is no
+    /// key of its own.
+    fn add_object_choice(&mut self, win: WindowId, object: ObjectId, ch: u8, text: &str) {
+        let glyph = self.object_to_glyph(object);
+        self.add_menu(
+            win,
+            glyph,
+            ch,
+            0,
+            TextAttribute::NONE.0,
+            NO_COLOR,
+            text,
+            MENU_ITEMFLAGS_NONE,
+            true,
+        );
+    }
+
     /// The containers at (`x`, `y`), top first.
     /// C: pickup.c:container_at()
     pub(crate) fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
@@ -460,7 +477,7 @@ impl Game {
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
             for &contained in &conts {
                 let name = self.full_object_name(contained);
-                self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
+                self.add_object_choice(win, contained, 0, &name);
             }
             self.window.end_menu(win, Some("Loot which containers?"));
             let picks = self.select_menu(win, PICK_ANY);
@@ -662,6 +679,10 @@ impl Game {
         if was_unpaid {
             self.add_to_bill(object, false, false, true);
         }
+        // Keep the bag where it is until it's used up below; things landing
+        // at the hero's feet can knock it down a hole, and a change of form
+        // can drop it if it's wielded.
+        self.objects.get_mut(container).in_use = true;
         // One bag of holding into another.
         if self.objects.get(object).kind == BAG_OF_HOLDING {
             let lies = self.objects.get(object).location == crate::object::OBJ_FLOOR;
@@ -1362,7 +1383,11 @@ impl Game {
                 (Task::TakeOut, self.objects.get(container).contents)
             };
             let objects = self.objects.object_chain(head);
-            match self.ask_for_classes(task.verb(), &objects) {
+            // The prompt names the container; the messages about each item
+            // keep the short verb.
+            let prefix = if put_in { "put into " } else { "take out of " };
+            let action = self.query_about(container, prefix, "", "it");
+            match self.ask_for_classes(&action, &objects) {
                 ClassAnswer::Cancelled => return ECMD_OK,
                 ClassAnswer::Menu { everything } => Some(everything),
                 ClassAnswer::Classes(chosen) => {
@@ -1391,7 +1416,6 @@ impl Game {
             .loop_state
             .current_container
             .expect("using a container");
-        let action = if put_in { "Put in" } else { "Take out" };
         self.context.loop_state.pickup_encumbrance = 0;
         let head = |g: &Game| {
             if put_in {
@@ -1407,11 +1431,17 @@ impl Game {
             just_picked: true,
             ..CategoryFlags::default()
         };
-        let prompt = format!("{action} what type of objects?");
+        // Name the container so it's clear what is being loaded or unloaded.
+        let prompt = if put_in {
+            "Put what type of objects into "
+        } else {
+            "Take what type of objects out of "
+        };
         let style = self.flags.menu_style;
         let mut all = earlier.unwrap_or(style != MENU_FULL);
         let mut picks = Vec::new();
         if earlier.is_none() && style == MENU_FULL {
+            let prompt = self.query_about(container, prompt, "?", "it");
             picks = self.query_category(&prompt, head(self), flags, PICK_ANY);
             if picks.is_empty() {
                 return ECMD_OK;
@@ -1476,8 +1506,14 @@ impl Game {
                 include_venom: true,
                 ..ObjectListFlags::default()
             };
+            let prompt = if put_in {
+                "Put what into "
+            } else {
+                "Take what out of "
+            };
+            let prompt = self.query_about(container, prompt, "?", "it");
             let picks = self
-                .query_object_list(&format!("{action} what?"), &allowed, flags, PICK_ANY)
+                .query_object_list(&prompt, &allowed, flags, PICK_ANY)
                 .unwrap_or_default();
             n_looted = picks.len() as i32;
             for (picked, count) in picks {
@@ -1690,8 +1726,15 @@ impl Game {
             if !self.check_capacity(Some(&msg)) && self.able_to_loot(false) {
                 if boxes.len() == 1 || self.options.instance_flags.menu_requested {
                     for &contained in &boxes {
-                        let suffix = " here, tip it?";
-                        let query = self.query_about(contained, "There is ", suffix, "container");
+                        // Only counts where it could be tipped; no menu.
+                        let suffix = if self.count_tip_targets(contained) == 0 {
+                            let at = self.objects.get(contained).position;
+                            let surface = self.surface(at.x, at.y);
+                            format!(" here, tip it onto the {surface}?")
+                        } else {
+                            " here, tip it?".to_owned()
+                        };
+                        let query = self.query_about(contained, "There is ", &suffix, "container");
                         match self.ask_yes_no(&query, "ynq", b'q', true) {
                             b'q' => return ECMD_OK,
                             b'n' => {}
@@ -1778,7 +1821,7 @@ impl Game {
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for &b in boxes {
             let name = self.full_object_name(b);
-            self.add_choice(win, 0, &name, MENU_ITEMFLAGS_NONE);
+            self.add_object_choice(win, b, 0, &name);
         }
         if self.hero_extras.inventory.is_some() {
             self.add_menu_text(win, "");
@@ -1901,6 +1944,8 @@ impl Game {
                     self.urgent_message(&format!(
                         "As {name} {tumble} inside, you are blasted by a magical explosion!"
                     ));
+                    // Keep the bag until it's used up below.
+                    self.objects.get_mut(t).in_use = true;
                     // If putting one bag of holding into another, first blow
                     // up the one going in, then the one it's going into.
                     if self.objects.get(object).kind == BAG_OF_HOLDING {
@@ -1956,27 +2001,29 @@ impl Game {
     }
 
     /// Asks where to tip `box_`: a carried container, or `Some(None)`
-    /// for the floor; `None` if cancelled.
+    /// for the floor, without asking when there is nothing but the floor;
+    /// `None` if cancelled.
     /// C: pickup.c:tipcontainer_gettarget()
     fn tip_container_target(&mut self, box_: ObjectId) -> Option<Option<ObjectId>> {
+        if self.count_tip_targets(box_) == 0 {
+            return Some(None); // Nothing but the floor.
+        }
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        self.add_choice(win, b'-', "on the floor", MENU_ITEMFLAGS_SELECTED);
+        // Tipping onto the floor does not need free hands.
+        let hero = self.hero.position;
+        let surface = self.surface(hero.x, hero.y);
+        self.add_choice(
+            win,
+            b'-',
+            &format!("on the {surface}"),
+            MENU_ITEMFLAGS_SELECTED,
+        );
         self.add_menu_text(win, "");
         // The container each menu line picks.
         let mut lines: Vec<Option<ObjectId>> = vec![None, None];
         let mut hands = None;
-        for object in self.objects.object_chain(self.hero_extras.inventory) {
-            let o = self.objects.get(object);
-            let object_type = o.kind;
-            if object == box_
-                || !Self::is_container(object_type)
-                || (object_type == BAG_OF_TRICKS
-                    && o.description_known
-                    && self.catalog.object_types.types[object_type.index()].name_known)
-            {
-                continue;
-            }
+        for object in self.tip_target_candidates(box_) {
             let hands_available = match hands {
                 Some(h) => h,
                 None => *hands.insert(self.hero_has_hands()),
@@ -1985,11 +2032,23 @@ impl Game {
             let excluded = !hands_available || (o.locked && o.lock_known);
             let letter = o.inventory_letter as u8;
             let name = self.full_object_name(object);
-            if excluded {
-                self.add_menu_text(win, &format!("    {name}"));
+            let glyph = self.object_to_glyph(object);
+            let (letter, text) = if excluded {
+                (0, format!("    {name}"))
             } else {
-                self.add_choice(win, letter, &name, MENU_ITEMFLAGS_NONE);
-            }
+                (letter, name)
+            };
+            self.add_menu(
+                win,
+                glyph,
+                letter,
+                0,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                &text,
+                MENU_ITEMFLAGS_NONE,
+                !excluded,
+            );
             lines.push(Some(object));
         }
         let name = self.full_object_name(box_);
@@ -1998,6 +2057,42 @@ impl Game {
         let picks = self.select_menu(win, PICK_ONE);
         self.destroy_window(win);
         picks.map(|picks| picks.iter().find_map(|p| lines[p.line]))
+    }
+
+    /// How many carried containers `box_` could be tipped into; asks, as
+    /// the menu will again, whether the hero has hands for it.
+    /// C: pickup.c:tipcontainer_gettarget()
+    fn count_tip_targets(&mut self, box_: ObjectId) -> usize {
+        let mut count = 0;
+        let mut hands = None;
+        for object in self.tip_target_candidates(box_) {
+            let hands_available = match hands {
+                Some(h) => h,
+                None => *hands.insert(self.hero_has_hands()),
+            };
+            let o = self.objects.get(object);
+            if hands_available && !(o.locked && o.lock_known) {
+                count += 1;
+            }
+        }
+        count
+    }
+
+    /// The carried containers other than `box_` that tipping it offers,
+    /// leaving out a known bag of tricks.
+    /// C: pickup.c:tipcontainer_gettarget()
+    fn tip_target_candidates(&self, box_: ObjectId) -> Vec<ObjectId> {
+        let mut candidates = self.objects.object_chain(self.hero_extras.inventory);
+        candidates.retain(|&object| {
+            let o = self.objects.get(object);
+            let object_type = o.kind;
+            object != box_
+                && Self::is_container(object_type)
+                && !(object_type == BAG_OF_TRICKS
+                    && o.description_known
+                    && self.catalog.object_types.types[object_type.index()].name_known)
+        });
+        candidates
     }
 
     /// Whether container `box_` can be tipped, into `target` if given;

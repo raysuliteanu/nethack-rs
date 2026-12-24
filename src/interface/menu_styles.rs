@@ -122,22 +122,41 @@ impl Game {
         objects.any(|&object| self.objects.get(object).previously_picked_up)
     }
 
-    /// Shows what there is at a spot or in a container.
+    /// Shows what there is at a spot or in a container; false if a blind
+    /// hero touched a cockatrice corpse among it, which stops the listing.
     /// C: pickup.c:simple_look()
-    fn list_objects(&mut self, objects: &[ObjectId]) {
+    fn list_objects(&mut self, objects: &[ObjectId]) -> bool {
+        let touches = |g: &Self, object: ObjectId| {
+            g.objects.get(object).location != crate::object::OBJ_INVENT
+                && g.will_feel_cockatrice(object)
+        };
         if let &[only] = objects {
             let name = self.full_object_name(only);
             self.print_message(&name);
-            return;
+            if touches(self, only) {
+                self.feel_cockatrice(only);
+                return false;
+            }
+            return true;
         }
         let window = self.window.create_window(WindowKind::Menu);
         self.window.put_string(window, TextAttribute::NONE, "");
+        let mut touched = None;
         for &object in objects {
             let name = self.full_object_name(object);
             self.window.put_string(window, TextAttribute::NONE, &name);
+            if touches(self, object) {
+                touched = Some(object);
+                break;
+            }
         }
         self.window.display_window(window, true);
         self.destroy_window(window);
+        if let Some(object) = touched {
+            self.feel_cockatrice(object);
+            return false;
+        }
+        true
     }
 
     /// Asks which classes of `objects` to `action`.
@@ -175,7 +194,11 @@ impl Game {
                     b'A' => chosen.one_at_a_time = true,
                     b'a' => chosen.everything = true,
                     b':' => {
-                        self.list_objects(objects);
+                        // Stop after a dangerous touch, even if the hero
+                        // survives.
+                        if !self.list_objects(objects) {
+                            return ClassAnswer::Cancelled;
+                        }
                         let first = self.objects.get(first);
                         if first.location == crate::object::OBJ_CONTAINED
                             && let Some(container) = first.container
