@@ -17,7 +17,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO, RoomKind};
 use crate::dungeon::trap::TT_BURIEDBALL;
-use crate::game::{Game, ObjectId};
+use crate::game::{Game, HeroExtras, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
 use nethack_data::support::coord::Coord;
@@ -240,7 +240,7 @@ impl Game {
         let property = &mut self.hero.properties[TELEPORT];
         property.intrinsic = old_property.intrinsic;
         property.extrinsic = old_property.extrinsic;
-        self.forget_teleport_pretence(&old_spells);
+        self.hero_extras.forget_teleport_pretence(&old_spells);
         result
     }
 
@@ -302,16 +302,6 @@ impl Game {
             spell.id = SPE_TELEPORT_AWAY;
             spell.level = level as _;
             spell.retention = KEEN;
-        }
-    }
-
-    /// Undoes `pretend_teleport_spell()`, given the spells before it.
-    /// C: spell.c:tport_spell()
-    fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::KnownSpell]) {
-        for (spell, old) in self.hero_extras.spellbook.iter_mut().zip(old_spells) {
-            if spell.id != old.id {
-                *spell = *old;
-            }
         }
     }
 
@@ -396,7 +386,7 @@ impl Game {
             .can_teleport();
         if !able || (level < if wizard { 8 } else { 12 } && !natural) {
             // Try to use the spell.
-            let spell = self.spell_index(SPE_TELEPORT_AWAY);
+            let spell = self.hero_extras.spell_index(SPE_TELEPORT_AWAY);
             let fresh = spell.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10);
             casts = fresh && !self.confusion();
             if !casts {
@@ -1131,5 +1121,17 @@ impl Game {
         self.invocation_message();
         self.options.accessibility.notices_blocked -= 1;
         self.notice_all_monsters(true);
+    }
+}
+
+impl HeroExtras {
+    /// Undoes `pretend_teleport_spell()`, given the spells before it.
+    /// C: spell.c:tport_spell()
+    fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::KnownSpell]) {
+        for (spell, old) in self.spellbook.iter_mut().zip(old_spells) {
+            if spell.id != old.id {
+                *spell = *old;
+            }
+        }
     }
 }

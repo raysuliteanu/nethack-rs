@@ -737,7 +737,7 @@ impl Game {
         } else {
             if toss == Toss::HandTossedAmmo && class != GEM_CLASS {
                 let weapon_type = self.weapon_type(Some(object));
-                let needed = an(self.skill_name(weapon_type));
+                let needed = an(self.hero_extras.skill_name(weapon_type));
                 let what = self.weapon_description(object);
                 let hand = self.body_part(HAND);
                 self.print_message(&format!(
@@ -2314,7 +2314,9 @@ impl Game {
                 let name = self.object_name(object);
                 let whose = crate::object::names::grammar::possessive(&self.the_upper(&name));
                 self.verbalize(&format!("{whose} part in this is finished."));
-                let god = self.alignment_god_name(self.hero.base_alignments[1]);
+                let god = self
+                    .hero_extras
+                    .alignment_god_name(self.hero.base_alignments[1]);
                 self.verbalize(&format!(
                     "We will guard it in case it is ever needed again, {god} forbid."
                 ));

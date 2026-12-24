@@ -601,7 +601,7 @@ impl Game {
                 _ => self.hero_extras.role.name.male.unwrap_or_default(),
             };
             let level = self.rng.below_on_display_rng(30) + 1;
-            let rank = self.rank_of(level, female);
+            let rank = self.hero_extras.rank_of(level, female);
             let bogus = self.bogus_monster_name();
             let rogue = if self.rng.below(3) == 0 {
                 "Glenn Wichman"

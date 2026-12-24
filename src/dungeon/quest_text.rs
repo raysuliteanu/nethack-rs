@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::hero::role::alignment_text;
 use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
@@ -197,7 +197,10 @@ impl Game {
                             if b"dlno".contains(&arg.to_ascii_lowercase()) =>
                         {
                             let what = String::from_utf8_lossy(&buf).into_owned();
-                            buf = self.quest_text_pronoun(arg, &what, m).into_bytes();
+                            buf = self
+                                .hero_extras
+                                .quest_text_pronoun(arg, &what, m)
+                                .into_bytes();
                             i += 1;
                         }
                         Some(m @ (b'P' | b'p')) => {
@@ -259,8 +262,11 @@ impl Game {
                     .unwrap_or_default()
                     .to_owned(),
             },
-            b'r' => self.rank_of(self.hero.experience_level, female).to_owned(),
-            b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
+            b'r' => self
+                .hero_extras
+                .rank_of(self.hero.experience_level, female)
+                .to_owned(),
+            b'R' => self.hero_extras.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
             b'G' => {
@@ -268,8 +274,8 @@ impl Game {
             }
             b'a' => alignment_text(original).to_owned(),
             b'A' => alignment_text(self.hero.alignment.kind).to_owned(),
-            b'd' => self.alignment_god_name(original).to_owned(),
-            b'D' => self.alignment_god_name(1).to_owned(),
+            b'd' => self.hero_extras.alignment_god_name(original).to_owned(),
+            b'D' => self.hero_extras.alignment_god_name(1).to_owned(),
             b'C' => "chaotic".to_owned(),
             b'N' => "neutral".to_owned(),
             b'L' => "lawful".to_owned(),
@@ -318,12 +324,14 @@ impl Game {
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
     }
+}
 
+impl HeroExtras {
     /// The pronoun for `who`, the deity or another quest figure, or the
     /// artifact called `name`, in the case that `which` asks for.
     /// C: questpgr.c:qtext_pronoun()
     fn quest_text_pronoun(&self, who: u8, name: &str, which: u8) -> String {
-        let status = &self.hero_extras.quest_status;
+        let status = &self.quest_status;
         let gender = match who {
             b'd' => status.god_gender,
             b'l' => status.leader_gender,

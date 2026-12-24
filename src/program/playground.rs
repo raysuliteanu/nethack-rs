@@ -18,7 +18,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::dungeon::LevelAddress;
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 
 /// Where a game keeps its files.
 #[derive(Clone, Debug)]
@@ -464,13 +464,8 @@ impl Game {
     fn lock_name(&self) -> String {
         match &self.program.numbered_lock {
             Some(name) => name.clone(),
-            None => self.player_file_name(),
+            None => self.hero_extras.player_file_name(),
         }
-    }
-
-    /// What files of the player are named after.
-    fn player_file_name(&self) -> String {
-        regularize(&format!("{}{}", user_id(), self.hero_extras.player_name))
     }
 
     /// C: files.c:set_levelfile_name()
@@ -623,7 +618,7 @@ impl Game {
         } else {
             ""
         };
-        format!("save/{}{error}", self.player_file_name())
+        format!("save/{}{error}", self.hero_extras.player_file_name())
     }
 
     /// C: files.c:delete_savefile()
@@ -726,6 +721,13 @@ impl Game {
         } else {
             '-'
         }
+    }
+}
+
+impl HeroExtras {
+    /// What files of the player are named after.
+    fn player_file_name(&self) -> String {
+        regularize(&format!("{}{}", user_id(), self.player_name))
     }
 }
 

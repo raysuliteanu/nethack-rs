@@ -300,10 +300,10 @@ impl Game {
             let change = self.rng.below(5) - 2;
             let after = (before + change)
                 .min(self.attribute_maximum(i))
-                .max(self.attribute_minimum(i));
+                .max(self.hero_extras.attribute_minimum(i));
             self.hero.attribute_max.values[i] = after as i8;
             let value = i32::from(self.hero.attributes.values[i]) * after / before;
-            self.hero.attributes.values[i] = value.max(self.attribute_minimum(i)) as i8;
+            self.hero.attributes.values[i] = value.max(self.hero_extras.attribute_minimum(i)) as i8;
         }
 
         // New hit points: remove what levels gave from any extra accumulated,

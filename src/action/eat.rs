@@ -13,7 +13,7 @@
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Context, Game, ObjectId};
+use crate::game::{Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -663,11 +663,6 @@ impl Game {
             self.use_up_count(piece, 1);
         }
         self.context.clear_victual();
-    }
-
-    /// C macro: eat.c:CANNIBAL_ALLOWED()
-    fn cannibal_allowed(&self) -> bool {
-        self.hero_extras.role.species == PM_CAVE_DWELLER || self.hero_extras.race.species == PM_ORC
     }
 
     /// If the hero has fainted, wakes them up.
@@ -1449,6 +1444,13 @@ impl Game {
                 self.context.action.meal.required_time = self.context.action.meal.used_time;
             }
         }
+    }
+}
+
+impl HeroExtras {
+    /// C macro: eat.c:CANNIBAL_ALLOWED()
+    fn cannibal_allowed(&self) -> bool {
+        self.role.species == PM_CAVE_DWELLER || self.race.species == PM_ORC
     }
 }
 

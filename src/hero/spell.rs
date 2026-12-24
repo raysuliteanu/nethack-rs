@@ -12,7 +12,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::Terrain;
-use crate::game::{Context, Game, ObjectId};
+use crate::game::{Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
 use crate::interface::window::WindowKind;
@@ -465,7 +465,7 @@ impl Game {
                 7 => -8 * delay,
                 _ => panic!("Unknown spellbook level {level}, book {};", book_type.0),
             } as i8;
-            let known = self.spell_index(book_type);
+            let known = self.hero_extras.spell_index(book_type);
             if known.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10) {
                 let name = self.spell_name(book_type);
                 self.you(&format!("know \"{name}\" quite well already."));
@@ -544,7 +544,7 @@ impl Game {
     /// C: spell.c:losespells()
     pub(crate) fn lose_spells(&mut self) {
         self.context.forget_book();
-        let n = self.spell_count() as i32;
+        let n = self.hero_extras.spell_count() as i32;
         let mut bolt_index = self.rng.below(n + 1);
         if self.confusion() {
             bolt_index = bolt_index.max(self.rng.below(n + 1));
@@ -585,32 +585,19 @@ pub(super) enum SpellKnowledge {
 
 // Casting.
 impl Game {
-    /// How well the hero knows the spell of book type `object_type`.
-    /// C: spell.c:known_spell()
-    pub(super) fn spell_knowledge(&self, object_type: ObjectTypeId) -> SpellKnowledge {
-        match self
-            .spell_index(object_type)
-            .map(|i| self.hero_extras.spellbook[i].retention)
-        {
-            None => SpellKnowledge::Unknown,
-            Some(retention) if retention > KEEN / 10 => SpellKnowledge::Fresh,
-            Some(1..) => SpellKnowledge::GoingStale,
-            Some(_) => SpellKnowledge::Forgotten,
-        }
-    }
-
     /// The hero learns the spell of book type `object_type` without a book, or
     /// relearns it: its letter, if that does anything.
     /// C: spell.c:force_learn_spell()
     pub(super) fn learn_spell_at_once(&mut self, object_type: ObjectTypeId) -> Option<u8> {
         if matches!(object_type, SPE_BLANK_PAPER | SPE_BOOK_OF_THE_DEAD)
-            || self.spell_knowledge(object_type) == SpellKnowledge::Fresh
+            || self.hero_extras.spell_knowledge(object_type) == SpellKnowledge::Fresh
         {
             return None;
         }
         let i = self
+            .hero_extras
             .spell_index(object_type)
-            .unwrap_or_else(|| self.spell_count());
+            .unwrap_or_else(|| self.hero_extras.spell_count());
         if i >= self.hero_extras.spellbook.len() {
             self.impossible("Too many spells memorized");
             return None;
@@ -623,12 +610,6 @@ impl Game {
             retention: KEEN, // Set spl_book[i].sp_know to KEEN.
         };
         Some(spell_letter(i))
-    }
-
-    /// Which of the hero's spells is type `object_type`.
-    /// C: spell.c:spell_idx()
-    pub(crate) fn spell_index(&self, object_type: ObjectTypeId) -> Option<usize> {
-        (0..self.spell_count()).find(|&i| self.hero_extras.spellbook[i].id == object_type)
     }
 
     /// The skill level the hero has in spells like `object_type`.
@@ -663,7 +644,7 @@ impl Game {
     /// The spell the player picks to cast.
     /// C: spell.c:getspell()
     fn get_spell(&mut self) -> Option<usize> {
-        let spell_count = self.spell_count();
+        let spell_count = self.hero_extras.spell_count();
         if spell_count == 0 {
             self.you("don't know any spells right now.");
             return None;
@@ -1067,7 +1048,7 @@ impl Game {
     /// `at_hero`.
     /// C: spell.c:spelleffects()
     pub(crate) fn spell_effects(&mut self, object_type: ObjectTypeId, at_hero: bool) -> i32 {
-        let Some(spell) = self.spell_index(object_type) else {
+        let Some(spell) = self.hero_extras.spell_index(object_type) else {
             return ECMD_OK;
         };
         let energy = match self.spell_effects_check(spell) {
@@ -1342,7 +1323,7 @@ impl Game {
     /// The `+` command.
     /// C: spell.c:dovspell()
     pub(crate) fn view_spells_command(&mut self) -> i32 {
-        if self.spell_count() == 0 {
+        if self.hero_extras.spell_count() == 0 {
             self.you("don't know any spells right now.");
             return ECMD_OK;
         }
@@ -1410,7 +1391,7 @@ impl Game {
     /// C: spell.c:sortspells()
     /// C: spell.c:spell_cmp()
     fn sort_spells(&mut self, sort_mode: usize, order: &mut [usize]) -> usize {
-        let n = self.spell_count();
+        let n = self.hero_extras.spell_count();
         if sort_mode == SORTBY_CURRENT || n < 2 {
             return sort_mode;
         }
@@ -1455,7 +1436,7 @@ impl Game {
     /// Writes the hero's spells to the dumplog.
     /// C: spell.c:show_spells()
     pub(crate) fn dump_spells(&mut self) {
-        if self.spell_count() == 0 {
+        if self.hero_extras.spell_count() == 0 {
             self.print_message("You didn't know any spells.");
             self.print_message_even_if_blank("");
             return;
@@ -1485,7 +1466,7 @@ impl Game {
             heading.push_str(&format!("{separator}{:>6}", "turns"));
         }
         self.add_menu_heading(win, &heading);
-        let n = self.spell_count();
+        let n = self.hero_extras.spell_count();
         for (position, &i) in order[..n].iter().enumerate() {
             let KnownSpell {
                 id: sp_id,
@@ -1662,11 +1643,37 @@ impl Game {
         format!("{}%-{percent}%", percent - accuracy + 1)
     }
 
+    /// C: spell.c:spell_skilltype()
+    pub(crate) fn spell_skill_type(&self, book_type: ObjectTypeId) -> SkillKind {
+        SkillKind(self.catalog.object_types.types[book_type.index()].subtype)
+    }
+}
+
+impl HeroExtras {
+    /// How well the hero knows the spell of book type `object_type`.
+    /// C: spell.c:known_spell()
+    pub(super) fn spell_knowledge(&self, object_type: ObjectTypeId) -> SpellKnowledge {
+        match self
+            .spell_index(object_type)
+            .map(|i| self.spellbook[i].retention)
+        {
+            None => SpellKnowledge::Unknown,
+            Some(retention) if retention > KEEN / 10 => SpellKnowledge::Fresh,
+            Some(1..) => SpellKnowledge::GoingStale,
+            Some(_) => SpellKnowledge::Forgotten,
+        }
+    }
+
+    /// Which of the hero's spells is type `object_type`.
+    /// C: spell.c:spell_idx()
+    pub(crate) fn spell_index(&self, object_type: ObjectTypeId) -> Option<usize> {
+        (0..self.spell_count()).find(|&i| self.spellbook[i].id == object_type)
+    }
+
     /// Spell knowledge fades a turn.
     /// C: spell.c:age_spells()
     pub(crate) fn age_spells(&mut self) {
         for spell in self
-            .hero_extras
             .spellbook
             .iter_mut()
             .take(crate::hero::new_hero::MAXSPELL)
@@ -1682,12 +1689,7 @@ impl Game {
     /// C: spell.c:num_spells()
     pub(crate) fn spell_count(&self) -> usize {
         (0..MAXSPELL)
-            .find(|&i| self.hero_extras.spellbook[i].id == NO_SPELL)
+            .find(|&i| self.spellbook[i].id == NO_SPELL)
             .unwrap_or(MAXSPELL)
-    }
-
-    /// C: spell.c:spell_skilltype()
-    pub(crate) fn spell_skill_type(&self, book_type: ObjectTypeId) -> SkillKind {
-        SkillKind(self.catalog.object_types.types[book_type.index()].subtype)
     }
 }

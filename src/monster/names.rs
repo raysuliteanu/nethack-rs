@@ -241,8 +241,11 @@ impl Game {
                 name_at_start = true;
             }
         } else if monster_type.is_player_monster() && !self.topology.in_endgame(self.hero.level) {
-            let rank =
-                self.rank_title_of(i32::from(level), monster_type.species_index_of(), female);
+            let rank = self.hero_extras.rank_title_of(
+                i32::from(level),
+                monster_type.species_index_of(),
+                female,
+            );
             buf.push_str(&rank.to_lowercase());
             name_at_start = false;
         } else {

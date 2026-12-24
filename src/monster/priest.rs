@@ -849,11 +849,11 @@ impl Game {
         );
         match self.rng.below(3) {
             0 => {
-                let god = self.alignment_god_name(alignment);
+                let god = self.hero_extras.alignment_god_name(alignment);
                 self.print_message(&format!("{god} roars in anger:  \"Thou shalt suffer!\""));
             }
             1 => {
-                let god = self.alignment_god_name(alignment);
+                let god = self.hero_extras.alignment_god_name(alignment);
                 let gods = nethack_data::support::util::s_suffix(god.as_bytes());
                 let gods = String::from_utf8_lossy(&gods);
                 self.print_message(&format!(
@@ -861,7 +861,7 @@ impl Game {
                 ));
             }
             _ => {
-                let god = self.alignment_god_name(alignment);
+                let god = self.hero_extras.alignment_god_name(alignment);
                 self.print_message(&format!("{god} roars:  \"Thou dost profane my shrine!\""));
             }
         }

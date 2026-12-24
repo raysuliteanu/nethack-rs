@@ -1917,7 +1917,9 @@ impl Game {
             (approach, range_min, range_max) = self.balks_at_approaching(approach, monster);
             if !should_see
                 && self.can_track(&t)
-                && let Some(spot) = self.hero_trail_near(Coord { x: old_x, y: old_y })
+                && let Some(spot) = self
+                    .hero_extras
+                    .hero_trail_near(Coord { x: old_x, y: old_y })
             {
                 goal = spot;
             }

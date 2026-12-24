@@ -15,7 +15,7 @@
 //! C: wintty.c
 //! C: restore.c
 
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::hero::role::*;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
@@ -137,24 +137,6 @@ impl Game {
         } = value;
     }
 
-    /// Whether `at` of `aspect` goes with the other `choices`, and the player has
-    /// not ruled it out.
-    /// C: role.c:setup_rolemenu()
-    /// C: role.c:setup_racemenu()
-    /// C: role.c:setup_gendmenu()
-    /// C: role.c:setup_algnmenu()
-    fn is_acceptable(&self, aspect: usize, at: i32, choices: [i32; 4]) -> bool {
-        let mut choices = choices;
-        choices[aspect] = at;
-        let [role, race, gender, alignment] = choices;
-        let filter = &self.hero_extras.role_filter;
-        ok_role(filter, role, race, gender, alignment)
-            && ok_race(filter, role, race, gender, alignment)
-            && (matches!(aspect, ASPECT_RACE | ASPECT_ALIGNMENT)
-                || ok_gender(filter, role, race, gender))
-            && (aspect == ASPECT_GENDER || ok_align(filter, role, race, alignment))
-    }
-
     /// The lines of a menu for every acceptable choice of `aspect`; or, if it is
     /// to say which are `unacceptable`, for all of them.
     /// C: role.c:setup_rolemenu()
@@ -170,7 +152,7 @@ impl Game {
         let mut last_key = 0;
         let mut lines = Vec::new();
         for at in 0..count_of(aspect) {
-            let is_acceptable = self.is_acceptable(aspect, at, choices);
+            let is_acceptable = self.hero_extras.is_acceptable(aspect, at, choices);
             if !unacceptable && !is_acceptable {
                 continue;
             }
@@ -852,6 +834,26 @@ impl Game {
         self.delete_level_files();
         self.window.exit_windows((!why.is_empty()).then_some(why));
         self.end_program();
+    }
+}
+
+impl HeroExtras {
+    /// Whether `at` of `aspect` goes with the other `choices`, and the player has
+    /// not ruled it out.
+    /// C: role.c:setup_rolemenu()
+    /// C: role.c:setup_racemenu()
+    /// C: role.c:setup_gendmenu()
+    /// C: role.c:setup_algnmenu()
+    fn is_acceptable(&self, aspect: usize, at: i32, choices: [i32; 4]) -> bool {
+        let mut choices = choices;
+        choices[aspect] = at;
+        let [role, race, gender, alignment] = choices;
+        let filter = &self.role_filter;
+        ok_role(filter, role, race, gender, alignment)
+            && ok_race(filter, role, race, gender, alignment)
+            && (matches!(aspect, ASPECT_RACE | ASPECT_ALIGNMENT)
+                || ok_gender(filter, role, race, gender))
+            && (aspect == ASPECT_GENDER || ok_align(filter, role, race, alignment))
     }
 }
 

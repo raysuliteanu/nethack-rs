@@ -1031,7 +1031,7 @@ impl Game {
             } else {
                 ""
             };
-            let name = self.skill_name(SkillKind(skill as i8));
+            let name = self.hero_extras.skill_name(SkillKind(skill as i8));
             self.you(&format!("forget {some}your training in {name}."));
         }
     }

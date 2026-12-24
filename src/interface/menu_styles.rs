@@ -269,7 +269,7 @@ impl Game {
             return false;
         }
         let missing = match class {
-            ARMOR_CLASS if !self.wears_armor() => {
+            ARMOR_CLASS if !self.hero_extras.wears_armor() => {
                 self.you("are not wearing any armor.");
                 return true;
             }

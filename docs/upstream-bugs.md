@@ -317,7 +317,7 @@ fix-up working.
 - **Fix:** read into a local buffer and copy the name.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `19c85c198` (2026-06-06,
   "Don't overflow svp.plname on restore"). No report needed.
-- **Port:** was bug-compatible in `Game::restore_player_name()`.
+- **Port:** was bug-compatible in `HeroExtras::restore_player_name()`.
 - Fixed in NetHack 5.0.1 (by that commit: `get_plname_from_file()` reads into
   a local buffer and copies no more than its caller's buffer holds, and
   `restgamestate()` gives an empty `svp.pl_character` the role's name); the

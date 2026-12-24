@@ -451,7 +451,9 @@ impl Game {
         let female = female || name == "Janet";
         self.monsters.get_mut(monster).female = female;
         let level = i32::from(self.monsters.get(monster).level);
-        let title = self.rank_title_of(level, Species(t.index as i16), female);
+        let title = self
+            .hero_extras
+            .rank_title_of(level, Species(t.index as i16), female);
         format!("{name} the {title}")
     }
 

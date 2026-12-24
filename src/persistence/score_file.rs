@@ -814,7 +814,7 @@ impl Game {
                     rank @ FIRST_RANK..31 => {
                         let rank = i32::from(rank - FIRST_RANK) + 1;
                         let level = crate::interface::status_line::rank_to_level(rank);
-                        let title = self.rank_of(level, achievement < 0);
+                        let title = self.hero_extras.rank_of(level, achievement < 0);
                         let title = title.to_lowercase().replace(' ', "_");
                         return Some(format!("attained_the_rank_of_{title}"));
                     }

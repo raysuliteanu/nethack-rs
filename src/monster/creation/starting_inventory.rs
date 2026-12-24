@@ -465,7 +465,9 @@ impl Game {
                 }
             }
         } else if monster_type.sound == MS_PRIEST
-            || self.quest_monster_represents_role(monster_type, PM_CLERIC)
+            || self
+                .hero_extras
+                .quest_monster_represents_role(monster_type, PM_CLERIC)
         {
             let object = self.make_object(MACE, false, false);
             let special = self.rng.roll(3);
@@ -706,7 +708,9 @@ impl Game {
                         self.give_monster_object(monster, object_type);
                     }
                 } else if monster_type.sound == MS_PRIEST
-                    || self.quest_monster_represents_role(&monster_type, PM_CLERIC)
+                    || self
+                        .hero_extras
+                        .quest_monster_represents_role(&monster_type, PM_CLERIC)
                 {
                     let object_type = if self.rng.below(7) != 0 {
                         ROBE
@@ -719,7 +723,10 @@ impl Game {
                     self.give_monster_object(monster, SMALL_SHIELD);
                     let amount = i64::from(self.rng.range(10, 20));
                     self.give_monster_gold(monster, amount);
-                } else if self.quest_monster_represents_role(&monster_type, PM_MONK) {
+                } else if self
+                    .hero_extras
+                    .quest_monster_represents_role(&monster_type, PM_MONK)
+                {
                     let object_type = if self.rng.below(11) != 0 {
                         ROBE
                     } else {

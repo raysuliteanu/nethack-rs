@@ -15,7 +15,7 @@
 
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -244,11 +244,6 @@ impl Game {
             self.map_invisible(x, y);
         }
         true
-    }
-
-    /// C macro: skills.h:martial_bonus()
-    fn knows_martial_arts(&self) -> bool {
-        matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
     }
 
     /// C: uhitm.c:do_attack()
@@ -648,7 +643,13 @@ impl Game {
             // mastr:  +3   +6
             // grand:  +3   +7
             let level = i32::from(level.max(P_UNSKILLED)) - 1; // Unskilled => 0.
-            (level + 2) * if self.knows_martial_arts() { 2 } else { 1 } / 2
+            (level + 2)
+                * if self.hero_extras.knows_martial_arts() {
+                    2
+                } else {
+                    1
+                }
+                / 2
         } else {
             match level {
                 P_BASIC => 0,
@@ -693,7 +694,13 @@ impl Game {
             // mastr:  +2   +7
             // grand:  +3   +9
             let level = i32::from(level.max(P_UNSKILLED)) - 1; // Unskilled => 0.
-            (level + 1) * if self.knows_martial_arts() { 3 } else { 1 } / 2
+            (level + 1)
+                * if self.hero_extras.knows_martial_arts() {
+                    3
+                } else {
+                    1
+                }
+                / 2
         } else {
             match level {
                 P_BASIC => 0,
@@ -775,7 +782,7 @@ impl Game {
                 bonus += self.weapon_to_hit(weapon, Creature::Monster(monster));
             }
             bonus += self.skill_to_hit_bonus(weapon);
-        } else if attack_kind == AT_KICK && self.knows_martial_arts() {
+        } else if attack_kind == AT_KICK && self.hero_extras.knows_martial_arts() {
             bonus += self.skill_to_hit_bonus(None);
         }
         (bonus, penalty)
@@ -1322,7 +1329,11 @@ impl Game {
         } else {
             // Note: 1..2 or 1..4 can be substantially increased by strength
             // bonus or skill bonus, usually both.
-            let sides = if self.knows_martial_arts() { 4 } else { 2 };
+            let sides = if self.hero_extras.knows_martial_arts() {
+                4
+            } else {
+                2
+            };
             blow.damage = self.rng.roll(sides);
             blow.uses_skill = true;
             blow.trains_skill = blow.damage > 1;
@@ -2572,5 +2583,12 @@ impl Game {
             self.set_helpless_reason(monster, "frozen", true);
             self.context.loop_state.can_move_message = None;
         }
+    }
+}
+
+impl HeroExtras {
+    /// C macro: skills.h:martial_bonus()
+    fn knows_martial_arts(&self) -> bool {
+        matches!(self.role.species, PM_SAMURAI | PM_MONK)
     }
 }

@@ -576,7 +576,7 @@ impl Game {
             String::new()
         };
         let level = self.hero.experience_level;
-        let rank = self.rank_of(level, female);
+        let rank = self.hero_extras.rank_of(level, female);
         let role = self.role_name();
         let race = &self.hero_extras.race;
         // If rank title matches role name, omit the latter ("a Wizard").
@@ -605,7 +605,7 @@ impl Game {
             ""
         };
         let are = if over { "were" } else { "are" };
-        let god = self.alignment_god_name(alignment);
+        let god = self.hero_extras.alignment_god_name(alignment);
         let kind = alignment_text(alignment);
         self.report_line(
             report,
@@ -616,7 +616,7 @@ impl Game {
             .into_iter()
             .filter(|&other| other != alignment)
             .map(|other| {
-                let god = self.alignment_god_name(other);
+                let god = self.hero_extras.alignment_god_name(other);
                 format!("{god} ({})", alignment_text(other))
             })
             .collect();
@@ -1450,7 +1450,7 @@ impl Game {
             self.skill_level_name(skill).to_lowercase()
         };
         let with = if has { "skill with" } else { "in" };
-        let name = self.skill_name(skill);
+        let name = self.hero_extras.skill_name(skill);
         let mut text = format!("{how} {with} {name}");
         if self.hero.two_weapon {
             self.report_two_weapon_skill(report, skill, &text);
@@ -1489,7 +1489,7 @@ impl Game {
             let is_second = skill == second && first != second;
             let level = self.skill_level(skill);
             let has = level != P_UNSKILLED && level != P_SKILLED;
-            let name = self.skill_name(skill);
+            let name = self.hero_extras.skill_name(skill);
             match both.cmp(&level) {
                 std::cmp::Ordering::Less => {
                     let start = format!("Your skill in {name} ");
@@ -1536,10 +1536,10 @@ impl Game {
         }
         let mut advancing = Vec::new();
         if self.can_advance(first) {
-            advancing.push(self.skill_name(first));
+            advancing.push(self.hero_extras.skill_name(first));
         }
         if second != first && self.can_advance(second) {
-            advancing.push(self.skill_name(second));
+            advancing.push(self.hero_extras.skill_name(second));
         }
         if self.can_advance(P_TWO_WEAPON_COMBAT) {
             advancing.push("two weapons");
@@ -2022,7 +2022,7 @@ impl Game {
             let text = " reduced poison gas damage";
             self.report_fact(report, "You ", "take", "took", text);
         }
-        if self.spell_count() != 0 {
+        if self.hero_extras.spell_count() != 0 {
             // Skip if no spells are known yet. Greatly simplified edition of
             // percent_success(spell.c); just metallic armor and robe.
             let metal = self
@@ -2184,7 +2184,9 @@ impl Game {
                 4.. => "very ",
                 _ => "",
             };
-            let god = self.alignment_god_name(self.hero.alignment.kind);
+            let god = self
+                .hero_extras
+                .alignment_god_name(self.hero.alignment.kind);
             let exactly = self.wizard_note(self.hero.god_anger.into());
             self.report_fact(
                 report,
@@ -2481,7 +2483,7 @@ impl Game {
                 rank => {
                     // The first rank achievement is 23.
                     let level = crate::interface::status_line::rank_to_level(i32::from(rank) - 22);
-                    let title = self.rank_of(level, achievement < 0);
+                    let title = self.hero_extras.rank_of(level, achievement < 0);
                     self.you_did(report, &format!("attained the rank of {title}"));
                     continue;
                 }

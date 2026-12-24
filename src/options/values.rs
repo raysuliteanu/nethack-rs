@@ -16,7 +16,7 @@ use super::{
 };
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
 use crate::flags::*;
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::interface::colors::{attribute_name, collapsed, style_name};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::NO_COLOR;
@@ -387,7 +387,7 @@ impl Game {
             O::Autounlock => return self.set_autounlock(negated, value),
             O::Boulder => return self.set_boulder(text),
             O::Catname | O::Dogname | O::Horsename => {
-                return self.set_pet_name(id, negated, value);
+                return self.hero_extras.set_pet_name(id, negated, value);
             }
             O::CrashEmail | O::CrashName | O::CrashUrlmax => {
                 return self.set_crash_option(id, text);
@@ -861,24 +861,6 @@ impl Game {
                 }
                 self.options.state.needs_redraw = true;
             }
-        }
-        OptionResult::Ok
-    }
-
-    /// C: options.c:petname_optfn()
-    /// C: options.c:optfn_catname()
-    /// C: options.c:optfn_dogname()
-    /// C: options.c:optfn_horsename()
-    fn set_pet_name(&mut self, id: OptionId, negated: bool, value: Option<&str>) -> OptionResult {
-        if value.is_none() && !negated {
-            return OptionResult::Error;
-        }
-        let value = value.filter(|&value| !negated && value != "none" && value != NONE);
-        let name = sanitized(&name_up_to_comma(value.unwrap_or_default(), PET_NAME_SIZE));
-        match id {
-            OptionId::Catname => self.hero_extras.cat_name = name,
-            OptionId::Dogname => self.hero_extras.dog_name = name,
-            _ => self.hero_extras.horse_name = name,
         }
         OptionResult::Ok
     }
@@ -2385,6 +2367,26 @@ impl Game {
             description.replacen(" inventory", " invent", 1)
         };
         format!("{description} ('perm_invent' is Off)")
+    }
+}
+
+impl HeroExtras {
+    /// C: options.c:petname_optfn()
+    /// C: options.c:optfn_catname()
+    /// C: options.c:optfn_dogname()
+    /// C: options.c:optfn_horsename()
+    fn set_pet_name(&mut self, id: OptionId, negated: bool, value: Option<&str>) -> OptionResult {
+        if value.is_none() && !negated {
+            return OptionResult::Error;
+        }
+        let value = value.filter(|&value| !negated && value != "none" && value != NONE);
+        let name = sanitized(&name_up_to_comma(value.unwrap_or_default(), PET_NAME_SIZE));
+        match id {
+            OptionId::Catname => self.cat_name = name,
+            OptionId::Dogname => self.dog_name = name,
+            _ => self.horse_name = name,
+        }
+        OptionResult::Ok
     }
 }
 

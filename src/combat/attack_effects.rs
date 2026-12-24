@@ -1096,7 +1096,9 @@ impl Game {
             return;
         }
         self.your("brain is eaten!");
-        if i32::from(self.hero.attributes.values[A_INT]) <= self.attribute_minimum(A_INT) {
+        if i32::from(self.hero.attributes.values[A_INT])
+            <= self.hero_extras.attribute_minimum(A_INT)
+        {
             if self.has_property(LIFESAVED) {
                 self.hero_dies(
                     crate::end_of_game::Death::Died,
@@ -1114,7 +1116,7 @@ impl Game {
                 crate::end_of_game::Killer::By("brainlessness"),
             );
             // Can only get here when opting to survive dying in wizard mode.
-            let least = self.attribute_minimum(A_INT) as i8;
+            let least = self.hero_extras.attribute_minimum(A_INT) as i8;
             self.hero.attributes.values[A_INT] = least + 2;
             self.you_feel("like a scarecrow.");
         }

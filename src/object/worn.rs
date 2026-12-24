@@ -12,7 +12,7 @@
 //! monster carries, and the speed and properties that armor gives.
 //! C: worn.c
 
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::WornSlots;
@@ -765,11 +765,11 @@ impl Game {
         }
         let mut unworn = WornSlots::empty();
         for worn_mask in WORN_MASKS {
-            if *self.worn_slot(worn_mask) != object {
+            if *self.hero_extras.worn_slot(worn_mask) != object {
                 continue;
             }
             self.cancel_doff(o, worn_mask);
-            *self.worn_slot(worn_mask) = None;
+            *self.hero_extras.worn_slot(worn_mask) = None;
             unworn |= worn_mask;
             let item = self.objects.get_mut(o);
             item.worn_mask &= !worn_mask;
@@ -812,7 +812,7 @@ impl Game {
             if !slot_mask.intersects(mask) {
                 continue;
             }
-            if let Some(old_object) = *self.worn_slot(slot_mask) {
+            if let Some(old_object) = *self.hero_extras.worn_slot(slot_mask) {
                 let o = self.objects.get(old_object);
                 let (worn_mask, artifact, object_type) = (o.worn_mask, o.artifact, o.kind);
                 assert!(
@@ -842,7 +842,7 @@ impl Game {
                 }
                 self.cancel_doff(old_object, slot_mask);
             }
-            *self.worn_slot(slot_mask) = object;
+            *self.hero_extras.worn_slot(slot_mask) = object;
             if let Some(o) = object {
                 self.objects.get_mut(o).worn_mask |= slot_mask;
                 if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
@@ -867,7 +867,7 @@ impl Game {
             self.hero.roleplay.nudist = false;
         }
         self.options.instance_flags.tux_penalty = self.hero_extras.worn.body_armor.is_some()
-            && self.role_if(PM_MONK)
+            && self.hero_extras.role_if(PM_MONK)
             && self.hero_extras.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))
@@ -928,7 +928,7 @@ impl Game {
     pub(crate) fn recalculate_telepathy_range(&mut self) {
         let mut object_count = 0;
         for worn_mask in WORN_MASKS {
-            if let Some(o) = *self.worn_slot(worn_mask)
+            if let Some(o) = *self.hero_extras.worn_slot(worn_mask)
                 && self.catalog.object_types.types[self.objects.get(o).kind.index()].property
                     == TELEPAT
             {
@@ -995,10 +995,12 @@ impl Game {
         }
         self.context.action.bypasses = false;
     }
+}
 
+impl HeroExtras {
     /// The hero's slot for equipment mask `mask` (one `W_*` bit).
     fn worn_slot(&mut self, mask: WornSlots) -> &mut Option<ObjectId> {
-        let w = &mut self.hero_extras.worn;
+        let w = &mut self.worn;
         match mask {
             W_ARM => &mut w.body_armor,
             W_ARMC => &mut w.cloak,

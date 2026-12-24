@@ -527,7 +527,7 @@ impl Game {
             writer.coord(place);
         }
         if free {
-            self.init_hero_track();
+            self.hero_extras.init_hero_track();
             self.off_level_lists.bill_objects = None;
             // C then clears the level structures and zeroes the rooms
             // (UB-020); the port's next level starts from a new `Level`.
@@ -564,7 +564,7 @@ impl Game {
         for head in [self.level.floor_objects, self.level.buried_objects, bill] {
             self.drop_saved_objects(head);
         }
-        self.init_hero_track();
+        self.hero_extras.init_hero_track();
         // See `save_level()`.
         self.level = crate::dungeon::level::Level::default();
     }

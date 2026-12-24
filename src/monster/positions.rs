@@ -15,7 +15,7 @@
 //! C: steed.c
 
 use crate::dungeon::level::{COLNO, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
@@ -504,7 +504,7 @@ impl Game {
             y: next_y,
         }) {
             if self.is_fixed_teleport_trap(trap)
-                && self.hero_passed(Coord {
+                && self.hero_extras.hero_passed(Coord {
                     x: next_x,
                     y: next_y,
                 })
@@ -519,29 +519,6 @@ impl Game {
             }
         }
         Some(info)
-    }
-
-    /// Whether the hero's trail crosses `at`.
-    /// C: track.c:hastrack()
-    fn hero_passed(&self, at: Coord) -> bool {
-        self.hero_extras.track[..self.hero_extras.track_count as usize].contains(&at)
-    }
-
-    /// The spot on the hero's trail, newest first, next to `at`, unless
-    /// the trail's newest spot near there is `at` itself.
-    /// C: track.c:gettrack()
-    pub(super) fn hero_trail_near(&self, at: Coord) -> Option<Coord> {
-        use crate::game_loop::UTSZ;
-        let mut index = self.hero_extras.track_index as usize;
-        for _ in 0..self.hero_extras.track_count {
-            index = if index == 0 { UTSZ - 1 } else { index - 1 };
-            let spot = self.hero_extras.track[index];
-            let distance = nethack_data::support::util::chebyshev_distance(at, spot);
-            if distance <= 1 {
-                return (distance != 0).then_some(spot);
-            }
-        }
-        None
     }
 
     /// Whether one of `attacker` and `defender` fights the other on sight:
@@ -661,5 +638,30 @@ impl Game {
         m.state &= !crate::monster::MON_OFF_MAP_BITS;
         self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
             Some(monster);
+    }
+}
+
+impl HeroExtras {
+    /// Whether the hero's trail crosses `at`.
+    /// C: track.c:hastrack()
+    fn hero_passed(&self, at: Coord) -> bool {
+        self.track[..self.track_count as usize].contains(&at)
+    }
+
+    /// The spot on the hero's trail, newest first, next to `at`, unless
+    /// the trail's newest spot near there is `at` itself.
+    /// C: track.c:gettrack()
+    pub(super) fn hero_trail_near(&self, at: Coord) -> Option<Coord> {
+        use crate::game_loop::UTSZ;
+        let mut index = self.track_index as usize;
+        for _ in 0..self.track_count {
+            index = if index == 0 { UTSZ - 1 } else { index - 1 };
+            let spot = self.track[index];
+            let distance = nethack_data::support::util::chebyshev_distance(at, spot);
+            if distance <= 1 {
+                return (distance != 0).then_some(spot);
+            }
+        }
+        None
     }
 }

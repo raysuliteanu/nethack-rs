@@ -681,7 +681,9 @@ impl Game {
 
         // The hero is out of its sight: follow the trail, or look for a way.
         if (goal.x, goal.y) == (hero_x, hero_y) && !in_sight {
-            let trail = self.hero_trail_near(Coord { x: old_x, y: old_y });
+            let trail = self
+                .hero_extras
+                .hero_trail_near(Coord { x: old_x, y: old_y });
             let previous = memory.map(|p| p.previous_goal).filter(|p| p.x != 0);
             let mut new_previous = None;
             if let Some(spot) = trail {

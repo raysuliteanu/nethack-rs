@@ -14,7 +14,7 @@
 use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
@@ -70,10 +70,6 @@ impl Game {
             line.as_bytes(),
         ))
         .into_owned()
-    }
-
-    fn is_own_kind(&self, species: Species) -> bool {
-        species == self.hero_extras.role.species || species == self.hero_extras.race.species
     }
 
     /// Wipes out a class of monsters that the player names.
@@ -169,7 +165,7 @@ impl Game {
             let t = self.catalog.monster_types[species.index()];
             let name = t.names[2].unwrap_or_default();
             let names = plural(name);
-            if self.is_own_kind(species)
+            if self.hero_extras.is_own_kind(species)
                 || (t.generation_flags.intersects(G_GENO) && !self.genocided(species))
             {
                 // This check must be first since player monsters might have
@@ -206,7 +202,7 @@ impl Game {
                     }
                 }
                 // Self-genocide if it matches either your race or role.
-                if self.is_own_kind(species) {
+                if self.hero_extras.is_own_kind(species) {
                     self.hero.hit_points = -1;
                     let first = !std::mem::replace(&mut told_of_death, true);
                     if self.hero_polymorphed() {
@@ -230,7 +226,7 @@ impl Game {
                 // Suppress feedback about quest beings except for those
                 // applicable to our own role.
                 let foreign = matches!(t.sound, MS_LEADER | MS_NEMESIS | MS_GUARDIAN)
-                    && Species(self.quest_info(t.sound)) != species;
+                    && Species(self.hero_extras.quest_info(t.sound)) != species;
                 // Non-leader/nemesis/guardian role-specific monster.
                 let nuisance = species == PM_NINJA && self.hero_extras.role.species != PM_SAMURAI;
                 if !foreign && !nuisance {
@@ -328,7 +324,7 @@ impl Game {
             }
             // Although "genus" is Latin for race, the hero benefits from both
             // race and role; thus genocide affects either.
-            if self.is_own_kind(species) {
+            if self.hero_extras.is_own_kind(species) {
                 return Some((species, true));
             }
             let t = self.catalog.monster_types[species.index()];
@@ -635,5 +631,11 @@ impl Game {
                 (false, false) => Genocide::Chosen,
             });
         }
+    }
+}
+
+impl HeroExtras {
+    fn is_own_kind(&self, species: Species) -> bool {
+        species == self.role.species || species == self.race.species
     }
 }

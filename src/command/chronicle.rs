@@ -186,7 +186,7 @@ impl Game {
         let text = if (FIRST_RANK..=LAST_RANK).contains(&number) {
             let level =
                 crate::interface::status_line::rank_to_level(i32::from(number - (FIRST_RANK - 1)));
-            let rank = self.rank_of(level, achievement < 0);
+            let rank = self.hero_extras.rank_of(level, achievement < 0);
             let level = self.hero.experience_level;
             format!("attained the rank of {rank} (level {level})")
         } else if matches!(achievement, MINES_PRIZE | SOKOBAN_PRIZE) {
@@ -265,10 +265,10 @@ impl Game {
         let name = self.hero_extras.role.name;
         let role = |female: bool| name.female.filter(|_| female).or(name.male);
         let level = self.hero.experience_level;
-        let rank = self.rank_of(level, female);
+        let rank = self.hero_extras.rank_of(level, female);
         let what = if role(was_female) != role(female) {
             role(female).unwrap_or_default().to_owned()
-        } else if self.rank_of(level, was_female) != rank {
+        } else if self.hero_extras.rank_of(level, was_female) != rank {
             rank.to_owned()
         } else {
             let sex = if self.flags.female { "female" } else { "male" };

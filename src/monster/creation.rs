@@ -1,12 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from makemon.c, questpgr.c, priest.c and
-// sp_lev.c. The Git history records each change and its date.
+// from 2026. This file is derived from makemon.c, priest.c, sp_lev.c and
+// questpgr.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright 1991, M. Stephenson
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright 1991, M. Stephenson
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monster creation (`makemon.c`): choosing monster types for the level, and
@@ -14,7 +14,7 @@
 //!
 //! C: makemon.c
 
-use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
+use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game, HeroExtras};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterSound;
@@ -146,31 +146,6 @@ impl Game {
         if m.max_hit_points == base_hit_points {
             m.max_hit_points += 1;
             m.hit_points = m.max_hit_points;
-        }
-    }
-
-    /// C macro: makemon.c:quest_mon_represents_role()
-    fn quest_monster_represents_role(
-        &self,
-        monster_type: &MonsterType,
-        role_species: Species,
-    ) -> bool {
-        monster_type.symbol == S_HUMAN
-            && self.hero_extras.role.species == role_species
-            && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
-    }
-
-    /// The quest artifact (C's 0, which is `MS_SILENT`'s value) or the role's
-    /// leader, nemesis or guardian monster type. An integer, as it holds
-    /// either; callers that ask for a monster wrap it as a [`Species`].
-    /// C: questpgr.c:quest_info()
-    pub(crate) fn quest_info(&self, kind: MonsterSound) -> i16 {
-        match kind {
-            MS_SILENT => self.hero_extras.role.quest_artifact.0,
-            MS_LEADER => self.hero_extras.role.leader_species.0,
-            MS_NEMESIS => self.hero_extras.role.nemesis_species.0,
-            MS_GUARDIAN => self.hero_extras.role.guard_species.0,
-            _ => 0,
         }
     }
 
@@ -422,5 +397,32 @@ impl Game {
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
+    }
+}
+
+impl HeroExtras {
+    /// C macro: makemon.c:quest_mon_represents_role()
+    fn quest_monster_represents_role(
+        &self,
+        monster_type: &MonsterType,
+        role_species: Species,
+    ) -> bool {
+        monster_type.symbol == S_HUMAN
+            && self.role.species == role_species
+            && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
+    }
+
+    /// The quest artifact (C's 0, which is `MS_SILENT`'s value) or the role's
+    /// leader, nemesis or guardian monster type. An integer, as it holds
+    /// either; callers that ask for a monster wrap it as a [`Species`].
+    /// C: questpgr.c:quest_info()
+    pub(crate) fn quest_info(&self, kind: MonsterSound) -> i16 {
+        match kind {
+            MS_SILENT => self.role.quest_artifact.0,
+            MS_LEADER => self.role.leader_species.0,
+            MS_NEMESIS => self.role.nemesis_species.0,
+            MS_GUARDIAN => self.role.guard_species.0,
+            _ => 0,
+        }
     }
 }

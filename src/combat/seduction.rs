@@ -13,7 +13,7 @@
 
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::Killer;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::body_parts::{HAIR, HAND};
 use crate::monster::traits::Creature;
 use nethack_data::tables::ids::*;
@@ -31,20 +31,6 @@ enum Garment {
 }
 
 impl Game {
-    /// What the hero wears as `garment`.
-    fn garment(&self, garment: Garment) -> Option<ObjectId> {
-        let w = &self.hero_extras.worn;
-        match garment {
-            Garment::Cloak => w.cloak,
-            Garment::Suit => w.body_armor,
-            Garment::Boots => w.boots,
-            Garment::Gloves => w.gloves,
-            Garment::Shield => w.shield,
-            Garment::Helmet => w.helmet,
-            Garment::Shirt => w.shirt,
-        }
-    }
-
     /// The hero is somewhere else than `monster` now, or will be.
     fn seduction_interrupted(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
@@ -297,7 +283,7 @@ impl Game {
             Garment::Shirt,
         ]
         .iter()
-        .all(|&g| self.garment(g).is_none());
+        .all(|&g| self.hero_extras.garment(g).is_none());
         let how = if self.deaf() {
             "seems to murmur into your ear"
         } else if naked {
@@ -312,7 +298,8 @@ impl Game {
         };
         self.urgent_message(&format!("{who} {how}{helping}."));
         let named = |g: &mut Self, garment: Garment| {
-            g.garment(garment)
+            g.hero_extras
+                .garment(garment)
                 .map(|armor| g.armor_simple_name(armor))
                 .unwrap_or_default()
         };
@@ -344,7 +331,7 @@ impl Game {
         garment: Garment,
         name: &str,
     ) {
-        let Some(armor) = self.garment(garment) else {
+        let Some(armor) = self.hero_extras.garment(garment) else {
             return;
         };
         // Removal of a previous item might have sent the hero elsewhere.
@@ -628,5 +615,21 @@ impl Game {
             _ => self.you_feel("less attractive."),
         }
         lost
+    }
+}
+
+impl HeroExtras {
+    /// What the hero wears as `garment`.
+    fn garment(&self, garment: Garment) -> Option<ObjectId> {
+        let w = &self.worn;
+        match garment {
+            Garment::Cloak => w.cloak,
+            Garment::Suit => w.body_armor,
+            Garment::Boots => w.boots,
+            Garment::Gloves => w.gloves,
+            Garment::Shield => w.shield,
+            Garment::Helmet => w.helmet,
+            Garment::Shirt => w.shirt,
+        }
     }
 }

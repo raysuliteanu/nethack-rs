@@ -134,7 +134,7 @@ impl Game {
                     _ => NO_MM_FLAGS,
                 };
             let guardian = self.catalog.monster_types[form.index()].sound == MS_GUARDIAN
-                && Species(self.quest_info(MS_GUARDIAN)) != born;
+                && Species(self.hero_extras.quest_info(MS_GUARDIAN)) != born;
             if (born == PM_DOPPELGANGER && form != PM_DOPPELGANGER) || guardian {
                 // Statues of unique monsters from bones or wishing, and quest
                 // guards from other roles.

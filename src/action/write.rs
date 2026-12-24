@@ -259,6 +259,7 @@ impl Game {
         self.objects.get_mut(pen).special -= actual_cost as i8;
         let object_class = self.catalog.object_types.types[object_type.index()];
         let know = self
+            .hero_extras
             .spell_index(object_type)
             .filter(|_| book)
             .map_or(0, |i| self.hero_extras.spellbook[i].retention);

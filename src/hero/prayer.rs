@@ -19,7 +19,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, MonsterId, ObjectId};
+use crate::game::{A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, HeroExtras, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::role::alignment_text;
@@ -164,13 +164,15 @@ impl Game {
     /// C: pray.c:a_gname_at()
     fn altar_god_name(&self) -> &'static str {
         let hero = self.hero.position;
-        self.alignment_god_name(self.altar_alignment_at(hero))
+        self.hero_extras
+            .alignment_god_name(self.altar_alignment_at(hero))
     }
 
     /// The hero's god.
     /// C: pray.c:u_gname()
     fn hero_god_name(&self) -> &'static str {
-        self.alignment_god_name(self.hero.alignment.kind)
+        self.hero_extras
+            .alignment_god_name(self.hero.alignment.kind)
     }
 
     /// Whether the hero's god is angry.
@@ -533,19 +535,6 @@ impl Game {
         self.update_inventory();
     }
 
-    /// The ring that `object` is, if any, glows.
-    fn ring_glow(&self, object: Option<ObjectId>) -> Option<&'static str> {
-        if object.is_none() {
-            None
-        } else if object == self.hero_extras.worn.left_ring {
-            Some("Your left ring softly glows")
-        } else if object == self.hero_extras.worn.right_ring {
-            Some("Your right ring softly glows")
-        } else {
-            None
-        }
-    }
-
     /// What keeps a ring of `kind` on the hero's finger.
     pub(crate) fn what_holds_either_ring(&mut self, kind: ObjectTypeId) -> Option<ObjectId> {
         self.what_holds_ring(self.hero_extras.worn.left_ring, kind)
@@ -602,7 +591,7 @@ impl Game {
                 if self.has_property(FIXED_ABIL) {
                     let held = self.what_holds_either_ring(RIN_SUSTAIN_ABILITY);
                     if held.is_some() {
-                        self.fix_curse(held, self.ring_glow(held));
+                        self.fix_curse(held, self.hero_extras.ring_glow(held));
                     }
                 }
             }
@@ -626,7 +615,7 @@ impl Game {
                 } else {
                     self.what_holds_either_ring(RIN_LEVITATION)
                 };
-                self.fix_curse(held, self.ring_glow(held));
+                self.fix_curse(held, self.hero_extras.ring_glow(held));
             }
             Trouble::UnusableHands => self.god_frees_hands(),
             Trouble::CursedBlindfold => self.fix_curse(self.hero_extras.worn.blindfold, None),
@@ -650,7 +639,7 @@ impl Game {
             }
             Trouble::CursedItems => {
                 let object = self.worst_cursed_item();
-                self.fix_curse(object, self.ring_glow(object));
+                self.fix_curse(object, self.hero_extras.ring_glow(object));
             }
             Trouble::Poisoned => {
                 // Override Fixed_abil; ignore items which confer that.
@@ -782,7 +771,7 @@ impl Game {
     /// C: pray.c:godvoice()
     fn god_speaks(&mut self, alignment: i8, words: Option<&str>) {
         const VOICES: [&str; 4] = ["booms out", "thunders", "rings out", "booms"];
-        let god = self.alignment_god_name(alignment);
+        let god = self.hero_extras.alignment_god_name(alignment);
         let how = VOICES[self.rng.below(VOICES.len() as i32) as usize];
         let words = words.map_or(String::new(), |words| format!("\"{words}\""));
         self.print_message_the(&format!("voice of {god} {how}: {words}"));
@@ -831,7 +820,7 @@ impl Game {
         let anger = anger.clamp(1, 15);
         match self.rng.below(anger) {
             0 | 1 => {
-                let name = self.alignment_god_name(god);
+                let name = self.hero_extras.alignment_god_name(god);
                 let how = if self.hallucination() {
                     "bummed"
                 } else {
@@ -900,7 +889,7 @@ impl Game {
         } else {
             "fry to a crisp!"
         });
-        let name = self.alignment_god_name(god);
+        let name = self.hero_extras.alignment_god_name(god);
         self.hero_dies(Death::Died, Killer::By(&format!("the wrath of {name}")));
     }
 
@@ -944,7 +933,7 @@ impl Game {
                 self.monsters_forget_resistance(M_SEEN_REFL | M_SEEN_ELEC);
             }
         }
-        let name = self.alignment_god_name(god);
+        let name = self.hero_extras.alignment_god_name(god);
         self.print_message(&format!("{name} is not deterred..."));
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         if let Some(engulfer) = engulfer {
@@ -1135,7 +1124,9 @@ impl Game {
             object = Some(gift);
             // When getting a new book for known spell, enhance currently
             // wielded weapon rather than the book.
-            if self.spell_knowledge(kind) != SpellKnowledge::Unknown && self.is_weapon(weapon) {
+            if self.hero_extras.spell_knowledge(kind) != SpellKnowledge::Unknown
+                && self.is_weapon(weapon)
+            {
                 object = weapon; // To be blessed, &c.
             }
         }
@@ -1235,7 +1226,7 @@ impl Game {
             } else {
                 let skill = self.spell_skill_type(kind);
                 matches!(
-                    self.spell_knowledge(kind),
+                    self.hero_extras.spell_knowledge(kind),
                     SpellKnowledge::Unknown | SpellKnowledge::Forgotten
                 ) && self.hero.weapon_skills[skill.index()].skill != i16::from(P_ISRESTRICTED)
             };
@@ -1249,7 +1240,7 @@ impl Game {
         // 25% chance of learning the spell directly instead of receiving the
         // book for it, unless it's already well known.
         let kind = self.objects.get(book).kind;
-        let knowledge = self.spell_knowledge(kind);
+        let knowledge = self.hero_extras.spell_knowledge(kind);
         if kind != SPE_BLANK_PAPER && self.rng.below(4) == 0 && knowledge != SpellKnowledge::Fresh {
             if let Some(letter) = self.learn_spell_at_once(kind) {
                 let name = self.catalog.object_types.types[kind.index()]
@@ -1294,7 +1285,7 @@ impl Game {
         let mut trouble = self.worst_trouble();
         let hallucinating = self.hallucination();
         let record = self.hero.alignment.record;
-        let name = self.alignment_god_name(alignment);
+        let name = self.hero_extras.alignment_god_name(alignment);
         let (sober, tripping) = match record {
             DEVOUT.. => ("well-pleased", "pleased as punch"),
             STRIDENT.. => ("pleased", "ticklish"),
@@ -1699,7 +1690,7 @@ impl Game {
             return false;
         }
         if praying {
-            let name = self.alignment_god_name(god);
+            let name = self.hero_extras.alignment_god_name(god);
             self.you(&format!("begin praying to {name}."));
         }
         let record = self.hero.alignment.record;
@@ -1825,7 +1816,7 @@ impl Game {
         }
         let own = self.hero.alignment.kind;
         if hell {
-            let name = self.alignment_god_name(alignment);
+            let name = self.hero_extras.alignment_god_name(alignment);
             self.print_message(&format!(
                 "Since you are in Gehennom, {name} can't help you."
             ));
@@ -1889,7 +1880,7 @@ impl Game {
             self.hero.alignment.record -= 1;
             return;
         }
-        let god = self.alignment_god_name(alignment);
+        let god = self.hero_extras.alignment_god_name(alignment);
         self.print_message(&if self.deaf() {
             format!("Despite your deafness, you seem to hear {god} say:")
         } else {
@@ -1914,7 +1905,7 @@ impl Game {
             self.hero.god_anger += 5;
         }
         self.you_feel("the air around you grow charged...");
-        let god = self.alignment_god_name(alignment);
+        let god = self.hero_extras.alignment_god_name(alignment);
         self.print_message(&format!(
             "Suddenly, you realize that {god} has noticed you..."
         ));
@@ -1925,6 +1916,21 @@ impl Game {
         );
         // Throw everything we have at the player.
         self.god_strikes_hero(alignment);
+    }
+}
+
+impl HeroExtras {
+    /// The ring that `object` is, if any, glows.
+    fn ring_glow(&self, object: Option<ObjectId>) -> Option<&'static str> {
+        if object.is_none() {
+            None
+        } else if object == self.worn.left_ring {
+            Some("Your left ring softly glows")
+        } else if object == self.worn.right_ring {
+            Some("Your right ring softly glows")
+        } else {
+            None
+        }
     }
 }
 
@@ -2387,7 +2393,9 @@ impl Game {
         let name = nethack_data::tables::ARTIFACTS[artifact]
             .name
             .expect("a real artifact");
-        let god = self.alignment_god_name(self.hero.alignment.kind);
+        let god = self
+            .hero_extras
+            .alignment_god_name(self.hero.alignment.kind);
         self.live_log(
             crate::command::chronicle::LOG_DIVINE_GIFT | crate::command::chronicle::LOG_ARTIFACT,
             &format!("was bestowed with {name} by {god}"),
@@ -2581,7 +2589,7 @@ impl Game {
         if !matches!(self.hero_extras.role.species, PM_CLERIC | PM_KNIGHT) {
             // Try to use the "turn undead" spell. C takes a forgotten one for
             // known.
-            if self.spell_knowledge(SPE_TURN_UNDEAD) != SpellKnowledge::Unknown {
+            if self.hero_extras.spell_knowledge(SPE_TURN_UNDEAD) != SpellKnowledge::Unknown {
                 return self.spell_effects(SPE_TURN_UNDEAD, false);
             }
             self.you("don't know how to turn undead!");
@@ -2700,20 +2708,6 @@ impl Game {
         self.monster_flees(monster, 0, false, true);
     }
 
-    /// The name of the god of `alignment` in the hero's pantheon.
-    /// C: pray.c:align_gname()
-    pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
-        let name = match alignment {
-            -128 => Some("Moloch"),
-            1 => self.hero_extras.role.lawful_god,
-            0 => self.hero_extras.role.neutral_god,
-            -1 => self.hero_extras.role.chaotic_god,
-            _ => panic!("unknown alignment."),
-        }
-        .unwrap_or_default();
-        name.strip_prefix('_').unwrap_or(name)
-    }
-
     /// The name of the god of `alignment`, or of any god if `hallucinate`.
     /// C: pray.c:halu_gname()
     pub(crate) fn god_name_perhaps_hallucinated(
@@ -2738,7 +2732,7 @@ impl Game {
             "your Friend the Computer",
         ];
         if !hallucinate {
-            return self.alignment_god_name(alignment).to_owned();
+            return self.hero_extras.alignment_god_name(alignment).to_owned();
         }
         // Priests don't have a pantheon of their own, so keep trying until we
         // get a role which does have one.
@@ -2761,5 +2755,21 @@ impl Game {
         }
         .unwrap_or("your Friend the Computer");
         god.strip_prefix('_').unwrap_or(god).to_owned()
+    }
+}
+
+impl HeroExtras {
+    /// The name of the god of `alignment` in the hero's pantheon.
+    /// C: pray.c:align_gname()
+    pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
+        let name = match alignment {
+            -128 => Some("Moloch"),
+            1 => self.role.lawful_god,
+            0 => self.role.neutral_god,
+            -1 => self.role.chaotic_god,
+            _ => panic!("unknown alignment."),
+        }
+        .unwrap_or_default();
+        name.strip_prefix('_').unwrap_or(name)
     }
 }

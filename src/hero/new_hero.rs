@@ -1,17 +1,17 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
-// invent.c, shk.c, attrib.c, weapon.c and spell.c. The Git history records
-// each change and its date.
+// from 2026. This file is derived from u_init.c, eat.c, polyself.c, invent.c,
+// shk.c, attrib.c, weapon.c, spell.c and botl.c. The Git history records each
+// change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2017.
-// Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (C) 1987, 1988, 1989 by Ken Arromdee
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) M. Stephenson 1988
+// Copyright (c) Michael Allison, 2006.
 // NetHack may be freely redistributed.  See license for details.
 
 //! A new hero (`u_init.c`): the hero's starting state, inventory, skills,
@@ -24,7 +24,7 @@
 //!
 //! C: u_init.c
 
-use crate::game::{A_CHAOTIC, Game, ObjectId};
+use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::MonsterFlags2;
@@ -748,16 +748,19 @@ impl Game {
             if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS.0 || skill == P_LANCE.0;
-                if !self.role_if(PM_KNIGHT) && !self.role_if(PM_SAMURAI) && is_pole {
+                if !self.hero_extras.role_if(PM_KNIGHT)
+                    && !self.hero_extras.role_if(PM_SAMURAI)
+                    && is_pole
+                {
                     continue;
                 }
                 let is_launcher = (P_BOW.0..=P_CROSSBOW.0).contains(&skill);
                 let is_ammo = (-P_CROSSBOW.0..=-P_BOW.0).contains(&skill);
                 let is_spear = skill == P_SPEAR.0;
-                if self.role_if(PM_RANGER) && !is_launcher && !is_ammo && !is_spear {
+                if self.hero_extras.role_if(PM_RANGER) && !is_launcher && !is_ammo && !is_spear {
                     continue;
                 }
-                if self.role_if(PM_ROGUE) && skill != P_DAGGER.0 {
+                if self.hero_extras.role_if(PM_ROGUE) && skill != P_DAGGER.0 {
                     continue;
                 }
             }
@@ -766,11 +769,6 @@ impl Game {
                 self.knows_object(kind, false);
             }
         }
-    }
-
-    /// C macro: you.h:Role_if()
-    pub(crate) fn role_if(&self, species: Species) -> bool {
-        self.hero_extras.role.species == species
     }
 
     /// The role's starting inventory and the object types it knows. C
@@ -910,7 +908,7 @@ impl Game {
     fn hero_init_race(&mut self) {
         match self.hero_extras.race.species {
             PM_ELF => {
-                if self.role_if(PM_CLERIC) || self.role_if(PM_WIZARD) {
+                if self.hero_extras.role_if(PM_CLERIC) || self.hero_extras.role_if(PM_WIZARD) {
                     const TROTYP: [ObjectTypeId; 6] = [
                         WOODEN_FLUTE,
                         TOOLED_HORN,
@@ -952,7 +950,7 @@ impl Game {
                 }
             }
             PM_ORC => {
-                if !self.role_if(PM_WIZARD) {
+                if !self.hero_extras.role_if(PM_WIZARD) {
                     self.initial_inventory(&INI_XTRA_FOOD);
                 }
                 for object_type in [
@@ -1047,19 +1045,7 @@ impl Game {
         } else {
             LEFT_HANDED
         };
-        self.max_rank_title_length();
-    }
-
-    /// The longest rank title of the role, for the status line.
-    /// C: botl.c:max_rank_sz()
-    pub(crate) fn max_rank_title_length(&mut self) {
-        let mut max_roll = 0;
-        for rank in &self.hero_extras.role.rank {
-            for title in [rank.male, rank.female].into_iter().flatten() {
-                max_roll = max_roll.max(title.len());
-            }
-        }
-        self.hero_extras.max_rank_title_length = max_roll as i32;
+        self.hero_extras.set_max_rank_title_length();
     }
 
     /// The hero starts out not hungry.
@@ -1123,32 +1109,12 @@ impl Game {
             )
     }
 
-    /// The skills the role can learn.
-    /// C: u_init.c:skills_for_role()
-    fn skills_for_role(&self) -> &'static [(SkillKind, i8)] {
-        match self.hero_extras.role.species {
-            PM_ARCHEOLOGIST => &SKILL_A,
-            PM_BARBARIAN => &SKILL_B,
-            PM_CAVE_DWELLER => &SKILL_C,
-            PM_HEALER => &SKILL_H,
-            PM_KNIGHT => &SKILL_K,
-            PM_MONK => &SKILL_MON,
-            PM_CLERIC => &SKILL_P,
-            PM_RANGER => &SKILL_RAN,
-            PM_ROGUE => &SKILL_R,
-            PM_SAMURAI => &SKILL_S,
-            PM_TOURIST => &SKILL_T,
-            PM_VALKYRIE => &SKILL_V,
-            PM_WIZARD => &SKILL_W,
-            _ => panic!("No skills found for role"),
-        }
-    }
-
     /// Whether the role cannot learn the school of spellbook `object_type`.
     /// C: u_init.c:restricted_spell_discipline()
     fn restricted_spell_discipline(&self, object_type: ObjectTypeId) -> bool {
         let this_skill = self.spell_skill_type(object_type);
         !self
+            .hero_extras
             .skills_for_role()
             .iter()
             .any(|&(skill, _)| skill == this_skill)
@@ -1177,8 +1143,8 @@ impl Game {
             || object_type == RIN_HUNGER
             || object_type == WAN_NOTHING
             || (object_type == RIN_POISON_RESISTANCE && self.hero_extras.race.species == PM_ORC)
-            || (object_type == SCR_ENCHANT_WEAPON && self.role_if(PM_MONK))
-            || (object_type == SPE_FORCE_BOLT && self.role_if(PM_WIZARD))
+            || (object_type == SCR_ENCHANT_WEAPON && self.hero_extras.role_if(PM_MONK))
+            || (object_type == SPE_FORCE_BOLT && self.hero_extras.role_if(PM_WIZARD))
             || (self.catalog.object_types.types[object_type.index()].class == SPBOOK_CLASS
                 && (i32::from(self.catalog.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
@@ -1502,9 +1468,9 @@ impl Game {
             self.initial_inventory_use_object(item);
             object = self.objects.get(item).next;
         }
-        self.skill_init(self.skills_for_role());
+        self.skill_init(self.hero_extras.skills_for_role());
         self.reset_pauper();
-        if self.spell_count() != 0 && self.hero.max_energy < 5 {
+        if self.hero_extras.spell_count() != 0 && self.hero.max_energy < 5 {
             let energy = 5; // C SPELL_LEV_PW(1)
             self.hero.energy = energy;
             self.hero.max_energy = energy;
@@ -1755,7 +1721,7 @@ impl Game {
     /// A Wizard knows the spellbooks of the levels their skills reach.
     /// C: spell.c:skill_based_spellbook_id()
     pub(crate) fn skill_based_spellbook_id(&mut self) {
-        if !self.role_if(PM_WIZARD) {
+        if !self.hero_extras.role_if(PM_WIZARD) {
             return;
         }
         let first = self.catalog.object_types.bases[SPBOOK_CLASS as usize];
@@ -1811,4 +1777,44 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+impl HeroExtras {
+    /// C macro: you.h:Role_if()
+    pub(crate) fn role_if(&self, species: Species) -> bool {
+        self.role.species == species
+    }
+
+    /// The longest rank title of the role, for the status line.
+    /// C: botl.c:max_rank_sz()
+    pub(crate) fn set_max_rank_title_length(&mut self) {
+        let mut max_roll = 0;
+        for rank in &self.role.rank {
+            for title in [rank.male, rank.female].into_iter().flatten() {
+                max_roll = max_roll.max(title.len());
+            }
+        }
+        self.max_rank_title_length = max_roll as i32;
+    }
+
+    /// The skills the role can learn.
+    /// C: u_init.c:skills_for_role()
+    fn skills_for_role(&self) -> &'static [(SkillKind, i8)] {
+        match self.role.species {
+            PM_ARCHEOLOGIST => &SKILL_A,
+            PM_BARBARIAN => &SKILL_B,
+            PM_CAVE_DWELLER => &SKILL_C,
+            PM_HEALER => &SKILL_H,
+            PM_KNIGHT => &SKILL_K,
+            PM_MONK => &SKILL_MON,
+            PM_CLERIC => &SKILL_P,
+            PM_RANGER => &SKILL_RAN,
+            PM_ROGUE => &SKILL_R,
+            PM_SAMURAI => &SKILL_S,
+            PM_TOURIST => &SKILL_T,
+            PM_VALKYRIE => &SKILL_V,
+            PM_WIZARD => &SKILL_W,
+            _ => panic!("No skills found for role"),
+        }
+    }
 }

@@ -1115,7 +1115,7 @@ impl Game {
                         .or(name.male)
                         .expect("a role name")
                 } else {
-                    self.rank_of(self.hero.experience_level, female)
+                    self.hero_extras.rank_of(self.hero.experience_level, female)
                 };
                 return format!("{role} trap").to_lowercase();
             }

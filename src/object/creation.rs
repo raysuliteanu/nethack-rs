@@ -21,7 +21,7 @@
 //! C: shk.c
 
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Context, Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, HeroExtras, MonsterId, ObjectId};
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::tables::GenerationFlags;
@@ -241,11 +241,6 @@ impl Game {
     /// Whether the hero cannot see what things look like.
     fn blind_or_hallucinating(&self) -> bool {
         self.blind() || self.hallucination()
-    }
-
-    /// C macro: you.h:Role_if()
-    fn role_is(&self, species: Species) -> bool {
-        self.hero_extras.role.species == species
     }
 
     /// C macro: obj.h:is_multigen()
@@ -834,7 +829,7 @@ impl Game {
                     object = self.make_artifact(object, 99, true);
                 }
                 let hero_level = self.hero.level;
-                if self.role_is(PM_SAMURAI)
+                if self.hero_extras.role_is(PM_SAMURAI)
                     && self.object(object).kind == SPLINT_MAIL
                     && (self.clock.moves <= 1 || self.topology.in_quest(hero_level))
                 {
@@ -2027,7 +2022,7 @@ impl Game {
             return false;
         }
         if b.description_known != a.description_known
-            || (b.buc_known != a.buc_known && !self.role_is(PM_CLERIC) && blind)
+            || (b.buc_known != a.buc_known && !self.hero_extras.role_is(PM_CLERIC) && blind)
             || b.erosion != a.erosion
             || b.corrosion != a.corrosion
             || b.greased != a.greased
@@ -2142,7 +2137,7 @@ impl Game {
         if b.timer_count != 0 {
             self.object_stop_timers(item);
         }
-        let cleric = self.role_is(PM_CLERIC);
+        let cleric = self.hero_extras.role_is(PM_CLERIC);
         let a = self.object_mut(object);
         let mut discovered = false;
         if b.known != a.known {
@@ -2746,6 +2741,13 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl HeroExtras {
+    /// C macro: you.h:Role_if()
+    fn role_is(&self, species: Species) -> bool {
+        self.role.species == species
     }
 }
 

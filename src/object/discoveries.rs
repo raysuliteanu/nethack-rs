@@ -13,7 +13,7 @@
 
 use crate::command::ECMD_OK;
 use crate::flags::{MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
@@ -151,16 +151,10 @@ impl Game {
         let types = &self.catalog.object_types;
         let i = kind.index();
         // Pre-discovered objects are now printed with a '*'.
-        self.has_samurai_name(kind)
+        self.hero_extras.has_samurai_name(kind)
             || types.called_names[i].is_some()
             || ((types.types[i].name_known || types.encountered[i])
                 && types.description(i).is_some())
-    }
-
-    /// Whether the hero, a Samurai, has another name for object type `kind`.
-    fn has_samurai_name(&self, kind: ObjectTypeId) -> bool {
-        self.hero_extras.role.species == PM_SAMURAI
-            && crate::object::types::JAPANESE_ITEMS.contains(&kind)
     }
 
     /// What object type `kind` is called in the list of discoveries, with
@@ -169,7 +163,7 @@ impl Game {
     /// C: o_init.c:disco_append_typename()
     fn discovery_name(&self, kind: ObjectTypeId) -> String {
         let mut name = self.object_type_name(kind);
-        if self.has_samurai_name(kind) {
+        if self.hero_extras.has_samurai_name(kind) {
             name = self.add_ordinary_name(kind, name);
         }
         name.push_str(&self.price_quote(kind));
@@ -619,5 +613,12 @@ impl Game {
             }
         }
         self.destroy_window(window);
+    }
+}
+
+impl HeroExtras {
+    /// Whether the hero, a Samurai, has another name for object type `kind`.
+    fn has_samurai_name(&self, kind: ObjectTypeId) -> bool {
+        self.role.species == PM_SAMURAI && crate::object::types::JAPANESE_ITEMS.contains(&kind)
     }
 }

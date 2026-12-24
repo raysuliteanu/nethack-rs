@@ -28,7 +28,9 @@
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, ROWNO, Room, Stairway, Terrain, cell_index};
-use crate::game::{Game, Hero, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring};
+use crate::game::{
+    Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
+};
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{MON_MIGRATING, MON_PARKED, Monster, MonsterExtensions, TERRAIN_FALLOUT_MASK};
@@ -1423,24 +1425,6 @@ impl Game {
         Ok(())
     }
 
-    /// Reads who the hero of a save file is; only the name matters. C panics
-    /// at a size or a mode that cannot be; the port gives up on the file as
-    /// for anything else impossible in it.
-    /// C: restore.c:get_plname_from_file()
-    /// C: restore.c:plnabort()
-    fn restore_player_name(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        const NAME_SIZE: usize = 32;
-        if reader.count()? != PLAYER_ID_SIZE {
-            return Err(SaveError::Invalid("player"));
-        }
-        let id = reader.take(PLAYER_ID_SIZE)?.to_vec();
-        if !b"-XD".contains(&id[PLAYER_ID_SIZE - 1]) {
-            return Err(SaveError::Invalid("player"));
-        }
-        self.hero_extras.player_name = SaveReader::new(id).text(NAME_SIZE - 1)?;
-        Ok(())
-    }
-
     /// The saved games of this user: the name of each hero with their role, race,
     /// gender and alignment, and how the game is played.
     /// C: files.c:get_saved_games()
@@ -1562,7 +1546,7 @@ impl Game {
     /// C: restore.c:restlevelstate()
     fn restore_game(&mut self, mut reader: SaveReader) -> Result<bool, SaveError> {
         self.program.state.restoring = Restoring::GameState;
-        self.restore_player_name(&mut reader)?;
+        self.hero_extras.restore_player_name(&mut reader)?;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         if !self.restore_game_state(&mut reader)? {
             let messages = self.interface.windows.message;
@@ -1598,7 +1582,7 @@ impl Game {
         }
         reader.rewind();
         let _ = self.check_header(&mut reader, None)?;
-        self.restore_player_name(&mut reader)?;
+        self.hero_extras.restore_player_name(&mut reader)?;
         self.program.state.restoring = Restoring::CurrentLevel;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         self.program.state.something_worth_saving = true;
@@ -1611,7 +1595,7 @@ impl Game {
                 .assign_graphics(crate::display::symbols::GraphicsSet::Rogue);
         }
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
-        self.max_rank_title_length();
+        self.hero_extras.set_max_rank_title_length();
         if self.hero_extras.worn.ball.is_some() != self.hero_extras.worn.chain.is_some() {
             self.impossible("restgamestate: lost ball & chain");
             self.set_worn(None, W_CHAIN);
@@ -1667,6 +1651,26 @@ impl Game {
                 self.use_up(id);
             }
         }
+    }
+}
+
+impl HeroExtras {
+    /// Reads who the hero of a save file is; only the name matters. C panics
+    /// at a size or a mode that cannot be; the port gives up on the file as
+    /// for anything else impossible in it.
+    /// C: restore.c:get_plname_from_file()
+    /// C: restore.c:plnabort()
+    fn restore_player_name(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        const NAME_SIZE: usize = 32;
+        if reader.count()? != PLAYER_ID_SIZE {
+            return Err(SaveError::Invalid("player"));
+        }
+        let id = reader.take(PLAYER_ID_SIZE)?.to_vec();
+        if !b"-XD".contains(&id[PLAYER_ID_SIZE - 1]) {
+            return Err(SaveError::Invalid("player"));
+        }
+        self.player_name = SaveReader::new(id).text(NAME_SIZE - 1)?;
+        Ok(())
     }
 }
 

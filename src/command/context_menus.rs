@@ -265,7 +265,7 @@ impl Game {
         add(SpotAction::Engrave, "Engrave here");
         add(SpotAction::Attributes, "View attributes");
         add(SpotAction::PreviousMessages, "Access memories");
-        if self.spell_count() > 0 {
+        if self.hero_extras.spell_count() > 0 {
             add(SpotAction::CastSpell, "Cast a spell");
         }
         if self

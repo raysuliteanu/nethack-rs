@@ -655,7 +655,10 @@ impl Game {
                 // Only print out altar's god if they are all to your god.
                 let mine = self.hero.alignment.kind;
                 if f.altar_alignment == Some(mine) {
-                    text.push_str(&format!(" to {}", self.alignment_god_name(mine)));
+                    text.push_str(&format!(
+                        " to {}",
+                        self.hero_extras.alignment_god_name(mine)
+                    ));
                 }
                 parts.push(text);
             }

@@ -23,7 +23,7 @@ use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::command::ECMD_OK;
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::options::environment_variable;
 
 /// The terminal is a Linux virtual console, which draws the game's lines with
@@ -226,26 +226,6 @@ pub(super) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
 }
 
 impl Game {
-    /// Names the hero after the user, unless they have a name. True if that
-    /// name has a hyphen, which then does not start a role.
-    /// C: unixmain.c:whoami()
-    pub(super) fn name_hero_after_user(&mut self) -> bool {
-        if !self.hero_extras.player_name.is_empty() {
-            return false;
-        }
-        let name = ["USER", "LOGNAME"]
-            .into_iter()
-            .filter_map(environment_variable)
-            .find(|name| !name.is_empty())
-            .or_else(login_name);
-        let Some(name) = name.filter(|name| !name.is_empty()) else {
-            return false;
-        };
-        let end = name.floor_char_boundary(crate::options::PLAYER_NAME_SIZE - 1);
-        self.hero_extras.player_name = name[..end].to_owned();
-        self.hero_extras.player_name.contains('-')
-    }
-
     /// Whether `users`, names with spaces between or "*", has the user.
     /// C: unixmain.c:check_user_string()
     fn is_user_in(&self, users: Option<&str>) -> bool {
@@ -400,6 +380,28 @@ impl Game {
             self.print_message("I don't think your shell has job control.");
         }
         ECMD_OK
+    }
+}
+
+impl HeroExtras {
+    /// Names the hero after the user, unless they have a name. True if that
+    /// name has a hyphen, which then does not start a role.
+    /// C: unixmain.c:whoami()
+    pub(super) fn name_hero_after_user(&mut self) -> bool {
+        if !self.player_name.is_empty() {
+            return false;
+        }
+        let name = ["USER", "LOGNAME"]
+            .into_iter()
+            .filter_map(environment_variable)
+            .find(|name| !name.is_empty())
+            .or_else(login_name);
+        let Some(name) = name.filter(|name| !name.is_empty()) else {
+            return false;
+        };
+        let end = name.floor_char_boundary(crate::options::PLAYER_NAME_SIZE - 1);
+        self.player_name = name[..end].to_owned();
+        self.player_name.contains('-')
     }
 }
 

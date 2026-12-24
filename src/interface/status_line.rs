@@ -19,7 +19,7 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::display::Display;
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::interface::Interface;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
@@ -322,48 +322,6 @@ pub(crate) fn level_to_rank(experience_level: i32) -> usize {
 }
 
 impl Game {
-    /// The title of a player monster of type `species` at `level`.
-    /// C: botl.c:rank_of()
-    pub(crate) fn rank_title_of(&self, level: i32, species: Species, female: bool) -> &'static str {
-        let role = nethack_data::tables::ROLES
-            .iter()
-            .find(|r| r.name.male.is_some() && r.species == species)
-            .unwrap_or(&self.hero_extras.role);
-        for i in (0..=level_to_rank(level)).rev() {
-            if female && let Some(f) = role.rank[i].female {
-                return f;
-            }
-            if let Some(m) = role.rank[i].male {
-                return m;
-            }
-        }
-        role.name
-            .female
-            .filter(|_| female)
-            .or(role.name.male)
-            .unwrap_or("Player")
-    }
-
-    /// The rank title for experience level `level` of the hero's role.
-    /// C: botl.c:rank_of()
-    /// C: botl.c:xlev_to_rank()
-    pub(crate) fn rank_of(&self, level: i32, female: bool) -> &'static str {
-        let role = &self.hero_extras.role;
-        for i in (0..=level_to_rank(level)).rev() {
-            if female && let Some(f) = role.rank[i].female {
-                return f;
-            }
-            if let Some(m) = role.rank[i].male {
-                return m;
-            }
-        }
-        if female && let Some(f) = role.name.female {
-            f
-        } else {
-            role.name.male.unwrap_or("Player")
-        }
-    }
-
     /// The strength as the status line shows it.
     /// C: botl.c:get_strength_str()
     fn strength_text(&self) -> String {
@@ -499,6 +457,7 @@ impl Game {
     fn status_title(&self) -> String {
         if !self.hero_polymorphed() {
             return self
+                .hero_extras
                 .rank_of(self.hero.experience_level, self.flags.female)
                 .to_owned();
         }
@@ -857,7 +816,8 @@ impl Game {
     /// C: botl.c:rank()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn rank(&self) -> &'static str {
-        self.rank_of(self.hero.experience_level, self.flags.female)
+        self.hero_extras
+            .rank_of(self.hero.experience_level, self.flags.female)
     }
 
     /// How far the hero is toward the next experience level, in percent.
@@ -1040,6 +1000,50 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl HeroExtras {
+    /// The title of a player monster of type `species` at `level`.
+    /// C: botl.c:rank_of()
+    pub(crate) fn rank_title_of(&self, level: i32, species: Species, female: bool) -> &'static str {
+        let role = nethack_data::tables::ROLES
+            .iter()
+            .find(|r| r.name.male.is_some() && r.species == species)
+            .unwrap_or(&self.role);
+        for i in (0..=level_to_rank(level)).rev() {
+            if female && let Some(f) = role.rank[i].female {
+                return f;
+            }
+            if let Some(m) = role.rank[i].male {
+                return m;
+            }
+        }
+        role.name
+            .female
+            .filter(|_| female)
+            .or(role.name.male)
+            .unwrap_or("Player")
+    }
+
+    /// The rank title for experience level `level` of the hero's role.
+    /// C: botl.c:rank_of()
+    /// C: botl.c:xlev_to_rank()
+    pub(crate) fn rank_of(&self, level: i32, female: bool) -> &'static str {
+        let role = &self.role;
+        for i in (0..=level_to_rank(level)).rev() {
+            if female && let Some(f) = role.rank[i].female {
+                return f;
+            }
+            if let Some(m) = role.rank[i].male {
+                return m;
+            }
+        }
+        if female && let Some(f) = role.name.female {
+            f
+        } else {
+            role.name.male.unwrap_or("Player")
+        }
     }
 }
 

@@ -1313,7 +1313,7 @@ impl Game {
         if let Some(monster) = self.monster_at_position(at.x, at.y) {
             self.hero_collides_with_monster(monster);
         }
-        self.init_hero_track();
+        self.hero_extras.init_hero_track();
         if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain();
             self.place_ball_and_chain();

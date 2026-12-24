@@ -737,7 +737,8 @@ impl Game {
         monster_record.set_monster_species(&self.catalog.monster_types, monster_type);
         let monster = self.monsters.insert(monster_record);
         self.level.monsters = Some(monster);
-        if chosen_species.sound == MS_LEADER && Species(self.quest_info(MS_LEADER)) == species_index
+        if chosen_species.sound == MS_LEADER
+            && Species(self.hero_extras.quest_info(MS_LEADER)) == species_index
         {
             self.hero_extras.quest_status.leader_id = m_id;
         }
@@ -753,11 +754,11 @@ impl Game {
         } else if chosen_species.is_male() || (creation_flags.contains(MM_MALE) && male_allowed) {
             false
         } else if chosen_species.sound == MS_LEADER
-            && Species(self.quest_info(MS_LEADER)) == species_index
+            && Species(self.hero_extras.quest_info(MS_LEADER)) == species_index
         {
             self.hero_extras.quest_status.leader_gender != 0
         } else if chosen_species.sound == MS_NEMESIS
-            && Species(self.quest_info(MS_NEMESIS)) == species_index
+            && Species(self.hero_extras.quest_info(MS_NEMESIS)) == species_index
         {
             self.hero_extras.quest_status.nemesis_gender != 0
         } else {

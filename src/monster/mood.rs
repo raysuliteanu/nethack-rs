@@ -201,7 +201,7 @@ impl Game {
         }
         // Attacking your own quest leader is not allowed, and the guardians
         // take his or her side.
-        if self.monsters.get(monster).species == Species(self.quest_info(MS_LEADER)) {
+        if self.monsters.get(monster).species == Species(self.hero_extras.quest_info(MS_LEADER)) {
             self.quest_guardians_respond();
         }
         // Make other peaceful monsters react.
@@ -223,7 +223,7 @@ impl Game {
 
     /// C: mon.c:qst_guardians_respond()
     fn quest_guardians_respond(&mut self) {
-        let guardian = Species(self.quest_info(MS_GUARDIAN));
+        let guardian = Species(self.hero_extras.quest_info(MS_GUARDIAN));
         let mut got_mad = 0;
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
@@ -330,7 +330,8 @@ impl Game {
         // attacked.
         if m.is_shopkeeper
             || m.is_priest
-            || (m.species == Species(self.quest_info(MS_LEADER)) && victim_species != guardian)
+            || (m.species == Species(self.hero_extras.quest_info(MS_LEADER))
+                && victim_species != guardian)
         {
             if exclaimed {
                 self.print_monster_message(Some(monster), &format!("{said} then shrugs."));

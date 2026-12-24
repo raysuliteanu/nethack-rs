@@ -277,7 +277,7 @@ impl Game {
             self.make_minion(minion, alignment, false);
         }
         if talks {
-            let god = self.alignment_god_name(alignment);
+            let god = self.hero_extras.alignment_god_name(alignment);
             if self.deaf() {
                 let gods = crate::object::names::grammar::possessive(god);
                 self.you_feel(&format!("{gods} booming voice:"));

@@ -25,7 +25,7 @@
 //! C: potion.c
 //! C: trap.c
 
-use crate::game::Game;
+use crate::game::{Game, HeroExtras};
 use crate::object::names::grammar::plural;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
@@ -413,11 +413,6 @@ impl Game {
         i32::from(self.hero_extras.race.attribute_max[attribute])
     }
 
-    /// C macro: attrib.h:ATTRMIN()
-    pub(crate) fn attribute_minimum(&self, attribute: usize) -> i32 {
-        i32::from(self.hero_extras.race.attribute_min[attribute])
-    }
-
     /// The current value of attribute `attribute`, with bonuses, temporary
     /// changes and the items that override it.
     /// C: attrib.c:acurr()
@@ -538,11 +533,14 @@ impl Game {
                     self.hero.attribute_max.values[attribute] = max;
                 }
             }
-        } else if base < self.attribute_minimum(attribute) {
-            let decrease = self.rng.below(self.attribute_minimum(attribute) - base + 1);
-            self.hero.attributes.values[attribute] = self.attribute_minimum(attribute) as i8;
+        } else if base < self.hero_extras.attribute_minimum(attribute) {
+            let decrease = self
+                .rng
+                .below(self.hero_extras.attribute_minimum(attribute) - base + 1);
+            self.hero.attributes.values[attribute] =
+                self.hero_extras.attribute_minimum(attribute) as i8;
             let new_maximum = (i32::from(self.hero.attribute_max.values[attribute]) - decrease)
-                .max(self.attribute_minimum(attribute));
+                .max(self.hero_extras.attribute_minimum(attribute));
             self.hero.attribute_max.values[attribute] = new_maximum as i8;
         }
         if self.current_attribute(attribute) == old_value {
@@ -614,7 +612,8 @@ impl Game {
                 || (if addition {
                     i32::from(self.hero.attributes.values[i]) >= self.attribute_maximum(i)
                 } else {
-                    i32::from(self.hero.attributes.values[i]) <= self.attribute_minimum(i)
+                    i32::from(self.hero.attributes.values[i])
+                        <= self.hero_extras.attribute_minimum(i)
                 })
             {
                 tries += 1;
@@ -817,7 +816,7 @@ impl Game {
             let random_energy =
                 i32::from(self.current_attribute(A_WIS)) / 2 + i32::from(random_part);
             let rolled = self.rng.range(random_energy, fix.into());
-            energy = self.energy_modifier(rolled);
+            energy = self.hero_extras.energy_modifier(rolled);
         }
         if energy <= 0 {
             energy = 1;
@@ -832,11 +831,18 @@ impl Game {
         }
         energy
     }
+}
+
+impl HeroExtras {
+    /// C macro: attrib.h:ATTRMIN()
+    pub(crate) fn attribute_minimum(&self, attribute: usize) -> i32 {
+        i32::from(self.race.attribute_min[attribute])
+    }
 
     /// Scales an energy gain by role.
     /// C: exper.c:enermod()
     fn energy_modifier(&self, energy: i32) -> i32 {
-        match self.hero_extras.role.species {
+        match self.role.species {
             PM_CLERIC | PM_WIZARD => 2 * energy,
             PM_HEALER | PM_KNIGHT => (3 * energy) / 2,
             PM_BARBARIAN | PM_VALKYRIE => (3 * energy) / 4,
@@ -1147,7 +1153,7 @@ impl Game {
                     continue;
                 }
                 let change = exercised.signum();
-                let low_limit = self.attribute_minimum(i);
+                let low_limit = self.hero_extras.attribute_minimum(i);
                 let high_limit = self.attribute_maximum(i).min(18);
                 let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if exercised < 0 { base <= low_limit } else { base >= high_limit })

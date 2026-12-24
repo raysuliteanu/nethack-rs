@@ -25,7 +25,7 @@
 use nethack_data::support::coord::Coord;
 use std::path::Path;
 
-use crate::game::{Game, NewGameError, ObjectId};
+use crate::game::{Game, HeroExtras, NewGameError, ObjectId};
 use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
 use crate::object::names::wish_parsing::Wish;
 use nethack_data::support::calendar::{LocalTime, friday_13th, phase_of_the_moon};
@@ -341,7 +341,7 @@ impl Game {
             self.pickup(1);
             self.context.action.seer_turn = i64::from(self.rng.roll(30));
             self.hero.movement = NORMAL_SPEED as i16;
-            self.init_hero_track();
+            self.hero_extras.init_hero_track();
         }
         self.display.state.redraw_status = true;
         if resuming {
@@ -710,7 +710,7 @@ impl Game {
         self.ambient_sounds();
         self.do_storms();
         self.get_hungry();
-        self.age_spells();
+        self.hero_extras.age_spells();
         self.check_exercise();
         self.in_vault();
         if self.hero.special_items.amulet {
@@ -989,13 +989,15 @@ impl Game {
         self.hero_extras.track[self.hero_extras.track_index as usize] = self.hero.position;
         self.hero_extras.track_index += 1;
     }
+}
 
+impl HeroExtras {
     /// Forgets the hero's trail.
     /// C: track.c:initrack()
     pub(crate) fn init_hero_track(&mut self) {
-        self.hero_extras.track_count = 0;
-        self.hero_extras.track_index = 0;
-        self.hero_extras.track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
+        self.track_count = 0;
+        self.track_index = 0;
+        self.track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 

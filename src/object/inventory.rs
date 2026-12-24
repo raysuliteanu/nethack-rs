@@ -1879,7 +1879,7 @@ impl Game {
                 } else {
                     ""
                 },
-                self.alignment_god_name(align),
+                self.hero_extras.alignment_god_name(align),
                 crate::hero::role::alignment_text(align)
             ));
         } else if let Some(stairway) = stairway {
@@ -3070,7 +3070,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let object_type = o.kind;
-        if self.role_if(PM_ARCHEOLOGIST)
+        if self.hero_extras.role_if(PM_ARCHEOLOGIST)
             && o.class == SCROLL_CLASS
             && object_type != SCR_BLANK_PAPER
             && !self.blind()

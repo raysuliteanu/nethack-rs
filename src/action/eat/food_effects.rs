@@ -108,7 +108,7 @@ impl Game {
                     self.print_message("Yak - dog food!");
                     self.more_experienced(1, 0);
                     self.check_new_experience_level();
-                    if self.rng.below(2) != 0 && !self.cannibal_allowed() {
+                    if self.rng.below(2) != 0 && !self.hero_extras.cannibal_allowed() {
                         let n = self.rng.range(self.context.action.meal.required_time, 14);
                         self.make_vomiting(i64::from(n), false);
                     }
@@ -359,7 +359,7 @@ impl Game {
         killer: impl Into<crate::end_of_game::Killer<'a>>,
     ) {
         let mut count = count;
-        let min = self.attribute_minimum(A_STR);
+        let min = self.hero_extras.attribute_minimum(A_STR);
         let least_hit_points = self.least_max_hit_points(1);
         let was_polymorphed = self.hero_polymorphed();
         let mut str = i32::from(self.hero.attributes.values[A_STR]) - count;

@@ -92,7 +92,7 @@ impl Game {
             || (polymorphed && crate::monster::monster_type::same_race(you, &eaten))
             || (lycanthropy >= LOW_PM
                 && crate::monster::lycanthropy::were_form_like(species) == lycanthropy);
-        if self.cannibal_allowed() || !kin {
+        if self.hero_extras.cannibal_allowed() || !kin {
             return false;
         }
         if allow_message {
@@ -129,7 +129,7 @@ impl Game {
         }
         match species {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
-                if !self.cannibal_allowed() {
+                if !self.hero_extras.cannibal_allowed() {
                     let name =
                         self.catalog.monster_types[species.index()].names[2].expect("a name");
                     self.you_feel(&format!("that eating the {name} was a bad idea."));

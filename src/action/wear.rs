@@ -16,7 +16,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
-use crate::game::{Context, Game, ObjectId};
+use crate::game::{Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
@@ -104,20 +104,6 @@ fn take_off_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// What the hero wears in `slot`.
-    fn armor_in(&self, slot: ArmorSlot) -> Option<ObjectId> {
-        let w = &self.hero_extras.worn;
-        match slot {
-            ArmorSlot::Shirt => w.shirt,
-            ArmorSlot::Suit => w.body_armor,
-            ArmorSlot::Cloak => w.cloak,
-            ArmorSlot::Boots => w.boots,
-            ArmorSlot::Gloves => w.gloves,
-            ArmorSlot::Helmet => w.helmet,
-            ArmorSlot::Shield => w.shield,
-        }
-    }
-
     /// The fingers of the hero's form, or with `check_gloves` what gloves they
     /// wear.
     /// C: do_wear.c:fingers_or_gloves()
@@ -294,7 +280,7 @@ impl Game {
     /// C: do_wear.c:Helmet_on()
     /// C: do_wear.c:Shield_on()
     pub(crate) fn armor_on(&mut self, slot: ArmorSlot) {
-        let Some(object) = self.armor_in(slot) else {
+        let Some(object) = self.hero_extras.armor_in(slot) else {
             return;
         };
         let o = self.objects.get(object);
@@ -401,7 +387,7 @@ impl Game {
             _ => {}
         }
         // Its enchantment shows on the status line.
-        if self.armor_in(slot) == Some(object) && !self.objects.get(object).known {
+        if self.hero_extras.armor_in(slot) == Some(object) && !self.objects.get(object).known {
             self.objects.get_mut(object).known = true;
             self.update_inventory();
         }
@@ -475,7 +461,7 @@ impl Game {
     /// C: do_wear.c:Shield_off()
     /// C: do_wear.c:Armor_gone()
     pub(crate) fn armor_off(&mut self, slot: ArmorSlot) {
-        let object = self.armor_in(slot).expect("worn armor");
+        let object = self.hero_extras.armor_in(slot).expect("worn armor");
         let mask = slot.mask();
         let o = self.objects.get(object);
         let (object_type, special, in_use) = (o.kind, o.special, o.in_use);
@@ -1312,7 +1298,7 @@ impl Game {
             self.amulet_on(object);
         } else if let Some(slot) = ArmorSlot::ALL
             .into_iter()
-            .find(|&s| self.armor_in(s) == Some(object))
+            .find(|&s| self.hero_extras.armor_in(s) == Some(object))
         {
             self.armor_on(slot);
         }
@@ -1323,7 +1309,7 @@ impl Game {
     pub(crate) fn donning(&self, object: ObjectId) -> bool {
         self.doffing(object)
             || ArmorSlot::ALL.into_iter().any(|slot| {
-                self.armor_in(slot) == Some(object)
+                self.hero_extras.armor_in(slot) == Some(object)
                     && self.context.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
             })
     }
@@ -1335,7 +1321,7 @@ impl Game {
         let w = &self.hero_extras.worn;
         let armor = ArmorSlot::ALL
             .into_iter()
-            .find(|&slot| self.armor_in(slot) == Some(object));
+            .find(|&slot| self.hero_extras.armor_in(slot) == Some(object));
         if let Some(slot) = armor {
             return self.context.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
                 || what == slot.mask();
@@ -1391,7 +1377,7 @@ impl Game {
         if mask.intersects(W_ARMOR) {
             let slot = ArmorSlot::ALL
                 .into_iter()
-                .find(|&slot| self.armor_in(slot) == Some(object))
+                .find(|&slot| self.hero_extras.armor_in(slot) == Some(object))
                 .expect("worn armor");
             self.armor_off(slot);
         } else if mask.contains(W_AMUL) {
@@ -1423,34 +1409,6 @@ impl Game {
             self.set_not_worn(Some(object));
         }
         self.objects.get_mut(object).in_use = in_use;
-    }
-
-    /// How many pieces of armor (counting only the outermost of cloak,
-    /// suit and shirt) and accessories the hero wears, and the last
-    /// counted of armor, or of accessories if `accessorizing`.
-    /// C: do_wear.c:count_worn_stuff()
-    fn count_worn_stuff(&self, accessorizing: bool) -> (usize, usize, Option<ObjectId>) {
-        let w = &self.hero_extras.worn;
-        let armor: Vec<_> = [
-            w.helmet,
-            w.shield,
-            w.gloves,
-            w.boots,
-            w.cloak.or(w.body_armor).or(w.shirt),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        let accessories: Vec<_> = [w.left_ring, w.right_ring, w.amulet, w.blindfold]
-            .into_iter()
-            .flatten()
-            .collect();
-        let last = if accessorizing {
-            accessories.last()
-        } else {
-            armor.last()
-        };
-        (armor.len(), accessories.len(), last.copied())
     }
 
     /// Takes off one worn thing.
@@ -1509,7 +1467,7 @@ impl Game {
     /// The `T` command.
     /// C: do_wear.c:dotakeoff()
     pub(crate) fn take_off_command(&mut self) -> i32 {
-        let (armor, accessories, only) = self.count_worn_stuff(false);
+        let (armor, accessories, only) = self.hero_extras.count_worn_stuff(false);
         if armor == 0 && accessories == 0 {
             if let Some(skin) = self.hero_extras.worn.skin {
                 let merged = if self.objects.get(skin).kind >= GRAY_DRAGON_SCALES {
@@ -1549,7 +1507,7 @@ impl Game {
     /// The `R` command.
     /// C: do_wear.c:doremring()
     pub(crate) fn remove_command(&mut self) -> i32 {
-        let (armor, accessories, only) = self.count_worn_stuff(true);
+        let (armor, accessories, only) = self.hero_extras.count_worn_stuff(true);
         if armor == 0 && accessories == 0 {
             self.print_message("Not wearing any accessories or armor.");
             return ECMD_OK;
@@ -1990,17 +1948,6 @@ impl Game {
         Ok(mask)
     }
 
-    /// Whether every armor slot and accessory place is in use.
-    fn fully_dressed(&self) -> bool {
-        let w = &self.hero_extras.worn;
-        ArmorSlot::ALL
-            .into_iter()
-            .all(|s| self.armor_in(s).is_some())
-            && [w.left_ring, w.right_ring, w.amulet, w.blindfold]
-                .iter()
-                .all(Option::is_some)
-    }
-
     /// getobj()'s callback asks of each piece of armor carried whether it
     /// can be worn, which tells the hero if their weapon is welded.
     fn learn_weld(&mut self) {
@@ -2027,7 +1974,7 @@ impl Game {
             self.print_message("Don't even bother.");
             return ECMD_OK;
         }
-        if self.fully_dressed() {
+        if self.hero_extras.fully_dressed() {
             self.you("are already wearing a full complement of armor.");
             return ECMD_OK;
         }
@@ -2041,7 +1988,7 @@ impl Game {
     /// The `P` command.
     /// C: do_wear.c:doputon()
     pub(crate) fn put_on_command(&mut self) -> i32 {
-        if self.fully_dressed() {
+        if self.hero_extras.fully_dressed() {
             let lenses = self
                 .hero_extras
                 .worn
@@ -2271,7 +2218,7 @@ impl Game {
                     .into_iter()
                     .find(|s| s.mask() == what)
                     .expect("an armor slot");
-                let object = self.armor_in(slot).expect("worn armor");
+                let object = self.hero_extras.armor_in(slot).expect("worn armor");
                 taken = Some(object);
                 if !self.cursed(object) {
                     self.armor_off(slot);
@@ -2327,7 +2274,7 @@ impl Game {
             delay += 2 * delay_of(self, w.cloak) + 1;
         }
         match ArmorSlot::ALL.into_iter().find(|s| s.mask() == what) {
-            Some(slot) => delay += delay_of(self, self.armor_in(slot)),
+            Some(slot) => delay += delay_of(self, self.hero_extras.armor_in(slot)),
             None => delay = 1,
         }
         // Starting the occupation adds one.
@@ -2338,12 +2285,6 @@ impl Game {
         self.context
             .set_occupation(OccupationAction::TakeOff, &disrobing, 0);
         1
-    }
-
-    /// C: invent.c:wearing_armor()
-    pub(crate) fn wears_armor(&self) -> bool {
-        let mut slots = ArmorSlot::ALL.into_iter();
-        slots.any(|slot| self.armor_in(slot).is_some())
     }
 
     /// The `A` command: takes off several things.
@@ -2370,7 +2311,7 @@ impl Game {
         ]
         .iter()
         .all(Option::is_none)
-            && !self.wears_armor();
+            && !self.hero_extras.wears_armor();
         if nothing {
             self.you("are not wearing anything.");
             return ECMD_OK;
@@ -2591,6 +2532,67 @@ impl Game {
         let class = &self.catalog.object_types.types[o.kind.index()];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
+    }
+}
+
+impl HeroExtras {
+    /// What the hero wears in `slot`.
+    fn armor_in(&self, slot: ArmorSlot) -> Option<ObjectId> {
+        let w = &self.worn;
+        match slot {
+            ArmorSlot::Shirt => w.shirt,
+            ArmorSlot::Suit => w.body_armor,
+            ArmorSlot::Cloak => w.cloak,
+            ArmorSlot::Boots => w.boots,
+            ArmorSlot::Gloves => w.gloves,
+            ArmorSlot::Helmet => w.helmet,
+            ArmorSlot::Shield => w.shield,
+        }
+    }
+
+    /// How many pieces of armor (counting only the outermost of cloak,
+    /// suit and shirt) and accessories the hero wears, and the last
+    /// counted of armor, or of accessories if `accessorizing`.
+    /// C: do_wear.c:count_worn_stuff()
+    fn count_worn_stuff(&self, accessorizing: bool) -> (usize, usize, Option<ObjectId>) {
+        let w = &self.worn;
+        let armor: Vec<_> = [
+            w.helmet,
+            w.shield,
+            w.gloves,
+            w.boots,
+            w.cloak.or(w.body_armor).or(w.shirt),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let accessories: Vec<_> = [w.left_ring, w.right_ring, w.amulet, w.blindfold]
+            .into_iter()
+            .flatten()
+            .collect();
+        let last = if accessorizing {
+            accessories.last()
+        } else {
+            armor.last()
+        };
+        (armor.len(), accessories.len(), last.copied())
+    }
+
+    /// Whether every armor slot and accessory place is in use.
+    fn fully_dressed(&self) -> bool {
+        let w = &self.worn;
+        ArmorSlot::ALL
+            .into_iter()
+            .all(|s| self.armor_in(s).is_some())
+            && [w.left_ring, w.right_ring, w.amulet, w.blindfold]
+                .iter()
+                .all(Option::is_some)
+    }
+
+    /// C: invent.c:wearing_armor()
+    pub(crate) fn wears_armor(&self) -> bool {
+        let mut slots = ArmorSlot::ALL.into_iter();
+        slots.any(|slot| self.armor_in(slot).is_some())
     }
 }
 

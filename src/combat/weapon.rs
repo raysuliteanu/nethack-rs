@@ -10,8 +10,8 @@
 //! C: weapon.c
 
 use crate::command::ECMD_OK;
-use crate::game::Game;
 use crate::game::ObjectId;
+use crate::game::{Game, HeroExtras};
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
@@ -69,18 +69,6 @@ impl Game {
     /// C macro: skills.h:P_SKILL()
     pub(crate) fn skill_level(&self, skill: SkillKind) -> i8 {
         self.hero.weapon_skills[skill.index()].skill as i8
-    }
-
-    /// C: weapon.c:skill_name()
-    /// C macro: skills.h:martial_bonus()
-    pub(crate) fn skill_name(&self, skill: SkillKind) -> &'static str {
-        if skill == P_BARE_HANDED_COMBAT
-            && matches!(self.hero_extras.role.species, PM_SAMURAI | PM_MONK)
-        {
-            "martial arts"
-        } else {
-            SKILL_NAMES[skill.index()]
-        }
     }
 
     /// The skill the hero fights with.
@@ -143,7 +131,7 @@ impl Game {
         };
         h.skill_record.0[h.skills_advanced as usize] = skill.0 as _;
         h.skills_advanced += 1;
-        let name = self.skill_name(skill);
+        let name = self.hero_extras.skill_name(skill);
         self.you(&format!("are now {how} skilled in {name}."));
         if (P_ATTACK_SPELL..=P_MATTER_SPELL).contains(&skill) {
             self.skill_based_spellbook_id();
@@ -168,7 +156,7 @@ impl Game {
         let longest = (0..P_NUM_SKILLS)
             .map(SkillKind)
             .filter(|&s| !restricted(self, s))
-            .map(|s| self.skill_name(s).len())
+            .map(|s| self.hero_extras.skill_name(s).len())
             .max()
             .unwrap_or(0);
         let mut lines = Vec::new();
@@ -189,7 +177,7 @@ impl Game {
                 } else {
                     "    "
                 };
-                let name = self.skill_name(skill);
+                let name = self.hero_extras.skill_name(skill);
                 let level = self.skill_level_name(skill);
                 let tabs = self.options.instance_flags.menu_tab_sep;
                 let text = if self.options.wizard_mode {
@@ -468,5 +456,17 @@ impl Game {
             return P_NONE;
         }
         SkillKind(self.object_skill(object).abs())
+    }
+}
+
+impl HeroExtras {
+    /// C: weapon.c:skill_name()
+    /// C macro: skills.h:martial_bonus()
+    pub(crate) fn skill_name(&self, skill: SkillKind) -> &'static str {
+        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
+            "martial arts"
+        } else {
+            SKILL_NAMES[skill.index()]
+        }
     }
 }
