@@ -191,7 +191,7 @@ impl Game {
 
     /// How someone talks to the hero, who reads their signs when deaf.
     /// C: shk.c:says()
-    pub fn speaking_verb(&self) -> &'static str {
+    pub(crate) fn speaking_verb(&self) -> &'static str {
         if self.deaf() { "signs" } else { "says" }
     }
 
@@ -199,12 +199,6 @@ impl Game {
     pub(super) fn is_mute(&self, shopkeeper: MonsterId) -> bool {
         self.monsters.get(shopkeeper).is_helpless()
             || self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
-    }
-
-    /// How someone talks to the hero: a deaf hero sees signs.
-    /// C: shk.c:says()
-    pub(crate) fn says(&self) -> &'static str {
-        if self.deaf() { "signs" } else { "says" }
     }
 
     /// What shopkeeper `shopkeeper` is called.

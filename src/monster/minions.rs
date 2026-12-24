@@ -350,7 +350,7 @@ impl Game {
                 self.print_message(&format!("{name} says, \"Good hunting, {sibling}.\""));
             } else if self.can_see_monster(demon) {
                 let name = self.a_monster_name_upper(demon);
-                let says = self.says();
+                let says = self.speaking_verb();
                 self.print_message(&format!("{name} {says} something."));
             }
             if !self.teleport_restricted(demon) {
