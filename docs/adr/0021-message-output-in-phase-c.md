@@ -85,6 +85,10 @@ call swaps them back in, prints as today, and swaps them out.
 - Phase C is short. About 30% of the functions end up borrowing less than
   the game, close to today's 29%; the plan's steps C.1c and C.3c are
   cancelled and the exit says so.
+  Note of 2026-12-24, after NH-176: the steps cancelled are the ones that
+  waited for messages. Functions that print nothing and reach one loose
+  field of `Game` (424) or two parts (521) are still phase C's, as NH-184
+  and NH-185.
 - Phase D (the tty port and the program as crates) does not need
   messages freed: `interface/terminal` does not name `Game` today. It
   needs the window port's trait and types on the engine's public surface.
