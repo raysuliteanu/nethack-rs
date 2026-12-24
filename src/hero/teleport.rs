@@ -44,6 +44,8 @@ enum LevelChoice {
     Depth(i32),
     /// Just this level, which wizard mode's menu offers.
     Picked(LevelAddress),
+    /// Just this level, which a wizard named by its file.
+    Named(LevelAddress),
 }
 
 impl Game {
@@ -569,6 +571,11 @@ impl Game {
             if answer == "\x1b" {
                 return None; // Cancelled.
             }
+            if self.options.wizard_mode
+                && let Some(to) = self.special_level_by_file_name(&answer)
+            {
+                return Some(LevelChoice::Named(to));
+            }
             if self.options.wizard_mode && answer == "?" {
                 return self.pick_level_to_go_to().map(LevelChoice::Picked);
             }
@@ -585,6 +592,23 @@ impl Game {
             LevelChoice::Random // No dungeon escape via this route.
         } else {
             LevelChoice::Depth(depth)
+        })
+    }
+
+    /// The special level whose file is called `name`, or else the level
+    /// `name` of the hero's role's quest ("strt" for "Arc-strt").
+    /// C: dungeon.c:find_level_substr()
+    fn special_level_by_file_name(&self, name: &str) -> Option<LevelAddress> {
+        let find = |name: &str| {
+            self.topology
+                .special_levels
+                .iter()
+                .find(|l| l.definition.name.eq_ignore_ascii_case(name))
+                .map(|l| l.address)
+        };
+        find(name).or_else(|| {
+            let role = self.hero_extras.role.file_code?;
+            find(&format!("{role}-{name}"))
         })
     }
 
@@ -625,6 +649,11 @@ impl Game {
                 Some(LevelChoice::Picked(to)) => {
                     picked = Some(to);
                     depth = Some(self.topology.depth(to));
+                }
+                Some(LevelChoice::Named(to)) => {
+                    // C takes the depth of the hero's level here.
+                    picked = Some(to);
+                    depth = Some(self.topology.depth(here));
                 }
                 Some(LevelChoice::Depth(chosen)) => {
                     if self.topology.is_named(here, "knox") && chosen > 0 {
