@@ -1060,7 +1060,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, class, special) = (o.kind, o.class, o.special);
         let (worn, wet) = (o.worn_mask, o.blessed || o.cursed);
-        if self.carried(object) {
+        if self.objects.carried(object) {
             let ring = worn.intersects(W_RING);
             let mut attributes: &[usize] = &[];
             match object_type {

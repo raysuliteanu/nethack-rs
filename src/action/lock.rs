@@ -364,7 +364,7 @@ impl Game {
         let work = self.context.loop_state.lock_work.container;
         let gone = match (container, work) {
             (Some(_), _) => container == work,
-            (None, Some(work)) => !self.carried(work),
+            (None, Some(work)) => !self.objects.carried(work),
             (None, None) => true,
         };
         if gone {

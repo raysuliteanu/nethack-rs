@@ -58,7 +58,7 @@ impl Game {
     /// Uses up tin `tin`.
     /// C: eat.c:use_up_tin()
     pub(super) fn use_up_tin(&mut self, tin: ObjectId) {
-        if self.carried(tin) {
+        if self.objects.carried(tin) {
             self.use_up(tin);
         } else {
             self.use_up_count(tin, 1);
@@ -72,7 +72,7 @@ impl Game {
     fn pay_for_tin(&mut self, alteration: crate::shop::goods::Alteration) -> ObjectId {
         let mut tin = self.context.action.tin.tin.expect("a tin");
         let o = self.objects.get(tin);
-        let costly = if self.carried(tin) {
+        let costly = if self.objects.carried(tin) {
             o.unpaid
         } else {
             self.is_costly_spot(o.position.x, o.position.y) && !o.no_charge
@@ -260,7 +260,7 @@ impl Game {
     /// C: eat.c:opentin()
     pub(crate) fn open_tin(&mut self) -> i32 {
         let tin = self.context.action.tin.tin.expect("a tin");
-        if !self.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
+        if !self.objects.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
         let used = self.context.action.tin.used_time;
@@ -340,7 +340,7 @@ impl Game {
                         if self.objects.get(object).quantity > 1 {
                             object = self.split_object(object, 1);
                         }
-                        if self.carried(object) {
+                        if self.objects.carried(object) {
                             self.drop_carried(object);
                         } else {
                             self.stack_object(object);

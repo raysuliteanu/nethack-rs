@@ -78,7 +78,7 @@ impl Game {
     /// Tells that invoking `object` did nothing.
     /// C: artifact.c:nothing_special()
     fn report_wasted_power(&mut self, object: ObjectId) {
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.you_feel("a surge of power, but nothing seems to happen.");
         }
     }
@@ -87,7 +87,7 @@ impl Game {
     /// C: artifact.c:arti_invoke()
     /// C: artifact.c:invoke_untrap()
     pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
-        let power = if self.is_artifact(object) {
+        let power = if self.objects.is_artifact(object) {
             self.artifact_entry(object).invoke_property
         } else {
             0
@@ -563,7 +563,7 @@ impl Game {
     /// C: artifact.c:artifact_has_invprop()
     pub(crate) fn object_keeps_hero_afloat(&mut self, object: ObjectId) -> bool {
         if !self.hero.levitation()
-            || !self.is_artifact(object)
+            || !self.objects.is_artifact(object)
             || self.artifact_entry(object).invoke_property != LEVITATION
             || !self.hero.properties[LEVITATION].extrinsic.contains(W_ARTI)
         {
@@ -584,7 +584,8 @@ impl Game {
     /// C: artifact.c:artifact_has_invprop()
     pub(crate) fn tire_floating_artifacts(&mut self) {
         for object in self.objects.object_chain(self.hero_extras.inventory) {
-            if self.is_artifact(object) && self.artifact_entry(object).invoke_property == LEVITATION
+            if self.objects.is_artifact(object)
+                && self.artifact_entry(object).invoke_property == LEVITATION
             {
                 let rest = i64::from(self.random_around(100));
                 let moves = self.clock.moves;

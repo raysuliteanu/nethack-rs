@@ -15,6 +15,7 @@ use crate::dungeon::level::{ROWNO, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::make_plural;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -743,15 +744,6 @@ impl Game {
         too_big || self.monster_load(monster) > TOO_MUCH_FOR_DIAGONAL
     }
 
-    /// The gold pieces in the list from `head`.
-    /// C: steal.c:findgold()
-    pub(crate) fn gold_in(&self, head: Option<ObjectId>) -> Option<ObjectId> {
-        self.objects
-            .object_chain(head)
-            .into_iter()
-            .find(|&o| self.objects.get(o).kind == GOLD_PIECE)
-    }
-
     /// Monster `monster` drops `object`, with a message if `verbosely`.
     /// C: steal.c:mdrop_obj()
     pub(crate) fn monster_drops(
@@ -814,7 +806,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         // Vault guard's gold goes away rather than be dropped...
-        if is_guard && let Some(gold) = self.gold_in(m.inventory) {
+        if is_guard && let Some(gold) = self.objects.gold_in(m.inventory) {
             if self.can_spot_monster(monster) {
                 let name =
                     crate::object::names::grammar::possessive(&self.monster_name_upper(monster));
@@ -847,5 +839,15 @@ impl Game {
     pub(super) fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
         let part = self.monster_body_part(monster, part);
         String::from_utf8_lossy(&make_plural(part.as_bytes())).into_owned()
+    }
+}
+
+impl ObjectStore {
+    /// The gold pieces in the list from `head`.
+    /// C: steal.c:findgold()
+    pub(crate) fn gold_in(&self, head: Option<ObjectId>) -> Option<ObjectId> {
+        self.object_chain(head)
+            .into_iter()
+            .find(|&o| self.get(o).kind == GOLD_PIECE)
     }
 }

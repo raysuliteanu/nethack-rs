@@ -24,8 +24,8 @@ use crate::monster::body_parts::{FOOT, HEAD, NOSE, TOE};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
-use crate::object::Object;
 use crate::object::names::grammar::plural;
+use crate::object::{Object, ObjectStore};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::WornSlots;
@@ -140,24 +140,6 @@ impl Game {
             .collect()
     }
 
-    /// `object`, or something in it, that is of `class`.
-    /// C: detect.c:o_in()
-    fn object_of_class(&self, object: ObjectId, class: i8) -> Option<ObjectId> {
-        let o = self.objects.get(object);
-        if o.class == class {
-            return Some(object);
-        }
-        // C would look in a box that might hold a live cat too late: its
-        // contents are not yet decided.
-        if o.contents.is_none() || self.is_schroedingers_box(object) {
-            return None;
-        }
-        self.objects
-            .object_chain(o.contents)
-            .into_iter()
-            .find_map(|inside| self.object_of_class(inside, class))
-    }
-
     /// `object`, or something in it, that is made of `material`.
     /// C: detect.c:o_material()
     fn object_of_material(&self, object: ObjectId, material: u8) -> Option<ObjectId> {
@@ -173,7 +155,7 @@ impl Game {
 
     fn object_sought(&self, object: ObjectId, sought: Sought) -> Option<ObjectId> {
         match sought {
-            Sought::Class(class) => self.object_of_class(object, class),
+            Sought::Class(class) => self.objects.object_of_class(object, class),
             Sought::Gold => self.object_of_material(object, GOLD),
         }
     }
@@ -296,7 +278,7 @@ impl Game {
             } else {
                 None
             })
-            .or_else(|| g.object_of_class(object, COIN_CLASS))
+            .or_else(|| g.objects.object_of_class(object, COIN_CLASS))
         };
         // Look for gold objects.
         let floor = self.objects.object_chain(self.level.floor_objects);
@@ -365,7 +347,7 @@ impl Game {
         for monster in self.detectable_monsters() {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            let loose = self.gold_in(m.inventory).is_some();
+            let loose = self.objects.gold_in(m.inventory).is_some();
             if loose || self.monsters.get(monster).species == PM_GOLD_GOLEM {
                 self.rng.roll(10); // Usually more than 1.
                 self.map_imaginary_object(GOLD_PIECE, 0, x, y);
@@ -423,7 +405,7 @@ impl Game {
         let floor = self.objects.object_chain(self.level.floor_objects);
         let (mut away, mut here) = (false, false);
         for &object in &floor {
-            if self.object_of_class(object, class).is_some() {
+            if self.objects.object_of_class(object, class).is_some() {
                 let o = self.objects.get(object);
                 if o.position
                     == (Coord {
@@ -493,7 +475,7 @@ impl Game {
         self.clear_screen();
         self.unconstrain_map();
         for &object in &floor {
-            if let Some(food) = self.object_of_class(object, class) {
+            if let Some(food) = self.objects.object_of_class(object, class) {
                 let o = self.objects.get(object);
                 let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(food, x, y);
@@ -559,7 +541,7 @@ impl Game {
             if class == 0 {
                 Some(object)
             } else {
-                g.object_of_class(object, class)
+                g.objects.object_of_class(object, class)
             }
         };
         if observes {
@@ -609,8 +591,11 @@ impl Game {
                     self.observe_with_contents(object);
                 }
             }
-            let carries_gold =
-                gold_too && self.gold_in(self.monsters.get(monster).inventory).is_some();
+            let carries_gold = gold_too
+                && self
+                    .objects
+                    .gold_in(self.monsters.get(monster).inventory)
+                    .is_some();
             if mimicked(self, monster) || carries_gold {
                 away = true;
                 break;
@@ -674,7 +659,12 @@ impl Game {
                     .filter(|&species| species != i32::from(NON_PM.0))
                     .unwrap_or(i32::from(PM_TENGU.0));
                 self.map_imaginary_object(kind, species, x, y);
-            } else if gold_too && self.gold_in(self.monsters.get(monster).inventory).is_some() {
+            } else if gold_too
+                && self
+                    .objects
+                    .gold_in(self.monsters.get(monster).inventory)
+                    .is_some()
+            {
                 self.rng.roll(10); // Usually more than 1.
                 self.map_imaginary_object(GOLD_PIECE, 0, x, y);
             }
@@ -1788,6 +1778,25 @@ impl Game {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
         }
+    }
+}
+
+impl ObjectStore {
+    /// `object`, or something in it, that is of `class`.
+    /// C: detect.c:o_in()
+    fn object_of_class(&self, object: ObjectId, class: i8) -> Option<ObjectId> {
+        let o = self.get(object);
+        if o.class == class {
+            return Some(object);
+        }
+        // C would look in a box that might hold a live cat too late: its
+        // contents are not yet decided.
+        if o.contents.is_none() || self.is_schroedingers_box(object) {
+            return None;
+        }
+        self.object_chain(o.contents)
+            .into_iter()
+            .find_map(|inside| self.object_of_class(inside, class))
     }
 }
 

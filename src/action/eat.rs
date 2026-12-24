@@ -553,7 +553,7 @@ impl Game {
         let mut object = object;
         let quantity = self.objects.get(object).quantity;
         if quantity > 1 {
-            if self.carried(object) {
+            if self.objects.carried(object) {
                 object = self.split_object(object, 1);
             } else {
                 self.split_object(object, quantity - 1);
@@ -564,7 +564,7 @@ impl Game {
             let nut = self.object_nutrition(object);
             self.objects.get_mut(object).nutrition_left = nut;
         }
-        if self.carried(object) {
+        if self.objects.carried(object) {
             if self.inventory_count(false) > 52 {
                 self.remove_from_inventory(object);
                 self.context
@@ -616,7 +616,7 @@ impl Game {
             .action
             .meal
             .piece
-            .filter(|&f| self.carried(f) || self.object_here(f));
+            .filter(|&f| self.objects.carried(f) || self.object_here(f));
         if food.is_none() {
             self.do_reset_eat();
             return 0;
@@ -660,7 +660,7 @@ impl Game {
         } else {
             self.food_post_effects(piece);
         }
-        if self.carried(piece) {
+        if self.objects.carried(piece) {
             self.use_up(piece);
         } else {
             self.use_up_count(piece, 1);
@@ -792,7 +792,7 @@ impl Game {
 
     /// Uses up one of food `object`, carried or on the floor.
     fn use_up_food(&mut self, object: ObjectId) {
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.use_up(object);
         } else {
             self.use_up_count(object, 1);

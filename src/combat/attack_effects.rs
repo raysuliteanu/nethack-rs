@@ -678,7 +678,7 @@ impl Game {
         }
         // Technically incorrect; no check for stealing gold from between
         // mdef's feet...
-        let Some(gold) = self.gold_in(self.monsters.get(d).inventory) else {
+        let Some(gold) = self.objects.gold_in(self.monsters.get(d).inventory) else {
             return;
         };
         self.extract_object(gold);
@@ -1842,7 +1842,7 @@ impl Game {
         };
         let o = self.objects.get(weapon);
         // Weapon might wear off poison or be destroyed.
-        let poisoned = o.poisoned() || self.is_permanently_poisoned(weapon);
+        let poisoned = o.poisoned() || self.objects.is_permanently_poisoned(weapon);
         let is_artifact = o.artifact != 0;
         if self.is_petrifying_corpse(weapon) {
             result.damage = 1;
@@ -1995,7 +1995,8 @@ impl Game {
         if result.damage != 0 {
             self.defender_damages_weapon(d, weapon);
         }
-        let poisoned = self.objects.get(weapon).poisoned() || self.is_permanently_poisoned(weapon);
+        let poisoned =
+            self.objects.get(weapon).poisoned() || self.objects.is_permanently_poisoned(weapon);
         // 1/4 chance of weapon poison applying is the same as in uhitm.c.
         if poisoned && self.rng.below(4) == 0 {
             self.attack_really_poisons(aggressor, defender, attack, result);

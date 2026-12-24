@@ -50,7 +50,8 @@ impl Game {
             .worn
             .weapon
             .filter(|&w| {
-                self.is_artifact(w) && self.artifact_entry(w).special_effects.contains(SPFX_SEARCH)
+                self.objects.is_artifact(w)
+                    && self.artifact_entry(w).special_effects.contains(SPFX_SEARCH)
             })
             .map_or(0, |w| i32::from(self.objects.get(w).special));
         if self

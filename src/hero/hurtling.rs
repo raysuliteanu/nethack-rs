@@ -428,7 +428,7 @@ impl Game {
             .hero_extras
             .worn
             .ball
-            .is_some_and(|ball| !self.carried(ball))
+            .is_some_and(|ball| !self.objects.carried(ball))
         {
             self.you_feel("a tug from the iron ball.");
             self.set_multi_turn(0);

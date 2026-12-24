@@ -19,6 +19,7 @@ use crate::monster::movement::{
     NO_WEAPON_WANTED,
 };
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use nethack_data::support::util::distance_squared;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -151,13 +152,6 @@ enum Propellor {
 }
 
 impl Game {
-    /// The returning weapon that `object` is, if it is one.
-    /// C: weapon.c:autoreturn_weapon()
-    pub(crate) fn returning_weapon(&self, object: ObjectId) -> Option<ReturningWeapon> {
-        let kind = self.objects.get(object).kind;
-        RETURNING_WEAPONS.into_iter().find(|w| w.kind == kind)
-    }
-
     /// Whether `object` is welded to the monster that wields it.
     /// C: wield.c:mwelded()
     pub(crate) fn is_welded_to_monster(&self, object: ObjectId) -> bool {
@@ -371,13 +365,6 @@ impl Game {
         self.select_ranged_weapon_and_launcher(monster).0
     }
 
-    /// Whether monsters throw things like `object`.
-    /// C: weapon.c:monmightthrowwep()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn is_thrown_by_monsters(&self, object: ObjectId) -> bool {
-        RANGED_WEAPONS.contains(&self.objects.get(object).kind)
-    }
-
     /// What monster `monster` would wield to fight hand to hand.
     /// C: weapon.c:select_hwep()
     pub(super) fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
@@ -542,7 +529,11 @@ impl Game {
             let what = self.full_object_name(object);
             let mark = if exclaim { '!' } else { '.' };
             self.print_monster_message(Some(monster), &format!("{name} wields {what}{mark}"));
-            if self.returning_weapon(object).is_some_and(|w| w.tethered) {
+            if self
+                .objects
+                .returning_weapon(object)
+                .is_some_and(|w| w.tethered)
+            {
                 let name = self.monster_name_upper(monster);
                 let what = self.object_name(object);
                 let what = self.the(&what);
@@ -572,7 +563,7 @@ impl Game {
                 self.objects.get_mut(object).buc_known = true;
             }
         }
-        if self.artifact_light(object) && !self.objects.get(object).lit {
+        if self.objects.artifact_light(object) && !self.objects.get(object).lit {
             self.begin_burn(object, false);
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
@@ -606,7 +597,7 @@ impl Game {
     /// C: light.c:arti_light_radius()
     pub(crate) fn artifact_light_radius(&self, object: ObjectId) -> i16 {
         let o = self.objects.get(object);
-        if !o.lit || !self.artifact_light(object) {
+        if !o.lit || !self.objects.artifact_light(object) {
             return 0;
         }
         let mut radius = if o.blessed {
@@ -672,6 +663,22 @@ impl Game {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
         }
+    }
+}
+
+impl ObjectStore {
+    /// The returning weapon that `object` is, if it is one.
+    /// C: weapon.c:autoreturn_weapon()
+    pub(crate) fn returning_weapon(&self, object: ObjectId) -> Option<ReturningWeapon> {
+        let kind = self.get(object).kind;
+        RETURNING_WEAPONS.into_iter().find(|w| w.kind == kind)
+    }
+
+    /// Whether monsters throw things like `object`.
+    /// C: weapon.c:monmightthrowwep()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn is_thrown_by_monsters(&self, object: ObjectId) -> bool {
+        RANGED_WEAPONS.contains(&self.get(object).kind)
     }
 }
 

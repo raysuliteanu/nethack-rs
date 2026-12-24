@@ -287,7 +287,7 @@ impl Game {
         if contained.is_none() {
             let name = self.the_object_with_verb(object, Some("are"));
             self.print_message(&format!("{name} empty."));
-        } else if self.is_schroedingers_box(object) {
+        } else if self.objects.is_schroedingers_box(object) {
             let name = self.object_name(object);
             let name = self.the(&name);
             let cat = if self.hero.hallucination() {
@@ -1001,7 +1001,7 @@ impl Game {
     fn shopkeeper_resents_change(&mut self, object: ObjectId, new: Option<ObjectId>) {
         let o = self.objects.get(object);
         let (unpaid, no_charge, contents) = (o.unpaid, o.no_charge, o.contents);
-        if !new.is_some_and(|new| !self.carried(new)) && !unpaid {
+        if !new.is_some_and(|new| !self.objects.carried(new)) && !unpaid {
             return;
         }
         let Some((x, y)) = new.and_then(|new| self.contained_location(new)) else {
@@ -1124,14 +1124,14 @@ impl Game {
         self.objects.get_mut(object).next = Some(new);
         if where_ == OBJ_INVENT {
             let mut head = self.hero_extras.inventory;
-            self.extract_from_chain(object, &mut head);
+            self.objects.extract_from_chain(object, &mut head);
             self.hero_extras.inventory = head;
         } else if let Some(carrier) = self.objects.get(object).carrier
             && where_ == crate::object::OBJ_MINVENT
         {
             self.objects.get_mut(new).carrier = Some(carrier);
             let mut head = self.monsters.get(carrier).inventory;
-            self.extract_from_chain(object, &mut head);
+            self.objects.extract_from_chain(object, &mut head);
             self.monsters.get_mut(carrier).inventory = head;
         } else {
             let n = self.objects.get_mut(new);
@@ -1140,11 +1140,11 @@ impl Game {
             n.position.y = y;
             self.objects.get_mut(object).next_here = Some(new);
             let mut head = self.level.floor_objects;
-            self.extract_from_chain(object, &mut head);
+            self.objects.extract_from_chain(object, &mut head);
             self.level.floor_objects = head;
             let index = crate::dungeon::level::cell_index(x, y);
             let mut head = self.level.objects_at[index];
-            self.extract_next_here(object, &mut head);
+            self.objects.extract_next_here(object, &mut head);
             self.level.objects_at[index] = head;
         }
     }
@@ -1177,7 +1177,7 @@ impl Game {
             let born = self.make_monster(Some(form), Coord { x, y }, NO_MINVENT | MM_NOMSG);
             if let Some(born) = born {
                 let o = self.objects.get(object);
-                let (timed, carried) = (o.timer_count != 0, self.carried(object));
+                let (timed, carried) = (o.timer_count != 0, self.objects.carried(object));
                 let owned = if carried { o.unpaid } else { !o.no_charge };
                 if owned && self.is_costly_spot(x, y) {
                     let shopkeeper = self.shopkeeper_of(self.level.shop_room_at(x, y));

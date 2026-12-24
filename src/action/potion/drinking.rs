@@ -181,7 +181,7 @@ impl Game {
     fn potion_effects(&mut self, object: ObjectId, feedback: &mut PotionFeedback) -> bool {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
-        let blessing = self.blessing_sign(object);
+        let blessing = self.objects.blessing_sign(object);
         match o.kind {
             POT_RESTORE_ABILITY | SPE_RESTORE_ABILITY => {
                 self.potion_effect_restore_ability(object, feedback)
@@ -440,7 +440,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
-        let blessing = self.blessing_sign(object);
+        let blessing = self.objects.blessing_sign(object);
         let n = self.rng.range(200, 600 - 300 * blessing);
         let n = self.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, WornSlots::empty());
@@ -610,7 +610,7 @@ impl Game {
         if !diluted {
             self.heal_up(1, 0, false, false);
         }
-        self.hero.nutrition += 10 * (2 + self.blessing_sign(object));
+        self.hero.nutrition += 10 * (2 + self.objects.blessing_sign(object));
         self.update_hunger_state(false);
         self.exercise(A_WIS, false);
         if cursed {
@@ -651,7 +651,7 @@ impl Game {
         if blessed && self.rng.below(chance) == 0 {
             self.hero.properties[INVIS].intrinsic |= FROMOUTSIDE;
         } else {
-            let blessing = self.blessing_sign(object);
+            let blessing = self.objects.blessing_sign(object);
             let n = self.rng.dice(6 - 3 * blessing, 100) + 100;
             self.hero.increment_intrinsic_timeout(INVIS, i64::from(n));
         }
@@ -727,7 +727,8 @@ impl Game {
             });
         }
         if object_type == POT_FRUIT_JUICE {
-            self.hero.nutrition += if diluted { 5 } else { 10 } * (2 + self.blessing_sign(object));
+            self.hero.nutrition +=
+                if diluted { 5 } else { 10 } * (2 + self.objects.blessing_sign(object));
             self.update_hunger_state(false);
             return;
         }
@@ -875,7 +876,7 @@ impl Game {
             feedback.unidentified += 1;
             return;
         }
-        let blessing = self.blessing_sign(object);
+        let blessing = self.objects.blessing_sign(object);
         let n = self.rng.range(10, 100 + 60 * blessing);
         self.speed_up(i64::from(n));
         if is_potion && !cursed && self.hero.properties[FAST].intrinsic & INTRINSIC == 0 {

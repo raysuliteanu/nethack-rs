@@ -21,6 +21,7 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::capitalized;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -43,18 +44,13 @@ fn how_many(count: i32) -> &'static str {
 }
 
 impl Game {
-    /// Leash `leash` is in use: C's `leashmon` is not 0.
-    fn leash_in_use(&self, leash: ObjectId) -> bool {
-        self.objects.get(leash).corpse_species != 0
-    }
-
     /// The leashes that the hero has in use.
     /// C: apply.c:number_leashed()
     pub(crate) fn leashes_in_use(&self) -> Vec<ObjectId> {
         self.objects
             .object_chain(self.hero_extras.inventory)
             .into_iter()
-            .filter(|&o| self.objects.get(o).kind == LEASH && self.leash_in_use(o))
+            .filter(|&o| self.objects.get(o).kind == LEASH && self.objects.leash_in_use(o))
             .collect()
     }
 
@@ -219,7 +215,7 @@ impl Game {
             });
             return ECMD_OK;
         }
-        if !self.leash_in_use(leash) && self.leashes_in_use().len() >= MOST_LEASHED {
+        if !self.objects.leash_in_use(leash) && self.leashes_in_use().len() >= MOST_LEASHED {
             self.you("cannot leash any more pets.");
             return ECMD_OK;
         }
@@ -734,5 +730,12 @@ impl Game {
             }
         }
         self.transient_light_cleanup();
+    }
+}
+
+impl ObjectStore {
+    /// Leash `leash` is in use: C's `leashmon` is not 0.
+    fn leash_in_use(&self, leash: ObjectId) -> bool {
+        self.get(leash).corpse_species != 0
     }
 }

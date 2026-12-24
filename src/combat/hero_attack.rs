@@ -1301,7 +1301,7 @@ impl Game {
         }
         // Remember obj's name since it might end up being destroyed and we'll
         // want to use it after that.
-        blow.name = if self.artifact_light(object) && lit {
+        blow.name = if self.objects.artifact_light(object) && lit {
             self.bare_artifact_name(object)
         } else {
             self.object_name_with_corpse(object)
@@ -1565,7 +1565,7 @@ impl Game {
             blow.silver = true;
             blow.silver_object = true;
         }
-        if self.artifact_light(object)
+        if self.objects.artifact_light(object)
             && self.objects.get(object).lit
             && self.monsters.get(monster).hates_light()
         {
@@ -1600,7 +1600,7 @@ impl Game {
                 blow.poisoned = true;
             }
         }
-        if self.is_permanently_poisoned(object) && blow.die_roll <= 5 {
+        if self.objects.is_permanently_poisoned(object) && blow.die_roll <= 5 {
             blow.poisoned = true;
         }
     }
@@ -1618,7 +1618,7 @@ impl Game {
         if self.is_flimsy(weapon) {
             return;
         }
-        let erosion = self.greatest_erosion(object) - self.greatest_erosion(weapon);
+        let erosion = self.objects.greatest_erosion(object) - self.objects.greatest_erosion(weapon);
         if self.object_resists(weapon, 50 + 15 * erosion, 100) {
             return;
         }
@@ -1997,7 +1997,7 @@ impl Game {
             self.you_feel("like an evil coward for using a poisoned weapon.");
             self.adjust_alignment(-1);
         }
-        let wears_off = !self.is_permanently_poisoned(object) && self.rng.below(odds) == 0;
+        let wears_off = !self.objects.is_permanently_poisoned(object) && self.rng.below(odds) == 0;
         if wears_off {
             // Defer "obj is no longer poisoned" until after hit message.
             self.objects.get_mut(object).set_poisoned(false);

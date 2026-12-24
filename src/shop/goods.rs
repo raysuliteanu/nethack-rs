@@ -1,13 +1,13 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from shk.c, invent.c, zap.c, shknam.c,
-// artifact.c, objnam.c and mkobj.c. The Git history records each change and
-// its date.
+// from 2026. This file is derived from shk.c, zap.c, shknam.c, artifact.c,
+// objnam.c, mkobj.c and invent.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What things cost in a shop, and the shopkeeper's bill for what the hero
@@ -21,6 +21,7 @@ use crate::monster::{BILLSZ, BillEntry, BillState};
 use crate::object::names::grammar::possessive;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE, OBJ_INVENT, OBJ_MINVENT, OBJ_ONBILL,
+    ObjectStore,
 };
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
@@ -146,26 +147,6 @@ impl Game {
             }
         }
         default
-    }
-
-    /// Whether `object` or something in it is unpaid for.
-    /// C: shk.c:is_unpaid()
-    pub(crate) fn is_unpaid(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.unpaid || self.count_unpaid(o.contents) != 0
-    }
-
-    /// How many things from `head` on, and in them, are unpaid for.
-    /// C: invent.c:count_unpaid()
-    pub(crate) fn count_unpaid(&self, head: Option<ObjectId>) -> usize {
-        self.objects
-            .object_chain(head)
-            .into_iter()
-            .map(|object| {
-                let o = self.objects.get(object);
-                usize::from(o.unpaid) + self.count_unpaid(o.contents)
-            })
-            .sum()
     }
 
     /// What `shopkeeper` bills from `head` on is paid for.
@@ -651,7 +632,7 @@ impl Game {
     pub(crate) fn price_suffix(&mut self, object: ObjectId, for_sale: bool) -> String {
         let quantity = self.objects.get(object).quantity;
         let kind = self.objects.get(object).kind;
-        if self.is_unpaid(object) {
+        if self.objects.is_unpaid(object) {
             let price = self.unpaid_price(object, UnpaidPrice::WithContents);
             let zorkmids = self.currency(price);
             let what = if self.objects.get(object).unpaid {
@@ -756,7 +737,7 @@ impl Game {
         if o.no_charge {
             let (contents, coins) = (o.contents, o.class == COIN_CLASS);
             if contents.is_none()
-                || (self.contained_gold(object, true) == 0
+                || (self.objects.contained_gold(object, true) == 0
                     && self.contents_price(object, shopkeeper, false, !reset_no_charge) == 0)
             {
                 billable = false;
@@ -764,7 +745,7 @@ impl Game {
             if reset_no_charge && !billable && !coins {
                 self.objects.get_mut(object).no_charge = false;
                 if contents.is_some() {
-                    self.picked_container(object);
+                    self.objects.picked_container(object);
                 }
             }
         }
@@ -911,14 +892,14 @@ impl Game {
         let mut unpaid_contents = 0;
         if container {
             let contents = self.contents_price(object, shopkeeper, false, false);
-            let gold = self.contained_gold(object, true);
+            let gold = self.objects.contained_gold(object, true);
             if price != 0 {
                 self.bill_one(object, used_up, shopkeeper);
             }
             if contents != 0 {
                 self.bill_contents(object, used_up, shopkeeper);
             }
-            self.picked_container(object); // Reset contained obj->no_charge.
+            self.objects.picked_container(object); // Reset contained obj->no_charge.
             price += contents;
             if gold != 0 {
                 self.owe_gold(x, y, gold, silent);
@@ -929,7 +910,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.no_charge = false;
             let head = o.contents;
-            unpaid_contents = self.count_unpaid(head);
+            unpaid_contents = self.objects.count_unpaid(head);
         } else {
             self.bill_one(object, used_up, shopkeeper);
         }
@@ -1238,7 +1219,7 @@ impl Game {
                 let in_inventory = location == OBJ_INVENT || location == OBJ_FREE;
                 value += self.stolen_contents(object, shopkeeper, in_inventory);
                 if !in_inventory {
-                    value += self.contained_gold(object, true);
+                    value += self.objects.contained_gold(object, true);
                 }
             }
         }
@@ -1812,6 +1793,27 @@ impl Game {
         self.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` or something in it is unpaid for.
+    /// C: shk.c:is_unpaid()
+    pub(crate) fn is_unpaid(&self, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.unpaid || self.count_unpaid(o.contents) != 0
+    }
+
+    /// How many things from `head` on, and in them, are unpaid for.
+    /// C: invent.c:count_unpaid()
+    pub(crate) fn count_unpaid(&self, head: Option<ObjectId>) -> usize {
+        self.object_chain(head)
+            .into_iter()
+            .map(|object| {
+                let o = self.get(object);
+                usize::from(o.unpaid) + self.count_unpaid(o.contents)
+            })
+            .sum()
     }
 }
 

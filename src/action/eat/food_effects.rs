@@ -55,7 +55,7 @@ impl Game {
         let you = self.catalog.monster_types[self.hero.current_species.index()];
         match object_type {
             EGG if species == i32::from(PM_PYROLISK.0) => {
-                if self.carried(object) {
+                if self.objects.carried(object) {
                     self.use_up(object);
                 } else {
                     self.use_up_count(object, 1);
@@ -193,7 +193,7 @@ impl Game {
                 self.make_blinded(n, true);
             }
             FORTUNE_COOKIE => {
-                let truth = self.blessing_sign(object);
+                let truth = self.objects.blessing_sign(object);
                 self.read_fortune_cookie(truth);
                 if !self.hero.blind() {
                     self.becomes_literate("reading the fortune inside a cookie");

@@ -414,7 +414,7 @@ impl Game {
             self.add_to_container(target, object);
             let weight = self.weight(target) as u32;
             self.objects.get_mut(target).weight = weight;
-            if self.carried(target) {
+            if self.objects.carried(target) {
                 self.encumbrance_message();
                 self.update_inventory();
             }
@@ -668,7 +668,7 @@ impl Game {
         o.weight = weight;
         o.known = true;
         self.set_tin_variety(can, HOMEMADE_TIN);
-        let carried = self.carried(corpse);
+        let carried = self.objects.carried(corpse);
         let o = self.objects.get(corpse);
         let (unpaid, free, x, y) = (o.unpaid, o.no_charge, o.position.x, o.position.y);
         if if carried {
@@ -1399,7 +1399,7 @@ impl Game {
         x: i16,
         y: i16,
     ) -> Option<&'static str> {
-        if self.hero.swallowed && self.carried(object) {
+        if self.hero.swallowed && self.objects.carried(object) {
             return Some("don't have enough room in here.");
         }
         let monster_type =
@@ -1566,9 +1566,9 @@ impl Game {
     /// C: trap.c:feeltrap()
     pub(crate) fn set_trap(&mut self) -> i32 {
         let info = self.context.loop_state.trap_setting;
-        let object = info
-            .object
-            .filter(|&o| self.carried(o) && self.hero.hero_at(info.position.x, info.position.y));
+        let object = info.object.filter(|&o| {
+            self.objects.carried(o) && self.hero.hero_at(info.position.x, info.position.y)
+        });
         let Some(object) = object else {
             self.context.loop_state.trap_setting.object = None;
             return 0;

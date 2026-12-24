@@ -481,7 +481,7 @@ impl Game {
     fn flees_light(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let shines = |o: Option<ObjectId>| {
-            o.is_some_and(|o| self.objects.get(o).lit && self.artifact_light(o))
+            o.is_some_and(|o| self.objects.get(o).lit && self.objects.artifact_light(o))
         };
         m.species == PM_GREMLIN
             && (shines(self.hero_extras.worn.weapon) || shines(self.hero_extras.worn.body_armor))
@@ -564,14 +564,14 @@ impl Game {
                     .hero_extras
                     .worn
                     .weapon
-                    .filter(|&w| self.artifact_light(w))
+                    .filter(|&w| self.objects.artifact_light(w))
                 {
                     self.bare_artifact_name(w)
                 } else if let Some(a) = self
                     .hero_extras
                     .worn
                     .body_armor
-                    .filter(|&a| self.artifact_light(a))
+                    .filter(|&a| self.objects.artifact_light(a))
                 {
                     self.your_object_name(a)
                 } else {
@@ -1051,8 +1051,8 @@ impl Game {
             || m.stunned
             || (m.invisible && self.rng.below(3) == 0)
             || (t.symbol == S_LEPRECHAUN
-                && self.gold_in(self.hero_extras.inventory).is_none()
-                && (self.gold_in(m.inventory).is_some() || self.rng.below(2) != 0))
+                && self.objects.gold_in(self.hero_extras.inventory).is_none()
+                && (self.objects.gold_in(m.inventory).is_some() || self.rng.below(2) != 0))
             || (t.is_wanderer() && self.rng.below(4) == 0)
             || (self.conflict() && !m.is_wizard)
             || (!m.can_see && self.rng.below(4) == 0)
@@ -1245,11 +1245,12 @@ impl Game {
     fn leprechaun_avoids_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let amount = |head| {
-            self.gold_in(head)
+            self.objects
+                .gold_in(head)
                 .map_or(0, |g| self.objects.get(g).quantity)
         };
         m.species == PM_LEPRECHAUN
-            && self.gold_in(m.inventory).is_some()
+            && self.objects.gold_in(m.inventory).is_some()
             && amount(m.inventory) > amount(self.hero_extras.inventory)
     }
 
@@ -1268,7 +1269,7 @@ impl Game {
         {
             return;
         }
-        let Some(gold) = self.gold_in(self.monsters.get(monster).inventory) else {
+        let Some(gold) = self.objects.gold_in(self.monsters.get(monster).inventory) else {
             return;
         };
         self.monster_drops(monster, gold, false);
@@ -1297,7 +1298,7 @@ impl Game {
                 return (APPROACH_AWAY, 0, 0);
             }
             // Has a throw-and-return weapon.
-            if let Some(returning) = self.returning_weapon(weapon) {
+            if let Some(returning) = self.objects.returning_weapon(weapon) {
                 return (APPROACH_KEEP_RANGE, 2 * 2, returning.range);
             }
         }

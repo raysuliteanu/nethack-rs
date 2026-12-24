@@ -1352,7 +1352,7 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_sgld()
     fn hero_steals_gold(&mut self, monster: MonsterId) {
         // [Coins might not be merged into a single stack.]
-        if let Some(gold) = self.gold_in(self.monsters.get(monster).inventory) {
+        if let Some(gold) = self.objects.gold_in(self.monsters.get(monster).inventory) {
             self.extract_object(gold);
             if self.merge_choice(gold).is_some() || self.inventory_count(false) < 52 {
                 self.add_to_inventory(gold);
@@ -1392,7 +1392,7 @@ impl Game {
         if let Some(suit) = suit {
             self.move_to_end_of_inventory(monster, suit);
         }
-        let mut gold = self.gold_in(self.monsters.get(monster).inventory);
+        let mut gold = self.objects.gold_in(self.monsters.get(monster).inventory);
         if suit.is_some() {
             // We will be taking everything.
             let name = self.monster_name(monster);
@@ -1442,7 +1442,7 @@ impl Game {
             let dropped = format!("You snatched but dropped {name}.");
             let held = self.hold_another_object(object, Some(&dropped), Some("You steal: "));
             // Might have dropped it, and it might have broken or left level.
-            let Some(object) = held.filter(|&o| self.carried(o)) else {
+            let Some(object) = held.filter(|&o| self.objects.carried(o)) else {
                 continue;
             };
             if self.hero_extras.worn.gloves.is_none()
@@ -1466,7 +1466,7 @@ impl Game {
             if suit.is_none() {
                 break; // Only taking one item.
             }
-            gold = self.gold_in(self.monsters.get(monster).inventory);
+            gold = self.objects.gold_in(self.monsters.get(monster).inventory);
             if let Some(gold) = gold {
                 self.extract_object(gold);
             }

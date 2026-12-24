@@ -1074,7 +1074,7 @@ impl Game {
         }
         let tin = self.context.action.tin.tin.expect("a tin");
         // Make sure hero still has access to tin.
-        if !(self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
+        if !(self.objects.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
             return false;
         }
         let o = self.objects.get(tin);
@@ -1199,7 +1199,7 @@ impl Game {
         let o = self.objects.get(food);
         if o.kind != CORPSE
             || o.corpse_species < 0
-            || !(self.carried(food) || self.object_here(food))
+            || !(self.objects.carried(food) || self.object_here(food))
         {
             return false;
         }
@@ -1420,7 +1420,7 @@ impl Game {
         if let Some(monster) = monster {
             redraw = self.tell_of_figurine(object, monster, visible);
         }
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.use_up(object);
         } else {
             self.extract_object(object);
@@ -1588,7 +1588,7 @@ impl Game {
     pub(crate) fn begin_burn(&mut self, object: ObjectId, already_lit: bool) {
         use nethack_data::tables::ids::*;
         let o = self.objects.get(object);
-        if o.age == 0 && o.kind != MAGIC_LAMP && !self.artifact_light(object) {
+        if o.age == 0 && o.kind != MAGIC_LAMP && !self.objects.artifact_light(object) {
             return;
         }
         let age = o.age;
@@ -1607,10 +1607,11 @@ impl Game {
                 (Some(turns), 1)
             }
             BRASS_LANTERN | OIL_LAMP => (Some(over(&[150, 100, 50, 25])), 3),
-            CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE => {
-                (Some(over(&[75, 15])), self.candle_light_range(object))
-            }
-            _ if self.artifact_light(object) => {
+            CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE => (
+                Some(over(&[75, 15])),
+                self.objects.candle_light_range(object),
+            ),
+            _ if self.objects.artifact_light(object) => {
                 // Its radius depends on its being lit.
                 self.objects.get_mut(object).lit = true;
                 (None, self.artifact_light_radius(object))
@@ -1664,7 +1665,7 @@ impl Game {
         }
         let timed = timer_attached
             && o.kind != nethack_data::tables::ids::MAGIC_LAMP
-            && !self.artifact_light(object);
+            && !self.objects.artifact_light(object);
         if timed {
             self.stop_timer(BURN_OBJECT, TimerArg::Object(object));
         } else {

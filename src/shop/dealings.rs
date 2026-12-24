@@ -21,7 +21,7 @@ use crate::monster::body_parts::{ARM, HEAD};
 use crate::monster::names::{Article, NameSuppression};
 use crate::monster::{BILLSZ, BillState};
 use crate::object::names::grammar::possessive;
-use crate::object::{OBJ_CONTAINED, OBJ_ONBILL};
+use crate::object::{OBJ_CONTAINED, OBJ_ONBILL, ObjectStore};
 use crate::shop::goods::UnpaidPrice;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -111,6 +111,7 @@ impl Game {
     /// C: shk.c:money2mon()
     pub(crate) fn pay_monster(&mut self, monster: MonsterId, amount: i64) {
         let Some(mut gold) = self
+            .objects
             .gold_in(self.hero_extras.inventory)
             .filter(|&gold| self.objects.get(gold).quantity >= amount)
         else {
@@ -132,6 +133,7 @@ impl Game {
     pub(crate) fn paid_by_monster(&mut self, monster: MonsterId, amount: i64) {
         let head = self.monsters.get(monster).inventory;
         let Some(mut gold) = self
+            .objects
             .gold_in(head)
             .filter(|&gold| self.objects.get(gold).quantity >= amount)
         else {
@@ -243,15 +245,6 @@ impl Game {
         }
     }
 
-    /// The object that `id` on a bill stands for.
-    /// C: shk.c:bp_to_obj()
-    /// C: shk.c:find_oid()
-    /// C: invent.c:o_on()
-    fn billed_object(&self, id: u32) -> Option<ObjectId> {
-        let object = ObjectId(id);
-        self.objects.contains(object).then_some(object)
-    }
-
     /// Lists what is on `shopkeeper`'s bill, to pay for: the used up things
     /// first, then by price.
     /// C: shk.c:make_itemized_bill()
@@ -260,7 +253,7 @@ impl Game {
         let mut lines: Vec<BillLine> = Vec::new();
         for i in 0..self.shop_of(shopkeeper).bill_count as usize {
             let entry = self.shop_of(shopkeeper).bill[i];
-            let Some(item) = self.billed_object(entry.object_id) else {
+            let Some(item) = self.objects.billed_object(entry.object_id) else {
                 self.impossible(&format!(
                     "Can't find shop bill entry for #{}",
                     entry.object_id
@@ -786,6 +779,7 @@ impl Game {
         let entry = self.shop_of(shopkeeper).bill[0];
         let count = self.shop_of(shopkeeper).bill_count;
         let first = self
+            .objects
             .billed_object(entry.object_id)
             .map_or(0, |o| self.objects.get(o).quantity);
         let several = count > 1
@@ -1021,7 +1015,7 @@ impl Game {
         let mut items = Vec::new();
         for i in 0..self.shop_of(shopkeeper).bill_count as usize {
             let entry = self.shop_of(shopkeeper).bill[i];
-            let Some(object) = self.billed_object(entry.object_id) else {
+            let Some(object) = self.objects.billed_object(entry.object_id) else {
                 self.impossible(&format!(
                     "Can't find contained item on shop bill (#{}).",
                     entry.object_id
@@ -1502,7 +1496,7 @@ impl Game {
             // Find the price of content before subfrombill.
             contents = self.contents_price(object, shopkeeper, true, false);
             // Find the value of contained gold.
-            gold = self.contained_gold(object, true);
+            gold = self.objects.contained_gold(object, true);
         }
         let contains_gold = gold > 0;
         let saleable = self.is_saleable(shopkeeper, object);
@@ -1526,7 +1520,7 @@ impl Game {
         }
         let dont_sell = self.context.loop_state.selling.mode == SellMode::DontSell;
         if !is_gold && !contains_gold && (offer == 0 || dont_sell) {
-            let unpaid = self.is_unpaid(object);
+            let unpaid = self.objects.is_unpaid(object);
             if container {
                 self.leave_unsold(object, shopkeeper);
                 if unpaid {
@@ -1591,6 +1585,7 @@ impl Game {
         }
         let head = self.monsters.get(shopkeeper).inventory;
         let funds = self
+            .objects
             .gold_in(head)
             .map_or(0, |gold| self.objects.get(gold).quantity);
         if funds == 0 {
@@ -1776,6 +1771,7 @@ impl Game {
                 let entry = self.shop_of(shopkeeper).bill[i];
                 entry.used_up
                     || self
+                        .objects
                         .billed_object(entry.object_id)
                         .is_some_and(|o| self.objects.get(o).quantity < entry.quantity)
             })
@@ -1808,7 +1804,7 @@ impl Game {
         let mut total = 0;
         for i in 0..self.shop_of(shopkeeper).bill_count as usize {
             let entry = self.shop_of(shopkeeper).bill[i];
-            let Some(object) = self.billed_object(entry.object_id) else {
+            let Some(object) = self.objects.billed_object(entry.object_id) else {
                 self.impossible("Bad shopkeeper administration.");
                 self.destroy_window(window);
                 return;
@@ -1849,29 +1845,6 @@ impl Game {
         self.destroy_window(window);
     }
 
-    /// The objects from `head` on that are not paid for, and those in them.
-    /// C: invent.c:find_unpaid()
-    fn all_unpaid(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
-        let mut unpaid = Vec::new();
-        for object in self.objects.object_chain(head) {
-            let o = self.objects.get(object);
-            if o.unpaid {
-                unpaid.push(object);
-            }
-            unpaid.extend(self.all_unpaid(o.contents));
-        }
-        unpaid
-    }
-
-    /// Whether `object` is in something whose contents the hero does not know.
-    /// C: mkobj.c:unknwn_contnr_contents()
-    fn is_in_unknown_container(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        let container = o.container.filter(|_| o.location == OBJ_CONTAINED);
-        container
-            .is_some_and(|c| !self.objects.get(c).contents_known || self.is_in_unknown_container(c))
-    }
-
     /// The name of `object` on a bill, and its price.
     fn unpaid_name_and_price(&mut self, object: ObjectId) -> (String, i64) {
         let price = self.unpaid_price(object, UnpaidPrice::Stack);
@@ -1884,17 +1857,17 @@ impl Game {
     /// The `Iu` command: what the hero carries and has not paid for.
     /// C: invent.c:dounpaid()
     pub(crate) fn show_unpaid(&mut self) {
-        let carried = self.all_unpaid(self.hero_extras.inventory);
-        let on_floor = self.count_unpaid(self.level.floor_objects);
-        let buried = self.count_unpaid(self.level.buried_objects);
+        let carried = self.objects.all_unpaid(self.hero_extras.inventory);
+        let on_floor = self.objects.count_unpaid(self.level.floor_objects);
+        let buried = self.objects.count_unpaid(self.level.buried_objects);
         let elsewhere = on_floor + buried;
         if let [object] = carried[..]
             && elsewhere == 0
-            && !self.is_in_unknown_container(object)
+            && !self.objects.is_in_unknown_container(object)
         {
             let (name, price) = self.unpaid_name_and_price(object);
             let letter = match self.objects.get(object).inventory_letter as u8 {
-                letter if self.carried(object) => char::from(letter),
+                letter if self.objects.carried(object) => char::from(letter),
                 _ => '>',
             };
             let line = self.bill_line(letter, &name, price);
@@ -1939,7 +1912,7 @@ impl Game {
                     continue;
                 }
                 let mut price_inside = 0;
-                for object in self.all_unpaid(contents) {
+                for object in self.objects.all_unpaid(contents) {
                     let price = self.unpaid_price(object, UnpaidPrice::Stack);
                     total += price;
                     price_inside += price;
@@ -2245,6 +2218,7 @@ impl Game {
         } else {
             let head = self.monsters.get(shopkeeper).inventory;
             let money = self
+                .objects
                 .gold_in(head)
                 .map_or(0, |gold| self.objects.get(gold).quantity);
             if money < 50 {
@@ -2321,6 +2295,39 @@ impl Game {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }
+    }
+}
+
+impl ObjectStore {
+    /// The object that `id` on a bill stands for.
+    /// C: shk.c:bp_to_obj()
+    /// C: shk.c:find_oid()
+    /// C: invent.c:o_on()
+    fn billed_object(&self, id: u32) -> Option<ObjectId> {
+        let object = ObjectId(id);
+        self.contains(object).then_some(object)
+    }
+
+    /// The objects from `head` on that are not paid for, and those in them.
+    /// C: invent.c:find_unpaid()
+    fn all_unpaid(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
+        let mut unpaid = Vec::new();
+        for object in self.object_chain(head) {
+            let o = self.get(object);
+            if o.unpaid {
+                unpaid.push(object);
+            }
+            unpaid.extend(self.all_unpaid(o.contents));
+        }
+        unpaid
+    }
+
+    /// Whether `object` is in something whose contents the hero does not know.
+    /// C: mkobj.c:unknwn_contnr_contents()
+    fn is_in_unknown_container(&self, object: ObjectId) -> bool {
+        let o = self.get(object);
+        let container = o.container.filter(|_| o.location == OBJ_CONTAINED);
+        container.is_some_and(|c| !self.get(c).contents_known || self.is_in_unknown_container(c))
     }
 }
 

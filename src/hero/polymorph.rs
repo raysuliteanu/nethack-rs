@@ -1577,7 +1577,7 @@ impl Game {
         self.hero_extras.worn.skin = None;
         // Undo save/restore hack.
         self.objects.get_mut(skin).worn_mask &= !WornSlots::SPECIAL;
-        if self.artifact_light(skin) {
+        if self.objects.artifact_light(skin) {
             self.adjust_artifact_light(skin, light);
         }
     }

@@ -248,7 +248,7 @@ impl Game {
 
     /// C macro: obj.h:is_poisonable()
     pub(crate) fn is_poisonable(&self, object: ObjectId) -> bool {
-        self.is_multi_generated(object) || self.is_permanently_poisoned(object)
+        self.is_multi_generated(object) || self.objects.is_permanently_poisoned(object)
     }
 
     /// C macro: obj.h:Is_pudding()
@@ -864,7 +864,7 @@ impl Game {
                 if self.catalog.class_of_type(object_type).charged {
                     self.bless_or_curse(object, 3);
                     if self.rng.below(10) != 0 {
-                        let sign = self.blessing_sign(object);
+                        let sign = self.objects.blessing_sign(object);
                         let special = if self.rng.below(10) != 0 && sign != 0 {
                             sign * self.random_exponential(3)
                         } else if self.rng.below(2) != 0 {
@@ -908,7 +908,7 @@ impl Game {
             _ => panic!("mksobj tried to make type {}, class {let_}.", object_type.0),
         }
         self.add_random_erosion(object);
-        if self.is_permanently_poisoned(object) {
+        if self.objects.is_permanently_poisoned(object) {
             self.object_mut(object).trapped = true;
         }
         object
@@ -1379,12 +1379,6 @@ impl Game {
         NOVELS[j as usize]
     }
 
-    /// C: mkobj.c:bcsign()
-    pub(crate) fn blessing_sign(&self, object: ObjectId) -> i32 {
-        let o = self.object(object);
-        i32::from(o.blessed) - i32::from(o.cursed)
-    }
-
     /// How far `object` shines, which depends on its blessing if it is a lit
     /// artifact.
     fn light_before_blessing(&self, object: ObjectId) -> i16 {
@@ -1739,10 +1733,10 @@ impl Game {
         assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
         let index = o.position.x as usize * crate::dungeon::level::ROWNO + o.position.y as usize;
         let mut head = self.level.objects_at[index];
-        self.extract_next_here(object, &mut head);
+        self.objects.extract_next_here(object, &mut head);
         self.level.objects_at[index] = head;
         let mut floor_object = self.level.floor_objects;
-        self.extract_from_chain(object, &mut floor_object);
+        self.objects.extract_from_chain(object, &mut floor_object);
         self.level.floor_objects = floor_object;
         if self.object(object).kind == BOULDER {
             let (x, y) = (
@@ -1770,7 +1764,7 @@ impl Game {
             OBJ_CONTAINED => {
                 let container = o.container.expect("contained object has a container");
                 let mut head = self.object(container).contents;
-                self.extract_from_chain(object, &mut head);
+                self.objects.extract_from_chain(object, &mut head);
                 self.object_mut(container).contents = head;
                 self.container_weight(container);
                 self.object_mut(object).container = None;
@@ -1778,72 +1772,28 @@ impl Game {
             OBJ_MINVENT => {
                 let monster = o.carrier.expect("carried object has a carrier");
                 let mut head = self.monsters.get(monster).inventory;
-                self.extract_from_chain(object, &mut head);
+                self.objects.extract_from_chain(object, &mut head);
                 self.monsters.get_mut(monster).inventory = head;
                 self.object_mut(object).carrier = None;
             }
             OBJ_MIGRATING => {
                 let mut head = self.off_level_lists.migrating_objects;
-                self.extract_from_chain(object, &mut head);
+                self.objects.extract_from_chain(object, &mut head);
                 self.off_level_lists.migrating_objects = head;
             }
             OBJ_BURIED => {
                 let mut head = self.level.buried_objects;
-                self.extract_from_chain(object, &mut head);
+                self.objects.extract_from_chain(object, &mut head);
                 self.level.buried_objects = head;
             }
             OBJ_ONBILL => {
                 let mut head = self.off_level_lists.bill_objects;
-                self.extract_from_chain(object, &mut head);
+                self.objects.extract_from_chain(object, &mut head);
                 self.off_level_lists.bill_objects = head;
             }
             OBJ_INVENT => self.remove_from_inventory(object),
             where_ => panic!("obj_extract_self, where={where_}"),
         }
-    }
-
-    /// Unlinks `object` from the `next` list at `head`, freeing it.
-    /// C: mkobj.c:extract_nobj()
-    pub(crate) fn extract_from_chain(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
-        let mut previous: Option<ObjectId> = None;
-        let mut current = *head;
-        while let Some(c) = current {
-            if c == object {
-                let next = self.object(c).next;
-                match previous {
-                    Some(p) => self.object_mut(p).next = next,
-                    None => *head = next,
-                }
-                break;
-            }
-            previous = current;
-            current = self.object(c).next;
-        }
-        assert!(current.is_some(), "extract_nobj: object lost");
-        let o = self.object_mut(object);
-        o.location = OBJ_FREE;
-        o.next = None;
-    }
-
-    /// Unlinks `object` from the `next_here` list at `head`.
-    /// C: mkobj.c:extract_nexthere()
-    pub(crate) fn extract_next_here(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
-        let mut previous: Option<ObjectId> = None;
-        let mut current = *head;
-        while let Some(c) = current {
-            if c == object {
-                let next = self.object(c).next_here;
-                match previous {
-                    Some(p) => self.object_mut(p).next_here = next,
-                    None => *head = next,
-                }
-                break;
-            }
-            previous = current;
-            current = self.object(c).next_here;
-        }
-        assert!(current.is_some(), "extract_nexthere: object lost");
-        self.object_mut(object).next_here = None;
     }
 
     /// Gives free object `object` to monster `monster`, merging it into a stack
@@ -2716,6 +2666,58 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl ObjectStore {
+    /// C: mkobj.c:bcsign()
+    pub(crate) fn blessing_sign(&self, object: ObjectId) -> i32 {
+        let o = self.get(object);
+        i32::from(o.blessed) - i32::from(o.cursed)
+    }
+
+    /// Unlinks `object` from the `next` list at `head`, freeing it.
+    /// C: mkobj.c:extract_nobj()
+    pub(crate) fn extract_from_chain(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
+        let mut previous: Option<ObjectId> = None;
+        let mut current = *head;
+        while let Some(c) = current {
+            if c == object {
+                let next = self.get(c).next;
+                match previous {
+                    Some(p) => self.get_mut(p).next = next,
+                    None => *head = next,
+                }
+                break;
+            }
+            previous = current;
+            current = self.get(c).next;
+        }
+        assert!(current.is_some(), "extract_nobj: object lost");
+        let o = self.get_mut(object);
+        o.location = OBJ_FREE;
+        o.next = None;
+    }
+
+    /// Unlinks `object` from the `next_here` list at `head`.
+    /// C: mkobj.c:extract_nexthere()
+    pub(crate) fn extract_next_here(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
+        let mut previous: Option<ObjectId> = None;
+        let mut current = *head;
+        while let Some(c) = current {
+            if c == object {
+                let next = self.get(c).next_here;
+                match previous {
+                    Some(p) => self.get_mut(p).next_here = next,
+                    None => *head = next,
+                }
+                break;
+            }
+            previous = current;
+            current = self.get(c).next_here;
+        }
+        assert!(current.is_some(), "extract_nexthere: object lost");
+        self.get_mut(object).next_here = None;
     }
 }
 

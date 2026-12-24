@@ -1119,7 +1119,7 @@ impl Game {
             }
             // If billed for contained gold during kick, get a refund now.
             if self.objects.get(object).contents.is_some() {
-                let gold = self.contained_gold(object, true);
+                let gold = self.objects.contained_gold(object, true);
                 if gold > 0 {
                     self.donate_gold(gold, shopkeeper, false);
                 }

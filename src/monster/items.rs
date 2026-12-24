@@ -1844,7 +1844,7 @@ impl Game {
             if Self::is_container(kind)
                 && kind != BAG_OF_TRICKS
                 && self.rng.below(5) == 0
-                && !self.is_schroedingers_box(id)
+                && !self.objects.is_schroedingers_box(id)
                 && found.is_none()
                 && is_open_container
             {
@@ -2308,7 +2308,7 @@ impl Game {
             || o.locked
             // Not safe to use a cursed bag of holding.
             || (Self::is_magic_bag(o.kind) && o.cursed)
-            || self.is_schroedingers_box(container)
+            || self.objects.is_schroedingers_box(container)
         {
             return false;
         }
@@ -2716,7 +2716,7 @@ impl Game {
         // An unpaid item can be on the floor; if a monster picks it up, take
         // it off the shop bill.
         let o = self.objects.get(object);
-        if (o.unpaid || self.count_unpaid(o.contents) != 0)
+        if (o.unpaid || self.objects.count_unpaid(o.contents) != 0)
             && let Some(shopkeeper) = self.owner_of(object, o.position.x, o.position.y)
         {
             self.take_off_bill(object, shopkeeper);

@@ -24,7 +24,7 @@ impl Game {
     /// blasted.
     /// C: eat.c:doeat()
     pub(super) fn may_eat_artifact(&mut self, object: ObjectId) -> bool {
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.retouch_object(object, false)
         } else {
             self.hero_touches_artifact(object) != crate::object::artifact::ArtifactTouch::Evaded
@@ -38,7 +38,7 @@ impl Game {
         let mut object = object;
         let quantity = self.objects.get(object).quantity;
         if quantity > 1 {
-            if self.carried(object) {
+            if self.objects.carried(object) {
                 object = self.split_object(object, 1);
             } else {
                 self.split_object(object, quantity - 1);
@@ -64,7 +64,7 @@ impl Game {
         let hero = self.hero.position;
         let surface = self.surface(hero.x, hero.y);
         self.you(&format!("spit {the} out onto the {surface}."));
-        if self.carried(object) {
+        if self.objects.carried(object) {
             if !worn.is_empty() {
                 self.remove_worn_item(object);
             }
@@ -171,7 +171,7 @@ impl Game {
         let (class, kind, quantity) = (o.class, o.kind, o.quantity);
         let (blessed, cursed) = (o.blessed, o.cursed);
         if class == COIN_CLASS {
-            if self.carried(object) {
+            if self.objects.carried(object) {
                 self.use_up_all(object);
             } else {
                 self.use_up_count(object, quantity);
@@ -242,7 +242,7 @@ impl Game {
             self.unpunish(); // But no using it up!
             return;
         }
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.use_up(object);
         } else {
             self.use_up_count(object, 1);

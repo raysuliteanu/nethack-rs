@@ -870,7 +870,7 @@ impl Game {
                 .carrier
                 .filter(|_| o.location == crate::object::OBJ_MINVENT)
                 .filter(|&m| self.can_see_monster(m));
-            let name = if self.carried(object) {
+            let name = if self.objects.carried(object) {
                 Some(self.your_object_with_verb_capitalized(object, None))
             } else {
                 carrier.map(|monster| {
@@ -891,7 +891,7 @@ impl Game {
     /// C: weapon.c:finish_towel_change()
     pub(crate) fn finish_towel_change(&mut self, object: ObjectId, new_special: i8) {
         self.objects.get_mut(object).special = new_special.min(7);
-        if self.carried(object) {
+        if self.objects.carried(object) {
             if Some(object) == self.hero_extras.worn.weapon {
                 self.hero_extras.wielding_non_weapon = new_special <= 0;
             }

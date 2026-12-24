@@ -13,6 +13,7 @@
 //! C: worn.c
 
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::object::ObjectStore;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::WornSlots;
@@ -240,7 +241,7 @@ impl Game {
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
         let unworn_mask = o.worn_mask;
-        if unworn_mask.contains(W_ARM) && o.lit && self.artifact_light(object) {
+        if unworn_mask.contains(W_ARM) && o.lit && self.objects.artifact_light(object) {
             self.end_burn(object, false);
         }
         self.extract_object(object);
@@ -266,7 +267,7 @@ impl Game {
         let Some(object) = object else {
             return;
         };
-        if self.artifact_light(object) && self.objects.get(object).lit {
+        if self.objects.artifact_light(object) && self.objects.get(object).lit {
             self.end_burn(object, false);
             if self.can_see_monster(monster) {
                 let what = self.object_name(object);
@@ -428,16 +429,6 @@ impl Game {
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
         );
         i32::from(self.creature_type(creature).index == i32::from(PM_HOBBIT.0) && elven)
-    }
-
-    /// Whether `object` gives light without burning: worn gold dragon scales
-    /// or Sunsword.
-    /// C: artifact.c:artifact_light()
-    pub(crate) fn artifact_light(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
-            && o.worn_mask.contains(W_ARM))
-            || ArtifactNumber(i16::from(o.artifact)) == ART_SUNSWORD
     }
 
     /// Has monster `monster` put on the best armor it carries, slot by slot.
@@ -651,7 +642,7 @@ impl Game {
             self.update_monster_extrinsics(monster, old, false, creation);
             // Its mask was cleared above but artifact_light() expects it.
             self.objects.get_mut(old).worn_mask = old_mask;
-            if self.objects.get(old).lit && self.artifact_light(old) {
+            if self.objects.get(old).lit && self.objects.artifact_light(old) {
                 self.end_burn(old, false);
             }
             self.objects.get_mut(old).worn_mask = WornSlots::empty();
@@ -661,7 +652,7 @@ impl Game {
         if always_cursed {
             self.curse(best);
         }
-        if self.artifact_light(best) && !self.objects.get(best).lit {
+        if self.objects.artifact_light(best) && !self.objects.get(best).lit {
             self.begin_burn(best, false);
             self.recalculate_vision(1);
             if !creation
@@ -994,6 +985,18 @@ impl Game {
             self.objects.get_mut(attached).bypass = false;
         }
         self.context.action.bypasses = false;
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` gives light without burning: worn gold dragon scales
+    /// or Sunsword.
+    /// C: artifact.c:artifact_light()
+    pub(crate) fn artifact_light(&self, object: ObjectId) -> bool {
+        let o = self.get(object);
+        ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
+            && o.worn_mask.contains(W_ARM))
+            || ArtifactNumber(i16::from(o.artifact)) == ART_SUNSWORD
     }
 }
 

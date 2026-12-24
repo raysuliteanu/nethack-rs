@@ -22,6 +22,7 @@ use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
 use crate::monster::body_parts::{HAND, HEAD};
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::plural;
@@ -293,13 +294,6 @@ impl Game {
         }
     }
 
-    /// Keeps `object`'s enchantment within its limits.
-    /// C: read.c:cap_spe()
-    fn cap_enchantment(&mut self, object: ObjectId) {
-        let o = self.objects.get_mut(object);
-        o.special = i32::from(o.special).clamp(-SPE_LIM, SPE_LIM) as i8;
-    }
-
     /// `text` on garment `object`, with what wear has rubbed out.
     /// C: read.c:erode_obj_text()
     fn erode_object_text(&mut self, object: ObjectId, text: &str) -> String {
@@ -344,12 +338,6 @@ impl Game {
             "{} on {background} background",
             plural(self.hawaiian_motif(object))
         )
-    }
-
-    /// What is on candy bar `object`'s wrapper.
-    /// C: read.c:candy_wrapper_text()
-    pub(crate) fn candy_wrapper_text(&self, object: ObjectId) -> &'static str {
-        CANDY_WRAPPERS[self.objects.get(object).special as usize % CANDY_WRAPPERS.len()]
     }
 
     /// The `r` command.
@@ -470,7 +458,7 @@ impl Game {
                 if verbose {
                     self.you("break up the cookie and throw away the pieces.");
                 }
-                let truth = self.blessing_sign(object);
+                let truth = self.objects.blessing_sign(object);
                 self.read_fortune_cookie(truth);
                 if !blind {
                     self.becomes_literate("reading a fortune cookie");
@@ -595,7 +583,7 @@ impl Game {
                     self.you_cant(FIND_ANY_BRAILLE);
                     return ECMD_OK;
                 }
-                let wrapper = self.candy_wrapper_text(object);
+                let wrapper = self.objects.candy_wrapper_text(object);
                 if wrapper.is_empty() {
                     self.print_message("The candy bar's wrapper is blank.");
                     return ECMD_OK;
@@ -780,7 +768,7 @@ impl Game {
         } else {
             self.you("have a feeling of loss.");
         }
-        self.cap_enchantment(object);
+        self.objects.cap_enchantment(object);
     }
 
     /// Recharges tool `object`, recharged `recharged` times before: false if it
@@ -1525,6 +1513,7 @@ impl Game {
             // below.
             let was_lit = self.objects.get(object).lit;
             let old_light = self
+                .objects
                 .artifact_light(object)
                 .then(|| self.artifact_light_radius(object));
             self.set_worn(None, W_ARM);
@@ -1533,7 +1522,7 @@ impl Game {
             o.lit = false;
             if scroll_blessed {
                 self.objects.get_mut(object).special += 1;
-                self.cap_enchantment(object);
+                self.objects.cap_enchantment(object);
                 if !self.objects.get(object).blessed {
                     self.bless(object);
                 }
@@ -1570,7 +1559,7 @@ impl Game {
         if s != 0 {
             let old_special = self.objects.get(object).special;
             self.objects.get_mut(object).special = (i32::from(old_special) + s) as i8;
-            self.cap_enchantment(object);
+            self.objects.cap_enchantment(object);
             let o = self.objects.get(object);
             let (delta, known) = (o.special - old_special, o.known);
             if delta != 0 {
@@ -1871,7 +1860,7 @@ impl Game {
         };
         let gone = !self.change_weapon_enchantment(Some(source_scroll), s);
         if let Some(w) = self.hero_extras.worn.weapon {
-            self.cap_enchantment(w);
+            self.objects.cap_enchantment(w);
         }
         gone
     }
@@ -2114,7 +2103,7 @@ impl Game {
             let mut still_lit = false;
             for o in self.objects.object_chain(self.hero_extras.inventory) {
                 if self.objects.get(o).lit {
-                    if self.artifact_light(o) {
+                    if self.objects.artifact_light(o) {
                         // Maybe lower its curse state if not already cursed.
                         self.scroll_changes_artifact_light(o, true);
                     } else {
@@ -2135,7 +2124,7 @@ impl Game {
         } else {
             if blessed {
                 for o in self.objects.object_chain(self.hero_extras.inventory) {
-                    if self.objects.get(o).lit && self.artifact_light(o) {
+                    if self.objects.get(o).lit && self.objects.artifact_light(o) {
                         self.scroll_changes_artifact_light(o, false);
                     }
                 }
@@ -2307,7 +2296,7 @@ impl Game {
     /// C: read.c:seffect_fire()
     fn scroll_effect_fire(&mut self, source_scroll: ObjectId) -> bool {
         let known = self.catalog.object_types.types[SCR_FIRE.index()].name_known;
-        let blessing = self.blessing_sign(source_scroll);
+        let blessing = self.objects.blessing_sign(source_scroll);
         let mut damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
         self.use_up(source_scroll);
         if !known {
@@ -2752,7 +2741,7 @@ impl Game {
             }
             return;
         }
-        let blessing = self.blessing_sign(source_scroll);
+        let blessing = self.objects.blessing_sign(source_scroll);
         self.create_gas_cloud(spot.x, spot.y, 15 + 10 * blessing, 8 + 4 * blessing);
     }
 
@@ -2793,6 +2782,21 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl ObjectStore {
+    /// Keeps `object`'s enchantment within its limits.
+    /// C: read.c:cap_spe()
+    fn cap_enchantment(&mut self, object: ObjectId) {
+        let o = self.get_mut(object);
+        o.special = i32::from(o.special).clamp(-SPE_LIM, SPE_LIM) as i8;
+    }
+
+    /// What is on candy bar `object`'s wrapper.
+    /// C: read.c:candy_wrapper_text()
+    pub(crate) fn candy_wrapper_text(&self, object: ObjectId) -> &'static str {
+        CANDY_WRAPPERS[self.get(object).special as usize % CANDY_WRAPPERS.len()]
     }
 }
 

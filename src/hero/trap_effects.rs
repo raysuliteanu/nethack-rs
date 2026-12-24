@@ -683,7 +683,7 @@ impl Game {
             .hero_extras
             .worn
             .ball
-            .is_some_and(|ball| !self.carried(ball))
+            .is_some_and(|ball| !self.objects.carried(ball))
         {
             self.lift_ball_and_chain();
             self.ball_falls();
@@ -1639,7 +1639,7 @@ impl Game {
             None => self.surface(hero.x, hero.y).to_owned(),
         };
         let source = self.the(&source);
-        let under_water = match box_.filter(|&box_| !self.carried(box_)) {
+        let under_water = match box_.filter(|&box_| !self.objects.carried(box_)) {
             Some(box_) => {
                 let o = self.objects.get(box_);
                 self.is_pool(o.position.x, o.position.y)

@@ -27,6 +27,7 @@ use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::grammar::an;
 use nethack_data::support::calendar::LocalTime;
 use nethack_data::support::util::BUFSZ;
@@ -672,14 +673,14 @@ impl Game {
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             let kind = self.objects.get(object).kind;
             self.discover_object(kind, true, true, false);
-            self.mark_as_identified(object);
-            if self.is_schroedingers_box(object) {
+            self.objects.mark_as_identified(object);
+            if self.objects.is_schroedingers_box(object) {
                 if has_cat {
                     self.objects.get_mut(object).special = 0; // The cat is dead.
                 } else {
                     // A living cat stays in its box.
                     self.observe_quantum_cat(object, false);
-                    has_cat = self.is_schroedingers_box(object);
+                    has_cat = self.objects.is_schroedingers_box(object);
                 }
             }
         }
@@ -1138,12 +1139,13 @@ impl Game {
     /// C: end.c:sort_valuables()
     fn show_escape(&mut self, window: Option<WindowId>, how: Death, has_cat: bool) {
         let mut valuables = Valuables::default();
-        self.count_valuables(self.hero_extras.inventory, &mut valuables);
+        self.objects
+            .count_valuables(self.hero_extras.inventory, &mut valuables);
         for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
             let cost = i64::from(self.catalog.object_types.types[kind.index()].cost);
             self.add_to_score(count * cost);
         }
-        let artifacts = self.carried_artifacts(self.hero_extras.inventory);
+        let artifacts = self.objects.carried_artifacts(self.hero_extras.inventory);
         for &artifact in &artifacts {
             let value = self.artifact_value(artifact);
             self.add_to_score(value * 5 / 2);
@@ -1229,7 +1231,7 @@ impl Game {
             let value = self.artifact_value(artifact);
             let kind = self.objects.get(artifact).kind;
             self.discover_object(kind, true, true, false);
-            self.mark_as_identified(artifact);
+            self.objects.mark_as_identified(artifact);
             let the = if self.the_unique_object(artifact) {
                 "The "
             } else {
@@ -1252,12 +1254,14 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, &line);
         }
     }
+}
 
+impl ObjectStore {
     /// Counts amulets and gems among `first` and what follows it.
     /// C: end.c:get_valuables()
     fn count_valuables(&self, first: Option<ObjectId>, valuables: &mut Valuables) {
-        for object in self.objects.object_chain(first) {
-            let o = self.objects.get(object);
+        for object in self.object_chain(first) {
+            let o = self.get(object);
             let (list, kind) = if o.contents.is_some() {
                 self.count_valuables(o.contents, valuables);
                 continue;
@@ -1286,8 +1290,8 @@ impl Game {
     /// C: end.c:artifact_score()
     fn carried_artifacts(&self, first: Option<ObjectId>) -> Vec<ObjectId> {
         let mut found = Vec::new();
-        for object in self.objects.object_chain(first) {
-            let o = self.objects.get(object);
+        for object in self.object_chain(first) {
+            let o = self.get(object);
             if o.artifact != 0
                 || matches!(
                     o.kind,

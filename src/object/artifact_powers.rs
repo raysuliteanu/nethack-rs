@@ -18,6 +18,7 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
+use crate::object::ObjectStore;
 use crate::object::artifact::ArtifactTouch;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
@@ -35,18 +36,12 @@ pub(crate) enum DropUntouchable {
 }
 
 impl Game {
-    /// Whether `object` is an artifact.
-    pub(crate) fn is_artifact(&self, object: ObjectId) -> bool {
-        let number = i16::from(self.objects.get(object).artifact);
-        number > 0 && number < AFTER_LAST_ARTIFACT
-    }
-
     /// Artifact `object` starts (`on`) or stops giving the hero its powers, for
     /// being used in slot `mask`, or carried (`W_ART`).
     /// C: artifact.c:set_artifact_intrinsic()
     /// C: artifact.c:spec_m2()
     pub(crate) fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: WornSlots) {
-        if !self.is_artifact(object) {
+        if !self.objects.is_artifact(object) {
             return;
         }
         let artifact = *self.artifact_entry(object);
@@ -56,7 +51,7 @@ impl Game {
             self.objects
                 .object_chain(self.hero_extras.inventory)
                 .into_iter()
-                .filter(|&o| o != object && self.is_artifact(o))
+                .filter(|&o| o != object && self.objects.is_artifact(o))
                 .map(|o| *self.artifact_entry(o))
                 .collect()
         } else {
@@ -197,7 +192,7 @@ impl Game {
         let touch = self.hero_touches_artifact(object);
         if touch != ArtifactTouch::Evaded {
             let silver = self.material(object) == SILVER && self.hero_hates_silver();
-            let bane = self.is_artifact(object) && {
+            let bane = self.objects.is_artifact(object) && {
                 let artifact = *self.artifact_entry(object);
                 self.bane_applies_to_hero(&artifact)
             };
@@ -280,13 +275,13 @@ impl Game {
                 && (o.lit
                     || (o.kind == LEASH && o.corpse_species != 0)
                     || (Self::is_container(o.kind) && o.contents.is_some())));
-        let powers = self.is_artifact(object) && {
+        let powers = self.objects.is_artifact(object) && {
             let artifact = self.artifact_entry(object);
             artifact.carried_defense.damage_type != DamageType(0)
                 || !artifact.carried_special_effects.is_empty()
         };
         // It is giving a power that was invoked.
-        let invoked = self.is_artifact(object) && {
+        let invoked = self.objects.is_artifact(object) && {
             let property = self.artifact_entry(object).invoke_property;
             property != 0
                 && property <= LAST_PROP
@@ -362,7 +357,7 @@ impl Game {
     /// took time.
     /// C: artifact.c:arti_speak()
     pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
-        if !self.is_artifact(object)
+        if !self.objects.is_artifact(object)
             || !self
                 .artifact_entry(object)
                 .special_effects
@@ -370,7 +365,7 @@ impl Game {
         {
             return ECMD_OK;
         }
-        let truth = self.blessing_sign(object);
+        let truth = self.objects.blessing_sign(object);
         let rumor = self.get_rumor(truth, true);
         let whispers = self.the_object_with_verb(object, Some("whisper"));
         self.print_message(&format!("{whispers}:"));
@@ -386,7 +381,7 @@ impl Game {
     /// C: do_wear.c:Armor_on()
     /// C: wield.c:ready_weapon()
     pub(crate) fn artifact_starts_shining(&mut self, object: ObjectId) {
-        if !self.artifact_light(object) || self.objects.get(object).lit {
+        if !self.objects.artifact_light(object) || self.objects.get(object).lit {
             return;
         }
         self.begin_burn(object, false);
@@ -405,7 +400,7 @@ impl Game {
     /// C: wield.c:setuwep()
     /// C: wield.c:uwepgone()
     pub(crate) fn artifact_stops_shining(&mut self, object: ObjectId) {
-        if !self.artifact_light(object) || !self.objects.get(object).lit {
+        if !self.objects.artifact_light(object) || !self.objects.get(object).lit {
             return;
         }
         self.report_end_of_light(object);
@@ -455,7 +450,7 @@ impl Game {
                 == crate::monster::revival::PLNMSG_OBJ_GLOWS
             {
                 if o.quantity == 1 { "It" } else { "They" }.to_owned()
-            } else if self.carried(object) || self.display.vision.can_see_location(x, y) {
+            } else if self.objects.carried(object) || self.display.vision.can_see_location(x, y) {
                 self.your_object_name_capitalized(object)
             } else {
                 return;
@@ -469,5 +464,13 @@ impl Game {
             };
             self.print_message(&format!("{what} {shine} {much}{how}."));
         }
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is an artifact.
+    pub(crate) fn is_artifact(&self, object: ObjectId) -> bool {
+        let number = i16::from(self.get(object).artifact);
+        number > 0 && number < AFTER_LAST_ARTIFACT
     }
 }

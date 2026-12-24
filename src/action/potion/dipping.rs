@@ -305,7 +305,7 @@ impl Game {
                 return ECMD_TIME;
             }
             if poisoned
-                && !self.is_permanently_poisoned(object)
+                && !self.objects.is_permanently_poisoned(object)
                 && matches!(
                     potion_type,
                     POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING
@@ -816,7 +816,7 @@ impl Game {
             (_, true) if !o.cursed => (Game::curse, "black", None),
             (false, false) => {
                 self.context.loop_state.mentioned_water = false;
-                let damaged = self.carried(object)
+                let damaged = self.objects.carried(object)
                     && self.water_damage(object, true) != ErosionOutcome::Nothing;
                 if self.context.loop_state.mentioned_water {
                     self.make_known(POT_WATER);

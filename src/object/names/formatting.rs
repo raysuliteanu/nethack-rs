@@ -22,6 +22,7 @@ use super::grammar::{
 };
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
+use crate::object::ObjectStore;
 use nethack_data::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -247,7 +248,9 @@ impl Game {
             self.find_artifact(object);
         }
         if self.object_is_proper_name(object) {
-            return self.object_name_with_given_name(object, String::new(), true);
+            return self
+                .objects
+                .object_name_with_given_name(object, String::new(), true);
         }
 
         let mut buf = String::new();
@@ -536,7 +539,7 @@ impl Game {
                     buf.push_str(&format!(" with text \"{text}\""));
                 }
                 CANDY_BAR => {
-                    let label = self.candy_wrapper_text(object);
+                    let label = self.objects.candy_wrapper_text(object);
                     if !label.is_empty() {
                         buf.push_str(&format!(" labeled \"{label}\""));
                     }
@@ -550,28 +553,7 @@ impl Game {
         }
         if self.objects.get(object).given_name().is_some() && description_known {
             buf.push_str(" named ");
-            return self.object_name_with_given_name(object, buf, false);
-        }
-        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
-            buf.drain(..4);
-        }
-        buf
-    }
-
-    /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
-    /// name added.
-    fn object_name_with_given_name(
-        &self,
-        object: ObjectId,
-        mut buf: String,
-        _is_proper_name: bool,
-    ) -> String {
-        let o = self.objects.get(object);
-        let start = buf.len();
-        buf.push_str(o.given_name().expect("a named object"));
-        // Downcase "The" in "<quest-artifact-item> named The ...".
-        if o.artifact != 0 && buf[start..].starts_with("The ") {
-            buf.replace_range(start..start + 1, "t");
+            return self.objects.object_name_with_given_name(object, buf, false);
         }
         if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
             buf.drain(..4);
@@ -878,7 +860,7 @@ impl Game {
                         // Bug-compatible with C (UB-048): the first ")" stays.
                         base.push_str("; slippery)");
                     }
-                    if !self.hero.blind() && o.lit && self.artifact_light(object) {
+                    if !self.hero.blind() && o.lit && self.objects.artifact_light(object) {
                         let how = self.artifact_light_description(object);
                         base.pop();
                         base.push_str(&format!(", {how} lit)"));
@@ -1082,7 +1064,7 @@ impl Game {
                     && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP)
                 {
                     Some(self.warning_glow(ArtifactNumber(o.artifact.into())))
-                } else if o.lit && self.artifact_light(object) {
+                } else if o.lit && self.objects.artifact_light(object) {
                     Some(format!("{} lit", self.artifact_light_description(object)))
                 } else {
                     None
@@ -1709,7 +1691,7 @@ impl Game {
     pub fn your_object_name(&mut self, object: ObjectId) -> String {
         let s = self.object_name_with_corpse(object);
         let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
-        if !self.carried(object)
+        if !self.objects.carried(object)
             || !self.object_is_proper_name(object)
             || artifact >= ART_ORB_OF_DETECTION
         {
@@ -1727,7 +1709,7 @@ impl Game {
     pub fn my_your_name(&mut self, object: ObjectId) -> String {
         let s = self.object_name_with_corpse(object);
         let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
-        if !self.carried(object)
+        if !self.objects.carried(object)
             || !self.object_is_proper_name(object)
             || artifact >= ART_ORB_OF_DETECTION
         {
@@ -1751,7 +1733,7 @@ impl Game {
     pub fn your_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let s = self.object_name_with_verb(object, verb);
         let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
-        if !self.carried(object)
+        if !self.objects.carried(object)
             || !self.object_is_proper_name(object)
             || artifact >= ART_ORB_OF_DETECTION
         {
@@ -2042,6 +2024,29 @@ impl Game {
             }
         }
         self.catalog.capitalized_monsters = Some(names);
+    }
+}
+
+impl ObjectStore {
+    /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
+    /// name added.
+    fn object_name_with_given_name(
+        &self,
+        object: ObjectId,
+        mut buf: String,
+        _is_proper_name: bool,
+    ) -> String {
+        let o = self.get(object);
+        let start = buf.len();
+        buf.push_str(o.given_name().expect("a named object"));
+        // Downcase "The" in "<quest-artifact-item> named The ...".
+        if o.artifact != 0 && buf[start..].starts_with("The ") {
+            buf.replace_range(start..start + 1, "t");
+        }
+        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
+            buf.drain(..4);
+        }
+        buf
     }
 }
 

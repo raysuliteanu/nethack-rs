@@ -607,10 +607,10 @@ impl Game {
                 }
             }
             ArmorSlot::Suit => {
-                let shone = self.objects.get(object).lit && self.artifact_light(object);
+                let shone = self.objects.get(object).lit && self.objects.artifact_light(object);
                 self.set_worn(None, mask);
                 self.context.action.takeoff.cancelled_donning = false;
-                if shone && !self.artifact_light(object) {
+                if shone && !self.objects.artifact_light(object) {
                     self.report_end_of_light(object);
                 }
                 let on_purpose =
@@ -2404,7 +2404,7 @@ impl Game {
         all &= !b"uBUCX".iter().any(|&letter| classes.has(letter));
         let mut worn = Vec::new();
         for object in self.objects.object_chain(self.hero_extras.inventory) {
-            if self.is_worn(object) && (all || self.allow_category(object)) {
+            if self.objects.is_worn(object) && (all || self.allow_category(object)) {
                 worn.push(object);
             }
         }

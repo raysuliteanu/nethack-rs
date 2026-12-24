@@ -194,7 +194,7 @@ impl Game {
                         crate::object::names::grammar::possessive(&whom)
                     );
                 }
-                let what = if self.is_unpaid(object) {
+                let what = if self.objects.is_unpaid(object) {
                     self.your_object_name(object)
                 } else {
                     self.full_object_name(object)
@@ -290,7 +290,7 @@ impl Game {
             // It doesn't pick up the ball.
             if Some(object) != self.hero_extras.worn.ball {
                 // Moving shop item into engulfer's inventory treated as theft.
-                if self.is_unpaid(object) {
+                if self.objects.is_unpaid(object) {
                     self.steal_from_shop(object, x, y, true, false);
                 }
                 // Add to engulfer's inventory if not immediately eaten.
@@ -1501,7 +1501,7 @@ impl Game {
             }
             return false;
         }
-        let unpaid = self.is_unpaid(object);
+        let unpaid = self.objects.is_unpaid(object);
         if unpaid || from_shop_floor {
             let hero = self.hero.position;
             if unpaid {
@@ -1515,7 +1515,7 @@ impl Game {
                 self.steal_from_shop(object, from_x, from_y, peaceful, false);
             }
             if self.objects.get(object).contents.is_some() {
-                self.picked_container(object);
+                self.objects.picked_container(object);
             }
             let o = self.objects.get_mut(object);
             if o.class != COIN_CLASS {
@@ -1667,7 +1667,7 @@ impl Game {
                     && self.hero.rooms.contains(&self.level.shop_room_at(x, y));
                 price += self.steal_from_shop(object, x, y, in_shop, true);
                 if self.objects.get(object).contents.is_some() {
-                    self.picked_container(object);
+                    self.objects.picked_container(object);
                 }
                 let o = self.objects.get_mut(object);
                 if o.class != COIN_CLASS {
@@ -1843,7 +1843,7 @@ impl Game {
         let room = self.level.shop_room_at(x, y);
         if broken || !costly || room != shop {
             // Thrown out of a shop or into a different shop.
-            if self.is_unpaid(object) {
+            if self.objects.is_unpaid(object) {
                 let hero = self.hero.position;
                 let peaceful = self.monsters.get(shopkeeper).peaceful;
                 self.steal_from_shop(object, hero.x, hero.y, peaceful, false);
@@ -1851,9 +1851,9 @@ impl Game {
             if broken {
                 self.objects.get_mut(object).no_charge = true;
             }
-        } else if self.is_unpaid(object) {
+        } else if self.objects.is_unpaid(object) {
             let gold = if self.objects.get(object).contents.is_some() {
-                self.contained_gold(object, true)
+                self.objects.contained_gold(object, true)
             } else {
                 0
             };

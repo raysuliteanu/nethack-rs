@@ -1041,7 +1041,7 @@ impl Game {
         if let Some(ball) = self.hero_extras.worn.ball.filter(|_| ball_active) {
             let o = self.objects.get(ball);
             let (x, y) = (o.position.x, o.position.y);
-            if !self.carried(ball)
+            if !self.objects.carried(ball)
                 && nethack_data::support::util::chebyshev_distance(
                     Coord { x: new_x, y: new_y },
                     Coord { x, y },

@@ -1843,7 +1843,7 @@ impl Game {
                 self.hero.conduct.artifact_wishes += 1;
             }
         }
-        if self.is_permanently_poisoned(object) {
+        if self.objects.is_permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
         // More wishing abuse: don't allow wishing for certain artifacts and

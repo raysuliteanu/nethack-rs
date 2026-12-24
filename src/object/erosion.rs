@@ -73,7 +73,7 @@ impl Game {
         let carrier = o
             .carrier
             .filter(|_| o.location == crate::object::OBJ_MINVENT);
-        let hero_is_victim = self.carried(object);
+        let hero_is_victim = self.objects.carried(object);
         let monster_visible = carrier.is_some_and(|m| self.can_see_monster(m));
         let object_visible = !hero_is_victim
             && carrier.is_none()
@@ -265,7 +265,7 @@ impl Game {
             .carrier
             .filter(|_| o.location == crate::object::OBJ_MINVENT)
             .filter(|&m| self.can_see_monster(m));
-        if self.carried(object) || carrier.is_some() {
+        if self.objects.carried(object) || carrier.is_some() {
             let what = match (object_text, carrier) {
                 (Some(s), Some(monster)) => {
                     let name = self.monster_name_upper(monster);
@@ -280,7 +280,7 @@ impl Game {
             return false;
         }
         self.objects.get_mut(object).greased = false;
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.print_message_the("grease dissolves.");
             self.update_inventory();
         }
@@ -386,7 +386,7 @@ impl Game {
         name: Option<&str>,
         force: bool,
     ) -> ErosionOutcome {
-        let in_invent = self.carried(object);
+        let in_invent = self.objects.carried(object);
         if self.splash_lit(object) {
             return ErosionOutcome::Damaged;
         }
@@ -742,7 +742,7 @@ impl Game {
     /// C: apply.c:splash_lit()
     pub(crate) fn splash_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        if o.lit && o.kind == BRASS_LANTERN && self.carried(object) {
+        if o.lit && o.kind == BRASS_LANTERN && self.objects.carried(object) {
             let hero = self.hero.position;
             let dunked = self.is_pool(hero.x, hero.y)
                 && (!(self.hero.levitation() || self.flying() || self.water_walking())
@@ -778,7 +778,7 @@ impl Game {
         } else {
             amount
         };
-        if new_special > special && verbose && self.carried(object) {
+        if new_special > special && verbose && self.objects.carried(object) {
             let wetness = match (new_special < 3, special == 0) {
                 (true, true) => "damp",
                 (true, false) => "damper",

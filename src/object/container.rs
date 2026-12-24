@@ -26,6 +26,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
     PICK_ONE, QBUFSZ,
 };
+use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
@@ -781,7 +782,7 @@ impl Game {
             self.snuff_lit(object);
         }
         let hero = self.hero.position;
-        let on_floor = !self.carried(container);
+        let on_floor = !self.objects.carried(container);
         let is_gold = self.objects.get(object).class == COIN_CLASS;
         let mut was_unpaid = false;
         if on_floor && !is_gold && self.is_costly_spot(hero.x, hero.y) {
@@ -867,7 +868,7 @@ impl Game {
         let c = self.objects.get(container);
         let (container_x, container_y) = (c.position.x, c.position.y);
         if !self.objects.get(item).unpaid
-            && !self.carried(container)
+            && !self.objects.carried(container)
             && self.is_costly_spot(container_x, container_y)
         {
             let o = self.objects.get_mut(item);
@@ -989,12 +990,6 @@ impl Game {
         }
     }
 
-    /// C macro: obj.h:SchroedingersBox()
-    pub(crate) fn is_schroedingers_box(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.kind == LARGE_BOX && o.special == 1
-    }
-
     /// Whether the hero carries something besides `container`.
     fn carries_besides(&self, container: ObjectId) -> bool {
         self.hero_extras
@@ -1041,7 +1036,7 @@ impl Game {
             return ECMD_TIME;
         }
         self.context.loop_state.current_container = Some(item);
-        let quantum_cat = self.is_schroedingers_box(item);
+        let quantum_cat = self.objects.is_schroedingers_box(item);
         if quantum_cat {
             self.observe_quantum_cat(item, true);
             used = ECMD_TIME;
@@ -1659,7 +1654,7 @@ impl Game {
             }
             any = true;
             let win = self.window.create_window(WindowKind::Menu);
-            let cat = self.is_schroedingers_box(box_);
+            let cat = self.objects.is_schroedingers_box(box_);
             let name = self.the_object_name(box_);
             let title = format!("Contents of {name}:");
             self.window.put_string(win, TextAttribute::NONE, &title);
@@ -1677,7 +1672,7 @@ impl Game {
                         self.discover_object(kind, true, true, false);
                         let tin = kind == TIN;
                         let known = self.objects.get(object).contents_known;
-                        self.mark_as_identified(object);
+                        self.objects.mark_as_identified(object);
                         if tin {
                             // C does not count a tin as a container here.
                             self.objects.get_mut(object).contents_known = known;
@@ -1860,7 +1855,7 @@ impl Game {
         let b = self.objects.get(box_);
         let (box_x, box_y) = (b.position.x, b.position.y);
         let in_shop = self.is_costly_spot(box_x, box_y);
-        let maybe_shop_goods = !self.carried(box_) && in_shop;
+        let maybe_shop_goods = !self.objects.carried(box_) && in_shop;
         if self.tip_container_checks(box_, target, false) != TipCheck::Ok {
             return;
         }
@@ -2163,7 +2158,7 @@ impl Game {
                 self.take_off_bill(box_, shopkeeper);
             }
             TipCheck::No
-        } else if self.is_schroedingers_box(box_) {
+        } else if self.objects.is_schroedingers_box(box_) {
             self.observe_quantum_cat(box_, true);
             let has_corpse = self.objects.get(box_).contents.is_some();
             if !has_corpse {
@@ -2219,6 +2214,14 @@ impl Game {
         }
         self.end_burn(object, true);
         true
+    }
+}
+
+impl ObjectStore {
+    /// C macro: obj.h:SchroedingersBox()
+    pub(crate) fn is_schroedingers_box(&self, object: ObjectId) -> bool {
+        let o = self.get(object);
+        o.kind == LARGE_BOX && o.special == 1
     }
 }
 

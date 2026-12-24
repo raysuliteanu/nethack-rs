@@ -264,7 +264,7 @@ impl Game {
             let your = self.shopkeeper_your(statue);
             // Avoid "of a shopkeeper" if it's the shopkeeper themself.
             let name = if cause == AnimationCause::Spell
-                && (shopkeeper != Some(monster) || self.carried(statue))
+                && (shopkeeper != Some(monster) || self.objects.carried(statue))
             {
                 self.object_name(statue)
             } else {

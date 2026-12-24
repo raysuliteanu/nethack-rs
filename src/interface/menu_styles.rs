@@ -19,6 +19,7 @@ use crate::game::Game;
 use crate::game::ObjectId;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::obj::object_class_from_char;
+use crate::object::ObjectStore;
 use crate::object::inventory::SORTLOOT_INVLET;
 use nethack_data::tables::DEF_OC_SYMS;
 use nethack_data::tables::ids::*;
@@ -85,20 +86,6 @@ pub(crate) struct ChosenClasses {
 }
 
 impl Game {
-    /// The symbols of the classes of `objects`, each once.
-    /// C: pickup.c:collect_obj_classes()
-    pub(crate) fn class_symbols_of(&self, objects: &[ObjectId]) -> Vec<u8> {
-        let mut symbols = Vec::new();
-        for &object in objects {
-            let class = self.objects.get(object).class;
-            let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
-            if !symbols.contains(&symbol) {
-                symbols.push(symbol);
-            }
-        }
-        symbols
-    }
-
     /// Which of the letters `BUCX` for a curse state apply to `objects`.
     /// Priests see it of all of them.
     /// C: invent.c:count_buc()
@@ -115,11 +102,6 @@ impl Game {
             objects.any(|&object| self.curse_status_of(object) == letter)
         };
         b"BUCX".iter().copied().filter(applies).collect()
-    }
-
-    pub(crate) fn is_any_just_picked(&self, objects: &[ObjectId]) -> bool {
-        let mut objects = objects.iter();
-        objects.any(|&object| self.objects.get(object).previously_picked_up)
     }
 
     /// Shows what there is at a spot or in a container; false if a blind
@@ -166,17 +148,17 @@ impl Game {
             return ClassAnswer::Cancelled;
         };
         let carried = self.hero_extras.inventory == Some(first);
-        let mut symbols = self.class_symbols_of(objects);
+        let mut symbols = self.objects.class_symbols_of(objects);
         if symbols.len() > 1 {
             symbols.extend(b" aA");
             symbols.push(if carried { b'i' } else { b':' });
         }
         symbols.push(b'm');
-        if self.count_unpaid(Some(first)) != 0 {
+        if self.objects.count_unpaid(Some(first)) != 0 {
             symbols.push(b'u');
         }
         symbols.extend(self.curse_letters_of(objects));
-        if self.is_any_just_picked(objects) {
+        if self.objects.is_any_just_picked(objects) {
             symbols.push(b'P');
         }
         let shown = String::from_utf8_lossy(&symbols).into_owned();
@@ -248,7 +230,7 @@ impl Game {
     /// Whether `task` can be done with `object`.
     fn suits_task(&self, task: Task, object: ObjectId) -> bool {
         match task {
-            Task::TakeOff => self.is_worn(object),
+            Task::TakeOff => self.objects.is_worn(object),
             Task::Identify => self.not_fully_identified(object),
             Task::PutIn => {
                 let container = self.context.loop_state.current_container;
@@ -315,16 +297,16 @@ impl Game {
             .copied()
             .filter(|&object| self.suits_task(task, object))
             .collect();
-        let mut symbols = self.class_symbols_of(&suitable);
+        let mut symbols = self.objects.class_symbols_of(&suitable);
         if task == Task::Identify && symbols.is_empty() {
             return ClassChoice::Done(-1);
         }
         symbols.push(b' ');
-        if self.count_unpaid(self.hero_extras.inventory) != 0 {
+        if self.objects.count_unpaid(self.hero_extras.inventory) != 0 {
             symbols.push(b'u');
         }
         symbols.extend(self.curse_letters_of(&suitable));
-        if self.is_any_just_picked(&carried) {
+        if self.objects.is_any_just_picked(&carried) {
             symbols.push(b'P');
         }
         symbols.extend(b"ai");
@@ -478,7 +460,7 @@ impl Game {
                 };
                 if class.is_some_and(|class| class != self.objects.get(object).class)
                     || !self.suits_task(task, object)
-                    || (category == Some(b'u') && !self.is_unpaid(object))
+                    || (category == Some(b'u') && !self.objects.is_unpaid(object))
                     || (category.is_some_and(|it| it != b'u') && !self.allow_category(object))
                     || (by_category && !self.allow_category(object))
                 {
@@ -567,5 +549,26 @@ impl Game {
             matches!(task, Task::TakeOff | Task::Identify) || self.objects.get(object).quantity < 2;
         let choices = if is_single { "ynaq" } else { "yn#aq" };
         self.ask_yes_no(&query, choices, b'n', false)
+    }
+}
+
+impl ObjectStore {
+    /// The symbols of the classes of `objects`, each once.
+    /// C: pickup.c:collect_obj_classes()
+    pub(crate) fn class_symbols_of(&self, objects: &[ObjectId]) -> Vec<u8> {
+        let mut symbols = Vec::new();
+        for &object in objects {
+            let class = self.get(object).class;
+            let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
+            if !symbols.contains(&symbol) {
+                symbols.push(symbol);
+            }
+        }
+        symbols
+    }
+
+    pub(crate) fn is_any_just_picked(&self, objects: &[ObjectId]) -> bool {
+        let mut objects = objects.iter();
+        objects.any(|&object| self.get(object).previously_picked_up)
     }
 }

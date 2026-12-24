@@ -635,7 +635,7 @@ impl Game {
             + self.rng.below(5)
             + self.attribute_to_hit_bonus()
             + i32::from(self.objects.get(tool).special)
-            - self.greatest_erosion(tool)
+            - self.objects.greatest_erosion(tool)
             + i32::from(self.hero.damage_bonus);
         // C doubles all the effort so far, not only this turn's.
         effort += self.context.action.digging.effort;

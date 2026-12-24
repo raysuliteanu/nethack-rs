@@ -648,7 +648,7 @@ impl Game {
     /// Throws free `object` in the hero's direction.
     /// C: dothrow.c:throwit()
     fn throw_object(&mut self, object: ObjectId, from: ThrownFrom) {
-        let returning = self.returning_weapon(object);
+        let returning = self.objects.returning_weapon(object);
         let tether = returning.filter(|r| r.tethered && from.worn_mask.contains(W_WEP));
         let toss = self.toss_kind(object);
         let mut impaired = self.hero.confusion()
@@ -2134,7 +2134,7 @@ impl Game {
                 Some(launcher) => {
                     let o = self.objects.get(launcher);
                     let (launcher_kind, artifact) = (o.kind, o.artifact);
-                    bonus += i32::from(o.special) - self.greatest_erosion(launcher);
+                    bonus += i32::from(o.special) - self.objects.greatest_erosion(launcher);
                     bonus += self.skill_to_hit_bonus(Some(launcher));
                     if artifact != 0 {
                         bonus += self.artifact_to_hit_bonus(launcher, Creature::Monster(monster));

@@ -1683,7 +1683,7 @@ impl Game {
         let carrier = o
             .carrier
             .filter(|_| o.location == crate::object::OBJ_MINVENT);
-        let by_hero = self.carried(object);
+        let by_hero = self.objects.carried(object);
         if by_hero && self.inventory_resistance_check(AD_ACID) {
             return;
         }

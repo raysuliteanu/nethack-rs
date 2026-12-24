@@ -648,7 +648,7 @@ impl Game {
         for &object in objects {
             self.observe_object(object); // Treat as "seen".
             let kind = self.objects.get(object).kind;
-            let quantum = self.is_schroedingers_box(object);
+            let quantum = self.objects.is_schroedingers_box(object);
             let o = self.objects.get_mut(object);
             if (LARGE_BOX..=BAG_OF_TRICKS).contains(&kind) || kind == STATUE {
                 o.lock_known = true;

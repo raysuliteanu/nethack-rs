@@ -30,6 +30,7 @@ use crate::monster::body_parts::{EYE, FOOT, STOMACH};
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
@@ -248,7 +249,7 @@ impl Game {
         let w = self.hero_extras.worn;
         // Limbless poly'd hero can't remove rings when amulet is cursed.
         if self.creature_type(Creature::Hero).has_no_limbs()
-            && self.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)
+            && self.objects.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)
         {
             return w.amulet;
         }
@@ -273,15 +274,6 @@ impl Game {
         // Normally outermost layer is processed first, but slippery gloves
         // wears off quickly so uncurse ring itself before handling those.
         w.gloves.filter(|_| self.glib())
-    }
-
-    /// Whether `object` is a cursed one of `kind`.
-    /// C macro: pray.c:Cursed_obj()
-    fn is_cursed_kind(&self, object: Option<ObjectId>, kind: ObjectTypeId) -> bool {
-        object.is_some_and(|object| {
-            let o = self.objects.get(object);
-            o.kind == kind && o.cursed
-        })
     }
 
     /// The hero's worst trouble, if any.
@@ -331,7 +323,7 @@ impl Game {
         if self.hero_is_stuck_in_wall() {
             return Some(Trouble::StuckInWall);
         }
-        if self.is_cursed_kind(w.boots, LEVITATION_BOOTS)
+        if self.objects.is_cursed_kind(w.boots, LEVITATION_BOOTS)
             || self.what_holds_ring(w.left_ring, RIN_LEVITATION).is_some()
             || self.what_holds_ring(w.right_ring, RIN_LEVITATION).is_some()
         {
@@ -343,7 +335,8 @@ impl Game {
             if w.weapon.is_some_and(|weapon| self.welded(weapon))
                 || (self.hero.hero_polymorphed()
                     && t.has_no_hands()
-                    && (!self.unchanging() || self.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)))
+                    && (!self.unchanging()
+                        || self.objects.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)))
             {
                 return Some(Trouble::UnusableHands);
             }
@@ -358,8 +351,8 @@ impl Game {
         if w.ball.is_some() || held_by(TT_BURIEDBALL) {
             return Some(Trouble::Punished);
         }
-        if self.is_cursed_kind(w.gloves, GAUNTLETS_OF_FUMBLING)
-            || self.is_cursed_kind(w.boots, FUMBLE_BOOTS)
+        if self.objects.is_cursed_kind(w.gloves, GAUNTLETS_OF_FUMBLING)
+            || self.objects.is_cursed_kind(w.boots, FUMBLE_BOOTS)
         {
             return Some(Trouble::Fumbling);
         }
@@ -368,7 +361,9 @@ impl Game {
         }
         // Can't voluntarily dismount from a cursed saddle.
         if let Some(steed) = self.hero.steed
-            && self.is_cursed_kind(self.which_armor(steed, W_SADDLE), SADDLE)
+            && self
+                .objects
+                .is_cursed_kind(self.which_armor(steed, W_SADDLE), SADDLE)
         {
             return Some(Trouble::Saddle);
         }
@@ -417,7 +412,7 @@ impl Game {
         if self.near_capacity() >= HVY_ENCUMBER
             && let Some(&stone) = inventory
                 .iter()
-                .find(|&&o| self.is_cursed_kind(Some(o), LOADSTONE))
+                .find(|&&o| self.objects.is_cursed_kind(Some(o), LOADSTONE))
         {
             return Some(stone);
         }
@@ -578,7 +573,10 @@ impl Game {
                 }
             }
             Trouble::CursedLevitation => {
-                let held = if self.is_cursed_kind(self.hero_extras.worn.boots, LEVITATION_BOOTS) {
+                let held = if self
+                    .objects
+                    .is_cursed_kind(self.hero_extras.worn.boots, LEVITATION_BOOTS)
+                {
                     self.hero_extras.worn.boots
                 } else {
                     self.what_holds_either_ring(RIN_LEVITATION)
@@ -597,12 +595,14 @@ impl Game {
                 }
             }
             Trouble::Fumbling => {
-                let object =
-                    if self.is_cursed_kind(self.hero_extras.worn.gloves, GAUNTLETS_OF_FUMBLING) {
-                        self.hero_extras.worn.gloves
-                    } else {
-                        self.hero_extras.worn.boots
-                    };
+                let object = if self
+                    .objects
+                    .is_cursed_kind(self.hero_extras.worn.gloves, GAUNTLETS_OF_FUMBLING)
+                {
+                    self.hero_extras.worn.gloves
+                } else {
+                    self.hero_extras.worn.boots
+                };
                 self.fix_curse(object, None);
             }
             Trouble::CursedItems => {
@@ -692,7 +692,10 @@ impl Game {
             if !self.unchanging() {
                 self.your("shape becomes uncertain.");
                 self.return_to_own_form(); // "You return to {normal} form."
-            } else if self.is_cursed_kind(self.hero_extras.worn.amulet, AMULET_OF_UNCHANGING) {
+            } else if self
+                .objects
+                .is_cursed_kind(self.hero_extras.worn.amulet, AMULET_OF_UNCHANGING)
+            {
                 self.fix_curse(self.hero_extras.worn.amulet, None);
                 return;
             }
@@ -1891,6 +1894,17 @@ impl Game {
     }
 }
 
+impl ObjectStore {
+    /// Whether `object` is a cursed one of `kind`.
+    /// C macro: pray.c:Cursed_obj()
+    fn is_cursed_kind(&self, object: Option<ObjectId>, kind: ObjectTypeId) -> bool {
+        object.is_some_and(|object| {
+            let o = self.get(object);
+            o.kind == kind && o.cursed
+        })
+    }
+}
+
 impl Level {
     /// Whose the altar at `at` is.
     /// C macro: pray.c:a_align()
@@ -1919,7 +1933,7 @@ impl HeroExtras {
 impl Game {
     /// Uses up sacrifice `object`, from the floor or the inventory.
     fn use_up_offering(&mut self, object: ObjectId) {
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.use_up(object);
         } else {
             self.use_up_count(object, 1);

@@ -23,7 +23,7 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, HeroExtras, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
 use crate::monster::body_parts::{HEAD, LEG};
-use crate::object::{OBJ_FLOOR, OBJ_FREE};
+use crate::object::{OBJ_FLOOR, OBJ_FREE, ObjectStore};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared};
 use nethack_data::tables::ids::*;
@@ -68,11 +68,6 @@ fn squared(a: Coord, b: Coord) -> i32 {
 }
 
 impl Game {
-    fn object_position(&self, object: ObjectId) -> Coord {
-        let o = self.objects.get(object);
-        o.position
-    }
-
     /// Whether the hero's chain is off the map.
     pub(crate) fn chain_is_free(&self) -> bool {
         self.hero_extras
@@ -87,10 +82,10 @@ impl Game {
         let Some(ball) = self.hero_extras.worn.ball else {
             return;
         };
-        if self.carried(ball) && self.welded(ball) {
+        if self.objects.carried(ball) && self.welded(ball) {
             return;
         }
-        let hits = self.object_position(ball) != self.hero.position
+        let hits = self.objects.object_position(ball) != self.hero.position
             && self.hero_extras.worn.weapon != Some(ball)
             && self.rng.below(5) != 0;
         self.release_ball(true);
@@ -119,7 +114,7 @@ impl Game {
     /// C: ball.c:ballrelease()
     pub(crate) fn release_ball(&mut self, message: bool) {
         let ball = self.hero_extras.ball_object();
-        if !self.carried(ball) || self.welded(ball) {
+        if !self.objects.carried(ball) || self.welded(ball) {
             return;
         }
         if message {
@@ -162,7 +157,7 @@ impl Game {
         };
         let hero = self.hero.position;
         self.floor_effects_with(chain, hero.x, hero.y, ""); // Chain might rust.
-        if self.carried(ball) {
+        if self.objects.carried(ball) {
             self.hero.ball_order = BallOrder::Apart;
         } else {
             // Ball might rust -- already checked when carried.
@@ -191,7 +186,7 @@ impl Game {
             if self.topology.is_named(self.hero.level, "water") {
                 // We need to proceed with the removal from the floor so that
                 // movebubbles() processing will disregard it as intended.
-                if !self.carried(ball) {
+                if !self.objects.carried(ball) {
                     self.extract_object(ball);
                 }
                 self.extract_object(chain);
@@ -201,8 +196,8 @@ impl Game {
         }
         let blind = self.hero.blind();
         let felt = self.hero.ball_and_chain_felt;
-        if !self.carried(ball) {
-            let at = self.object_position(ball);
+        if !self.objects.carried(ball) {
+            let at = self.objects.object_position(ball);
             self.extract_object(ball);
             if blind && felt & BC_BALL != 0 {
                 self.level
@@ -211,7 +206,7 @@ impl Game {
             self.maybe_unhide_at(at.x, at.y);
             self.update_location(at.x, at.y);
         }
-        let at = self.object_position(chain);
+        let at = self.objects.object_position(chain);
         self.extract_object(chain);
         if blind && felt & BC_CHAIN != 0 {
             self.level
@@ -260,8 +255,11 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let at = self.object_position(ball);
-        if self.object_position(chain) != at || self.carried(ball) || self.hero.swallowed {
+        let at = self.objects.object_position(ball);
+        if self.objects.object_position(chain) != at
+            || self.objects.carried(ball)
+            || self.hero.swallowed
+        {
             return BallOrder::Apart;
         }
         let pile = self.level.objects_at[cell_index(at.x, at.y)];
@@ -285,7 +283,7 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let on_floor = !self.carried(ball);
+        let on_floor = !self.objects.carried(ball);
         self.hero.ball_order = self.find_ball_order();
         self.hero.ball_and_chain_felt = if on_floor {
             BC_BALL | BC_CHAIN
@@ -300,7 +298,10 @@ impl Game {
         }
         // Since we can still see, remove the ball&chain and get the glyph that
         // would be beneath them. Then put the ball&chain back.
-        let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
+        let (ball_at, chain_at) = (
+            self.objects.object_position(ball),
+            self.objects.object_position(chain),
+        );
         self.remove_object(chain);
         if on_floor {
             self.remove_object(ball);
@@ -345,13 +346,13 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let on_floor = !self.carried(ball);
+        let on_floor = !self.objects.carried(ball);
         for object in [Some(chain), on_floor.then_some(ball)]
             .into_iter()
             .flatten()
         {
             self.remove_object(object);
-            let at = self.object_position(object);
+            let at = self.objects.object_position(object);
             self.maybe_unhide_at(at.x, at.y);
             self.update_location(at.x, at.y);
         }
@@ -362,8 +363,10 @@ impl Game {
     pub(crate) fn put_back_ball_and_chain(&mut self) {
         self.settle_ball_and_chain(ChainDrag {
             moved: 0,
-            ball: self.object_position(self.hero_extras.ball_object()),
-            chain: self.object_position(self.hero_extras.chain_object()),
+            ball: self.objects.object_position(self.hero_extras.ball_object()),
+            chain: self
+                .objects
+                .object_position(self.hero_extras.chain_object()),
             delays: false,
         });
     }
@@ -383,7 +386,7 @@ impl Game {
             ..
         } = drag;
         if !self.hero.blind() {
-            let on_floor = !self.carried(ball);
+            let on_floor = !self.objects.carried(ball);
             let chain_on_top = moved & BC_CHAIN != 0
                 || (moved == 0 && self.hero.ball_order == BallOrder::ChainOnTop);
             if chain_on_top {
@@ -403,7 +406,10 @@ impl Game {
             }
             return;
         }
-        let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
+        let (ball_at, chain_at) = (
+            self.objects.object_position(ball),
+            self.objects.object_position(chain),
+        );
         let order = self.hero.ball_order;
         let felt = self.hero.ball_and_chain_felt;
         if moved == BC_BALL | BC_CHAIN {
@@ -479,7 +485,10 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
+        let (ball_at, chain_at) = (
+            self.objects.object_position(ball),
+            self.objects.object_position(chain),
+        );
         let mut drag = ChainDrag {
             moved: 0,
             ball: ball_at,
@@ -491,10 +500,10 @@ impl Game {
             return Some(drag);
         }
         // Only need to move the chain?
-        if self.carried(ball) || near(to, ball_at) <= 2 {
+        if self.objects.carried(ball) || near(to, ball_at) <= 2 {
             drag.moved = BC_CHAIN;
             self.pick_up_ball_and_chain(drag.moved);
-            if self.carried(ball) {
+            if self.objects.carried(ball) {
                 // Move chain only if necessary.
                 if near(to, chain_at) > 1 {
                     drag.chain = self.hero.position;
@@ -517,8 +526,10 @@ impl Game {
     /// C: ball.c:drag_ball()
     fn chain_place_between(&mut self, to: Coord, allow_drag: bool) -> Option<Coord> {
         let hero = self.hero.position;
-        let ball = self.object_position(self.hero_extras.ball_object());
-        let chain = self.object_position(self.hero_extras.chain_object());
+        let ball = self.objects.object_position(self.hero_extras.ball_object());
+        let chain = self
+            .objects
+            .object_position(self.hero_extras.chain_object());
         let in_middle = |at: Coord| near(to, at) <= 1 && near(at, ball) <= 1;
         let already_in_rock = self.level.chain_is_blocked(hero)
             || self.level.chain_is_blocked(chain)
@@ -616,7 +627,10 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
+        let (ball_at, chain_at) = (
+            self.objects.object_position(ball),
+            self.objects.object_position(chain),
+        );
         if self.near_capacity() > SLT_ENCUMBER && squared(to, hero) <= 2 {
             let all = if self.hero_extras.inventory.is_some() {
                 "carry all that and also "
@@ -691,7 +705,7 @@ impl Game {
             self.hero_extras.ball_object(),
             self.hero_extras.chain_object(),
         );
-        let chain_at = self.object_position(chain);
+        let chain_at = self.objects.object_position(chain);
         self.you("are jerked back by the iron ball!");
         if let Some(victim) = self.level.monster_at_position(chain_at.x, chain_at.y) {
             let die_roll = self.rng.roll(20);
@@ -711,13 +725,13 @@ impl Game {
             .is_none()
             && self.level.in_out_region(chain_at.x, chain_at.y)
         {
-            self.hero.position = self.object_position(chain);
+            self.hero.position = self.objects.object_position(chain);
             self.update_location(self.hero.previous_position.x, self.hero.previous_position.y);
         }
         self.set_multi_turn(0);
         drag.moved = BC_BALL;
         self.pick_up_ball_and_chain(drag.moved);
-        drag.ball = self.object_position(chain);
+        drag.ball = self.objects.object_position(chain);
         self.settle_ball_and_chain(drag);
         self.spot_effects(true);
     }
@@ -767,7 +781,7 @@ impl Game {
         if blind {
             // Drop glyph under the chain.
             if self.hero.ball_and_chain_felt & BC_CHAIN != 0 {
-                let at = self.object_position(chain);
+                let at = self.objects.object_position(chain);
                 self.level
                     .set_remembered_glyph(at, self.hero.glyph_under_chain);
             }
@@ -862,7 +876,7 @@ impl Game {
     /// C: ball.c:drag_down()
     pub(crate) fn ball_drags_hero_downstairs(&mut self) {
         let ball = self.hero_extras.ball_object();
-        let carried = self.carried(ball);
+        let carried = self.objects.carried(ball);
         // Assume that the ball falls forward if: a) the character is wielding
         // it, or b) the character has both hands available to hold it, or c)
         // (perhaps) it falls forward out of his non-weapon hand.
@@ -968,7 +982,7 @@ impl Game {
             if self.objects.get(object).kind != HEAVY_IRON_BALL {
                 continue;
             }
-            let place = self.object_position(object);
+            let place = self.objects.object_position(object);
             if place == at {
                 return Some(object);
             }
@@ -985,7 +999,7 @@ impl Game {
     /// C: dig.c:buried_ball_to_freedom()
     pub(crate) fn buried_ball_to_freedom(&mut self) {
         if let Some(ball) = self.buried_ball_near(self.hero.position) {
-            let at = self.object_position(ball);
+            let at = self.objects.object_position(ball);
             self.extract_object(ball);
             self.place_object(ball, at.x, at.y);
             self.stack_object(ball);
@@ -1000,7 +1014,7 @@ impl Game {
     /// C: dig.c:buried_ball_to_punishment()
     pub(crate) fn buried_ball_to_punishment(&mut self) {
         if let Some(ball) = self.buried_ball_near(self.hero.position) {
-            let at = self.object_position(ball);
+            let at = self.objects.object_position(ball);
             self.extract_object(ball);
             self.punish(Some(ball)); // The ball marks an unearthed buried ball.
             self.free_hero_from_trap(false);
@@ -1015,6 +1029,13 @@ impl Game {
             .worn
             .ball
             .is_some_and(|ball| self.objects.get(ball).location == OBJ_FLOOR)
+    }
+}
+
+impl ObjectStore {
+    fn object_position(&self, object: ObjectId) -> Coord {
+        let o = self.get(object);
+        o.position
     }
 }
 

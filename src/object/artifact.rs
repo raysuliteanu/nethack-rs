@@ -16,6 +16,7 @@
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{A_NONE, Catalog, Game, ObjectId};
+use crate::object::ObjectStore;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::AFTER_LAST_ARTIFACT;
@@ -354,7 +355,7 @@ impl Game {
             let m = eligible[self.rng.below(eligible.len() as i32) as usize];
             return self.christen_artifact(object, m, adjust_special);
         }
-        if self.is_permanently_poisoned(object) {
+        if self.objects.is_permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
         object
@@ -380,7 +381,7 @@ impl Game {
         if adjust_special && (-10..10).contains(&new_special) {
             o.special = new_special as i8;
         }
-        if self.is_permanently_poisoned(object) {
+        if self.objects.is_permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
         object
@@ -445,7 +446,7 @@ impl Game {
                 self.live_log(text.0, &text.1);
             }
         }
-        if self.carried(object) && origin_flags & ONAME_SKIP_INVUPD == 0 {
+        if self.objects.carried(object) && origin_flags & ONAME_SKIP_INVUPD == 0 {
             self.update_inventory();
         }
         object
@@ -765,7 +766,7 @@ impl Game {
         }
         // Can pick it up unless you're totally non-synch'd with the artifact.
         if bad_class && bad_alignment && self_willed {
-            let line = if self.carried(object) {
+            let line = if self.objects.carried(object) {
                 let what = self.the_object_with_verb(object, Some("are"));
                 format!("{what} beyond your control!")
             } else {
@@ -983,10 +984,12 @@ impl Game {
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
             && artifact == self.hero_extras.role.quest_artifact
     }
+}
 
+impl ObjectStore {
     /// Whether `object` is Grimtooth, which is always poisoned.
     /// C: artifact.c:permapoisoned()
     pub(crate) fn is_permanently_poisoned(&self, object: ObjectId) -> bool {
-        ArtifactNumber(i16::from(self.object(object).artifact)) == ART_GRIMTOOTH
+        ArtifactNumber(i16::from(self.get(object).artifact)) == ART_GRIMTOOTH
     }
 }

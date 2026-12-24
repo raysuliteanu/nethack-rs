@@ -750,7 +750,7 @@ impl Game {
             .hero_extras
             .worn
             .ball
-            .filter(|&ball| !self.carried(ball))
+            .filter(|&ball| !self.objects.carried(ball))
             .map(|ball| {
                 let o = self.objects.get(ball);
                 o.position

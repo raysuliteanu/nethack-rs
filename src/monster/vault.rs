@@ -179,7 +179,7 @@ impl Game {
             }
             let ball_here = self.hero_extras.worn.ball.is_some_and(|ball| {
                 let o = self.objects.get(ball);
-                !self.carried(ball) && o.position == (Coord { x, y })
+                !self.objects.carried(ball) && o.position == (Coord { x, y })
             });
             if (self.hero.hero_at(x, y) && !dead)
                 || (!force_show && self.display.vision.could_see(x, y))
@@ -1415,7 +1415,7 @@ impl Game {
         while let Some(o) = object {
             let item = self.objects.get(o);
             if item.contents.is_some() && (item.contents_known || even_if_unknown) {
-                value += self.contained_gold(o, even_if_unknown);
+                value += self.objects.contained_gold(o, even_if_unknown);
             }
             object = item.next;
         }

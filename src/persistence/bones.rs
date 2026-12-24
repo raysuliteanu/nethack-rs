@@ -22,6 +22,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::RemnantInfo;
+use crate::object::ObjectStore;
 use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
 use crate::persistence::save::GAME_ID_SIZE;
 use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
@@ -159,7 +160,7 @@ impl Game {
             if monster.is_none_or(|m| self.monster_type_of(m).is_undead()) {
                 self.object_no_longer_held(object);
             }
-            let smothers = container.is_some() || self.artifact_light(object);
+            let smothers = container.is_some() || self.objects.artifact_light(object);
             if smothers && self.objects.get(object).lit {
                 self.end_burn(object, true); // Smother in statue.
             }
@@ -341,7 +342,7 @@ impl Game {
         for fruit in &mut self.catalog.fruits {
             fruit.id = -fruit.id;
         }
-        self.mark_ghostly(self.hero_extras.inventory);
+        self.objects.mark_ghostly(self.hero_extras.inventory);
         let Coord { x, y } = self.hero.position;
         let name = self.hero_extras.player_name.clone();
         let rises_as = self.hero.rises_as;
@@ -441,7 +442,7 @@ impl Game {
     fn make_level_anonymous(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let carried = self.monsters.get(monster).inventory;
-            self.mark_ghostly(carried);
+            self.objects.mark_ghostly(carried);
             self.forget_objects(carried);
             let m = self.monsters.get_mut(monster);
             m.last_move = 0;
@@ -456,7 +457,7 @@ impl Game {
             trap.seen = i32::from(trap.kind) == HOLE;
         }
         for head in [self.level.floor_objects, self.level.buried_objects] {
-            self.mark_ghostly(head);
+            self.objects.mark_ghostly(head);
             self.forget_objects(head);
         }
         // Hero is no longer on the map.
@@ -719,14 +720,6 @@ impl Game {
         }
     }
 
-    /// Marks the things of the chain from `head` as ones from bones.
-    /// C: bones.c:set_ghostly_objlist()
-    fn mark_ghostly(&mut self, head: Option<ObjectId>) {
-        for object in self.objects.object_chain(head) {
-            self.objects.get_mut(object).ghostly = true;
-        }
-    }
-
     /// If `object` is a slime mold, the bones need the name of its fruit.
     /// C: bones.c:goodfruit()
     fn keep_fruit(&mut self, object: ObjectId) {
@@ -845,6 +838,16 @@ impl Game {
                 self.curse(object);
             }
             _ => {}
+        }
+    }
+}
+
+impl ObjectStore {
+    /// Marks the things of the chain from `head` as ones from bones.
+    /// C: bones.c:set_ghostly_objlist()
+    fn mark_ghostly(&mut self, head: Option<ObjectId>) {
+        for object in self.object_chain(head) {
+            self.get_mut(object).ghostly = true;
         }
     }
 }

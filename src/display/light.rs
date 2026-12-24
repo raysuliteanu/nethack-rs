@@ -10,6 +10,7 @@
 //! C: light.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::CANDELABRUM_OF_INVOCATION;
 use nethack_data::tables::ids::TALLOW_CANDLE;
@@ -197,8 +198,8 @@ impl Game {
         };
         let mut new = self.level_extras.lights[i];
         if Self::is_candle(self.objects.get(source).kind) {
-            self.level_extras.lights[i].range = self.candle_light_range(source);
-            new.range = self.candle_light_range(destination);
+            self.level_extras.lights[i].range = self.objects.candle_light_range(source);
+            new.range = self.objects.candle_light_range(destination);
             self.display.vision.full_recalc = true;
         }
         new.id = LightId::Object(destination);
@@ -213,7 +214,7 @@ impl Game {
         if source != destination {
             self.end_burn(source, true);
         }
-        let range = self.candle_light_range(destination);
+        let range = self.objects.candle_light_range(destination);
         if let Some(light_source) = self
             .level_extras
             .lights
@@ -224,11 +225,13 @@ impl Game {
             self.display.vision.full_recalc = true;
         }
     }
+}
 
+impl ObjectStore {
     /// The light radius of lit candles `object`.
     /// C: light.c:candle_light_range()
     pub(crate) fn candle_light_range(&self, object: crate::game::ObjectId) -> i16 {
-        let o = self.objects.get(object);
+        let o = self.get(object);
         if o.kind == CANDELABRUM_OF_INVOCATION {
             if o.special < 4 {
                 2

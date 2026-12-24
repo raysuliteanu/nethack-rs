@@ -29,6 +29,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_NONE, PICK_ONE,
 };
+use crate::object::ObjectStore;
 use crate::object::names::grammar::{an, verb_tense};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
@@ -116,7 +117,7 @@ impl Game {
     /// Gives the inventory new letters in its order, with gold first.
     /// C: invent.c:reassign()
     pub(crate) fn reassign_inventory_letters(&mut self) {
-        let items = self.object_list(self.hero_extras.inventory, false);
+        let items = self.objects.object_list(self.hero_extras.inventory, false);
         let is_gold = |&item: &ObjectId| self.objects.get(item).class == COIN_CLASS;
         let gold = items.iter().copied().find(is_gold);
         let mut previous = gold;
@@ -1009,19 +1010,12 @@ impl Game {
         self.display_inventory_with_action(&[], false, None)
     }
 
-    /// The letters of the objects in `slots`.
-    fn inventory_letters(&self, slots: &[Option<ObjectId>]) -> Vec<u8> {
-        slots
-            .iter()
-            .flatten()
-            .map(|&o| self.objects.get(o).inventory_letter as u8)
-            .collect()
-    }
-
     /// The `"` command: the hero's amulet.
     /// C: invent.c:dopramulet()
     pub(crate) fn print_amulet_command(&mut self) -> i32 {
-        let lets = self.inventory_letters(&[self.hero_extras.worn.amulet]);
+        let lets = self
+            .objects
+            .inventory_letters(&[self.hero_extras.worn.amulet]);
         if lets.is_empty() {
             self.you("are not wearing an amulet.");
             return ECMD_OK;
@@ -1034,7 +1028,7 @@ impl Game {
     /// C: invent.c:noarmor()
     pub(crate) fn print_armor_command(&mut self) -> i32 {
         let w = &self.hero_extras.worn;
-        let lets = self.inventory_letters(&[
+        let lets = self.objects.inventory_letters(&[
             w.body_armor,
             w.cloak,
             w.shield,
@@ -1142,7 +1136,7 @@ impl Game {
             self.hero_extras.worn.right_ring,
             self.hero_extras.worn.left_ring,
         ];
-        let lets = self.inventory_letters(&rings);
+        let lets = self.objects.inventory_letters(&rings);
         if lets.is_empty() {
             self.you("are not wearing any rings.");
             return ECMD_OK;
@@ -1171,7 +1165,7 @@ impl Game {
             self.you("are not using any tools.");
             return ECMD_OK;
         }
-        let lets = self.inventory_letters(&tools);
+        let lets = self.objects.inventory_letters(&tools);
         self.display_inventory_with_action(&lets, true, None)
     }
 
@@ -1195,7 +1189,7 @@ impl Game {
             }
             return ECMD_OK;
         }
-        let lets = self.inventory_letters(&w);
+        let lets = self.objects.inventory_letters(&w);
         self.display_inventory_with_action(&lets, true, None)
     }
 
@@ -1236,16 +1230,7 @@ impl Game {
     /// Whether carried `object` is in use.
     /// C: invent.c:is_inuse()
     fn is_in_use(&self, object: ObjectId) -> bool {
-        self.is_worn(object) || self.tool_being_used(object)
-    }
-
-    /// Whether `object` is worn or wielded.
-    /// C: invent.c:is_worn()
-    pub(crate) fn is_worn(&self, object: ObjectId) -> bool {
-        self.objects
-            .get(object)
-            .worn_mask
-            .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS)
+        self.objects.is_worn(object) || self.tool_being_used(object)
     }
 
     /// How `object` sorts among things in use, most important highest, and
@@ -1385,9 +1370,9 @@ impl Game {
             self.level.buried_objects,
         ]
         .into_iter()
-        .any(|head| self.count_unpaid(head) != 0);
+        .any(|head| self.objects.count_unpaid(head) != 0);
         let curse_states = self.curse_letters_of(&carried);
-        let just_picked = self.is_any_just_picked(&carried);
+        let just_picked = self.objects.is_any_just_picked(&carried);
         let kinds = [
             (b'u', unpaid),
             (b'x', billed),
@@ -1397,7 +1382,7 @@ impl Game {
             (b'X', curse_states.contains(&b'X')),
             (b'P', just_picked),
         ];
-        let mut choices = self.class_symbols_of(&carried);
+        let mut choices = self.objects.class_symbols_of(&carried);
         let present = |is_present: bool| {
             let kinds = kinds.iter().filter(move |kind| kind.1 == is_present);
             kinds.map(|kind| kind.0)
@@ -1694,7 +1679,7 @@ impl Game {
         };
         let extract = |g: &mut Game, item| {
             let mut head = g.hero_extras.inventory;
-            g.extract_from_chain(item, &mut head);
+            g.objects.extract_from_chain(item, &mut head);
             g.hero_extras.inventory = head;
         };
         let name = |g: &Game, o: ObjectId| g.objects.get(o).given_name().map(str::to_owned);
@@ -2299,6 +2284,25 @@ impl Game {
     }
 }
 
+impl ObjectStore {
+    /// The letters of the objects in `slots`.
+    fn inventory_letters(&self, slots: &[Option<ObjectId>]) -> Vec<u8> {
+        slots
+            .iter()
+            .flatten()
+            .map(|&o| self.get(o).inventory_letter as u8)
+            .collect()
+    }
+
+    /// Whether `object` is worn or wielded.
+    /// C: invent.c:is_worn()
+    pub(crate) fn is_worn(&self, object: ObjectId) -> bool {
+        self.get(object)
+            .worn_mask
+            .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS)
+    }
+}
+
 /// Of `look_here()`: what is on the floor itself has been told.
 /// C: LOOKHERE_SKIP_DFEATURE
 pub(super) const LOOK_HERE_SKIPS_FEATURE: u32 = 2;
@@ -2895,7 +2899,7 @@ impl Game {
     /// C: invent.c:freeinv()
     pub(crate) fn remove_from_inventory(&mut self, object: ObjectId) {
         let mut invent = self.hero_extras.inventory;
-        self.extract_from_chain(object, &mut invent);
+        self.objects.extract_from_chain(object, &mut invent);
         self.hero_extras.inventory = invent;
         self.remove_from_inventory_core(object);
         self.update_inventory();
@@ -3105,12 +3109,6 @@ impl Game {
         None
     }
 
-    /// Whether `object` is in the hero's inventory.
-    /// C macro: obj.h:carried()
-    pub(crate) fn carried(&self, object: ObjectId) -> bool {
-        self.objects.get(object).location == crate::object::OBJ_INVENT
-    }
-
     /// The topmost object of type `object_type` at (`x`, `y`).
     /// C: invent.c:sobj_at()
     pub(crate) fn first_object_of_kind_at(
@@ -3236,26 +3234,10 @@ impl Game {
         self.observe_object(object);
         // A hallucinating hero doesn't see what it looks like.
         let seen = self.objects.get(object).description_known;
-        self.mark_as_identified(object);
+        self.objects.mark_as_identified(object);
         self.objects.get_mut(object).description_known = seen;
         if let Some(species) = egg {
             self.learn_egg_type(species);
-        }
-    }
-
-    /// The hero knows all about `object` itself.
-    /// C: invent.c:set_cknown_lknown()
-    pub(crate) fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
-        let o = self.objects.get_mut(object);
-        o.description_known = true;
-        o.known = true;
-        o.buc_known = true;
-        o.erosion_proof_known = true;
-        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
-            o.contents_known = true;
-            o.lock_known = true;
-        } else if o.kind == TIN {
-            o.contents_known = true;
         }
     }
 
@@ -3267,6 +3249,30 @@ impl Game {
             .into_iter()
             .filter(|&o| include_gold || self.objects.get(o).inventory_letter as u8 != b'$')
             .count()
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is in the hero's inventory.
+    /// C macro: obj.h:carried()
+    pub(crate) fn carried(&self, object: ObjectId) -> bool {
+        self.get(object).location == crate::object::OBJ_INVENT
+    }
+
+    /// The hero knows all about `object` itself.
+    /// C: invent.c:set_cknown_lknown()
+    pub(crate) fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
+        let o = self.get_mut(object);
+        o.description_known = true;
+        o.known = true;
+        o.buc_known = true;
+        o.erosion_proof_known = true;
+        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
+            o.contents_known = true;
+            o.lock_known = true;
+        } else if o.kind == TIN {
+            o.contents_known = true;
+        }
     }
 }
 

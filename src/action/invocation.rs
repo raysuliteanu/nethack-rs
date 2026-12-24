@@ -20,6 +20,7 @@ use crate::display::vision::{COULD_SEE, IN_SIGHT};
 use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, SPINE};
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -58,7 +59,9 @@ impl Game {
         };
         self.you_feel(&format!("a strange vibration {place}."));
         self.hero.events.felt_vibration = true;
-        if let Some(candelabrum) = candelabrum.filter(|&o| self.is_lit_with_seven_candles(o)) {
+        if let Some(candelabrum) =
+            candelabrum.filter(|&o| self.objects.is_lit_with_seven_candles(o))
+        {
             let what = self.object_name(candelabrum);
             let what = self.the_upper(&what);
             let how = if self.hero.blind() {
@@ -68,11 +71,6 @@ impl Game {
             };
             self.print_message(&format!("{what} {how}!"));
         }
-    }
-
-    fn is_lit_with_seven_candles(&self, candelabrum: ObjectId) -> bool {
-        let o = self.objects.get(candelabrum);
-        o.special == 7 && o.lit
     }
 
     /// The hero rings `bell`, a Bell of Opening with charges left.
@@ -194,7 +192,7 @@ impl Game {
             for object in self.objects.object_chain(self.hero_extras.inventory) {
                 let o = self.objects.get(object);
                 let ready = match o.kind {
-                    CANDELABRUM_OF_INVOCATION if self.is_lit_with_seven_candles(object) => {
+                    CANDELABRUM_OF_INVOCATION if self.objects.is_lit_with_seven_candles(object) => {
                         &mut candles_burn
                     }
                     // The hero rang it recently.
@@ -449,6 +447,13 @@ impl Game {
         }
         // Display new value of position; could have a monster/object on it.
         self.update_location(x, y);
+    }
+}
+
+impl ObjectStore {
+    fn is_lit_with_seven_candles(&self, candelabrum: ObjectId) -> bool {
+        let o = self.get(candelabrum);
+        o.special == 7 && o.lit
     }
 }
 

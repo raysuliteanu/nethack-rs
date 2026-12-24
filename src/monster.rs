@@ -639,7 +639,7 @@ impl crate::game::Game {
         let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
         for object in self.objects.object_chain(m.inventory) {
             if self.objects.get(object).contents.is_some() {
-                self.picked_container(object);
+                self.objects.picked_container(object);
             }
             self.objects.get_mut(object).no_charge = false;
         }

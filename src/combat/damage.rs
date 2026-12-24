@@ -18,6 +18,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::ObjectStore;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use nethack_data::tables::Artifact;
 use nethack_data::tables::ArtifactNumber;
@@ -35,13 +36,6 @@ const KEBABABLE: [i8; 5] = [S_XORN, S_DRAGON, S_JABBERWOCK, S_NAGA, S_GIANT];
 const IRON_BALL_WEIGHT_STEP: i32 = 160;
 
 impl Game {
-    /// How eroded `object` is, the worse of its two kinds of erosion.
-    /// C macro: obj.h:greatest_erosion()
-    pub(crate) fn greatest_erosion(&self, object: ObjectId) -> i32 {
-        let o = self.objects.get(object);
-        i32::from(o.erosion.max(o.corrosion))
-    }
-
     pub(super) fn hates_blessings(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
@@ -279,7 +273,7 @@ impl Game {
             if material == SILVER && self.creature_hates_silver(creature) {
                 bonus += self.rng.roll(20);
             }
-            if lit && self.artifact_light(object) && t.hates_light() {
+            if lit && self.objects.artifact_light(object) && t.hates_light() {
                 bonus += self.rng.roll(8);
             }
             // If the weapon is going to get a double damage bonus, adjust this
@@ -300,7 +294,7 @@ impl Game {
             // damage than a pristine one, since it will hit with essentially
             // the same impact, but there ought to some penalty for using
             // damaged gear so always subtract erosion even for blunt weapons.
-            damage = (damage - self.greatest_erosion(object)).max(1);
+            damage = (damage - self.objects.greatest_erosion(object)).max(1);
         }
         damage
     }
@@ -521,5 +515,14 @@ impl Game {
             a.carried_special_effects.contains(SPFX_PROTECT)
                 || (worn && a.special_effects.contains(SPFX_PROTECT))
         })
+    }
+}
+
+impl ObjectStore {
+    /// How eroded `object` is, the worse of its two kinds of erosion.
+    /// C macro: obj.h:greatest_erosion()
+    pub(crate) fn greatest_erosion(&self, object: ObjectId) -> i32 {
+        let o = self.get(object);
+        i32::from(o.erosion.max(o.corrosion))
     }
 }

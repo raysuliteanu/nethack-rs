@@ -23,6 +23,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::DEF_OC_SYMS;
 use nethack_data::tables::Species;
@@ -135,15 +136,6 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 }
 
 impl Game {
-    /// The objects of the list from `head`, by pile or by `next`.
-    pub(super) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
-        if by_next_here {
-            self.objects.next_here_chain(head)
-        } else {
-            self.objects.object_chain(head)
-        }
-    }
-
     /// The `,` command.
     /// C: hack.c:dopickup()
     pub(crate) fn pickup_command(&mut self) -> i32 {
@@ -499,6 +491,7 @@ impl Game {
             };
             if count != 0 {
                 let enough: Vec<ObjectId> = self
+                    .objects
                     .object_list(head, on_floor)
                     .into_iter()
                     .filter(|&o| {
@@ -514,6 +507,7 @@ impl Game {
                     .collect()
             } else {
                 let all: Vec<ObjectId> = self
+                    .objects
                     .object_list(head, on_floor)
                     .into_iter()
                     .filter(|&o| Some(o) != self.hero_extras.worn.chain)
@@ -543,7 +537,7 @@ impl Game {
     /// Picks up objects of the classes the player types, asking about each.
     /// C: pickup.c:pickup()
     fn pick_up_by_class(&mut self, head: Option<ObjectId>, on_floor: bool, count: i64) -> ByClass {
-        let objects = self.object_list(head, on_floor);
+        let objects = self.objects.object_list(head, on_floor);
         let (mut tried, mut picked) = (false, 0);
         if let [only] = objects[..]
             && count != 0
@@ -670,6 +664,7 @@ impl Game {
         let described = self.flags.mention_decor && self.describe_decor();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let count = self
+            .objects
             .object_list(
                 self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)],
                 true,
@@ -753,7 +748,7 @@ impl Game {
         head: Option<ObjectId>,
         on_floor: bool,
     ) -> Vec<(ObjectId, i64)> {
-        let mut objects = self.object_list(head, on_floor);
+        let mut objects = self.objects.object_list(head, on_floor);
         objects.retain(|&object| self.autopickup_test_object(object));
         let quantity = |&object: &ObjectId| (object, self.objects.get(object).quantity);
         objects.iter().map(quantity).collect()
@@ -937,14 +932,14 @@ impl Game {
         flags: CategoryFlags,
         how: i32,
     ) -> Vec<(i32, i64)> {
-        let mut list = self.object_list(head, flags.by_next_here);
+        let mut list = self.objects.object_list(head, flags.by_next_here);
         if list.is_empty() {
             return Vec::new();
         }
         // All callers ask for these (C's UNPAID_TYPES).
         let unpaid = list
             .iter()
-            .any(|&o| self.objects.get(o).unpaid || self.count_unpaid_in(o) != 0);
+            .any(|&o| self.objects.get(o).unpaid || self.objects.count_unpaid_in(o) != 0);
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut buc_unknown = Vec::new();
         if flags.buc_types {
@@ -955,7 +950,7 @@ impl Game {
                 }
             }
             if flags.worn {
-                list.retain(|&o| self.is_worn(o));
+                list.retain(|&o| self.objects.is_worn(o));
             }
             for c in *b"BCUX" {
                 if list.iter().any(|&o| self.curse_status_of(o) == c) {
@@ -1170,11 +1165,6 @@ impl Game {
         picks
     }
 
-    /// How many unpaid things container `object` holds.
-    fn count_unpaid_in(&self, object: ObjectId) -> i32 {
-        self.count_unpaid(self.objects.get(object).contents) as i32
-    }
-
     /// What the hero knows of `object`'s curse state, as a menu letter.
     pub(crate) fn curse_status_of(&self, object: ObjectId) -> u8 {
         let o = self.objects.get(object);
@@ -1213,7 +1203,9 @@ impl Game {
             self.set_buc_known(object, true);
         }
         !(class && !classes.0.contains(&i32::from(object_class))
-            || unpaid && !self.objects.get(object).unpaid && self.count_unpaid_in(object) == 0
+            || unpaid
+                && !self.objects.get(object).unpaid
+                && self.objects.count_unpaid_in(object) == 0
             || buc_unknown && !classes.has(self.curse_status_of(object))
             || picked && !self.objects.get(object).previously_picked_up)
     }
@@ -1394,7 +1386,9 @@ impl Game {
             // As C's `nxtobj()`, the gold after `obj` in its pile or container.
             let o = self.objects.get(object);
             let floor = o.location == crate::object::OBJ_FLOOR;
-            let rest = self.object_list(if floor { o.next_here } else { o.next }, floor);
+            let rest = self
+                .objects
+                .object_list(if floor { o.next_here } else { o.next }, floor);
             let gold = if rest
                 .into_iter()
                 .any(|o| self.objects.get(o).kind == GOLD_PIECE)
@@ -1461,7 +1455,7 @@ impl Game {
         count: i64,
         telekinesis: bool,
     ) -> (i64, i32, i32) {
-        let carried = container.filter(|&c| self.carried(c));
+        let carried = container.filter(|&c| self.objects.carried(c));
 
         // C GOLD_WT(), GOLD_CAPACITY()
         let gold_weight = |n: i64| ((n + 50) / 100) as i32;
@@ -1629,6 +1623,22 @@ impl Game {
             .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.mergeable(o, object))
+    }
+}
+
+impl ObjectStore {
+    /// The objects of the list from `head`, by pile or by `next`.
+    pub(super) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
+        if by_next_here {
+            self.next_here_chain(head)
+        } else {
+            self.object_chain(head)
+        }
+    }
+
+    /// How many unpaid things container `object` holds.
+    fn count_unpaid_in(&self, object: ObjectId) -> i32 {
+        self.count_unpaid(self.get(object).contents) as i32
     }
 }
 

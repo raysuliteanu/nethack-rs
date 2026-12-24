@@ -25,7 +25,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
-    OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
+    OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions, ObjectStore,
 };
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 use nethack_data::support::coord::Coord;
@@ -64,17 +64,6 @@ pub(crate) fn revives_as_other(
 }
 
 impl Game {
-    /// The outermost object that holds `object`, and how deep it is nested.
-    /// C: zap.c:get_container_location()
-    fn outermost_container(&self, object: ObjectId) -> (ObjectId, i32) {
-        let (mut outer, mut nesting) = (object, 0);
-        while self.objects.get(outer).location == OBJ_CONTAINED {
-            nesting += 1;
-            outer = self.objects.get(outer).container.expect("contained");
-        }
-        (outer, nesting)
-    }
-
     /// The hero stops eating `corpse`, which is about to revive.
     /// C: eat.c:cant_finish_meal()
     fn interrupt_meal_of(&mut self, corpse: ObjectId) {
@@ -234,7 +223,7 @@ impl Game {
         self.interrupt_meal_of(corpse);
         let mut nesting = 0;
         let place = if let Some(container) = container {
-            let (outer, depth) = self.outermost_container(container);
+            let (outer, depth) = self.objects.outermost_container(container);
             nesting = depth;
             match self.objects.get(outer).location {
                 OBJ_INVENT | OBJ_FLOOR | OBJ_MINVENT => self.object_location(outer),
@@ -298,7 +287,7 @@ impl Game {
             // Make a zombie or doppelganger instead.
             let monster = self.make_monster(Some(other), Coord { x, y }, flags)?;
             // Skip ghost handling.
-            self.forget_corpse_identity(corpse);
+            self.objects.forget_corpse_identity(corpse);
             if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
                 self.change_shape(monster, Some(species), false, false); // To match the corpse.
             } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
@@ -376,28 +365,13 @@ impl Game {
         Some(monster)
     }
 
-    /// `corpse` forgets whose it was.
-    /// C: mkobj.c:free_omid()
-    /// C: mkobj.c:free_omonst()
-    fn forget_corpse_identity(&mut self, corpse: ObjectId) {
-        if let Some(ObjectExtensions {
-            monster,
-            monster_id,
-            ..
-        }) = self.objects.get_mut(corpse).extensions.as_deref_mut()
-        {
-            *monster = None;
-            *monster_id = 0;
-        }
-    }
-
     /// Says that the hero revived `corpse` as `monster`, and a shop may charge
     /// for it.
     /// C: zap.c:revive()
     fn report_revival_by_hero(&mut self, corpse: ObjectId, monster: MonsterId, one_of: bool) {
         let o = self.objects.get(corpse);
         let (x, y) = (o.position.x, o.position.y);
-        let for_sale = if self.carried(corpse) {
+        let for_sale = if self.objects.carried(corpse) {
             o.unpaid
         } else {
             !o.no_charge
@@ -537,7 +511,7 @@ impl Game {
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
         let adjective = chewed.then_some("bite-covered");
         let name = self.corpse_name(corpse, adjective, CXN_SINGULAR);
-        let outer = self.outermost_container(corpse).0;
+        let outer = self.objects.outermost_container(corpse).0;
         let position = match self.objects.get(outer).location {
             OBJ_BURIED => {
                 let o = self.objects.get(outer);
@@ -738,7 +712,7 @@ impl Game {
                 .flags
                 .intersects(G_GENOD)
         {
-            self.forget_corpse_identity(corpse);
+            self.objects.forget_corpse_identity(corpse);
             self.set_corpse_species(corpse, zombie);
             self.corpse_timer_revives(corpse);
         } else {
@@ -773,7 +747,7 @@ impl Game {
         }
         let species = crate::monster::monster_type::big_to_little(o.corpse_species);
         let (quantity, laid_by_hero) = (o.quantity, o.special != 0);
-        let carried = self.carried(egg);
+        let carried = self.objects.carried(egg);
         // The identity of one's father is learned, not innate.
         let yours = laid_by_hero || (!self.flags.female && carried && self.rng.below(2) == 0);
         let silent = timeout != self.clock.moves; // Hatched while away.
@@ -841,7 +815,7 @@ impl Game {
             let when = i64::from(self.rng.roll(12));
             self.attach_egg_hatch_timeout(egg, when);
             self.container_weight(egg);
-        } else if self.carried(egg) {
+        } else if self.objects.carried(egg) {
             self.use_up(egg);
         } else {
             self.extract_object(egg);
@@ -1078,6 +1052,34 @@ impl Game {
     /// C: timeout.c:kill_egg()
     pub(crate) fn kill_egg(&mut self, egg: ObjectId) {
         self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
+    }
+}
+
+impl ObjectStore {
+    /// The outermost object that holds `object`, and how deep it is nested.
+    /// C: zap.c:get_container_location()
+    fn outermost_container(&self, object: ObjectId) -> (ObjectId, i32) {
+        let (mut outer, mut nesting) = (object, 0);
+        while self.get(outer).location == OBJ_CONTAINED {
+            nesting += 1;
+            outer = self.get(outer).container.expect("contained");
+        }
+        (outer, nesting)
+    }
+
+    /// `corpse` forgets whose it was.
+    /// C: mkobj.c:free_omid()
+    /// C: mkobj.c:free_omonst()
+    fn forget_corpse_identity(&mut self, corpse: ObjectId) {
+        if let Some(ObjectExtensions {
+            monster,
+            monster_id,
+            ..
+        }) = self.get_mut(corpse).extensions.as_deref_mut()
+        {
+            *monster = None;
+            *monster_id = 0;
+        }
     }
 }
 

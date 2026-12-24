@@ -206,7 +206,7 @@ impl Game {
         if !(self.is_ammo(object) || self.is_missile(object)) || kind == BOOMERANG || magic {
             return false;
         }
-        let chance = 3 + self.greatest_erosion(object) - special;
+        let chance = 3 + self.objects.greatest_erosion(object) - special;
         let mut broken = if chance > 1 {
             self.rng.below(chance) != 0
         } else {
@@ -309,14 +309,14 @@ impl Game {
             AD_ENCH if !cancelled => {
                 let drained = self.drain_item(object, false);
                 let o = self.objects.get(object);
-                if drained && self.carried(object) && (o.known || o.class == ARMOR_CLASS) {
+                if drained && self.objects.carried(object) && (o.known || o.class == ARMOR_CLASS) {
                     let what = self.your_object_with_verb_capitalized(object, Some("seem"));
                     self.print_message(&format!("{what} less effective."));
                 }
             }
             _ => {}
         }
-        if self.carried(object) {
+        if self.objects.carried(object) {
             self.update_inventory();
         }
     }
@@ -983,7 +983,7 @@ impl Game {
         object: ObjectId,
     ) {
         let (mut dx, mut dy) = (dx, dy);
-        let returning = self.returning_weapon(object);
+        let returning = self.objects.returning_weapon(object);
         let wielded = self.monsters.get(monster).weapon == Some(object);
         let tethered = wielded && returning.is_some_and(|r| r.tethered);
         self.context.projectile_position = Coord { x, y };
@@ -1497,7 +1497,7 @@ impl Game {
             }
             self.polearm_reaches_hero(monster, object, range);
             return;
-        } else if let Some(returning) = self.returning_weapon(object)
+        } else if let Some(returning) = self.objects.returning_weapon(object)
             && !self.is_welded_to_monster(object)
         {
             if range > returning.range || !self.display.vision.could_see(x, y) {

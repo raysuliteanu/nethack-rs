@@ -16,6 +16,7 @@ use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
+use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::MonsterFlags3;
@@ -206,22 +207,12 @@ impl Game {
         }
     }
 
-    /// Whether `object` is `prize`.
-    fn is_prize(&self, object: ObjectId, prize: Prize) -> bool {
-        let o = self.objects.get(object);
-        match prize.object_type() {
-            Some(kind) => o.kind == kind,
-            // Any role's quest artifact.
-            None => ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION,
-        }
-    }
-
     /// C: wizard.c:mon_has_arti()
     fn monster_has_prize(&self, monster: MonsterId, prize: Prize) -> bool {
         self.objects
             .object_chain(self.monsters.get(monster).inventory)
             .into_iter()
-            .any(|o| self.is_prize(o, prize))
+            .any(|o| self.objects.is_prize(o, prize))
     }
 
     /// C: wizard.c:on_ground()
@@ -229,7 +220,7 @@ impl Game {
         self.objects
             .object_chain(self.level.floor_objects)
             .into_iter()
-            .find(|&o| self.is_prize(o, prize))
+            .find(|&o| self.objects.is_prize(o, prize))
     }
 
     /// How `monster` can get `prize`, if it wants it and someone else has it;
@@ -667,6 +658,18 @@ impl Game {
             }
         }
         self.wake_monsters_near(x, y, 5 * 5);
+    }
+}
+
+impl ObjectStore {
+    /// Whether `object` is `prize`.
+    fn is_prize(&self, object: ObjectId, prize: Prize) -> bool {
+        let o = self.get(object);
+        match prize.object_type() {
+            Some(kind) => o.kind == kind,
+            // Any role's quest artifact.
+            None => ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION,
+        }
     }
 }
 

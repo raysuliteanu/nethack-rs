@@ -220,7 +220,7 @@ impl Game {
             return ECMD_TIME;
         }
         let actual_cost = self.rng.range(base_cost / 2, base_cost / 2);
-        let curse_value = self.blessing_sign(pen) + self.blessing_sign(paper);
+        let curse_value = self.objects.blessing_sign(pen) + self.objects.blessing_sign(paper);
         self.exercise(A_WIS, true);
         if ink < actual_cost {
             self.objects.get_mut(pen).special = 0;

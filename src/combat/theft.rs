@@ -60,7 +60,7 @@ impl Game {
             .next_here_chain(self.level.objects_at[index])
             .into_iter()
             .find(|&o| self.objects.get(o).kind == GOLD_PIECE);
-        let carried = self.gold_in(self.hero_extras.inventory);
+        let carried = self.objects.gold_in(self.hero_extras.inventory);
         let more = |g: &Game, floor: ObjectId| match carried {
             Some(carried) => g.objects.get(floor).quantity > g.objects.get(carried).quantity,
             None => true,
@@ -731,7 +731,7 @@ impl Game {
             return;
         }
         let quantity = self.objects.get(object).quantity;
-        if self.carried(object) {
+        if self.objects.carried(object) {
             if !self.objects.get(object).worn_mask.is_empty() {
                 self.remove_worn_item_or_chain(object, true);
             }

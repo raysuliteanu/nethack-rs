@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from u_init.c, eat.c, polyself.c, invent.c,
-// shk.c, attrib.c, weapon.c, spell.c and botl.c. The Git history records each
+// attrib.c, weapon.c, spell.c, shk.c and botl.c. The Git history records each
 // change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -25,7 +25,7 @@
 //! C: u_init.c
 
 use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
-use crate::object::{OBJ_FREE, OBJ_INVENT};
+use crate::object::{OBJ_FREE, OBJ_INVENT, ObjectStore};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::MonsterFlags2;
 use nethack_data::tables::ObjectTypeId;
@@ -1497,7 +1497,7 @@ impl Game {
         );
         o.no_charge = false;
         if o.contents.is_some() {
-            self.picked_container(item);
+            self.objects.picked_container(item);
         }
         let o = self.objects.get_mut(item);
         let was_thrown = o.how_lost == LOST_THROWN;
@@ -1574,21 +1574,6 @@ impl Game {
         item
     }
 
-    /// Clears the no-charge marks of what container `object` holds.
-    /// C: shk.c:picked_container()
-    pub(crate) fn picked_container(&mut self, item: ObjectId) {
-        let mut object = self.objects.get(item).contents;
-        while let Some(o) = object {
-            if self.objects.get(o).class != COIN_CLASS {
-                self.objects.get_mut(o).no_charge = false;
-                if self.objects.get(o).contents.is_some() {
-                    self.picked_container(o);
-                }
-            }
-            object = self.objects.get(o).next;
-        }
-    }
-
     /// Works out the hero's luck bonus from what they carry.
     /// C: attrib.c:set_moreluck()
     pub(crate) fn set_luck_bonus(&mut self) {
@@ -1618,25 +1603,6 @@ impl Game {
             }
         }
         bonus_chance.signum()
-    }
-
-    /// The gold in container `object` and the containers inside it.
-    /// C: shk.c:contained_gold()
-    pub(crate) fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
-        let mut value = 0;
-        let mut object = self.objects.get(item).contents;
-        while let Some(o) = object {
-            let object_info = self.objects.get(o);
-            if object_info.class == COIN_CLASS {
-                value += object_info.quantity;
-            } else if object_info.contents.is_some()
-                && (object_info.contents_known || even_if_unknown)
-            {
-                value += self.contained_gold(o, even_if_unknown);
-            }
-            object = object_info.next;
-        }
-        value
     }
 
     // hack.c
@@ -1778,6 +1744,42 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+impl ObjectStore {
+    /// Clears the no-charge marks of what container `object` holds.
+    /// C: shk.c:picked_container()
+    pub(crate) fn picked_container(&mut self, item: ObjectId) {
+        let mut object = self.get(item).contents;
+        while let Some(o) = object {
+            if self.get(o).class != COIN_CLASS {
+                self.get_mut(o).no_charge = false;
+                if self.get(o).contents.is_some() {
+                    self.picked_container(o);
+                }
+            }
+            object = self.get(o).next;
+        }
+    }
+
+    /// The gold in container `object` and the containers inside it.
+    /// C: shk.c:contained_gold()
+    pub(crate) fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
+        let mut value = 0;
+        let mut object = self.get(item).contents;
+        while let Some(o) = object {
+            let object_info = self.get(o);
+            if object_info.class == COIN_CLASS {
+                value += object_info.quantity;
+            } else if object_info.contents.is_some()
+                && (object_info.contents_known || even_if_unknown)
+            {
+                value += self.contained_gold(o, even_if_unknown);
+            }
+            object = object_info.next;
+        }
+        value
+    }
 }
 
 impl HeroExtras {
