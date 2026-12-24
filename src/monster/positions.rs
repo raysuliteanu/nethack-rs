@@ -40,6 +40,9 @@ bitflags::bitflags! {
     }
 }
 
+/// Pretend that squares with monsters on them are empty.
+/// C: IGNORE_MONSTERS
+pub(super) const IGNORE_MONSTERS: StepPermissions = StepPermissions::from_bits_retain(0x0000_0800);
 /// C: ALLOW_MDISP
 pub(super) const ALLOW_MDISP: StepPermissions = StepPermissions::from_bits_retain(0x0000_1000);
 pub(super) const ALLOW_TRAPS: StepPermissions = StepPermissions::from_bits_retain(0x0002_0000);
@@ -424,7 +427,10 @@ impl Game {
             }
             info |= ALLOW_U;
         } else {
-            if let Some(other) = self.monster_at_position(next_x, next_y) {
+            if let Some(other) = self
+                .monster_at_position(next_x, next_y)
+                .filter(|_| !flags.contains(IGNORE_MONSTERS))
+            {
                 let with_aggression = *flags | self.monster_aggression(monster, other);
                 if with_aggression.contains(ALLOW_M) {
                     info |= ALLOW_M;

@@ -454,21 +454,38 @@ impl Game {
         })
     }
 
-    /// Whether monster `monster` has another next to it.
-    /// C: muse.c:m_next2m()
-    fn has_monster_neighbor(&self, monster: MonsterId) -> bool {
+    /// Whether monster `monster` is kept in place only by other monsters,
+    /// rather than by terrain. Monsters that cannot move count as terrain,
+    /// those that can as a crowd, even in a sealed pocket.
+    /// C: muse.c:m_blocked_by_monsters()
+    fn is_blocked_by_monsters(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        if m.is_dead() || m.is_off_map() {
+        if m.is_dead() || m.is_off_map() || m.trapped || self.monster_type_of(monster).speed == 0 {
             return false;
         }
-        (m.position.x - 1..=m.position.x + 1).any(|x| {
-            (m.position.y - 1..=m.position.y + 1).any(|y| {
-                is_on_map(x, y)
-                    && self
-                        .monster_at_position(x, y)
-                        .is_some_and(|other| other != monster)
-            })
-        })
+        let flags = self.monster_allow_flags(monster) | super::positions::IGNORE_MONSTERS;
+        let positions = self.find_monster_positions(monster, flags);
+        if positions.is_empty() {
+            return false; // Terrain or another rule blocks too.
+        }
+        let mut has_mobile = false;
+        for position in positions {
+            let blocker = self.monster_at_position(position.at.x, position.at.y);
+            match blocker {
+                // An empty spot or the worm's own tail means monsters are not
+                // the only obstacle.
+                None => return false,
+                Some(blocker) if blocker == monster => return false,
+                // A blocking monster which can move may vacate its spot and
+                // eventually let it out.
+                Some(blocker) => {
+                    if self.monster_type_of(blocker).speed > 0 {
+                        has_mobile = true;
+                    }
+                }
+            }
+        }
+        has_mobile
     }
 
     /// Whether monsters like `monster` get past boulders.
@@ -497,9 +514,8 @@ impl Game {
             return None;
         }
         if trying_to_flee
-            && self.topology.is_named(self.hero.level, "knox")
             && !self.monster_next_to_hero(monster)
-            && self.has_monster_neighbor(monster)
+            && self.is_blocked_by_monsters(monster)
         {
             return None;
         }
@@ -577,15 +593,16 @@ impl Game {
                 return Some((Defense::UndeadTurning, wand));
             }
         }
+        // Is the monster wounded enough to justify healing?
+        let fraction = match self.hero.experience_level {
+            ..10 => 5,
+            10..14 => 4,
+            _ => 3,
+        };
+        let wounded_enough = !(m.hit_points >= m.max_hit_points
+            || (m.hit_points >= 10 && m.hit_points * fraction >= m.max_hit_points));
         if !trying_to_flee {
-            let fraction = match self.hero.experience_level {
-                ..10 => 5,
-                10..14 => 4,
-                _ => 3,
-            };
-            if m.hit_points >= m.max_hit_points
-                || (m.hit_points >= 10 && m.hit_points * fraction >= m.max_hit_points)
-            {
+            if !wounded_enough {
                 return None;
             }
             if m.peaceful {
@@ -708,14 +725,19 @@ impl Game {
                     best_so_far = true;
                     break;
                 }
-                if kind == wanted && (wanted != WAN_CREATE_MONSTER || charged) {
+                let wanted_now = if wanted == WAN_CREATE_MONSTER {
+                    !trying_to_flee && charged
+                } else {
+                    wounded_enough
+                };
+                if kind == wanted && wanted_now {
                     found = Some((defense, Some(id)));
                 }
             }
             if best_so_far || using(&found, Defense::CreateMonsterScroll) {
                 continue;
             }
-            if kind == SCR_CREATE_MONSTER {
+            if !trying_to_flee && kind == SCR_CREATE_MONSTER {
                 found = Some((Defense::CreateMonsterScroll, Some(id)));
             }
         }
