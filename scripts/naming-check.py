@@ -162,8 +162,8 @@ def main():
     for path in sorted(p for folder in RUST for p in (ROOT / folder).rglob("*.rs")):
         shown = path.relative_to(ROOT)
         text = read(path)
-        # The generated tables, and the types they hold (not yet checked).
-        if text.startswith("// @generated") or shown.as_posix().endswith("tables/mod.rs"):
+        # The generated tables.
+        if text.startswith("// @generated"):
             continue
         lines = text.split("\n")
         errors += [(shown, n, what) for n, what in marker_errors(lines, c_words, macros)]

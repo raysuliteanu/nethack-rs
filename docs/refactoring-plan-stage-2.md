@@ -284,7 +284,8 @@ What to know about the result:
 - `port-coverage`, `naming-check`, `source-notices`, `just check`,
   `check-miri` and `check-asan` cover the new crate. The naming check used
   to skip every path containing `tables`; it now skips generated files and
-  `tables/mod.rs`, whose seven old naming problems are NH-144.
+  `tables/mod.rs`, whose seven old naming problems are NH-144. NH-144
+  fixed them, and the check now skips only generated files.
 - `just gen-tables` reproduces the generated files byte for byte, and the
   ten generated tables are byte-identical to those before the move.
 
