@@ -1264,17 +1264,16 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
             let game = &mut *game_from_upvalue(state);
             let hero = &game.hero;
             let level = hero.level;
-            // C's ANY_UCHAR and ANY_SCHAR read the first byte.
-            let unsigned = |value: i64| i64::from(value as u8);
+            // C's ANY_SCHAR reads the first byte.
             let signed = |value: i64| i64::from(value as i8);
             let value = match key {
-                b"ux" => unsigned(hero.position.x.into()),
-                b"uy" => unsigned(hero.position.y.into()),
+                b"ux" => i64::from(hero.position.x),
+                b"uy" => i64::from(hero.position.y),
                 b"dx" => signed(hero.dx.into()),
                 b"dy" => signed(hero.dy.into()),
                 b"dz" => signed(hero.dz.into()),
-                b"tx" => unsigned(hero.travel_goal.x.into()),
-                b"ty" => unsigned(hero.travel_goal.y.into()),
+                b"tx" => i64::from(hero.travel_goal.x),
+                b"ty" => i64::from(hero.travel_goal.y),
                 b"ulevel" => i64::from(hero.experience_level),
                 b"ulevelmax" => i64::from(hero.max_experience_level),
                 b"uhunger" => i64::from(hero.nutrition),
@@ -1285,8 +1284,8 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"mh" => i64::from(hero.polymorph_hit_points),
                 b"mhmax" => i64::from(hero.polymorph_max_hit_points),
                 b"mtimedone" => i64::from(hero.polymorph_turns_left),
-                b"dlevel" => signed(level.level.into()),
-                b"dnum" => signed(level.dungeon.into()),
+                b"dlevel" => i64::from(level.level),
+                b"dnum" => i64::from(level.dungeon),
                 b"uluck" => i64::from(hero.luck),
                 b"uhp" => i64::from(hero.hit_points),
                 b"uhpmax" => i64::from(hero.max_hit_points),
