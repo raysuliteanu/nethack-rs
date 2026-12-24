@@ -1495,7 +1495,10 @@ impl Game {
         let insider = shop != 0 && self.inside_shop(hero) && self.shop_room_at(x, y) == shop;
         let text = self.the_object_with_verb(container, Some("explode"));
         self.print_message(&format!("{text}!"));
-        let killer = format!("exploding {}", self.object_name(container));
+        // Suppress user-supplied names in case the explosion is fatal, and
+        // make "an exploding a chest" "an exploding chest".
+        let killer =
+            format!("an exploding {}", self.killer_object_name(container)).replacen(" a ", " ", 1);
         let mut loss = 0;
         if shopkeeper.is_some() {
             loss += self.steal_from_shop(container, x, y, peaceful, true);
@@ -1527,7 +1530,7 @@ impl Game {
         self.wake_nearby_monsters(false);
         let damage = self.rng.dice(6, 6);
         let damage = self.maybe_half_physical_damage(damage);
-        self.lose_hit_points(damage, crate::end_of_game::Killer::An(&killer));
+        self.lose_hit_points(damage, crate::end_of_game::Killer::By(&killer));
         self.exercise(A_STR, false);
         if let Some(shopkeeper) = shopkeeper
             && loss != 0
