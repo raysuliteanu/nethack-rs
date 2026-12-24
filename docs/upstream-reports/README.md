@@ -16,6 +16,8 @@ that upstream's `NetHack-5.0` branch has not fixed (checked at `6f2edd957`,
 - `maybe/`: UB-022 (argument order, which C leaves unspecified) and UB-104
   (glibc's `regcomp()`, fed only by the player's own options). They
   go with the day-09 batch, last.
+- `day-10/` and `day-11/`: bugs found in 5.0.1 itself, checked at
+  `2567fd5e5` (2026-12-24), to be filed after the others.
 
 Before filing a day's batch, check that the branch has not fixed them since
 (`git -C reference/NetHack-upstream fetch`), and look for new duplicates in
@@ -114,9 +116,19 @@ When a report is filed, put its link in the table, and move the entries to
 | day-08 | [UB-043-053-056-070](day-08/UB-043-053-056-070.md) | Four small message typos | 2026-12-24, [#1897](https://github.com/NetHack/NetHack/issues/1897) |
 | day-08 | [UB-050-064-065](day-08/UB-050-064-065.md) | Three wizard-mode display bugs | 2026-12-24, [#1898](https://github.com/NetHack/NetHack/issues/1898) |
 | day-09 | [UB-001](day-09/UB-001.md) | Groff check treats "no nroff" as groff | |
-| day-09 | [UB-100](day-09/UB-100.md) | linux.501 archives liblua.a as a member of libnh.a | |
+| day-09 | [UB-100-107](day-09/UB-100-107.md) | linux.501 can't build libnh.a: it asks for the old Lua archive | |
 | day-09 | [UB-005](day-09/UB-005.md) | pmatchz() is declared but not defined | |
 | day-09 | [UB-004](day-09/UB-004.md) | The RNG functions accept non-positive bounds in a release build | |
 | day-09 | [UB-002](day-09/UB-002.md) | Room order for equal lx depends on the C library | |
 | maybe | [UB-022](maybe/UB-022.md) | Random draws in one call's arguments come in a platform's order | |
 | maybe | [UB-104](maybe/UB-104.md) | Option patterns go to regcomp() unchecked | |
+| day-10 | [UB-108](day-10/UB-108.md) | The stash prompt can overflow getobj()'s qbuf | |
+| day-10 | [UB-114](day-10/UB-114.md) | A panic save is no longer marked as one | |
+| day-10 | [UB-115](day-10/UB-115.md) | Monsters hiding under objects are revealed when a level is loaded | |
+| day-10 | [UB-112](day-10/UB-112.md) | mention_decor is read from the wrong file when --nethackrc is used | |
+| day-10 | [UB-109](day-10/UB-109.md) | A giant ant corpse is always "male" or "female" | |
+| day-11 | [UB-113](day-11/UB-113.md) | Wizard-mode terrain wishes still count as wishes | |
+| day-11 | [UB-111](day-11/UB-111.md) | A stray command-line argument is blamed on the option before it | |
+| day-11 | [UB-110](day-11/UB-110.md) | #wizthrowranges shows the wrong t-units for ammunition thrown by hand | |
+| day-11 | [UB-116](day-11/UB-116.md) | In wizard mode, sorting objects sets something_worth_saving after the game is over | |
+| day-11 | [UB-106](day-11/UB-106.md) | macOS.501 with WANT_LIBNH: recover needs lua_support, which is gone | |

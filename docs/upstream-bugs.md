@@ -446,11 +446,11 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
   is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
   appends the choices without a bound.
-- **Reproduction:** name a bag with a name of 70 or so characters, carry ten
-  things, `#loot` it or apply it and choose to put one thing in (`menustyle`
-  traditional, so that `getobj()` asks).
-- **Symptom:** a write past the end of `qbuf`; with the stack protector the
-  game aborts.
+- **Reproduction:** name an identified sack with 55 characters, put one thing
+  in it, then apply it and choose to stash one item.
+- **Symptom:** 138 characters are written to the 128 bytes of `qbuf` (in wizard
+  mode the paniclog has the whole prompt, as "Query truncated"). On macOS arm64
+  the game goes on; elsewhere the stack protector may abort it.
 - **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
   for them in `safe_qbuf()`'s limit.
 - **Port:** shows the whole prompt; no Rust code is affected beyond a comment
@@ -534,8 +534,8 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `u.uconduct.wishes` and writes a livelog line.
 - **Reproduction:** in wizard mode, wish for "fountain", then look at
   `#conduct`.
-- **Symptom:** `#conduct` counts a wish, and the livelog has "made his (or
-  her) first wish - \"fountain\"".
+- **Symptom:** `#conduct` says "You have attempted 1 wish", and the livelog has
+  "made his (or her) first wish - \"fountain\"".
 - **Fix:** return before `tally_wish()` for the two terrain results, or
   drop the line from the fixes list.
 - **Port:** bug-compatible: `Game::make_wish()` tallies them.
@@ -565,8 +565,9 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   first, the fix of UB-047).
 - **Bug:** `hideunder()` finds no object on the square yet, so it clears
   `mundetected`; `hide_monst()` after it fails the same way.
-- **Reproduction:** found by reading the code: leave a level on which a snake
-  hides under an object, or save and restore there.
+- **Reproduction:** with `#wizloaddes`, load a level with a sleeping snake on
+  an object's square, then save and restore: the snake is in sight, where 5.0.0
+  keeps it hidden. By the code, coming back to a level does the same.
 - **Symptom:** the monster is in sight on the hero's return, until it hides
   again on its next move.
 - **Fix:** place the floor's objects (`find_lev_obj()`) before the monster
