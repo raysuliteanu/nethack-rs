@@ -2043,7 +2043,9 @@ impl Game {
         if matches!(b.kind, CORPSE | EGG | TIN) && b.corpse_species != a.corpse_species {
             return false;
         }
-        if (b.kind == EGG && (b.timer_count != 0 || a.timer_count != 0))
+        if (b.kind == EGG
+            && (b.timer_count != 0 || a.timer_count != 0)
+            && !self.rejoining_split_eggs(b, a))
             || (b.kind == CORPSE
                 && a.corpse_species >= i32::from(LOW_PM.0)
                 && self.catalog.monster_types[a.corpse_species as usize].is_reviver())
@@ -2096,6 +2098,22 @@ impl Game {
             return false;
         }
         true
+    }
+
+    /// Whether hatching eggs `a` and `b` are the two halves of the stack
+    /// just split, which may join again although timed eggs never merge.
+    /// C: invent.c:splitting_obj_exception()
+    fn rejoining_split_eggs(&self, a: &Object, b: &Object) -> bool {
+        let split = &self.context.action.object_split;
+        if split.parent_id != 0
+            && split.child_id != 0
+            && a.kind == EGG
+            && (a.timer_count != 0 || b.timer_count != 0)
+        {
+            let (parent, child) = (split.parent_id, split.child_id);
+            return (a.id == parent && b.id == child) || (a.id == child && b.id == parent);
+        }
+        false
     }
 
     /// Merges stack `item` into object `object` if they are mergeable,

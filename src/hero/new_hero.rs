@@ -1535,7 +1535,6 @@ impl Game {
         }
         let o = self.objects.get_mut(item);
         let was_thrown = o.how_lost == LOST_THROWN;
-        o.how_lost = LOST_NONE;
         if std::mem::take(&mut self.context.loot_reset_just_picked) {
             self.reset_just_picked();
         }
@@ -1601,6 +1600,8 @@ impl Game {
             item
         };
         item = added;
+        // After merging, which looks at it.
+        self.objects.get_mut(item).how_lost = LOST_NONE;
         self.objects.get_mut(item).previously_picked_up = true;
         self.note_item_now_carried(item);
         self.carry_object_effects(item);

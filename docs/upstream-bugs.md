@@ -417,6 +417,9 @@ fix-up working.
   `cinv_doname()`. The backwards `strncmp()` tests in `cinv_ansimpleoname()`
   remain; report only those.
 - **Port:** bug-compatible: `Game::probed_container_name()`.
+- Fixed in NetHack 5.0.1 for `cinv_doname()`, which adds "trapped" only when
+  `doname()` cannot have said it: the port does the same. The backwards tests
+  in `cinv_ansimpleoname()` remain.
 
 ### UB-074: a lone thing in use has no heading
 
@@ -715,6 +718,23 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible (`support/regular_expression.rs` calls `regcomp()`
   too). The `options` fuzz target skips files with stacked quantifiers
   (`nethack_fuzzing::options()`), which find only this.
+
+### UB-108: stashing into a long-named container overflows the prompt
+
+- **Where:** `src/invent.c`, `getobj()` (5.0.1, `08eef34d8`).
+- **Bug:** when the word is "stash", `safe_qbuf()` fills `contbuf` with up to
+  `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
+  is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
+  appends the choices without a bound.
+- **Reproduction:** name a bag with a name of 70 or so characters, carry ten
+  things, `#loot` it or apply it and choose to put one thing in (`menustyle`
+  traditional, so that `getobj()` asks).
+- **Symptom:** a write past the end of `qbuf`; with the stack protector the
+  game aborts.
+- **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
+  for them in `safe_qbuf()`'s limit.
+- **Port:** shows the whole prompt; no Rust code is affected beyond a comment
+  in `Game::get_object()`.
 
 ## Reported
 

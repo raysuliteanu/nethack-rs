@@ -333,12 +333,16 @@ impl Game {
     /// C: invent.c:cinv_ansimpleoname()
     fn probed_container_name(&mut self, container: ObjectId) -> String {
         let name = self.full_object_name(container);
-        if !self.objects.get(container).trapped {
+        let o = self.objects.get(container);
+        // The full name of a box says it already when the trap is known.
+        if !o.trapped
+            || (matches!(o.kind, LARGE_BOX | CHEST) && o.trap_known && o.description_known)
+        {
             return name;
         }
         // Upstream bug UB-072 (docs/upstream-bugs.md): bug-compatible with C,
-        // which says "trapped" again if the full name says it already, and
-        // never adds it to the short name, used if this one is too long.
+        // which never adds "trapped" to the short name, used if this one is
+        // too long.
         let name = if name.contains(" locked ") {
             name.replacen(" locked ", " trapped locked ", 1)
         } else {

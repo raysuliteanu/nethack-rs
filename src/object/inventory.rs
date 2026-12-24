@@ -1013,7 +1013,7 @@ impl Game {
             "cirbozoid",
             "credit chit",
             "cubit",
-            "Flanian Pobble Bead",
+            "Flainian Pobble Bead",
             "fretzer",
             "imperial credit",
             "Hong Kong Luna Dollar",
@@ -2374,15 +2374,25 @@ impl Game {
             lets.clone()
         });
         let shown = String::from_utf8_lossy(&buf).into_owned();
+        // Stashing into a container names it.
+        let question = match self.context.loop_state.current_container {
+            Some(container) if word == "stash" => {
+                self.query_about(container, "What do you want to stash in ", "?", "it")
+            }
+            _ => format!("What do you want to {word}?"),
+        };
         // With option `force_invmenu`, the menu opens at once.
         let mut letter = 0;
         let mut forced = false;
         let (chosen, count) = 'ask: loop {
             let mut count = None;
+            // Upstream bug UB-108 (docs/upstream-bugs.md): C appends the
+            // choices past the end of its buffer when a long container name
+            // filled it; the port shows the whole prompt.
             let ask = if shown.is_empty() {
-                format!("What do you want to {word}? [*]")
+                format!("{question} [*]")
             } else {
-                format!("What do you want to {word}? [{shown} or ?*]")
+                format!("{question} [{shown} or ?*]")
             };
             letter = if self.context.loop_state.repeating_command {
                 self.read_command_char()
@@ -2391,8 +2401,7 @@ impl Game {
                     letter
                 } else {
                     forced = true;
-                    let query = format!("What do you want to {word}?");
-                    self.window.put_message_history(Some(&query), false);
+                    self.window.put_message_history(Some(&question), false);
                     if lets.is_empty() && other_letters.is_empty() {
                         b'*'
                     } else {
@@ -2445,7 +2454,7 @@ impl Game {
                     .options
                     .instance_flags
                     .force_invmenu
-                    .then(|| format!("What do you want to {word}?"));
+                    .then(|| question.clone());
                 let (picked, n) = self.display_pick_inventory(
                     &allowed,
                     hands.as_deref(),
