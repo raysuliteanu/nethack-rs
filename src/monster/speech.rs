@@ -330,7 +330,7 @@ impl Game {
         }
         let Some(monster) = revealed.filter(|&m| {
             !matches!(
-                self.monsters.get(m).appearance_type,
+                self.monsters.get(m).appearance_kind(),
                 APPEARANCE_FURNITURE | APPEARANCE_OBJECT
             )
         }) else {

@@ -843,7 +843,7 @@ impl Game {
         let monster = self.monster_at_position(at.x, at.y);
         if let Some(monster) = monster
             && matches!(
-                self.monsters.get(monster).appearance_type,
+                self.monsters.get(monster).appearance_kind(),
                 APPEARANCE_FURNITURE | APPEARANCE_OBJECT
             )
         {
