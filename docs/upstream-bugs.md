@@ -238,6 +238,7 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `0eb53d9e7` (2026-10-05,
   "Fix: polymorphed max HP not raised by level gain."). No report needed.
 - **Port:** bug-compatible: `Game::gain_experience_level()`.
+- Fixed in NetHack 5.0.1 (by that commit); the port does the same.
 
 ### UB-043: a monster's burning oil is drunk without a full stop
 

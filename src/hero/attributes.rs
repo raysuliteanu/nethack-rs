@@ -1230,9 +1230,8 @@ impl Game {
         if self.hero_polymorphed() {
             let more = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_hit_points += more;
-            // UB-041, bug-compatible with C: this ends up leaving the most
-            // hit points as they were, and so takes back the increase.
-            self.set_max_hit_points(self.hero.polymorph_max_hit_points);
+            // Acts on the form's most hit points while polymorphed.
+            self.set_max_hit_points(self.hero.polymorph_max_hit_points + more);
         }
         let hit_point_increase = self.new_hit_points();
         self.hero.hit_points += hit_point_increase;
