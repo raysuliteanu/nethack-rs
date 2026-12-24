@@ -688,7 +688,9 @@ impl Game {
     /// C: files.c:save_savefile_name()
     /// C macro: config.h:INSURANCE
     pub(crate) fn save_current_state(&mut self) {
-        if !self.flags.insurance_checkpoint {
+        // C also returns while recovering a game itself or within another
+        // checkpoint; neither happens in the port.
+        if !self.program.state.something_worth_saving || !self.flags.insurance_checkpoint {
             return;
         }
         // Writing the current level flushes output before writing.
