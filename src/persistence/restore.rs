@@ -222,7 +222,7 @@ impl Game {
             }
             if source == LevelSource::Bones {
                 let id = self.next_id();
-                self.bones_ids.insert(object.id, id);
+                self.program.bones_ids.insert(object.id, id);
                 object.id = id;
                 if kind == SLIME_MOLD {
                     let old = self.bones_fruits.iter();
@@ -320,7 +320,7 @@ impl Game {
             monster.species = species;
             if source == LevelSource::Bones {
                 let id = self.next_id();
-                self.bones_ids.insert(monster.id, id);
+                self.program.bones_ids.insert(monster.id, id);
                 monster.id = id;
                 let counted = if monster.shapeshifter_species == NON_PM {
                     species
@@ -396,7 +396,7 @@ impl Game {
     /// The new id of the thing or monster that bones call `old`.
     /// C: restore.c:lookup_id_mapping()
     fn id_from_bones(&self, old: u32) -> Option<u32> {
-        self.bones_ids.get(&old).copied()
+        self.program.bones_ids.get(&old).copied()
     }
 
     /// Reads timers; those of bones end `adjustment` turns later.
@@ -481,7 +481,7 @@ impl Game {
                 }
             }
             for id in self.objects.object_chain(self.level.floor_objects) {
-                let bones_ids = &self.bones_ids;
+                let bones_ids = &self.program.bones_ids;
                 let Some(extensions) = self.objects.get_mut(id).extensions.as_mut() else {
                     continue;
                 };
@@ -683,7 +683,7 @@ impl Game {
                 let monsters = &mut self.level.regions[index].monsters;
                 let mut i = 0;
                 while i < monsters.len() {
-                    match self.bones_ids.get(&monsters[i]) {
+                    match self.program.bones_ids.get(&monsters[i]) {
                         Some(&id) => {
                             monsters[i] = id;
                             i += 1;
@@ -750,20 +750,20 @@ impl Game {
         ledger: Option<i32>,
         source: LevelSource,
     ) -> Result<(), SaveError> {
-        self.bones_ids.clear();
+        self.program.bones_ids.clear();
         if source == LevelSource::Bones {
             self.bones_fruits = reader.fruits()?;
         }
         let process_id = reader.i32()?;
         let found = i32::from(reader.i8()?);
         if let Some(ledger) = ledger {
-            let why = if self.program_state.restoring == Restoring::No
-                && !self.program_state.saving
-                && process_id != self.process_id
+            let why = if self.program.program_state.restoring == Restoring::No
+                && !self.program.program_state.saving
+                && process_id != self.program.process_id
             {
                 Some(format!(
                     "PID ({process_id}) doesn't match saved PID ({})!",
-                    self.process_id
+                    self.program.process_id
                 ))
             } else if found != ledger {
                 Some(format!("This is level {found}, not {ledger}!"))
@@ -802,7 +802,7 @@ impl Game {
         self.clock.level_left_at = reader.i64()?;
         let elapsed = self.clock.moves.wrapping_sub(self.clock.level_left_at);
         let here = self.hero.level;
-        let relative = self.program_state.restoring != Restoring::GameState;
+        let relative = self.program.program_state.restoring != Restoring::GameState;
         while reader.another(Stairway::SIZE)? {
             let mut stairway = reader.structure(Stairway {
                 position: NOWHERE,
@@ -907,7 +907,7 @@ impl Game {
             self.fit_bones_into_dungeon(ledger.unwrap_or(0));
         }
         self.relink(source, &restored)?;
-        self.bones_ids.clear();
+        self.program.bones_ids.clear();
         if self.hero.level.level != 0 && self.topology.is_invocation_level(self.hero.level) {
             self.level.invocation_position = Some(self.invocation_position);
         }
@@ -1062,10 +1062,10 @@ impl Game {
     /// C: nhlua.c:restore_luadata()
     fn restore_game_state(&mut self, reader: &mut SaveReader) -> Result<bool, SaveError> {
         let user = reader.u64()?;
-        self.game_id = reader.text(GAME_ID_SIZE)?;
+        self.program.game_id = reader.text(GAME_ID_SIZE)?;
         self.clock.moves = reader.i64()?;
         if user != u64::from(crate::program::playground::user_id()) {
-            let converted = std::mem::take(&mut self.converted_save_loaded);
+            let converted = std::mem::take(&mut self.program.converted_save_loaded);
             if !converted {
                 self.print_message("Saved game was not yours.");
                 if !self.wizard_mode {
@@ -1116,7 +1116,7 @@ impl Game {
             return Err(SaveError::Invalid("pantheon"));
         }
         self.role_init();
-        self.reserved = (reader.i64()?, reader.i32()?);
+        self.program.reserved = (reader.i64()?, reader.i32()?);
         self.hero = reader.structure(Hero::default())?;
         self.hero.shapeshifter_species = self.hero.vampire_species;
         self.clock.birthday = read_time(reader, self.clock.now)?;
@@ -1457,7 +1457,7 @@ impl Game {
     /// C: files.c:plname_from_file()
     /// C: files.c:strcmp_wrap()
     pub(crate) fn saved_games(&mut self) -> Vec<(String, char)> {
-        let Some(directory) = self.playground.path("save") else {
+        let Some(directory) = self.program.playground.path("save") else {
             return Vec::new();
         };
         let Ok(entries) = std::fs::read_dir(directory) else {
@@ -1478,25 +1478,30 @@ impl Game {
             let name = format!("save/{file}");
             let name = crate::program::playground::without_compression(&name);
             self.uncompress_file(&name);
-            let id = self.playground.read(&name).ok().and_then(|contents| {
-                let mut reader = SaveReader::new(contents);
-                let checked = self.check_header(&mut reader, Some(&name));
-                checked.ok()?.ok()?;
-                if reader.count().ok()? != PLAYER_ID_SIZE {
-                    return None;
-                }
-                let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
-                let mode = char::from(id[PLAYER_ID_SIZE - 1]);
-                // The role and the rest come after the name.
-                let shown = &id[..PLAYER_ID_SIZE - 2];
-                let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
-                let mut text = shown.to_vec();
-                if end < text.len() {
-                    text[end] = b'-';
-                }
-                let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
-                Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
-            });
+            let id = self
+                .program
+                .playground
+                .read(&name)
+                .ok()
+                .and_then(|contents| {
+                    let mut reader = SaveReader::new(contents);
+                    let checked = self.check_header(&mut reader, Some(&name));
+                    checked.ok()?.ok()?;
+                    if reader.count().ok()? != PLAYER_ID_SIZE {
+                        return None;
+                    }
+                    let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
+                    let mode = char::from(id[PLAYER_ID_SIZE - 1]);
+                    // The role and the rest come after the name.
+                    let shown = &id[..PLAYER_ID_SIZE - 2];
+                    let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
+                    let mut text = shown.to_vec();
+                    if end < text.len() {
+                        text[end] = b'-';
+                    }
+                    let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+                    Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
+                });
             self.compress_file(&name);
             games.extend(id);
         }
@@ -1511,7 +1516,7 @@ impl Game {
     pub fn restore_saved_game(&mut self) -> bool {
         let name = self.save_file_name();
         self.uncompress_file(&name);
-        let Ok(contents) = self.playground.read(&name) else {
+        let Ok(contents) = self.program.playground.read(&name) else {
             return false;
         };
         let mut reader = SaveReader::new(contents);
@@ -1530,7 +1535,7 @@ impl Game {
                 return false;
             }
         }
-        self.playground.set_readable(&name, false); // Disallow parallel restores.
+        self.program.playground.set_readable(&name, false); // Disallow parallel restores.
         self.print_message("Restoring save file...");
         self.window.mark_synch();
         match self.restore_game(reader) {
@@ -1552,7 +1557,7 @@ impl Game {
             if self.ask_yes_no("Do you want to keep the save file?", "yn", b'n', true) == b'n' {
                 self.delete_save_file();
             } else {
-                self.playground.set_readable(&name, true);
+                self.program.playground.set_readable(&name, true);
                 self.compress_file(&name);
             }
         }
@@ -1564,7 +1569,7 @@ impl Game {
     /// C: restore.c:restlevelfile()
     /// C: restore.c:restlevelstate()
     fn restore_game(&mut self, mut reader: SaveReader) -> Result<bool, SaveError> {
-        self.program_state.restoring = Restoring::GameState;
+        self.program.program_state.restoring = Restoring::GameState;
         self.restore_player_name(&mut reader)?;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         if !self.restore_game_state(&mut reader)? {
@@ -1573,7 +1578,7 @@ impl Game {
             self.save_level_and_free();
             self.delete_save_file();
             (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
-            self.program_state.restoring = Restoring::No;
+            self.program.program_state.restoring = Restoring::No;
             return Ok(false);
         }
         let dungeons = self.topology.dungeons.len();
@@ -1592,7 +1597,7 @@ impl Game {
             return Err(SaveError::Invalid("level"));
         }
         self.put_restored_level(here);
-        self.program_state.restoring = Restoring::Levels;
+        self.program.program_state.restoring = Restoring::Levels;
         (self.hero.stuck_to, self.hero.steed) = (None, None);
         while !reader.at_end() {
             let ledger = i32::from(reader.i8()?);
@@ -1605,9 +1610,9 @@ impl Game {
         reader.rewind();
         let _ = self.check_header(&mut reader, None)?;
         self.restore_player_name(&mut reader)?;
-        self.program_state.restoring = Restoring::CurrentLevel;
+        self.program.program_state.restoring = Restoring::CurrentLevel;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
-        self.program_state.something_worth_saving = true;
+        self.program.program_state.something_worth_saving = true;
         if !self.wizard_mode && !self.flags.explore {
             self.delete_save_file();
         }
@@ -1627,14 +1632,16 @@ impl Game {
         self.vision_reset();
         self.vision.full_recalc = true;
         self.run_timers(); // Expire all timers that have gone off while away.
-        self.program_state.restoring = Restoring::No;
-        if self.message_state.early_raw_messages != 0 && !self.program_state.beyond_savefile_load {
+        self.program.program_state.restoring = Restoring::No;
+        if self.message_state.early_raw_messages != 0
+            && !self.program.program_state.beyond_savefile_load
+        {
             // Give the player a chance to see them.
             self.message_state.early_raw_messages = 0;
             self.window.wait_synch();
         }
         (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
-        self.program_state.beyond_savefile_load = true;
+        self.program.program_state.beyond_savefile_load = true;
         self.redraw_screen();
         let messages = self.windows.message;
         self.clear_window(messages);
@@ -1650,7 +1657,7 @@ impl Game {
         self.save_level(&mut writer, ledger, true);
         if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
             // Don't attempt to make a panic save.
-            self.program_state.something_worth_saving = false;
+            self.program.program_state.something_worth_saving = false;
             panic!("restlevelfile: {why}");
         }
     }
@@ -1715,7 +1722,8 @@ mod tests {
         let mut game = game(true, &[]);
         damage(&mut game);
         assert!(game.save_game(), "the game saves");
-        game.playground
+        game.program
+            .playground
             .read(&game.save_file_name())
             .expect("the game was saved")
     }
@@ -1725,7 +1733,10 @@ mod tests {
         let failure = catch_unwind(AssertUnwindSafe(|| {
             let mut game = game(false, &[b'n', 0x1b, 0x1b, 0x1b]);
             let name = game.save_file_name();
-            game.playground.write(&name, save).expect("in memory");
+            game.program
+                .playground
+                .write(&name, save)
+                .expect("in memory");
             assert!(game.restore_saved_game(), "the game is restored");
             then(&mut game);
         }))

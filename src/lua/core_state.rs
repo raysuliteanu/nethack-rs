@@ -194,7 +194,7 @@ impl Game {
     ) -> Result<(), crate::persistence::save_layout::SaveError> {
         let invalid = crate::persistence::save_layout::SaveError::Invalid("script of variables");
         if self.core_script.state.is_none() {
-            let data_dir = self.data_dir.clone();
+            let data_dir = self.program.data_dir.clone();
             self.core_init(&data_dir).map_err(|_| invalid.clone())?;
         }
         let script = std::ffi::CString::new(script).map_err(|_| invalid)?;

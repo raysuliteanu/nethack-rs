@@ -308,7 +308,7 @@ impl Game {
         if crate::program::playground::PREFIXES_IN_USE {
             lines.push((String::new(), None, false));
             lines.push(("Variable playground locations:".to_owned(), None, true));
-            let prefixes = self.playground.prefixes();
+            let prefixes = self.program.playground.prefixes();
             for kind in crate::program::playground::FileKind::ALL {
                 let value = prefixes.get(kind).unwrap_or("unknown");
                 lines.push((

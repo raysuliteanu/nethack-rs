@@ -409,7 +409,7 @@ impl Game {
     /// C: files.c:fopen_sym_file()
     fn read_symbol_file(&mut self, set: GraphicsSet) -> Option<Vec<SymbolSet>> {
         // C opens it by HACKPREFIX, which only NOCWD_ASSUMPTIONS can set.
-        let hack_directory = self.playground.prefixes();
+        let hack_directory = self.program.playground.prefixes();
         let hack_directory = hack_directory.get(crate::program::playground::FileKind::Hack);
         let text = match hack_directory {
             Some(directory) => {

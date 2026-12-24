@@ -226,13 +226,17 @@ impl Game {
         };
         if let Some(lock) = self.lock_file("logfile", 10) {
             let _ = self
+                .program
                 .playground
                 .append("logfile", score.to_line().as_bytes(), false);
             drop(lock);
         }
         if let Some(lock) = self.lock_file("xlogfile", 10) {
             let line = self.extended_log_line(&score, how, killer);
-            let _ = self.playground.append("xlogfile", line.as_bytes(), false);
+            let _ = self
+                .program
+                .playground
+                .append("xlogfile", line.as_bytes(), false);
             drop(lock);
         }
         if self.wizard_mode || self.flags.explore {
@@ -250,7 +254,7 @@ impl Game {
         let Some(lock) = self.lock_file("record", 60) else {
             return;
         };
-        let Ok(contents) = self.playground.read("record") else {
+        let Ok(contents) = self.program.playground.read("record") else {
             self.window.raw_print("Cannot open record file!");
             return;
         };
@@ -262,7 +266,12 @@ impl Game {
         let ranking = self.rank_score(&score, read_scores(&contents, least_points));
         if ranking.changed {
             let lines: String = ranking.scores.iter().map(Score::to_line).collect();
-            if self.playground.write("record", lines.as_bytes()).is_err() {
+            if self
+                .program
+                .playground
+                .write("record", lines.as_bytes())
+                .is_err()
+            {
                 self.window.raw_print("Cannot write record file");
                 return;
             }
@@ -386,7 +395,7 @@ impl Game {
     /// name that the game was started by.
     /// C: topten.c:prscore()
     pub(crate) fn list_scores(&mut self, program: &str, arguments: &[String]) {
-        let Ok(contents) = self.playground.read("record") else {
+        let Ok(contents) = self.program.playground.read("record") else {
             self.window.raw_print("Cannot open record file!");
             return;
         };
@@ -819,7 +828,7 @@ impl Game {
     /// A random one of the best scores, or none if there are no scores.
     /// C: topten.c:get_rnd_toptenentry()
     fn random_score(&mut self) -> Option<Score> {
-        let Ok(contents) = self.playground.read("record") else {
+        let Ok(contents) = self.program.playground.read("record") else {
             self.impossible("Cannot open record file!");
             return None;
         };
@@ -905,16 +914,16 @@ impl Game {
     /// C: files.c:lock_file()
     /// C: files.c:unlock_file()
     pub(crate) fn lock_file(&mut self, name: &str, tries: u32) -> Option<FileLock> {
-        let directory = match &self.playground {
+        let directory = match &self.program.playground {
             Playground::Memory(files) => {
                 if files.contains_key(name) {
                     return Some(FileLock { _file: None });
                 }
                 None
             }
-            Playground::Directory { .. } => self.playground.path(name),
+            Playground::Directory { .. } => self.program.playground.path(name),
         };
-        let shown = self.playground.qualified_name(name);
+        let shown = self.program.playground.qualified_name(name);
         let file = directory.and_then(|path| {
             let mut options = std::fs::OpenOptions::new();
             options.read(true).write(true).open(path).ok()
@@ -970,6 +979,7 @@ impl Game {
             self.clock.now,
         );
         if self
+            .program
             .playground
             .append("livelog", line.as_bytes(), false)
             .is_err()

@@ -648,7 +648,7 @@ impl Game {
     /// Whether option `mention_map` tells of `glyph` appearing at (`x`, `y`).
     /// C: display.c:show_glyph()
     fn tells_glyph_change(&self, x: i16, y: i16, glyph: i32) -> bool {
-        let state = &self.program_state;
+        let state = &self.program.program_state;
         if !self.accessibility.map_changes
             || self.accessibility.notices_blocked != 0
             || state.redrawing

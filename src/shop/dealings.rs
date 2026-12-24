@@ -1212,7 +1212,7 @@ impl Game {
         let angry = self.is_angry(shopkeeper);
         let in_his_shop = self.in_own_shop(shopkeeper);
         let mut taken = false;
-        let quiet = self.program_state.output_stopped;
+        let quiet = self.program.program_state.output_stopped;
         'skip: {
             // The simplifying principle is that first-come already took
             // everything you had.

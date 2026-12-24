@@ -2072,7 +2072,7 @@ impl Game {
         }
         // Whether the hero flies depends on their steed, which is not known yet
         // in a game that is being restored; what it blocks is saved.
-        if self.program_state.restoring == crate::game::Restoring::No {
+        if self.program.program_state.restoring == crate::game::Restoring::No {
             self.float_vs_flight();
         }
         self.polymorph_senses();

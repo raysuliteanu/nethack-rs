@@ -141,7 +141,8 @@ pub fn saved_game(input: &[u8]) -> bool {
     // Answers "n" to keeping the save file of an explore-mode game.
     let mut game = game(options, b"n");
     let name = game.save_file_name();
-    game.playground
+    game.program
+        .playground
         .write(&name, input)
         .expect("a playground in memory takes any file");
     game.restore_saved_game()
@@ -165,7 +166,8 @@ pub fn bones(input: &[u8]) -> bool {
         .expect("seed 1 makes a game");
     let level = bones_level(&game);
     let (name, _) = game.bones_file_name(level);
-    game.playground
+    game.program
+        .playground
         .write(&name, input)
         .expect("a playground in memory takes any file");
     // As `go_to_new_level()` does up to `make_level()`, which looks for bones
@@ -230,7 +232,10 @@ pub fn sample_saved_game() -> Vec<u8> {
         .expect("seed 1 makes a game");
     assert!(game.save_game(), "a new game saves");
     let name = game.save_file_name();
-    game.playground.read(&name).expect("the game was saved")
+    game.program
+        .playground
+        .read(&name)
+        .expect("the game was saved")
 }
 
 /// Bones to start the `bones` target's corpus from: those of a hero who
@@ -256,7 +261,10 @@ pub fn sample_bones() -> Vec<u8> {
         None,
     );
     let (name, _) = game.bones_file_name(level);
-    game.playground.read(&name).expect("the bones were left")
+    game.program
+        .playground
+        .read(&name)
+        .expect("the bones were left")
 }
 
 // These tests call into Lua (C), which Miri cannot run.

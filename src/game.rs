@@ -789,7 +789,9 @@ pub struct Game {
     pub vision: Box<crate::display::vision::Vision>,
     /// C: disp
     pub(crate) display_state: DisplayState,
-    pub program_state: ProgramState,
+    /// The running program: its state, its files and lock, the process and
+    /// what it exits with.
+    pub program: crate::program::Program,
     /// Objects moving to another level, and used-up objects on a shop bill.
     /// C: gm.migrating_objs
     pub migrating_objects: Option<ObjectId>,
@@ -811,10 +813,6 @@ pub struct Game {
     /// The core Lua script's state and callbacks, and the game the tutorial
     /// interrupts.
     pub core_script: crate::lua::core_state::CoreScript,
-    /// The start of this game's level file names, if the number of games is
-    /// limited: "alock" for the first of them.
-    /// C: gl.lock, if gl.locknum
-    pub(crate) numbered_lock: Option<String>,
     /// The key bindings.
     /// C: gc.Cmd
     pub(crate) key_bindings: crate::command::KeyBindings,
@@ -853,12 +851,6 @@ pub struct Game {
     /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
     pub(crate) live_log_kinds: i64,
-    /// Where the game's data files (`dat/`) are: the current directory, as
-    /// C opens them, unless the caller says otherwise.
-    pub data_dir: std::path::PathBuf,
-    /// Data files built from `data_dir` as C's `makedefs` builds them, by
-    /// name, read when first needed.
-    pub(crate) data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
     /// The level's branch stairs or portal exist.
     /// C: gm.made_branch
     pub(crate) made_branch: bool,
@@ -913,29 +905,14 @@ pub struct Game {
     pub(crate) position_picker: crate::interface::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub(crate) loop_state: crate::game_loop::LoopState,
-    /// The files of the game and those it shares with others.
-    pub playground: crate::program::playground::Playground,
     /// Whether the hero has been on each level, and whether it has a file
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
     pub(crate) level_info: Vec<u8>,
-    /// In level files, so that a game uses only its own.
-    /// C: svh.hackpid
-    pub(crate) process_id: i32,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
     pub(crate) user_name_length: usize,
-    /// The player's mailbox.
-    pub(crate) mail: crate::program::mail::MailState,
-    /// This game's id, which its bones name as their ancestor. Empty in a
-    /// new game, as in the C build the port is compared with (see the
-    /// compatibility baseline).
-    /// C: svn.nhuuid
-    pub(crate) game_id: String,
-    /// Numbers that C saves but does not use.
-    /// C: svw.wreserve, svw.wtreserved
-    pub(crate) reserved: (i64, i32),
     /// The player's own fruit.
     /// C: svp.pl_fruit
     pub(crate) player_fruit: String,
@@ -956,11 +933,6 @@ pub struct Game {
     /// Extra messages for players who cannot see the map.
     /// C: a11y
     pub(crate) accessibility: Accessibility,
-    /// What the program was started as, without its directory.
-    /// C: gh.hname
-    pub(crate) program_name: String,
-    /// What the program ends with.
-    pub(crate) exit_status: i32,
     /// Each glyph's name in lower case, once one is asked for.
     /// C: glyphid_cache
     pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
@@ -978,15 +950,9 @@ pub struct Game {
     /// Where the vibrating square is.
     /// C: svi.inv_pos
     pub(crate) invocation_position: nethack_data::support::coord::Coord,
-    /// The save file was converted by C's `sfctool`.
-    /// C: gc.converted_savefile_loaded
-    pub(crate) converted_save_loaded: bool,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
     pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
-    /// New ids of the things and monsters of bones being read.
-    /// C: gi.id_map
-    pub(crate) bones_ids: std::collections::HashMap<u32, u32>,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -1077,7 +1043,7 @@ impl Game {
             flushing: false,
             vision: Box::default(),
             display_state: DisplayState::default(),
-            program_state: ProgramState::default(),
+            program: Default::default(),
             migrating_objects: None,
             bill_objects: None,
             migrating_monsters: None,
@@ -1086,7 +1052,6 @@ impl Game {
             next_timer_id: 1,
             level_generation: Default::default(),
             core_script: Default::default(),
-            numbered_lock: None,
             key_bindings: crate::command::KeyBindings::default(),
             artifacts: crate::object::artifact::Artifacts::default(),
             wizard_mode: false,
@@ -1101,8 +1066,6 @@ impl Game {
             up_destination: Default::default(),
             down_destination: Default::default(),
             live_log_kinds: 0,
-            data_dir: std::path::PathBuf::from("."),
-            data_files: std::collections::HashMap::new(),
             made_branch: false,
             oracle_offsets: None,
             align_shift_cache: None,
@@ -1126,13 +1089,8 @@ impl Game {
             capitalized_monsters: None,
             position_picker: Default::default(),
             loop_state: Default::default(),
-            playground: Default::default(),
             level_info: vec![0; crate::program::playground::MAX_LEVELS],
-            process_id: std::process::id() as i32,
             user_name_length: 0,
-            mail: Default::default(),
-            game_id: String::new(),
-            reserved: (0, 100),
             player_fruit: "slime mold".to_owned(),
             bones_pools: 0,
             system_options: Default::default(),
@@ -1140,17 +1098,13 @@ impl Game {
             options: Default::default(),
             config: Default::default(),
             accessibility: Accessibility::default(),
-            program_name: "nethack".to_owned(),
-            exit_status: 0,
             glyph_names: None,
             last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
             invocation_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
-            converted_save_loaded: false,
             bones_fruits: Vec::new(),
-            bones_ids: Default::default(),
             strong_seed: None,
         }
     }
@@ -1216,7 +1170,7 @@ impl Game {
     pub fn new_game_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
         self.rng.report_phase(GamePhase::NewGameBegins);
         self.wizard_mode = wizard;
-        self.data_dir = data_dir.to_path_buf();
+        self.program.data_dir = data_dir.to_path_buf();
         self.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
         self.action_context.warning_level = 1;
         self.action_context.next_attribute_check = 600;
@@ -1297,7 +1251,7 @@ mod tests {
     /// the build tree.
     #[test]
     fn data_files_are_read_from_the_current_directory_by_default() {
-        assert_eq!(Game::new(0, 0).data_dir, Path::new("."));
+        assert_eq!(Game::new(0, 0).program.data_dir, Path::new("."));
     }
 
     #[test]

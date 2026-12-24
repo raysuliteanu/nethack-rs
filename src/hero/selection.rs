@@ -531,9 +531,9 @@ impl Game {
     /// C: role.c:genl_player_setup()
     /// C: wintty.c:tty_player_selection()
     pub(crate) fn choose_hero(&mut self) -> bool {
-        self.program_state.in_role_selection = true;
+        self.program.program_state.in_role_selection = true;
         let is_done = self.choose_hero_aspects();
-        self.program_state.in_role_selection = false;
+        self.program.program_state.in_role_selection = false;
         self.tell_port_settings();
         is_done
     }

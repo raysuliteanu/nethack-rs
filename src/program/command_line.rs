@@ -273,7 +273,7 @@ impl Game {
         };
         let copies = matches("paste", 5) || matches("copy", 4);
         if matches("dump", 4) {
-            let name = &self.program_name;
+            let name = &self.program.program_name;
             let name = &name[name.len().saturating_sub(33)..];
             let (number, features, sanity) = crate::persistence::save_header::version_numbers();
             // C prints the numbers as they are, with eight digits at least.
@@ -377,7 +377,7 @@ impl Game {
     /// C: windows.c:genl_display_file()
     fn show_usage(&mut self, choices: &EarlyChoices) -> ! {
         self.change_to_playground(choices.directory.as_deref(), true);
-        match crate::program::data_library::read(&self.data_dir, USAGE_HELP) {
+        match crate::program::data_library::read(&self.program.data_dir, USAGE_HELP) {
             Ok(text) => print!("{}", String::from_utf8_lossy(&text)),
             Err(_) => println!("Cannot open \"{USAGE_HELP}\"."),
         }
@@ -396,11 +396,11 @@ impl Game {
         // With no game, the dungeons are loaded for their names, which the
         // list gives.
         if self.topology.dungeons.is_empty() {
-            let data_dir = self.data_dir.clone();
+            let data_dir = self.program.data_dir.clone();
             let file_code = self.role.file_code.unwrap_or_default();
             let _ = self.init_dungeons(&data_dir, false, file_code);
         }
-        let program = self.program_name.clone();
+        let program = self.program.program_name.clone();
         // What follows "-s" in the same argument is one of the list's.
         let mut wanted = arguments[1..].to_vec();
         if !arguments[0].starts_with("--") && arguments[0].len() > 2 {
@@ -453,11 +453,11 @@ impl Game {
                 }
             }
         }
-        self.playground = playground;
-        self.data_dir = PathBuf::from(".");
+        self.program.playground = playground;
+        self.program.data_dir = PathBuf::from(".");
         self.system_config_file = Some(PathBuf::from(SYSTEM_CONFIG));
         if writes {
-            let record = self.playground.path("record").expect("a directory");
+            let record = self.program.playground.path("record").expect("a directory");
             let opened = std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -465,7 +465,7 @@ impl Game {
                 .truncate(false)
                 .open(record);
             if opened.is_err() {
-                let name = self.playground.qualified_name("record");
+                let name = self.program.playground.qualified_name("record");
                 println!("Warning: cannot write scoreboard file '{name}'");
                 self.window.wait_synch();
             }
@@ -480,10 +480,10 @@ impl Game {
     /// C: cfgfiles.c:get_configfile()
     /// C: cfgfiles.c:get_default_configfile()
     fn reveal_paths(&mut self) -> ! {
-        let name = if self.program_name.is_empty() {
+        let name = if self.program.program_name.is_empty() {
             "NetHack"
         } else {
-            &self.program_name
+            &self.program.program_name
         };
         let possessive = crate::object::names::grammar::possessive(name);
         let prefixes_in_use = crate::program::playground::PREFIXES_IN_USE;
@@ -497,7 +497,7 @@ impl Game {
         };
         if prefixes_in_use {
             println!("Variable playground locations:");
-            let prefixes = self.playground.prefixes();
+            let prefixes = self.program.playground.prefixes();
             for kind in crate::program::playground::FileKind::ALL {
                 let value = prefixes.get(kind).unwrap_or("not set");
                 println!("    [{:<10}]=\"{value}\"", kind.name());
@@ -686,7 +686,9 @@ impl Game {
     fn ask_about_panic_save(&mut self) {
         let name = format!("{}.e", self.save_file_name());
         let compressed = format!("{name}{}", crate::program::playground::COMPRESSED_END);
-        if self.playground.read(&compressed).is_err() && self.playground.read(&name).is_err() {
+        if self.program.playground.read(&compressed).is_err()
+            && self.program.playground.read(&name).is_err()
+        {
             return;
         }
         self.print_message("There is no regular save file but there is a panic one.");
@@ -724,7 +726,7 @@ impl Game {
                     continue;
                 }
                 if self.instance_flags.rename_in_progress {
-                    if self.numbered_lock.is_none() {
+                    if self.program.numbered_lock.is_none() {
                         self.delete_level_file(0);
                         self.start_level_files();
                     }
@@ -733,10 +735,10 @@ impl Game {
                 }
             }
             self.ask_about_panic_save();
-            if self.game_id.is_empty() {
-                self.game_id = new_game_id();
+            if self.program.game_id.is_empty() {
+                self.program.game_id = new_game_id();
             }
-            let data_dir = self.data_dir.clone();
+            let data_dir = self.program.data_dir.clone();
             let wizard = self.wizard_mode;
             if let Err(error) = self.new_game(&data_dir, wizard, Some(0)) {
                 panic!("{error}");
@@ -828,10 +830,10 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     let mut game = Game::new(0, 0);
     game.glyph_buffer = std::rc::Rc::clone(&map);
     game.window = Box::new(TerminalWindowPort::new(map));
-    game.program_name = arguments.first().cloned().unwrap_or_default();
+    game.program.program_name = arguments.first().cloned().unwrap_or_default();
     crate::program::playground::share_files_with_group();
     game.end_hook = Some(Box::new(|game: &mut Game| {
-        std::process::exit(game.exit_status);
+        std::process::exit(game.program.exit_status);
     }));
     game.input_hook = Some(Box::new(|game: &mut Game| {
         game.clock.now = nethack_data::support::calendar::current_time();
@@ -920,7 +922,7 @@ impl Game {
     /// C: end.c:NH_abort()
     /// C: report.c:NH_panictrace_libc()
     fn fail(&mut self, text: &str, trace: &str) -> ! {
-        if std::mem::replace(&mut self.program_state.failing, true) {
+        if std::mem::replace(&mut self.program.program_state.failing, true) {
             std::process::abort();
         }
         self.status_lines.disabled = true;
@@ -930,7 +932,7 @@ impl Game {
             self.window.exit_windows(None);
             self.instance_flags.window_initialized = false;
         }
-        let state = &self.program_state;
+        let state = &self.program.program_state;
         println!(
             "{}",
             if state.game_over {
@@ -942,7 +944,7 @@ impl Game {
             }
         );
         if !self.wizard_mode {
-            let rebuild = if self.program_state.something_worth_saving {
+            let rebuild = if self.program.program_state.something_worth_saving {
                 "\nand it may be possible to rebuild."
             } else {
                 "."
@@ -955,8 +957,10 @@ impl Game {
                 println!("Report error to \"wizard\"{rebuild}");
             }
         }
-        if self.program_state.something_worth_saving && self.instance_flags.debug_fuzzer == 0 {
-            self.program_state.error_save = true;
+        if self.program.program_state.something_worth_saving
+            && self.instance_flags.debug_fuzzer == 0
+        {
+            self.program.program_state.error_save = true;
             if self.save_game()
                 && let Some(recover) = self.system_options.recover.clone()
             {

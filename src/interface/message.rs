@@ -272,7 +272,7 @@ impl Game {
         let line = String::from_utf8_lossy(&b).into_owned();
         self.window.raw_print(&line);
         self.exec_message_handler(&line);
-        if !self.program_state.beyond_savefile_load {
+        if !self.program.program_state.beyond_savefile_load {
             self.message_state.early_raw_messages += 1;
         }
     }
@@ -293,7 +293,7 @@ impl Game {
         self.log_trouble("impossible", &text);
         self.urgent_message(&text);
         let mut explanation = "Program in disorder!".to_owned();
-        if self.program_state.something_worth_saving {
+        if self.program.program_state.something_worth_saving {
             explanation.push_str("  (Saving and reloading may fix this problem.)");
         }
         self.print_message(&explanation);
@@ -536,7 +536,7 @@ mod tests {
     fn impossible_reports_and_recovers() {
         let (mut game, log) = game_with_port();
         game.impossible("show_glyph:  bad glyph 99999 at <1,1>.");
-        game.program_state.something_worth_saving = true;
+        game.program.program_state.something_worth_saving = true;
         game.impossible("again");
         let t = texts(&log);
         assert_eq!(t[0].1, "show_glyph:  bad glyph 99999 at <1,1>.");

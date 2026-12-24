@@ -413,7 +413,8 @@ impl crate::game::Game {
                     self.exercise(ids::A_WIS, true);
                 }
                 // Not for the initial inventory or the final disclosure.
-                if self.program_state.in_move_loop && !self.program_state.game_over {
+                if self.program.program_state.in_move_loop && !self.program.program_state.game_over
+                {
                     if self.object_types.types[i].class == ids::GEM_CLASS {
                         // Could affect price of unpaid gems.
                         self.reprice_gems(Some(object_type));

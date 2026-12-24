@@ -132,7 +132,7 @@ impl Game {
         }
         let mut info: VersionInfo = reader.structure(VersionInfo::default())?;
         if info.features & CONVERTED != 0 {
-            self.converted_save_loaded = true;
+            self.program.converted_save_loaded = true;
             info.features &= !CONVERTED;
         }
         let complaint = if info.version != VERSION {
@@ -286,7 +286,7 @@ mod tests {
         // SCORE_ON_BOTL, and the mark of a converted file.
         assert_eq!(flip(IGNORED_FEATURES).0, Ok(()));
         let (result, game) = flip(CONVERTED);
-        assert_eq!((result, game.converted_save_loaded), (Ok(()), true));
+        assert_eq!((result, game.program.converted_save_loaded), (Ok(()), true));
         assert_eq!(flip(1 << 5).0, Err(HeaderProblem::Outdated));
     }
 

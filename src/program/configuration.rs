@@ -75,12 +75,12 @@ pub(crate) struct ConfigState {
 /// playground, so it has one.
 fn directory(game: &mut Game, kind: FileKind, value: &str) -> bool {
     if crate::program::playground::NOCWD_ASSUMPTIONS
-        && let Some(prefixes) = game.playground.prefixes_mut()
+        && let Some(prefixes) = game.program.playground.prefixes_mut()
     {
         prefixes.set_from_configuration(kind, value);
         // C opens its data files by DATAPREFIX.
         if let Some(directory) = prefixes.get(FileKind::Data) {
-            game.data_dir = directory.into();
+            game.program.data_dir = directory.into();
         }
     }
     true

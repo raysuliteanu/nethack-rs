@@ -1147,7 +1147,7 @@ impl Game {
         let hero = self.hero.position;
         let in_tower = self.in_wizards_tower(hero);
         self.discard_level();
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         let strong_seed = self.strong_seed;
         self.make_level(&data_dir, strong_seed)
             .unwrap_or_else(|e| panic!("mklev: {e:?}"));
@@ -1314,7 +1314,7 @@ impl Game {
         self.level_generation.making_level = true;
         self.init_level_objects();
         self.clear_level_structures();
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         if let Err(error) = self.load_special(&data_dir, &name) {
             self.level_generation.level_script = None;
             self.impossible(&format!("{error}"));
@@ -1333,7 +1333,7 @@ impl Game {
         let Some(name) = self.ask_for_script("Load which lua file?") else {
             return ECMD_CANCEL;
         };
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         if let Err(error) = crate::lua::LuaEngine::run_script(self, &data_dir, &name) {
             self.impossible(&format!("{error}"));
         }

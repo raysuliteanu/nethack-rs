@@ -982,7 +982,7 @@ impl Game {
     /// it loads uses random numbers.
     /// C: nhlua.c:get_lua_version()
     pub(crate) fn start_lua_for_version(&mut self) {
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         if let Ok(mut engine) = LuaEngine::new(self) {
             let _ = engine.load_nethack_library(&data_dir);
         }

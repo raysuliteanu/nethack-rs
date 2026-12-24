@@ -37,7 +37,7 @@ impl Game {
 
     /// Shows the common text `message_id`, from the game's own data.
     pub(crate) fn show_common_text(&mut self, message_id: &str) {
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         self.show_quest_text(&data_dir, message_id)
             .expect("the quest's texts load");
     }
@@ -45,7 +45,7 @@ impl Game {
     /// Shows the text `message_id` of the hero's role, or else the common one.
     /// C: questpgr.c:qt_pager()
     pub(crate) fn show_role_text(&mut self, message_id: &str) {
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         let role = self.role.file_code.expect("a role");
         let shown = self
             .show_quest_text_core(&data_dir, role, message_id)
@@ -59,7 +59,7 @@ impl Game {
     /// C: questpgr.c:stinky_nemesis()
     /// C: quest.c:nemesis_stinks()
     pub(crate) fn nemesis_stinks(&mut self) -> bool {
-        let data_dir = self.data_dir.clone();
+        let data_dir = self.program.data_dir.clone();
         let role = self.role.file_code.expect("a role");
         let found = (|| {
             let mut engine = LuaEngine::new(self)?;

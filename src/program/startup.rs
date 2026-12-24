@@ -82,7 +82,7 @@ impl StartupOptions {
     ) -> Game {
         let mut game = Game::new(0, 0);
         if let Some(directory) = &self.data_directory {
-            game.data_dir.clone_from(directory);
+            game.program.data_dir.clone_from(directory);
         }
         game.window = window;
         game.rng.init_random(RngStream::Core, || self.seed);
@@ -127,7 +127,8 @@ impl StartupOptions {
         game.live_log_kinds = self.live_log_kinds;
         if let Some(directory) = &self.playground {
             crate::program::playground::share_files_with_group();
-            game.playground = crate::program::playground::Playground::directory(directory.clone());
+            game.program.playground =
+                crate::program::playground::Playground::directory(directory.clone());
         }
         game
     }

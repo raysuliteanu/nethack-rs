@@ -569,7 +569,7 @@ impl Game {
         let new = self.level_info[new_ledger as usize] & crate::program::playground::HAS_FILE == 0;
         let mut familiar = false;
         if new {
-            let data_dir = self.data_dir.clone();
+            let data_dir = self.program.data_dir.clone();
             let strong_seed = self.strong_seed;
             self.make_level(&data_dir, strong_seed)
                 .unwrap_or_else(|e| panic!("mklev: {e:?}"));

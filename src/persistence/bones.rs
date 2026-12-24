@@ -280,11 +280,11 @@ impl Game {
         self.clear_bypasses();
         let (file, _) = self.bones_file_name(self.hero.level);
         self.uncompress_file(&file);
-        if self.playground.read(&file).is_ok() {
+        if self.program.playground.read(&file).is_ok() {
             let query = "Bones file already exists.  Replace it?";
             let mut replaces = false;
             if self.wizard_mode && self.ask_yes_no(query, "yn", b'n', true) == b'y' {
-                replaces = self.playground.remove(&file).is_ok();
+                replaces = self.program.playground.remove(&file).is_ok();
                 if !replaces {
                     self.print_message("Cannot unlink old bones.");
                 }
@@ -499,7 +499,7 @@ impl Game {
         let (file, id) = self.bones_file_name(here);
         let mut writer = SaveWriter::default();
         writer.header();
-        writer.text(GAME_ID_SIZE, &self.game_id);
+        writer.text(GAME_ID_SIZE, &self.program.game_id);
         writer.i8(id.len() as i8 + 1);
         writer.bytes(id.as_bytes());
         writer.bytes(&[0]);
@@ -509,7 +509,7 @@ impl Game {
         let (contents, description) = writer.finish();
         // Under this name until it is complete, so that no game finds it.
         let draft = self.bones_draft_name();
-        if let Err(error) = self.playground.write(&draft, &contents) {
+        if let Err(error) = self.program.playground.write(&draft, &contents) {
             let number = error.raw_os_error().unwrap_or(0);
             let why = format!("Cannot create bones \"{draft}\", id {id} (errno {number}).");
             if self.wizard_mode {
@@ -521,7 +521,7 @@ impl Game {
         if let Some(hook) = self.saved_file_hook.as_mut() {
             hook(description);
         }
-        if self.playground.rename(&draft, &file).is_err() && self.wizard_mode {
+        if self.program.playground.rename(&draft, &file).is_err() && self.wizard_mode {
             self.print_message(&format!("couldn't rename {draft} to {file}."));
         }
         self.compress_file(&file);
@@ -546,7 +546,7 @@ impl Game {
         }
         let (file, id) = self.bones_file_name(here);
         self.uncompress_file(&file);
-        let Ok(contents) = self.playground.read(&file) else {
+        let Ok(contents) = self.program.playground.read(&file) else {
             return false;
         };
         let mut reader = SaveReader::new(contents);
@@ -592,7 +592,7 @@ impl Game {
             return usable;
         }
         // If it fails, another game has found them too: make a new level.
-        self.playground.remove(&file).is_ok() && usable
+        self.program.playground.remove(&file).is_ok() && usable
     }
 
     /// Makes the level in bones file `reader` the current one. A damaged file,

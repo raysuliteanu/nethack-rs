@@ -462,7 +462,7 @@ impl Game {
     /// The start of this game's level file names.
     /// C: gl.lock
     fn lock_name(&self) -> String {
-        match &self.numbered_lock {
+        match &self.program.numbered_lock {
             Some(name) => name.clone(),
             None => self.player_file_name(),
         }
@@ -498,9 +498,9 @@ impl Game {
         let most = self.system_options.max_players.clamp(0, 25) as u8;
         if most != 0 {
             let is_free = |letter| {
-                self.numbered_lock = Some(format!("{}lock", char::from(letter)));
+                self.program.numbered_lock = Some(format!("{}lock", char::from(letter)));
                 let name = self.level_file_name(0);
-                self.playground.path(&name).is_none_or(|path| {
+                self.program.playground.path(&name).is_none_or(|path| {
                     !path.exists() || (is_very_old(&path) && self.erase_old_game())
                 })
             };
@@ -511,7 +511,7 @@ impl Game {
             return self.mark_game_as_running();
         }
         let name = self.level_file_name(0);
-        if let Some(path) = self.playground.path(&name)
+        if let Some(path) = self.program.playground.path(&name)
             && path.exists()
             && !(is_very_old(&path) && self.erase_old_game())
         {
@@ -531,7 +531,7 @@ impl Game {
     /// Writes the level file that says which process plays the game.
     /// C: unixunix.c:getlock()
     fn mark_game_as_running(&mut self) {
-        let process_id = self.process_id.to_le_bytes();
+        let process_id = self.program.process_id.to_le_bytes();
         if let Err(why) = self.write_level_file(0, &process_id) {
             panic!("{why}");
         }
@@ -543,7 +543,7 @@ impl Game {
     fn erase_old_game(&mut self) -> bool {
         for ledger in (1..MAX_LEVELS as i32).chain([0]) {
             let name = self.level_file_name(ledger);
-            let removed = self.playground.remove(&name);
+            let removed = self.program.playground.remove(&name);
             if ledger == 0 {
                 return removed.is_ok();
             }
@@ -565,7 +565,7 @@ impl Game {
     /// C: files.c:create_levelfile()
     pub(crate) fn write_level_file(&mut self, ledger: i32, contents: &[u8]) -> Result<(), String> {
         let name = self.level_file_name(ledger);
-        match self.playground.write(&name, contents) {
+        match self.program.playground.write(&name, contents) {
             Ok(()) => {
                 self.level_info[ledger as usize] |= HAS_FILE;
                 Ok(())
@@ -581,7 +581,7 @@ impl Game {
     /// C: files.c:open_levelfile()
     pub(crate) fn read_level_file(&self, ledger: i32) -> Result<Vec<u8>, String> {
         let name = self.level_file_name(ledger);
-        self.playground.read(&name).map_err(|error| {
+        self.program.playground.read(&name).map_err(|error| {
             format!(
                 "Cannot open file \"{name}\" for level {ledger} (errno {}).",
                 error.raw_os_error().unwrap_or(0)
@@ -594,7 +594,7 @@ impl Game {
         // Level 0 might have been made by the code that starts a game.
         if ledger == 0 || self.level_info[ledger as usize] & HAS_FILE != 0 {
             let name = self.level_file_name(ledger);
-            let _ = self.playground.remove(&name);
+            let _ = self.program.playground.remove(&name);
             self.level_info[ledger as usize] &= !HAS_FILE;
         }
     }
@@ -618,7 +618,7 @@ impl Game {
     /// C: files.c:set_savefile_name()
     /// C: files.c:set_error_savefile()
     pub fn save_file_name(&self) -> String {
-        let error = if self.program_state.error_save {
+        let error = if self.program.program_state.error_save {
             ".e"
         } else {
             ""
@@ -629,7 +629,7 @@ impl Game {
     /// C: files.c:delete_savefile()
     pub(crate) fn delete_save_file(&mut self) {
         let name = self.save_file_name();
-        let _ = self.playground.remove(&name);
+        let _ = self.program.playground.remove(&name);
     }
 
     /// The file for bones on `level`, and the part of its name that the file
@@ -671,7 +671,7 @@ impl Game {
     /// C: files.c:nh_compress()
     pub(crate) fn compress_file(&mut self, name: &str) {
         let says_line = self.before_compression();
-        self.playground.compress(name, says_line);
+        self.program.playground.compress(name, says_line);
     }
 
     /// Gets the screen ready for the compression program: whether, as in C's
@@ -690,7 +690,7 @@ impl Game {
     /// C: files.c:docompress_file()
     pub(crate) fn uncompress_file(&mut self, name: &str) {
         let says_line = self.before_compression();
-        if !self.playground.uncompress(name, says_line) {
+        if !self.program.playground.uncompress(name, says_line) {
             self.window
                 .raw_print(&format!("Unable to uncompress {name}"));
         }
@@ -710,7 +710,10 @@ impl Game {
         );
         // Only C's own files need to be there already; like C, trouble with
         // the log itself is not told.
-        let _ = self.playground.append("paniclog", line.as_bytes(), true);
+        let _ = self
+            .program
+            .playground
+            .append("paniclog", line.as_bytes(), true);
     }
 
     /// `D` for wizard mode, `X` for explore mode, `-` for a normal game.

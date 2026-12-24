@@ -350,7 +350,7 @@ impl Game {
         }
         self.hero.achievements[i] = achievement;
         // What is recorded during the final disclosure is not logged.
-        if !self.program_state.game_over {
+        if !self.program.program_state.game_over {
             self.log_achievement(achievement);
         }
     }

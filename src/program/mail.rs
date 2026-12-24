@@ -63,33 +63,33 @@ impl Game {
     /// Finds the player's mailbox and notes when it last changed.
     /// C: mail.c:getmailstatus()
     pub(super) fn get_mail_status(&mut self) {
-        if self.mail.mailbox.is_none() {
-            self.mail.mailbox = match std::env::var_os("MAIL") {
+        if self.program.mail.mailbox.is_none() {
+            self.program.mail.mailbox = match std::env::var_os("MAIL") {
                 Some(mailbox) => Some(mailbox.into()),
                 None => crate::program::unix::real_account_name()
                     .map(|name| PathBuf::from(format!("{MAIL_DIRECTORY}{name}"))),
             };
         }
-        self.mail.last_change = self.mail.mailbox.as_ref().map_or(0, modified);
+        self.program.mail.last_change = self.program.mail.mailbox.as_ref().map_or(0, modified);
     }
 
     /// Every so many moves, sends the mail daemon if new mail has come.
     /// C: mail.c:ckmailstatus()
     /// C: mail.c:ck_server_admin_msg()
     pub(crate) fn check_mail_status(&mut self) {
-        if self.mail.mailbox.is_none()
+        if self.program.mail.mailbox.is_none()
             || self.hero.swallowed
             || !self.flags.biff
-            || self.clock.moves < self.mail.last_check + CHECK_INTERVAL
+            || self.clock.moves < self.program.mail.last_check + CHECK_INTERVAL
         {
             return;
         }
-        self.mail.last_check = self.clock.moves;
-        let mailbox = self.mail.mailbox.clone().expect("checked above");
+        self.program.mail.last_check = self.clock.moves;
+        let mailbox = self.program.mail.mailbox.clone().expect("checked above");
         let Ok(data) = std::fs::metadata(&mailbox) else {
             return;
         };
-        if modified(&mailbox) > self.mail.last_change {
+        if modified(&mailbox) > self.program.mail.last_change {
             if data.len() != 0 {
                 self.new_mail("I have some mail for you");
             }

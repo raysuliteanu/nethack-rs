@@ -180,7 +180,7 @@ impl Game {
         if o.artifact == 0 || o.given_name().is_none() {
             return false;
         }
-        if !self.program_state.game_over && self.instance_flags.override_id == 0 {
+        if !self.program.program_state.game_over && self.instance_flags.override_id == 0 {
             return !self.not_fully_identified(object);
         }
         true
@@ -518,7 +518,7 @@ impl Game {
         if pluralize {
             buf = String::from_utf8_lossy(&make_plural(buf.as_bytes())).into_owned();
         }
-        if self.program_state.game_over && self.objects.get(object).id != 0 {
+        if self.program.program_state.game_over && self.objects.get(object).id != 0 {
             // Disclose without breaking illiterate conduct, but mainly tip off
             // players who aren't aware that something readable is present.
             match object_type {
@@ -1511,7 +1511,7 @@ impl Game {
         };
         let near_distance = (r * r) * 2 - r;
         let saved_id = self.objects.get(object).id;
-        if self.program_state.game_over {
+        if self.program.program_state.game_over {
             self.objects.get_mut(object).id = 0;
         }
         let near = self

@@ -205,7 +205,7 @@ impl Game {
         // C reads the file that its build made, as each installation has it
         // (Homebrew's, built with VAR_PLAYGROUND, lists a "variable
         // playground"); the port's own copy is that of the C reference build.
-        let installed = crate::program::data_library::read(&self.data_dir, "options").ok();
+        let installed = crate::program::data_library::read(&self.program.data_dir, "options").ok();
         let text = installed.map_or(BUILD_OPTIONS.into(), |bytes| {
             String::from_utf8_lossy(&bytes).into_owned()
         });
@@ -223,8 +223,8 @@ impl Game {
     /// C: version.c:status_version()
     pub(crate) fn status_version(&self, indent: bool) -> String {
         let shows = |bit| self.flags.versinfo & bit != 0;
-        let mut name =
-            Some(self.program_name.as_str()).filter(|name| shows(SHOW_NAME) && !name.is_empty());
+        let mut name = Some(self.program.program_name.as_str())
+            .filter(|name| shows(SHOW_NAME) && !name.is_empty());
         let branch = GIT_BRANCH.filter(|_| shows(SHOW_BRANCH));
         let mut shows_number = shows(SHOW_NUMBER);
         match (name, branch) {
@@ -246,7 +246,10 @@ impl Game {
     /// The `#wizshownhuuid` command.
     /// C: wizcmds.c:wiz_show_nhuuid()
     pub(crate) fn show_game_id_command(&mut self) -> i32 {
-        let text = format!("The NHUUID for this game is {{ {} }}.", self.game_id);
+        let text = format!(
+            "The NHUUID for this game is {{ {} }}.",
+            self.program.game_id
+        );
         self.print_message(&text);
         ECMD_OK
     }

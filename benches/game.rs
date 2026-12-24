@@ -154,7 +154,11 @@ fn save_files(c: &mut Criterion) {
     let mut saved = new_game(&[]);
     assert!(saved.save_game(), "the game saves");
     let name = saved.save_file_name();
-    let file = saved.playground.read(&name).expect("the game was saved");
+    let file = saved
+        .program
+        .playground
+        .read(&name)
+        .expect("the game was saved");
     c.bench_function("restore", |b| {
         b.iter_batched(
             || {
@@ -162,7 +166,8 @@ fn save_files(c: &mut Criterion) {
                     options().game_with_window(Box::new(HeadlessWindowPort::new()), None);
                 game.init_windows();
                 game.init_sound_display_windows();
-                game.playground
+                game.program
+                    .playground
                     .write(&name, &file)
                     .expect("a playground in memory takes any file");
                 game

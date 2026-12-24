@@ -289,7 +289,7 @@ impl Game {
             pet_memory.hungry_time = min_hungry_time;
         }
         // The starting pet is made before the move loop, and is not logged.
-        if self.first_breach(|c| &mut c.pets) && self.program_state.in_move_loop {
+        if self.first_breach(|c| &mut c.pets) && self.program.program_state.in_move_loop {
             let (his, what) = (
                 self.hero_his(),
                 crate::object::names::grammar::an(self.monster_species_name(monster)),

@@ -347,7 +347,7 @@ impl Game {
     /// C: insight.c:fmt_elapsed_time()
     fn elapsed_time_text(&self) -> String {
         let mut elapsed = self.clock.play_time.total;
-        if !self.program_state.game_over {
+        if !self.program.program_state.game_over {
             elapsed += self.clock.now - self.clock.play_time.counted_until;
         }
         let parts = [
@@ -2628,7 +2628,7 @@ impl Game {
             .filter(|&i| self.monster_vitals[i].died != 0)
             .collect();
         if species.is_empty() {
-            if !self.program_state.game_over {
+            if !self.program.program_state.game_over {
                 self.print_message("No creatures have been vanquished.");
             } else if self.instance_flags.in_dumplog {
                 self.dump_line("No creatures were vanquished.");
@@ -2776,8 +2776,8 @@ impl Game {
         let genociding = answer == b'g';
         let answer = if genociding { b'y' } else { answer };
         // Extinct species are only told of when the game is over.
-        let both =
-            !genociding && (self.program_state.game_over || self.wizard_mode || self.flags.explore);
+        let both = !genociding
+            && (self.program.program_state.game_over || self.wizard_mode || self.flags.explore);
         let genocided = self.count_wiped_out(G_GENOD);
         let extinct = if both {
             self.count_wiped_out(G_EXTINCT)
@@ -2796,7 +2796,7 @@ impl Game {
             })
             .collect();
         if species.is_empty() {
-            if !self.program_state.game_over {
+            if !self.program.program_state.game_over {
                 let yet = if genociding { " yet" } else { "" };
                 self.print_message(&format!("No creatures have been genocided{yet}."));
             } else if self.instance_flags.in_dumplog {

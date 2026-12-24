@@ -34,8 +34,8 @@ impl Game {
     /// C: display.c:suppress_map_output()
     pub(crate) fn suppress_map_output(&self) -> bool {
         self.level_generation.making_level
-            || self.program_state.saving
-            || self.program_state.restoring != crate::game::Restoring::No
+            || self.program.program_state.saving
+            || self.program.program_state.restoring != crate::game::Restoring::No
     }
 
     /// Remembers terrain the hero cannot see as magic mapping shows it:

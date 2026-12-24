@@ -439,48 +439,51 @@ impl Game {
 
     /// The text of data file `name` as it is, or `None` if it is not there.
     pub(crate) fn read_data_text(&self, name: &str) -> Option<String> {
-        let bytes = crate::program::data_library::read(&self.data_dir, name).ok()?;
+        let bytes = crate::program::data_library::read(&self.program.data_dir, name).ok()?;
         Some(crate::program::configuration::decode_text(&bytes))
     }
 
     /// A data file built from `dat/` as `makedefs` builds it, read once and
     /// kept.
     pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
-        if let Some(file) = self.data_files.get(name) {
+        if let Some(file) = self.program.data_files.get(name) {
             return file.clone();
         }
         let read = |file: &str| {
-            crate::program::data_library::read(&self.data_dir, file)
+            crate::program::data_library::read(&self.program.data_dir, file)
                 .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
         };
         // An installed game has what C's `makedefs` made of the sources.
         let made = if name == "data.base" { "data" } else { name };
-        let file = if let Ok(made) = crate::program::data_library::read(&self.data_dir, made) {
-            if name == "data.base" {
-                crate::program::data_library::encyclopedia_source(&made)
-                    .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
+        let file =
+            if let Ok(made) = crate::program::data_library::read(&self.program.data_dir, made) {
+                if name == "data.base" {
+                    crate::program::data_library::encyclopedia_source(&made)
+                        .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
+                } else {
+                    made
+                }
+            } else if name == "data.base" {
+                // The text C's "data" file is made from.
+                read(name)
+            } else if name == "rumors" {
+                rumors_file(&read("rumors.tru"), &read("rumors.fal"))
+            } else if name == "tribute" {
+                read(name)
+            } else if name == "oracles" {
+                oracles_file(&read("oracles.txt"))
             } else {
-                made
-            }
-        } else if name == "data.base" {
-            // The text C's "data" file is made from.
-            read(name)
-        } else if name == "rumors" {
-            rumors_file(&read("rumors.tru"), &read("rumors.fal"))
-        } else if name == "tribute" {
-            read(name)
-        } else if name == "oracles" {
-            oracles_file(&read("oracles.txt"))
-        } else {
-            let pad = if name == "bogusmon" {
-                MD_PAD_BOGONS
-            } else {
-                MD_PAD_RUMORS
+                let pad = if name == "bogusmon" {
+                    MD_PAD_BOGONS
+                } else {
+                    MD_PAD_RUMORS
+                };
+                random_access_file(name, &read(&format!("{name}.txt")), pad)
             };
-            random_access_file(name, &read(&format!("{name}.txt")), pad)
-        };
         let file = std::rc::Rc::new(file);
-        self.data_files.insert(name.to_owned(), file.clone());
+        self.program
+            .data_files
+            .insert(name.to_owned(), file.clone());
         file
     }
 

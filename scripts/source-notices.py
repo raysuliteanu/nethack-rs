@@ -45,6 +45,7 @@ SOURCES = {
     "src/flags.rs": ["include/flag.h", "include/color.h"],
     "src/lib.rs": ["include/global.h"],
     "src/object.rs": ["include/obj.h"],
+    "src/program.rs": ["include/decl.h"],
     "oracle/libnh_services.c": ["sys/unix/unixmain.c"],
     "oracle/mondata_macros.c": ["include/mondata.h"],
     "oracle/shim_oracle.c": ["win/shim/winshim.c"],
