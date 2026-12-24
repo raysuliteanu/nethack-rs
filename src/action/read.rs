@@ -18,7 +18,6 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
-use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
@@ -33,6 +32,7 @@ use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::SkillKind;
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;
 
 /// What T-shirts say.

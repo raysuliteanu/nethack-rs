@@ -448,10 +448,10 @@ const UNTYPED_IDS: [(&str, &str); 7] = [
 /// the `G_*` bits of a species' status share the prefix with its generation
 /// flags.
 const RETYPED_IDS: [(&str, IdType); 4] = [
-    ("G_KNOWN", FlagSet("crate::game::SpeciesStatus")),
-    ("G_GENOD", FlagSet("crate::game::SpeciesStatus")),
-    ("G_EXTINCT", FlagSet("crate::game::SpeciesStatus")),
-    ("G_GONE", FlagSet("crate::game::SpeciesStatus")),
+    ("G_KNOWN", FlagSet("crate::tables::SpeciesStatus")),
+    ("G_GENOD", FlagSet("crate::tables::SpeciesStatus")),
+    ("G_EXTINCT", FlagSet("crate::tables::SpeciesStatus")),
+    ("G_GONE", FlagSet("crate::tables::SpeciesStatus")),
 ];
 
 /// The constants a family's prefix catches that belong to no family here:

@@ -19,7 +19,6 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, LA_DOWN, Terrain};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::end_of_game::Killer;
-use crate::game::SpeciesStatus;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, LEG};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
@@ -29,6 +28,7 @@ use crate::object::names::grammar::an_upper;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.

@@ -30,7 +30,7 @@ use crate::tables::ArtifactEffects;
 use crate::tables::MonsterCreationFlags;
 use crate::tables::WornSlots;
 use crate::tables::MonsterStrategy;
-use crate::game::SpeciesStatus;
+use crate::tables::SpeciesStatus;
 
 // monnums_*
 pub const PM_GIANT_ANT: Species = Species(0);

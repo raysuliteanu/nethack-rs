@@ -14,7 +14,6 @@
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
-use crate::game::SpeciesStatus;
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -30,6 +29,7 @@ use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::SkillKind;
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};

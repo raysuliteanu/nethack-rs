@@ -479,6 +479,18 @@ bitflags::bitflags! {
     }
 }
 
+bitflags::bitflags! {
+    /// What has become of a monster type: the `G_KNOWN`, `G_GENOD`,
+    /// `G_EXTINCT` and `G_GONE` constants in [`crate::tables::ids`],
+    /// `STATUS_NO_CORPSE` and `MV_KNOWS_EGG`. Saved; a save can hold other
+    /// bits, which are kept.
+    /// C: mvitals.mvflags
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct SpeciesStatus: u8 {
+        const _ = !0;
+    }
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

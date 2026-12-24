@@ -36,6 +36,7 @@ use crate::object::types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
@@ -442,18 +443,6 @@ pub struct HeroSpecialItems {
 /// The size of `struct tribute_info`, which C saves in the context as
 /// `tribute_size` so that later versions can skip the tribute data.
 pub const TRIBUTE_INFO_C_SIZE: usize = 16;
-
-bitflags::bitflags! {
-    /// What has become of a monster type: the `G_KNOWN`, `G_GENOD`,
-    /// `G_EXTINCT` and `G_GONE` constants in [`crate::tables::ids`],
-    /// [`STATUS_NO_CORPSE`] and `MV_KNOWS_EGG`. Saved; a save can hold other
-    /// bits, which are kept.
-    /// C: mvitals.mvflags
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-    pub struct SpeciesStatus: u8 {
-        const _ = !0;
-    }
-}
 
 /// The type leaves no corpse: its generation flags' `G_NOCORPSE`, which C
 /// copies into the status at the start of a game and sets on genocide.

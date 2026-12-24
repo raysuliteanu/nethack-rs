@@ -13,12 +13,12 @@
 //! C: questpgr.c
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
-use crate::game::SpeciesStatus;
 use crate::game::{A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;
 use std::fmt::Write as _;
 use std::sync::Arc;

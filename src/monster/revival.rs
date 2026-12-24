@@ -21,7 +21,6 @@
 
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
-use crate::game::SpeciesStatus;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::Article;
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
@@ -30,6 +29,7 @@ use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
 use crate::tables::Species;
+use crate::tables::SpeciesStatus;
 use crate::tables::ids::*;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 

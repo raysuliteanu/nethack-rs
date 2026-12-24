@@ -23,7 +23,6 @@ use crate::dungeon::level::{
 use crate::dungeon::trap::{TRAP_C_SIZE, Trap};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::flags::{Flags, ParanoidConfirmations};
-use crate::game::SpeciesStatus;
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
 };
@@ -46,6 +45,7 @@ use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::tables::MonsterFlags2;
 use crate::tables::MonsterStrategy;
+use crate::tables::SpeciesStatus;
 use crate::tables::WornSlots;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 

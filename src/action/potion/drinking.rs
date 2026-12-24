@@ -25,11 +25,11 @@ use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
-use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
+use crate::tables::SpeciesStatus;
 use crate::tables::WornSlots;
 use crate::tables::ids::*;
 
