@@ -2307,7 +2307,7 @@ pub(crate) enum ObjectSuitability {
 pub(crate) enum Chosen {
     Object(ObjectId),
     /// No object (`-`).
-    /// C: &hands_obj
+    /// C: &pseudoobj[pseudo_hands]
     Hands,
 }
 
@@ -2326,7 +2326,7 @@ impl Game {
         prompt: bool,
     ) -> Option<Chosen> {
         use crate::command::QueuedCommand;
-        let usable = |g: &Game, o| {
+        let suits = |g: &Game, o| {
             matches!(
                 object_ok(g, o),
                 ObjectSuitability::Suggest | ObjectSuitability::Downplay
@@ -2356,14 +2356,14 @@ impl Game {
             None | Some(QueuedCommand::UserInput) => {}
             Some(QueuedCommand::Key(key)) => {
                 let found = if key == b'-' {
-                    usable(self, None).then_some(Chosen::Hands)
+                    suits(self, None).then_some(Chosen::Hands)
                 } else {
                     self.objects
                         .object_chain(self.hero_extras.inventory)
                         .into_iter()
                         .find(|&o| {
                             self.objects.get(o).inventory_letter as u8 == key
-                                && usable(self, Some(o))
+                                && suits(self, Some(o))
                         })
                         .map(Chosen::Object)
                 };

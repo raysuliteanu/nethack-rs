@@ -145,7 +145,7 @@ const RETURNING_WEAPONS: [ReturningWeapon; 1] = [ReturningWeapon {
 enum Propellor {
     /// It needs a launcher that it lacks.
     Missing,
-    /// C: &hands_obj
+    /// C: &pseudoobj[pseudo_hands]
     Hands,
     Object(ObjectId),
 }

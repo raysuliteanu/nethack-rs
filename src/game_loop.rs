@@ -1101,7 +1101,7 @@ pub(crate) struct LoopState {
     /// C: svk.killer.name
     pub(crate) riding_accident: bool,
     /// The player chose to eat the iron bars where the hero is.
-    /// C: &hands_obj, from floorfood()
+    /// C: &pseudoobj[pseudo_hands], from floorfood()
     pub(crate) eats_iron_bars: bool,
     pub(crate) prayer: crate::hero::prayer::Prayer,
     /// What the player wished for in wizard mode, oldest first.
