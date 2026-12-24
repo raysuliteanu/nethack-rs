@@ -813,15 +813,18 @@ fn copy_to_paste_buffer(text: &str) {
         return;
     }
     let text = text.strip_suffix('\n').unwrap_or(text);
-    let copied = std::process::Command::new("/usr/bin/pbcopy")
-        .stdin(std::process::Stdio::piped())
-        .spawn()
-        .and_then(|mut child| {
-            if let Some(input) = child.stdin.as_mut() {
-                std::io::Write::write_all(input, text.as_bytes())?;
-            }
-            child.wait().map(|_| ())
-        });
+    // The player's rights, not the game's, start the program.
+    let started = crate::program::unix::with_player_rights(|| {
+        std::process::Command::new("/usr/bin/pbcopy")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+    });
+    let copied = started.and_then(|mut child| {
+        if let Some(input) = child.stdin.as_mut() {
+            std::io::Write::write_all(input, text.as_bytes())?;
+        }
+        child.wait().map(|_| ())
+    });
     if let Err(error) = copied {
         let code = error.raw_os_error().unwrap_or(0);
         let text = crate::program::unix::error_text(&error);
