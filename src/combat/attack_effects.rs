@@ -1493,7 +1493,7 @@ impl Game {
         if negated {
             return;
         }
-        let target = match self.some_armor() {
+        let target = match self.hero_extras.some_armor(&mut self.rng) {
             Some(armor) => Some(armor),
             // Some rings are susceptible; amulets and blindfolds aren't (at
             // present).

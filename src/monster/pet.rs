@@ -12,8 +12,10 @@
 //!
 //! C: dog.c
 
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -51,23 +53,6 @@ pub struct Conduct {
 }
 
 impl Game {
-    /// The starting pet's type: the role's, the player's choice, or a
-    /// kitten or little dog at random.
-    /// C: dog.c:pet_type()
-    fn pet_type(&mut self) -> Species {
-        if self.hero_extras.role.pet_species != NON_PM {
-            self.hero_extras.role.pet_species
-        } else if self.hero_extras.preferred_pet == b'c' {
-            PM_KITTEN
-        } else if self.hero_extras.preferred_pet == b'd' {
-            PM_LITTLE_DOG
-        } else if self.rng.below(2) != 0 {
-            PM_KITTEN
-        } else {
-            PM_LITTLE_DOG
-        }
-    }
-
     /// Makes the hero's starting pet next to the hero, named and tame.
     /// C: dog.c:makedog()
     pub fn make_starting_pet(&mut self) -> Option<MonsterId> {
@@ -75,7 +60,7 @@ impl Game {
             self.context.action.starting_pet_species = i32::from(NON_PM.0);
             return None;
         }
-        let pet_type = self.pet_type();
+        let pet_type = self.hero_extras.pet_type(&mut self.rng);
         self.context.action.starting_pet_species = i32::from(pet_type.0);
         let mut pet_name = match pet_type {
             PM_LITTLE_DOG => self.hero_extras.dog_name.clone(),
@@ -156,7 +141,7 @@ impl Game {
             return Some(species);
         }
         if self.rng.below(3) == 0 {
-            return Some(self.pet_type());
+            return Some(self.hero_extras.pet_type(&mut self.rng));
         }
         let skill = self.catalog.spell_skill_type(SPE_CREATE_FAMILIAR);
         let max = 3 * i32::from(self.hero.skill_level(skill));
@@ -353,5 +338,24 @@ impl Game {
     /// Moves monster `monster` next to the hero, without a message.
     pub fn move_monster_next_to(&mut self, monster: MonsterId) {
         self.move_monster_next_to_with(monster, crate::dungeon::teleport::RLOC_NOMSG);
+    }
+}
+
+impl HeroExtras {
+    /// The starting pet's type: the role's, the player's choice, or a
+    /// kitten or little dog at random.
+    /// C: dog.c:pet_type()
+    fn pet_type(&self, rng: &mut GameRng) -> Species {
+        if self.role.pet_species != NON_PM {
+            self.role.pet_species
+        } else if self.preferred_pet == b'c' {
+            PM_KITTEN
+        } else if self.preferred_pet == b'd' {
+            PM_LITTLE_DOG
+        } else if rng.below(2) != 0 {
+            PM_KITTEN
+        } else {
+            PM_LITTLE_DOG
+        }
     }
 }

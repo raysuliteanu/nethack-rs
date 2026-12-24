@@ -19,6 +19,7 @@ use crate::action::engrave::wipeout_text;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Level, Terrain};
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
@@ -30,6 +31,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -1025,20 +1027,6 @@ impl Game {
         }
     }
 
-    /// One of the hero's pieces of armor, at random but for what covers
-    /// the body.
-    /// C: do_wear.c:some_armor()
-    pub(crate) fn some_armor(&mut self) -> Option<ObjectId> {
-        let w = self.hero_extras.worn;
-        let mut found = w.cloak.or(w.body_armor).or(w.shirt);
-        for slot in [w.helmet, w.gloves, w.boots, w.shield] {
-            if slot.is_some() && (found.is_none() || self.rng.below(4) == 0) {
-                found = slot;
-            }
-        }
-        found
-    }
-
     /// Destroys a piece of the hero's armor: `armor`, or the outermost.
     /// False if there is none to destroy.
     /// C: do_wear.c:disintegrate_arm()
@@ -1435,7 +1423,7 @@ impl Game {
             (s.blessed, s.cursed)
         };
         let blind = self.hero.blind();
-        let Some(object) = self.some_armor() else {
+        let Some(object) = self.hero_extras.some_armor(&mut self.rng) else {
             let msg = if blind {
                 "Your skin feels warm for a moment."
             } else {
@@ -1589,7 +1577,7 @@ impl Game {
             let s = self.objects.get(source_scroll);
             (s.blessed, s.cursed, s.kind)
         };
-        let armor = self.some_armor();
+        let armor = self.hero_extras.some_armor(&mut self.rng);
         if self.hero.confusion() {
             let Some(object) = armor else {
                 self.strange_feeling(Some(source_scroll), Some("Your bones itch."));
@@ -2783,6 +2771,22 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+impl HeroExtras {
+    /// One of the hero's pieces of armor, at random but for what covers
+    /// the body.
+    /// C: do_wear.c:some_armor()
+    pub(crate) fn some_armor(&self, rng: &mut GameRng) -> Option<ObjectId> {
+        let w = self.worn;
+        let mut found = w.cloak.or(w.body_armor).or(w.shirt);
+        for slot in [w.helmet, w.gloves, w.boots, w.shield] {
+            if slot.is_some() && (found.is_none() || rng.below(4) == 0) {
+                found = slot;
+            }
+        }
+        found
     }
 }
 

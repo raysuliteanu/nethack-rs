@@ -173,7 +173,11 @@ impl Game {
         }
         if message.ends_with(' ') {
             let hallucinating = self.hero.hallucination();
-            let god = self.god_name_perhaps_hallucinated(alignment, hallucinating);
+            let god = self.hero_extras.god_name_perhaps_hallucinated(
+                &mut self.rng,
+                alignment,
+                hallucinating,
+            );
             self.you_hear(&format!("{message}{god}."));
         } else {
             self.you_hear(message);

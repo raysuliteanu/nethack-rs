@@ -27,6 +27,7 @@
 
 use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::SkillKind;
@@ -583,22 +584,6 @@ impl Game {
         true
     }
 
-    /// An attribute index drawn from the role's attribute distribution, or
-    /// `A_MAX` if the distribution's total is under 100.
-    /// C: attrib.c:rnd_attr()
-    fn random_attribute(&mut self) -> usize {
-        let mut x = self.rng.below(100);
-        let mut i = 0;
-        while i < A_MAX {
-            x -= i32::from(self.hero_extras.role.attribute_distribution[i]);
-            if x < 0 {
-                break;
-            }
-            i += 1;
-        }
-        i
-    }
-
     /// Adds (or with `addition` false, takes away) `points` points one at a
     /// time to attributes drawn from the role's distribution; returns what
     /// is left after 100 draws in a row found no room.
@@ -607,7 +592,7 @@ impl Game {
         let mut tries = 0;
         let sign = if addition { 1 } else { -1 };
         while (if addition { points > 0 } else { points < 0 }) && tries < 100 {
-            let i = self.random_attribute();
+            let i = self.hero_extras.random_attribute(&mut self.rng);
             if i >= A_MAX
                 || (if addition {
                     i32::from(self.hero.attributes.values[i]) >= self.attribute_maximum(i)
@@ -848,6 +833,22 @@ impl HeroExtras {
             PM_BARBARIAN | PM_VALKYRIE => (3 * energy) / 4,
             _ => energy,
         }
+    }
+
+    /// An attribute index drawn from the role's attribute distribution, or
+    /// `A_MAX` if the distribution's total is under 100.
+    /// C: attrib.c:rnd_attr()
+    fn random_attribute(&self, rng: &mut GameRng) -> usize {
+        let mut x = rng.below(100);
+        let mut i = 0;
+        while i < A_MAX {
+            x -= i32::from(self.role.attribute_distribution[i]);
+            if x < 0 {
+                break;
+            }
+            i += 1;
+        }
+        i
     }
 }
 

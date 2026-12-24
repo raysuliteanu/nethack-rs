@@ -132,7 +132,11 @@ impl Game {
         {
             let alignment = self.monster_alignment_type(monster);
             name.push_str(" of ");
-            name.push_str(&self.god_name_perhaps_hallucinated(alignment, hallucinating));
+            name.push_str(&self.hero_extras.god_name_perhaps_hallucinated(
+                &mut self.rng,
+                alignment,
+                hallucinating,
+            ));
         }
         name
     }

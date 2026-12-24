@@ -25,10 +25,12 @@ use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
+use crate::game::HeroExtras;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::level_generation::special_rooms::get_shop_item;
 use crate::monster::MonsterStore;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterCreationFlags;
@@ -511,16 +513,6 @@ impl Game {
             .any(|o| self.objects.get(o).cursed)
     }
 
-    /// A random ghost name, or the player's.
-    /// C: do_name.c:rndghostname()
-    fn random_ghost_name(&mut self) -> String {
-        if self.rng.below(7) != 0 {
-            GHOSTNAMES[self.rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
-        } else {
-            self.hero_extras.player_name.clone()
-        }
-    }
-
     /// A random good position on the map for a new monster (of `monster`'s type,
     /// or for anything with `None`).
     ///
@@ -890,7 +882,7 @@ impl Game {
                 item_type = SPE_DIG;
             }
         } else if species_index == PM_GHOST && !creation_flags.contains(MM_NONAME) {
-            let name = self.random_ghost_name();
+            let name = self.hero_extras.random_ghost_name(&mut self.rng);
             self.monsters.name_monster(monster, &name);
         } else if species_index == PM_CROESUS {
             item_type = TWO_HANDED_SWORD;
@@ -1155,6 +1147,18 @@ impl Game {
             if !all {
                 break;
             }
+        }
+    }
+}
+
+impl HeroExtras {
+    /// A random ghost name, or the player's.
+    /// C: do_name.c:rndghostname()
+    fn random_ghost_name(&self, rng: &mut GameRng) -> String {
+        if rng.below(7) != 0 {
+            GHOSTNAMES[rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
+        } else {
+            self.player_name.clone()
         }
     }
 }
