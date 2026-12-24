@@ -20,6 +20,7 @@
 //! C: end.c
 //! C: rip.c
 
+use crate::dungeon::DungeonTopology;
 use crate::flags::PARANOID_QUIT;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -891,27 +892,16 @@ impl Game {
         }
     }
 
-    /// C: bones.c:no_bones_level()
-    pub fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
-        let t = &self.topology;
-        let dungeon = t.dungeon(level);
-        t.is_special(level)
-            .is_some_and(|special| special.definition.bone_id.is_none())
-            || dungeon.definition.bone_id.is_none()
-            // No bones on the last or multiway branch levels in any dungeon
-            // (level 1 isn't multiway).
-            || t.is_bottom_level(level)
-            || (t.is_branch_level(level).is_some() && level.level > 1)
-            // No bones in the invocation level.
-            || (t.in_hell(level) && level.level == dungeon.level_count - 1)
-    }
-
     /// Whether the hero's level may be kept as bones.
     /// C: bones.c:can_make_bones()
     fn can_leave_bones(&mut self) -> bool {
         let here = self.hero.level;
         let outside = here.dungeon == 0 && here.level <= 0;
-        if !self.flags.bones || outside || self.no_bones_on_level(here) || self.hero.swallowed {
+        if !self.flags.bones
+            || outside
+            || self.topology.no_bones_on_level(here)
+            || self.hero.swallowed
+        {
             return false;
         }
         // No bones on non-branches with portals.
@@ -1394,6 +1384,22 @@ fn killer_story(how: Death, killer: Killer) -> String {
             c => c,
         })
         .collect()
+}
+
+impl DungeonTopology {
+    /// C: bones.c:no_bones_level()
+    pub fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
+        let dungeon = self.dungeon(level);
+        self.is_special(level)
+            .is_some_and(|special| special.definition.bone_id.is_none())
+            || dungeon.definition.bone_id.is_none()
+            // No bones on the last or multiway branch levels in any dungeon
+            // (level 1 isn't multiway).
+            || self.is_bottom_level(level)
+            || (self.is_branch_level(level).is_some() && level.level > 1)
+            // No bones in the invocation level.
+            || (self.in_hell(level) && level.level == dungeon.level_count - 1)
+    }
 }
 
 #[cfg(test)]

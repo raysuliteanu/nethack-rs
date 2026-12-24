@@ -1963,7 +1963,7 @@ impl Game {
     /// C: dig.c:digactualhole(), for a monster at the hole
     fn monster_falls_into_dug_hole(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
-        if !t.grounded(self.has_ceiling(self.hero.level))
+        if !t.grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
                 && self.count_worm_segments(monster) > 5)
             || t.size >= MZ_HUGE

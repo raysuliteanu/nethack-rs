@@ -1906,7 +1906,7 @@ impl Game {
         // clinging has inconsistencies...
         if self.creature_type(Creature::Hero).is_clinger() {
             let hero_level = self.hero.level;
-            let lid = self.has_ceiling(hero_level);
+            let lid = self.topology.has_ceiling(hero_level);
             if !lid || self.hero.underwater {
                 let no_lid = if lid { "" } else { "there was one" };
                 let and = if !lid && self.hero.underwater {

@@ -29,8 +29,8 @@
 //! C: monmove.c
 //! C: cmd.c
 
-use crate::dungeon::LevelAddress;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::{DungeonTopology, LevelAddress};
 use crate::game::{MonsterId, ObjectId};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -1910,11 +1910,6 @@ impl crate::game::Game {
             && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
     }
 
-    /// C: dungeon.c:has_ceiling()
-    pub(crate) fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
-        !(self.topology.in_endgame(level) && !self.topology.is_named(level, "earth"))
-    }
-
     /// C: dbridge.c:is_moat()
     pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
         if !is_on_map(x, y) {
@@ -2291,6 +2286,13 @@ impl Level {
 /// C: cmd.c:isok()
 pub fn is_on_map(x: i16, y: i16) -> bool {
     x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
+}
+
+impl DungeonTopology {
+    /// C: dungeon.c:has_ceiling()
+    pub(crate) fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
+        !(self.in_endgame(level) && !self.is_named(level, "earth"))
+    }
 }
 
 #[cfg(test)]

@@ -249,7 +249,7 @@ impl Game {
         let (x, y) = (position.x, position.y);
         let mut changed = false;
         if self.is_pool(x, y)
-            || self.is_water_plane(self.hero.level)
+            || self.topology.is_water_plane(self.hero.level)
             || self.is_lava(x, y)
             || self.terrain_at(x, y) == Terrain::Fountain
         {
@@ -505,7 +505,7 @@ impl Game {
                 !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind))
             });
         if held
-            || (t.ceiling_hider() && !self.has_ceiling(self.hero.level))
+            || (t.ceiling_hider() && !self.topology.has_ceiling(self.hero.level))
             || (self.senses_monster(monster) && self.monster_next_to_hero(monster))
         {
             return false;

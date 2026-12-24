@@ -570,7 +570,7 @@ impl Game {
 
     /// Whether the hero is under water, but not on the Plane of Water.
     fn is_submerged(&self) -> bool {
-        self.underwater() && !self.is_water_plane(self.hero.level)
+        self.underwater() && !self.topology.is_water_plane(self.hero.level)
     }
 
     /// Describes the glyph at `at` into a name, and a note on how a

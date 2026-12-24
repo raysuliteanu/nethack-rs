@@ -954,7 +954,7 @@ impl Game {
             self.print_message("You're joking!  In this weather?");
             return false;
         }
-        if self.is_water_plane(self.hero.level) {
+        if self.topology.is_water_plane(self.hero.level) {
             self.you("had better wait for the sun to come out.");
             return false;
         }

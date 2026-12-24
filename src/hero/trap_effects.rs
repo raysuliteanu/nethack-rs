@@ -1391,7 +1391,7 @@ impl Game {
                 }
                 t.is_floater()
                     || t.is_flyer()
-                    || (t.is_clinger() && self.has_ceiling(self.hero.level))
+                    || (t.is_clinger() && self.topology.has_ceiling(self.hero.level))
                     || self.levitation()
                     || self.flying()
             }

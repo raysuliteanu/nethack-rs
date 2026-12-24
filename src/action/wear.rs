@@ -536,7 +536,7 @@ impl Game {
                         let clings = self
                             .creature_type(crate::monster::traits::Creature::Hero)
                             .is_clinger()
-                            && self.has_ceiling(self.hero.level);
+                            && self.topology.has_ceiling(self.hero.level);
                         if (self.is_pool(x, y) || self.is_lava(x, y))
                             && !self.levitation()
                             && !self.flying()

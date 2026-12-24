@@ -16,9 +16,9 @@
 //! C: hack.c
 
 use crate::command::{XDIR, YDIR};
-use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::TT_LAVA;
+use crate::dungeon::{DungeonTopology, LevelAddress};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, UNENCUMBERED};
@@ -34,18 +34,6 @@ use nethack_data::tables::ids::*;
 const LAVA_KILLER: Killer = Killer::By("molten lava");
 
 impl Game {
-    /// Whether `level` is the Plane of Water.
-    /// C macro: dungeon.h:Is_waterlevel()
-    pub(crate) fn is_water_plane(&self, level: LevelAddress) -> bool {
-        self.topology.is_named(level, "water")
-    }
-
-    /// Whether `level` is the Plane of Air.
-    /// C macro: dungeon.h:Is_airlevel()
-    pub(crate) fn is_air_plane(&self, level: LevelAddress) -> bool {
-        self.topology.is_named(level, "air")
-    }
-
     /// The hero need not breathe, or swims.
     fn survives_in_water(&self) -> bool {
         self.hero_amphibious() || self.hero_breathless() || self.swimming()
@@ -78,7 +66,7 @@ impl Game {
         if let Some(steed) = self.hero.steed {
             let grounded = self
                 .monster_type_of(steed)
-                .grounded(self.has_ceiling(self.hero.level));
+                .grounded(self.topology.has_ceiling(self.hero.level));
             if !grounded {
                 // Floating or clinging steed keeps hero safe.
                 return false;
@@ -92,7 +80,7 @@ impl Game {
             // Getting off ends in float_down(), then pickup(), but not on Air
             // or Water.
             let level = self.hero.level;
-            if self.is_air_plane(level) || self.is_water_plane(level) {
+            if self.topology.is_air_plane(level) || self.topology.is_water_plane(level) {
                 return false;
             }
             // Even if we actually end up at same location, float_down() has
@@ -120,7 +108,7 @@ impl Game {
     /// C: hack.c:pooleffects(), for leaving water
     fn hero_may_leave_water(&mut self) {
         let hero = self.hero.position;
-        let water_plane = self.is_water_plane(self.hero.level);
+        let water_plane = self.topology.is_water_plane(self.hero.level);
         if !self.is_pool(hero.x, hero.y) {
             if water_plane {
                 self.you("pop into an air bubble.");
@@ -194,7 +182,7 @@ impl Game {
     pub(super) fn rescued_from_terrain(&mut self, how: Death) {
         let hero = self.hero.position;
         let terrain = self.terrain_at(hero.x, hero.y);
-        let water_plane = self.is_water_plane(self.hero.level);
+        let water_plane = self.topology.is_water_plane(self.hero.level);
         let told = match how {
             Death::Drowned if self.is_pool(hero.x, hero.y) => {
                 let place = if water_plane || terrain == Terrain::Water {
@@ -364,7 +352,7 @@ impl Game {
             if self.flags.verbose {
                 self.print_message("But you aren't drowning.");
             }
-            if !self.is_water_plane(self.hero.level) {
+            if !self.topology.is_water_plane(self.hero.level) {
                 if self.hallucination() {
                     self.your("keel hits the bottom.");
                 } else {
@@ -423,7 +411,7 @@ impl Game {
             return false;
         };
         // Time to do some strip-tease...
-        let (light_enough, lost) = if self.is_water_plane(self.hero.level) {
+        let (light_enough, lost) = if self.topology.is_water_plane(self.hero.level) {
             (true, false)
         } else {
             self.emergency_disrobe()
@@ -782,5 +770,19 @@ impl Game {
             }
             self.hero.trap_turns += self.rng.roll(4) as u32;
         }
+    }
+}
+
+impl DungeonTopology {
+    /// Whether `level` is the Plane of Air.
+    /// C macro: dungeon.h:Is_airlevel()
+    pub(crate) fn is_air_plane(&self, level: LevelAddress) -> bool {
+        self.is_named(level, "air")
+    }
+
+    /// Whether `level` is the Plane of Water.
+    /// C macro: dungeon.h:Is_waterlevel()
+    pub(crate) fn is_water_plane(&self, level: LevelAddress) -> bool {
+        self.is_named(level, "water")
     }
 }

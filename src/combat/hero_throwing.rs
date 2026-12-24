@@ -718,7 +718,7 @@ impl Game {
             self.context.flight_is_over(true);
             return;
         } else if kind == BOOMERANG && !self.underwater() {
-            if self.is_air_plane(self.hero.level) || self.levitation() {
+            if self.topology.is_air_plane(self.hero.level) || self.levitation() {
                 self.hurtle(-dx, -dy, 1, true);
             }
             let reached = self.boomerang_flies(object, dx, dy);
@@ -755,7 +755,7 @@ impl Game {
                 self.context.loop_state.thrown_object = None;
             }
             // Have to do this after the flight so the hero's position is right.
-            if self.is_air_plane(self.hero.level) || self.levitation() {
+            if self.topology.is_air_plane(self.hero.level) || self.levitation() {
                 self.hurtle(-self.hero.dx, -self.hero.dy, recoil, true);
             }
             if gone {
@@ -807,7 +807,7 @@ impl Game {
             && hit_points < few
             && hit_points != max
             && weight > hit_points * 2
-            && !self.is_air_plane(self.hero.level)
+            && !self.topology.is_air_plane(self.hero.level)
         {
             let name = self.the_object_name(object);
             self.you(&format!(
@@ -900,7 +900,7 @@ impl Game {
             range = throw_units;
         }
         range = range.max(1);
-        let recoils = self.is_air_plane(self.hero.level) || self.levitation();
+        let recoils = self.topology.is_air_plane(self.hero.level) || self.levitation();
         if recoils {
             // Action, reaction...
             let recoil = (throw_units - range).max(1);
@@ -1215,9 +1215,9 @@ impl Game {
         if dz != 0 {
             let level = self.hero.level;
             if dz < 0
-                && !self.is_air_plane(level)
+                && !self.topology.is_air_plane(level)
                 && !self.underwater()
-                && !self.is_water_plane(level)
+                && !self.topology.is_water_plane(level)
             {
                 let ceiling = self.ceiling(hero);
                 let head = self.body_part(HEAD);
@@ -1733,7 +1733,7 @@ impl Game {
             && corpse_species >= 0
             && self.catalog.monster_types[corpse_species as usize].touch_petrifies();
         let ceiling = self.ceiling(hero);
-        let action = if !self.has_ceiling(self.hero.level) {
+        let action = if !self.topology.has_ceiling(self.hero.level) {
             "flies up into" // Into "the sky" or "the water above".
         } else if hits_roof {
             if self.break_test(object) {

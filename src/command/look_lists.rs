@@ -161,7 +161,7 @@ impl Game {
         let window = self.window.create_window(WindowKind::Text);
         let mut any = false;
         let level = self.hero.level;
-        let shifting = self.is_water_plane(level) || self.is_air_plane(level);
+        let shifting = self.topology.is_water_plane(level) || self.topology.is_air_plane(level);
         for at in self.places_to_look_at(nearby) {
             let Coord { x, y } = at;
             let mut glyph = self.glyph_at(x, y);

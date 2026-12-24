@@ -509,14 +509,15 @@ impl Game {
             return result;
         }
         // Planes of Air and Water.
-        if on_ceiling && !self.has_ceiling(self.hero.level) {
+        if on_ceiling && !self.topology.has_ceiling(self.hero.level) {
             self.there("is nowhere to hide above you.");
             self.hero.undetected = false;
             return ECMD_OK;
         }
         if you.is_hider()
             && !self.flying()
-            && (self.is_air_plane(self.hero.level) || self.is_water_plane(self.hero.level))
+            && (self.topology.is_air_plane(self.hero.level)
+                || self.topology.is_water_plane(self.hero.level))
         {
             self.there("is nowhere to hide beneath you.");
             self.hero.undetected = false;

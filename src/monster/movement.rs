@@ -975,7 +975,7 @@ impl Game {
                     if self.hero.stuck_to == Some(monster) && !self.monster_next_to_hero(monster) {
                         self.unstick_monster(monster);
                     }
-                    let ceiling = self.has_ceiling(self.hero.level);
+                    let ceiling = self.topology.has_ceiling(self.hero.level);
                     if t.grounded(ceiling) {
                         let m = self.monsters.get(monster);
                         let (x, y) = (m.position.x, m.position.y);

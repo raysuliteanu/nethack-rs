@@ -877,7 +877,7 @@ impl Game {
         monster_type.is_flyer()
             || monster_type.is_floater()
             || (monster_type.is_clinger()
-                && self.has_ceiling(self.hero.level)
+                && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
     }
 }

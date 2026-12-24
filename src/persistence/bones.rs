@@ -543,7 +543,7 @@ impl Game {
             return false;
         }
         let here = self.hero.level;
-        if self.no_bones_on_level(here) {
+        if self.topology.no_bones_on_level(here) {
             return false;
         }
         let (file, id) = self.bones_file_name(here);

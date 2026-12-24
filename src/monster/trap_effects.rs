@@ -743,7 +743,7 @@ impl Game {
     fn is_not_grounded(&self, monster: MonsterId) -> bool {
         !self
             .monster_type_of(monster)
-            .grounded(self.has_ceiling(self.hero.level))
+            .grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
                 && self.count_worm_segments(monster) > 5)
     }

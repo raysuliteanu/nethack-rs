@@ -746,7 +746,7 @@ impl Game {
             let hero = self.hero.position;
             let dunked = self.is_pool(hero.x, hero.y)
                 && (!(self.levitation() || self.flying() || self.water_walking())
-                    || self.is_water_plane(self.hero.level));
+                    || self.topology.is_water_plane(self.hero.level));
             let (see, hear) = (!self.blind(), !self.deaf());
             if see || hear {
                 let name = self.your_object_name_capitalized(object);

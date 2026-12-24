@@ -53,7 +53,7 @@ impl Game {
         };
         if crate::dungeon::level::is_on_map(x, y)
             && !self.is_pool(x, y)
-            && !self.is_water_plane(self.hero.level)
+            && !self.topology.is_water_plane(self.hero.level)
             && self.near_capacity() > most
         {
             self.you("are carrying too much to climb out of the water.");
@@ -1213,7 +1213,7 @@ impl Game {
     /// C macro: mondata.h:grounded()
     fn grounded_hero(&self) -> bool {
         self.catalog.monster_types[self.hero.current_species.index()]
-            .grounded(self.has_ceiling(self.hero.level))
+            .grounded(self.topology.has_ceiling(self.hero.level))
     }
 
     /// Looks around while running: stops for interesting things, and
@@ -1490,7 +1490,7 @@ impl Game {
             target = if let Some(b) = boulder {
                 self.a_simple_object_name(b)
             } else if underwater && !self.is_pool(x, y) {
-                if self.is_water_plane(self.hero.level) && terrain == Terrain::Air {
+                if self.topology.is_water_plane(self.hero.level) && terrain == Terrain::Air {
                     "an air bubble".to_owned()
                 } else {
                     "nothing".to_owned()

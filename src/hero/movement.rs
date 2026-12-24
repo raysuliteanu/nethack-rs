@@ -829,8 +829,8 @@ impl Game {
             }
         }
         let here = self.hero.level;
-        if !self.is_air_plane(here)
-            && !self.is_water_plane(here)
+        if !self.topology.is_air_plane(here)
+            && !self.topology.is_water_plane(here)
             && !self.hero.swallowed
             // Falling through trap door calls goto_level, and goto_level does
             // its own pickup() call.
@@ -1046,14 +1046,14 @@ impl Game {
     /// C: trap.c:float_down()
     fn hero_lands(&mut self, trap: Option<usize>, told: bool, extrinsic_mask: WornSlots) {
         let level = self.hero.level;
-        if self.is_air_plane(level) {
+        if self.topology.is_air_plane(level) {
             self.you("begin to tumble in place.");
             return;
         }
         if told {
             return;
         }
-        if self.is_water_plane(level) {
+        if self.topology.is_water_plane(level) {
             self.you_feel("heavier.");
             return;
         }

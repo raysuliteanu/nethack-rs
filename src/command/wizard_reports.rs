@@ -407,7 +407,7 @@ impl Game {
     /// C: wizcmds.c:wiz_throwranges()
     pub(super) fn show_throw_ranges_command(&mut self) -> i32 {
         use crate::combat::hero_throwing::Toss;
-        let recoils = self.is_air_plane(self.hero.level) || self.levitation();
+        let recoils = self.topology.is_air_plane(self.hero.level) || self.levitation();
         let mut lines = vec![
             "throw/hurtle range calculations:".to_owned(),
             format!(

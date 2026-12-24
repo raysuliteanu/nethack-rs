@@ -173,7 +173,7 @@ impl Game {
             self.you("kick at the side of the pit.");
             return ECMD_TIME;
         }
-        let in_air = self.is_air_plane(self.hero.level);
+        let in_air = self.topology.is_air_plane(self.hero.level);
         if self.levitation() {
             let (back_x, back_y) = (hero.x - dx, hero.y - dy);
             // Doors can be opened while levitating, so they must be reachable
@@ -230,7 +230,7 @@ impl Game {
         if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && (!self.levitation()
                 || in_air
-                || self.is_water_plane(self.hero.level)
+                || self.topology.is_water_plane(self.hero.level)
                 || self.object_kind_at(BOULDER, x, y))
         {
             // Formatted object name matters only if the kick hurts.
@@ -295,7 +295,7 @@ impl Game {
             }
         }
         // Recoil if floating.
-        if (self.is_air_plane(self.hero.level) || self.levitation())
+        if (self.topology.is_air_plane(self.hero.level) || self.levitation())
             && self.context.action.hero_moved
         {
             let own = self.creature_type(Creature::Hero).corpse_weight as i32
@@ -930,7 +930,7 @@ impl Game {
         if self.is_pool(x, y) {
             // You're in the water too; significantly reduce range.
             range = range / 3 + 1; // {1,2}=>1, {3,4,5}=>2, {6,7,8}=>3.
-        } else if self.is_air_plane(level) || self.is_water_plane(level) {
+        } else if self.topology.is_air_plane(level) || self.topology.is_water_plane(level) {
             // You're in air, since it's no pool.
             range += self.rng.roll(3);
         } else {
@@ -1141,7 +1141,9 @@ impl Game {
             let turns = 5 + self.rng.roll(5);
             self.set_wounded_legs(RIGHT_SIDE, turns);
         }
-        if (self.is_air_plane(self.hero.level) || self.levitation()) && self.rng.below(2) != 0 {
+        if (self.topology.is_air_plane(self.hero.level) || self.levitation())
+            && self.rng.below(2) != 0
+        {
             self.hurtle(-self.hero.dx, -self.hero.dy, 1, true);
         }
     }
@@ -1183,7 +1185,7 @@ impl Game {
         let cause = format!("kicking {what}");
         let damage = self.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, Killer::By(&cause));
-        if self.is_air_plane(self.hero.level) || self.levitation() {
+        if self.topology.is_air_plane(self.hero.level) || self.levitation() {
             let range = self.rng.range(2, 4); // Assume it's heavy.
             self.hurtle(-self.hero.dx, -self.hero.dy, range, true);
         }

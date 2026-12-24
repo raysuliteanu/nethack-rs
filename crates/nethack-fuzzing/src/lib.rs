@@ -182,7 +182,7 @@ pub fn bones(input: &[u8]) -> bool {
 fn bones_level(game: &Game) -> LevelAddress {
     (2..)
         .map(|level| LevelAddress { dungeon: 0, level })
-        .find(|&level| !game.no_bones_on_level(level))
+        .find(|&level| !game.topology.no_bones_on_level(level))
         .expect("the Dungeons of Doom have levels for bones")
 }
 

@@ -400,7 +400,7 @@ impl Game {
             return ECMD_OK;
         }
         if in_water {
-            if !self.underwater() && !self.is_water_plane(self.hero.level) {
+            if !self.underwater() && !self.topology.is_water_plane(self.hero.level) {
                 self.print_message("A splash tetra you are not.");
                 return ECMD_OK;
             }
@@ -488,9 +488,10 @@ impl Game {
             || (self.hero.trap_turns != 0 && self.hero.trap_type.0 >= TT_LAVA.0)
         {
             self.sit_in_trap(trap);
-        } else if (self.underwater() || self.is_water_plane(self.hero.level)) && !t.eggs_in_water()
+        } else if (self.underwater() || self.topology.is_water_plane(self.hero.level))
+            && !t.eggs_in_water()
         {
-            if self.is_water_plane(self.hero.level) {
+            if self.topology.is_water_plane(self.hero.level) {
                 self.there("are no cushions floating nearby.");
             } else {
                 self.you("sit down on the muddy bottom.");

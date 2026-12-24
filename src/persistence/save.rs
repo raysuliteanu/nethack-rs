@@ -1174,7 +1174,7 @@ mod tests {
         let (mut game, written) = recorded_game(true, b"y");
         let level = (2..)
             .map(|level| LevelAddress { dungeon: 0, level })
-            .find(|&level| !game.no_bones_on_level(level))
+            .find(|&level| !game.topology.no_bones_on_level(level))
             .expect("the Dungeons of Doom have levels for bones");
         game.go_to_new_level(Path::new(crate::REFERENCE_DAT_DIR), level, Some(1))
             .expect("seed 1 makes the level");

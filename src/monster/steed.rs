@@ -865,7 +865,7 @@ impl Game {
     fn steed_left_in_liquid(&mut self, steed: MonsterId) {
         let hero = self.hero.position;
         let t = self.monster_type_of(steed);
-        if !t.grounded(self.has_ceiling(self.hero.level)) {
+        if !t.grounded(self.topology.has_ceiling(self.hero.level)) {
             return;
         }
         let survives = if self.is_pool(hero.x, hero.y) {

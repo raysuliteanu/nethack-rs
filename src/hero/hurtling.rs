@@ -161,7 +161,7 @@ impl Game {
                 self.hero_enters_water();
                 return false;
             }
-            if !self.is_water_plane(self.hero.level) && !stopping_short {
+            if !self.topology.is_water_plane(self.hero.level) && !stopping_short {
                 let what = an(if self.is_moat(x, y) { "moat" } else { "pool" });
                 self.message_no_repeat(&format!("You move over {what}."));
             }

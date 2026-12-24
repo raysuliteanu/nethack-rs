@@ -204,7 +204,7 @@ impl Game {
         }
         let level = self.hero.level;
         let hero = self.hero.position;
-        let air = self.is_air_plane(level);
+        let air = self.topology.is_air_plane(level);
         let verb = if air || self.hero.underwater {
             "slip"
         } else if fatal {
@@ -218,7 +218,7 @@ impl Game {
         let dropped = if self.hero.swallowed {
             format!("Oops!  {what} out of your reach!")
         } else if air
-            || self.is_water_plane(level)
+            || self.topology.is_water_plane(level)
             || (terrain as i8) < Terrain::IronBars as i8
             || terrain as i8 >= Terrain::Ice as i8
         {
