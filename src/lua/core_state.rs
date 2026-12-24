@@ -117,14 +117,6 @@ impl Game {
         Ok(())
     }
 
-    /// Closes the core Lua state and the quest-text one.
-    /// C: nhlua.c:l_nhcore_done()
-    /// C: questpgr.c:free_questpager()
-    pub(crate) fn core_done(&mut self) {
-        self.core_script.state = None;
-        self.core_script.quest_texts = None;
-    }
-
     /// Calls `nhcore[name]` for core callback `callback_index`; one that is not a
     /// function is not looked up again.
     ///
@@ -342,6 +334,16 @@ impl Game {
             ffi::lua_settop(state, 0);
             (*cell).set(std::ptr::null_mut());
         }
+    }
+}
+
+impl CoreScript {
+    /// Closes the core Lua state and the quest-text one.
+    /// C: nhlua.c:l_nhcore_done()
+    /// C: questpgr.c:free_questpager()
+    pub(crate) fn close(&mut self) {
+        self.state = None;
+        self.quest_texts = None;
     }
 }
 

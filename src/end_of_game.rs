@@ -816,7 +816,7 @@ impl Game {
     pub(crate) fn leave_program(&mut self) -> ! {
         self.program.state.in_move_loop = false;
         self.core_call(crate::lua::core_state::NHCORE_GAME_EXIT);
-        self.core_done();
+        self.core_script.close();
         self.end_program();
     }
 
