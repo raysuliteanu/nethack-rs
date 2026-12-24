@@ -215,6 +215,17 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
             game.number_in(count, 0..=25, "MAXPLAYERS (maximum is 25)", 5);
         true
     }),
+    // Checked as C checks it; nothing reads it until newgame()'s limit on
+    // rerolls is ported.
+    ("MAX_REROLL_RATE", 10, true, |game, value| {
+        game.number_in(
+            leading_integer(value),
+            0..=255,
+            "MAX_REROLL_RATE (maximum is 255)",
+            10,
+        );
+        true
+    }),
     ("PERSMAX", 7, true, |game, value| {
         let count = leading_integer(value);
         game.options.system.entries_per_player =
@@ -612,6 +623,7 @@ impl Game {
     /// C: cfgfiles.c:cnf_line_SEDUCE()
     /// C: cfgfiles.c:cnf_line_HIDEUSAGE()
     /// C: cfgfiles.c:cnf_line_MAXPLAYERS()
+    /// C: cfgfiles.c:cnf_line_MAX_REROLL_RATE()
     /// C: cfgfiles.c:cnf_line_PERSMAX()
     /// C: cfgfiles.c:cnf_line_PERS_IS_UID()
     /// C: cfgfiles.c:cnf_line_ENTRYMAX()
