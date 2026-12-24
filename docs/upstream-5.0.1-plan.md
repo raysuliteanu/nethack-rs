@@ -1,6 +1,8 @@
 # Moving the port to NetHack 5.0.1
 
-Status: proposed on 2026-12-24. Nothing here is started. Tracked as NH-143.
+Status: approved on 2026-12-24 ([ADR 0020](adr/0020-move-to-nethack-5.0.1.md)).
+Tracked as NH-143, with a task per step (NH-146 to NH-164, label
+`upstream-5.0.1`).
 
 The port matches NetHack 5.0.0 (commit `16ff59115`). Upstream released
 5.0.1 on 2026-12-23 (tag `NetHack-5.0.1_Release`). This plan moves the port
@@ -83,8 +85,8 @@ phase has the comparison that turns green at its end.
 1. Release 0.2.0.
 2. **Keep 5.0.0 saves.** Record a corpus of save and bones files written
    by C 5.0.0 and by the port (the save sweeps' own games), outside
-   `reference/`, with a manifest. After the pin moves nothing can make
-   them again, and phase 5 needs them.
+   `reference/`, with a manifest: `oracle/saves-5.0.0/`, made by
+   `just save-corpus` on macOS and Linux. Phase 5 uses them.
 3. An ADR for the move: outright, what happens to 5.0.0 saves, Lua 5.5.1.
 
 ### 1. The oracle
@@ -167,20 +169,17 @@ behaviour that no comparison exercises.
   `ARCHITECTURE.md`, `install.md`, `oracle-workflow.md`.
 - Release 0.3.0.
 
-## Decisions to make first
+## Decided
 
-1. **Where the work lives while comparisons fail.** From phase 1 to the
-   end of phase 5, `just verify` cannot pass, so `main` would be red in CI
-   if the work were pushed as it goes. Recommended: the work goes to a
-   bookmark `nethack-5.0.1`, pushed for safety and for CI to build it, and
-   `main` moves to it in one step at the exit. It is the one case for a
-   branch in this repository. The alternative is to keep it local until
-   the exit, which leaves days of work on one machine.
-2. **5.0.0 saves.** Recommended: the port reads them exactly where C 5.0.1
-   does, and writes 5.0.1 files only.
-3. **Added functions the port has no use for** (other platforms' ports,
-   configuration it does not read): recorded as coverage exceptions with
-   the reason, as for 5.0.0.
+1. The work goes to the bookmark `nethack-5.0.1`, pushed as it goes, and
+   `main` moves to it in one step at the exit.
+2. The port reads 5.0.0 saves exactly where C 5.0.1 does, and writes 5.0.1
+   files only.
+3. Added functions the port has no use for are coverage exceptions, with
+   the reason.
+
+The corpus of phase 0 is a convenience and not the only way back: the
+0.2.0 tag builds the 5.0.0 port, and upstream's 5.0.0 tag the C game.
 
 ## Size and risks
 

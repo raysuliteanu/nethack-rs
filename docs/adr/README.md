@@ -21,3 +21,4 @@
 | [0017](0017-c-markers-many-to-many.md) | The C: markers become a many-to-many index | accepted |
 | [0018](0018-c-widths-stay-in-stage-2.md) | C's integer widths and capacities stay through stage 2 | accepted |
 | [0019](0019-three-crates.md) | Three crates for the game in stage 2 | accepted |
+| [0020](0020-move-to-nethack-5.0.1.md) | The port moves to NetHack 5.0.1 outright | accepted |
