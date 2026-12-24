@@ -285,10 +285,10 @@ fn oracles_file(source: &[u8]) -> Vec<u8> {
 #[derive(Default)]
 pub(crate) struct OracleOffsets(pub(crate) Option<Vec<usize>>);
 
-impl Game {
+impl OracleOffsets {
     /// Reads where each oracle is in their file.
     /// C: rumors.c:init_oracles()
-    fn load_oracles(&mut self, file: &[u8]) {
+    fn load(&mut self, file: &[u8]) {
         let mut position = 0;
         read_line(file, &mut position, BUFSZ); // Skip "don't edit" comment.
         let number = |line: Option<Vec<u8>>, radix| {
@@ -297,13 +297,15 @@ impl Game {
             usize::from_str_radix(line.trim(), radix).expect("a number in the oracles file")
         };
         let count = number(read_line(file, &mut position, BUFSZ), 10);
-        self.dungeon_state.oracle_offsets.0 = Some(
+        self.0 = Some(
             (0..count)
                 .map(|_| number(read_line(file, &mut position, BUFSZ), 16))
                 .collect(),
         );
     }
+}
 
+impl Game {
     /// The Oracle speaks: the `special` oracle, or one that the hero has not
     /// heard.
     /// C: rumors.c:outoracle()
@@ -311,7 +313,7 @@ impl Game {
         use crate::interface::window::{TextAttribute, WindowKind};
         let file = self.data_file("oracles");
         if self.dungeon_state.oracle_offsets.0.is_none() {
-            self.load_oracles(&file);
+            self.dungeon_state.oracle_offsets.load(&file);
         }
         let count = self
             .dungeon_state
@@ -706,13 +708,9 @@ mod tests {
     #[test]
     fn oracles_file_gives_where_each_oracle_is() {
         let file = oracles_file(b"# comment\n-----\nfirst\n-----\nsecond\nline\n-----\n");
-        let mut game = Game::new(1, 1);
-        game.load_oracles(&file);
-        let offsets = game
-            .dungeon_state
-            .oracle_offsets
-            .0
-            .expect("the file was read");
+        let mut offsets = OracleOffsets::default();
+        offsets.load(&file);
+        let offsets = offsets.0.expect("the file was read");
         assert_eq!(offsets.len(), 3);
         let mut position = offsets[2];
         let line = read_line(&file, &mut position, BUFSZ).expect("the second oracle");
