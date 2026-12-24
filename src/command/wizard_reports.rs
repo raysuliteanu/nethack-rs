@@ -504,11 +504,14 @@ impl Game {
     pub(super) fn show_custom_glyphs_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        self.add_menu_heading(
-            win,
+        let tabs = self.options.instance_flags.menu_tab_sep;
+        let heading = if tabs {
+            "glyph\tglyph identifier\tsym\tclr\tcustomcolor\tunicode\tutf8"
+        } else {
             "    glyph  glyph identifier                             \
-             sym   clr customcolor unicode utf8",
-        );
+             sym   clr customcolor unicode utf8"
+        };
+        self.add_menu_heading(win, heading);
         let colors = self.options.instance_flags.color_count;
         let set = &self.display.symbols.sets[GraphicsSet::Primary as usize];
         let mut title = format!(
@@ -530,14 +533,23 @@ impl Game {
                 continue;
             };
             let symbol = self.display.symbols.shown_symbols[map.symbol_index as usize];
-            let mut text = format!(
-                "[{glyph:04}] {name:<44} '\\{symbol:03}' {:02} {:011x} ",
-                map.color, map.custom_color
-            );
+            let mut text = if tabs {
+                format!(
+                    "[{glyph:04}]\t{name}\t'\\{symbol:03}'\t{:02}\t{:011x}\t",
+                    map.color, map.custom_color
+                )
+            } else {
+                format!(
+                    "[{glyph:04}] {name:<45}'\\{symbol:03}' {:02} {:011x} ",
+                    map.color, map.custom_color
+                )
+            };
             if let Some(character) = map.character {
                 text.push_str(&format!("U+{:04x}", u32::from(character)));
+                let mut separator = if tabs { '\t' } else { ' ' };
                 for byte in character.encode_utf8(&mut [0; 4]).bytes() {
-                    text.push_str(&format!(" <{byte}>"));
+                    text.push_str(&format!("{separator}<{byte}>"));
+                    separator = ' ';
                 }
             }
             self.add_choice(win, 0, &text, MENU_ITEMFLAGS_NONE);
