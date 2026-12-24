@@ -867,7 +867,7 @@ impl Game {
         let floor = self.restore_objects(reader, source, false)?;
         self.place_restored_objects(floor)?;
         self.level.buried_objects = self.restore_objects(reader, source, false)?;
-        self.bill_objects = self.restore_objects(reader, source, false)?;
+        self.off_level_lists.bill_objects = self.restore_objects(reader, source, false)?;
         self.restore_engravings(reader)?;
         self.restore_level_monsters(elapsed, source)?;
         for _ in 0..reader.count()? {
@@ -1219,8 +1219,10 @@ impl Game {
                 self.set_worn(Some(id), mask);
             }
         }
-        self.migrating_objects = self.restore_objects(reader, LevelSource::Game, false)?;
-        self.migrating_monsters = self.restore_monsters(reader, LevelSource::Game)?;
+        self.off_level_lists.migrating_objects =
+            self.restore_objects(reader, LevelSource::Game, false)?;
+        self.off_level_lists.migrating_monsters =
+            self.restore_monsters(reader, LevelSource::Game)?;
         for vitals in &mut self.monster_vitals {
             *vitals = reader.structure(MonsterVitals::default())?;
         }

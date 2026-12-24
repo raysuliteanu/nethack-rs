@@ -92,13 +92,13 @@ impl Game {
                 let segments = self.monster_leave(monster);
                 self.release_monster(monster);
                 let moves = self.clock.moves;
-                let next = self.following_pets;
+                let next = self.off_level_lists.following_pets;
                 let m = self.monsters.get_mut(monster);
                 m.next = next;
                 m.position = Coord { x: 0, y: 0 }; // mx == 0 implies migrating.
                 m.worm_number = segments;
                 m.last_move = moves;
-                self.following_pets = Some(monster);
+                self.off_level_lists.following_pets = Some(monster);
             } else if self.stays_accessible(monster) {
                 let here = self.hero.level;
                 self.migrate_to_level(monster, here, MIGR_EXACT_XY);
@@ -145,8 +145,8 @@ impl Game {
         // first, so that those accompanying the hero can't steal them.
         self.place_migrating_monsters(true, &mut failed);
         // Pets and any others who accompany the hero.
-        while let Some(monster) = self.following_pets {
-            self.following_pets = self.monsters.get(monster).next;
+        while let Some(monster) = self.off_level_lists.following_pets {
+            self.off_level_lists.following_pets = self.monsters.get(monster).next;
             self.monster_arrives(monster, true, &mut failed);
         }
         // Time for migrating monsters to arrive.
@@ -172,7 +172,10 @@ impl Game {
     /// if `exact`, else the others.
     fn place_migrating_monsters(&mut self, exact: bool, failed: &mut Vec<MonsterId>) {
         let here = self.hero.level;
-        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+        for monster in self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters)
+        {
             let m = self.monsters.get(monster);
             if m.believed_hero_position
                 != (Coord {
@@ -184,12 +187,12 @@ impl Game {
                 continue;
             }
             let next = m.next;
-            if self.migrating_monsters == Some(monster) {
-                self.migrating_monsters = next;
+            if self.off_level_lists.migrating_monsters == Some(monster) {
+                self.off_level_lists.migrating_monsters = next;
             } else {
                 let previous = self
                     .monsters
-                    .monster_chain(self.migrating_monsters)
+                    .monster_chain(self.off_level_lists.migrating_monsters)
                     .into_iter()
                     .find(|&p| self.monsters.get(p).next == Some(monster))
                     .expect("it is in the list");

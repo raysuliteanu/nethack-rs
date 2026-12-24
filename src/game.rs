@@ -636,6 +636,24 @@ impl Default for Clock {
     }
 }
 
+/// The lists of objects and monsters that are on no level's map: those moving
+/// to another level, used-up objects on a shop bill, and the pets following
+/// the hero.
+#[derive(Default)]
+pub struct OffLevelLists {
+    /// Objects moving to another level, and used-up objects on a shop bill.
+    /// C: gm.migrating_objs
+    pub migrating_objects: Option<ObjectId>,
+    /// C: gb.billobjs
+    pub(crate) bill_objects: Option<ObjectId>,
+    /// Monsters moving to another level, and those following the hero
+    /// there.
+    /// C: gm.migrating_mons
+    pub migrating_monsters: Option<MonsterId>,
+    /// C: gm.mydogs
+    pub(crate) following_pets: Option<MonsterId>,
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -788,17 +806,9 @@ pub struct Game {
     /// The running program: its state, its files and lock, the process and
     /// what it exits with.
     pub program: crate::program::Program,
-    /// Objects moving to another level, and used-up objects on a shop bill.
-    /// C: gm.migrating_objs
-    pub migrating_objects: Option<ObjectId>,
-    /// C: gb.billobjs
-    pub(crate) bill_objects: Option<ObjectId>,
-    /// Monsters moving to another level, and those following the hero
-    /// there.
-    /// C: gm.migrating_mons
-    pub migrating_monsters: Option<MonsterId>,
-    /// C: gm.mydogs
-    pub(crate) following_pets: Option<MonsterId>,
+    /// The objects and monsters on no level's map: moving to another level,
+    /// on a shop bill, or following the hero.
+    pub off_level_lists: OffLevelLists,
     /// In timeout order.
     /// C: gt.timer_base
     pub timers: Vec<crate::timer::Timer>,
@@ -1031,10 +1041,7 @@ impl Game {
             vision: Box::default(),
             display_state: DisplayState::default(),
             program: Default::default(),
-            migrating_objects: None,
-            bill_objects: None,
-            migrating_monsters: None,
-            following_pets: None,
+            off_level_lists: OffLevelLists::default(),
             timers: Vec::new(),
             next_timer_id: 1,
             level_generation: Default::default(),

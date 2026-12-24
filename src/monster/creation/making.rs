@@ -1019,7 +1019,7 @@ impl Game {
                 m.strategy |= STRAT_APPEARMSG;
             }
         }
-        if allow_inventory && self.migrating_objects.is_some() {
+        if allow_inventory && self.off_level_lists.migrating_objects.is_some() {
             // In case of waiting items.
             self.deliver_object_to_monster(monster, false);
         }
@@ -1105,7 +1105,10 @@ impl Game {
             .union(M2_DEMON)
             .union(M2_GIANT);
         let at_crime_scene = self.topology.in_mines(self.hero.level);
-        for object in self.objects.object_chain(self.migrating_objects) {
+        for object in self
+            .objects
+            .object_chain(self.off_level_lists.migrating_objects)
+        {
             let o = self.objects.get(object);
             // The destination code.
             if o.worn_mask.bits() & 0x7fff & MIGR_TO_SPECIES == 0 {

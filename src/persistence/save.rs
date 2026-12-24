@@ -73,11 +73,11 @@ impl Game {
     pub(crate) fn monster_is_local(&self, monster: MonsterId) -> bool {
         !self
             .monsters
-            .monster_chain(self.migrating_monsters)
+            .monster_chain(self.off_level_lists.migrating_monsters)
             .contains(&monster)
             && !self
                 .monsters
-                .monster_chain(self.following_pets)
+                .monster_chain(self.off_level_lists.following_pets)
                 .contains(&monster)
     }
 
@@ -91,7 +91,10 @@ impl Game {
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
         };
         let mut kept: Vec<MonsterId> = Vec::new();
-        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+        for monster in self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters)
+        {
             let m = self.monsters.get(monster);
             if m.is_wizard
                 || in_endgame(self, m.believed_hero_position.x, m.believed_hero_position.y)
@@ -109,7 +112,7 @@ impl Game {
             }
             self.monsters.remove(monster);
         }
-        self.migrating_monsters = kept.first().copied();
+        self.off_level_lists.migrating_monsters = kept.first().copied();
         for pair in kept.windows(2) {
             self.monsters.get_mut(pair[0]).next = Some(pair[1]);
         }
@@ -118,7 +121,10 @@ impl Game {
         }
 
         let mut kept: Vec<ObjectId> = Vec::new();
-        for object in self.objects.object_chain(self.migrating_objects) {
+        for object in self
+            .objects
+            .object_chain(self.off_level_lists.migrating_objects)
+        {
             let o = self.objects.get(object);
             if in_endgame(self, o.position.x, o.position.y) {
                 kept.push(object);
@@ -130,7 +136,7 @@ impl Game {
             o.worn_mask = WornSlots::empty();
             self.free_object_tree(object);
         }
-        self.migrating_objects = kept.first().copied();
+        self.off_level_lists.migrating_objects = kept.first().copied();
         for pair in kept.windows(2) {
             self.objects.get_mut(pair[0]).next = Some(pair[1]);
         }
@@ -479,7 +485,7 @@ impl Game {
         writer.bytes(&[0; crate::dungeon::trap::TRAP_C_SIZE]);
         self.save_objects(writer, self.level.floor_objects, free);
         self.save_objects(writer, self.level.buried_objects, free);
-        self.save_objects(writer, self.bill_objects, free);
+        self.save_objects(writer, self.off_level_lists.bill_objects, free);
         self.save_engravings(writer);
         writer.i32(self.level.damage.len() as i32);
         for damage in &mut self.level.damage {
@@ -506,7 +512,7 @@ impl Game {
         }
         if free {
             self.init_hero_track();
-            self.bill_objects = None;
+            self.off_level_lists.bill_objects = None;
             // C then clears the level structures and zeroes the rooms
             // (UB-020); the port's next level starts from a new `Level`.
             self.level = crate::dungeon::level::Level::default();
@@ -530,7 +536,7 @@ impl Game {
             self.drop_saved_objects(self.monsters.get(monster).inventory);
             self.drop_saved_monster(monster);
         }
-        let bill = self.bill_objects.take();
+        let bill = self.off_level_lists.bill_objects.take();
         for head in [self.level.floor_objects, self.level.buried_objects, bill] {
             self.drop_saved_objects(head);
         }
@@ -798,11 +804,11 @@ impl Game {
             }
         }
         writer.end_of_list();
-        self.save_objects(writer, self.migrating_objects, free);
-        self.save_monsters(writer, self.migrating_monsters, free);
+        self.save_objects(writer, self.off_level_lists.migrating_objects, free);
+        self.save_monsters(writer, self.off_level_lists.migrating_monsters, free);
         if free {
-            (self.inventory, self.migrating_objects) = (None, None);
-            self.migrating_monsters = None;
+            (self.inventory, self.off_level_lists.migrating_objects) = (None, None);
+            self.off_level_lists.migrating_monsters = None;
             self.worn = Default::default();
         }
         for vitals in &mut self.monster_vitals {

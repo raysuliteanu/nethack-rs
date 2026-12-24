@@ -981,7 +981,9 @@ impl Game {
         // sound).
         let close = [self.hero.stuck_to, self.hero.steed];
         let local = self.monsters.monster_chain(self.level.monsters);
-        let migrating = self.monsters.monster_chain(self.migrating_monsters);
+        let migrating = self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters);
         for monster in local.into_iter().filter(|&m| !close.contains(&Some(m))) {
             self.monsters.get_mut(monster).ever_seen = false;
         }

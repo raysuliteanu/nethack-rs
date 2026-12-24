@@ -549,11 +549,11 @@ impl crate::game::Game {
         self.discard_monster_inventory(id, false);
         let monster = self.monsters.get(id);
         let (next, species) = (monster.next, monster.species);
-        if self.migrating_monsters == Some(id) {
-            self.migrating_monsters = next;
+        if self.off_level_lists.migrating_monsters == Some(id) {
+            self.off_level_lists.migrating_monsters = next;
         }
-        if self.following_pets == Some(id) {
-            self.following_pets = next;
+        if self.off_level_lists.following_pets == Some(id) {
+            self.off_level_lists.following_pets = next;
         }
         let kind = self.monster_types[species.index()];
         self.detach_monster(id, &kind, false);
@@ -653,8 +653,8 @@ impl crate::game::Game {
     /// Takes monster `id` off the level, onto the migrating monsters.
     fn release_monster_to_migrating(&mut self, id: crate::game::MonsterId) {
         self.release_monster(id);
-        self.monsters.get_mut(id).next = self.migrating_monsters;
-        self.migrating_monsters = Some(id);
+        self.monsters.get_mut(id).next = self.off_level_lists.migrating_monsters;
+        self.off_level_lists.migrating_monsters = Some(id);
     }
 
     /// Sends monster `id` to level `to_level`, to arrive at a place of kind

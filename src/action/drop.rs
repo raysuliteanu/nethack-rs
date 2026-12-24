@@ -1729,7 +1729,10 @@ impl Game {
     /// C: dothrow.c:breaks()
     pub(crate) fn deliver_objects(&mut self, near_hero: bool) {
         let hero_level = self.hero.level;
-        for object in self.objects.object_chain(self.migrating_objects) {
+        for object in self
+            .objects
+            .object_chain(self.off_level_lists.migrating_objects)
+        {
             let o = self.objects.get(object);
             if o.position.x != hero_level.dungeon || o.position.y != hero_level.level {
                 continue;

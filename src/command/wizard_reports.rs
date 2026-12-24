@@ -862,8 +862,12 @@ impl Game {
             ("invent", self.inventory, true),
             ("fobj", self.level.floor_objects, true),
             ("buried", self.level.buried_objects, false),
-            ("migrating obj", self.migrating_objects, false),
-            ("billobjs", self.bill_objects, false),
+            (
+                "migrating obj",
+                self.off_level_lists.migrating_objects,
+                false,
+            ),
+            ("billobjs", self.off_level_lists.bill_objects, false),
         ] {
             let mut tally = Tally::default();
             self.tally_objects(head, &mut tally);
@@ -874,7 +878,7 @@ impl Game {
         }
         for (what, head) in [
             ("minvent", self.level.monsters),
-            ("migrating minvent", self.migrating_monsters),
+            ("migrating minvent", self.off_level_lists.migrating_monsters),
         ] {
             let mut tally = Tally::default();
             for monster in monsters(self, head) {
@@ -901,7 +905,7 @@ impl Game {
         lines.push(format!("  Monsters, base size {}", c_size::MONSTER));
         for (what, head, here) in [
             ("fmon", self.level.monsters, true),
-            ("migrating", self.migrating_monsters, false),
+            ("migrating", self.off_level_lists.migrating_monsters, false),
         ] {
             let mut tally = Tally::default();
             for monster in monsters(self, head) {
@@ -1014,9 +1018,9 @@ impl Game {
             self.inventory,
             self.level.floor_objects,
             self.level.buried_objects,
-            self.migrating_objects,
+            self.off_level_lists.migrating_objects,
         ];
-        for head in [self.level.monsters, self.migrating_monsters] {
+        for head in [self.level.monsters, self.off_level_lists.migrating_monsters] {
             for monster in self.monsters.monster_chain(head) {
                 heads.push(self.monsters.get(monster).inventory);
             }

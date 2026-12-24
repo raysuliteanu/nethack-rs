@@ -1061,7 +1061,7 @@ impl Game {
         let here = self.hero.level;
         let mut travelers: Vec<(char, MonsterId)> = self
             .monsters
-            .monster_chain(self.migrating_monsters)
+            .monster_chain(self.off_level_lists.migrating_monsters)
             .into_iter()
             .map(|id| {
                 let m = self.monsters.get(id);
@@ -1208,7 +1208,10 @@ impl Game {
             }
         }
         let here = self.hero.level;
-        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+        for monster in self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters)
+        {
             let m = self.monsters.get(monster);
             let belongs = m.extensions.as_ref().is_some_and(|x| {
                 let shop = x.shopkeeper.as_ref().map(|s| s.shop_level);
@@ -1249,10 +1252,12 @@ impl Game {
             self.settle_bill(Some(monster));
         }
         if migrating {
-            let chain = self.monsters.monster_chain(self.migrating_monsters);
+            let chain = self
+                .monsters
+                .monster_chain(self.off_level_lists.migrating_monsters);
             let next = self.monsters.get(monster).next;
             match chain.iter().position(|&m| m == monster) {
-                Some(0) => self.migrating_monsters = next,
+                Some(0) => self.off_level_lists.migrating_monsters = next,
                 Some(at) => self.monsters.get_mut(chain[at - 1]).next = next,
                 None => {}
             }

@@ -245,7 +245,7 @@ impl Game {
         {
             self.objects.get_mut(thrown).unpaid = false;
         }
-        for head in [self.level.monsters, self.migrating_monsters] {
+        for head in [self.level.monsters, self.off_level_lists.migrating_monsters] {
             for monster in self.monsters.monster_chain(head) {
                 let inventory = self.monsters.get(monster).inventory;
                 self.clear_unpaid(shopkeeper, inventory);
@@ -253,7 +253,7 @@ impl Game {
         }
         self.clear_no_charge(shopkeeper, floor);
         self.clear_no_charge(shopkeeper, buried);
-        while let Some(object) = self.bill_objects {
+        while let Some(object) = self.off_level_lists.bill_objects {
             self.extract_object(object);
             self.free_object(object);
         }
@@ -861,14 +861,14 @@ impl Game {
         if self.objects.get(object).timer_count != 0 {
             self.object_stop_timers(object);
         }
-        let next = self.bill_objects;
+        let next = self.off_level_lists.bill_objects;
         let o = self.objects.get_mut(object);
         o.next = next;
         o.location = OBJ_ONBILL;
         // If hero drinks a shopkeeper's potion, POT_... may be in use.
         o.in_use = false;
         o.bypass = false;
-        self.bill_objects = Some(object);
+        self.off_level_lists.bill_objects = Some(object);
     }
 
     /// Bills what `container` holds.

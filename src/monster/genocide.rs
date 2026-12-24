@@ -487,7 +487,7 @@ impl Game {
         }
         self.kill_eggs(self.inventory);
         self.kill_eggs(self.level.floor_objects);
-        self.kill_eggs(self.migrating_objects);
+        self.kill_eggs(self.off_level_lists.migrating_objects);
         self.kill_eggs(self.level.buried_objects);
     }
 

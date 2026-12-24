@@ -712,7 +712,10 @@ impl Game {
         if in_play {
             // Those who belong here, but are away.
             let here = self.hero.level;
-            for id in self.monsters.monster_chain(self.migrating_monsters) {
+            for id in self
+                .monsters
+                .monster_chain(self.off_level_lists.migrating_monsters)
+            {
                 let m = self.monsters.get_mut(id);
                 let (guard, priest, shopkeeper) = (m.is_guard, m.is_priest, m.is_shopkeeper);
                 let Some(x) = m.extensions.as_mut() else {

@@ -177,9 +177,9 @@ classDiagram
   contained objects, or the relationship identifying an object's container.
 - **Buried Object (`Level::buried_objects`)** — An object hidden beneath the
   map and kept on the active level's separate buried-object chain.
-- **Migrating Object (`Game::migrating_objects`)** — An object in transit between
+- **Migrating Object (`OffLevelLists::migrating_objects`)** — An object in transit between
   levels, held outside the active level's floor lists.
-- **Shop Bill (`BillEntry`, `Game::bill_objects`)** — Records of unpaid or consumed
+- **Shop Bill (`BillEntry`, `OffLevelLists::bill_objects`)** — Records of unpaid or consumed
   merchandise and the objects associated with shop accounting.
 - **Object Discovery (`ObjectTypes::disco`)** — The per-game record of object
   types whose identities the hero has discovered.
@@ -199,7 +199,7 @@ classDiagram
   born and killed, extinction or genocide flags, and observation state.
 - **Monster Extension (`MonsterExtensions`)** — Optional role-specific data, including a
   given name or minion, priest, or shopkeeper state.
-- **Migrating Monster (`Game::migrating_monsters`)** — A monster moving toward
+- **Migrating Monster (`OffLevelLists::migrating_monsters`)** — A monster moving toward
   another level, held outside the active level's monster list.
 - **Long Worm (`Worms`)** — A monster with a head and a separately tracked
   chain of tail segments occupying multiple map coordinates.

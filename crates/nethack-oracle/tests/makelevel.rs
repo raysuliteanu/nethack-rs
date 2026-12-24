@@ -193,12 +193,12 @@ fn assert_level_matches_c_as(
     };
     assert_eq!(
         c_migrating_objs,
-        rust_object_list(&rust, rust.migrating_objects),
+        rust_object_list(&rust, rust.off_level_lists.migrating_objects),
         "{context}: migrating objects"
     );
     let rust_migrating = rust
         .monsters
-        .monster_chain(rust.migrating_monsters)
+        .monster_chain(rust.off_level_lists.migrating_monsters)
         .into_iter()
         .map(|id| rust.monsters.get(id).clone())
         .collect::<Vec<_>>();

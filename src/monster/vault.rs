@@ -334,11 +334,14 @@ impl Game {
         }
         // Look for a guard waiting to migrate to this level.
         let mut previous: Option<MonsterId> = None;
-        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+        for monster in self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters)
+        {
             if self.monsters.get(monster).is_guard && self.guard_info(monster).level == here {
                 let next = self.monsters.get(monster).next;
                 match previous {
-                    None => self.migrating_monsters = next,
+                    None => self.off_level_lists.migrating_monsters = next,
                     Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
                 let first = self.level.monsters.replace(monster);

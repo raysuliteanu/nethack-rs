@@ -523,7 +523,10 @@ impl Game {
     /// C: wizard.c:resurrect()
     fn fetch_migrating_wizard(&mut self) -> Option<MonsterId> {
         let mut previous: Option<MonsterId> = None;
-        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+        for monster in self
+            .monsters
+            .monster_chain(self.off_level_lists.migrating_monsters)
+        {
             let m = self.monsters.get(monster);
             let elapsed = self.clock.moves - m.last_move;
             if m.is_wizard && !self.monster_has_amulet(monster) && elapsed > 0 {
@@ -542,7 +545,7 @@ impl Game {
                     let next = m.next;
                     m.track[0].x = MIGR_WITH_HERO;
                     match previous {
-                        None => self.migrating_monsters = next,
+                        None => self.off_level_lists.migrating_monsters = next,
                         Some(previous) => self.monsters.get_mut(previous).next = next,
                     }
                     // If there is a second Wizard, he'll have to wait until

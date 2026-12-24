@@ -936,9 +936,9 @@ impl Game {
         let mut heads = vec![
             self.level.floor_objects,
             self.inventory,
-            self.migrating_objects,
+            self.off_level_lists.migrating_objects,
             self.level.buried_objects,
-            self.bill_objects,
+            self.off_level_lists.bill_objects,
         ];
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
@@ -954,7 +954,10 @@ impl Game {
                 x.corpse_species = i32::from(NON_PM.0);
             }
         }
-        for list in [self.migrating_monsters, self.following_pets] {
+        for list in [
+            self.off_level_lists.migrating_monsters,
+            self.off_level_lists.following_pets,
+        ] {
             for id in self.monsters.monster_chain(list) {
                 heads.push(self.monsters.get(id).inventory);
             }

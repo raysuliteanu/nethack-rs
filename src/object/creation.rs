@@ -1779,9 +1779,9 @@ impl Game {
                 self.object_mut(object).carrier = None;
             }
             OBJ_MIGRATING => {
-                let mut head = self.migrating_objects;
+                let mut head = self.off_level_lists.migrating_objects;
                 self.extract_from_chain(object, &mut head);
-                self.migrating_objects = head;
+                self.off_level_lists.migrating_objects = head;
             }
             OBJ_BURIED => {
                 let mut head = self.level.buried_objects;
@@ -1789,9 +1789,9 @@ impl Game {
                 self.level.buried_objects = head;
             }
             OBJ_ONBILL => {
-                let mut head = self.bill_objects;
+                let mut head = self.off_level_lists.bill_objects;
                 self.extract_from_chain(object, &mut head);
-                self.bill_objects = head;
+                self.off_level_lists.bill_objects = head;
             }
             OBJ_INVENT => self.remove_from_inventory(object),
             where_ => panic!("obj_extract_self, where={where_}"),
@@ -1924,14 +1924,14 @@ impl Game {
         assert_eq!(o.location, OBJ_FREE, "add_to_migration: obj not free");
         // C also stops the hero unlocking a container that leaves (Phase
         // 7.4.5).
-        let (head, hero_level) = (self.migrating_objects, self.hero.level);
+        let (head, hero_level) = (self.off_level_lists.migrating_objects, self.hero.level);
         let o = self.object_mut(object);
         o.no_charge = false;
         o.location = OBJ_MIGRATING;
         o.next = head;
         o.migrating_from_dungeon = hero_level.dungeon;
         o.migrating_from_level = hero_level.level;
-        self.migrating_objects = Some(object);
+        self.off_level_lists.migrating_objects = Some(object);
     }
 
     /// Buries free object `object`.
@@ -2315,9 +2315,9 @@ impl Game {
             OBJ_FLOOR => self.level.floor_objects,
             OBJ_CONTAINED => self.object(o.container.expect("contained")).contents,
             OBJ_MINVENT => self.monsters.get(o.carrier.expect("carried")).inventory,
-            OBJ_MIGRATING => self.migrating_objects,
+            OBJ_MIGRATING => self.off_level_lists.migrating_objects,
             OBJ_BURIED => self.level.buried_objects,
-            OBJ_ONBILL => self.bill_objects,
+            OBJ_ONBILL => self.off_level_lists.bill_objects,
             OBJ_INVENT => self.inventory,
             _ => None,
         };
@@ -2354,9 +2354,9 @@ impl Game {
                 repoint(&mut monster.inventory);
                 repoint(&mut monster.weapon);
             }
-            OBJ_MIGRATING => repoint(&mut self.migrating_objects),
+            OBJ_MIGRATING => repoint(&mut self.off_level_lists.migrating_objects),
             OBJ_BURIED => repoint(&mut self.level.buried_objects),
-            OBJ_ONBILL => repoint(&mut self.bill_objects),
+            OBJ_ONBILL => repoint(&mut self.off_level_lists.bill_objects),
             OBJ_INVENT => repoint(&mut self.inventory),
             _ => {}
         }
