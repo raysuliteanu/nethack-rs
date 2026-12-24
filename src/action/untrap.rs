@@ -604,7 +604,7 @@ impl Game {
         if !self.objects.get(container).trapped {
             let name = self.object_name(container);
             self.print_message(&format!("That {name} was not trapped."));
-            self.objects.get_mut(container).trap_known = false;
+            self.objects.get_mut(container).trap_known = true; // Known not trapped.
             return;
         }
         let mut skill = i32::from(self.current_attribute(A_DEX)) + self.hero.experience_level;
@@ -629,12 +629,16 @@ impl Game {
     pub(super) fn untrap_box(&mut self, container: ObjectId, sure: bool, confused: bool) {
         let o = self.objects.get(container);
         let (trapped, known, described) = (o.trapped, o.trap_known, o.description_known);
-        let odds = MAX_EXPERIENCE_LEVEL + 1 - self.hero.experience_level;
-        let found = (trapped && (sure || (!confused && self.rng.below(odds) < 10)))
-            || known
-            || (!sure && confused && self.rng.below(3) == 0);
         let name = self.object_name(container);
         let name = self.the(&name);
+        if known && !trapped {
+            self.you(&format!("know {name} is not trapped."));
+            return;
+        }
+        let odds = MAX_EXPERIENCE_LEVEL + 1 - self.hero.experience_level;
+        let found = (trapped && (sure || (!confused && self.rng.below(odds) < 10)))
+            || (known && trapped)
+            || (!sure && confused && self.rng.below(3) == 0);
         if !found {
             self.you(&format!("find no traps on {name}."));
             return;
@@ -677,7 +681,10 @@ impl Game {
         let boxes = if here {
             let pile = self.objects.next_here_chain(self.level.objects_at[index]);
             pile.into_iter()
-                .filter(|&o| matches!(self.objects.get(o).kind, LARGE_BOX | CHEST))
+                .filter(|&o| {
+                    let o = self.objects.get(o);
+                    matches!(o.kind, LARGE_BOX | CHEST) && !(o.trap_known && !o.trapped)
+                })
                 .take(2)
                 .count()
         } else {
@@ -699,10 +706,10 @@ impl Game {
                 while let Some(object) = next {
                     let o = self.objects.get(object);
                     next = o.next_here;
-                    if !matches!(o.kind, LARGE_BOX | CHEST) {
+                    if !matches!(o.kind, LARGE_BOX | CHEST) || (o.trap_known && !o.trapped) {
                         continue;
                     }
-                    let known = o.trap_known && o.description_known;
+                    let known = o.trap_known && o.trapped && o.description_known;
                     let query = if known {
                         let name = self
                             .fit_name(
