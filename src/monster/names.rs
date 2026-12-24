@@ -16,6 +16,8 @@ use crate::game::{Game, MonsterId};
 use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
+use crate::program::Program;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -533,27 +535,6 @@ impl Game {
         self.random_monster_name_and_code().0
     }
 
-    /// The name of a monster there is not.
-    /// C: do_name.c:bogusmon()
-    pub(crate) fn bogus_monster_name(&mut self) -> String {
-        self.bogus_monster_name_and_code().0
-    }
-
-    /// The name of a monster there is not, and the code in front of it for
-    /// what kind of name it is, if any.
-    /// C: do_name.c:bogusmon()
-    fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
-        const MD_PAD_BOGONS: usize = 20;
-        let name = self.random_text_line("bogusmon", MD_PAD_BOGONS, true);
-        if name.is_empty() {
-            return ("bogon".to_owned(), None);
-        }
-        match name.strip_prefix(['-', '_', '+', '|', '=']) {
-            Some(rest) => (rest.to_owned(), Some(name.as_bytes()[0])),
-            None => (name, None),
-        }
-    }
-
     /// [`Game::random_monster_name`], with a made-up monster's name code.
     /// C: do_name.c:rndmonnam()
     pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
@@ -574,12 +555,35 @@ impl Game {
             }
         };
         if name >= i32::from(SPECIAL_PM.0) {
-            return self.bogus_monster_name_and_code();
+            return self.program.bogus_monster_name_and_code(&mut self.rng);
         }
         let gender = self.rng.below_on_display_rng(2) as usize;
         let names = &self.catalog.monster_types[name as usize].names;
         let name = names[gender].or(names[2]).expect("a name");
         (name.to_owned(), None)
+    }
+}
+
+impl Program {
+    /// The name of a monster there is not.
+    /// C: do_name.c:bogusmon()
+    pub(crate) fn bogus_monster_name(&mut self, rng: &mut GameRng) -> String {
+        self.bogus_monster_name_and_code(rng).0
+    }
+
+    /// The name of a monster there is not, and the code in front of it for
+    /// what kind of name it is, if any.
+    /// C: do_name.c:bogusmon()
+    fn bogus_monster_name_and_code(&mut self, rng: &mut GameRng) -> (String, Option<u8>) {
+        const MD_PAD_BOGONS: usize = 20;
+        let name = self.random_text_line(rng, "bogusmon", MD_PAD_BOGONS, true);
+        if name.is_empty() {
+            return ("bogon".to_owned(), None);
+        }
+        match name.strip_prefix(['-', '_', '+', '|', '=']) {
+            Some(rest) => (rest.to_owned(), Some(name.as_bytes()[0])),
+            None => (name, None),
+        }
     }
 }
 

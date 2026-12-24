@@ -910,7 +910,9 @@ impl Game {
         }
         .to_owned();
         if self.hero.hallucination() {
-            what = crate::object::names::grammar::plural(&self.bogus_monster_name());
+            what = crate::object::names::grammar::plural(
+                &self.program.bogus_monster_name(&mut self.rng),
+            );
         }
         if !sees_caster {
             // Unseen caster fails or summons unseen critters, or unconscious

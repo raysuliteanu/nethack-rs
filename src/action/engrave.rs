@@ -1480,7 +1480,12 @@ impl Game {
         self.level.delete_engraving_at(x, y);
         let text = match text {
             Some(text) => text.to_owned(),
-            None => self.random_text_line("epitaph", crate::rumors::MD_PAD_RUMORS, false),
+            None => self.program.random_text_line(
+                &mut self.rng,
+                "epitaph",
+                crate::rumors::MD_PAD_RUMORS,
+                false,
+            ),
         };
         self.make_engraving_at(x, y, &text, None, 0, crate::action::engrave::HEADSTONE);
     }

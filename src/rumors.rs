@@ -459,17 +459,6 @@ impl Game {
         self.verbalize(&rumor);
     }
 
-    /// A random line of data file `name`, decrypted and unpadded, picked
-    /// with the core RNG, or with the display RNG if `display`.
-    /// C: rumors.c:get_rnd_text()
-    pub fn random_text_line(&mut self, name: &str, pad_length: usize, display: bool) -> String {
-        let file = self.program.data_file(name);
-        let mut position = 0;
-        // Skip the "don't edit" comment.
-        read_line(&file, &mut position, BUFSZ);
-        pick_line(&mut self.rng, &file, position, 0, pad_length, display)
-    }
-
     /// A random rumor: true for `truth` 1, false for -1, either for 0;
     /// fortune cookie rumors are skipped with `exclude_cookie`.
     /// C: rumors.c:getrumor()
@@ -523,7 +512,9 @@ impl Game {
             pristine = self.get_rumor(0, true);
         }
         if pristine.is_empty() {
-            pristine = self.random_text_line("engrave", MD_PAD_RUMORS, false);
+            pristine =
+                self.program
+                    .random_text_line(&mut self.rng, "engrave", MD_PAD_RUMORS, false);
         }
         let mut decrypted = pristine.clone().into_bytes();
         let count = (decrypted.len() / 4) as i32;
@@ -701,6 +692,23 @@ impl Program {
             }
         }
         entries
+    }
+
+    /// A random line of data file `name`, decrypted and unpadded, picked
+    /// with the core RNG, or with the display RNG if `display`.
+    /// C: rumors.c:get_rnd_text()
+    pub fn random_text_line(
+        &mut self,
+        rng: &mut GameRng,
+        name: &str,
+        pad_length: usize,
+        display: bool,
+    ) -> String {
+        let file = self.data_file(name);
+        let mut position = 0;
+        // Skip the "don't edit" comment.
+        read_line(&file, &mut position, BUFSZ);
+        pick_line(rng, &file, position, 0, pad_length, display)
     }
 }
 
