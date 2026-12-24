@@ -11,9 +11,9 @@
 //!
 //! C: dungeon.c
 
-use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
 use crate::dungeon::level::{COLNO, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
+use crate::dungeon::{DungeonState, LevelAddress};
 use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::interface::window::{WindowId, WindowKind};
@@ -164,13 +164,6 @@ pub(crate) fn endgame_level_name(depth: i32) -> String {
 }
 
 impl Game {
-    /// What the hero knows of `level`.
-    /// C: dungeon.c:init_mapseen()
-    /// C: dungeon.c:find_mapseen()
-    pub(super) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
-        self.dungeon_state.seen_levels.entry(level).or_default()
-    }
-
     /// Notes what the hero now knows of the level they are on.
     /// C: dungeon.c:recalc_mapseen()
     /// C: dungeon.c:update_mapseen_for()
@@ -181,13 +174,15 @@ impl Game {
             return; // The hero died outside the dungeon.
         }
         let named = |g: &Game, name: &str| g.topology.is_named(here, name);
-        if std::mem::take(&mut self.seen_level(here).unreachable) && self.topology.in_quest(here) {
+        if std::mem::take(&mut self.dungeon_state.seen_level(here).unreachable)
+            && self.topology.in_quest(here)
+        {
             // Reached it; the Eye of the Aethiopica?
             for (address, seen) in &mut self.dungeon_state.seen_levels {
                 seen.unreachable &= address.dungeon != here.dungeon;
             }
         }
-        let mut seen = self.seen_level(here).clone();
+        let mut seen = self.dungeon_state.seen_level(here).clone();
         seen.has_drawbridge = false;
         seen.sokoban_solved = self.topology.in_sokoban(here) && !self.sokoban_rules();
         // This way, a blind hero does not learn of it.
@@ -339,14 +334,14 @@ impl Game {
             }
         }
         seen.features = features;
-        *self.seen_level(here) = seen;
+        *self.dungeon_state.seen_level(here) = seen;
     }
 
     /// The hero entered room `index` and was told what it is.
     /// C: dungeon.c:room_discovered()
     pub(crate) fn note_room(&mut self, index: usize) {
         let here = self.hero.level;
-        let seen = self.seen_level(here);
+        let seen = self.dungeon_state.seen_level(here);
         if !seen.rooms.iter().any(|r| r.index == index) {
             seen.rooms.push(SeenRoom {
                 index,
@@ -362,7 +357,7 @@ impl Game {
         let here = self.hero.level;
         let valley = self.topology.is_named(here, "valley");
         let sanctum = self.topology.is_named(here, "sanctum");
-        let seen = self.seen_level(here);
+        let seen = self.dungeon_state.seen_level(here);
         seen.valley |= valley;
         seen.sanctum |= sanctum && !valley;
     }
@@ -381,7 +376,7 @@ impl Game {
             .iter()
             .position(|b| b.end1 == from && b.end2 == to);
         if branch.is_some() {
-            self.seen_level(from).branch = branch;
+            self.dungeon_state.seen_level(from).branch = branch;
         }
     }
 
@@ -485,17 +480,6 @@ impl Game {
         let seen = self.dungeon_state.seen_levels.get(&here);
         if let Some(name) = seen.and_then(|seen| seen.annotation.clone()) {
             self.you(&format!("remember this level as {name}."));
-        }
-    }
-
-    /// The hero cannot get back to any level that they have been on, or to none
-    /// of dungeon `only`.
-    /// C: dungeon.c:remdun_mapseen()
-    pub(crate) fn forget_dungeons(&mut self, only: Option<i16>) {
-        for (address, seen) in &mut self.dungeon_state.seen_levels {
-            if only.is_none_or(|only| only == address.dungeon) {
-                seen.unreachable = true;
-            }
         }
     }
 
@@ -814,6 +798,26 @@ impl Game {
             extra_lines += 1;
         }
         extra_lines
+    }
+}
+
+impl DungeonState {
+    /// What the hero knows of `level`.
+    /// C: dungeon.c:init_mapseen()
+    /// C: dungeon.c:find_mapseen()
+    pub(super) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
+        self.seen_levels.entry(level).or_default()
+    }
+
+    /// The hero cannot get back to any level that they have been on, or to none
+    /// of dungeon `only`.
+    /// C: dungeon.c:remdun_mapseen()
+    pub(crate) fn forget_dungeons(&mut self, only: Option<i16>) {
+        for (address, seen) in &mut self.seen_levels {
+            if only.is_none_or(|only| only == address.dungeon) {
+                seen.unreachable = true;
+            }
+        }
     }
 }
 

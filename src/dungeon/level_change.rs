@@ -39,7 +39,7 @@ impl Game {
         };
         reseed(self);
         self.rng.report_phase(GamePhase::LevelCreationBegins);
-        self.seen_level(self.hero.level);
+        self.dungeon_state.seen_level(self.hero.level);
         if self.find_bones() {
             return Ok(());
         }

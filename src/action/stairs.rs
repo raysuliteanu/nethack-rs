@@ -981,7 +981,8 @@ impl Game {
                 self.delete_level_file(ledger);
             }
         }
-        self.forget_dungeons(tutorial_only.then_some(tutorial));
+        self.dungeon_state
+            .forget_dungeons(tutorial_only.then_some(tutorial));
         self.discard_migrations();
     }
 
