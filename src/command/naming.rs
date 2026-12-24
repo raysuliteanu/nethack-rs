@@ -23,6 +23,7 @@ use crate::object::artifact::PL_PSIZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{an, capitalized};
 use nethack_data::support::coord::Coord;
+use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
 
@@ -35,7 +36,10 @@ pub(crate) fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
     let o = game.objects.get(object);
     if o.class == COIN_CLASS {
         ObjectSuitability::Exclude
-    } else if !o.description_known || o.artifact != 0 || o.kind == SPE_NOVEL {
+    } else if !o.description_known
+        || (o.artifact != 0 && !game.undiscovered_artifact(ArtifactNumber(o.artifact.into())))
+        || o.kind == SPE_NOVEL
+    {
         ObjectSuitability::Downplay
     } else {
         ObjectSuitability::Suggest
@@ -284,12 +288,16 @@ impl Game {
             self.print_message(&format!("{name} already has a published name."));
             return;
         }
-        let which = if self.is_plural(object) {
-            "these"
+        let artifact = ArtifactNumber(self.objects.get(object).artifact.into());
+        // A known artifact is called by its name alone.
+        let which = if artifact.0 != 0 && !self.undiscovered_artifact(artifact) {
+            ""
+        } else if self.is_plural(object) {
+            "these "
         } else {
-            "this"
+            "this "
         };
-        let start = format!("What do you want to name {which} ");
+        let start = format!("What do you want to name {which}");
         let name = self
             .fit_name(
                 object,
@@ -305,6 +313,10 @@ impl Game {
         if o.artifact != 0 {
             let name = o.given_name().unwrap_or("The artifact").to_owned();
             self.print_message(&format!("{name} resists the attempt."));
+            if self.undiscovered_artifact(artifact) {
+                self.fully_identify_object(object);
+                self.update_inventory();
+            }
             return;
         }
         let object_type = o.kind;
