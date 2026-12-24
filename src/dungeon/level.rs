@@ -197,7 +197,14 @@ impl Terrain {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Cell {
     pub terrain: Terrain,
-    /// A 6-bit bitfield in C, so values of 64 and above wrap.
+    /// A 6-bit bitfield in C; the port keeps the whole `u8` and masks only
+    /// in the save file. The widths agree in practice: a room is numbered at
+    /// most 42 (`MAXNROFROOMS` + 2), and subroom `i` is `44 + i`, which
+    /// passes 63 only from 21 subrooms on a level (the most in a shipped
+    /// level script is minetn-7's 18; themed rooms reach 18 at most when
+    /// all forced to "Twin businesses" with THEMERM). C's cave filler
+    /// (`join_map`) would recurse without end from number 64; the port
+    /// stops there with an assert.
     pub room_no: u8,
     pub edge: bool,
     pub horizontal: bool,
