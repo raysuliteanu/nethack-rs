@@ -478,7 +478,16 @@ impl Game {
             }
         }
         if relocates && occupied(occupants).is_none() {
+            let tail = occupant.species.index == i32::from(PM_LONG_WORM_TAIL.0);
             match occupant.who {
+                // A tail segment can't be moved on its own (the monster is the
+                // worm's head, elsewhere); it stays put and the survival check
+                // below decides what happens to the worm.
+                Creature::Monster(_) if tail => {}
+                // Relocating a worm's head brings the tail.
+                Creature::Monster(monster) if self.monsters.get(monster).worm_number != 0 => {
+                    self.relocate_monster_to(monster, new);
+                }
                 Creature::Monster(monster) => {
                     self.take_monster_off_map(old.x, old.y);
                     self.place_monster(monster, new.x, new.y);
@@ -486,7 +495,9 @@ impl Game {
                 }
                 Creature::Hero => self.hero.position = new,
             }
-            occupant.at = new;
+            if !tail {
+                occupant.at = new;
+            }
             occupants[which] = Some(occupant);
             seen = self.sees_occupant(&occupant);
         }
