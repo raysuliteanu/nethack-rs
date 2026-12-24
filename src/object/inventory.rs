@@ -365,8 +365,17 @@ impl Game {
             x.name = None;
         }
         let saved_debug = std::mem::take(&mut self.options.wizard_mode);
+        if saved_debug {
+            self.program.state.something_worth_saving = false;
+        }
         let mut result = self.object_name_with_corpse_singular(object);
-        self.options.wizard_mode = saved_debug;
+        if saved_debug {
+            self.options.wizard_mode = true;
+            // Upstream bug UB-116 (docs/upstream-bugs.md): bug-compatible
+            // with C, which sets this whatever it was before, so that the
+            // status lines come back after the game has ended.
+            self.program.state.something_worth_saving = true;
+        }
         let o = self.objects.get_mut(object);
         o.erosion = saved.erosion;
         o.blessed = saved.blessed;
@@ -3296,6 +3305,25 @@ fn compact_letter_ranges(lets: &[u8]) -> Vec<u8> {
     }
     buf.truncate(i2);
     buf
+}
+
+#[cfg(test)]
+mod loot_name_tests {
+    use super::*;
+
+    #[test]
+    fn a_wizard_s_sort_marks_the_game_worth_saving_again() {
+        // UB-116: C sets the flag after naming, whatever it was.
+        let mut game = Game::new(1, 1);
+        let towel = game.make_object(TOWEL, false, false);
+        game.program.state.something_worth_saving = false;
+        game.loot_name(towel);
+        assert!(!game.program.state.something_worth_saving);
+        game.options.wizard_mode = true;
+        game.loot_name(towel);
+        assert!(game.program.state.something_worth_saving);
+        assert!(game.options.wizard_mode);
+    }
 }
 
 #[cfg(test)]

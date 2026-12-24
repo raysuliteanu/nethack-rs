@@ -847,6 +847,26 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible: `Game::restore_level()` places the objects after
   `Game::restore_level_monsters()`, as C does.
 
+### UB-116: in wizard mode, sorting objects brings the status lines back after death
+
+- **Where:** `src/invent.c` (5.0.1, `08eef34d8`), `loot_xname()`: in wizard
+  mode it clears `program_state.something_worth_saving` while it names the
+  object and then sets it to 1, whatever it was before. Since 5.0.1,
+  `botl.c:bot()` does nothing while that flag is clear (commit `9485dd9df`).
+- **Bug:** `really_done()` clears the flag once the game is over, but the
+  first list of objects sorted by name after that (in the disclosure, say)
+  sets it again, so later `bot()` calls update the status lines and a panic
+  in the rest of the ending would make a save file.
+- **Reproduction:** in wizard mode with a dumplog (`DUMPLOGFILE` in
+  sysconf), die carrying objects and have them disclosed, as the wizard-mode
+  sessions of `replay-sessions.py` for Barbarian seed 1 do: while
+  `dump_everything()` writes the dumplog, the status lines are updated, with
+  HP 0.
+- **Symptom:** status updates after the game has ended; none without wizard
+  mode.
+- **Fix:** restore the flag's previous value rather than setting it to 1.
+- **Port:** bug-compatible: `Game::loot_name()` does as C does.
+
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
