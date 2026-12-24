@@ -303,8 +303,9 @@ impl Game {
         if abuse > 50 {
             attack(2, AT_MAGC, AD_SPEL);
         }
-        // Also adjust level and difficulty.
-        t.level = (7 + abuse).min(50) as i8;
+        // Also adjust level and difficulty; a level of 50 or more has a
+        // special meaning, so don't exceed 49.
+        t.level = (7 + abuse).min(49) as i8;
         t.difficulty = (10 + abuse / 3).min(25) as _;
     }
 
