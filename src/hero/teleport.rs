@@ -854,6 +854,11 @@ impl Game {
             return;
         }
         let to = self.level.traps[trap].destination;
+        if to.level == -1 || to.dungeon == -1 {
+            // A portal that a wizard wished for leads nowhere.
+            self.you("feel nostalgic for the Great Smoky Mountains.");
+            return;
+        }
         let tutorial = self.topology.special_dungeons.tutorial;
         if self.hero.level.dungeon == tutorial && to.dungeon != tutorial {
             // Back to regular play, by the stairs.
@@ -868,9 +873,6 @@ impl Game {
         };
         let already = self.hero.properties[STUNNED].intrinsic & TIMEOUT;
         self.make_stunned(already + 3, false);
-        if to.dungeon < 0 {
-            return; // UB-066: a portal that a wizard wished for leads nowhere.
-        }
         self.schedule_level_change(to, UTOTYPE_PORTAL, Some(dizzy), None);
     }
 

@@ -1662,6 +1662,9 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** do nothing if the destination's dungeon is -1.
 - **Reported:** 2026-12-19, [NetHack#1807](https://github.com/NetHack/NetHack/issues/1807).
 - **Port:** not reproduced, since it is undefined: nobody is moved.
+- Fixed in NetHack 5.0.1 for the hero (`domagicportal()` says "You feel
+  nostalgic for the Great Smoky Mountains." and goes nowhere); the port does
+  the same. `mlevel_tele_trap()` still sends a monster there.
 
 ### UB-075: "(null) was trapped" after a fatal riding accident
 
