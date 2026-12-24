@@ -1612,6 +1612,19 @@ impl Game {
     /// for `object`; nothing for a named unique monster's corpse.
     /// C: shk.c:shk_your()
     pub(crate) fn shopkeeper_your(&mut self, object: ObjectId) -> String {
+        self.owner_prefix(object, false)
+    }
+
+    /// [`Game::shopkeeper_your`] as a shopkeeper says it: "my " for what
+    /// they own.
+    /// C: shk.c:my_your()
+    pub fn shopkeeper_my_your(&mut self, object: ObjectId) -> String {
+        self.owner_prefix(object, true)
+    }
+
+    /// C: shk.c:shk_your()
+    /// C: shk.c:my_your()
+    fn owner_prefix(&mut self, object: ObjectId, shopkeeper_says_my: bool) -> String {
         let o = self.objects.get(object).clone();
         let check_species = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
         if check_species
@@ -1624,7 +1637,7 @@ impl Game {
         {
             "the".to_owned()
         } else {
-            match self.object_owner_name(object) {
+            match self.object_owner_name(object, shopkeeper_says_my) {
                 Some(owner) => owner,
                 // C `the_your[carried(obj)]`
                 None if o.location == crate::object::OBJ_INVENT => "your".to_owned(),

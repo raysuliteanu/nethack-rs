@@ -1600,10 +1600,14 @@ impl Game {
     }
 
     /// Who has `object`, if not the hero: a shopkeeper or monster, as a
-    /// possessive.
+    /// possessive; with `shopkeeper_says_my`, a shopkeeper's is "my".
     /// C: shk.c:shk_owns()
     /// C: shk.c:mon_owns()
-    pub(crate) fn object_owner_name(&mut self, object: ObjectId) -> Option<String> {
+    pub(crate) fn object_owner_name(
+        &mut self,
+        object: ObjectId,
+        shopkeeper_says_my: bool,
+    ) -> Option<String> {
         let o = self.objects.get(object);
         let (unpaid, on_floor, no_charge) = (o.unpaid, o.location == OBJ_FLOOR, o.no_charge);
         let carrier = o.carrier.filter(|_| o.location == OBJ_MINVENT);
@@ -1612,6 +1616,7 @@ impl Game {
         {
             return Some(
                 match self.shopkeeper_of(self.shop_room_inside(Coord { x, y })) {
+                    Some(_) if shopkeeper_says_my => "my".to_owned(),
                     Some(shopkeeper) => possessive(&self.shopkeeper_name(shopkeeper)),
                     None => "the".to_owned(),
                 },
