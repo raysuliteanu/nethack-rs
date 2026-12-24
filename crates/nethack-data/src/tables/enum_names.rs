@@ -11,12 +11,12 @@
 // Copyright (c) 2016 by Pasi Kallinen
 // NetHack may be freely redistributed.  See license for details.
 
-use super::EnumNames;
+use super::EnumerationNames;
 
 /// C: ed[], edmp[], monsdump[], objdump[]
 #[rustfmt::skip]
-pub static ENUM_NAMES: &[EnumNames] = &[
-    EnumNames { title: "monnums", as_characters: false, entries: &[
+pub static ENUM_NAMES: &[EnumerationNames] = &[
+    EnumerationNames { title: "monnums", as_characters: false, entries: &[
         ("PM_GIANT_ANT", 0),
         ("PM_KILLER_BEE", 1),
         ("PM_SOLDIER_ANT", 2),
@@ -406,7 +406,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("HIGH_PM", 382),
         ("SPECIAL_PM", 330),
     ] },
-    EnumNames { title: "objects_nums", as_characters: false, entries: &[
+    EnumerationNames { title: "objects_nums", as_characters: false, entries: &[
         ("STRANGE_OBJECT", 0),
         ("GENERIC_ILLOBJ", 1),
         ("GENERIC_WEAPON", 2),
@@ -890,7 +890,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("ACID_VENOM", 480),
         ("NUM_OBJECTS", 481),
     ] },
-    EnumNames { title: "misc_object_nums", as_characters: false, entries: &[
+    EnumerationNames { title: "misc_object_nums", as_characters: false, entries: &[
         ("LAST_GENERIC", 17),
         ("OBJCLASS_HACK", 17),
         ("FIRST_OBJECT", 18),
@@ -907,7 +907,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("NUM_GLASS_GEMS", 9),
         ("MAX_GLYPH", 9624),
     ] },
-    EnumNames { title: "cmap_symbols", as_characters: false, entries: &[
+    EnumerationNames { title: "cmap_symbols", as_characters: false, entries: &[
         ("S_stone", 0),
         ("S_vwall", 1),
         ("S_hwall", 2),
@@ -1015,7 +1015,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("S_expl_br", 104),
         ("MAXPCHARS", 105),
     ] },
-    EnumNames { title: "mon_syms", as_characters: false, entries: &[
+    EnumerationNames { title: "mon_syms", as_characters: false, entries: &[
         ("S_ANT", 1),
         ("S_BLOB", 2),
         ("S_COCKATRICE", 3),
@@ -1078,7 +1078,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("S_MIMIC_DEF", 60),
         ("MAXMCLASSES", 61),
     ] },
-    EnumNames { title: "mon_defchars", as_characters: true, entries: &[
+    EnumerationNames { title: "mon_defchars", as_characters: true, entries: &[
         ("DEF_ANT", 97),
         ("DEF_BLOB", 98),
         ("DEF_COCKATRICE", 99),
@@ -1140,7 +1140,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("DEF_WORM_TAIL", 126),
         ("DEF_MIMIC_DEF", 93),
     ] },
-    EnumNames { title: "objclass_defchars", as_characters: true, entries: &[
+    EnumerationNames { title: "objclass_defchars", as_characters: true, entries: &[
         ("ILLOBJ_SYM", 93),
         ("WEAPON_SYM", 41),
         ("ARMOR_SYM", 91),
@@ -1159,7 +1159,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("CHAIN_SYM", 95),
         ("VENOM_SYM", 46),
     ] },
-    EnumNames { title: "objclass_classes", as_characters: false, entries: &[
+    EnumerationNames { title: "objclass_classes", as_characters: false, entries: &[
         ("ILLOBJ_CLASS", 1),
         ("WEAPON_CLASS", 2),
         ("ARMOR_CLASS", 3),
@@ -1179,7 +1179,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("VENOM_CLASS", 17),
         ("MAXOCLASSES", 18),
     ] },
-    EnumNames { title: "objclass_syms", as_characters: false, entries: &[
+    EnumerationNames { title: "objclass_syms", as_characters: false, entries: &[
         ("S_strange_obj", 1),
         ("S_weapon", 2),
         ("S_armor", 3),
@@ -1198,7 +1198,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("S_chain", 16),
         ("S_venom", 17),
     ] },
-    EnumNames { title: "artifacts_nums", as_characters: false, entries: &[
+    EnumerationNames { title: "artifacts_nums", as_characters: false, entries: &[
         ("ART_NONARTIFACT", 0),
         ("ART_EXCALIBUR", 1),
         ("ART_STORMBRINGER", 2),
@@ -1235,7 +1235,7 @@ pub static ENUM_NAMES: &[EnumNames] = &[
         ("ART_EYE_OF_THE_AETHIOPICA", 33),
         ("AFTER_LAST_ARTIFACT", 34),
     ] },
-    EnumNames { title: "mcast_spells", as_characters: false, entries: &[
+    EnumerationNames { title: "mcast_spells", as_characters: false, entries: &[
         ("MCAST_PSI_BOLT", 0),
         ("MCAST_OPEN_WOUNDS", 1),
         ("MCAST_CURE_SELF", 2),

@@ -833,7 +833,7 @@ pub struct Command {
 
 /// The names and values of a C enumeration, as `--dumpenums` lists them.
 /// C: struct de_params
-pub struct EnumNames {
+pub struct EnumerationNames {
     pub title: &'static str,
     /// The values are characters.
     /// C: dumpflgs
