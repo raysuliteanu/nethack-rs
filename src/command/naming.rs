@@ -13,6 +13,7 @@
 //!
 //! C: do_name.c
 
+use crate::action::engrave::wipeout_text;
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Catalog, Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
@@ -319,7 +320,7 @@ impl Game {
                 while text == artifact_name.as_bytes() {
                     let mut tail = text.split_off(skip);
                     let count = self.rng.below_on_display_rng(2) + 1;
-                    self.wipeout_text(&mut tail, count, 0);
+                    wipeout_text(&mut self.rng, &mut tail, count, 0);
                     text.extend(tail);
                 }
                 buf = String::from_utf8_lossy(&text).into_owned();

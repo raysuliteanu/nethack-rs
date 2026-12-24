@@ -25,6 +25,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -1339,7 +1340,7 @@ impl Game {
         let mut skip = (0, 0);
         let mut may_skip = false;
         if kind == ROCK && !kicked && !tethered {
-            skip = self.skipping_range(range);
+            skip = skipping_range(&mut self.rng, range);
             may_skip = self.rng.below(3) == 0;
         }
         let (mut skipping, mut skips) = (false, 0);
@@ -1431,7 +1432,7 @@ impl Game {
                     skipping = false;
                     // Another bounce?
                     if range > 3 {
-                        skip = self.skipping_range(range);
+                        skip = skipping_range(&mut self.rng, range);
                     }
                 } else if let Some(swimmer) = monster.filter(|&m| {
                     let t = self.monster_type_of(m);
@@ -1568,20 +1569,6 @@ impl Game {
                 let kind = i32::from(self.level.traps[t].kind);
                 crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
             })
-    }
-
-    /// Where a rock with `range` to go starts and ends a skip over water.
-    /// C: zap.c:skiprange()
-    fn skipping_range(&mut self, range: i32) -> (i32, i32) {
-        let quarter = range / 4;
-        let start = range
-            - if quarter > 0 {
-                self.rng.roll(quarter)
-            } else {
-                0
-            };
-        let end = start - (start / 4) * self.rng.roll(3);
-        (start, if end >= start { start - 1 } else { end })
     }
 
     /// The hero's `object`, which is at `from`, hits the iron bars at `bars`.
@@ -1950,6 +1937,15 @@ impl Game {
         }
         true
     }
+}
+
+/// Where a rock with `range` to go starts and ends a skip over water.
+/// C: zap.c:skiprange()
+fn skipping_range(rng: &mut GameRng, range: i32) -> (i32, i32) {
+    let quarter = range / 4;
+    let start = range - if quarter > 0 { rng.roll(quarter) } else { 0 };
+    let end = start - (start / 4) * rng.roll(3);
+    (start, if end >= start { start - 1 } else { end })
 }
 
 // Hits.

@@ -20,6 +20,7 @@ use crate::monster::body_parts::BLOOD;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::MonsterSound;
 use nethack_data::tables::ids::*;
@@ -404,29 +405,12 @@ impl Game {
             // When blind, you can only talk to a wall if it has already been
             // mapped as a wall.
         } else if self.hero.hallucination() {
-            let reply = self.wall_talk();
+            let reply = wall_talk(&mut self.rng);
             self.print_message_the(&format!("wall {reply}"));
         } else {
             self.print_message("It's like talking to a wall.");
         }
         true
-    }
-
-    /// What something that does not answer does, to a hallucinating hero.
-    /// C: sounds.c:walltalkmsg()
-    fn wall_talk(&mut self) -> &'static str {
-        const REPLIES: [&str; 8] = [
-            "gripes about its job.",
-            "tells you a funny joke!",
-            "insults your heritage!",
-            "chuckles.",
-            "guffaws merrily!",
-            "deprecates your exploration efforts.",
-            "suggests a stint of rehab...",
-            "doesn't seem to be interested.",
-        ];
-        let reply = self.rng.below(10) as usize;
-        REPLIES[reply.min(REPLIES.len() - 1)]
     }
 
     /// Monster `monster` makes its noise, or speaks.
@@ -442,7 +426,7 @@ impl Game {
         if t.is_silent() && !m.is_shopkeeper {
             let name = self.monster_name_upper(monster);
             let what = if self.hero.hallucination() {
-                self.wall_talk()
+                wall_talk(&mut self.rng)
             } else {
                 "makes no sound."
             };
@@ -961,6 +945,23 @@ impl Game {
             }
         }
     }
+}
+
+/// What something that does not answer does, to a hallucinating hero.
+/// C: sounds.c:walltalkmsg()
+fn wall_talk(rng: &mut GameRng) -> &'static str {
+    const REPLIES: [&str; 8] = [
+        "gripes about its job.",
+        "tells you a funny joke!",
+        "insults your heritage!",
+        "chuckles.",
+        "guffaws merrily!",
+        "deprecates your exploration efforts.",
+        "suggests a stint of rehab...",
+        "doesn't seem to be interested.",
+    ];
+    let reply = rng.below(10) as usize;
+    REPLIES[reply.min(REPLIES.len() - 1)]
 }
 
 impl Clock {

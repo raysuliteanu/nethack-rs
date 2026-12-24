@@ -12,6 +12,7 @@
 //!
 //! C: fountain.c
 
+use crate::combat::theft::some_gold;
 use crate::command::enlightenment::LookedAt;
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
@@ -640,7 +641,7 @@ impl Game {
         if money <= 10 {
             return;
         }
-        let mut lost = self.some_gold(money) / 10;
+        let mut lost = some_gold(&mut self.rng, money) / 10;
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             if lost <= 0 {
                 break;

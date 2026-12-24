@@ -16,6 +16,8 @@
 
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
+use crate::object::creation::novel_title;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
 
 /// How many passages of one book are kept track of.
@@ -46,7 +48,7 @@ impl Game {
             let passages = if count <= MAX_PASSAGES {
                 (1..=count).collect()
             } else {
-                self.sample_passages(count)
+                sample_passages(&mut self.rng, count)
             };
             let novel = &mut self.context.action.novel;
             novel.id = book_id;
@@ -67,20 +69,6 @@ impl Game {
         novel.count -= 1;
         novel.passages[index] = novel.passages[novel.count as usize];
         chosen.into()
-    }
-
-    /// `MAX_PASSAGES` of the numbers 1 to `count`.
-    /// C: files.c:choose_passage()
-    fn sample_passages(&mut self, count: i32) -> Vec<i32> {
-        let mut limit = MAX_PASSAGES;
-        let mut chosen = Vec::new();
-        for i in 0..count {
-            if self.rng.below(count - i) < limit {
-                chosen.push(i + 1);
-                limit -= 1;
-            }
-        }
-        chosen
     }
 
     /// A random passage of `title` in `section` of the tribute file, and its
@@ -203,7 +191,7 @@ impl Game {
     pub(crate) fn title_of_novel(&mut self, book: ObjectId) -> &'static str {
         // C `novelidx` is `corpse_species`.
         let mut index = self.objects.get(book).corpse_species;
-        let title = self.novel_title(&mut index);
+        let title = novel_title(&mut self.rng, &mut index);
         self.objects.get_mut(book).corpse_species = index;
         title
     }
@@ -230,6 +218,20 @@ impl Game {
     }
 }
 
+/// `MAX_PASSAGES` of the numbers 1 to `count`.
+/// C: files.c:choose_passage()
+fn sample_passages(rng: &mut GameRng, count: i32) -> Vec<i32> {
+    let mut limit = MAX_PASSAGES;
+    let mut chosen = Vec::new();
+    for i in 0..count {
+        if rng.below(count - i) < limit {
+            chosen.push(i + 1);
+            limit -= 1;
+        }
+    }
+    chosen
+}
+
 /// The number that `text` starts with, or 0, as C's atoi() reads it.
 fn leading_number(text: &str) -> i32 {
     let text = text.trim_start();
@@ -254,7 +256,7 @@ mod tests {
         let mut game = Game::new(1, 1);
         game.program.data_dir = crate::REFERENCE_DAT_DIR.into();
         for index in 0..41 {
-            let title = game.novel_title(&mut { index });
+            let title = novel_title(&mut game.rng, &mut { index });
             let (lines, number) = game
                 .tribute_passage("books", title, 100 + index as u32)
                 .unwrap_or_else(|| panic!("no passage of {title}"));

@@ -30,6 +30,7 @@ use crate::object::ObjectStore;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::LOST_DROPPED;
@@ -581,11 +582,6 @@ impl Game {
             .any(|o| self.magic_bag_explodes(o, depth_in + 1))
     }
 
-    /// C: pickup.c:is_boh_item_gone()
-    fn is_bag_of_holding_item_gone(&mut self) -> bool {
-        self.rng.below(13) == 0
-    }
-
     /// Loses some of what cursed magic bag `container` holds.
     /// C: pickup.c:boh_loss()
     fn bag_of_holding_loss(&mut self, container: ObjectId, held: bool) -> i64 {
@@ -594,7 +590,7 @@ impl Game {
             .objects
             .object_chain(self.objects.get(container).contents)
         {
-            if self.is_bag_of_holding_item_gone() {
+            if is_bag_of_holding_item_gone(&mut self.rng) {
                 self.extract_object(object);
                 loss += self.magic_bag_item_gone(held, object, false);
             }
@@ -640,7 +636,7 @@ impl Game {
         self.objects.get_mut(bag).in_use = true;
         let hero = self.hero.position;
         for object in self.objects.object_chain(self.objects.get(bag).contents) {
-            if self.is_bag_of_holding_item_gone() {
+            if is_bag_of_holding_item_gone(&mut self.rng) {
                 self.extract_object(object);
                 self.magic_bag_item_gone(!on_floor, object, true);
             } else {
@@ -1909,7 +1905,7 @@ impl Game {
             o.position.y = object_y;
             if icebox {
                 self.removed_from_icebox(object);
-            } else if cursed_magic_bag && self.is_bag_of_holding_item_gone() {
+            } else if cursed_magic_bag && is_bag_of_holding_item_gone(&mut self.rng) {
                 loss += self.magic_bag_item_gone(source_held, object, false);
                 terse = false;
                 continue;
@@ -2215,6 +2211,11 @@ impl Game {
         self.end_burn(object, true);
         true
     }
+}
+
+/// C: pickup.c:is_boh_item_gone()
+fn is_bag_of_holding_item_gone(rng: &mut GameRng) -> bool {
+    rng.below(13) == 0
 }
 
 impl ObjectStore {

@@ -12,6 +12,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::object::names::grammar::verb_tense;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
 
 /// C `PLNMSG_GROWL`, in `InstanceFlags::last_msg`: a growl was the last
@@ -48,10 +49,6 @@ impl Game {
         }
     }
 
-    fn hallucinated_sound(&mut self) -> &'static str {
-        HALLUCINATED_SOUNDS[self.rng.below(HALLUCINATED_SOUNDS.len() as i32) as usize]
-    }
-
     /// Monster `monster` makes a noise that wakes others, up to `reach` times
     /// its type's level away.
     fn monster_makes_sound(&mut self, monster: MonsterId, verb: &str, mark: char, reach: i32) {
@@ -85,7 +82,7 @@ impl Game {
         }
         // Presumably nearness and soundok checks have already been made.
         let verb = if self.hero.hallucination() {
-            self.hallucinated_sound()
+            hallucinated_sound(&mut self.rng)
         } else {
             self.growl_verb(monster)
         };
@@ -109,7 +106,7 @@ impl Game {
             return;
         }
         let verb = if self.hero.hallucination() {
-            self.hallucinated_sound()
+            hallucinated_sound(&mut self.rng)
         } else {
             let (heard, seen) = match sound {
                 MS_MEW => ("yowl", "arch"),
@@ -133,7 +130,7 @@ impl Game {
             return;
         }
         let verb = if self.hero.hallucination() {
-            self.hallucinated_sound()
+            hallucinated_sound(&mut self.rng)
         } else {
             match sound {
                 MS_MEW | MS_GROWL => "whimper",
@@ -176,4 +173,8 @@ impl Game {
         };
         gasps.then(|| EXCLAMATIONS[self.rng.below(EXCLAMATIONS.len() as i32) as usize])
     }
+}
+
+fn hallucinated_sound(rng: &mut GameRng) -> &'static str {
+    HALLUCINATED_SOUNDS[rng.below(HALLUCINATED_SOUNDS.len() as i32) as usize]
 }

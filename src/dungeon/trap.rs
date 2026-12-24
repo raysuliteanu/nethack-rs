@@ -20,6 +20,7 @@ use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::DEFSYMS;
 use nethack_data::tables::Species;
@@ -287,7 +288,7 @@ impl Game {
         let kind = if count > NO_TRAP && count < TRAPNUM {
             count
         } else if self.topology.is_named(self.hero.level, "rogue") {
-            self.rogue_level_trap_type()
+            rogue_level_trap_type(&mut self.rng)
         } else if self.topology.in_hell(self.hero.level) && self.rng.below(5) == 0 {
             // Bias the frequency of fire traps in Gehennom.
             FIRE_TRAP
@@ -692,20 +693,6 @@ impl Game {
         if ok { kind } else { NO_TRAP }
     }
 
-    /// A trap type for the Rogue level.
-    /// C: mklev.c:traptype_roguelvl()
-    fn rogue_level_trap_type(&mut self) -> i32 {
-        match self.rng.below(7) {
-            1 => ARROW_TRAP,
-            2 => DART_TRAP,
-            3 => TRAPDOOR,
-            4 => PIT,
-            5 => nethack_data::tables::ids::SLP_GAS_TRAP,
-            6 => RUST_TRAP,
-            _ => BEAR_TRAP,
-        }
-    }
-
     /// Whether one can dig down from level `level`.
     /// C: dungeon.c:Can_dig_down()
     /// C: dungeon.c:Is_botlevel()
@@ -1044,6 +1031,20 @@ impl Game {
         let weight = self.weight(statue) as u32;
         self.objects.get_mut(statue).weight = weight;
         self.remove_monster(temporary);
+    }
+}
+
+/// A trap type for the Rogue level.
+/// C: mklev.c:traptype_roguelvl()
+fn rogue_level_trap_type(rng: &mut GameRng) -> i32 {
+    match rng.below(7) {
+        1 => ARROW_TRAP,
+        2 => DART_TRAP,
+        3 => TRAPDOOR,
+        4 => PIT,
+        5 => nethack_data::tables::ids::SLP_GAS_TRAP,
+        6 => RUST_TRAP,
+        _ => BEAR_TRAP,
     }
 }
 

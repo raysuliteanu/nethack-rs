@@ -15,6 +15,7 @@
 //! C: makemon.c
 
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Catalog, Game, HeroExtras};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterSound;
@@ -351,19 +352,6 @@ impl Game {
         Some(roamer)
     }
 
-    /// A random alignment other than `alignment`.
-    /// C: sp_lev.c:noncoalignment()
-    pub(crate) fn non_coaligned(&mut self, alignment: i8) -> i8 {
-        let k = self.rng.below(2) != 0;
-        if alignment == 0 {
-            if k { -1 } else { 1 }
-        } else if k {
-            -alignment
-        } else {
-            0
-        }
-    }
-
     /// The shared refusal of the three functions that choose an item for a
     /// monster.
     pub(super) fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
@@ -372,6 +360,19 @@ impl Game {
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
+    }
+}
+
+/// A random alignment other than `alignment`.
+/// C: sp_lev.c:noncoalignment()
+pub(crate) fn non_coaligned(rng: &mut GameRng, alignment: i8) -> i8 {
+    let k = rng.below(2) != 0;
+    if alignment == 0 {
+        if k { -1 } else { 1 }
+    } else if k {
+        -alignment
+    } else {
+        0
     }
 }
 

@@ -16,6 +16,7 @@ use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
 use crate::level_generation::LevelGeneration;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -408,48 +409,11 @@ const ORCFRUIT: [&[u8]; 2] = [b"paddle cactus", b"dwarven root"];
 const ORC_LEADER: u64 = 1;
 
 impl Game {
-    /// A random orcish name.
-    /// C: do_name.c:rndorcname()
-    fn random_orc_name(&mut self) -> Vec<u8> {
-        const V: [&[u8]; 4] = [b"a", b"ai", b"og", b"u"];
-        const SND: [&[u8]; 11] = [
-            b"gor", b"gris", b"un", b"bane", b"ruk", b"oth", b"ul", b"z", b"thos", b"akh", b"hai",
-        ];
-        let step_count = self.rng.range(2, 3);
-        let mut vertical_first = self.rng.below(2);
-        let mut s = Vec::new();
-        for i in 0..step_count {
-            vertical_first = 1 - vertical_first;
-            // Upstream bug UB-022: bug-compatible with C, whose Sprintf()
-            // arguments draw in the lane's order.
-            let hyphen = |game: &mut Game| i > 0 && game.rng.below(30) == 0;
-            let part = |game: &mut Game| {
-                if vertical_first != 0 {
-                    V[game.rng.below(V.len() as i32) as usize]
-                } else {
-                    SND[game.rng.below(SND.len() as i32) as usize]
-                }
-            };
-            let (hyphen, part) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
-                let part = part(self);
-                (hyphen(self), part)
-            } else {
-                let hyphen = hyphen(self);
-                (hyphen, part(self))
-            };
-            if hyphen {
-                s.push(b'-');
-            }
-            s.extend_from_slice(part);
-        }
-        s
-    }
-
     /// Names orc `monster` a member of `gang`, or else with the suffix
     /// `other`.
     /// C: do_name.c:christen_orc()
     pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
-        let mut orc_name = self.random_orc_name();
+        let mut orc_name = random_orc_name(&mut self.rng);
         nethack_data::support::util::capitalize_first(&mut orc_name);
         let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
         // C also gives up on a name too long for its buffer, which these
@@ -557,7 +521,7 @@ impl Game {
     /// join the gang.
     /// C: mkmaze.c:stolen_booty()
     pub(super) fn stolen_booty(&mut self) {
-        let mut gang = self.random_orc_name();
+        let mut gang = random_orc_name(&mut self.rng);
         // What the gang took.
         let count = self.rng.roll(4);
         for _ in 0..count {
@@ -650,6 +614,43 @@ impl Game {
         }
         self.level_extras.ransacked = false;
     }
+}
+
+/// A random orcish name.
+/// C: do_name.c:rndorcname()
+fn random_orc_name(rng: &mut GameRng) -> Vec<u8> {
+    const V: [&[u8]; 4] = [b"a", b"ai", b"og", b"u"];
+    const SND: [&[u8]; 11] = [
+        b"gor", b"gris", b"un", b"bane", b"ruk", b"oth", b"ul", b"z", b"thos", b"akh", b"hai",
+    ];
+    let step_count = rng.range(2, 3);
+    let mut vertical_first = rng.below(2);
+    let mut s = Vec::new();
+    for i in 0..step_count {
+        vertical_first = 1 - vertical_first;
+        // Upstream bug UB-022: bug-compatible with C, whose Sprintf()
+        // arguments draw in the lane's order.
+        let hyphen = |rng: &mut GameRng| i > 0 && rng.below(30) == 0;
+        let part = |rng: &mut GameRng| {
+            if vertical_first != 0 {
+                V[rng.below(V.len() as i32) as usize]
+            } else {
+                SND[rng.below(SND.len() as i32) as usize]
+            }
+        };
+        let (hyphen, part) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
+            let part = part(rng);
+            (hyphen(rng), part)
+        } else {
+            let hyphen = hyphen(rng);
+            (hyphen, part(rng))
+        };
+        if hyphen {
+            s.push(b'-');
+        }
+        s.extend_from_slice(part);
+    }
+    s
 }
 
 /// C `mk_bubble()`'s `bmask[]`: each bubble's width, height and row bit

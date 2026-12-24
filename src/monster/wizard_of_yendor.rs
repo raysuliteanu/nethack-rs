@@ -17,6 +17,7 @@ use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::object::ObjectStore;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::MonsterFlags3;
@@ -581,10 +582,6 @@ impl Game {
         }
     }
 
-    fn random_insult(&mut self) -> &'static str {
-        INSULTS[self.rng.below(INSULTS.len() as i32) as usize]
-    }
-
     /// `monster` insults or intimidates the hero.
     /// C: wizard.c:cuss()
     pub(super) fn monster_cusses(&mut self, monster: MonsterId) {
@@ -604,17 +601,17 @@ impl Game {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} laughs fiendishly."));
             } else if self.hero.special_items.amulet && self.rng.below(INSULTS.len() as i32) == 0 {
-                let insult = self.random_insult();
+                let insult = random_insult(&mut self.rng);
                 self.verbalize(&format!("Relinquish the amulet, {insult}!"));
             } else if self.hero.hit_points < 5 && self.rng.below(2) == 0 {
                 // Both arguments draw, in the C compiler's order (UB-022):
                 // bug-compatible per lane.
                 let (ebbs, insult) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
-                    let insult = self.random_insult();
+                    let insult = random_insult(&mut self.rng);
                     (self.rng.below(2) != 0, insult)
                 } else {
                     let ebbs = self.rng.below(2) != 0;
-                    (ebbs, self.random_insult())
+                    (ebbs, random_insult(&mut self.rng))
                 };
                 self.verbalize(&if ebbs {
                     format!("Even now thy life force ebbs, {insult}!")
@@ -633,11 +630,11 @@ impl Game {
                 // As above (UB-022): bug-compatible per lane.
                 let count = MALEDICTIONS.len() as i32;
                 let (malediction, insult) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
-                    let insult = self.random_insult();
+                    let insult = random_insult(&mut self.rng);
                     (self.rng.below(count), insult)
                 } else {
                     let malediction = self.rng.below(count);
-                    (malediction, self.random_insult())
+                    (malediction, random_insult(&mut self.rng))
                 };
                 let malediction = MALEDICTIONS[malediction as usize];
                 self.verbalize(&format!("{malediction} {insult}!"));
@@ -659,6 +656,10 @@ impl Game {
         }
         self.wake_monsters_near(x, y, 5 * 5);
     }
+}
+
+fn random_insult(rng: &mut GameRng) -> &'static str {
+    INSULTS[rng.below(INSULTS.len() as i32) as usize]
 }
 
 impl ObjectStore {

@@ -11,6 +11,7 @@
 //! C: mplayer.c
 
 use crate::game::{Game, MonsterId};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -165,7 +166,7 @@ impl Game {
                     };
                 }
                 if self.rng.below(4) != 0 {
-                    helmet = self.helmet_for_the_mind();
+                    helmet = helmet_for_the_mind(&mut self.rng);
                 }
                 if self.rng.below(2) != 0 {
                     shield = STRANGE_OBJECT;
@@ -202,7 +203,7 @@ impl Game {
                     cloak = ROBE;
                 }
                 if self.rng.below(4) != 0 {
-                    helmet = self.helmet_for_the_mind();
+                    helmet = helmet_for_the_mind(&mut self.rng);
                 }
                 if self.rng.below(2) != 0 {
                     shield = STRANGE_OBJECT;
@@ -309,15 +310,6 @@ impl Game {
             }
         }
         Some(monster)
-    }
-
-    /// C: mplayer.c:mk_mplayer()
-    fn helmet_for_the_mind(&mut self) -> ObjectTypeId {
-        if self.rng.below(2) != 0 {
-            HELM_OF_BRILLIANCE
-        } else {
-            HELM_OF_TELEPATHY
-        }
     }
 
     /// Dresses `monster`, who wields a `weapon`, in `armor`, and makes them
@@ -493,5 +485,14 @@ impl Game {
             }
             self.make_player_monster(species, x, y, special);
         }
+    }
+}
+
+/// C: mplayer.c:mk_mplayer()
+fn helmet_for_the_mind(rng: &mut GameRng) -> ObjectTypeId {
+    if rng.below(2) != 0 {
+        HELM_OF_BRILLIANCE
+    } else {
+        HELM_OF_TELEPATHY
     }
 }

@@ -24,6 +24,7 @@ use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::GenerationFlags;
 use nethack_data::tables::MonsterFlags2;
 use nethack_data::tables::Species;
@@ -1091,7 +1092,7 @@ impl Game {
             POT_WATER | LEASH => self.object_mut(object).corpse_species = 0,
             SPE_NOVEL => {
                 let mut novel_index = -1;
-                let title = self.novel_title(&mut novel_index);
+                let title = novel_title(&mut self.rng, &mut novel_index);
                 self.object_mut(object).corpse_species = novel_index;
                 object = self.name_object(object, title, ONAME_NO_FLAGS);
             }
@@ -1358,20 +1359,6 @@ impl Game {
         });
         let index = found.or_else(|| usize::try_from(index).ok())?;
         Some((index as i32, NOVELS.get(index)?))
-    }
-
-    /// A random novel's title; `novel_index` -1 receives the choice, and a
-    /// valid index chooses the title instead.
-    /// C: do_name.c:noveltitle()
-    pub(crate) fn novel_title(&mut self, novel_index: &mut i32) -> &'static str {
-        let k = NOVELS.len() as i32;
-        let mut j = self.rng.below(k);
-        if *novel_index == -1 {
-            *novel_index = j;
-        } else if (0..k).contains(novel_index) {
-            j = *novel_index;
-        }
-        NOVELS[j as usize]
     }
 
     /// How far `object` shines, which depends on its blessing if it is a lit
@@ -2662,6 +2649,20 @@ impl Game {
             self.free_object_tree(content);
         }
     }
+}
+
+/// A random novel's title; `novel_index` -1 receives the choice, and a
+/// valid index chooses the title instead.
+/// C: do_name.c:noveltitle()
+pub(crate) fn novel_title(rng: &mut GameRng, novel_index: &mut i32) -> &'static str {
+    let k = NOVELS.len() as i32;
+    let mut j = rng.below(k);
+    if *novel_index == -1 {
+        *novel_index = j;
+    } else if (0..k).contains(novel_index) {
+        j = *novel_index;
+    }
+    NOVELS[j as usize]
 }
 
 impl Hero {

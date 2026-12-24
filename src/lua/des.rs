@@ -19,6 +19,7 @@ use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
 use crate::level_generation::LevelGeneration;
+use crate::monster::creation::non_coaligned;
 
 const LUA_TBOOLEAN: c_int = 1;
 const LUA_TNUMBER: c_int = 3;
@@ -521,7 +522,7 @@ pub fn alignment_to_mask(x: i8) -> i32 {
 /// C: sp_lev.c:sp_amask_to_amask()
 fn script_alignment_mask(game: &mut Game, script_mask: i32) -> Result<i32, &'static str> {
     // C draws the non-co-alignment whatever the mask asks for.
-    let non_coaligned = game.non_coaligned(game.hero.base_alignments[1]);
+    let non_coaligned = non_coaligned(&mut game.rng, game.hero.base_alignments[1]);
     match script_mask {
         AM_SPLEV_CO => Ok(alignment_to_mask(game.hero.base_alignments[1])),
         AM_SPLEV_NONCO => Ok(alignment_to_mask(non_coaligned)),

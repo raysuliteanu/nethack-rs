@@ -9,8 +9,10 @@
 //! Random lines from data files (`rumors.c`), and the files themselves as
 //! `makedefs` builds them.
 
+use crate::action::engrave::wipeout_text;
 use crate::game::Game;
 use crate::program::Program;
+use nethack_data::rng::GameRng;
 use nethack_data::support::util::xor_crypt;
 
 /// C `MD_PAD_RUMORS`: the line length rumors, epitaphs and engravings are
@@ -465,67 +467,7 @@ impl Game {
         let mut position = 0;
         // Skip the "don't edit" comment.
         read_line(&file, &mut position, BUFSZ);
-        self.pick_line(&file, position, 0, pad_length, display)
-    }
-
-    /// A random line between `start_position` and `end_position` (0 for the end) of
-    /// `file`, decrypted and unpadded.
-    /// C: rumors.c:get_rnd_line()
-    /// C: rumors.c:unpadline()
-    fn pick_line(
-        &mut self,
-        file: &[u8],
-        start_position: usize,
-        end_position: usize,
-        pad_length: usize,
-        display: bool,
-    ) -> String {
-        let end_position = if end_position == 0 {
-            file.len()
-        } else {
-            end_position
-        };
-        let chunk_size = end_position.saturating_sub(start_position);
-        if chunk_size < 1 {
-            return String::new();
-        }
-        // Land at a random spot, probably mid-line, and take the next line.
-        // Padded long lines are only accepted when landing near their end,
-        // which evens out the choice.
-        let mut position = start_position;
-        for _ in 0..10 {
-            let chunk_offset = if display {
-                self.rng.below_on_display_rng(chunk_size as i32)
-            } else {
-                self.rng.below(chunk_size as i32)
-            } as usize;
-            position = start_position + chunk_offset;
-            let partial = read_line(file, &mut position, BUFSZ).unwrap_or_default();
-            if pad_length == 0 || partial.len() <= pad_length + 1 {
-                break;
-            }
-        }
-        // Reaching endpos counts as the end of the file: back to the start.
-        let mut buf = match (position < end_position)
-            .then(|| read_line(file, &mut position, BUFSZ))
-            .flatten()
-        {
-            Some(next) => next,
-            None => {
-                position = start_position;
-                read_line(file, &mut position, BUFSZ).unwrap_or_default()
-            }
-        };
-        if let Some(newline) = buf.iter().position(|&c| c == b'\n') {
-            buf.truncate(newline);
-        }
-        let mut text = xor_crypt(&buf);
-        if pad_length != 0 {
-            while text.last() == Some(&b'_') {
-                text.pop();
-            }
-        }
-        String::from_utf8_lossy(&text).into_owned()
+        pick_line(&mut self.rng, &file, position, 0, pad_length, display)
     }
 
     /// A random rumor: true for `truth` 1, false for -1, either for 0;
@@ -546,7 +488,14 @@ impl Game {
             } else {
                 (false_start, false_end)
             };
-            rumor = self.pick_line(&file, beginning, ending, MD_PAD_RUMORS, false);
+            rumor = pick_line(
+                &mut self.rng,
+                &file,
+                beginning,
+                ending,
+                MD_PAD_RUMORS,
+                false,
+            );
             let again = count < 50 && exclude_cookie && rumor.starts_with(COOKIE_MARKER);
             count += 1;
             if !again {
@@ -578,9 +527,69 @@ impl Game {
         }
         let mut decrypted = pristine.clone().into_bytes();
         let count = (decrypted.len() / 4) as i32;
-        self.wipeout_text(&mut decrypted, count, 0);
+        wipeout_text(&mut self.rng, &mut decrypted, count, 0);
         (String::from_utf8_lossy(&decrypted).into_owned(), pristine)
     }
+}
+
+/// A random line between `start_position` and `end_position` (0 for the end) of
+/// `file`, decrypted and unpadded.
+/// C: rumors.c:get_rnd_line()
+/// C: rumors.c:unpadline()
+fn pick_line(
+    rng: &mut GameRng,
+    file: &[u8],
+    start_position: usize,
+    end_position: usize,
+    pad_length: usize,
+    display: bool,
+) -> String {
+    let end_position = if end_position == 0 {
+        file.len()
+    } else {
+        end_position
+    };
+    let chunk_size = end_position.saturating_sub(start_position);
+    if chunk_size < 1 {
+        return String::new();
+    }
+    // Land at a random spot, probably mid-line, and take the next line.
+    // Padded long lines are only accepted when landing near their end,
+    // which evens out the choice.
+    let mut position = start_position;
+    for _ in 0..10 {
+        let chunk_offset = if display {
+            rng.below_on_display_rng(chunk_size as i32)
+        } else {
+            rng.below(chunk_size as i32)
+        } as usize;
+        position = start_position + chunk_offset;
+        let partial = read_line(file, &mut position, BUFSZ).unwrap_or_default();
+        if pad_length == 0 || partial.len() <= pad_length + 1 {
+            break;
+        }
+    }
+    // Reaching endpos counts as the end of the file: back to the start.
+    let mut buf = match (position < end_position)
+        .then(|| read_line(file, &mut position, BUFSZ))
+        .flatten()
+    {
+        Some(next) => next,
+        None => {
+            position = start_position;
+            read_line(file, &mut position, BUFSZ).unwrap_or_default()
+        }
+    };
+    if let Some(newline) = buf.iter().position(|&c| c == b'\n') {
+        buf.truncate(newline);
+    }
+    let mut text = xor_crypt(&buf);
+    if pad_length != 0 {
+        while text.last() == Some(&b'_') {
+            text.pop();
+        }
+    }
+    String::from_utf8_lossy(&text).into_owned()
 }
 
 impl Program {

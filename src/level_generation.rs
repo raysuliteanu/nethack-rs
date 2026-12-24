@@ -21,7 +21,7 @@ mod mazes;
 mod rogue_level;
 pub mod rooms;
 pub mod special_level;
-mod special_rooms;
+pub(crate) mod special_rooms;
 
 use std::path::Path;
 

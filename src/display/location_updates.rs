@@ -22,6 +22,7 @@ use super::{
     glyph_is_generic_object, glyph_is_invisible, glyph_is_map_symbol, glyph_species,
     map_symbol_terrain, monster_glyph, object_glyph, pet_glyph, warning_to_glyph,
 };
+use crate::display::random_object_glyph;
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -145,7 +146,7 @@ impl Game {
         }
         if self.level.hero_memory {
             let remembered = if self.hero.hallucination() && object_type == STATUE {
-                self.random_object_glyph()
+                random_object_glyph(&mut self.rng)
             } else {
                 glyph
             };

@@ -40,6 +40,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Attack;
 use nethack_data::tables::DamageType;
@@ -1169,7 +1170,7 @@ impl Game {
         if self.can_see_monster(monster) {
             let name = self.monster_name_upper(monster);
             let what = if self.hero.hallucination() {
-                self.hallucinatory_blast().to_owned()
+                hallucinatory_blast(&mut self.rng).to_owned()
             } else {
                 BREATHS[kind as usize].to_owned()
             };
@@ -1697,16 +1698,10 @@ impl Game {
     /// C: zap.c:flash_str()
     pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {
         if self.hero.hallucination() {
-            format!("blast of {}", self.hallucinatory_blast())
+            format!("blast of {}", hallucinatory_blast(&mut self.rng))
         } else {
             FLASH_TYPES[beam_type as usize].to_owned()
         }
-    }
-
-    /// What a hallucinating hero takes a ray for.
-    /// C: mthrowu.c:rnd_hallublast()
-    pub(crate) fn hallucinatory_blast(&mut self) -> &'static str {
-        HALLUBLASTS[self.rng.below(HALLUBLASTS.len() as i32) as usize]
     }
 
     /// Whether a ray hits something with armor class `armor_class`; it is that of the
@@ -1798,6 +1793,12 @@ impl Game {
         }
         true
     }
+}
+
+/// What a hallucinating hero takes a ray for.
+/// C: mthrowu.c:rnd_hallublast()
+pub(crate) fn hallucinatory_blast(rng: &mut GameRng) -> &'static str {
+    HALLUBLASTS[rng.below(HALLUBLASTS.len() as i32) as usize]
 }
 
 impl MonsterStore {

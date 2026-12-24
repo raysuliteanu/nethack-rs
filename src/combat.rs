@@ -14,5 +14,5 @@ pub(crate) mod monster_attacks_monster;
 pub(crate) mod monster_missiles;
 pub(crate) mod rays;
 mod seduction;
-mod theft;
+pub(crate) mod theft;
 mod weapon;

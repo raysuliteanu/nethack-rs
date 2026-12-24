@@ -21,6 +21,7 @@ use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
 use crate::monster::{Monster, MonsterStore};
 use crate::object::names::grammar::plural_suffix;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
 use nethack_data::tables::MonsterType;
@@ -148,7 +149,7 @@ impl Game {
                 Some(PM_ANGEL)
             } else {
                 match alignment {
-                    0 => Some(self.random_elemental()),
+                    0 => Some(random_elemental(&mut self.rng)),
                     -1 | A_NONE => self.random_ordinary_demon(alignment),
                     _ => None,
                 }
@@ -230,17 +231,13 @@ impl Game {
         if pairs { 2 } else { 1 }
     }
 
-    fn random_elemental(&mut self) -> Species {
-        ELEMENTALS[self.rng.below(ELEMENTALS.len() as i32) as usize]
-    }
-
     /// The god of `alignment` sends a minion against the hero, with a speech
     /// if `talks`.
     /// C: minion.c:summon_minion()
     pub(crate) fn god_summons_minion(&mut self, alignment: i8, talks: bool) {
         let species = match alignment {
             1 => self.random_lawful_minion(),
-            0 => Some(self.random_elemental()),
+            0 => Some(random_elemental(&mut self.rng)),
             _ => self.random_ordinary_demon(alignment),
         };
         let Some(species) = species else { return };
@@ -598,6 +595,10 @@ impl Game {
     pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
         self.catalog.minion_is_lawful(self.monsters.get(monster))
     }
+}
+
+fn random_elemental(rng: &mut GameRng) -> Species {
+    ELEMENTALS[rng.below(ELEMENTALS.len() as i32) as usize]
 }
 
 impl MonsterStore {

@@ -13,6 +13,7 @@
 //! C: mkobj.c
 
 use super::SICK_VOMITABLE;
+use crate::action::eat::two_randoms;
 use crate::command::chronicle::LOG_CONDUCT;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Catalog, Game, ObjectId};
@@ -631,7 +632,7 @@ impl Game {
                 self.you("seem unaffected by the poison.");
             } else {
                 // C evaluates these arguments in either order.
-                let (loss, damage) = self.two_randoms(4, 15);
+                let (loss, damage) = two_randoms(&mut self.rng, 4, 15);
                 self.poison_strength_damage(
                     loss,
                     damage,

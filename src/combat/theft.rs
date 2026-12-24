@@ -15,6 +15,7 @@ use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ids::*;
 
@@ -33,22 +34,6 @@ pub(super) enum Theft {
 }
 
 impl Game {
-    /// How much of `gold` a thief takes.
-    /// C: steal.c:somegold()
-    pub(crate) fn some_gold(&mut self, gold: i64) -> i64 {
-        let gold = gold.min(i64::from(i32::MAX)) as i32;
-        let least = match gold {
-            ..50 => return i64::from(gold), // All gold.
-            50..100 => 25,
-            100..500 => 50,
-            500..1000 => 100,
-            1000..5000 => 500,
-            5000..10000 => 1000,
-            _ => 5000,
-        };
-        i64::from(self.rng.range(gold - least + 1, least))
-    }
-
     /// Monster `monster` steals gold from the hero, or from under them.
     /// C: steal.c:stealgold()
     pub(super) fn monster_steals_gold(&mut self, monster: MonsterId) {
@@ -103,7 +88,7 @@ impl Game {
         } else if let Some(mut gold) = carried {
             let price = i64::from(self.catalog.object_types.types[GOLD_PIECE.index()].cost);
             let money = self.money_count();
-            let amount = (self.some_gold(money) + price - 1) / price;
+            let amount = (some_gold(&mut self.rng, money) + price - 1) / price;
             let quantity = self.objects.get(gold).quantity;
             if amount < quantity {
                 gold = self.split_object(gold, amount);
@@ -783,6 +768,22 @@ impl Game {
         }
         self.monster_flees(monster, 0, false, false);
     }
+}
+
+/// How much of `gold` a thief takes.
+/// C: steal.c:somegold()
+pub(crate) fn some_gold(rng: &mut GameRng, gold: i64) -> i64 {
+    let gold = gold.min(i64::from(i32::MAX)) as i32;
+    let least = match gold {
+        ..50 => return i64::from(gold), // All gold.
+        50..100 => 25,
+        100..500 => 50,
+        500..1000 => 100,
+        1000..5000 => 500,
+        5000..10000 => 1000,
+        _ => 5000,
+    };
+    i64::from(rng.range(gold - least + 1, least))
 }
 
 impl Context {

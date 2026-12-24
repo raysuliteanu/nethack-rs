@@ -18,6 +18,7 @@ use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -262,7 +263,7 @@ impl Game {
                 };
             }
             let mut text = std::mem::take(&mut self.level.engravings[index].actual).into_bytes();
-            self.wipeout_text(&mut text, i32::from(count), 0);
+            wipeout_text(&mut self.rng, &mut text, i32::from(count), 0);
             // C advances its pointer past leading spaces.
             let start = text.iter().position(|&c| c != b' ').unwrap_or(text.len());
             let text = String::from_utf8_lossy(&text[start..]).into_owned();
@@ -273,57 +274,6 @@ impl Game {
                 engraving.actual = text;
                 engraving.actual_skip += start;
             }
-        }
-    }
-
-    /// Degrades `count` characters of `text`, randomly or, with a nonzero
-    /// `seed`, reproducibly.
-    /// C: engrave.c:wipeout_text()
-    pub(crate) fn wipeout_text(&mut self, text: &mut Vec<u8>, mut count: i32, mut seed: u32) {
-        const BUFSZ: u32 = 256;
-        let length = text.len();
-        if length != 0 && count > 0 {
-            while count > 0 {
-                count -= 1;
-                // Pick the next character.
-                let (next_char, use_rubout) = if seed == 0 {
-                    let next_char = self.rng.below(length as i32) as usize;
-                    (next_char, self.rng.below(4))
-                } else {
-                    let next_char = seed as usize % length;
-                    seed = seed.wrapping_mul(31) % (BUFSZ - 1);
-                    (next_char, (seed & 3) as i32)
-                };
-                let s = text[next_char];
-                if s == b' ' {
-                    continue;
-                }
-                // Rub out unreadable and small punctuation marks.
-                if b"?.,'`-|_".contains(&s) {
-                    text[next_char] = b' ';
-                    continue;
-                }
-                let rubout = (use_rubout != 0)
-                    .then(|| RUBOUTS.iter().find(|(from, _)| *from == s))
-                    .flatten();
-                text[next_char] = match rubout {
-                    Some((_, to)) => {
-                        let j = if seed == 0 {
-                            self.rng.below(to.len() as i32) as usize
-                        } else {
-                            seed = seed.wrapping_mul(31) % (BUFSZ - 1);
-                            seed as usize % to.len()
-                        };
-                        to[j]
-                    }
-                    // No rubout picked: an unreadable character.
-                    None => b'?',
-                };
-            }
-        }
-        // Trim trailing spaces.
-        while text.last() == Some(&b' ') {
-            text.pop();
         }
     }
 }
@@ -347,6 +297,57 @@ impl Level {
         if let Some(index) = self.engraving_at(x, y) {
             self.delete_engraving(index);
         }
+    }
+}
+
+/// Degrades `count` characters of `text`, randomly or, with a nonzero
+/// `seed`, reproducibly.
+/// C: engrave.c:wipeout_text()
+pub(crate) fn wipeout_text(rng: &mut GameRng, text: &mut Vec<u8>, mut count: i32, mut seed: u32) {
+    const BUFSZ: u32 = 256;
+    let length = text.len();
+    if length != 0 && count > 0 {
+        while count > 0 {
+            count -= 1;
+            // Pick the next character.
+            let (next_char, use_rubout) = if seed == 0 {
+                let next_char = rng.below(length as i32) as usize;
+                (next_char, rng.below(4))
+            } else {
+                let next_char = seed as usize % length;
+                seed = seed.wrapping_mul(31) % (BUFSZ - 1);
+                (next_char, (seed & 3) as i32)
+            };
+            let s = text[next_char];
+            if s == b' ' {
+                continue;
+            }
+            // Rub out unreadable and small punctuation marks.
+            if b"?.,'`-|_".contains(&s) {
+                text[next_char] = b' ';
+                continue;
+            }
+            let rubout = (use_rubout != 0)
+                .then(|| RUBOUTS.iter().find(|(from, _)| *from == s))
+                .flatten();
+            text[next_char] = match rubout {
+                Some((_, to)) => {
+                    let j = if seed == 0 {
+                        rng.below(to.len() as i32) as usize
+                    } else {
+                        seed = seed.wrapping_mul(31) % (BUFSZ - 1);
+                        seed as usize % to.len()
+                    };
+                    to[j]
+                }
+                // No rubout picked: an unreadable character.
+                None => b'?',
+            };
+        }
+    }
+    // Trim trailing spaces.
+    while text.last() == Some(&b' ') {
+        text.pop();
     }
 }
 

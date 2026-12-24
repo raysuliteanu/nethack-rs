@@ -15,6 +15,7 @@
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
 //! C: read.c
 
+use crate::action::engrave::wipeout_text;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Level, Terrain};
@@ -303,7 +304,7 @@ impl Game {
         let mut buf = text.as_bytes().to_vec();
         if erosion != 0 {
             let count = buf.len() * erosion / 6;
-            self.wipeout_text(&mut buf, count as i32, seed);
+            wipeout_text(&mut self.rng, &mut buf, count as i32, seed);
         }
         String::from_utf8_lossy(&buf).into_owned()
     }

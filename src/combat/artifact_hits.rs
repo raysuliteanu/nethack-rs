@@ -16,6 +16,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::body_parts::NECK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{capitalized, verb_tense};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::ids::*;
@@ -281,7 +282,7 @@ impl Game {
                 self.print_message(&format!("{blade} slices through your {neck}."));
             } else {
                 *damage = fatal;
-                let verb = self.beheading_verb();
+                let verb = beheading_verb(&mut self.rng);
                 self.print_message(&format!("{blade} {verb} you!"));
                 self.observe_object(hit.artifact);
             }
@@ -307,7 +308,7 @@ impl Game {
             return Some(true);
         }
         *damage = fatal;
-        let verb = self.beheading_verb();
+        let verb = beheading_verb(&mut self.rng);
         let name = self.monster_name(m);
         self.print_message(&format!("{blade} {verb} {name}!"));
         if self.hero.hallucination() && !self.flags.female {
@@ -315,15 +316,6 @@ impl Game {
         }
         self.observe_object(hit.artifact);
         Some(true)
-    }
-
-    /// C: behead_msg
-    fn beheading_verb(&mut self) -> &'static str {
-        if self.rng.below(2) == 0 {
-            "beheads"
-        } else {
-            "decapitates"
-        }
     }
 
     /// Stormbringer or the Staff of Aesculapius draws life; true if that was
@@ -610,5 +602,14 @@ impl Game {
             self.you("absorb magical energy!");
         }
         true
+    }
+}
+
+/// C: behead_msg
+fn beheading_verb(rng: &mut GameRng) -> &'static str {
+    if rng.below(2) == 0 {
+        "beheads"
+    } else {
+        "decapitates"
     }
 }

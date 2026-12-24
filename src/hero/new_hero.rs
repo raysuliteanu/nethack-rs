@@ -26,6 +26,7 @@
 
 use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT, ObjectStore};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::MonsterFlags2;
 use nethack_data::tables::ObjectTypeId;
@@ -1096,19 +1097,6 @@ impl Game {
         }
     }
 
-    /// The quantity of a starting object.
-    /// C: u_init.c:trquan()
-    fn starting_quantity(&mut self, item: &StartingItem) -> i64 {
-        if item.quantity_min == 0 {
-            return 1;
-        }
-        i64::from(item.quantity_min)
-            + i64::from(
-                self.rng
-                    .below(i32::from(item.quantity_max) - i32::from(item.quantity_min) + 1),
-            )
-    }
-
     /// Whether the role cannot learn the school of spellbook `object_type`.
     /// C: u_init.c:restricted_spell_discipline()
     fn restricted_spell_discipline(&self, object_type: ObjectTypeId) -> bool {
@@ -1203,7 +1191,7 @@ impl Game {
                 o.trapped = false; // C opoisoned
             }
             if o.class == WEAPON_CLASS || o.class == TOOL_CLASS {
-                let quantity = self.starting_quantity(item);
+                let quantity = starting_quantity(&mut self.rng, item);
                 self.objects.get_mut(object).quantity = quantity;
                 stop = true;
             } else if o.class == GEM_CLASS
@@ -1303,7 +1291,9 @@ impl Game {
         }
         let mut got_level1_spell = false;
         let mut i = 0;
-        let mut quantity = items.first().map_or(1, |t| self.starting_quantity(t));
+        let mut quantity = items
+            .first()
+            .map_or(1, |t| starting_quantity(&mut self.rng, t));
         while let Some(item) = items.get(i) {
             let mut object_type = item.object_type;
             if object_type == UNDEF_TYP {
@@ -1330,7 +1320,9 @@ impl Game {
                 && self.catalog.object_types.types[object_type.index()].class == ARMOR_CLASS
             {
                 i += 1;
-                quantity = items.get(i).map_or(1, |t| self.starting_quantity(t));
+                quantity = items
+                    .get(i)
+                    .map_or(1, |t| starting_quantity(&mut self.rng, t));
                 continue;
             }
             let object = self.make_object(object_type, true, false);
@@ -1350,7 +1342,9 @@ impl Game {
                 continue;
             }
             i += 1;
-            quantity = items.get(i).map_or(1, |t| self.starting_quantity(t));
+            quantity = items
+                .get(i)
+                .map_or(1, |t| starting_quantity(&mut self.rng, t));
         }
     }
 
@@ -1744,6 +1738,16 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+/// The quantity of a starting object.
+/// C: u_init.c:trquan()
+fn starting_quantity(rng: &mut GameRng, item: &StartingItem) -> i64 {
+    if item.quantity_min == 0 {
+        return 1;
+    }
+    i64::from(item.quantity_min)
+        + i64::from(rng.below(i32::from(item.quantity_max) - i32::from(item.quantity_min) + 1))
 }
 
 impl ObjectStore {

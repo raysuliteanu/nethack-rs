@@ -28,6 +28,7 @@ use crate::dungeon::level::{
 };
 use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
 use nethack_data::tables::ObjectTypeId;
@@ -1166,7 +1167,7 @@ impl Game {
         {
             return;
         }
-        let item_type = self.get_shop_item(shop_index);
+        let item_type = get_shop_item(&mut self.rng, shop_index);
         if item_type == VEGETARIAN_CLASS {
             self.make_vegetarian_object_at(spot_x, spot_y);
         } else if item_type < 0 {
@@ -1174,23 +1175,6 @@ impl Game {
         } else {
             self.make_random_object_at(item_type as i8, spot_x, spot_y, true);
         }
-    }
-
-    /// A random kind of item shop type `shop_index` sells: an object class,
-    /// or the negated object type.
-    /// C: shknam.c:get_shop_item()
-    pub(crate) fn get_shop_item(&mut self, shop_index: usize) -> i32 {
-        let shop_kind = &SHTYPES[shop_index];
-        let mut j = self.rng.roll(100);
-        let mut i = 0;
-        loop {
-            j -= shop_kind.item_probabilities[i].probability;
-            if j <= 0 {
-                break;
-            }
-            i += 1;
-        }
-        shop_kind.item_probabilities[i].item_type
     }
 
     /// Whether `object` is something a health food store deals in.
@@ -1252,6 +1236,23 @@ impl Game {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
         }
     }
+}
+
+/// A random kind of item shop type `shop_index` sells: an object class,
+/// or the negated object type.
+/// C: shknam.c:get_shop_item()
+pub(crate) fn get_shop_item(rng: &mut GameRng, shop_index: usize) -> i32 {
+    let shop_kind = &SHTYPES[shop_index];
+    let mut j = rng.roll(100);
+    let mut i = 0;
+    loop {
+        j -= shop_kind.item_probabilities[i].probability;
+        if j <= 0 {
+            break;
+        }
+        i += 1;
+    }
+    shop_kind.item_probabilities[i].item_type
 }
 
 impl Level {

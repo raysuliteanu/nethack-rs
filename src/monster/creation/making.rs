@@ -27,6 +27,7 @@ use super::{
 };
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
+use crate::level_generation::special_rooms::get_shop_item;
 use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
@@ -270,8 +271,10 @@ impl Game {
             if self.rng.below(10) >= self.topology.depth(self.hero.level) {
                 shape_symbol = Some(S_MIMIC_DEF);
             } else {
-                let item =
-                    self.get_shop_item((room_kind - nethack_data::tables::ids::SHOPBASE) as usize);
+                let item = get_shop_item(
+                    &mut self.rng,
+                    (room_kind - nethack_data::tables::ids::SHOPBASE) as usize,
+                );
                 if item < 0 {
                     return self.finish_mimic_appearance(
                         monster,

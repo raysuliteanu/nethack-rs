@@ -42,6 +42,7 @@ use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::object::OBJ_FLOOR;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -1062,38 +1063,13 @@ pub fn zap_direction_glyph(dx: i32, dy: i32, beam_type: i32) -> i32 {
 impl Game {
     // display.h's glyph macros, with the display RNG for hallucination.
 
-    /// C macro: display.h:random_monster()
-    fn random_monster(&mut self) -> Species {
-        Species(self.rng.below_on_display_rng(i32::from(NUMMONS)) as i16)
-    }
-
-    /// C macro: display.h:random_object()
-    fn random_object(&mut self) -> ObjectTypeId {
-        ObjectTypeId(
-            (self
-                .rng
-                .below_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT.0))
-                + i32::from(FIRST_OBJECT.0)) as i16,
-        )
-    }
-
     /// A random monster type while hallucinating.
     /// C macro: display.h:what_mon()
     fn what_monster(&mut self, monster: Species) -> Species {
         if self.hero.hallucination() {
-            self.random_monster()
+            random_monster(&mut self.rng)
         } else {
             monster
-        }
-    }
-
-    /// C macro: display.h:random_obj_to_glyph()
-    fn random_object_glyph(&mut self) -> i32 {
-        let random_type = self.random_object();
-        if random_type == CORPSE {
-            i32::from(self.random_monster().0) + GLYPH_BODY_OFF
-        } else {
-            i32::from(random_type.0) + GLYPH_OBJ_OFF
         }
     }
 
@@ -1195,7 +1171,7 @@ impl Game {
                 // C leaves the order of these two draws to the compiler,
                 // as one expression; the oracle's compilers take them left
                 // to right.
-                let species = i32::from(self.random_monster().0);
+                let species = i32::from(random_monster(&mut self.rng).0);
                 let male = self.rng.below_on_display_rng(2) == 0;
                 return species
                     + if male {
@@ -1214,7 +1190,7 @@ impl Game {
             return corpse_species + base;
         }
         if self.hero.hallucination() {
-            return self.random_object_glyph();
+            return random_object_glyph(&mut self.rng);
         }
         if object_type == CORPSE {
             return corpse_species
@@ -1258,6 +1234,29 @@ impl Game {
         } else {
             S_darkroom
         }
+    }
+}
+
+/// C macro: display.h:random_monster()
+fn random_monster(rng: &mut GameRng) -> Species {
+    Species(rng.below_on_display_rng(i32::from(NUMMONS)) as i16)
+}
+
+/// C macro: display.h:random_object()
+fn random_object(rng: &mut GameRng) -> ObjectTypeId {
+    ObjectTypeId(
+        (rng.below_on_display_rng(NUM_OBJECTS as i32 - i32::from(FIRST_OBJECT.0))
+            + i32::from(FIRST_OBJECT.0)) as i16,
+    )
+}
+
+/// C macro: display.h:random_obj_to_glyph()
+fn random_object_glyph(rng: &mut GameRng) -> i32 {
+    let random_type = random_object(rng);
+    if random_type == CORPSE {
+        i32::from(random_monster(rng).0) + GLYPH_BODY_OFF
+    } else {
+        i32::from(random_type.0) + GLYPH_OBJ_OFF
     }
 }
 

@@ -18,6 +18,7 @@ use crate::game_loop::{AfterMove, OccupationAction};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::{CXN_PFX_THE, CXN_SINGULAR};
+use nethack_data::rng::GameRng;
 use nethack_data::tables::MonsterType;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -778,18 +779,6 @@ impl Game {
         FOODWORDS[material as usize]
     }
 
-    /// `rnd(a)` and `rnd(b)`, both arguments of one C call, in the order
-    /// this lane's C compiler evaluates them (UB-022).
-    fn two_randoms(&mut self, a: i32, b: i32) -> (i32, i32) {
-        if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
-            let b = self.rng.roll(b);
-            (self.rng.roll(a), b)
-        } else {
-            let a = self.rng.roll(a);
-            (a, self.rng.roll(b))
-        }
-    }
-
     /// Uses up one of food `object`, carried or on the floor.
     fn use_up_food(&mut self, object: ObjectId) {
         if self.objects.carried(object) {
@@ -1449,6 +1438,18 @@ impl Game {
                 self.context.action.meal.required_time = self.context.action.meal.used_time;
             }
         }
+    }
+}
+
+/// `rnd(a)` and `rnd(b)`, both arguments of one C call, in the order
+/// this lane's C compiler evaluates them (UB-022).
+fn two_randoms(rng: &mut GameRng, a: i32, b: i32) -> (i32, i32) {
+    if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
+        let b = rng.roll(b);
+        (rng.roll(a), b)
+    } else {
+        let a = rng.roll(a);
+        (a, rng.roll(b))
     }
 }
 

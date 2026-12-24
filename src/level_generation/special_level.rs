@@ -24,6 +24,7 @@ use crate::game::{Catalog, Game};
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
@@ -1138,16 +1139,6 @@ impl Game {
         }
     }
 
-    /// A random point among the first `left` of `points`, swapped to the
-    /// last of them, so that calls with `left` counting down to 1 deal every
-    /// point once.
-    /// C: sp_lev.c:way_out_draw()
-    fn way_out_draw(&mut self, points: &mut [(i16, i16)], left: usize) -> (i16, i16) {
-        let i = self.rng.below(left as i32) as usize;
-        points.swap(i, left - 1);
-        points[left - 1]
-    }
-
     /// Connects the area around (`new_x`, `new_y`), apart from `overlay`, by a
     /// secret door, a hole or trap door, or an escape item; false if
     /// none could be made.
@@ -1180,7 +1171,7 @@ impl Game {
         }
         // Try to make a secret door.
         for left in (1..=points.len()).rev() {
-            let (x, y) = self.way_out_draw(&mut points, left);
+            let (x, y) = way_out_draw(&mut self.rng, &mut points, left);
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let (wall_x, wall_y) = (x + dx, y + dy);
                 let (beyond_x, beyond_y) = (x + 2 * dx, y + 2 * dy);
@@ -1205,7 +1196,7 @@ impl Game {
         // Try to make a hole or a trap door.
         if self.can_fall_through(self.hero.level) {
             for left in (1..=points.len()).rev() {
-                let (x, y) = self.way_out_draw(&mut points, left);
+                let (x, y) = way_out_draw(&mut self.rng, &mut points, left);
                 let trap_type = if self.rng.below(2) != 0 {
                     HOLE
                 } else {
@@ -1457,6 +1448,16 @@ impl Game {
         }
         Ok(())
     }
+}
+
+/// A random point among the first `left` of `points`, swapped to the
+/// last of them, so that calls with `left` counting down to 1 deal every
+/// point once.
+/// C: sp_lev.c:way_out_draw()
+fn way_out_draw(rng: &mut GameRng, points: &mut [(i16, i16)], left: usize) -> (i16, i16) {
+    let i = rng.below(left as i32) as usize;
+    points.swap(i, left - 1);
+    points[left - 1]
 }
 
 impl Level {

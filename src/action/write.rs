@@ -9,6 +9,7 @@
 //! Writing with a magic marker (`write.c`).
 //! C: write.c
 
+use crate::action::engrave::wipeout_text;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Catalog, Game, ObjectId};
 use crate::hero::new_hero::KEEN;
@@ -267,7 +268,7 @@ impl Game {
                             self.catalog.object_types.description(object_type.index());
                         let mut text = description.unwrap_or_default().as_bytes().to_vec();
                         let count = (6 + MAXULEV as i32 - self.hero.experience_level) / 6;
-                        self.wipeout_text(&mut text, count, 0);
+                        wipeout_text(&mut self.rng, &mut text, count, 0);
                         String::from_utf8_lossy(&text).into_owned()
                     } else {
                         format!("{} was here!", self.hero_extras.player_name)

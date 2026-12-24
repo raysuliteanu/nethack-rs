@@ -14,6 +14,7 @@
 
 use crate::dungeon::level::{D_NODOOR, Terrain};
 use crate::game::Game;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::{
     ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
@@ -208,72 +209,6 @@ impl Game {
         // C reports any other direction with impossible().
     }
 
-    /// Walks the 3 by 3 grid as a maze, marking the corridors to make,
-    /// with a few extra connections. C recurses here, and so does the
-    /// port, so that its draws come in the same order.
-    /// C: extralev.c:miniwalk()
-    fn mini_walk(&mut self, r: &mut Sections, mut x: usize, mut y: usize) {
-        loop {
-            let mut dirs = [0usize; 4];
-            let mut q = 0;
-            let here = r[x][y].corridor_directions;
-            if x > 0
-                && here & XL_LEFT == 0
-                && (r[x - 1][y].corridor_directions == 0 || self.rng.below(10) == 0)
-            {
-                dirs[q] = 0;
-                q += 1;
-            }
-            if x < 2
-                && here & XL_RIGHT == 0
-                && (r[x + 1][y].corridor_directions == 0 || self.rng.below(10) == 0)
-            {
-                dirs[q] = 1;
-                q += 1;
-            }
-            if y > 0
-                && here & XL_UP == 0
-                && (r[x][y - 1].corridor_directions == 0 || self.rng.below(10) == 0)
-            {
-                dirs[q] = 2;
-                q += 1;
-            }
-            if y < 2
-                && here & XL_DOWN == 0
-                && (r[x][y + 1].corridor_directions == 0 || self.rng.below(10) == 0)
-            {
-                dirs[q] = 3;
-                q += 1;
-            }
-            if q == 0 {
-                return;
-            }
-            match dirs[self.rng.below(q as i32) as usize] {
-                0 => {
-                    r[x][y].corridor_directions |= XL_LEFT;
-                    x -= 1;
-                    r[x][y].corridor_directions |= XL_RIGHT;
-                }
-                1 => {
-                    r[x][y].corridor_directions |= XL_RIGHT;
-                    x += 1;
-                    r[x][y].corridor_directions |= XL_LEFT;
-                }
-                2 => {
-                    r[x][y].corridor_directions |= XL_UP;
-                    y -= 1;
-                    r[x][y].corridor_directions |= XL_DOWN;
-                }
-                _ => {
-                    r[x][y].corridor_directions |= XL_DOWN;
-                    y += 1;
-                    r[x][y].corridor_directions |= XL_UP;
-                }
-            }
-            self.mini_walk(r, x, y);
-        }
-    }
-
     /// Makes the Rogue level's rooms and corridors: each of the 3 by 3
     /// sections holds a room or a crossing.
     /// C: extralev.c:makeroguerooms()
@@ -315,7 +250,7 @@ impl Game {
             let x = self.rng.below(3) as usize;
             (x, self.rng.below(3) as usize)
         };
-        self.mini_walk(&mut r, x, y);
+        mini_walk(&mut self.rng, &mut r, x, y);
         let mut room_count = 0;
         for y in 0..3 {
             for x in 0..3 {
@@ -451,5 +386,71 @@ impl Game {
         if self.rng.below(4) != 0 {
             self.curse(o);
         }
+    }
+}
+
+/// Walks the 3 by 3 grid as a maze, marking the corridors to make,
+/// with a few extra connections. C recurses here, and so does the
+/// port, so that its draws come in the same order.
+/// C: extralev.c:miniwalk()
+fn mini_walk(rng: &mut GameRng, r: &mut Sections, mut x: usize, mut y: usize) {
+    loop {
+        let mut dirs = [0usize; 4];
+        let mut q = 0;
+        let here = r[x][y].corridor_directions;
+        if x > 0
+            && here & XL_LEFT == 0
+            && (r[x - 1][y].corridor_directions == 0 || rng.below(10) == 0)
+        {
+            dirs[q] = 0;
+            q += 1;
+        }
+        if x < 2
+            && here & XL_RIGHT == 0
+            && (r[x + 1][y].corridor_directions == 0 || rng.below(10) == 0)
+        {
+            dirs[q] = 1;
+            q += 1;
+        }
+        if y > 0
+            && here & XL_UP == 0
+            && (r[x][y - 1].corridor_directions == 0 || rng.below(10) == 0)
+        {
+            dirs[q] = 2;
+            q += 1;
+        }
+        if y < 2
+            && here & XL_DOWN == 0
+            && (r[x][y + 1].corridor_directions == 0 || rng.below(10) == 0)
+        {
+            dirs[q] = 3;
+            q += 1;
+        }
+        if q == 0 {
+            return;
+        }
+        match dirs[rng.below(q as i32) as usize] {
+            0 => {
+                r[x][y].corridor_directions |= XL_LEFT;
+                x -= 1;
+                r[x][y].corridor_directions |= XL_RIGHT;
+            }
+            1 => {
+                r[x][y].corridor_directions |= XL_RIGHT;
+                x += 1;
+                r[x][y].corridor_directions |= XL_LEFT;
+            }
+            2 => {
+                r[x][y].corridor_directions |= XL_UP;
+                y -= 1;
+                r[x][y].corridor_directions |= XL_DOWN;
+            }
+            _ => {
+                r[x][y].corridor_directions |= XL_DOWN;
+                y += 1;
+                r[x][y].corridor_directions |= XL_UP;
+            }
+        }
+        mini_walk(rng, r, x, y);
     }
 }
