@@ -400,7 +400,10 @@ pub(crate) fn decode_text(bytes: &[u8]) -> String {
 
 /// Reads a file that the player names. The game may be allowed to read files that
 /// the player is not; a link at the usual place may lead to one, too.
-fn read_as_player(path: &str) -> std::io::Result<Vec<u8>> {
+/// C: hackperm.c:fopen_userfile()
+/// C: hackperm.c:nh_drop_privs()
+/// C: hackperm.c:nh_regain_privs()
+pub(crate) fn read_as_player(path: &str) -> std::io::Result<Vec<u8>> {
     crate::program::unix::with_player_rights(|| std::fs::read(path))
 }
 
@@ -836,13 +839,23 @@ impl Game {
 
     /// Reads the system's configuration file, which must be there and right.
     /// C: cfgfiles.c:assure_syscf_file()
+    /// C: cfgfiles.c:fopen_sysconf()
     /// C: options.c:initoptions_init()
     /// C: options.c:initoptions()
     pub(crate) fn read_system_config(&mut self) {
         let Some(path) = self.options.system_config_file.clone() else {
             return;
         };
-        let Ok(bytes) = std::fs::read(&path) else {
+        // The system's file is the administrator's, so it is read with the
+        // game's rights, but only by a full name: the player may have chosen
+        // the directory that a relative one is in.
+        let text = path.to_string_lossy();
+        let bytes = if text.starts_with('/') {
+            std::fs::read(&path)
+        } else {
+            read_as_player(&text)
+        };
+        let Ok(bytes) = bytes else {
             self.window.raw_print("Unable to open SYSCF_FILE.\n");
             self.end_program_with(1);
         };
@@ -875,13 +888,7 @@ impl Game {
                 Err(error) => {
                     let path = self.options.config.file_name.clone();
                     let code = error.raw_os_error().unwrap_or(0);
-                    let text = if [ErrorKind::NotFound, ErrorKind::PermissionDenied]
-                        .contains(&error.kind())
-                    {
-                        format!("Access to {path} denied ({code}).")
-                    } else {
-                        format!("Couldn't open requested config file {path} ({code}).")
-                    };
+                    let text = format!("Couldn't open requested config file {path} ({code}).");
                     self.raw_print_message(&text);
                     self.window.wait_synch();
                 }

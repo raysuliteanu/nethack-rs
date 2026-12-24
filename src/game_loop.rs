@@ -172,28 +172,21 @@ impl Game {
             return None;
         }
         let code = |error: &std::io::Error| error.raw_os_error().unwrap_or(0);
-        // The player names the file, so it is read only if the player may.
-        if !crate::program::unix::is_readable_by_player(&name) {
-            let error = std::io::Error::last_os_error();
-            let text = format!("Access to {name} denied ({}).", code(&error));
-            self.window.raw_print(&text);
-            self.window.wait_synch();
-        } else {
-            match std::fs::read(&name) {
-                Ok(text) => return Some(String::from_utf8_lossy(&text).into_owned()),
-                Err(error) => {
-                    let text = format!(
-                        "Couldn't open requested wizkit file {name} ({}).",
-                        code(&error)
-                    );
-                    self.window.raw_print(&text);
-                    self.window.wait_synch();
-                }
+        // The player names the file, so it is read with the player's rights.
+        match crate::program::configuration::read_as_player(&name) {
+            Ok(text) => return Some(String::from_utf8_lossy(&text).into_owned()),
+            Err(error) => {
+                let text = format!(
+                    "Couldn't open requested wizkit file {name} ({}).",
+                    code(&error)
+                );
+                self.window.raw_print(&text);
+                self.window.wait_synch();
             }
         }
         let home = crate::options::environment_variable("HOME");
         let path = home.map_or(name.clone(), |home| format!("{home}/{name}"));
-        match std::fs::read(&path) {
+        match crate::program::configuration::read_as_player(&path) {
             Ok(text) => Some(String::from_utf8_lossy(&text).into_owned()),
             Err(error) => {
                 if error.kind() != std::io::ErrorKind::NotFound {
