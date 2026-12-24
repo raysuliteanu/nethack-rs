@@ -1291,7 +1291,8 @@ impl Game {
             m.state |= crate::monster::MON_OFFMAP;
             m.state &= !(crate::monster::MON_MIGRATING
                 | crate::monster::MON_LIMBO
-                | crate::monster::MON_ENDGAME_MIGRATING);
+                | crate::monster::MON_ENDGAME_MIGRATING
+                | crate::monster::TERRAIN_FALLOUT_MASK);
             m.next = first;
             self.level.monsters = Some(monster);
         }
