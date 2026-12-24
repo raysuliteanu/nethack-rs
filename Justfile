@@ -50,7 +50,7 @@ verify-replays: replay-sweep look-sweep move-sweep
 
 verify-games: item-sweep monster-sweep feature-sweep play-sweep
 
-verify-saves: save-sweep exchange-tty endings check-data
+verify-saves: save-sweep restore-corpus exchange-tty endings check-data
 
 # Fuzz `target` (options, save, bones or lua; see crates/nethack-fuzzing) for
 # `seconds`, under AddressSanitizer. The corpus in fuzz/corpus/ starts from a
@@ -247,6 +247,14 @@ save-corpus directory="oracle/saves":
     cargo build -p nethack-verification --bins
     ./scripts/replay-sessions.py --keep {{directory}} --commands 250 1 2
     ./scripts/replay-sessions.py --keep {{directory}} --wizard --commands 300 --sessions 8 1 1
+
+# Restore the save files of oracle/saves-5.0.0/<lane>, made by C 5.0.0, in C
+# and in Rust, play the session that followed each, and the sessions of
+# oracle/bones-5.0.0 that find its bones, and compare the games.
+restore-corpus *points:
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build -p nethack-verification --bins
+    ./scripts/restore-corpus.py {{points}}
 
 # Phase 10's exit: each game is saved every 400 commands, and C and Rust take
 # turns to play it; the result must be the same as when C plays it alone.
