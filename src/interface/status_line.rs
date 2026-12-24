@@ -19,6 +19,7 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::display::Display;
+use crate::dungeon::DungeonTopology;
 use crate::flags::Flags;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::Interface;
@@ -344,44 +345,10 @@ impl Game {
     /// space (`dflgs` 1).
     /// C: botl.c:describe_level()
     fn describe_level(&self) -> String {
-        format!("{} ", self.level_description(self.hero.level, false))
-    }
-
-    /// What `level` is called, with the name of its dungeon if `with_branch`.
-    /// C: botl.c:describe_level()
-    pub(crate) fn level_description(
-        &self,
-        level: crate::dungeon::LevelAddress,
-        with_branch: bool,
-    ) -> String {
-        let depth = self.topology.depth(level);
-        let name = &self.topology.dungeon(level).definition.name;
-        if self.topology.is_named(level, "knox") {
-            return name.clone();
-        }
-        if self.topology.in_endgame(level) {
-            let plane = crate::dungeon::overview::endgame_level_name(depth);
-            // Just keep the element.
-            return if with_branch {
-                plane
-            } else {
-                plane.replacen("Plane of ", "", 1)
-            };
-        }
-        let text = if self.topology.in_quest(level) {
-            format!("Home {}", level.level)
-        } else if with_branch {
-            format!("level {depth}")
-        } else if level.dungeon == self.topology.special_dungeons.tutorial {
-            format!("Tutorial:{depth:<2}")
-        } else {
-            format!("Dlvl:{depth:<2}")
-        };
-        if with_branch {
-            format!("{text}, {}", name).replacen("The ", "the ", 1)
-        } else {
-            text
-        }
+        format!(
+            "{} ",
+            self.topology.level_description(self.hero.level, false)
+        )
     }
 
     /// Sets up the status line and tells the window port.
@@ -964,6 +931,45 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl DungeonTopology {
+    /// What `level` is called, with the name of its dungeon if `with_branch`.
+    /// C: botl.c:describe_level()
+    pub(crate) fn level_description(
+        &self,
+        level: crate::dungeon::LevelAddress,
+        with_branch: bool,
+    ) -> String {
+        let depth = self.depth(level);
+        let name = &self.dungeon(level).definition.name;
+        if self.is_named(level, "knox") {
+            return name.clone();
+        }
+        if self.in_endgame(level) {
+            let plane = crate::dungeon::overview::endgame_level_name(depth);
+            // Just keep the element.
+            return if with_branch {
+                plane
+            } else {
+                plane.replacen("Plane of ", "", 1)
+            };
+        }
+        let text = if self.in_quest(level) {
+            format!("Home {}", level.level)
+        } else if with_branch {
+            format!("level {depth}")
+        } else if level.dungeon == self.special_dungeons.tutorial {
+            format!("Tutorial:{depth:<2}")
+        } else {
+            format!("Dlvl:{depth:<2}")
+        };
+        if with_branch {
+            format!("{text}, {}", name).replacen("The ", "the ", 1)
+        } else {
+            text
+        }
     }
 }
 

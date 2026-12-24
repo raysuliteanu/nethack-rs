@@ -795,7 +795,7 @@ impl crate::game::Game {
         }
         let pending = self.options.instance_flags.monsters_to_purge;
         if count != pending {
-            let place = self.level_description(self.hero.level, true);
+            let place = self.topology.level_description(self.hero.level, true);
             self.impossible(&format!(
                 "dmonsfree: {count} removed doesn't match {pending} pending on {place}"
             ));

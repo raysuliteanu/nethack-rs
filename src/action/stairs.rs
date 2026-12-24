@@ -819,7 +819,7 @@ impl Game {
             } else {
                 crate::command::chronicle::LOG_DEBUG
             };
-            let what = self.level_description(hero_level, true);
+            let what = self.topology.level_description(hero_level, true);
             self.live_log(flags, &format!("entered {what}"));
             if self.hero_extras.role.species == nethack_data::tables::ids::PM_TOURIST {
                 let difference = self.level_difficulty();

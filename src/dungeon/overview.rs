@@ -13,7 +13,7 @@
 
 use crate::dungeon::init::BranchType;
 use crate::dungeon::level::{COLNO, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
-use crate::dungeon::{DungeonState, LevelAddress};
+use crate::dungeon::{DungeonState, DungeonTopology, LevelAddress};
 use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::interface::window::{WindowId, WindowKind};
@@ -453,7 +453,7 @@ impl Game {
                 "this dungeon level".to_owned()
             } else {
                 let branch = level.dungeon != self.hero.level.dungeon;
-                let what = self.level_description(level, branch);
+                let what = self.topology.level_description(level, branch);
                 what.replacen("Dlvl:", "level ", 1).trim().to_owned()
             };
             format!("What do you want to call {what}?")
@@ -547,19 +547,9 @@ impl Game {
         self.destroy_window(window);
     }
 
-    /// The depth at which the overview starts to count `level`'s dungeon.
-    fn overview_depth_start(&self, level: LevelAddress) -> i32 {
-        // Calculate level number: the Quest and Fort Ludios count their own.
-        if self.topology.in_quest(level) || self.topology.is_named(level, "knox") {
-            1
-        } else {
-            self.topology.dungeon(level).depth_start.unwrap_or(1)
-        }
-    }
-
     /// C: dungeon.c:print_mapseen()
     fn show_dungeon_heading(&mut self, window: WindowId, level: LevelAddress) {
-        let start = self.overview_depth_start(level);
+        let start = self.topology.overview_depth_start(level);
         let dungeon = self.topology.dungeon(level);
         let name = &dungeon.definition.name;
         let (reached, entry) = (
@@ -597,7 +587,7 @@ impl Game {
         const PREFIX: &str = "      ";
         let here = level == self.hero.level;
         // Calculate level number.
-        let number = self.overview_depth_start(level) + i32::from(level.level) - 1;
+        let number = self.topology.overview_depth_start(level) + i32::from(level.level) - 1;
         let tab = if picks { "" } else { TAB };
         let mut text = if self.topology.in_endgame(level) {
             format!("{tab}{}:", endgame_level_name(number))
@@ -803,6 +793,18 @@ impl Game {
             extra_lines += 1;
         }
         extra_lines
+    }
+}
+
+impl DungeonTopology {
+    /// The depth at which the overview starts to count `level`'s dungeon.
+    fn overview_depth_start(&self, level: LevelAddress) -> i32 {
+        // Calculate level number: the Quest and Fort Ludios count their own.
+        if self.in_quest(level) || self.is_named(level, "knox") {
+            1
+        } else {
+            self.dungeon(level).depth_start.unwrap_or(1)
+        }
     }
 }
 
