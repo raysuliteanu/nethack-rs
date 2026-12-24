@@ -2251,9 +2251,7 @@ impl ObjectStore {
     fn is_in_use(&self, hero_extras: &HeroExtras, object: ObjectId) -> bool {
         self.is_worn(object) || self.tool_being_used(hero_extras, object)
     }
-}
 
-impl ObjectStore {
     /// Orders two objects of the same name for a loot menu, most
     /// interesting first.
     /// C: invent.c:sortloot_cmp()
@@ -3323,9 +3321,7 @@ impl ObjectStore {
         };
         hero_extras.last_inventory_letter = i;
     }
-}
 
-impl ObjectStore {
     /// Whether `object` is in the hero's inventory.
     /// C macro: obj.h:carried()
     pub(crate) fn carried(&self, object: ObjectId) -> bool {

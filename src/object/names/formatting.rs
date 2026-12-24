@@ -2045,9 +2045,7 @@ impl ObjectStore {
         }
         panic!("obj_pmname otyp:{},corpsenm:{}", o.kind.0, o.corpse_species);
     }
-}
 
-impl ObjectStore {
     /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
     /// name added.
     fn object_name_with_given_name(

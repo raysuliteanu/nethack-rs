@@ -2577,9 +2577,7 @@ impl MonsterStore {
                 }
         })
     }
-}
 
-impl MonsterStore {
     /// Remembers `at` as where monster `monster` has just been.
     /// C: monmove.c:mon_track_add()
     pub(super) fn add_monster_track(&mut self, monster: MonsterId, at: Coord) {

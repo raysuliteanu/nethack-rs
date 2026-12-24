@@ -642,9 +642,7 @@ impl ObjectStore {
         }
         radius
     }
-}
 
-impl ObjectStore {
     /// Whether `object` is welded to the monster that wields it.
     /// C: wield.c:mwelded()
     pub(crate) fn is_welded_to_monster(&self, catalog: &Catalog, object: ObjectId) -> bool {

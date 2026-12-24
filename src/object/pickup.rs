@@ -1604,9 +1604,7 @@ impl ObjectStore {
             b'U'
         }
     }
-}
 
-impl ObjectStore {
     /// Nothing carried counts as just picked up any more.
     /// C: pickup.c:reset_justpicked()
     pub(crate) fn reset_just_picked(&mut self, hero_extras: &HeroExtras) {
@@ -1614,9 +1612,7 @@ impl ObjectStore {
             self.get_mut(o).previously_picked_up = false;
         }
     }
-}
 
-impl ObjectStore {
     /// How much lighter `container` is without `object`.
     /// C: pickup.c:delta_cwt()
     fn weight_change(&mut self, catalog: &Catalog, container: ObjectId, object: ObjectId) -> i32 {
@@ -1642,9 +1638,7 @@ impl ObjectStore {
         }
         weight - new_weight
     }
-}
 
-impl ObjectStore {
     /// The objects of the list from `head`, by pile or by `next`.
     pub(super) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
         if by_next_here {

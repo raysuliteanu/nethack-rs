@@ -520,9 +520,7 @@ impl ObjectStore {
                 || (worn && a.special_effects.contains(SPFX_PROTECT))
         })
     }
-}
 
-impl ObjectStore {
     /// How eroded `object` is, the worse of its two kinds of erosion.
     /// C macro: obj.h:greatest_erosion()
     pub(crate) fn greatest_erosion(&self, object: ObjectId) -> i32 {

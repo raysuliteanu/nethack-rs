@@ -1799,9 +1799,7 @@ impl ObjectStore {
             Sought::Gold => self.object_of_material(catalog, object, GOLD),
         }
     }
-}
 
-impl ObjectStore {
     /// `object`, or something in it, that is of `class`.
     /// C: detect.c:o_in()
     fn object_of_class(&self, object: ObjectId, class: i8) -> Option<ObjectId> {

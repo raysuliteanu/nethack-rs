@@ -836,9 +836,7 @@ impl ObjectStore {
     fn split_from(&self, context: &Context, slot: Option<ObjectId>) -> bool {
         slot.is_some_and(|s| self.get(s).id == context.action.object_split.parent_id)
     }
-}
 
-impl ObjectStore {
     /// `object` can be one of two weapons.
     /// C macro: wield.c:TWOWEAPOK()
     fn two_weapon_ok(&self, catalog: &Catalog, object: ObjectId) -> bool {

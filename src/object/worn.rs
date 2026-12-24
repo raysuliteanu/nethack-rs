@@ -1014,9 +1014,7 @@ impl ObjectStore {
             0
         }
     }
-}
 
-impl ObjectStore {
     fn armor_category(&self, catalog: &Catalog, object: ObjectId) -> Option<i8> {
         let o = self.get(object);
         (o.class == ARMOR_CLASS).then(|| catalog.object_types.types[o.kind.index()].subtype)
@@ -1028,9 +1026,7 @@ impl ObjectStore {
         let armor_bonus = i32::from(catalog.object_types.types[o.kind.index()].armor_class());
         armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
-}
 
-impl ObjectStore {
     /// Whether `object` gives light without burning: worn gold dragon scales
     /// or Sunsword.
     /// C: artifact.c:artifact_light()

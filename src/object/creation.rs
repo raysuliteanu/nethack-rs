@@ -2359,9 +2359,7 @@ impl ObjectStore {
             0
         }
     }
-}
 
-impl ObjectStore {
     /// C macro: obj.h:is_multigen()
     fn is_multi_generated(&self, catalog: &Catalog, object: ObjectId) -> bool {
         let o = self.get(object);

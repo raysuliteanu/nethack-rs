@@ -1284,9 +1284,7 @@ impl ObjectStore {
         }
         rng.below(odds) == 0
     }
-}
 
-impl ObjectStore {
     /// Where `object` can be worn; C `W_*`.
     /// C: worn.c:wearslot()
     fn wear_slot(&self, catalog: &Catalog, object: ObjectId) -> WornSlots {

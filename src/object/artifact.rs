@@ -471,9 +471,7 @@ impl Catalog {
             random: has(ONAME_RANDOM),
         };
     }
-}
 
-impl Catalog {
     /// How many artifacts exist.
     /// C: artifact.c:nartifact_exist()
     pub(crate) fn artifact_count(&self) -> i32 {
@@ -1018,9 +1016,7 @@ impl ObjectStore {
         artifact != nethack_data::tables::ids::ART_NONARTIFACT
             && artifact == hero_extras.role.quest_artifact
     }
-}
 
-impl ObjectStore {
     /// The artifact that `object` is, if it is one.
     /// C: artifact.c:get_artifact()
     pub(crate) fn artifact_of(&self, catalog: &Catalog, object: ObjectId) -> Option<Artifact> {

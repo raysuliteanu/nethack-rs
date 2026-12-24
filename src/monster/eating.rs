@@ -821,9 +821,7 @@ impl ObjectStore {
         let prizes = &context.action.achievements;
         id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
     }
-}
 
-impl ObjectStore {
     /// C macro: objclass.h:is_organic()
     pub(crate) fn is_organic(&self, catalog: &Catalog, object: ObjectId) -> bool {
         self.material(catalog, object) <= WOOD
@@ -861,9 +859,7 @@ impl ObjectStore {
             && o.corpse_species >= i32::from(LOW_PM.0)
             && self.species_of_corpse(catalog, object).flesh_petrifies()
     }
-}
 
-impl ObjectStore {
     /// The gold pieces in the list from `head`.
     /// C: steal.c:findgold()
     pub(crate) fn gold_in(&self, head: Option<ObjectId>) -> Option<ObjectId> {
