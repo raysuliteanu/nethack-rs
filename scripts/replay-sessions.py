@@ -243,7 +243,10 @@ def compare_session(reference, found, what):
         lines = [normal_trace(path / name).splitlines() for path in (reference, found)]
         for number, (a, b) in enumerate(zip(*lines)):
             if a != b:
-                raise Difference(f"{what}: {name}:{number + 1}:\n  {a[:300]}\n  {b[:300]}")
+                before = "".join(f"    {line[:300]}\n" for line in lines[0][max(0, number - 8):number])
+                raise Difference(
+                    f"{what}: {name}:{number + 1}:\n{before}  {a[:300]}\n  {b[:300]}"
+                )
         if len(lines[0]) != len(lines[1]):
             raise Difference(f"{what}: {name} has {len(lines[0])} and {len(lines[1])} lines")
 

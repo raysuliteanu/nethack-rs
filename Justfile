@@ -239,6 +239,13 @@ save-sweep commands="250" first="1" last="10":
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
     ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
 
+# Play sessions of saved and restored games in C and the port and compare
+# them, with replay-sessions.py's own arguments: for one role or seed of
+# `save-sweep`.
+session-compare *args: oracle-lib
+    cargo build -p nethack-verification --bins
+    ./scripts/replay-sessions.py {{args}}
+
 # Keep, under `directory`/<lane>, C's playgrounds as they are before each
 # restore of a few of save-sweep's games, with the keys of the session that
 # follows: save and bones files of the pinned version, for a later one to read.
