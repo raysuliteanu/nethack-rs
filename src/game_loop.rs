@@ -954,23 +954,22 @@ impl Game {
         if stealthy(self.hero_extras.worn.left_ring) || stealthy(self.hero_extras.worn.right_ring) {
             return;
         }
-        if (self.hero_extras.hero_track_count as usize) < UTSZ {
-            self.hero_extras.hero_track_count += 1;
+        if (self.hero_extras.track_count as usize) < UTSZ {
+            self.hero_extras.track_count += 1;
         }
-        if self.hero_extras.hero_track_index as usize == UTSZ {
-            self.hero_extras.hero_track_index = 0;
+        if self.hero_extras.track_index as usize == UTSZ {
+            self.hero_extras.track_index = 0;
         }
-        self.hero_extras.hero_track[self.hero_extras.hero_track_index as usize] =
-            self.hero.position;
-        self.hero_extras.hero_track_index += 1;
+        self.hero_extras.track[self.hero_extras.track_index as usize] = self.hero.position;
+        self.hero_extras.track_index += 1;
     }
 
     /// Forgets the hero's trail.
     /// C: track.c:initrack()
     pub(crate) fn init_hero_track(&mut self) {
-        self.hero_extras.hero_track_count = 0;
-        self.hero_extras.hero_track_index = 0;
-        self.hero_extras.hero_track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
+        self.hero_extras.track_count = 0;
+        self.hero_extras.track_index = 0;
+        self.hero_extras.track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 

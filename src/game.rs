@@ -947,11 +947,11 @@ pub struct HeroExtras {
     pub(crate) donning_initial_gear: bool,
     /// The hero's trail.
     /// C: utrack
-    pub(crate) hero_track: [nethack_data::support::coord::Coord; crate::game_loop::UTSZ],
+    pub(crate) track: [nethack_data::support::coord::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
-    pub(crate) hero_track_count: i32,
+    pub(crate) track_count: i32,
     /// C: utpnt
-    pub(crate) hero_track_index: i32,
+    pub(crate) track_index: i32,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
@@ -989,10 +989,9 @@ impl Default for HeroExtras {
             pet_name_used: 0,
             last_encumbrance: 0,
             donning_initial_gear: false,
-            hero_track: [nethack_data::support::coord::Coord { x: 0, y: 0 };
-                crate::game_loop::UTSZ],
-            hero_track_count: 0,
-            hero_track_index: 0,
+            track: [nethack_data::support::coord::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
+            track_count: 0,
+            track_index: 0,
             user_name_length: 0,
             last_killer: Default::default(),
         }

@@ -900,16 +900,16 @@ impl Game {
             };
             self.level.exclusion_zones.insert(0, zone);
         }
-        self.hero_extras.hero_track_count = reader.i32()?;
-        self.hero_extras.hero_track_index = reader.i32()?;
-        let places = 0..=self.hero_extras.hero_track.len() as i32;
-        if !places.contains(&self.hero_extras.hero_track_count)
-            || !places.contains(&self.hero_extras.hero_track_index)
+        self.hero_extras.track_count = reader.i32()?;
+        self.hero_extras.track_index = reader.i32()?;
+        let places = 0..=self.hero_extras.track.len() as i32;
+        if !places.contains(&self.hero_extras.track_count)
+            || !places.contains(&self.hero_extras.track_index)
         {
             return Err(SaveError::Invalid("trail of the hero"));
         }
-        for index in 0..self.hero_extras.hero_track_count as usize {
-            self.hero_extras.hero_track[index] = reader.coord()?;
+        for index in 0..self.hero_extras.track_count as usize {
+            self.hero_extras.track[index] = reader.coord()?;
         }
         if source == LevelSource::Bones {
             self.catalog.bones_fruits.clear();

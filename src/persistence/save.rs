@@ -511,9 +511,9 @@ impl Game {
                 writer.i16(number);
             }
         }
-        writer.i32(self.hero_extras.hero_track_count);
-        writer.i32(self.hero_extras.hero_track_index);
-        for &place in &self.hero_extras.hero_track[..self.hero_extras.hero_track_count as usize] {
+        writer.i32(self.hero_extras.track_count);
+        writer.i32(self.hero_extras.track_index);
+        for &place in &self.hero_extras.track[..self.hero_extras.track_count as usize] {
             writer.coord(place);
         }
         if free {

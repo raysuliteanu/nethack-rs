@@ -518,7 +518,7 @@ impl Game {
     /// Whether the hero's trail crosses `at`.
     /// C: track.c:hastrack()
     fn hero_passed(&self, at: Coord) -> bool {
-        self.hero_extras.hero_track[..self.hero_extras.hero_track_count as usize].contains(&at)
+        self.hero_extras.track[..self.hero_extras.track_count as usize].contains(&at)
     }
 
     /// The spot on the hero's trail, newest first, next to `at`, unless
@@ -526,10 +526,10 @@ impl Game {
     /// C: track.c:gettrack()
     pub(super) fn hero_trail_near(&self, at: Coord) -> Option<Coord> {
         use crate::game_loop::UTSZ;
-        let mut index = self.hero_extras.hero_track_index as usize;
-        for _ in 0..self.hero_extras.hero_track_count {
+        let mut index = self.hero_extras.track_index as usize;
+        for _ in 0..self.hero_extras.track_count {
             index = if index == 0 { UTSZ - 1 } else { index - 1 };
-            let spot = self.hero_extras.hero_track[index];
+            let spot = self.hero_extras.track[index];
             let distance = nethack_data::support::util::chebyshev_distance(at, spot);
             if distance <= 1 {
                 return (distance != 0).then_some(spot);
