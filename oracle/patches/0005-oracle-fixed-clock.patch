@@ -1,5 +1,5 @@
 diff --git a/src/calendar.c b/src/calendar.c
-index deea28d..0ef831e 100644
+index 9b7882e..012a2a6 100644
 --- a/src/calendar.c
 +++ b/src/calendar.c
 @@ -28,11 +28,18 @@
@@ -22,10 +22,10 @@ index deea28d..0ef831e 100644
      return datetime;
  }
 diff --git a/src/u_init.c b/src/u_init.c
-index ac41da9..66c44ad 100644
+index 9e88bfa..e3f9e94 100644
 --- a/src/u_init.c
 +++ b/src/u_init.c
-@@ -1011,6 +1011,14 @@ u_init_misc(void)
+@@ -1010,6 +1010,14 @@ u_init_misc(void)
  #else
      (void) time(&ubirthday);
  #endif

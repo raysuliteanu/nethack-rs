@@ -1,8 +1,8 @@
 diff --git a/include/extern.h b/include/extern.h
-index ec5173c..b25f8e7 100644
+index 65612dc..cdf8243 100644
 --- a/include/extern.h
 +++ b/include/extern.h
-@@ -2760,6 +2760,23 @@ extern int rnd(int);
+@@ -2826,6 +2826,23 @@ extern int rnd(int);
  extern int d(int, int);
  extern int rne(int);
  extern int rnz(int);
@@ -27,19 +27,19 @@ index ec5173c..b25f8e7 100644
  extern void reseed_random(int(*fn)(int));
  extern void shuffle_int_array(int *, int) NONNULLARG1;
 diff --git a/src/allmain.c b/src/allmain.c
-index 280beb3..a1b8574 100644
+index f73798e..595405b 100644
 --- a/src/allmain.c
 +++ b/src/allmain.c
-@@ -767,6 +767,8 @@ newgame(void)
- {
-     int i;
+@@ -800,6 +800,8 @@ newgame(void)
+ # endif
+ #endif /* defined(SYSCF) */
  
 +    /* nethack-rs oracle: the new-game draws start here. */
 +    nhrs_rng_trace_mark("begin newgame");
      /* make sure welcome messages are given before noticing monsters */
      notice_mon_off();
      disp.botlx = TRUE;
-@@ -786,9 +788,11 @@ newgame(void)
+@@ -819,9 +821,11 @@ newgame(void)
      role_init();         /* must be before init_dungeons(), u_init(),
                            * and init_artifacts() */
  
@@ -52,7 +52,7 @@ index 280beb3..a1b8574 100644
                         * any artifacts */
      u_init_misc();
 diff --git a/src/rnd.c b/src/rnd.c
-index 1994120..a9708c4 100644
+index 80e568b..f6ae044 100644
 --- a/src/rnd.c
 +++ b/src/rnd.c
 @@ -4,6 +4,47 @@
@@ -103,12 +103,12 @@ index 1994120..a9708c4 100644
  #ifdef USE_ISAAC64
  #include "isaac64.h"
  
-@@ -60,7 +101,17 @@ init_isaac64(unsigned long seed, int (*fn)(int))
+@@ -94,7 +135,17 @@ rng_mod(uint64_t v, int x)
  staticfn int
  RND(int x)
  {
--    return (isaac64_next_uint64(&rnglist[CORE].rng_state) % x);
-+    int result = (isaac64_next_uint64(&rnglist[CORE].rng_state) % x);
+-    return rng_mod(isaac64_next_uint64(&rnglist[CORE].rng_state), x);
++    int result = rng_mod(isaac64_next_uint64(&rnglist[CORE].rng_state), x);
 +    FILE *trace = nhrs_rng_trace_file();
 +
 +    /* One line per core draw: bound, result, calling C function. */
@@ -122,7 +122,7 @@ index 1994120..a9708c4 100644
  }
  
  /* 0 <= rn2(x) < x, but on a different sequence from the "main" rn2;
-@@ -310,3 +361,46 @@ shuffle_int_array(int *indices, int count)
+@@ -344,3 +395,46 @@ shuffle_int_array(int *indices, int count)
  }
  
  /*rnd.c*/

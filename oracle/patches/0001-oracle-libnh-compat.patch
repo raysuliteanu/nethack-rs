@@ -1,5 +1,5 @@
 diff --git a/include/config.h b/include/config.h
-index e266ad0..d099376 100644
+index 3e0d9aa..954c1a1 100644
 --- a/include/config.h
 +++ b/include/config.h
 @@ -286,6 +286,11 @@
@@ -15,10 +15,10 @@ index e266ad0..d099376 100644
  # define staticfn static
  #else
 diff --git a/sys/libnh/libnhmain.c b/sys/libnh/libnhmain.c
-index f974bc4..b132b11 100644
+index 63ecba5..7cbe2ca 100644
 --- a/sys/libnh/libnhmain.c
 +++ b/sys/libnh/libnhmain.c
-@@ -741,6 +741,14 @@ unsigned long
+@@ -745,6 +745,14 @@ unsigned long
  sys_random_seed(void)
  {
      unsigned long seed = 0L;
@@ -33,24 +33,3 @@ index f974bc4..b132b11 100644
      unsigned long pid = (unsigned long) getpid();
      boolean no_seed = TRUE;
  #ifdef DEV_RANDOM
-@@ -781,20 +789,6 @@ opt_terminate(void)
-     /*NOTREACHED*/
- }
- 
--/* show the sysconf file name, playground directory, run-time configuration
--   file name, dumplog file name if applicable, and some other things */
--ATTRNORETURN void
--after_opt_showpaths(const char *dir)
--{
--#ifdef CHDIR
--    chdirx(dir, FALSE);
--#else
--    nhUse(dir);
--#endif
--    opt_terminate();
--    /*NOTREACHED*/
--}
--
- #ifdef __EMSCRIPTEN__
- /***
-  * Helpers

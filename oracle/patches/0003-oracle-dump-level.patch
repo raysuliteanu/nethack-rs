@@ -1,8 +1,8 @@
 diff --git a/src/mklev.c b/src/mklev.c
-index f11c2b1..7ad2e06 100644
+index e529cdb..1219f21 100644
 --- a/src/mklev.c
 +++ b/src/mklev.c
-@@ -1573,12 +1573,16 @@ level_finalize_topology(void)
+@@ -1584,12 +1584,16 @@ level_finalize_topology(void)
          svr.rooms[ridx].orig_rtype = svr.rooms[ridx].rtype;
  }
  
@@ -19,7 +19,7 @@ index f11c2b1..7ad2e06 100644
      init_mapseen(&u.uz);
      if (getbones())
          return;
-@@ -1587,11 +1591,65 @@ mklev(void)
+@@ -1598,11 +1602,65 @@ mklev(void)
      makelevel();
  
      level_finalize_topology();
