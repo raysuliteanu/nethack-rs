@@ -360,6 +360,8 @@ fix-up working.
   no direction. Oracle patch 0006 made C do so in replays; it went with the
   move of the oracle to 5.0.1, which has the fix, so the port is to throw
   as 5.0.1 does (phase 4 of [upstream-5.0.1-plan.md](upstream-5.0.1-plan.md)).
+- Fixed in NetHack 5.0.1 (`getdir()` takes the signs of a queued direction);
+  the port does the same.
 
 ### UB-068: the help on menu keys says "Exter a target string"
 

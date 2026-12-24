@@ -652,10 +652,9 @@ impl Game {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
                 self.options.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
-                // Upstream bug UB-067 (docs/upstream-bugs.md): a spot further
-                // away is no direction, and C reads before the start of the
-                // direction keys; not reproduced, since it is undefined.
-                direction_from_delta(i32::from(dx), i32::from(dy)).map_or(0, |direction| {
+                // A spot further away goes by its signs.
+                let (dx, dy) = (i32::from(dx.signum()), i32::from(dy.signum()));
+                direction_from_delta(dx, dy).map_or(0, |direction| {
                     self.options.key_bindings.direction_keys[direction]
                 })
             }),
@@ -1383,6 +1382,7 @@ impl Game {
         self.context.loop_state.click_position = at;
         if let Some(command) = self.options.key_bindings.mouse_buttons[button - 1] {
             self.queue_command(command_info(command).name);
+            self.options.instance_flags.get_direction_click = button as i32;
         }
     }
 

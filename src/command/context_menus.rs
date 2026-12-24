@@ -27,8 +27,9 @@ use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE
 use crate::lua::selection::Selection;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use nethack_data::support::coord::Coord;
+use nethack_data::tables::EXTCMDLIST;
 use nethack_data::tables::ids::{
-    BOULDER, CREDIT_CARD, FOOD_CLASS, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
+    BOULDER, CREDIT_CARD, FOOD_CLASS, JUMPING, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
 };
 
 /// The mouse buttons, as bits.
@@ -73,9 +74,14 @@ enum SpotAction {
     Inventory,
     Rest,
     LookHere,
+    Pray,
+    Engrave,
+    Attributes,
+    PreviousMessages,
     UntrapHere,
     Offer,
     CastSpell,
+    Jump,
 }
 
 /// The lines of a menu of actions.
@@ -114,21 +120,22 @@ impl Game {
     pub(super) fn there_menu_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let looked_at = self.context.loop_state.click_position;
-        // Allow a "far" click.
-        self.options.instance_flags.get_direction_click = CLICK_1 | CLICK_2;
-        if is_on_map(looked_at.x, looked_at.y) {
+        let click = self.options.instance_flags.get_direction_click;
+        if is_on_map(looked_at.x, looked_at.y) && click != 0 {
             let result = if looked_at == hero {
                 self.here_menu_command()
             } else {
-                self.spot_menu(looked_at, CLICK_1 | CLICK_2);
+                self.spot_menu(looked_at, click);
                 ECMD_OK
             };
-            self.context.loop_state.click_position = Coord { x: -1, y: -1 };
             self.options.instance_flags.get_direction_click = 0;
             return result;
         }
+        // Allow a "far" click in get_direction().
+        self.options.instance_flags.get_direction_click = CLICK_1 | CLICK_2;
         let given = self.get_direction(None);
         let click = std::mem::take(&mut self.options.instance_flags.get_direction_click);
+        self.context.loop_state.click_position = Coord { x: -1, y: -1 };
         let (x, y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
         if !given || !is_on_map(x, y) {
             return ECMD_CANCEL;
@@ -146,6 +153,7 @@ impl Game {
     /// C: cmd.c:there_cmd_menu_common()
     /// C: cmd.c:mcmd_addmenu()
     /// C: cmd.c:there_cmd_menu_far()
+    /// C: cmd.c:mousebtn_has_lookat()
     fn spot_menu(&mut self, at: Coord, click: i32) {
         let Coord { x, y } = at;
         let hero = self.hero.position;
@@ -158,16 +166,26 @@ impl Game {
         if self.hero_at(x, y) {
             self.add_actions_here(&mut choices);
         } else if adjacent {
-            automatic = self.add_actions_next_to_hero(x, y, click, &mut choices);
-        } else if click == CLICK_1 {
-            if self.line_to(hero.x, hero.y, x, y, 1).is_some()
-                && i32::from(dx).pow(2) + i32::from(dy).pow(2) < 18 * 18
-            {
+            automatic = self.add_actions_next_to_hero(x, y, &mut choices);
+        } else {
+            let distance = i32::from(dx).pow(2) + i32::from(dy).pow(2);
+            if self.line_to(hero.x, hero.y, x, y, 1).is_some() && distance < 18 * 18 {
                 choices.push((SpotAction::ThrowObject, "Throw something".to_owned()));
             }
-            choices.push((SpotAction::Travel, "Travel here".to_owned()));
+            if distance > 2 {
+                choices.push((SpotAction::Travel, "Travel here".to_owned()));
+            }
         }
+        // No "look" entry when a mouse button already looks.
+        let clicklook = EXTCMDLIST.iter().position(|c| c.name == "clicklook");
+        let button_looks = self
+            .options
+            .key_bindings
+            .mouse_buttons
+            .iter()
+            .any(|&button| button.is_some() && button == clicklook);
         if matches!(click, CLICK_1 | CLICK_2)
+            && !button_looks
             && (!self.hero_at(x, y)
                 || self.hero_polymorphed()
                 || self.glyph_at(x, y) != self.hero_glyph())
@@ -261,6 +279,10 @@ impl Game {
         add(SpotAction::Rest, "Rest one turn");
         add(SpotAction::Search, "Search around you");
         add(SpotAction::LookHere, "Look at what is here");
+        add(SpotAction::Pray, "Pray here");
+        add(SpotAction::Engrave, "Engrave here");
+        add(SpotAction::Attributes, "View attributes");
+        add(SpotAction::PreviousMessages, "Access memories");
         if self.spell_count() > 0 {
             add(SpotAction::CastSpell, "Cast a spell");
         }
@@ -271,6 +293,9 @@ impl Game {
         {
             add(SpotAction::UntrapHere, "Attempt to disarm trap");
         }
+        if self.has_property(JUMPING) {
+            add(SpotAction::Jump, "Jump");
+        }
     }
 
     /// What can be done at (`x`, `y`), next to the hero. Returns what to do
@@ -280,7 +305,6 @@ impl Game {
         &mut self,
         x: i16,
         y: i16,
-        click: i32,
         choices: &mut Choices,
     ) -> Option<SpotAction> {
         let (terrain, door) = (self.terrain_at(x, y), self.door_flags_at(x, y));
@@ -295,7 +319,7 @@ impl Game {
                 }
                 add(SpotAction::UntrapDoor, "Search the door for a trap");
                 add(SpotAction::KickDoor, "Kick the door");
-            } else if door & D_ISOPEN != 0 && click == CLICK_2 {
+            } else if door & D_ISOPEN != 0 {
                 add(SpotAction::CloseDoor, "Close the door");
             }
         }
@@ -361,6 +385,11 @@ impl Game {
             };
             add(SpotAction::Attack, &format!("Attack {name}"));
             return Some(SpotAction::Attack);
+        }
+        let hero = self.hero.position;
+        if self.test_move(hero.x, hero.y, x - hero.x, y - hero.y, TEST_MOVE) {
+            add(SpotAction::Move, "Move here");
+            return Some(SpotAction::Move);
         }
         None
     }
@@ -447,6 +476,10 @@ impl Game {
                 self.queue_player_input();
                 return;
             }
+            SpotAction::PreviousMessages => {
+                self.queue_key(b'p' & 0x1f); // ^P, #prevmsg
+                return;
+            }
             SpotAction::UntrapHere => {
                 self.queue_extended_command("untrap");
                 self.queue_direction(0, 0, 1);
@@ -474,11 +507,15 @@ impl Game {
             SpotAction::Dismount => ("ride", Answer::Nothing),
             SpotAction::PickUp => ("pickup", Answer::Nothing),
             SpotAction::Loot => ("loot", Answer::Nothing),
-            SpotAction::Drop => ("drop", Answer::Nothing),
+            SpotAction::Drop => ("droptype", Answer::Nothing),
             SpotAction::Inventory => ("inventory", Answer::Nothing),
             SpotAction::Rest => ("wait", Answer::Nothing),
             SpotAction::LookHere => ("look", Answer::Nothing),
             SpotAction::CastSpell => ("cast", Answer::Nothing),
+            SpotAction::Pray => ("pray", Answer::Nothing),
+            SpotAction::Engrave => ("engrave", Answer::Nothing),
+            SpotAction::Attributes => ("attributes", Answer::Nothing),
+            SpotAction::Jump => ("jump", Answer::Nothing),
         };
         self.queue_extended_command(command);
         match answer {
@@ -495,6 +532,7 @@ impl Game {
         if is_on_map(x, y) {
             self.context.action.hero_moved = false;
             self.auto_describe(x, y);
+            self.context.loop_state.click_position = Coord { x: -1, y: -1 };
         }
         ECMD_OK
     }

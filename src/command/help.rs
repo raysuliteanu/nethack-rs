@@ -709,7 +709,12 @@ impl Game {
                         (false, true) => "[A]",
                         (false, false) => "",
                     };
-                    self.add_menu_text(window, &format!(" {:<14} {flags:>4} {text}", command.name));
+                    let line = if self.options.instance_flags.menu_tab_sep {
+                        format!(" {}\t{flags}\t{text}", command.name)
+                    } else {
+                        format!(" {:<14} {flags:>4} {text}", command.name)
+                    };
+                    self.add_menu_text(window, &line);
                     shown += 1;
                 }
                 if shown != 0 {
