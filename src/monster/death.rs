@@ -900,6 +900,7 @@ impl Game {
         if self.monsters.get(monster).worm_number != 0 {
             self.worm_gone(monster);
         }
+        self.monsters.get_mut(monster).state &= !crate::monster::TERRAIN_FALLOUT_MASK;
         if self.topology.in_endgame(self.hero.level) {
             self.monsters.get_mut(monster).state |= MON_ENDGAME_FREE;
         }

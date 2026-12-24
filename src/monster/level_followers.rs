@@ -213,6 +213,7 @@ impl Game {
     ) {
         let next = self.level.monsters;
         let m = self.monsters.get_mut(monster);
+        m.state &= !crate::monster::TERRAIN_FALLOUT_MASK; // Shouldn't be set anyway.
         m.state |= MON_STILL_ARRIVING;
         m.next = next;
         self.level.monsters = Some(monster);
@@ -244,8 +245,14 @@ impl Game {
             dungeon: from.x,
             level: from.y,
         };
-        self.restore_shapeshifter(monster);
+        // restore_shapeshifter() waits until the monster is on the map,
+        // because reverting to its normal shape redisplays it there: in case
+        // Protection_from_shape_changers is different now from when it went
+        // onto the migrating monsters list.
         if self.hero.steed == Some(monster) {
+            // The steed is already at the hero's spot.
+            self.restore_shapeshifter(monster);
+            self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
             return; // Don't place steed on the map.
         }
         if with_hero {
@@ -263,6 +270,10 @@ impl Game {
                 self.relocate_monster_to(monster, hero);
             } else {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
+            }
+            // Moving it next to the hero might have put it in limbo.
+            if self.monsters.get(monster).position.x != 0 {
+                self.restore_shapeshifter(monster);
             }
             self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
             return;
@@ -332,6 +343,8 @@ impl Game {
         if !placed {
             self.release_monster(monster);
             failed.push(monster);
+        } else {
+            self.restore_shapeshifter(monster);
         }
         self.monsters.get_mut(monster).state &= !MON_STILL_ARRIVING;
     }
@@ -381,6 +394,7 @@ impl Game {
             self.monster_leaving_level(other);
             let m = self.monsters.get_mut(other);
             m.position = Coord { x: 0, y: 0 };
+            m.state &= !crate::monster::TERRAIN_FALLOUT_MASK;
             m.state |= crate::monster::MON_OFFMAP;
         }
         let moved = self.move_monster_near(monster, Coord { x, y }, flags);

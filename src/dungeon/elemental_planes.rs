@@ -416,6 +416,7 @@ impl Game {
             /// C: MON_OBLITERATE
             const CROWDED_OUT: i64 = 0x80;
             let m = self.monsters.get_mut(other);
+            m.state &= !crate::monster::TERRAIN_FALLOUT_MASK;
             m.state |= CROWDED_OUT;
             let (x, y) = (m.position.x, m.position.y);
             self.remove_monster(other);

@@ -234,8 +234,6 @@ impl Game {
         }
     }
 
-    /// What water or lava where monster `monster` is does to it; true if it
-    /// died.
     /// Marks monster `monster`, which was of type `old` (`None` if it was
     /// not there before), to face the liquid it is in at the start of the
     /// monsters' next move; true if that is new.
@@ -300,6 +298,8 @@ impl Game {
         }
     }
 
+    /// What water or lava where monster `monster` is does to it; true if it
+    /// died.
     /// C: mon.c:minliquid()
     pub(crate) fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
         // The hero's pet may drown out of sight.

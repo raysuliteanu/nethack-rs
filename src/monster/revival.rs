@@ -596,6 +596,7 @@ impl Game {
                         self.print_message(&format!("{the} disappears{effect}!"));
                     }
                 }
+                self.maybe_set_terrain_effects(monster, None);
             }
             OBJ_MINVENT => {
                 // Probably a nymph's.

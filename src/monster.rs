@@ -735,6 +735,7 @@ impl crate::game::Game {
             self.unleash_monster(id, true);
         }
         let num_segs = self.monster_leave(id);
+        self.monsters.get_mut(id).state &= !TERRAIN_FALLOUT_MASK;
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
         let mut position_flags =
