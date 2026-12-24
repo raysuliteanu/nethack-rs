@@ -1070,6 +1070,19 @@ impl Game {
         if self.hero.hunger_state as usize >= crate::interface::status_line::HU_STAT.len() {
             return Err(SaveError::Invalid("hunger"));
         }
+        // C indexes the record of advanced skills with the count, and the
+        // skills with what the record holds up to it.
+        let record = &self.hero.skill_record.0;
+        let advanced = usize::try_from(self.hero.skills_advanced).ok();
+        let Some(advanced) = advanced.and_then(|count| record.get(..count)) else {
+            return Err(SaveError::Invalid("skills"));
+        };
+        if !advanced
+            .iter()
+            .all(|&skill| (0..P_NUM_SKILLS.into()).contains(&skill))
+        {
+            return Err(SaveError::Invalid("skills"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM.0..NUMMONS;
         let hero = &self.hero;
@@ -1656,5 +1669,16 @@ mod tests {
         assert_refused(&save, |g| {
             g.all_options_command();
         });
+    }
+
+    #[test]
+    fn impossible_skill_records_are_refused() {
+        let save = damaged_save(|g| {
+            g.hero.skills_advanced = 1;
+            g.hero.skill_record.0[0] = 1000;
+        });
+        assert_refused(&save, |g| g.drain_weapon_skill(1));
+        let save = damaged_save(|g| g.hero.skills_advanced = 61);
+        assert_refused(&save, |g| g.drain_weapon_skill(1));
     }
 }
