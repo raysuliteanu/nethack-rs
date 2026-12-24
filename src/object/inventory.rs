@@ -1089,42 +1089,6 @@ impl Game {
         self.display_inventory_with_action(&[], true, None)
     }
 
-    /// How `object` sorts among things in use, most important highest, and
-    /// its heading.
-    /// C: invent.c:inuse_classify()
-    fn in_use_classify(&self, object: ObjectId) -> (usize, usize) {
-        const LEFT_HANDED: u8 = 1;
-        let o = self.objects.get(object);
-        let w = o.worn_mask & (W_ACCESSORY | W_WEAPONS | W_ARMOR);
-        let (off, main) = if self.hero.handedness == LEFT_HANDED {
-            (W_RINGR, W_RINGL)
-        } else {
-            (W_RINGL, W_RINGR)
-        };
-        let uses = [
-            (1, w.is_empty() && o.kind == LEASH && o.corpse_species != 0),
-            (1, w.is_empty() && o.class == TOOL_CLASS && o.lit),
-            (2, w.contains(W_ARMU)),
-            (2, w.contains(W_ARMF)),
-            (2, w.contains(W_ARMG)),
-            (2, w.contains(W_ARMH)),
-            (2, w.contains(W_ARMS)),
-            (2, w.contains(W_ARMC)),
-            (2, w.contains(W_ARM)),
-            (3, w.contains(W_QUIVER)),
-            (3, w.contains(W_SWAPWEP)),
-            (3, w.contains(W_WEP)),
-            (4, w.contains(W_TOOL)),
-            (4, w.contains(off)),
-            (4, w.contains(main)),
-            (4, w.contains(W_AMUL)),
-        ];
-        match uses.iter().position(|u| u.1) {
-            Some(i) => (i + 1, uses[i].0),
-            None => (0, 0),
-        }
-    }
-
     /// Adds what the hero is using (of `lets`) to menu `win`, recording
     /// the letter each line picks; whether there was anything.
     fn add_in_use(&mut self, win: WindowId, lets: &[u8], lines: &mut Vec<u8>, puzzling: bool) {
@@ -1135,7 +1099,7 @@ impl Game {
         }
         for object in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.is_in_use(&self.hero_extras, object) {
-                let (rating, heading) = self.in_use_classify(object);
+                let (rating, heading) = self.objects.in_use_classify(&self.hero, object);
                 used.push((Some(object), rating, heading));
             }
         }
@@ -1357,7 +1321,7 @@ impl Game {
             .into_iter()
             .filter(|&o| match letter {
                 Some(b'P') => self.objects.get(o).previously_picked_up,
-                Some(c) => self.curse_status_of(o) == c,
+                Some(c) => self.objects.curse_status_of(&self.flags, o) == c,
                 None => i32::from(self.objects.get(o).class) == kind,
             })
             .collect();
@@ -2143,6 +2107,44 @@ impl Game {
         let result = self.look_here(0, 0);
         self.options.suspend_message_rules(false, HIDING);
         result
+    }
+}
+
+impl ObjectStore {
+    /// How `object` sorts among things in use, most important highest, and
+    /// its heading.
+    /// C: invent.c:inuse_classify()
+    fn in_use_classify(&self, hero: &Hero, object: ObjectId) -> (usize, usize) {
+        const LEFT_HANDED: u8 = 1;
+        let o = self.get(object);
+        let w = o.worn_mask & (W_ACCESSORY | W_WEAPONS | W_ARMOR);
+        let (off, main) = if hero.handedness == LEFT_HANDED {
+            (W_RINGR, W_RINGL)
+        } else {
+            (W_RINGL, W_RINGR)
+        };
+        let uses = [
+            (1, w.is_empty() && o.kind == LEASH && o.corpse_species != 0),
+            (1, w.is_empty() && o.class == TOOL_CLASS && o.lit),
+            (2, w.contains(W_ARMU)),
+            (2, w.contains(W_ARMF)),
+            (2, w.contains(W_ARMG)),
+            (2, w.contains(W_ARMH)),
+            (2, w.contains(W_ARMS)),
+            (2, w.contains(W_ARMC)),
+            (2, w.contains(W_ARM)),
+            (3, w.contains(W_QUIVER)),
+            (3, w.contains(W_SWAPWEP)),
+            (3, w.contains(W_WEP)),
+            (4, w.contains(W_TOOL)),
+            (4, w.contains(off)),
+            (4, w.contains(main)),
+            (4, w.contains(W_AMUL)),
+        ];
+        match uses.iter().position(|u| u.1) {
+            Some(i) => (i + 1, uses[i].0),
+            None => (0, 0),
+        }
     }
 }
 

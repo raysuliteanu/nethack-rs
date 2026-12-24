@@ -99,7 +99,7 @@ impl Game {
         }
         let applies = |&letter: &u8| {
             let mut objects = objects.iter();
-            objects.any(|&object| self.curse_status_of(object) == letter)
+            objects.any(|&object| self.objects.curse_status_of(&self.flags, object) == letter)
         };
         b"BUCX".iter().copied().filter(applies).collect()
     }

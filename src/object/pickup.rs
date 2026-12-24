@@ -949,7 +949,10 @@ impl Game {
                 list.retain(|&o| self.objects.is_worn(o));
             }
             for c in *b"BCUX" {
-                if list.iter().any(|&o| self.curse_status_of(o) == c) {
+                if list
+                    .iter()
+                    .any(|&o| self.objects.curse_status_of(&self.flags, o) == c)
+                {
                     buc_unknown.push(c);
                 }
             }
@@ -1161,23 +1164,6 @@ impl Game {
         picks
     }
 
-    /// What the hero knows of `object`'s curse state, as a menu letter.
-    pub(crate) fn curse_status_of(&self, object: ObjectId) -> u8 {
-        let o = self.objects.get(object);
-        if o.class == COIN_CLASS {
-            // C `flags.goldX`
-            if self.flags.gold_x { b'X' } else { b'U' }
-        } else if !o.buc_known {
-            b'X'
-        } else if o.blessed {
-            b'B'
-        } else if o.cursed {
-            b'C'
-        } else {
-            b'U'
-        }
-    }
-
     /// Whether `object` is of a kind the menu is limited to.
     /// C: pickup.c:allow_category()
     pub(crate) fn allow_category(&mut self, object: ObjectId) -> bool {
@@ -1202,7 +1188,7 @@ impl Game {
             || unpaid
                 && !self.objects.get(object).unpaid
                 && self.objects.count_unpaid_in(object) == 0
-            || buc_unknown && !classes.has(self.curse_status_of(object))
+            || buc_unknown && !classes.has(self.objects.curse_status_of(&self.flags, object))
             || picked && !self.objects.get(object).previously_picked_up)
     }
 
@@ -1598,6 +1584,25 @@ impl Game {
             .object_chain(self.hero_extras.inventory)
             .into_iter()
             .find(|&o| self.mergeable(o, object))
+    }
+}
+
+impl ObjectStore {
+    /// What the hero knows of `object`'s curse state, as a menu letter.
+    pub(crate) fn curse_status_of(&self, flags: &Flags, object: ObjectId) -> u8 {
+        let o = self.get(object);
+        if o.class == COIN_CLASS {
+            // C `flags.goldX`
+            if flags.gold_x { b'X' } else { b'U' }
+        } else if !o.buc_known {
+            b'X'
+        } else if o.blessed {
+            b'B'
+        } else if o.cursed {
+            b'C'
+        } else {
+            b'U'
+        }
     }
 }
 
