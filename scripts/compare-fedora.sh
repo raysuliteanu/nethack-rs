@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Compares Fedora's packaged NetHack 5.0.0, built with VAR_PLAYGROUND, with
-# the port built on Fedora for the same directories (/usr/games/nethack and
+# Compares Fedora's packaged NetHack, built with VAR_PLAYGROUND, with the
+# port built on Fedora for the same directories (/usr/games/nethack and
 # /var/games/nethack), on a terminal, in screens and bytes: --showpaths,
 # random keys, saves restored by the other program, and endings. Runs in
-# Docker's fedora image; the port is built in it as a packager would.
+# Docker's fedora image; the port is built in it as a packager would. The
+# port matches NetHack 5.0.1, so the comparison stops, failing, while Fedora
+# packages another version (on 2026-12-24, fedora:latest has 5.0.0).
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 
@@ -16,12 +18,18 @@ fi
 
 readonly game=/usr/games/nethack variable=/var/games/nethack
 dnf -q -y install nethack gcc make ncurses-devel diffutils python3-pip >/dev/null
+packaged="$(rpm -q --queryformat '%{VERSION}' nethack)"
+if [[ $packaged != 5.0.1 ]]; then
+    printf 'compare-fedora: Fedora packages NetHack %s, not 5.0.1, which the port matches; nothing compared\n' \
+        "$packaged" >&2
+    exit 1
+fi
 pip -q install pyte >/dev/null
 curl -sSf https://sh.rustup.rs | sh -s -- -y -q --default-toolchain none >/dev/null
 # shellcheck source=/dev/null
 . "$HOME/.cargo/env"
 lua="$(mktemp -d)/lua"
-cp -R /work/reference/NetHack-5.0.0/submodules/lua "$lua"
+cp -R /work/vendor/lua "$lua"
 make -s -C "$lua" a MYCFLAGS='-DLUA_USE_LINUX -DLUA_USE_DLOPEN -fPIC' >/dev/null
 (cd /work && NETHACK_LUA_DIR="$lua" CARGO_TARGET_DIR=/tmp/target \
     NETHACK_HACKDIR="$game" NETHACK_VAR_PLAYGROUND="$variable" \
