@@ -500,7 +500,7 @@ impl Game {
         let could_spot = self.can_spot_monster(monster);
         let old = self.monster_type_of(monster);
         let old_species = self.monsters.get(monster).species;
-        let protected = self.protected_from_shape_changers();
+        let protected = self.hero.protected_from_shape_changers();
         // Riders are immune to polymorph and green slime (but apparent Rider
         // might actually be a doppelganger).
         if self.monsters.get(monster).shapeshifter_species == NON_PM {

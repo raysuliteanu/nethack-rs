@@ -137,7 +137,7 @@ impl Game {
         let mut can_tunnel = t.tunnels() && !rogue_level;
         if can_tunnel
             && t.needs_pick()
-            && (!m.peaceful || self.conflict())
+            && (!m.peaceful || self.hero.conflict())
             && nethack_data::support::util::distance_squared(m.position, m.believed_hero_position)
                 <= 8
         {
@@ -151,7 +151,7 @@ impl Game {
         } else {
             ALLOW_U
         };
-        if self.conflict() && !self.resists_conflict(monster) {
+        if self.hero.conflict() && !self.resists_conflict(monster) {
             flags |= ALLOW_U;
         }
         if m.is_shopkeeper {
@@ -398,7 +398,7 @@ impl Game {
                 x: next_x,
                 y: next_y,
             });
-        let (scary_x, scary_y) = if self.hero_displaced() && sees_hero && believed_here {
+        let (scary_x, scary_y) = if self.hero.hero_displaced() && sees_hero && believed_here {
             (hero_x, hero_y)
         } else {
             (next_x, next_y)

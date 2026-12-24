@@ -563,7 +563,7 @@ impl Game {
                 let damage = self.zap_yourself(wand, false);
                 if damage != 0 {
                     let him = if self.flags.female { "her" } else { "him" };
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     let story = format!("killed {him}self by breaking a wand");
                     self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
                 }

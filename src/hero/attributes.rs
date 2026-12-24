@@ -262,7 +262,7 @@ impl Game {
         if p == DRAIN_RES && self.hero.lycanthropy >= Species(0) {
             return Some(InnateSource::Lycanthropy);
         }
-        if p == FAST && self.very_fast() {
+        if p == FAST && self.hero.very_fast() {
             return None; // Can't become very fast innately.
         }
         match self.role_gives(p) {
@@ -316,7 +316,7 @@ impl Game {
             }
             .to_owned();
         }
-        let because = if p == FAST && self.very_fast() {
+        let because = if p == FAST && self.hero.very_fast() {
             let boots = self.hero_extras.worn.boots.filter(|&boots| {
                 let o = self.objects.get(boots);
                 property.extrinsic.contains(W_ARMF)
@@ -867,82 +867,9 @@ pub(crate) fn experience_for_level(level: i32) -> i64 {
 
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
-    /// Speed from anything but an intrinsic.
-    /// C macro: youprop.h:Very_fast
-    pub(crate) fn very_fast(&self) -> bool {
-        let prop = self.hero.properties[FAST];
-        prop.intrinsic & !INTRINSIC != 0 || !prop.extrinsic.is_empty()
-    }
-
-    /// C macro: youprop.h:Stealth
-    pub(crate) fn stealth(&self) -> bool {
-        self.hero.has_property(STEALTH) && self.hero.properties[STEALTH].blocked.is_empty()
-    }
-
-    /// C macro: youprop.h:Teleportation
-    pub(crate) fn teleportation(&self) -> bool {
-        self.hero.has_property(TELEPORT)
-    }
-
-    /// C macro: youprop.h:Polymorph
-    pub(crate) fn polymorph(&self) -> bool {
-        self.hero.has_property(POLYMORPH)
-    }
-
-    /// C macro: youprop.h:Unchanging
-    pub(crate) fn unchanging(&self) -> bool {
-        self.hero.has_property(UNCHANGING)
-    }
-
-    /// C macro: youprop.h:Regeneration
-    fn regeneration(&self) -> bool {
-        self.hero.has_property(REGENERATION)
-    }
-
-    /// C macro: youprop.h:Energy_regeneration
-    pub(crate) fn energy_regeneration(&self) -> bool {
-        self.hero.has_property(ENERGY_REGENERATION)
-    }
-
-    /// C macro: allmain.c:U_CAN_REGEN()
-    pub(crate) fn hero_can_regenerate(&self) -> bool {
-        self.regeneration() || (self.hero.sleepy() && self.hero.fell_asleep_at != 0)
-    }
-
-    /// C macro: youprop.h:Warning
-    pub(crate) fn warning(&self) -> bool {
-        self.hero.has_property(WARNING)
-    }
-
-    /// C macro: youprop.h:Fumbling
-    pub(crate) fn fumbling(&self) -> bool {
-        self.hero.has_property(FUMBLING)
-    }
-
-    /// C macro: youprop.h:Passes_walls
-    pub(crate) fn hero_passes_walls(&self) -> bool {
-        self.hero.has_property(PASSES_WALLS)
-    }
-
     /// C macro: youprop.h:Wwalking
     pub(crate) fn water_walking(&self) -> bool {
         self.hero.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
-    }
-
-    /// C macro: youprop.h:Hunger
-    pub(crate) fn hunger(&self) -> bool {
-        self.hero.has_property(HUNGER)
-    }
-
-    /// C macro: youprop.h:Slow_digestion
-    pub(crate) fn slow_digestion(&self) -> bool {
-        self.hero.has_property(SLOW_DIGESTION)
-    }
-
-    /// C macro: youprop.h:Cold_resistance
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn cold_resistance(&self) -> bool {
-        self.hero.has_property(COLD_RES)
     }
 
     /// C macro: youprop.h:Swimming
@@ -963,6 +890,81 @@ impl Game {
     pub(crate) fn hero_breathless(&self) -> bool {
         self.hero.has_property(MAGICAL_BREATHING)
             || self.catalog.monster_types[self.hero.current_species.index()].breathless()
+    }
+}
+
+impl Hero {
+    /// Speed from anything but an intrinsic.
+    /// C macro: youprop.h:Very_fast
+    pub(crate) fn very_fast(&self) -> bool {
+        let prop = self.properties[FAST];
+        prop.intrinsic & !INTRINSIC != 0 || !prop.extrinsic.is_empty()
+    }
+
+    /// C macro: youprop.h:Stealth
+    pub(crate) fn stealth(&self) -> bool {
+        self.has_property(STEALTH) && self.properties[STEALTH].blocked.is_empty()
+    }
+
+    /// C macro: youprop.h:Teleportation
+    pub(crate) fn teleportation(&self) -> bool {
+        self.has_property(TELEPORT)
+    }
+
+    /// C macro: youprop.h:Polymorph
+    pub(crate) fn polymorph(&self) -> bool {
+        self.has_property(POLYMORPH)
+    }
+
+    /// C macro: youprop.h:Unchanging
+    pub(crate) fn unchanging(&self) -> bool {
+        self.has_property(UNCHANGING)
+    }
+
+    /// C macro: youprop.h:Regeneration
+    fn regeneration(&self) -> bool {
+        self.has_property(REGENERATION)
+    }
+
+    /// C macro: youprop.h:Energy_regeneration
+    pub(crate) fn energy_regeneration(&self) -> bool {
+        self.has_property(ENERGY_REGENERATION)
+    }
+
+    /// C macro: allmain.c:U_CAN_REGEN()
+    pub(crate) fn hero_can_regenerate(&self) -> bool {
+        self.regeneration() || (self.sleepy() && self.fell_asleep_at != 0)
+    }
+
+    /// C macro: youprop.h:Warning
+    pub(crate) fn warning(&self) -> bool {
+        self.has_property(WARNING)
+    }
+
+    /// C macro: youprop.h:Fumbling
+    pub(crate) fn fumbling(&self) -> bool {
+        self.has_property(FUMBLING)
+    }
+
+    /// C macro: youprop.h:Passes_walls
+    pub(crate) fn hero_passes_walls(&self) -> bool {
+        self.has_property(PASSES_WALLS)
+    }
+
+    /// C macro: youprop.h:Hunger
+    pub(crate) fn hunger(&self) -> bool {
+        self.has_property(HUNGER)
+    }
+
+    /// C macro: youprop.h:Slow_digestion
+    pub(crate) fn slow_digestion(&self) -> bool {
+        self.has_property(SLOW_DIGESTION)
+    }
+
+    /// C macro: youprop.h:Cold_resistance
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn cold_resistance(&self) -> bool {
+        self.has_property(COLD_RES)
     }
 }
 
@@ -1081,7 +1083,9 @@ impl Game {
                 self.exercise(A_WIS, false);
             }
             let wounded_legs = self.hero.has_property(WOUNDED_LEGS);
-            if (wounded_legs && self.hero.steed.is_none()) || self.fumbling() || self.hero.stunned()
+            if (wounded_legs && self.hero.steed.is_none())
+                || self.hero.fumbling()
+                || self.hero.stunned()
             {
                 self.exercise(A_DEX, false);
             }
@@ -1281,7 +1285,7 @@ impl Game {
         }
         let hero_level = self.hero.experience_level;
         let old_max_hit_points = self.hero.max_hit_points;
-        let least_hit_points = self.least_max_hit_points(10);
+        let least_hit_points = self.hero.least_max_hit_points(10);
         let count = i32::from(self.hero.hit_point_increases[hero_level as usize]);
         self.hero.max_hit_points -= count;
         if self.hero.max_hit_points < least_hit_points {
@@ -1441,7 +1445,7 @@ impl Game {
                 self.return_to_own_form();
             } else if n > 0
                 && self.hero.polymorph_hit_points * 10 < self.hero.polymorph_max_hit_points
-                && self.unchanging()
+                && self.hero.unchanging()
             {
                 self.maybe_wail();
             }
@@ -1498,13 +1502,6 @@ impl Game {
         if how == 0 {
             self.encumbrance_message();
         }
-    }
-
-    /// The fewest that the hero's own maximum of hit points may be cut to;
-    /// `least` at a low level.
-    /// C: attrib.c:minuhpmax()
-    pub(crate) fn least_max_hit_points(&self, least: i32) -> i32 {
-        self.hero.experience_level.max(least).max(1)
     }
 
     /// Sets the hero's most hit points.
@@ -1610,11 +1607,20 @@ impl Game {
             self.give_may_advance_message(skill);
         }
     }
+}
+
+impl Hero {
+    /// The fewest that the hero's own maximum of hit points may be cut to;
+    /// `least` at a low level.
+    /// C: attrib.c:minuhpmax()
+    pub(crate) fn least_max_hit_points(&self, least: i32) -> i32 {
+        self.experience_level.max(least).max(1)
+    }
 
     /// The hero's fingers are slippery.
     /// C macro: youprop.h:Glib
     pub(crate) fn glib(&self) -> bool {
-        self.hero.properties[GLIB].intrinsic != 0
+        self.properties[GLIB].intrinsic != 0
     }
 }
 

@@ -245,7 +245,7 @@ impl Game {
     pub(crate) fn make_glib(&mut self, turns: i64) {
         // UB-027: bug-compatible with C, which asks for a new status line
         // only when the fingers stay as they were.
-        if self.glib() == (turns != 0) {
+        if self.hero.glib() == (turns != 0) {
             self.display.state.update_status = true;
         }
         self.hero.set_intrinsic_timeout(GLIB, turns);

@@ -171,12 +171,6 @@ impl Game {
             .alignment_god_name(self.hero.alignment.kind)
     }
 
-    /// Whether the hero's god is angry.
-    /// C macro: pray.c:ugod_is_angry()
-    fn hero_god_is_angry(&self) -> bool {
-        self.hero.alignment.record < 0
-    }
-
     /// What an angry god calls the hero.
     fn hero_is_mortal_or_creature(&self) -> &'static str {
         if self.creature_type(Creature::Hero).symbol == S_HUMAN {
@@ -189,7 +183,7 @@ impl Game {
     /// Whether the hero is walled in.
     /// C: pray.c:stuck_in_wall()
     pub(crate) fn hero_is_stuck_in_wall(&self) -> bool {
-        if self.hero_passes_walls() {
+        if self.hero.hero_passes_walls() {
             return false;
         }
         let hero = self.hero.position;
@@ -273,7 +267,7 @@ impl Game {
         }
         // Normally outermost layer is processed first, but slippery gloves
         // wears off quickly so uncurse ring itself before handling those.
-        w.gloves.filter(|_| self.glib())
+        w.gloves.filter(|_| self.hero.glib())
     }
 
     /// The hero's worst trouble, if any.
@@ -307,7 +301,7 @@ impl Game {
         if self.region_danger() {
             return Some(Trouble::Region);
         }
-        if (!self.hero.hero_polymorphed() || self.unchanging())
+        if (!self.hero.hero_polymorphed() || self.hero.unchanging())
             && self.hero.hit_points_are_critical(false)
         {
             return Some(Trouble::LowHitPoints);
@@ -335,7 +329,7 @@ impl Game {
             if w.weapon.is_some_and(|weapon| self.welded(weapon))
                 || (self.hero.hero_polymorphed()
                     && t.has_no_hands()
-                    && (!self.unchanging()
+                    && (!self.hero.unchanging()
                         || self.objects.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)))
             {
                 return Some(Trouble::UnusableHands);
@@ -472,7 +466,7 @@ impl Game {
             self.impossible("fix_curse_trouble: nothing to uncurse.");
             return;
         };
-        if Some(object) == self.hero_extras.worn.gloves && self.glib() {
+        if Some(object) == self.hero_extras.worn.gloves && self.hero.glib() {
             self.make_glib(0);
             let gloves = self.armor_simple_name(object);
             self.your(&format!("{gloves} are no longer slippery."));
@@ -689,7 +683,7 @@ impl Game {
             return;
         }
         if self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).has_no_hands() {
-            if !self.unchanging() {
+            if !self.hero.unchanging() {
                 self.your("shape becomes uncertain.");
                 self.return_to_own_form(); // "You return to {normal} form."
             } else if self
@@ -801,7 +795,7 @@ impl Game {
             }
             2 | 3 => {
                 self.god_speaks(god, None);
-                let thou = if self.hero_god_is_angry() && own {
+                let thou = if self.hero.hero_god_is_angry() && own {
                     "hast strayed from the path"
                 } else {
                     "art arrogant"
@@ -1150,11 +1144,12 @@ impl Game {
             object = Some(blade);
         }
         // Acquire the sword's skill regardless of weapon or gift.
-        self.unrestrict_weapon_skill(if alignment == A_CHAOTIC {
-            P_BROAD_SWORD
-        } else {
-            P_LONG_SWORD
-        });
+        self.hero
+            .unrestrict_weapon_skill(if alignment == A_CHAOTIC {
+                P_BROAD_SWORD
+            } else {
+                P_LONG_SWORD
+            });
         if object.is_some_and(|object| {
             ArtifactNumber(i16::from(self.objects.get(object).artifact)) == sword
         }) {
@@ -1172,7 +1167,7 @@ impl Game {
             o.special = o.special.max(1);
             // Acquire skill in this weapon.
             let skill = self.weapon_type(Some(object));
-            self.unrestrict_weapon_skill(skill);
+            self.hero.unrestrict_weapon_skill(skill);
         } else if book.is_none() {
             // Opportunity knocked, but there was nobody home...
             self.you_feel("unworthy.");
@@ -1894,6 +1889,14 @@ impl Game {
     }
 }
 
+impl Hero {
+    /// Whether the hero's god is angry.
+    /// C macro: pray.c:ugod_is_angry()
+    fn hero_god_is_angry(&self) -> bool {
+        self.alignment.record < 0
+    }
+}
+
 impl ObjectStore {
     /// Whether `object` is a cursed one of `kind`.
     /// C macro: pray.c:Cursed_obj()
@@ -2270,7 +2273,7 @@ impl Game {
                 self.print_message(&format!("{god} seems {how}."));
                 self.hero.luck = self.hero.luck.max(0);
             }
-        } else if self.hero_god_is_angry() {
+        } else if self.hero.hero_god_is_angry() {
             let gain = value.min(MOST_VALUE).min(-self.hero.alignment.record);
             self.adjust_alignment(gain);
             self.you_feel("partially absolved.");
@@ -2397,7 +2400,7 @@ impl Game {
         );
         // Make sure we can use this weapon.
         let skill = self.weapon_type(Some(gift));
-        self.unrestrict_weapon_skill(skill);
+        self.hero.unrestrict_weapon_skill(skill);
         if !self.hero.hallucination() && !self.hero.blind() {
             self.observe_object(gift);
             let o = self.objects.get(gift);
@@ -2419,7 +2422,7 @@ impl Game {
         let altar_god = self.altar_god_name();
         // Is this a conversion? An unaligned altar in Gehennom will always
         // elicit rejection.
-        if self.hero_god_is_angry() || (altar == A_NONE && hell) {
+        if self.hero.hero_god_is_angry() || (altar == A_NONE && hell) {
             let [current, original] = self.hero.base_alignments;
             if current == original && altar != A_NONE {
                 self.you(&format!("have a strong feeling that {god} is angry..."));

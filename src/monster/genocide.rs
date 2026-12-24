@@ -190,7 +190,7 @@ impl Game {
                 }
                 if self.hero.hero_polymorphed() && species == self.hero.current_species {
                     self.hero.polymorph_hit_points = -1;
-                    if self.unchanging() {
+                    if self.hero.unchanging() {
                         if !std::mem::replace(&mut told_of_death, true) {
                             self.urgent_message("You die.");
                         }
@@ -340,7 +340,7 @@ impl Game {
                 continue;
             }
             // Unchanging prevents rehumanization.
-            let kills_hero = self.unchanging() && species == self.hero.current_species;
+            let kills_hero = self.hero.unchanging() && species == self.hero.current_species;
             return Some((species, kills_hero));
         }
     }

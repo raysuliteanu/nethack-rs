@@ -156,7 +156,7 @@ impl Game {
                         "As you read the book, it radiates explosive energy in your {face}!"
                     ));
                     let damage = 2 * self.rng.roll(10) + 5;
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, "exploding rune");
                 }
                 return true;

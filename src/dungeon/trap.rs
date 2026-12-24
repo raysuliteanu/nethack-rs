@@ -1353,7 +1353,7 @@ impl Game {
                     self.set_multi_turn(0);
                 }
                 let chance = 9 + i32::from(self.objects.get(boulder).special);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 if self.missile_hits_hero(chance, damage, Some(boulder), None) {
                     self.stop_occupation();
                 }

@@ -94,7 +94,7 @@ impl Game {
             self.you("need hands to be able to write!");
             return ECMD_OK;
         }
-        if self.glib() {
+        if self.hero.glib() {
             let name = self.the_object_with_verb(pen, Some("slip"));
             let fingers = self.fingers_or_gloves(false);
             self.print_message(&format!("{name} from your {fingers}."));

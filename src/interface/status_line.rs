@@ -19,7 +19,7 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::display::Display;
-use crate::game::{Game, HeroExtras};
+use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::Interface;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
@@ -820,30 +820,12 @@ impl Game {
             .rank_of(self.hero.experience_level, self.flags.female)
     }
 
-    /// How far the hero is toward the next experience level, in percent.
-    /// C: botl.c:exp_percentage()
-    fn experience_percentage(&self) -> i32 {
-        if self.hero.experience_level >= 30 {
-            return 0;
-        }
-        let level_start =
-            crate::hero::attributes::experience_for_level(self.hero.experience_level - 1);
-        let experience_gained = self.hero.experience - level_start;
-        let next_level_experience =
-            crate::hero::attributes::experience_for_level(self.hero.experience_level) - level_start;
-        if experience_gained == next_level_experience - 1 {
-            100
-        } else {
-            percentage(experience_gained, next_level_experience)
-        }
-    }
-
     /// Whether the experience percentage changed enough to pick another
     /// highlight rule.
     /// C: botl.c:exp_percent_changing()
     pub(crate) fn experience_percent_changing(&self) -> bool {
         let lines = &self.interface.status_lines;
-        let percent = self.experience_percentage();
+        let percent = self.hero.experience_percentage();
         if self.display.state.update_status
             || lines.rules[BL_XP].is_empty()
             || percent == lines.fields[lines.current_index][BL_XP].percent
@@ -935,7 +917,7 @@ impl Game {
         {
             let fields = &lines.fields[index];
             percent = match whole {
-                Some(BL_EXP) | None => self.experience_percentage(),
+                Some(BL_EXP) | None => self.hero.experience_percentage(),
                 // Only hit points and energy count beyond what is shown.
                 Some(whole) if field == BL_HP || field == BL_ENE => {
                     percentage(fields[field].raw_value, fields[whole].raw_value)
@@ -1000,6 +982,25 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Hero {
+    /// How far the hero is toward the next experience level, in percent.
+    /// C: botl.c:exp_percentage()
+    fn experience_percentage(&self) -> i32 {
+        if self.experience_level >= 30 {
+            return 0;
+        }
+        let level_start = crate::hero::attributes::experience_for_level(self.experience_level - 1);
+        let experience_gained = self.experience - level_start;
+        let next_level_experience =
+            crate::hero::attributes::experience_for_level(self.experience_level) - level_start;
+        if experience_gained == next_level_experience - 1 {
+            100
+        } else {
+            percentage(experience_gained, next_level_experience)
+        }
     }
 }
 

@@ -1677,7 +1677,7 @@ impl Game {
         let special = self
             .catalog
             .spell_skill_type(ObjectTypeId(self.hero_extras.role.special_spell as i16));
-        self.unrestrict_weapon_skill(special);
+        self.hero.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
         }

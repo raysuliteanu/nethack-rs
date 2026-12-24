@@ -40,7 +40,7 @@ impl Game {
             || monster_type.herbivorous()
             || monster_type.metallivorous();
         // A slow metabolic rate while asleep.
-        if (!self.unaware() || self.rng.below(10) == 0) && eats && !self.slow_digestion() {
+        if (!self.unaware() || self.rng.below(10) == 0) && eats && !self.hero.slow_digestion() {
             self.hero.nutrition -= 1;
         }
         // 5.0: a random trigger instead of (moves % 20).
@@ -59,7 +59,7 @@ impl Game {
                 self.hero.nutrition -= 1;
             }
         } else {
-            if self.hunger() {
+            if self.hero.hunger() {
                 self.hero.nutrition -= 1;
             }
             let conflict = self.hero.properties[CONFLICT];
@@ -72,7 +72,7 @@ impl Game {
             );
             match accessory_roll {
                 0 => {
-                    if self.slow_digestion()
+                    if self.hero.slow_digestion()
                         && object_type(self, right_ring) != Some(RIN_SLOW_DIGESTION)
                         && object_type(self, left_ring) != Some(RIN_SLOW_DIGESTION)
                     {
@@ -477,7 +477,7 @@ impl Game {
             self.you_feel("like a glutton!");
         }
         self.exercise(A_CON, false);
-        let hunger = self.hunger();
+        let hunger = self.hero.hunger();
         let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
         if self.hero_breathless() || hunger || (!strangled && self.rng.below(20) == 0) {
             if strangler {
@@ -863,7 +863,7 @@ impl Game {
                 && !self.becomes_golem_when_stoned(Creature::Hero);
             if species == i32::from(PM_GREEN_SLIME.0) || object_type == GLOB_OF_GREEN_SLIME {
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
-                dangerous = !self.unchanging() && !you.slimeproof();
+                dangerous = !self.hero.unchanging() && !you.slimeproof();
             }
             if cadaver && !self.catalog.non_rotting_corpse(species) {
                 rotted = (self.clock.moves - self.peek_at_iced_corpse_age(object)) / 10;
@@ -1180,7 +1180,7 @@ impl Game {
                 let food = self.context.action.tin.tin.filter(|_| opening);
                 self.choke(food);
             }
-        } else if self.hero.nutrition >= 1500 && !self.hunger() {
+        } else if self.hero.nutrition >= 1500 && !self.hero.hunger() {
             let v = &self.context.action.meal;
             if !v.eating || !v.full_warning {
                 let eating = v.eating;

@@ -456,7 +456,7 @@ impl Game {
                 self.you_feel("exhausted.");
                 self.exercise(A_STR, false);
                 let damage = self.rng.range(10, 6);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, Killer::By("exhaustion"));
             }
         }

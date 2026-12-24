@@ -201,7 +201,7 @@ impl Game {
             }
             LUMP_OF_ROYAL_JELLY => {
                 if self.hero.current_species == PM_KILLER_BEE
-                    && !self.unchanging()
+                    && !self.hero.unchanging()
                     && self.become_monster(PM_QUEEN_BEE)
                 {
                     return;
@@ -345,7 +345,7 @@ impl Game {
     ) {
         let mut count = count;
         let min = self.hero_extras.attribute_minimum(A_STR);
-        let least_hit_points = self.least_max_hit_points(1);
+        let least_hit_points = self.hero.least_max_hit_points(1);
         let was_polymorphed = self.hero.hero_polymorphed();
         let mut str = i32::from(self.hero.attributes.values[A_STR]) - count;
         let mut damage = 0;
@@ -394,7 +394,7 @@ impl Game {
         let the = self.the_upper(item);
         self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
         self.wake_nearby_monsters(false);
-        let hurts = self.maybe_half_physical_damage(damage);
+        let hurts = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(hurts, "explosion");
         self.exercise(A_STR, false);
         if body_part {
@@ -403,11 +403,13 @@ impl Game {
         let n = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(damage);
         self.make_stunned(n, true);
     }
+}
 
+impl Hero {
     /// Damage `damage`, or half of it for a hero who resists.
     /// C macro: hack.h:Maybe_Adjust_Phys()
     pub(crate) fn maybe_half_physical_damage(&self, damage: i32) -> i32 {
-        if self.hero.has_property(HALF_PHDAM) {
+        if self.has_property(HALF_PHDAM) {
             (damage + 1) / 2
         } else {
             damage

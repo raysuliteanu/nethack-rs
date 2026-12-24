@@ -201,7 +201,7 @@ impl Game {
         }
         // Warning alerts you to ice danger.
         let hero = self.hero.position;
-        if self.warning() && self.level.is_ice(hero.x, hero.y) {
+        if self.hero.warning() && self.level.is_ice(hero.x, hero.y) {
             match self.spot_time_left(hero, crate::timer::MELT_ICE_AWAY) {
                 0 | 15.. => {}
                 10.. => self.print_message("The ice seems very soft and slushy."),
@@ -244,7 +244,7 @@ impl Game {
             self.you("crash to the floor!");
             let most = 25 - i32::from(self.current_attribute(A_CON));
             let damage = self.rng.range(8, most);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, FELL);
             self.exercise(A_DEX, false);
             self.self_touch(); // "Falling, you"
@@ -255,7 +255,7 @@ impl Game {
                     let name = self.full_object_name(object);
                     self.you(&format!("fell on {name}."));
                     let damage = self.rng.roll(3);
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, FELL);
                     self.exercise(A_CON, false);
                 }

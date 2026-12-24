@@ -81,7 +81,7 @@ impl Game {
             return ECMD_OK; // The steed cannot jump.
         } else if let Some(holder) = self.hero.stuck_to {
             let m = self.monsters.get(holder);
-            let lets_go = m.tameness != 0 && !self.conflict() && !m.confused;
+            let lets_go = m.tameness != 0 && !self.hero.conflict() && !m.confused;
             if lets_go {
                 self.set_hero_stuck_to(None);
                 let name = self.monster_name(holder);
@@ -208,7 +208,7 @@ impl Game {
                 };
                 self.you("rip yourself free of the bear trap!  Ouch!");
                 let damage = self.rng.roll(10);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(
                     damage,
                     crate::end_of_game::Killer::By("jumping out of a bear trap"),

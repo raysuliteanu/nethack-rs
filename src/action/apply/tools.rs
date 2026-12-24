@@ -117,8 +117,8 @@ impl Game {
         let lose = if self.underwater() {
             self.print_message("It tumbles away.");
             true
-        } else if self.glib()
-            || self.fumbling()
+        } else if self.hero.glib()
+            || self.hero.fumbling()
             || (dexterity < 10 && self.rng.below(dexterity) == 0)
         {
             let what = self.fingers_or_gloves(false);
@@ -447,13 +447,13 @@ impl Game {
             g.drop_carried(object);
             ECMD_TIME
         };
-        if self.glib() {
+        if self.hero.glib() {
             return slips(self);
         }
         let o = self.objects.get(object);
         let (special, cursed, known) = (o.special, o.cursed, o.known);
         if special > 0 {
-            if (cursed || self.fumbling()) && self.rng.below(2) == 0 {
+            if (cursed || self.hero.fumbling()) && self.rng.below(2) == 0 {
                 self.consume_object_charge(object);
                 return slips(self);
             }
@@ -1522,7 +1522,7 @@ impl Game {
             if let Some(steed) = self.hero.steed
                 && self.hero.skill_level(P_RIDING) < P_BASIC
             {
-                let clumsy = self.fumbling() || self.objects.get(item).cursed;
+                let clumsy = self.hero.fumbling() || self.objects.get(item).cursed;
                 let luck = self.luck();
                 let bungles = self.rng.luck_adjusted(10, luck) > if clumsy { 3 } else { 5 };
                 let name = self.monster_name(steed);
@@ -1600,7 +1600,8 @@ impl Game {
                 self.you(&format!("finish arming {name}."));
             }
             let luck = self.luck();
-            if ((cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5) || info.bungled
+            if ((cursed || self.hero.fumbling()) && self.rng.luck_adjusted(10, luck) > 5)
+                || info.bungled
             {
                 let flags = if info.bungled {
                     crate::monster::trap_effects::FORCEBUNGLE
@@ -1689,7 +1690,7 @@ impl Game {
                 _ => {}
             }
         }
-        if self.glib() {
+        if self.hero.glib() {
             self.make_glib(0);
             let what = match self.hero_extras.worn.gloves {
                 None => hands,

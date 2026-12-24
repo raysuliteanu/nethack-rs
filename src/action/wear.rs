@@ -16,7 +16,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
-use crate::game::{Context, Game, HeroExtras, ObjectId};
+use crate::game::{Context, Game, Hero, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
@@ -503,7 +503,7 @@ impl Game {
             ArmorSlot::Gloves => {
                 let on_purpose = !self.context.action.monster_moving && !in_use;
                 match object_type {
-                    GAUNTLETS_OF_FUMBLING => self.stop_fumbling(old_property),
+                    GAUNTLETS_OF_FUMBLING => self.hero.stop_fumbling(old_property),
                     GAUNTLETS_OF_POWER => {
                         self.make_known(object_type);
                         self.display.state.update_status = true;
@@ -516,7 +516,7 @@ impl Game {
                 self.set_worn(None, mask);
                 self.context.action.takeoff.cancelled_donning = false;
                 self.encumbrance_message();
-                if self.glib() {
+                if self.hero.glib() {
                     self.make_glib(0);
                 }
                 let weapon = self.hero_extras.worn.weapon;
@@ -525,7 +525,7 @@ impl Game {
             ArmorSlot::Boots => {
                 self.set_worn(None, mask);
                 match object_type {
-                    SPEED_BOOTS if !self.very_fast() && !cancelled => {
+                    SPEED_BOOTS if !self.hero.very_fast() && !cancelled => {
                         self.make_known(object_type);
                         let bit = if self.hero.fast() { " a bit" } else { "" };
                         self.you_feel(&format!("yourself slow down{bit}."));
@@ -551,7 +551,7 @@ impl Game {
                         }
                     }
                     ELVEN_BOOTS => self.toggle_stealth(object, old_property, false),
-                    FUMBLE_BOOTS => self.stop_fumbling(old_property),
+                    FUMBLE_BOOTS => self.hero.stop_fumbling(old_property),
                     LEVITATION_BOOTS => {
                         let p = self.hero.properties[LEVITATION];
                         if old_property.is_empty()
@@ -621,16 +621,6 @@ impl Game {
         }
     }
 
-    /// Fumbling from worn armor stops, unless `old_property` or a curse keeps
-    /// it.
-    fn stop_fumbling(&mut self, old_property: WornSlots) {
-        let p = &mut self.hero.properties[FUMBLING];
-        if old_property.is_empty() && p.intrinsic & !TIMEOUT == 0 {
-            p.intrinsic = 0;
-            p.extrinsic = WornSlots::empty();
-        }
-    }
-
     /// The second property of dragon armor `object`, going on or off.
     /// C: do_wear.c:dragon_armor_handling()
     fn dragon_armor_handling(&mut self, object: ObjectId, putting_on: bool, on_purpose: bool) {
@@ -646,14 +636,17 @@ impl Game {
             _ => return,
         };
         if putting_on {
-            if prop == FAST && !self.very_fast() {
+            if prop == FAST && !self.hero.very_fast() {
                 let more = if self.hero.fast() { " a bit more" } else { "" };
                 self.you(&format!("speed up{more}."));
             }
             self.hero.properties[prop].extrinsic |= W_ARM;
         } else {
             self.hero.properties[prop].extrinsic &= !W_ARM;
-            if prop == FAST && !self.very_fast() && !self.context.action.takeoff.cancelled_donning {
+            if prop == FAST
+                && !self.hero.very_fast()
+                && !self.context.action.takeoff.cancelled_donning
+            {
                 self.you("slow down.");
             }
             if prop == STONE_RES {
@@ -1183,7 +1176,7 @@ impl Game {
                 }
             }
             // Let the chameleons change again.
-            RIN_PROTECTION_FROM_SHAPE_CHAN if !self.protected_from_shape_changers() => {
+            RIN_PROTECTION_FROM_SHAPE_CHAN if !self.hero.protected_from_shape_changers() => {
                 self.release_shape_changers();
             }
             _ => {}
@@ -1550,7 +1543,7 @@ impl Game {
             Some(_) => Some(object) == self.hero_extras.worn.weapon,
             None => worn.intersects(W_WEP | W_RING),
         };
-        if self.glib() && buc_known && slips {
+        if self.hero.glib() && buc_known && slips {
             let what = self.fingers_or_gloves(true);
             self.print_message(&format!("Despite your slippery {what}, you can't."));
         } else {
@@ -1743,7 +1736,7 @@ impl Game {
                 if let Some(u) = welded {
                     return you(&format!("cannot wear gloves over your {}.", sword(u)));
                 }
-                if self.glib() {
+                if self.hero.glib() {
                     return Err(WearProblem::Slippery);
                 }
             }
@@ -1916,7 +1909,7 @@ impl Game {
             },
         };
         if let Some(gloves) = w.gloves {
-            if self.glib() {
+            if self.hero.glib() {
                 let name = self.armor_simple_name(gloves);
                 self.your(&format!(
                     "{name} are too slippery to remove, so you cannot put on the ring."
@@ -2038,14 +2031,14 @@ impl Game {
                 return;
             }
             if let Some(gloves) = w.gloves
-                && (self.objects.get(gloves).cursed || self.glib())
+                && (self.objects.get(gloves).cursed || self.hero.glib())
             {
-                let slippery = if self.glib() { "slippery " } else { "" };
+                let slippery = if self.hero.glib() { "slippery " } else { "" };
                 let name = self.armor_simple_name(gloves);
                 self.you(&format!(
                     "cannot take off your {slippery}{name} to remove the ring."
                 ));
-                if !self.glib() {
+                if !self.hero.glib() {
                     self.set_buc_known(gloves, true);
                 }
                 return;
@@ -2066,7 +2059,7 @@ impl Game {
                 self.set_buc_known(weapon, true);
                 return;
             }
-            if self.glib() {
+            if self.hero.glib() {
                 let name = self.armor_simple_name(object);
                 let your = if self.objects.get(object).unpaid {
                     "The"
@@ -2533,6 +2526,18 @@ impl Game {
         let class = &self.catalog.object_types.types[o.kind.index()];
         let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
         is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
+    }
+}
+
+impl Hero {
+    /// Fumbling from worn armor stops, unless `old_property` or a curse keeps
+    /// it.
+    fn stop_fumbling(&mut self, old_property: WornSlots) {
+        let p = &mut self.properties[FUMBLING];
+        if old_property.is_empty() && p.intrinsic & !TIMEOUT == 0 {
+            p.intrinsic = 0;
+            p.extrinsic = WornSlots::empty();
+        }
     }
 }
 

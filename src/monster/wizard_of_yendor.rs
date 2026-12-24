@@ -465,7 +465,7 @@ impl Game {
             let fake = self.make_object(FAKE_AMULET_OF_YENDOR, true, false);
             self.add_to_monster_inventory(double, fake);
         }
-        if !self.protected_from_shape_changers() {
+        if !self.hero.protected_from_shape_changers() {
             let disguise = DISGUISES[self.rng.below(DISGUISES.len() as i32) as usize];
             let m = self.monsters.get_mut(double);
             m.appearance_type = APPEARANCE_MONSTER;

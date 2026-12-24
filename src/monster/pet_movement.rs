@@ -1017,12 +1017,12 @@ impl Game {
         // level -1 at 20%, level +3 at 100%.
         let balk = i32::from(m.level) + 5 * m.hit_points / m.max_hit_points - 2;
         if i32::from(o.level) >= balk
-            || (o.tameness != 0 && m.tameness != 0 && !self.conflict())
+            || (o.tameness != 0 && m.tameness != 0 && !self.hero.conflict())
             || self.max_passive_damage(other, monster) >= m.hit_points
             || ((m.hit_points * 4 < m.max_hit_points
                 || matches!(other_type.sound, MS_GUARDIAN | MS_LEADER))
                 && o.peaceful
-                && !self.conflict())
+                && !self.hero.conflict())
         {
             return true;
         }
@@ -1068,7 +1068,7 @@ impl Game {
         let mut hero_distance = self.hero.distance_to_hero(old_x, old_y);
         // Let steeds eat and maybe throw rider during Conflict.
         if self.hero.steed == Some(monster) {
-            if self.conflict() && !self.resists_conflict(monster) {
+            if self.hero.conflict() && !self.resists_conflict(monster) {
                 self.dismount(crate::monster::death::DismountReason::Thrown);
                 return MonsterMove::Moved;
             }
@@ -1099,7 +1099,7 @@ impl Game {
         else {
             return MonsterMove::Nothing;
         };
-        if self.conflict() && !self.resists_conflict(monster) && !has_memory {
+        if self.hero.conflict() && !self.resists_conflict(monster) && !has_memory {
             // Guardian angel refuses to be conflicted; rather, it disappears,
             // angrily, and sends in some nasties.
             self.lose_guardian_angel(Some(monster));
@@ -1545,7 +1545,7 @@ impl Game {
         ];
         let m = self.monsters.get(monster);
         let (x, y, species, was_leashed) = (m.position.x, m.position.y, m.species, m.leashed);
-        if self.protected_from_shape_changers() || m.eating_timeout == 0 {
+        if self.hero.protected_from_shape_changers() || m.eating_timeout == 0 {
             return;
         }
         // With polymorph, the steed's equipment would be re-checked and its

@@ -80,7 +80,7 @@ impl Game {
                     "{bottle} crashes on your {head} and breaks into shards."
                 ));
                 let damage = self.rng.roll(2);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(
                     damage,
                     if source == PotionSource::Other {
@@ -230,7 +230,7 @@ impl Game {
                 let damage = self
                     .rng
                     .dice(if cursed { 2 } else { 1 }, if blessed { 4 } else { 8 });
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, "potion of acid");
             }
             _ => {}
@@ -433,7 +433,7 @@ impl Game {
                 }
                 let amount = self.rng.dice(2, 6);
                 self.monsters.heal_monster(monster, amount, 0);
-                if t.is_were() && t.is_human() && !self.protected_from_shape_changers() {
+                if t.is_were() && t.is_human() && !self.hero.protected_from_shape_changers() {
                     self.change_were(monster); // Transform into beast.
                 }
             }

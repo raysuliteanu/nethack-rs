@@ -432,14 +432,14 @@ impl Game {
                 info.push_str(leg);
             }
         }
-        if self.glib() {
+        if self.hero.glib() {
             let fingers = self.fingers_or_gloves(true);
             info.push_str(&format!(", slippery {fingers}"));
         }
         if self.hero.trap_turns != 0 {
             info.push_str(", trapped");
         }
-        if self.very_fast() {
+        if self.hero.very_fast() {
             info.push_str(", very fast");
         } else if self.hero.fast() {
             info.push_str(", fast");
@@ -1197,7 +1197,7 @@ impl Game {
             let left = self.options.wizard_note(property(self, GLIB) & timeout);
             self.you_had(report, &format!("slippery {what}{left}"));
         }
-        if self.fumbling() && (magic || self.knows_cause(FUMBLING)) {
+        if self.hero.fumbling() && (magic || self.knows_cause(FUMBLING)) {
             let why = self.source_of_property(FUMBLING);
             self.report_fact(report, "You ", "fumble", "fumbled", &why);
         }
@@ -1208,7 +1208,7 @@ impl Game {
             self.report_fact(report, "You ", "fall", "fell", &how);
         }
         // Hunger/nutrition.
-        if self.hunger() && (magic || self.knows_cause(HUNGER)) {
+        if self.hero.hunger() && (magic || self.knows_cause(HUNGER)) {
             let why = self.source_of_property(HUNGER);
             self.report_fact(
                 report,
@@ -1442,7 +1442,7 @@ impl Game {
         let how = if level == P_ISRESTRICTED {
             "no".to_owned() // Restricted.
         } else {
-            self.skill_level_name(skill).to_lowercase()
+            self.hero.skill_level_name(skill).to_lowercase()
         };
         let with = if has { "skill with" } else { "in" };
         let name = self.hero_extras.skill_name(skill);
@@ -1471,7 +1471,7 @@ impl Game {
     /// C: insight.c:weapon_insight()
     fn report_two_weapon_skill(&mut self, report: &Report, first: SkillKind, text: &str) {
         let second = self.weapon_type(self.hero_extras.worn.swap_weapon);
-        let level_name = |g: &Self, skill: SkillKind| g.skill_level_name(skill).to_lowercase();
+        let level_name = |g: &Self, skill: SkillKind| g.hero.skill_level_name(skill).to_lowercase();
         let both = self.hero.skill_level(P_TWO_WEAPON_COMBAT);
         let (both, both_name) = if both == P_ISRESTRICTED {
             (P_UNSKILLED, "restricted".to_owned())
@@ -1832,10 +1832,10 @@ impl Game {
             let why = self.blocker_of_property(INVIS);
             self.you_were(report, &format!("visible{why}"));
         }
-        if self.hero_displaced() {
+        if self.hero.hero_displaced() {
             self.you_were_by(report, "displaced", DISPLACED);
         }
-        if self.stealth() {
+        if self.hero.stealth() {
             self.you_were_by(report, "stealthy", STEALTH);
         } else if has(self, STEALTH) {
             let how = if self.hero.properties[STEALTH].blocked == WornSlots::FROM_OUTSIDE {
@@ -2048,12 +2048,12 @@ impl Game {
                 PROT_FROM_SHAPE_CHANGERS,
             );
         }
-        if self.unchanging() {
+        if self.hero.unchanging() {
             if !self.hero.hero_polymorphed() {
                 self.you_could_by(report, "not change from your current form", UNCHANGING);
             }
             // Blocked shape changes.
-            let what = if self.polymorph() {
+            let what = if self.hero.polymorph() {
                 if over {
                     "have polymorphed"
                 } else {
@@ -2074,7 +2074,7 @@ impl Game {
                 let why = " if not locked into your current form";
                 self.report_fact(report, "You ", &text, &text, why);
             }
-        } else if self.polymorph() {
+        } else if self.hero.polymorph() {
             self.you_were_by(report, "polymorphing periodically", POLYMORPH);
         }
         if has(self, POLYMORPH_CONTROL) {
@@ -2085,7 +2085,7 @@ impl Game {
         if self.hero.hero_polymorphed()
             && form != lycanthropy
             // Dying of turning into slime is not worth mentioning again.
-            && !(report.when == LookedAt::Dead && form == PM_GREEN_SLIME && !self.unchanging())
+            && !(report.when == LookedAt::Dead && form == PM_GREEN_SLIME && !self.hero.unchanging())
         {
             let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
@@ -2120,7 +2120,7 @@ impl Game {
             };
             self.you_were(report, &format!("{name}{beast}"));
         }
-        if self.unchanging() && self.hero.hero_polymorphed() {
+        if self.hero.unchanging() && self.hero.hero_polymorphed() {
             self.you_could_by(report, "not change from your current form", UNCHANGING);
         }
         if self.hero_hates_silver() {
@@ -2128,7 +2128,7 @@ impl Game {
         }
         // Movement and non-armor-based protection.
         if self.hero.fast() {
-            let how = if self.very_fast() {
+            let how = if self.hero.very_fast() {
                 "very fast"
             } else {
                 "fast"

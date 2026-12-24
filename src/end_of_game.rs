@@ -22,7 +22,7 @@
 
 use crate::dungeon::DungeonTopology;
 use crate::flags::{Flags, PARANOID_QUIT};
-use crate::game::{Context, Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, Hero, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
@@ -540,7 +540,7 @@ impl Game {
     /// C: dothrow.c:endmultishot()
     fn save_life(&mut self, how: Death) {
         let healed = 50 + 10 * (i32::from(self.current_attribute(A_CON)) / 2);
-        let least = self.least_max_hit_points(10);
+        let least = self.hero.least_max_hit_points(10);
         if self.hero.max_hit_points < least {
             self.set_own_max_hit_points(least);
         }
@@ -718,13 +718,13 @@ impl Game {
         if deepest > 20 {
             gain += 1000 * if deepest > 30 { 10 } else { deepest - 20 };
         }
-        self.add_to_score(gain);
+        self.hero.add_to_score(gain);
         let [current, original] = self.hero.base_alignments;
         if how == Death::Ascended && self.hero.alignment.kind == original {
             // Less for those who converted and wear a helm of opposite
             // alignment.
             let score = self.hero.score_experience;
-            self.add_to_score(if current == original {
+            self.hero.add_to_score(if current == original {
                 score
             } else {
                 score / 2
@@ -1047,11 +1047,6 @@ impl Game {
         }
     }
 
-    /// C macro: integer.h:nowrap_add()
-    fn add_to_score(&mut self, points: i64) {
-        self.hero.score_experience = self.hero.score_experience.saturating_add(points);
-    }
-
     /// Writes `line` in the dumplog and, unless the player wants no more
     /// output, in window `window`.
     /// C: windows.c:dump_forward_putstr()
@@ -1147,12 +1142,12 @@ impl Game {
             .count_valuables(self.hero_extras.inventory, &mut valuables);
         for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
             let cost = i64::from(self.catalog.object_types.types[kind.index()].cost);
-            self.add_to_score(count * cost);
+            self.hero.add_to_score(count * cost);
         }
         let artifacts = self.objects.carried_artifacts(self.hero_extras.inventory);
         for &artifact in &artifacts {
             let value = self.artifact_value(artifact);
-            self.add_to_score(value * 5 / 2);
+            self.hero.add_to_score(value * 5 / 2);
         }
 
         // Pets that came along are at (0, 0), and must be seen to be named.
@@ -1167,14 +1162,14 @@ impl Game {
             who.push_str(&format!(" and {name}"));
             let m = self.monsters.get(pet);
             if m.tameness != 0 {
-                self.add_to_score(m.hit_points.into());
+                self.hero.add_to_score(m.hit_points.into());
             }
         }
         if has_cat {
             let cat = self.catalog.monster_types[PM_HOUSECAT.index()];
             let level = self.adjusted_level(&cat);
             let hit_points = self.rng.dice(level, 8);
-            self.add_to_score(hit_points.into());
+            self.hero.add_to_score(hit_points.into());
             who.push_str(" and Schroedinger's cat");
         }
         if pets.is_empty() && !has_cat {
@@ -1257,6 +1252,13 @@ impl Game {
             let line = format!("{the}{name} (worth {value} {zorkmids} and {points} points)");
             self.window.put_string(window, TextAttribute::NONE, &line);
         }
+    }
+}
+
+impl Hero {
+    /// C macro: integer.h:nowrap_add()
+    fn add_to_score(&mut self, points: i64) {
+        self.score_experience = self.score_experience.saturating_add(points);
     }
 }
 

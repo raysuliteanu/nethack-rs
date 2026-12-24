@@ -224,7 +224,7 @@ impl Game {
     /// C: sounds.c:tiphat()
     fn monster_answers_hat(&mut self, monster: MonsterId) {
         const REACTIONS: [&str; 3] = ["curses", "gestures rudely", "gestures offensively"];
-        if self.monsters.get(monster).peaceful && !self.conflict() {
+        if self.monsters.get(monster).peaceful && !self.hero.conflict() {
             let name = self.monster_name_upper(monster);
             let Some(hat) = self.which_armor(monster, W_ARMH) else {
                 self.print_message(&format!("{name} waves."));

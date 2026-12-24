@@ -856,7 +856,7 @@ impl Game {
                     } else {
                         " (being worn)"
                     });
-                    if Some(object) == self.hero_extras.worn.gloves && self.glib() {
+                    if Some(object) == self.hero_extras.worn.gloves && self.hero.glib() {
                         // Bug-compatible with C (UB-048): the first ")" stays.
                         base.push_str("; slippery)");
                     }

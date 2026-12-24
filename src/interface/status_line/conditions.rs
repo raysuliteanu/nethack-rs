@@ -217,7 +217,7 @@ impl Game {
         let place = self.hero.position;
         applies[ON_ICE] =
             self.level.terrain_at(place.x, place.y) == crate::dungeon::level::Terrain::Ice;
-        applies[SLIPPERY] = self.glib();
+        applies[SLIPPERY] = self.hero.glib();
         // C has no test for an elf touching iron yet.
         applies[IRON] = false;
         let legs = self.hero.properties[nethack_data::tables::ids::WOUNDED_LEGS];

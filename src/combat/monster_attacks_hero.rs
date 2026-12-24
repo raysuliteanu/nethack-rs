@@ -176,7 +176,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let invisible = self.hero.hero_invisible();
         let unseen = !m.can_see || (invisible && !t.perceives());
-        let displaced = self.hero_displaced();
+        let displaced = self.hero.hero_displaced();
         let submerged = self.underwater();
         // Need to have some basis for attacking the wrong spot.
         if !unseen && !displaced && !submerged {
@@ -693,7 +693,7 @@ impl Game {
                 if !near
                     || !(m.weapon.is_none()
                         || m.confused
-                        || self.conflict()
+                        || self.hero.conflict()
                         || !hero.touch_petrifies())
                 {
                     return Some(ATTACK_MISSED);
@@ -879,7 +879,7 @@ impl Game {
         if !t.is_were() {
             return;
         }
-        let protected = self.protected_from_shape_changers();
+        let protected = self.hero.protected_from_shape_changers();
         if t.is_human() {
             // Maybe switch to animal form.
             let night = i32::from(self.clock.night());
@@ -995,7 +995,7 @@ impl Game {
             result.damage = if mitre {
                 (result.damage + 1) / 2
             } else {
-                self.maybe_half_physical_damage(result.damage)
+                self.hero.maybe_half_physical_damage(result.damage)
             };
             if result.permanent {
                 // Death's life force drain.
@@ -1320,7 +1320,7 @@ impl Game {
             }
             // Survived, but with severe reaction.
             let before = self.hero.hit_points;
-            let minimum = self.least_max_hit_points(3);
+            let minimum = self.hero.least_max_hit_points(3);
             self.set_own_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
             let loss = self.hero.loss_after_lower_maximum(loss, before);
             self.lose_hit_points(loss, killer);

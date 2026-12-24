@@ -242,7 +242,7 @@ impl Game {
         {
             return;
         }
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         let (level, name) = if dart {
             (7, "little dart")
         } else {
@@ -307,7 +307,7 @@ impl Game {
         self.stack_object(rock);
         self.update_location(hero.x, hero.y); // Map the rock.
         if !harmless {
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "falling rock");
             self.exercise(A_STR, false);
         }
@@ -397,7 +397,7 @@ impl Game {
                 (right, self.rng.range(10, 10))
             };
             self.set_wounded_legs(if right { RIGHT_SIDE } else { LEFT_SIDE }, turns);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "bear trap");
         }
         self.exercise(A_DEX, false);
@@ -460,7 +460,9 @@ impl Game {
     fn hero_may_rust_away(&mut self) {
         if self.hero.current_species == PM_IRON_GOLEM {
             self.you("are covered with rust!");
-            let damage = self.maybe_half_physical_damage(self.hero.polymorph_max_hit_points);
+            let damage = self
+                .hero
+                .maybe_half_physical_damage(self.hero.polymorph_max_hit_points);
             self.lose_hit_points(damage, Killer::By("rusting away"));
         } else if self.hero.current_species == PM_GREMLIN && self.rng.below(3) != 0 {
             self.split_monster(Creature::Hero, None);
@@ -497,7 +499,7 @@ impl Game {
             if let Some(boots) = self.hero_extras.worn.boots {
                 self.print_inventory_item("", boots, 0);
             }
-        } else if self.hero.has_property(ANTIMAGIC) || self.unchanging() {
+        } else if self.hero.has_property(ANTIMAGIC) || self.hero.unchanging() {
             let hero = self.hero.position;
             self.shield_effect(hero.x, hero.y);
             self.you_feel("momentarily different.");
@@ -641,7 +643,7 @@ impl Game {
             } else {
                 10
             });
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             let deaths = self.hero.deaths;
             self.lose_hit_points(
                 damage,
@@ -669,7 +671,7 @@ impl Game {
         } else if !joined && !deliberate && !(plunged && (self.flying() || clings)) {
             // Plunging flyers take spike damage but not pit damage.
             let damage = self.rng.roll(if adjacent { 3 } else { 6 });
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
                 Killer::Plain(if plunged {
@@ -1488,7 +1490,7 @@ impl Game {
         } else {
             self.you(&format!("are hit by {name}!"));
             let damage = self.rng.dice(4, 6);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.monster_damages_hero(monster, damage);
         }
     }
@@ -1587,7 +1589,7 @@ impl Game {
         let t = &mut self.level.traps[trap];
         t.kind = PIT as u8;
         t.made_by_hero = false;
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "land mine");
         self.blow_up_mine(trap);
         // The blast can throw the saddle into lava, where it burns up: look
@@ -1686,7 +1688,7 @@ impl Game {
                 hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
             self.monsters_forget_resistance(M_SEEN_FIRE);
         } else {
-            let least = self.least_max_hit_points(1);
+            let least = self.hero.least_max_hit_points(1);
             let old_most = self.hero.max_hit_points;
             damage = self.rng.dice(2, 4);
             if old_most > least {

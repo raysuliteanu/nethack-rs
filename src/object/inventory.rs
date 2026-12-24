@@ -2841,7 +2841,7 @@ impl Game {
         let o = self.objects.get(object);
         let mut object = object;
         let mut drop = false;
-        if self.fumbling() {
+        if self.hero.fumbling() {
             self.objects.get_mut(object).no_merge = true;
             object = self.add_to_inventory_without_update(object);
             drop = true;

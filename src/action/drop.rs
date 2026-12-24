@@ -750,7 +750,7 @@ impl Game {
                     .throws_rocks()
             {
                 let damage = self.rng.roll(15);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(
                     damage,
                     crate::end_of_game::Killer::Plain("squished under a boulder"),
@@ -916,7 +916,7 @@ impl Game {
                 self.you(&format!("are hit by molten {lava}{end}"));
                 self.burn_away_slime();
                 let damage = self.rng.dice(if resists { 1 } else { 3 }, 6);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, crate::end_of_game::Killer::By("molten lava"));
             } else if !fills
                 && self.flags.verbose

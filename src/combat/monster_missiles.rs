@@ -1223,7 +1223,7 @@ impl Game {
                 chance += 8 + special;
                 damage = damage.max(1);
                 if kind != ACID_VENOM {
-                    damage = self.maybe_half_physical_damage(damage);
+                    damage = self.hero.maybe_half_physical_damage(damage);
                 }
                 self.missile_hits_hero(chance, damage, Some(missile), None)
             }
@@ -1539,7 +1539,7 @@ impl Game {
             chance += 1;
         }
         chance += 8 + i32::from(self.objects.get(weapon).special);
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.missile_hits_hero(chance, damage, Some(weapon), None);
         self.stop_occupation();
     }

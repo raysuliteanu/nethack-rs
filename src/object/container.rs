@@ -553,7 +553,7 @@ impl Game {
             self.you(&format!("carefully open {name}..."));
             self.print_message("It develops a huge set of teeth and bites you!");
             let damage = self.rng.roll(10);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "carnivorous bag");
             self.make_known(BAG_OF_TRICKS);
             self.context.loop_state.abort_looting = true;

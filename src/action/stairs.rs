@@ -656,7 +656,7 @@ impl Game {
                 }
             } else if self.near_capacity() > crate::hero::movement::UNENCUMBERED
                 || self.hero_extras.worn.ball.is_some()
-                || self.fumbling()
+                || self.hero.fumbling()
             {
                 let what = if at_ladder { "ladder" } else { "stairs" };
                 self.you(&format!("fall down the {what}."));
@@ -671,7 +671,7 @@ impl Game {
                     self.dismount(crate::monster::death::DismountReason::Fell);
                 } else {
                     let damage_taken = self.rng.roll(3);
-                    let damage_taken = self.maybe_half_physical_damage(damage_taken);
+                    let damage_taken = self.hero.maybe_half_physical_damage(damage_taken);
                     self.lose_hit_points(
                         damage_taken,
                         crate::end_of_game::Killer::By(if at_ladder {
@@ -842,7 +842,7 @@ impl Game {
         if falls {
             let levels = fall_depth;
             let damage = self.rng.dice(levels.max(1), 6);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
                 crate::end_of_game::Killer::By("falling down a mine shaft"),

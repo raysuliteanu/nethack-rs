@@ -23,7 +23,7 @@ use crate::dungeon::level::{RoomKind, Terrain, W_NONDIGGABLE, cell_index};
 use crate::dungeon::trap::TT_WEB;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
-use crate::game::{Context, Game, MonsterId, ObjectId};
+use crate::game::{Context, Game, Hero, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::body_parts::FOOT;
 use crate::monster::body_parts::HEAD;
@@ -130,7 +130,7 @@ impl Game {
     /// `into` without a wall between them.
     /// C: trap.c:conjoined_pits(), with `u_entering_trap2`
     pub(crate) fn enters_joined_pit(&self, into: usize, from: Option<usize>) -> bool {
-        self.hero_is_in_pit() && self.level.pits_are_joined(Some(into), from)
+        self.hero.hero_is_in_pit() && self.level.pits_are_joined(Some(into), from)
     }
 
     /// Whether the hero goes from the pit `from`, where they are, into another
@@ -138,15 +138,10 @@ impl Game {
     /// C: trap.c:adj_nonconjoined_pit()
     pub(crate) fn enters_adjacent_pit(&self, into: usize, from: Option<usize>) -> bool {
         let pit = |t: usize| is_pit(i32::from(self.level.traps[t].kind));
-        self.hero_is_in_pit()
+        self.hero.hero_is_in_pit()
             && from.is_some_and(pit)
             && pit(into)
             && direction_from_delta(self.hero.dx, self.hero.dy).is_some()
-    }
-
-    /// Whether the hero is in a pit.
-    fn hero_is_in_pit(&self) -> bool {
-        self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT
     }
 
     /// Whether the hero is at the edge of trap `trap`, a pit they know of.
@@ -156,7 +151,7 @@ impl Game {
         is_pit(i32::from(t.kind))
             && t.seen
             && self.hero.hero_at(t.position.x, t.position.y)
-            && !self.hero_is_in_pit()
+            && !self.hero.hero_is_in_pit()
     }
 
     /// Whether the hero is at the edge of trap `trap`, a hole they know of.
@@ -174,7 +169,7 @@ impl Game {
             let t = &self.level.traps[t];
             is_pit(i32::from(t.kind)) && t.seen
         });
-        if self.hero_is_in_pit() {
+        if self.hero.hero_is_in_pit() {
             if target_in_pit {
                 return self
                     .level
@@ -299,7 +294,7 @@ impl Game {
             let name = self.catalog.object_types.types[kind.index()]
                 .name
                 .unwrap_or("");
-            let damage = self.maybe_half_physical_damage(damage.max(1));
+            let damage = self.hero.maybe_half_physical_damage(damage.max(1));
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
             self.display.state.update_status = true;
         } else if self.hero.dz == 0 {
@@ -413,11 +408,11 @@ impl Game {
             };
             self.print_message(&format!("Sparks fly as you whack the {what}.{more}"));
             if vibrates {
-                let damage = self.maybe_half_physical_damage(2);
+                let damage = self.hero.maybe_half_physical_damage(2);
                 self.lose_hit_points(damage, Killer::By("axing a hard object"));
             }
             self.wake_nearby_monsters(false);
-        } else if self.hero_is_in_pit()
+        } else if self.hero.hero_is_in_pit()
             && let (Some(trap), Some(with_hero)) = (trap, under_hero)
             && is_pit(i32::from(self.level.traps[trap].kind))
             && !self.level.pits_are_joined(Some(trap), Some(with_hero))
@@ -429,7 +424,7 @@ impl Game {
             }
         } else {
             let what = self.your_object_with_verb(tool, None);
-            self.you(&if self.hero_is_in_pit() && under_hero.is_some() {
+            self.you(&if self.hero.hero_is_in_pit() && under_hero.is_some() {
                 format!("swing {what}, but the rubble has no place to go.")
             } else {
                 format!("swing {what} through thin air.")
@@ -627,7 +622,7 @@ impl Game {
                 return false;
             }
         }
-        if self.fumbling() && self.rng.below(3) == 0 {
+        if self.hero.fumbling() && self.rng.below(3) == 0 {
             self.fumble_digging_tool(tool);
             return false;
         }
@@ -730,7 +725,7 @@ impl Game {
                 return false;
             } else if kind == Some(BEAR_TRAP) {
                 let luck = self.luck();
-                let hard = if self.fumbling() { 1 } else { 4 };
+                let hard = if self.hero.fumbling() { 1 } else { 4 };
                 if self.rng.luck_adjusted(7, luck) > hard {
                     let mut damage =
                         self.weapon_damage(tool, Creature::Hero) + self.strength_damage_bonus();
@@ -743,7 +738,7 @@ impl Game {
                     self.you(&format!("hit yourself in the {foot}."));
                     let his = if self.flags.female { "her" } else { "his" };
                     let story = format!("chopping off {his} own {foot}");
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, Killer::By(&story));
                 } else {
                     let what = self.your_object_with_verb(tool, None);
@@ -2357,6 +2352,13 @@ impl Game {
         if let Some(how) = shop_damage {
             self.pay_for_damage(how, false);
         }
+    }
+}
+
+impl Hero {
+    /// Whether the hero is in a pit.
+    fn hero_is_in_pit(&self) -> bool {
+        self.trap_turns != 0 && self.trap_type == TT_PIT
     }
 }
 

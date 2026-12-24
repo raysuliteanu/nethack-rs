@@ -333,7 +333,7 @@ impl Game {
                 }
                 _ => {
                     self.print_message("It is not so easy to open this tin.");
-                    if self.glib() {
+                    if self.hero.glib() {
                         let what = self.fingers_or_gloves(false);
                         self.print_message_the(&format!("tin slips from your {what}."));
                         let mut object = object;

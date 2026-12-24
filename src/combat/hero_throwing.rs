@@ -496,7 +496,7 @@ impl Game {
             || (role == PM_HEALER && skill != P_KNIFE.0)
             || (role == PM_TOURIST && skill != -P_DART.0)
             // Poor dexterity also inhibits multishot.
-            || self.fumbling()
+            || self.hero.fumbling()
             || self.current_attribute(A_DEX) <= 6;
         // Bonus if the player is proficient in this weapon...
         let mut count = 1;
@@ -655,7 +655,7 @@ impl Game {
             || self.hero.stunned()
             || self.hero.blind()
             || self.hero.hallucination()
-            || self.fumbling();
+            || self.hero.fumbling();
         self.context.not_on_head = false; // Reset potentially stale value.
         let (cursed, greased, kind, class) = {
             let o = self.objects.get(object);
@@ -1047,7 +1047,7 @@ impl Game {
             if self.objects.get(object).artifact != 0 {
                 self.artifact_hits(None, Creature::Hero, object, &mut damage, 0);
             }
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             let killer = self.killer_object_name(object);
             self.lose_hit_points(damage, Killer::By(&killer));
         }
@@ -1672,12 +1672,13 @@ impl Game {
             }
             if self.hero.hero_at(x, y) {
                 // On the last step.
-                if self.fumbling() || self.rng.below(20) >= i32::from(self.current_attribute(A_DEX))
+                if self.hero.fumbling()
+                    || self.rng.below(20) >= i32::from(self.current_attribute(A_DEX))
                 {
                     // We hit ourselves.
                     let damage = self.weapon_damage(object, Creature::Hero);
                     let level = 10 + i32::from(self.objects.get(object).special);
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.missile_hits_hero(level, damage, Some(object), Some("boomerang"));
                     self.end_volley(true);
                     break;
@@ -1904,7 +1905,7 @@ impl Game {
             damage += i32::from(self.hero.damage_bonus);
         }
         // Beware negative rings of increase damage.
-        let damage = self.maybe_half_physical_damage(damage.max(0));
+        let damage = self.hero.maybe_half_physical_damage(damage.max(0));
 
         if let Some(helmet) = helmet {
             // Note: 'harmless' and 'petrifies' are mutually exclusive.

@@ -167,7 +167,7 @@ impl Game {
             _ => -20,
         };
         let w = self.hero_extras.worn;
-        if self.hero.confusion() || self.fumbling() || self.glib() {
+        if self.hero.confusion() || self.hero.fumbling() || self.hero.glib() {
             chance -= 20;
         } else if w
             .gloves
@@ -353,10 +353,10 @@ impl Game {
         {
             self.hero_extras.wielding_non_weapon = false;
         }
-        let was_stealthy = self.stealth();
+        let was_stealthy = self.hero.stealth();
         self.hero.steed = Some(monster);
         self.steed_vs_stealth();
-        if was_stealthy && !self.stealth() {
+        if was_stealthy && !self.hero.stealth() {
             self.you("aren't stealthy anymore.");
         }
         self.level.take_monster_off_map(at.x, at.y);
@@ -465,8 +465,8 @@ impl Game {
         }
         let o = self.objects.get(saddle);
         let slips = self.hero.confusion()
-            || self.fumbling()
-            || self.glib()
+            || self.hero.fumbling()
+            || self.hero.glib()
             || self.hero.has_property(WOUNDED_LEGS)
             || o.cursed
             || o.greased
@@ -490,7 +490,7 @@ impl Game {
             true,
         );
         let damage = self.rng.range(5, 10);
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(
             damage,
             Killer::Plain(&format!("slipped while mounting {name}")),
@@ -593,7 +593,7 @@ impl Game {
         // C also means to skip the diagonals for a hero who has become a grid
         // bug, but tests `j % 1` (UB-049, bug-compatible with C).
         steps.extend((0..N_DIRS).filter(|&d| !tried[d]).map(step_in));
-        let impaired = self.hero.stunned() || self.hero.confusion() || self.fumbling();
+        let impaired = self.hero.stunned() || self.hero.confusion() || self.hero.fumbling();
         let first_pass = match reason {
             DismountReason::ByChoice if !impaired => 0,
             DismountReason::ByChoice | DismountReason::Knocked => 1,
@@ -685,7 +685,7 @@ impl Game {
                 }
                 if !levitating && !flying {
                     let damage = self.rng.range(10, 10);
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, Killer::An("riding accident"));
                     let already = self.hero.properties[WOUNDED_LEGS].intrinsic as i32;
                     let turns = already + self.rng.range(5, 5);
@@ -715,11 +715,11 @@ impl Game {
             self.heal_legs(1);
         }
         // Release the steed.
-        let was_stealthy = self.stealth();
+        let was_stealthy = self.hero.stealth();
         self.hero.steed = None;
         self.hero.gallop_turns = 0;
         self.steed_vs_stealth();
-        if self.stealth() && !was_stealthy {
+        if self.hero.stealth() && !was_stealthy {
             self.you("seem less noisy now.");
         }
         if matches!(self.hero.trap_type, TT_BEARTRAP | TT_PIT | TT_WEB) {

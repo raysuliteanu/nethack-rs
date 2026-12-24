@@ -250,7 +250,7 @@ impl Game {
                     damage = 1;
                 }
             }
-            damage = self.maybe_half_physical_damage(damage);
+            damage = self.hero.maybe_half_physical_damage(damage);
         }
         self.context.death_state.swallower = Some(Creature::Monster(monster));
         self.monster_damages_hero(monster, damage);

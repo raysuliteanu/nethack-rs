@@ -142,7 +142,7 @@ impl Game {
             return false;
         }
         // Conflict makes monsters fight whatever is near.
-        if self.conflict()
+        if self.hero.conflict()
             && !self.monsters.get(monster).is_wizard
             && self.monster_sees_hero(monster)
         {

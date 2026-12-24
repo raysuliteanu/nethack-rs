@@ -274,7 +274,7 @@ impl Game {
         } else if self.hero.current_species == PM_IRON_GOLEM {
             self.you("rust!");
             let damage = self.rng.dice(2, 6);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             if self.hero.polymorph_max_hit_points > damage {
                 self.hero.polymorph_max_hit_points -= damage;
             }
@@ -366,7 +366,7 @@ impl Game {
     /// C: trap.c:drown()
     fn hero_teleports_out_of_water(&mut self) -> Option<bool> {
         let t = self.creature_type(Creature::Hero);
-        if (self.teleportation() || t.can_teleport())
+        if (self.hero.teleportation() || t.can_teleport())
             && !self.unaware()
             && (self.hero.has_property(TELEPORT_CONTROL) || self.rng.below(3) < self.luck() + 2)
         {

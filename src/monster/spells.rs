@@ -144,7 +144,7 @@ impl Game {
             None
         } else if self.hero.invisible() && !self.monster_type_of(monster).perceives() {
             Some(Misplaced::Near)
-        } else if self.hero_displaced() {
+        } else if self.hero.hero_displaced() {
             Some(Misplaced::Image)
         } else {
             None
@@ -487,7 +487,7 @@ impl Game {
             return;
         }
         let before = self.hero.hit_points;
-        let least = self.least_max_hit_points(3);
+        let least = self.hero.least_max_hit_points(3);
         self.set_max_hit_points((most - drain).max(least));
         // Reduce pending damage if reduction in max HP has lowered hit points.
         damage = self.hero.loss_after_lower_maximum(damage, before);
@@ -628,7 +628,7 @@ impl Game {
                 // or fire damage.
                 self.print_message("A sudden geyser slams into you from nowhere!");
                 let dice = self.rng.dice(8, 6);
-                damage = self.maybe_half_physical_damage(dice);
+                damage = self.hero.maybe_half_physical_damage(dice);
                 hurts = true;
             }
             Spell::FirePillar => {

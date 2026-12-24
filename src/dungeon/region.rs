@@ -663,7 +663,7 @@ impl Game {
         let hero = self.hero.position;
         self.wake_monsters_near(hero.x, hero.y, 2);
         let damage = self.rng.roll(damage) + 5;
-        let mut damage = self.maybe_half_physical_damage(damage);
+        let mut damage = self.hero.maybe_half_physical_damage(damage);
         let towel = self.hero_extras.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0

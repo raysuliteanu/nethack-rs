@@ -16,7 +16,7 @@ use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT, A
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::{LEG, STOMACH};
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG};
@@ -1198,7 +1198,7 @@ impl Game {
             // Skip remaining attacks because they'll be just as harmless.
             self.context.fight_state.skip_brain_eating = true;
             hit.damage = 0;
-            if !self.unchanging()
+            if !self.hero.unchanging()
                 && t.index == i32::from(PM_GREEN_SLIME.0)
                 && self.hero.properties[SLIMED].intrinsic == 0
             {
@@ -1754,7 +1754,7 @@ impl Game {
                 let kind = species_name(&t, self.monsters.get(monster).female);
                 let the = self.the_upper(kind);
                 finished = format!("{the} isn't sitting well with you.");
-                if !self.unchanging() {
+                if !self.hero.unchanging() {
                     self.make_slimed(5, None);
                 }
             } else {
@@ -1771,7 +1771,7 @@ impl Game {
     /// C: uhitm.c:start_engulf()
     fn show_hero_engulfing(&mut self, monster: MonsterId) {
         let you = self.creature_type(Creature::Hero);
-        let visible = !self.hero_is_unseen_by_self();
+        let visible = !self.hero.hero_is_unseen_by_self();
         if visible {
             let hero = self.hero.position;
             self.map_location(hero.x, hero.y, true);
@@ -1796,17 +1796,19 @@ impl Game {
 
     /// C: uhitm.c:end_engulf()
     fn end_hero_engulfing(&mut self) {
-        if !self.hero_is_unseen_by_self() {
+        if !self.hero.hero_is_unseen_by_self() {
             self.temporary_glyph_at(DISP_END, 0);
             let hero = self.hero.position;
             self.update_location(hero.x, hero.y);
         }
     }
+}
 
+impl Hero {
     /// Whether the hero is invisible and can't see that.
     /// C macro: youprop.h:Invisible
     fn hero_is_unseen_by_self(&self) -> bool {
-        self.hero.hero_invisible() && !self.hero.see_invisible()
+        self.hero_invisible() && !self.see_invisible()
     }
 }
 

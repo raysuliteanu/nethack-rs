@@ -735,7 +735,7 @@ impl Game {
                 }
                 let damage = self.rng.roll(3 * special.abs());
                 self.use_up(object);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, "exploding ring");
                 return;
             }
@@ -949,7 +949,7 @@ impl Game {
         self.objects.get_mut(object).in_use = true;
         let name = self.your_object_name_capitalized(object);
         self.print_message(&format!("{name} {explosion} explodes!"));
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "exploding wand");
         self.use_up(object);
         self.exercise(A_STR, false);
@@ -2569,7 +2569,7 @@ impl Game {
         self.wake_monsters_near(self.hero.position.x, self.hero.position.y, 4 * 4);
         self.land_falling_rock(object, self.hero.position);
         if damage != 0 {
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "scroll of earth");
         }
     }

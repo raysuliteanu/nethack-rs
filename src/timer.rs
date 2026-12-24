@@ -349,7 +349,7 @@ impl Game {
             if self.hero.polymorph_turns_left == 0 {
                 let t = &self.catalog.monster_types[self.hero.current_species.index()];
                 let (level, were) = (i32::from(t.level), t.is_were());
-                if self.unchanging() {
+                if self.hero.unchanging() {
                     self.hero.polymorph_turns_left = self.rng.roll(100 * level + 1);
                 } else if were {
                     self.hero_turns_back(false);
@@ -640,7 +640,7 @@ impl Game {
                 self.adjust_attribute(A_CON, -1, 1);
             }
             FAST => {
-                if !self.very_fast() {
+                if !self.hero.very_fast() {
                     let how = if self.hero.fast() { " a bit" } else { "" };
                     self.you_feel(&format!("yourself slow down{how}."));
                 }
@@ -797,7 +797,7 @@ impl Game {
             DETECT_MONSTERS => self.see_monsters(),
             GLIB => self.make_glib(0),
             PROT_FROM_SHAPE_CHANGERS => {
-                if !self.protected_from_shape_changers() {
+                if !self.hero.protected_from_shape_changers() {
                     self.release_shape_changers();
                 }
             }

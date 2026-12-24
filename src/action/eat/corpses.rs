@@ -160,7 +160,7 @@ impl Game {
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
                 if species == PM_GREEN_SLIME
                     && self.hero.properties[SLIMED].intrinsic == 0
-                    && !self.unchanging()
+                    && !self.hero.unchanging()
                     && !you.slimeproof()
                 {
                     self.you("don't feel very well.");
@@ -397,7 +397,7 @@ impl Game {
             }
             PM_GIANT_MIMIC | PM_LARGE_MIMIC | PM_SMALL_MIMIC => {
                 if self.catalog.monster_types[self.hero.current_species.index()].symbol != S_MIMIC
-                    && !self.unchanging()
+                    && !self.hero.unchanging()
                 {
                     self.mimic_gold(match species {
                         PM_GIANT_MIMIC => 50,
@@ -427,7 +427,7 @@ impl Game {
                 check_intrinsics = true;
             }
             PM_CHAMELEON | PM_DOPPELGANGER | PM_SANDESTIN | PM_GENETIC_ENGINEER => {
-                if self.unchanging() {
+                if self.hero.unchanging() {
                     self.you_feel("momentarily different.");
                 } else {
                     // Polymorphing is potentially fatal; if food is a tin, use
@@ -561,7 +561,7 @@ impl Game {
             && !self.becomes_golem_when_stoned(Creature::Hero);
         let slimeable = species == i32::from(PM_GREEN_SLIME.0)
             && self.hero.properties[SLIMED].intrinsic == 0
-            && !self.unchanging()
+            && !self.hero.unchanging()
             && !you.slimeproof();
         let nonrotting = self.catalog.non_rotting_corpse(species);
         let rises_as_zombie = self.level_extras.peek_timer(

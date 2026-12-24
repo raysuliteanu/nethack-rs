@@ -75,19 +75,6 @@ impl Game {
         }
     }
 
-    /// C: weapon.c:skill_level_name()
-    pub(crate) fn skill_level_name(&self, skill: SkillKind) -> &'static str {
-        match self.hero.skill_level(skill) {
-            P_UNSKILLED => "Unskilled",
-            P_BASIC => "Basic",
-            P_SKILLED => "Skilled",
-            P_EXPERT => "Expert",
-            P_MASTER => "Master",
-            P_GRAND_MASTER => "Grand Master",
-            _ => "Unknown",
-        }
-    }
-
     /// Advances `skill`.
     /// C: weapon.c:skill_advance()
     fn skill_advance(&mut self, skill: SkillKind) {
@@ -149,7 +136,7 @@ impl Game {
                     "    "
                 };
                 let name = self.hero_extras.skill_name(skill);
-                let level = self.skill_level_name(skill);
+                let level = self.hero.skill_level_name(skill);
                 let tabs = self.options.instance_flags.menu_tab_sep;
                 let text = if self.options.wizard_mode {
                     let s = &self.hero.weapon_skills[skill.index()];
@@ -404,18 +391,6 @@ impl Game {
         self.catalog.object_types.types[self.objects.get(object).kind.index()].subtype
     }
 
-    /// C: weapon.c:unrestrict_weapon_skill()
-    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: SkillKind) {
-        if skill.0 < P_NUM_SKILLS {
-            let s = &mut self.hero.weapon_skills[skill.index()];
-            if s.skill == i16::from(P_ISRESTRICTED) {
-                s.skill = P_UNSKILLED.into();
-                s.max_skill = P_BASIC.into();
-                s.advance = 0;
-            }
-        }
-    }
-
     /// The skill object `object` is used with.
     /// C: weapon.c:weapon_type()
     pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> SkillKind {
@@ -427,6 +402,33 @@ impl Game {
             return P_NONE;
         }
         SkillKind(self.object_skill(object).abs())
+    }
+}
+
+impl Hero {
+    /// C: weapon.c:skill_level_name()
+    pub(crate) fn skill_level_name(&self, skill: SkillKind) -> &'static str {
+        match self.skill_level(skill) {
+            P_UNSKILLED => "Unskilled",
+            P_BASIC => "Basic",
+            P_SKILLED => "Skilled",
+            P_EXPERT => "Expert",
+            P_MASTER => "Master",
+            P_GRAND_MASTER => "Grand Master",
+            _ => "Unknown",
+        }
+    }
+
+    /// C: weapon.c:unrestrict_weapon_skill()
+    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: SkillKind) {
+        if skill.0 < P_NUM_SKILLS {
+            let s = &mut self.weapon_skills[skill.index()];
+            if s.skill == i16::from(P_ISRESTRICTED) {
+                s.skill = P_UNSKILLED.into();
+                s.max_skill = P_BASIC.into();
+                s.advance = 0;
+            }
+        }
     }
 }
 

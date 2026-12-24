@@ -1592,7 +1592,7 @@ impl Game {
         match defender {
             Creature::Hero => {
                 self.report_hit(aggressor, attack);
-                let damage = self.maybe_half_physical_damage(result.damage);
+                let damage = self.hero.maybe_half_physical_damage(result.damage);
                 if damage < self.hero.current_hit_points() {
                     if !negated {
                         self.monster_polymorphs_hero(aggressor, result);
@@ -1885,7 +1885,7 @@ impl Game {
             let protection = -i32::from(self.hero.armor_class);
             taken -= self.rng.roll(protection);
         }
-        let taken = self.maybe_half_physical_damage(taken.max(1));
+        let taken = self.hero.maybe_half_physical_damage(taken.max(1));
         if self.hero.polymorph_hit_points - taken > 1
             && matches!(self.material(weapon), IRON | METAL)
             && matches!(
@@ -2058,7 +2058,7 @@ impl Game {
         self.report_hit(aggressor, attack);
         if self.rng.below(4) == 0
             && self.hero.lycanthropy == NON_PM
-            && !self.protected_from_shape_changers()
+            && !self.hero.protected_from_shape_changers()
             && !self
                 .hero_extras
                 .worn
@@ -2659,7 +2659,7 @@ impl Game {
         if self.hero.has_property(ANTIMAGIC) {
             let hero = self.hero.position;
             self.shield_effect(hero.x, hero.y);
-        } else if !self.unchanging() {
+        } else if !self.hero.unchanging() {
             // System shock might take place in polymorph_hero().
             let lycanthropy = self.hero.lycanthropy;
             if lycanthropy == NON_PM {

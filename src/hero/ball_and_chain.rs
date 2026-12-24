@@ -102,7 +102,7 @@ impl Game {
                     self.print_message(&format!("{name} does not protect you."));
                 }
             }
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
                 Killer::Plain("crunched in the head by an iron ball"),
@@ -831,7 +831,7 @@ impl Game {
                     let side = if left { "left" } else { "right" };
                     let leg = self.body_part(LEG);
                     self.your(&format!("{side} {leg} is severely damaged."));
-                    let damage = self.maybe_half_physical_damage(2);
+                    let damage = self.hero.maybe_half_physical_damage(2);
                     self.lose_hit_points(
                         damage,
                         Killer::By("leg damage from being pulled out of a bear trap"),
@@ -894,7 +894,7 @@ impl Game {
             if self.rng.below(6) != 0 {
                 self.print_message_the("iron ball drags you downstairs!");
                 let damage = self.rng.roll(6);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, DRAGGED);
                 self.litter_stairs();
             }
@@ -904,7 +904,7 @@ impl Game {
         if self.rng.below(2) != 0 {
             self.print_message_the("iron ball smacks into you!");
             let damage = self.rng.roll(20);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, Killer::An("iron ball collision"));
             self.exercise(A_STR, false);
             drag_chance -= 2;
@@ -912,7 +912,7 @@ impl Game {
         if drag_chance >= self.rng.roll(6) {
             self.print_message_the("iron ball drags you downstairs!");
             let damage = self.rng.roll(3);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, DRAGGED);
             self.exercise(A_STR, false);
             self.litter_stairs();

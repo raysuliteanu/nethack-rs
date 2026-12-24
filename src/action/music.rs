@@ -271,7 +271,7 @@ impl Game {
             let turns = self.rng.range(6, 2) as u32;
             self.set_hero_trapped(turns, TT_PIT);
             let damage = self.rng.roll(6);
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, Killer::Plain("fell into a chasm"));
             self.self_touch_as("Falling, you");
             return;
@@ -282,14 +282,14 @@ impl Game {
             9
         };
         let luck = self.luck();
-        let keeps_footing = !(self.fumbling() && self.rng.below(5) != 0)
+        let keeps_footing = !(self.hero.fumbling() && self.rng.below(5) != 0)
             && (self.rng.luck_adjusted(sides, luck) == 0
                 || (self.current_attribute(A_DEX) > 7 && self.rng.below(5) != 0));
         self.you("are jostled around violently!");
         let turns = self.rng.range(6, 2) as u32;
         self.set_hero_trapped(turns, TT_PIT);
         let damage = self.rng.roll(if keeps_footing { 2 } else { 4 });
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, Killer::Plain("hurt in a chasm"));
         if keeps_footing {
             self.exercise(A_DEX, true);

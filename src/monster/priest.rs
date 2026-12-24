@@ -335,7 +335,7 @@ impl Game {
         let mut goal_y = info.shrine_position.y + self.rng.range(3, -1) as i16;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if !self.monsters.get(priest).peaceful
-            || (self.conflict() && !self.resists_conflict(priest))
+            || (self.hero.conflict() && !self.resists_conflict(priest))
         {
             if self.monsters.is_near_monster(
                 priest,
@@ -344,7 +344,7 @@ impl Game {
                     y: hero_y,
                 },
             ) {
-                if self.hero_displaced() {
+                if self.hero.hero_displaced() {
                     let name = self.monster_name(priest);
                     self.your(&format!("displaced image doesn't fool {name}!"));
                 }

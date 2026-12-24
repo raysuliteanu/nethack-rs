@@ -106,7 +106,7 @@ impl Game {
         self.print_message(&format!("Ow, that light hurts{end}"));
         // If fatal, the cause will always be "killed while stuck in creature
         // form".
-        let damage_taken = self.maybe_half_physical_damage(damage);
+        let damage_taken = self.hero.maybe_half_physical_damage(damage);
         let verb = if ordinary { "zapped" } else { "blasted" };
         let cause = format!("{verb} by light");
         self.lose_hit_points(damage_taken, crate::end_of_game::Killer::Plain(&cause));
@@ -380,7 +380,7 @@ impl Game {
             let mut damage = self.zap_yourself(pseudo, true);
             if damage != 0 {
                 if object_type == SPE_FORCE_BOLT {
-                    damage = self.maybe_half_physical_damage(damage);
+                    damage = self.hero.maybe_half_physical_damage(damage);
                 }
                 let him = if self.flags.female { "her" } else { "him" };
                 let story = format!("zapped {him}self with a spell");
@@ -431,7 +431,7 @@ impl Game {
             let damage = self.zap_yourself(object, true);
             wand = self.context.loop_state.current_wand.take();
             if damage != 0 {
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
             }
         } else {
@@ -459,7 +459,7 @@ impl Game {
         self.print_message(&format!("{name} suddenly explodes!"));
         let n = i32::from(self.objects.get(object).special) + 2;
         let damage = self.rng.dice(n, 6);
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "exploding wand");
         self.use_up_all(object);
     }
@@ -779,7 +779,7 @@ impl Game {
                 }
             }
             WAN_POLYMORPH | SPE_POLYMORPH => {
-                if !self.unchanging() {
+                if !self.hero.unchanging() {
                     self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 } else {
                     learn_it = false;
@@ -1322,7 +1322,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hard = self.hard_helmet(self.hero_extras.worn.helmet);
         let damage = self.rng.roll(if hard { 2 } else { 6 });
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "falling rock");
         let rock = self.make_object_at(ROCK, x, y, false, false);
         // C's xname() sees the rock.

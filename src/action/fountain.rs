@@ -667,7 +667,7 @@ impl Game {
     /// C: fountain.c:wash_hands()
     pub(super) fn wash_hands(&mut self) -> ErosionOutcome {
         let hands = plural(self.body_part(HAND));
-        let was_slippery = self.glib();
+        let was_slippery = self.hero.glib();
         let gloved = if self.hero_extras.worn.gloves.is_some() {
             "gloved "
         } else {
@@ -785,7 +785,7 @@ impl Game {
             10 => {
                 let water = water(self);
                 self.print_message(&format!("This {water} contains toxic wastes!"));
-                if !self.unchanging() {
+                if !self.hero.unchanging() {
                     self.you("undergo a freakish metamorphosis!");
                     self.polymorph_hero(Default::default());
                 }
@@ -861,7 +861,7 @@ impl Game {
             // Can't rely on using sink for unlimited scroll blanking; however,
             // since sink will be converted into a fountain, hero can dip again.
             self.break_sink(hero);
-            if self.glib() && object.is_none() {
+            if self.hero.glib() && object.is_none() {
                 let what = self.fingers_or_gloves(true);
                 self.your(&format!("{what} are still slippery."));
             }

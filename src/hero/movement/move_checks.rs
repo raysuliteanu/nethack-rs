@@ -224,7 +224,7 @@ impl Game {
                 self.feel_location(x, y);
             }
             let you = self.hero.current_species.index();
-            if self.hero_passes_walls() && self.level.may_pass_wall(x, y) {
+            if self.hero.hero_passes_walls() && self.level.may_pass_wall(x, y) {
                 // Do nothing.
             } else if self.underwater() {
                 if mode == DO_MOVE {
@@ -242,7 +242,8 @@ impl Game {
                 {
                     return false;
                 }
-                if !(self.hero_passes_walls() || self.catalog.monster_types[you].passes_bars()) {
+                if !(self.hero.hero_passes_walls() || self.catalog.monster_types[you].passes_bars())
+                {
                     if mode == DO_MOVE && self.flags.mention_walls {
                         self.you("cannot pass through the bars.");
                     }
@@ -272,7 +273,7 @@ impl Game {
                 if mode == DO_MOVE {
                     if location.terrain == Terrain::DrawbridgeWall {
                         self.print_message("That drawbridge is up!");
-                    } else if self.hero_passes_walls()
+                    } else if self.hero.hero_passes_walls()
                         && !self.level.may_pass_wall(x, y)
                         && self.topology.in_sokoban(self.hero.level)
                     {
@@ -311,7 +312,7 @@ impl Game {
                     self.feel_location(x, y);
                 }
                 let you = self.hero.current_species.index();
-                if self.hero_passes_walls() {
+                if self.hero.hero_passes_walls() {
                     // Do nothing.
                 } else if self.can_ooze(crate::monster::traits::Creature::Hero) {
                     if mode == DO_MOVE {
@@ -339,7 +340,7 @@ impl Game {
                             && self.context.action.run_mode == 0
                             && !self.hero.confusion()
                             && !self.hero.stunned()
-                            && !self.fumbling()
+                            && !self.hero.fumbling()
                         {
                             let result = self.open_door_in_direction(Coord { x, y });
                             // Option `autounlock` may have queued a kick at the
@@ -355,7 +356,7 @@ impl Game {
                             if self.hero.blind()
                                 || self.hero.stunned()
                                 || self.current_attribute(nethack_data::tables::ids::A_DEX) < 10
-                                || self.fumbling()
+                                || self.hero.fumbling()
                             {
                                 if let Some(steed) = self.hero.steed {
                                     let name = self.monster_name_your(steed);
@@ -387,7 +388,7 @@ impl Game {
             if test_diagonal
                 && dx != 0
                 && dy != 0
-                && !self.hero_passes_walls()
+                && !self.hero.hero_passes_walls()
                 && (!self.doorless_door(x, y) || self.block_door(x, y))
             {
                 // Diagonal moves into a door are not allowed.
@@ -469,7 +470,7 @@ impl Game {
         // Now see if other things block the way.
         if dx != 0
             && dy != 0
-            && !self.hero_passes_walls()
+            && !self.hero.hero_passes_walls()
             && self.level.terrain_at(hero_x, hero_y) == Terrain::Door
             && (!self.doorless_door(hero_x, hero_y) || self.block_entry(x, y))
         {
@@ -481,7 +482,7 @@ impl Game {
         }
         let sokoban = self.topology.in_sokoban(self.hero.level);
         if self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
-            && (sokoban || !self.hero_passes_walls())
+            && (sokoban || !self.hero.hero_passes_walls())
         {
             if mode != TEST_TRAV
                 && self.context.action.run_mode >= 2
@@ -518,7 +519,7 @@ impl Game {
                 // Don't pick two boulders in a row, unless there's a way
                 // through.
                 if self.object_kind_at(nethack_data::tables::ids::BOULDER, hero_x, hero_y)
-                    && !self.hero_passes_walls()
+                    && !self.hero.hero_passes_walls()
                     && !self.could_move_onto_boulder(hero_x, hero_y)
                     && !(self.catalog.monster_types[you.index()].tunnels()
                         && !self.catalog.monster_types[you.index()].needs_pick())

@@ -21,7 +21,7 @@
 //! C: shk.c
 
 use crate::game::STATUS_NO_CORPSE;
-use crate::game::{Catalog, Context, Game, HeroExtras, MonsterId, ObjectId};
+use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
 use crate::object::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::tables::GenerationFlags;
@@ -232,11 +232,6 @@ fn non_rotting_corpse_type(species: i32) -> bool {
 impl Game {
     fn object_mut(&mut self, id: ObjectId) -> &mut Object {
         self.objects.get_mut(id)
-    }
-
-    /// Whether the hero cannot see what things look like.
-    fn blind_or_hallucinating(&self) -> bool {
-        self.hero.blind() || self.hero.hallucination()
     }
 
     /// C macro: obj.h:is_multigen()
@@ -1941,7 +1936,7 @@ impl Game {
         if b.globby {
             return true;
         }
-        let blind = self.blind_or_hallucinating();
+        let blind = self.hero.blind_or_hallucinating();
         if b.unpaid != a.unpaid
             || b.special != a.special
             || b.no_charge != a.no_charge
@@ -2666,6 +2661,13 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl Hero {
+    /// Whether the hero cannot see what things look like.
+    fn blind_or_hallucinating(&self) -> bool {
+        self.blind() || self.hallucination()
     }
 }
 

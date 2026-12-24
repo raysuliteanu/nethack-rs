@@ -630,7 +630,7 @@ impl Game {
                     let stomach = self.body_part(crate::monster::body_parts::STOMACH);
                     self.there(&format!("is an explosion in your {stomach}!"));
                     let what = species_name(&t, m.female);
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, &format!("{} explosion", possessive(what)));
                 }
                 Some(Creature::Monster(killer)) => {

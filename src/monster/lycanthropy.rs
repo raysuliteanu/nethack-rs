@@ -64,13 +64,13 @@ impl Game {
             return;
         }
         if !t.is_human() {
-            if self.rng.below(30) == 0 || self.protected_from_shape_changers() {
+            if self.rng.below(30) == 0 || self.hero.protected_from_shape_changers() {
                 self.change_were(monster);
                 self.context.loop_state.lycanthropy_changes += 1;
             }
             return;
         }
-        if self.protected_from_shape_changers() {
+        if self.hero.protected_from_shape_changers() {
             return;
         }
         let full_moon = self.flags.moon_phase as i32 == FULL_MOON;
@@ -103,7 +103,7 @@ impl Game {
     pub(crate) fn change_were(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
         // Don't change to the animal form when that is prevented.
-        if self.protected_from_shape_changers() && t.is_human() {
+        if self.hero.protected_from_shape_changers() && t.is_human() {
             return;
         }
         let species = other_were_form(t.species_index_of());
@@ -152,7 +152,7 @@ impl Game {
         by_hero: bool,
     ) -> (i32, i32, &'static str) {
         let (mut total, mut visible, mut kind) = (0, 0, "");
-        if self.protected_from_shape_changers() && !by_hero {
+        if self.hero.protected_from_shape_changers() && !by_hero {
             return (0, 0, kind);
         }
         for _ in 0..self.rng.roll(5) {

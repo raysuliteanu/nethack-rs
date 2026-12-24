@@ -1134,7 +1134,7 @@ impl Game {
                 self.use_up(ball);
                 // Physical damage caused by the shards and force.
                 let damage = self.rng.roll(30);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, "exploding crystal ball");
                 return;
             }

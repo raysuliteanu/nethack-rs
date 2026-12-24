@@ -192,26 +192,6 @@ impl Game {
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
 
-    /// C macro: youprop.h:Displaced
-    pub(crate) fn hero_displaced(&self) -> bool {
-        self.hero.has_property(DISPLACED)
-    }
-
-    /// C macro: youprop.h:Conflict
-    pub(crate) fn conflict(&self) -> bool {
-        self.hero.has_property(CONFLICT)
-    }
-
-    /// C macro: youprop.h:Aggravate_monster
-    pub(super) fn aggravates_monsters(&self) -> bool {
-        self.hero.has_property(AGGRAVATE_MONSTER)
-    }
-
-    /// C macro: youprop.h:Protection_from_shape_changers
-    pub(crate) fn protected_from_shape_changers(&self) -> bool {
-        self.hero.has_property(PROT_FROM_SHAPE_CHANGERS)
-    }
-
     /// The level has Sokoban's rules.
     /// C macro: rm.h:Sokoban
     pub(crate) fn sokoban_rules(&self) -> bool {
@@ -828,6 +808,28 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.topology.has_ceiling(self.hero.level)
                 && monster.undetected)
+    }
+}
+
+impl Hero {
+    /// C macro: youprop.h:Displaced
+    pub(crate) fn hero_displaced(&self) -> bool {
+        self.has_property(DISPLACED)
+    }
+
+    /// C macro: youprop.h:Conflict
+    pub(crate) fn conflict(&self) -> bool {
+        self.has_property(CONFLICT)
+    }
+
+    /// C macro: youprop.h:Aggravate_monster
+    pub(super) fn aggravates_monsters(&self) -> bool {
+        self.has_property(AGGRAVATE_MONSTER)
+    }
+
+    /// C macro: youprop.h:Protection_from_shape_changers
+    pub(crate) fn protected_from_shape_changers(&self) -> bool {
+        self.has_property(PROT_FROM_SHAPE_CHANGERS)
     }
 }
 

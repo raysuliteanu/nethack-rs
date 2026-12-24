@@ -112,12 +112,6 @@ impl Game {
         !self.hero.deaf() && !self.is_mute(shopkeeper)
     }
 
-    /// How someone talks to the hero, who reads their signs when deaf.
-    /// C: shk.c:says()
-    pub(crate) fn speaking_verb(&self) -> &'static str {
-        if self.hero.deaf() { "signs" } else { "says" }
-    }
-
     /// C macro: shk.c:muteshk()
     pub(super) fn is_mute(&self, shopkeeper: MonsterId) -> bool {
         self.monsters.get(shopkeeper).is_helpless()
@@ -573,9 +567,9 @@ impl Game {
             self.monsters.get(shopkeeper).species != PM_GRID_BUG || x == hero.x || y == hero.y;
         if hero_distance < 3 && in_reach {
             if self.monsters.is_angry(shopkeeper)
-                || (self.conflict() && !self.resists_conflict(shopkeeper))
+                || (self.hero.conflict() && !self.resists_conflict(shopkeeper))
             {
-                if self.hero_displaced() {
+                if self.hero.hero_displaced() {
                     let name = self.shopkeeper_name(shopkeeper);
                     self.your(&format!("displaced image doesn't fool {name}!"));
                 }
@@ -1868,6 +1862,14 @@ impl Game {
                     Some(crate::dungeon::level::RoomKind::Shop),
                 )
                 .contains(&(shopkeeper_info.shop_room as u8))
+    }
+}
+
+impl Hero {
+    /// How someone talks to the hero, who reads their signs when deaf.
+    /// C: shk.c:says()
+    pub(crate) fn speaking_verb(&self) -> &'static str {
+        if self.deaf() { "signs" } else { "says" }
     }
 }
 

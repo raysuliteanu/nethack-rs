@@ -514,7 +514,7 @@ impl Game {
         if self.monsters.get(monster).tameness == 0 {
             return;
         }
-        let halve = self.aggravates_monsters() || self.conflict();
+        let halve = self.hero.aggravates_monsters() || self.hero.conflict();
         let m = self.monsters.get_mut(monster);
         if halve {
             m.tameness /= 2;

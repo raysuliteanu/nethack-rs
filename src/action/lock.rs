@@ -1529,7 +1529,7 @@ impl Game {
         }
         self.wake_nearby_monsters(false);
         let damage = self.rng.dice(6, 6);
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, crate::end_of_game::Killer::By(&killer));
         self.exercise(A_STR, false);
         if let Some(shopkeeper) = shopkeeper

@@ -310,7 +310,7 @@ impl Game {
         let (undetected, fleeing) = (m.undetected, m.fleeing);
         let mimicking = m.appearance_kind() != APPEARANCE_NOTHING;
         let sticky = t.has_damage_type(AD_STCK);
-        let protected = self.protected_from_shape_changers();
+        let protected = self.hero.protected_from_shape_changers();
         // Put up an invisible monster marker, and waste a turn.
         if !self.can_spot_monster(monster)
             && !warned
@@ -2043,7 +2043,7 @@ impl Game {
     fn jousts(&mut self, monster: MonsterId, object: ObjectId) -> Option<Joust> {
         let wielded = Some(object) == self.hero_extras.worn.weapon
             || (self.hero.two_weapon && Some(object) == self.hero_extras.worn.swap_weapon);
-        if self.fumbling() || self.hero.stunned() || !wielded || self.hero.trap_turns != 0 {
+        if self.hero.fumbling() || self.hero.stunned() || !wielded || self.hero.trap_turns != 0 {
             return None;
         }
         // If using two weapons, use worse of lance and two-weapon skills.

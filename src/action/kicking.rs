@@ -385,7 +385,7 @@ impl Game {
             }
         }
         if !lands {
-            if self.fumbling() {
+            if self.hero.fumbling() {
                 clumsy = true;
             } else if let Some(suit) = self.hero_extras.worn.body_armor
                 && self.catalog.object_types.types[self.objects.get(suit).kind.index()].big
@@ -807,7 +807,7 @@ impl Game {
                 return true;
             }
         }
-        if self.fumbling() && self.rng.below(3) == 0 {
+        if self.hero.fumbling() && self.rng.below(3) == 0 {
             self.your("clumsy kick missed.");
             return true;
         }
@@ -1188,7 +1188,7 @@ impl Game {
             name
         };
         let cause = format!("kicking {what}");
-        let damage = self.maybe_half_physical_damage(damage);
+        let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, Killer::By(&cause));
         if self.topology.is_air_plane(self.hero.level) || self.hero.levitation() {
             let range = self.rng.range(2, 4); // Assume it's heavy.

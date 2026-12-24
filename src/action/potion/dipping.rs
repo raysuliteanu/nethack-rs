@@ -39,7 +39,7 @@ fn dip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 /// What to dip where there is water to wash hands in.
 /// C: potion.c:dip_hands_ok()
 fn dip_hands_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
-    if object.is_none() && game.glib() && game.can_reach_floor(false) {
+    if object.is_none() && game.hero.glib() && game.can_reach_floor(false) {
         return ObjectSuitability::Suggest;
     }
     dip_ok(game, object)

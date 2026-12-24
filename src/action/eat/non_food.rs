@@ -336,7 +336,7 @@ impl Game {
             }
             AMULET_OF_UNCHANGING => {
                 // Un-change: it's a pun.
-                if !self.unchanging() && self.hero.hero_polymorphed() {
+                if !self.hero.unchanging() && self.hero.hero_polymorphed() {
                     self.accessory_has_effect(object);
                     self.make_known(kind);
                     self.return_to_own_form();

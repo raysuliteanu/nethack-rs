@@ -396,7 +396,7 @@ impl Game {
                     {
                         continue;
                     }
-                    if !self.stealth() && self.rng.below(3) == 0 {
+                    if !self.hero.stealth() && self.rng.below(3) == 0 {
                         self.wake_message(monster, false);
                         self.monsters.get_mut(monster).sleeping = false;
                     }
@@ -528,7 +528,7 @@ impl Game {
     /// C: hack.c:could_move_onto_boulder()
     /// C macro: hack.c:squeezeablylightinvent()
     fn could_move_onto_boulder(&mut self, boulder_x: i16, boulder_y: i16) -> bool {
-        if self.hero_passes_walls() {
+        if self.hero.hero_passes_walls() {
             return true;
         }
         if self.hero.steed.is_some() {
@@ -560,7 +560,7 @@ impl Game {
     /// 3 Sokoban).
     /// C: hack.c:cant_squeeze_thru()
     fn hero_cant_squeeze_through(&mut self) -> i32 {
-        if self.hero_passes_walls() {
+        if self.hero.hero_passes_walls() {
             return 0;
         }
         let monster_type = &self.catalog.monster_types[self.hero.current_species.index()];

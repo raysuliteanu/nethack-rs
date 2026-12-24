@@ -529,7 +529,7 @@ impl Game {
     /// C: mon.c:restore_cham()
     pub(super) fn restore_shapeshifter(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        if !self.protected_from_shape_changers() && !m.cancelled {
+        if !self.hero.protected_from_shape_changers() && !m.cancelled {
             if m.shapeshifter_species == NON_PM {
                 // Chameleon doesn't change shape here, just gets allowed to.
                 let kind =

@@ -871,7 +871,7 @@ impl Game {
         self.monster_mut(monster).shapeshifter_species = NON_PM;
         if let Some(shapeshifter_species) =
             crate::monster::shapechange::shapeshifter_of(species_index)
-            && !self.protected_from_shape_changers()
+            && !self.hero.protected_from_shape_changers()
         {
             self.monster_mut(monster).shapeshifter_species = shapeshifter_species;
             if species_index != PM_VLAD_THE_IMPALER

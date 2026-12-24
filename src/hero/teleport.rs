@@ -382,7 +382,7 @@ impl Game {
     fn prepare_teleport_at_will(&mut self) -> Option<i32> {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let mut casts = false;
-        let able = self.teleportation();
+        let able = self.hero.teleportation();
         let wizard = self.hero_extras.role.species == PM_WIZARD;
         let level = self.hero.experience_level;
         let natural = self

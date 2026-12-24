@@ -415,7 +415,7 @@ impl Game {
             .is_some_and(|a| armor_to_dragon(self.objects.get(a).kind) != NON_PM);
         let is_were = self.hero.lycanthropy >= LOW_PM;
         let is_vampire = self.hero_type().is_vampire() || self.hero_is_shifted_vampire();
-        if self.unchanging() {
+        if self.hero.unchanging() {
             self.you("fail to transform!");
             return;
         }
@@ -1125,7 +1125,10 @@ impl Game {
         let kind = self.hero.trap_type;
         let trapped = |g: &Self| g.hero.trap_turns != 0;
         let shapeless = t.amorphous() || t.is_whirly() || t.unsolid();
-        if self.hero_passes_walls() && trapped(self) && matches!(kind, TT_INFLOOR | TT_BURIEDBALL) {
+        if self.hero.hero_passes_walls()
+            && trapped(self)
+            && matches!(kind, TT_INFLOOR | TT_BURIEDBALL)
+        {
             if kind == TT_INFLOOR {
                 self.print_message_the("rock seems to no longer trap you.");
             } else {
@@ -1504,7 +1507,7 @@ impl Game {
     pub(crate) fn return_to_own_form(&mut self) {
         let was_flying = self.flying();
         // You can't revert back while unchanging.
-        if self.unchanging() {
+        if self.hero.unchanging() {
             if self.hero.polymorph_hit_points < 1 {
                 self.hero_dies(
                     Death::Died,
@@ -1586,7 +1589,7 @@ impl Game {
     /// C: were.c:you_were()
     pub(crate) fn hero_turns_beast(&mut self) {
         let lycanthropy = self.hero.lycanthropy;
-        if self.unchanging() || self.hero.current_species == lycanthropy {
+        if self.hero.unchanging() || self.hero.current_species == lycanthropy {
             return;
         }
         if self.controls_polymorph() {
@@ -1617,7 +1620,7 @@ impl Game {
         if !self.hero_type().is_were() {
             return;
         }
-        if !self.unchanging()
+        if !self.hero.unchanging()
             && !self.monster_nearby()
             && (!controllable
                 || !self.ask_if(crate::flags::PARANOID_WERE_CHANGE, "Remain in beast form?"))
@@ -1916,7 +1919,7 @@ impl Game {
             }
             self.hero.polymorph_hit_points = 0; // Fatal.
         }
-        if self.unchanging() && self.hero.polymorph_hit_points > 0 {
+        if self.hero.unchanging() && self.hero.polymorph_hit_points > 0 {
             self.your("amulet grows hot for a moment, then cools.");
         } else {
             self.return_to_own_form();

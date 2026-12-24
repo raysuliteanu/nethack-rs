@@ -16,7 +16,7 @@ use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, Hero, MonsterId};
 use crate::hero::teleport::MOVE_QUIETLY;
 use crate::level_generation::caves::ICED_MOAT;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
@@ -139,21 +139,7 @@ impl Game {
                 || t.likes_lava()
                 || t.is_flyer();
         }
-        !self.level.is_portcullis(x, y) || self.occupant_passes_walls(occupant)
-    }
-
-    fn occupant_passes_walls(&self, occupant: &Occupant) -> bool {
-        if occupant.who.is_hero() {
-            self.hero_passes_walls()
-        } else {
-            occupant.species.passes_walls()
-        }
-    }
-
-    /// Whether nothing of a drawbridge can hit `occupant`.
-    /// C: dbridge.c:automiss()
-    fn bridge_passes_through(&self, occupant: &Occupant) -> bool {
-        self.occupant_passes_walls(occupant) || occupant.species.noncorporeal()
+        !self.level.is_portcullis(x, y) || self.hero.occupant_passes_walls(occupant)
     }
 
     /// Whether `occupant` is helpless, so that they cannot get out of the way.
@@ -167,7 +153,7 @@ impl Game {
     /// Whether the drawbridge, or with `chunks` its pieces, misses `occupant`.
     /// C: dbridge.c:e_missed()
     fn bridge_misses(&mut self, occupant: &Occupant, chunks: bool) -> bool {
-        if self.bridge_passes_through(occupant) {
+        if self.hero.bridge_passes_through(occupant) {
             return true;
         }
         let t = &occupant.species;
@@ -194,7 +180,11 @@ impl Game {
             return false;
         }
         let (stuck, confused, stunned) = match occupant.who {
-            Creature::Hero => (self.fumbling(), self.hero.confusion(), self.hero.stunned()),
+            Creature::Hero => (
+                self.hero.fumbling(),
+                self.hero.confusion(),
+                self.hero.stunned(),
+            ),
             Creature::Monster(monster) => {
                 let m = self.monsters.get(monster);
                 let stuck = occupant.species.speed == 0 || m.worm_number != 0;
@@ -314,7 +304,7 @@ impl Game {
         let at_portcullis = self.level.is_portcullis(old.x, old.y);
         let death_flags =
             |seen: bool| XKILL_NOCORPSE | if seen { XKILL_GIVEMSG } else { XKILL_NOMSG };
-        if self.bridge_passes_through(&occupant) && self.occupant_survives_at(&occupant, old) {
+        if self.hero.bridge_passes_through(&occupant) && self.occupant_survives_at(&occupant, old) {
             if seen && (at_portcullis || self.level.is_drawbridge_span(old.x, old.y)) {
                 let what = if at_portcullis {
                     "portcullis"
@@ -410,7 +400,7 @@ impl Game {
             // the other entity is staying put. Clean up if we happen to move
             // or die in recursion.
             let other = occupants[other_index].expect("just found");
-            if self.occupant_survives_at(&other, new) && self.bridge_passes_through(&other) {
+            if self.occupant_survives_at(&other, new) && self.hero.bridge_passes_through(&other) {
                 relocates = false; // "other" won't budge.
             } else {
                 while occupied(occupants).is_some_and(|i| i != which) {
@@ -454,7 +444,7 @@ impl Game {
             if seen {
                 if hero {
                     self.you("tumble towards the closed portcullis!");
-                    if self.bridge_passes_through(&occupant) {
+                    if self.hero.bridge_passes_through(&occupant) {
                         self.you("pass through it!");
                     } else {
                         self.print_message_the("drawbridge closes in...");
@@ -709,7 +699,7 @@ impl Game {
         // bridge.
         let mut occupants = [None, self.occupant_at(portcullis)];
         if let Some(occupant) = occupants[1]
-            && !self.bridge_passes_through(&occupant)
+            && !self.hero.bridge_passes_through(&occupant)
         {
             let seen = self.sees_occupant(&occupant);
             if seen {
@@ -782,6 +772,22 @@ impl Game {
                 self.destroy_object(object);
             }
         }
+    }
+}
+
+impl Hero {
+    fn occupant_passes_walls(&self, occupant: &Occupant) -> bool {
+        if occupant.who.is_hero() {
+            self.hero_passes_walls()
+        } else {
+            occupant.species.passes_walls()
+        }
+    }
+
+    /// Whether nothing of a drawbridge can hit `occupant`.
+    /// C: dbridge.c:automiss()
+    fn bridge_passes_through(&self, occupant: &Occupant) -> bool {
+        self.occupant_passes_walls(occupant) || occupant.species.noncorporeal()
     }
 }
 

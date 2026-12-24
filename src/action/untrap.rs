@@ -161,7 +161,7 @@ impl Game {
         if self.hero.stunned() {
             chance += 2;
         }
-        if self.fumbling() {
+        if self.hero.fumbling() {
             chance *= 2;
         }
         // Your own traps are better known than others.
@@ -247,7 +247,8 @@ impl Game {
             return Attempt::Impossible;
         }
         // We might be forced to move onto the trap's location.
-        if self.object_kind_at(BOULDER, at.x, at.y) && !self.hero_passes_walls() && !under_hero {
+        if self.object_kind_at(BOULDER, at.x, at.y) && !self.hero.hero_passes_walls() && !under_hero
+        {
             self.there("is a boulder in your way.");
             return Attempt::Impossible;
         }
@@ -596,7 +597,7 @@ impl Game {
     fn bungles_disarming(&mut self, sure: bool, confused: bool, skill: i32) -> bool {
         !sure
             && (confused
-                || self.fumbling()
+                || self.hero.fumbling()
                 || self.rng.roll(75 + self.level_difficulty() / 2) > skill)
     }
 

@@ -46,11 +46,6 @@ struct PotionFeedback {
 
 // Drinking.
 impl Game {
-    /// The timeout of property `p` with `increase` more turns.
-    fn intrinsic_timeout_plus(&self, p: u8, increase: i32) -> i64 {
-        (self.hero.intrinsic_timeout_of(p) + i64::from(increase)).clamp(0, TIMEOUT)
-    }
-
     /// The `q` command.
     /// C: potion.c:dodrink()
     pub(crate) fn drink_command(&mut self) -> i32 {
@@ -242,7 +237,7 @@ impl Game {
                     self.print_message("Huh, What?  Where am I?");
                 }
                 let n = self.rng.range(7, 16 - 8 * blessing);
-                let n = self.intrinsic_timeout_plus(CONFUSION, n);
+                let n = self.hero.intrinsic_timeout_plus(CONFUSION, n);
                 self.make_confused(n, false);
             }
             POT_GAIN_ABILITY => self.potion_effect_gain_ability(cursed, blessed, feedback),
@@ -255,7 +250,7 @@ impl Game {
                     feedback.nothing += 1;
                 }
                 let n = self.rng.range(200, 250 - 125 * blessing);
-                let n = self.intrinsic_timeout_plus(BLINDED, n);
+                let n = self.hero.intrinsic_timeout_plus(BLINDED, n);
                 let talk = !self.hero.blind();
                 self.make_blinded(n, talk);
             }
@@ -345,7 +340,7 @@ impl Game {
                     self.print_message(&format!("This burns{how}!"));
                     let (n, sides) = (1 + i32::from(cursed), if blessed { 4 } else { 8 });
                     let damage = self.rng.dice(n, sides);
-                    let damage = self.maybe_half_physical_damage(damage);
+                    let damage = self.hero.maybe_half_physical_damage(damage);
                     self.lose_hit_points(damage, "potion of acid");
                     self.exercise(A_CON, false);
                 }
@@ -361,7 +356,7 @@ impl Game {
                     "strange"
                 };
                 self.you_feel(&format!("a little {how}."));
-                if !self.unchanging() {
+                if !self.hero.unchanging() {
                     let changed = |g: &Self| g.hero.current_species != g.hero.original_species;
                     let options = crate::hero::polymorph::PolymorphOptions::default();
                     if !blessed || changed(self) {
@@ -442,7 +437,7 @@ impl Game {
         let (cursed, blessed) = (o.cursed, o.blessed);
         let blessing = self.objects.blessing_sign(object);
         let n = self.rng.range(200, 600 - 300 * blessing);
-        let n = self.intrinsic_timeout_plus(HALLUC, n);
+        let n = self.hero.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, WornSlots::empty());
         if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
             self.you("perceive yourself...");
@@ -553,7 +548,7 @@ impl Game {
                     self.set_hero_lycanthropy(NON_PM); // Cure lycanthropy.
                 }
                 let damage = self.rng.dice(2, 6);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, "potion of holy water");
             } else {
                 self.you_feel("quite proud of yourself.");
@@ -577,7 +572,7 @@ impl Game {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 let damage = self.rng.dice(2, 6);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, "potion of unholy water");
             } else {
                 self.you_feel("full of dread.");
@@ -604,7 +599,7 @@ impl Game {
         self.print_message(&format!("Ooph!  This tastes like {watered}{what}!"));
         if !blessed {
             let n = self.rng.dice(2 + self.hero.hunger_state as i32, 8);
-            let n = self.intrinsic_timeout_plus(CONFUSION, n);
+            let n = self.hero.intrinsic_timeout_plus(CONFUSION, n);
             self.make_confused(n, false);
         }
         if !diluted {
@@ -888,7 +883,7 @@ impl Game {
     /// The hero gets faster for `duration` turns.
     /// C: potion.c:speed_up()
     pub(in crate::action) fn speed_up(&mut self, duration: i64) {
-        if self.very_fast() {
+        if self.hero.very_fast() {
             let legs = crate::object::names::grammar::plural(
                 self.body_part(crate::monster::body_parts::LEG),
             );
@@ -1004,7 +999,7 @@ impl Game {
                 let head = self.body_part(crate::monster::body_parts::HEAD);
                 let ceiling = self.ceiling(Coord { x, y });
                 self.you(&format!("hit your {head} on the {ceiling}."));
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(
                     damage,
                     crate::end_of_game::Killer::By("colliding with the ceiling"),
@@ -1227,7 +1222,7 @@ impl Game {
                     self.you_feel("somewhat dizzy.");
                 }
                 let n = self.rng.roll(5);
-                let n = self.intrinsic_timeout_plus(CONFUSION, n);
+                let n = self.hero.intrinsic_timeout_plus(CONFUSION, n);
                 self.make_confused(n, false);
             }
             POT_INVISIBILITY => {
@@ -1288,7 +1283,7 @@ impl Game {
                     self.print_message("It suddenly gets dark.");
                 }
                 let n = self.rng.roll(5);
-                let n = self.intrinsic_timeout_plus(BLINDED, n);
+                let n = self.hero.intrinsic_timeout_plus(BLINDED, n);
                 self.make_blinded(n, false);
                 if !self.hero.blind() && !self.unaware() {
                     self.your("vision quickly clears.");
@@ -1321,6 +1316,13 @@ impl Game {
                 self.try_call(object);
             }
         }
+    }
+}
+
+impl Hero {
+    /// The timeout of property `p` with `increase` more turns.
+    fn intrinsic_timeout_plus(&self, p: u8, increase: i32) -> i64 {
+        (self.intrinsic_timeout_of(p) + i64::from(increase)).clamp(0, TIMEOUT)
     }
 }
 

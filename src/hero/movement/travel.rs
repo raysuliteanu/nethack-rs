@@ -83,7 +83,7 @@ impl Game {
         if self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG {
             return false;
         }
-        if self.hero_passes_walls() {
+        if self.hero.hero_passes_walls() {
             return true;
         }
         if self.level.terrain_at(x, y) == Terrain::Door
@@ -194,7 +194,7 @@ impl Game {
                         {
                             continue;
                         }
-                        if (!self.hero_passes_walls() && self.level.closed_door(x, y))
+                        if (!self.hero.hero_passes_walls() && self.level.closed_door(x, y))
                             || (self.object_kind_at(nethack_data::tables::ids::BOULDER, x, y)
                                 && !self.could_move_onto_boulder(x, y))
                             || self.test_move(x, y, next_x - x, next_y - y, TEST_TRAP)

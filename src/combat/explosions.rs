@@ -390,7 +390,7 @@ impl Game {
                 hero_damage = 0;
                 self.you("are unharmed!");
             } else if matches!(damage_type, AD_PHYS | AD_ACID) {
-                hero_damage = self.maybe_half_physical_damage(hero_damage);
+                hero_damage = self.hero.maybe_half_physical_damage(hero_damage);
             }
             if damage_type == AD_FIRE {
                 self.burn_armor(Creature::Hero);
@@ -1004,7 +1004,7 @@ impl Game {
             if self.creature_type(Creature::Hero).size >= MZ_LARGE {
                 chance += 1;
             }
-            let damage = self.maybe_half_physical_damage(damage);
+            let damage = self.hero.maybe_half_physical_damage(damage);
             let hit = self.missile_hits_hero(chance, damage, Some(object), None);
             if !self.objects.contains(object) {
                 fragment.object = None;

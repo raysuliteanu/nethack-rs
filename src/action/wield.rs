@@ -694,8 +694,8 @@ impl Game {
         } else if self.objects.get(swap_weapon).artifact != 0 {
             let name = self.your_object_with_verb_capitalized(swap_weapon, Some("resist"));
             self.print_message(&format!("{name} being held second to another weapon!"));
-        } else if self.glib() || self.objects.get(swap_weapon).cursed {
-            if !self.glib() {
+        } else if self.hero.glib() || self.objects.get(swap_weapon).cursed {
+            if !self.hero.glib() {
                 self.set_buc_known(swap_weapon, true);
             }
             self.drop_swap_weapon();

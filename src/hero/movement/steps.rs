@@ -294,7 +294,7 @@ impl Game {
                 self.monsters.get(monster).appearance_kind(),
                 crate::monster::creation::APPEARANCE_FURNITURE
                     | crate::monster::creation::APPEARANCE_OBJECT
-            ) && !self.protected_from_shape_changers();
+            ) && !self.hero.protected_from_shape_changers();
             if (!self.hero.blind() && self.monster_visible(monster) && !hidden)
                 || self.senses_monster(monster)
             {
@@ -386,7 +386,7 @@ impl Game {
         // The hero's tread may disturb nearby buried zombies.
         if !self.hero.levitation()
             && !self.flying()
-            && !self.stealth()
+            && !self.hero.stealth()
             && self.catalog.monster_types[self.hero.current_species.index()].corpse_weight as i32
                 >= WT_ELF / 2
         {
@@ -473,7 +473,7 @@ impl Game {
             m.sleeping = false;
         }
         let m = self.monsters.get(holder);
-        let holds = self.conflict() || m.confused || m.tameness == 0;
+        let holds = self.hero.conflict() || m.confused || m.tameness == 0;
         let name = self.monster_name_your(holder);
         if roll >= 3 && holds {
             self.you(&format!("cannot escape from {name}!"));
@@ -499,7 +499,8 @@ impl Game {
         let m = self.monsters.get(monster);
         let disguised = m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING;
         let peaceful = m.peaceful;
-        if disguised && !self.protected_from_shape_changers() && !self.senses_monster(monster) {
+        if disguised && !self.hero.protected_from_shape_changers() && !self.senses_monster(monster)
+        {
             self.stumble_onto_mimic(monster);
         } else if peaceful && !self.hero.hallucination() {
             // "dog" or "Fido", no "invisible dog" or "it".

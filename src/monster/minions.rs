@@ -330,7 +330,7 @@ impl Game {
                 self.print_message(&format!("{name} says, \"Good hunting, {sibling}.\""));
             } else if self.can_see_monster(demon) {
                 let name = self.a_monster_name_upper(demon);
-                let says = self.speaking_verb();
+                let says = self.hero.speaking_verb();
                 self.print_message(&format!("{name} {says} something."));
             }
             if !self.teleport_restricted(demon) {
@@ -524,7 +524,7 @@ impl Game {
     pub(crate) fn gain_guardian_angel(&mut self) {
         self.hear_again(); // Attempt to cure any deafness now.
         let deaf = self.hero.deaf();
-        if self.conflict() {
+        if self.hero.conflict() {
             if deaf {
                 self.you_feel("a booming voice:");
             } else {

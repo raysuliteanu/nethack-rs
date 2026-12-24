@@ -350,9 +350,9 @@ impl Game {
         );
         if self.display.vision.could_see(m.position.x, m.position.y)
             && self.monster_distance_to_hero(monster) <= 100
-            && (!self.stealth() || (m.species == PM_ETTIN && self.rng.below(10) != 0))
+            && (!self.hero.stealth() || (m.species == PM_ETTIN && self.rng.below(10) != 0))
             && (!sound_sleeper || self.rng.below(50) == 0)
-            && (self.aggravates_monsters()
+            && (self.hero.aggravates_monsters()
                 || t.symbol == S_DOG
                 || t.symbol == S_HUMAN
                 || (self.rng.below(7) == 0 && !disguised))
@@ -637,7 +637,7 @@ impl Game {
         }
         self.print_message("A wave of psychic energy pours over you!");
         if self.monsters.get(monster).peaceful
-            && (!self.conflict() || self.resists_conflict(monster))
+            && (!self.hero.conflict() || self.resists_conflict(monster))
         {
             self.print_message("It feels quite soothing.");
         } else if !self.hero.invulnerable {
@@ -815,7 +815,8 @@ impl Game {
         }
         // Cease conflict-induced swallow or grab if conflict has ended.
         let m = self.monsters.get(monster);
-        if self.hero.stuck_to == Some(monster) && m.peaceful && !m.confused && !self.conflict() {
+        if self.hero.stuck_to == Some(monster) && m.peaceful && !m.confused && !self.hero.conflict()
+        {
             self.release_hero(monster);
             return false; // It uses up its turn.
         }
@@ -868,7 +869,7 @@ impl Game {
         // If the monster won't attack the hero by itself, and wasn't afraid of
         // them already, look for other things to do. First, wield a weapon.
         let m = self.monsters.get(monster).clone();
-        if (!m.peaceful || self.conflict())
+        if (!m.peaceful || self.hero.conflict())
             && in_range
             && distance_squared(m.position, m.believed_hero_position) <= 8
             && t.has_attack_type(AT_WEAP)
@@ -988,7 +989,7 @@ impl Game {
         // move.
         if status != MonsterMove::Done
             && (!self.monsters.get(monster).peaceful
-                || (self.conflict() && !self.resists_conflict(monster)))
+                || (self.hero.conflict() && !self.resists_conflict(monster)))
         {
             let hit_points = if self.hero.hero_polymorphed() {
                 self.hero.polymorph_hit_points
@@ -1041,7 +1042,7 @@ impl Game {
                 && self.objects.gold_in(self.hero_extras.inventory).is_none()
                 && (self.objects.gold_in(m.inventory).is_some() || self.rng.below(2) != 0))
             || (t.is_wanderer() && self.rng.below(4) == 0)
-            || (self.conflict() && !m.is_wizard)
+            || (self.hero.conflict() && !m.is_wizard)
             || (!m.can_see && self.rng.below(4) == 0)
             || m.peaceful
     }
@@ -1378,7 +1379,7 @@ impl Game {
             && m.can_see
             && !m.confused
             && !m.stunned
-            && !self.conflict()
+            && !self.hero.conflict()
             && is_on_map(kicked.x, kicked.y)
             && (x, y) == (kicked.x, kicked.y)
             && self.hero.distance_to_hero(x, y) <= 2
@@ -1394,7 +1395,7 @@ impl Game {
             && (m.peaceful || m.tameness != 0)
             && !m.confused
             && !m.stunned
-            && !self.conflict()
+            && !self.hero.conflict()
             && self.hero.distance_to_hero(x, y) == 4
             && self.object_kind_at(
                 BOULDER,
@@ -1921,7 +1922,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if can_tunnel
             && t.needs_pick()
-            && (!m.peaceful || self.conflict())
+            && (!m.peaceful || self.hero.conflict())
             && distance_squared(m.position, m.believed_hero_position) <= 8
         {
             can_tunnel = false;
@@ -2318,7 +2319,7 @@ impl Game {
             .flags
             .intersects(G_GENOD)
             && self.hero_is_shifted_vampire()
-            && !self.protected_from_shape_changers()
+            && !self.hero.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Hero)
     }
 
@@ -2387,7 +2388,7 @@ impl Game {
             .flags
             .intersects(G_GENOD)
             && self.monsters.get(monster).is_vampire_shapeshifter()
-            && !self.protected_from_shape_changers()
+            && !self.hero.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Monster(monster))
     }
 
@@ -2491,7 +2492,7 @@ impl Game {
         }
         let t = self.monster_type_of(monster);
         let unseen = !m.can_see || (self.hero.hero_invisible() && !t.perceives());
-        let displaced = self.hero_displaced()
+        let displaced = self.hero.hero_displaced()
             && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
         let spread: i32 = if self.underwater() {
             1

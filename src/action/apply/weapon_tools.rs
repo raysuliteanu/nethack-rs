@@ -89,7 +89,7 @@ impl Game {
         } else if dexterity >= 14 {
             proficient += dexterity - 14;
         }
-        if self.fumbling() {
+        if self.hero.fumbling() {
             proficient -= 1;
         }
         let proficient = proficient.clamp(0, 3);
@@ -151,7 +151,7 @@ impl Game {
                 + i32::from(self.objects.get(object).special);
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
-            let damage = self.maybe_half_physical_damage(damage.max(1));
+            let damage = self.hero.maybe_half_physical_damage(damage.max(1));
             let (him, his) = if self.flags.female {
                 ("her", "her")
             } else {
@@ -159,7 +159,7 @@ impl Game {
             };
             let story = format!("killed {him}self with {his} bullwhip");
             self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
-        } else if (self.fumbling() || self.glib()) && self.rng.below(5) == 0 {
+        } else if (self.hero.fumbling() || self.hero.glib()) && self.rng.below(5) == 0 {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
@@ -321,7 +321,7 @@ impl Game {
     /// C: apply.c:use_whip()
     fn whip_disarms_monster(&mut self, monster: MonsterId, weapon: ObjectId, proficient: i32) {
         let name = self.object_name_with_corpse(weapon);
-        let mut pulls = proficient != 0 && (!self.fumbling() || self.rng.below(10) == 0);
+        let mut pulls = proficient != 0 && (!self.hero.fumbling() || self.rng.below(10) == 0);
         let mut hand = String::new();
         if pulls {
             hand = self.monster_body_part(monster, HAND).to_owned();
@@ -515,7 +515,7 @@ impl Game {
             4 if self.hero.skill_level(skill) <= P_BASIC => {
                 self.you("hook yourself!");
                 let damage = self.rng.range(10, 10);
-                let damage = self.maybe_half_physical_damage(damage);
+                let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, crate::end_of_game::Killer::By("a grappling hook"));
                 return ECMD_TIME;
             }

@@ -407,7 +407,7 @@ fn create_monster(
         game.monsters.name_monster(monster, name);
     }
     if let Some(appear_as) = &m.appearance
-        && !game.protected_from_shape_changers()
+        && !game.hero.protected_from_shape_changers()
     {
         let target_monster = game.monsters.get(monster);
         let is_mimic = game.catalog.monster_types[target_monster.species.index()].symbol

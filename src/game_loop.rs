@@ -492,7 +492,7 @@ impl Game {
                     self.swallowed(false);
                 }
             } else if self.hero.unblind_telepathy()
-                || self.warning()
+                || self.hero.warning()
                 || self.hero.warn_of_monster()
                 || self.level.any_visible_region()
             {
@@ -616,7 +616,7 @@ impl Game {
 
         // Once-per-turn things.
         self.core_call(crate::lua::core_state::NHCORE_MOVELOOP_TURN);
-        if self.glib() {
+        if self.hero.glib() {
             self.slippery_fingers();
         }
         self.process_timeouts();
@@ -655,7 +655,7 @@ impl Game {
         self.regenerate_energy(load);
 
         if !self.hero.invulnerable {
-            if self.teleportation() && self.rng.below(85) == 0 {
+            if self.hero.teleportation() && self.rng.below(85) == 0 {
                 let old = self.hero.position;
                 self.teleport_hero(None);
                 if self.hero.position != old {
@@ -668,13 +668,13 @@ impl Game {
                 }
             }
             // A delayed change may not be valid any more.
-            if (self.context.loop_state.change == 1 && !self.polymorph())
+            if (self.context.loop_state.change == 1 && !self.hero.polymorph())
                 || (self.context.loop_state.change == 2
                     && self.hero.lycanthropy == nethack_data::tables::ids::NON_PM)
             {
                 self.context.loop_state.change = 0;
             }
-            if self.polymorph() && self.rng.below(100) == 0 {
+            if self.hero.polymorph() && self.rng.below(100) == 0 {
                 self.context.loop_state.change = 1;
             } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
                 && !self.hero.hero_polymorphed()
@@ -683,7 +683,7 @@ impl Game {
                 self.context.loop_state.change = 2;
             }
             if self.context.loop_state.change != 0
-                && !self.unchanging()
+                && !self.hero.unchanging()
                 && self.context.multi_turn >= 0
             {
                 self.stop_occupation();
@@ -699,7 +699,7 @@ impl Game {
         if self.hero.searching() && !self.level.no_auto_search && self.context.multi_turn >= 0 {
             self.search(true);
         }
-        if self.warning() {
+        if self.hero.warning() {
             self.reveal_warned_monsters();
         }
         if self.context.loop_state.lycanthropy_changes != 0 {
@@ -780,7 +780,7 @@ impl Game {
         if let Some(steed) = self.hero.steed.filter(|_| self.hero.moved) {
             // Your speed doesn't augment steed's speed.
             move_amount = i32::from(self.monster_movement(steed, true));
-        } else if self.very_fast() {
+        } else if self.hero.very_fast() {
             // A free action on 2/3 of turns.
             if self.rng.below(3) != 0 {
                 move_amount += NORMAL_SPEED;
@@ -837,7 +837,8 @@ impl Game {
                     && (!halved || self.clock.moves % 2 == 0);
                 -i32::from(loses)
             } else if hit_points < most
-                && (self.hero_can_regenerate() || (encumbrance_ok && self.clock.moves % 20 == 0))
+                && (self.hero.hero_can_regenerate()
+                    || (encumbrance_ok && self.clock.moves % 20 == 0))
             {
                 1
             } else {
@@ -849,12 +850,12 @@ impl Game {
                 reached_full = self.hero.polymorph_hit_points == self.hero.polymorph_max_hit_points;
             }
         } else if self.hero.hit_points < self.hero.max_hit_points
-            && (encumbrance_ok || self.hero_can_regenerate())
+            && (encumbrance_ok || self.hero.hero_can_regenerate())
         {
             let level_change = self.hero.experience_level
                 + i32::from(self.current_attribute(nethack_data::tables::ids::A_CON));
             let mut heal = i32::from(level_change > self.rng.below(100));
-            if self.hero_can_regenerate() {
+            if self.hero.hero_can_regenerate() {
                 heal += 1;
             }
             if self.hero.sleepy() && self.hero.fell_asleep_at != 0 {
@@ -889,7 +890,7 @@ impl Game {
             / 6;
         if self.hero.energy < self.hero.max_energy
             && ((load < crate::hero::movement::MOD_ENCUMBER && self.clock.moves % period == 0)
-                || self.energy_regeneration())
+                || self.hero.energy_regeneration())
         {
             let mut upper = (i32::from(self.current_attribute(nethack_data::tables::ids::A_WIS))
                 + i32::from(self.current_attribute(nethack_data::tables::ids::A_INT)))
