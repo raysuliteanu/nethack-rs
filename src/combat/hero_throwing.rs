@@ -48,6 +48,21 @@ pub(crate) enum Flight {
     Kicked,
 }
 
+/// How the hero throws something.
+/// C: enum toss_types
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Toss {
+    /// Not ammunition.
+    /// C: hand_tossed_obj
+    HandTossedObject,
+    /// Ammunition without its launcher.
+    /// C: hand_tossed_ammo
+    HandTossedAmmo,
+    /// Ammunition shot from the wielded launcher.
+    /// C: launcher_fired_ammo
+    LauncherFiredAmmo,
+}
+
 /// Where a thrown object came from, to go back to.
 #[derive(Clone, Copy, Debug)]
 struct ThrownFrom {
@@ -644,6 +659,7 @@ impl Game {
     fn throw_object(&mut self, object: ObjectId, from: ThrownFrom) {
         let returning = self.returning_weapon(object);
         let tether = returning.filter(|r| r.tethered && from.worn_mask.contains(W_WEP));
+        let toss = self.toss_kind(object);
         let mut impaired = self.confusion()
             || self.stunned()
             || self.blind()
@@ -657,7 +673,7 @@ impl Game {
         if (cursed || greased) && (self.hero.dx != 0 || self.hero.dy != 0) && self.rng.below(7) == 0
         {
             let mut slips = true;
-            if self.ammo_and_launcher(object, self.hero_extras.worn.weapon) {
+            if toss == Toss::LauncherFiredAmmo {
                 let misfires = self.the_object_with_verb(object, Some("misfire"));
                 self.print_message(&format!("{misfires}!"));
             } else if greased || self.is_throwing_weapon(object) {
@@ -728,7 +744,16 @@ impl Game {
                 None => None,
             }
         } else {
-            let (range, recoil) = self.throwing_range(object, tether.map(|t| t.range));
+            if toss == Toss::HandTossedAmmo && class != GEM_CLASS {
+                let weapon_type = self.weapon_type(Some(object));
+                let needed = an(self.skill_name(weapon_type));
+                let what = self.weapon_description(object);
+                let hand = self.body_part(HAND);
+                self.print_message(&format!(
+                    "You aren't wielding {needed}, so you throw your {what} by {hand}."
+                ));
+            }
+            let (range, recoil) = self.throwing_ranges(object, toss, tether.map(|t| t.range));
             let flight = if tether.is_some() {
                 Flight::Tethered
             } else {
@@ -739,12 +764,13 @@ impl Game {
                 self.context.loop_state.thrown_object = None;
             }
             // Have to do this after the flight so the hero's position is right.
-            if let Some(recoil) = recoil {
+            if self.is_air_plane(self.hero.level) || self.levitation() {
                 self.hurtle(-self.hero.dx, -self.hero.dy, recoil, true);
             }
             if gone {
                 // Broke on iron bars.
                 if tether.is_some() {
+                    self.tether_comes_off();
                     self.temporary_glyph_at(DISP_END, 0);
                 }
                 self.flight_is_over(false);
@@ -759,6 +785,7 @@ impl Game {
         if self.context.loop_state.thrown_object.is_none() {
             // Missile has already been handled.
             if tether.is_some() {
+                self.tether_comes_off();
                 self.temporary_glyph_at(DISP_END, 0);
             }
             self.flight_is_over(false);
@@ -827,66 +854,78 @@ impl Game {
         }
     }
 
-    /// How far thrown `object` flies, and how far the hero recoils, if they do.
+    /// How the hero throws `object`, with what they wield.
     /// C: dothrow.c:throwit()
-    fn throwing_range(&mut self, object: ObjectId, tether: Option<i32>) -> (i32, Option<i32>) {
-        let launcher = self.hero_extras.worn.weapon;
+    pub fn toss_kind(&self, object: ObjectId) -> Toss {
+        if !self.is_ammo(object) {
+            Toss::HandTossedObject
+        } else if self.ammo_and_launcher(object, self.hero_extras.worn.weapon) {
+            Toss::LauncherFiredAmmo
+        } else {
+            Toss::HandTossedAmmo
+        }
+    }
+
+    /// How far `object`, thrown as `toss`, flies, and how far the hero
+    /// recoils if they do; `tether` is the length of the cord of a tethered
+    /// weapon.
+    /// C: dothrow.c:calc_othrow_ranges()
+    pub fn throwing_ranges(&self, object: ObjectId, toss: Toss, tether: Option<i32>) -> (i32, i32) {
         let (kind, class, weight) = {
             let o = self.objects.get(object);
             (o.kind, o.class, o.weight as i32)
         };
         let is_ball = self.hero_extras.worn.ball == Some(object);
-        let fits = self.ammo_and_launcher(object, launcher);
+        let crossbow = toss == Toss::LauncherFiredAmmo
+            && self.weapon_type(self.hero_extras.worn.weapon) == P_CROSSBOW;
         // Crossbow range is independent of strength.
-        let crossbow = fits && self.weapon_type(launcher) == P_CROSSBOW;
         let strength = if crossbow {
             18
         } else {
             i32::from(self.condensed_strength())
         };
-        let mut recoil = strength / 2;
-        // Balls are easy to throw within the radius of the chain, and
-        // impossible to throw further than that.
-        let mut range = recoil - weight / if kind == HEAVY_IRON_BALL { 100 } else { 40 };
+        let mut throw_units = strength / 2;
+        if toss == Toss::LauncherFiredAmmo {
+            if crossbow {
+                throw_units = BOLT_RANGE;
+            } else {
+                throw_units += 1;
+            }
+        } else if toss == Toss::HandTossedAmmo && class != GEM_CLASS {
+            throw_units /= 2;
+        }
+        // Balls are easy to throw or at least roll; this also makes the
+        // maximum range of a ball more than 1, so that the effects of
+        // throwing an attached ball are possible.
+        let mut range = throw_units - weight / if kind == HEAVY_IRON_BALL { 100 } else { 40 };
         if is_ball {
             if self.hero.stuck_to.is_some() {
                 range = 1;
-            } else {
-                range = range.min(5);
+            } else if range >= 5 {
+                range = 5;
             }
+        }
+        if toss == Toss::LauncherFiredAmmo {
+            range = throw_units;
         }
         range = range.max(1);
-        if self.is_ammo(object) {
-            if fits {
-                if crossbow {
-                    range = BOLT_RANGE;
-                } else {
-                    range += 1;
-                }
-            } else if class != GEM_CLASS {
-                range /= 2;
-                let weapon_type = self.weapon_type(Some(object));
-                let needed = an(self.skill_name(weapon_type));
-                let what = self.weapon_description(object);
-                let hand = self.body_part(HAND);
-                self.print_message(&format!(
-                    "You aren't wielding {needed}, so you throw your {what} by {hand}."
-                ));
-            }
-        }
         let recoils = self.is_air_plane(self.hero.level) || self.levitation();
         if recoils {
             // Action, reaction...
-            recoil = (recoil - range).max(1);
+            let recoil = (throw_units - range).max(1);
             range = (range - recoil).max(1);
         }
         if kind == BOULDER {
+            throw_units = 20;
             range = 20; // You must be giant.
+            if recoils {
+                range /= 2;
+            }
         } else if ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR {
             range = (range + 1) / 2; // It's heavy.
         } else if let Some(tether) = tether {
-            // Primary weapon is aklys: if an aklys is going to return, range is
-            // limited by the length of the attached cord.
+            // Primary weapon is aklys: its range is limited by the length of
+            // the attached cord.
             range = range.min(nethack_data::support::util::integer_sqrt(tether));
         } else if is_ball
             && self.hero.trap_turns != 0
@@ -894,10 +933,18 @@ impl Game {
         {
             range = 1;
         }
+        let recoil = throw_units - range;
         if self.underwater() {
             range = 1;
         }
-        (range, recoils.then_some(recoil))
+        (range.max(1), recoil.max(1))
+    }
+
+    /// The tether of the hero's thrown weapon has come off their arm.
+    /// C: dothrow.c:throwit()
+    fn tether_comes_off(&mut self) {
+        let arm = self.body_part(ARM);
+        self.print_message(&format!("The tether comes off your {arm}."));
     }
 
     /// The hero's `object`, which comes back when thrown, does so or fails to;
@@ -912,11 +959,13 @@ impl Game {
     ) -> bool {
         if self.rng.below(100) == 0 {
             if tethered {
+                self.tether_comes_off();
                 self.temporary_glyph_at(DISP_END, 0);
+                // When this location is stepped onto, it is picked up.
+            } else {
+                let fails = self.the_object_with_verb(object, Some("fail"));
+                self.print_message(&format!("{fails} to return!"));
             }
-            // When this location is stepped onto, it should pick up.
-            let fails = self.the_object_with_verb(object, Some("fail"));
-            self.print_message(&format!("{fails} to return!"));
             if self.hero.swallowed {
                 self.engulfer_gets(object);
                 return true;
@@ -948,7 +997,30 @@ impl Game {
         }
         let blind = self.blind();
         let mut damage = self.rng.below(2);
-        if damage == 0 {
+        let mut object = object;
+        if tethered {
+            // It's tethered, so it usually returns to the inventory despite
+            // impairment.
+            object = self.add_to_inventory_before(object, from.before);
+            self.encumbrance_message();
+            // In case it was put into the quiver.
+            if self.objects.get(object).worn_mask.contains(W_QUIVER) {
+                self.set_quiver(None);
+            }
+            let at = self.context.projectile_position;
+            if self.display.vision.can_see_location(at.x, at.y) {
+                self.update_location(at.x, at.y);
+            }
+        }
+        let mut tether_released = false;
+        if damage == 0 && tethered {
+            let name = self.simple_object_names(object);
+            let arm = self.body_part(ARM);
+            self.print_message(&format!(
+                "Your tethered {name} snaps back but the tether slips from your {arm}."
+            ));
+            tether_released = true;
+        } else if damage == 0 {
             let (subject, verb) = if blind {
                 ("Something".to_owned(), "lands")
             } else {
@@ -962,15 +1034,21 @@ impl Game {
             self.print_message(&format!("{subject} {verb} {place} your {feet}."));
         } else {
             damage += self.rng.roll(3);
-            let verb = if blind { "hit" } else { "fly" };
-            let what = self.the_object_with_verb(object, Some(verb));
-            let how = if blind {
-                ""
+            if tethered {
+                let name = self.simple_object_names(object);
+                let arm = self.body_part(ARM);
+                self.your(&format!("tethered {name} returns and hits your {arm}!"));
             } else {
-                " back toward you, hitting"
-            };
-            let arm = self.body_part(ARM);
-            self.print_message(&format!("{what}{how} your {arm}!"));
+                let verb = if blind { "hit" } else { "fly" };
+                let what = self.the_object_with_verb(object, Some(verb));
+                let how = if blind {
+                    ""
+                } else {
+                    " back toward you, hitting"
+                };
+                let arm = self.body_part(ARM);
+                self.print_message(&format!("{what}{how} your {arm}!"));
+            }
             if self.objects.get(object).artifact != 0 {
                 self.artifact_hits(None, Creature::Hero, object, &mut damage, 0);
             }
@@ -978,13 +1056,22 @@ impl Game {
             let killer = self.killer_object_name(object);
             self.lose_hit_points(damage, Killer::By(&killer));
         }
-        if self.hero.swallowed {
-            self.engulfer_gets(object);
-            return true;
-        }
-        let hero = self.hero.position;
-        if !self.ship_object(object, hero.x, hero.y, false) {
-            self.drop_free(object, false);
+        if !tethered {
+            if self.hero.swallowed {
+                self.engulfer_gets(object);
+                return true;
+            }
+            let hero = self.hero.position;
+            if !self.ship_object(object, hero.x, hero.y, false) {
+                self.drop_free(object, false);
+            }
+        } else if !tether_released {
+            let name = self.simple_object_names(object);
+            let whose =
+                String::from_utf8_lossy(&nethack_data::support::util::s_suffix(name.as_bytes()))
+                    .into_owned();
+            let arm = self.body_part(ARM);
+            self.print_message_the(&format!("{whose} tether comes off your {arm}."));
         }
         self.flight_is_over(true);
         true
@@ -1905,6 +1992,7 @@ impl Game {
         }
 
         let roll = self.rng.roll(20);
+        self.check_dishonor(monster);
         let is_weapon = matches!(class, WEAPON_CLASS | GEM_CLASS) || self.is_weapon_tool(object);
         if is_weapon {
             return self.weapon_flies_at_monster(monster, object, kind, bonus, roll);

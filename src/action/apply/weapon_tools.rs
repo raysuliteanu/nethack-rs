@@ -545,8 +545,8 @@ impl Game {
         let confirm = std::mem::replace(&mut self.flags.confirm, false);
         self.attack_is_stopped(monster, Some(hook));
         self.flags.confirm = confirm;
-        self.check_dishonor(monster); // Despite fact there's no damage.
         if let Some(to) = pulled_to {
+            self.check_dishonor(monster); // Despite fact there's no damage.
             let name = self.monster_name(monster);
             self.you(&format!("pull in {name}!"));
             self.monsters.get_mut(monster).undetected = false;
@@ -692,7 +692,6 @@ impl Game {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;
             }
-            self.check_dishonor(monster);
             let m = self.monsters.get(monster);
             self.context.not_on_head = m.position != (Coord { x, y });
             // Snickersnee allows one free hit from a distance per turn.

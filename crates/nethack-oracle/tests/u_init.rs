@@ -206,7 +206,76 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         game.hero_init_skills_discoveries();
         assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert_same_state(&oracle, &game, &format!("{context}, skills"));
+        throwing_ranges_match(&mut game, &context);
     }
+}
+
+/// Each object of the starting inventory, thrown by heroes of a range of
+/// strengths wielding each of the others, flies as far as
+/// `calc_othrow_ranges()` says.
+fn throwing_ranges_match(game: &mut Game, context: &str) {
+    const A_STR: usize = 0;
+    let mut objects = Vec::new();
+    // SAFETY: the oracle owns the C globals; the list ends with null.
+    unsafe {
+        let mut o = (*(&raw const g::gi)).invent;
+        while !o.is_null() {
+            objects.push(o);
+            o = (*o).nobj;
+        }
+    }
+    let saved = game.hero.attributes.values[A_STR];
+    // SAFETY: as above.
+    let saved_weapon = unsafe { g::uwep };
+    let wielded = objects.iter().copied();
+    for (wielded, strength) in wielded.flat_map(|w| [3, 10, 16, 18, 68, 118, 125].map(|s| (w, s))) {
+        // Only the pointers: what the ranges read.
+        // SAFETY: as above.
+        unsafe { g::uwep = wielded };
+        game.hero_extras.worn.weapon = Some(ObjectId(unsafe { (*wielded).o_id }));
+        game.hero.attributes.values[A_STR] = strength;
+        // SAFETY: as above.
+        unsafe { (*(&raw mut g::u)).acurr.a[A_STR] = strength };
+        for &c_object in &objects {
+            // SAFETY: the object is one of the hero's live objects.
+            let (id, kind) = unsafe { ((*c_object).o_id, (*c_object).otyp) };
+            let object = ObjectId(id);
+            let toss = game.toss_kind(object);
+            let toss_type = match format!("{toss:?}").as_str() {
+                "HandTossedObject" => c::toss_types_hand_tossed_obj,
+                "HandTossedAmmo" => c::toss_types_hand_tossed_ammo,
+                _ => c::toss_types_launcher_fired_ammo,
+            };
+            // SAFETY: autoreturn_weapon() returns null or a static entry.
+            let returning = unsafe { c::autoreturn_weapon(c_object) };
+            let tether = (!returning.is_null()
+                && unsafe { (*returning).tethered() } != 0
+                && unsafe { g::uwep } == c_object)
+                .then(|| unsafe { (*returning).range });
+            let (mut range, mut recoil) = (0, 0);
+            // SAFETY: the object is live; the results are written to locals.
+            unsafe {
+                c::calc_othrow_ranges(
+                    c_object,
+                    toss_type,
+                    returning,
+                    tether.is_some().into(),
+                    &raw mut range,
+                    &raw mut recoil,
+                );
+            }
+            assert_eq!(
+                (range, recoil),
+                game.throwing_ranges(object, toss, tether),
+                "{context}: otyp {kind} thrown with strength {strength}, wielding {}",
+                unsafe { (*wielded).otyp }
+            );
+        }
+    }
+    game.hero.attributes.values[A_STR] = saved;
+    // SAFETY: as above.
+    unsafe { g::uwep = saved_weapon };
+    game.hero_extras.worn.weapon = id(saved_weapon);
 }
 
 macro_rules! role_tests {
