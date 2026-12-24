@@ -457,7 +457,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };
-        game.action_context.warning_level = 1;
+        game.context.action_context.warning_level = 1;
 
         let start = game.hero.position;
         let mut spots = vec![start];

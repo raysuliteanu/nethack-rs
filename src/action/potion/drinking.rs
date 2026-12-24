@@ -58,7 +58,7 @@ impl Game {
             self.print_message("If you can't breathe air, how can you drink liquid?");
             return ECMD_OK;
         }
-        self.loop_state.allow_other_choice = false;
+        self.context.loop_state.allow_other_choice = false;
         if !self.options.instance_flags.menu_requested {
             let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
             // Is there a fountain to drink from here? Or a kitchen sink? Not as
@@ -68,14 +68,14 @@ impl Game {
                     self.drink_from_fountain();
                     return ECMD_TIME;
                 }
-                self.loop_state.allow_other_choice = true;
+                self.context.loop_state.allow_other_choice = true;
             }
             if here == Terrain::Sink && self.can_reach_floor(false) {
                 if self.ask_yes_or_no("Drink from the sink?") == b'y' {
                     self.drink_from_sink();
                     return ECMD_TIME;
                 }
-                self.loop_state.allow_other_choice = true;
+                self.context.loop_state.allow_other_choice = true;
             }
             // Or are you surrounded by water?
             if self.underwater() && !self.hero.swallowed {
@@ -83,11 +83,11 @@ impl Game {
                     self.print_message("Do you know what lives in this water?");
                     return ECMD_TIME;
                 }
-                self.loop_state.allow_other_choice = true;
+                self.context.loop_state.allow_other_choice = true;
             }
         }
         let chosen = self.get_object("drink", drink_ok, false, false);
-        self.loop_state.allow_other_choice = false;
+        self.context.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(mut object)) = chosen else {
             return ECMD_CANCEL;
         };
@@ -638,8 +638,9 @@ impl Game {
         self.exercise(A_WIS, false);
         if cursed {
             self.you("pass out.");
-            self.multi_turn = -self.rng.roll(15);
-            self.loop_state.can_move_message = Some("You awake with a headache.".to_owned());
+            self.context.multi_turn = -self.rng.roll(15);
+            self.context.loop_state.can_move_message =
+                Some("You awake with a headache.".to_owned());
         }
     }
 
@@ -712,7 +713,7 @@ impl Game {
         let name = self
             .fruits
             .iter()
-            .find(|f| f.id == self.action_context.current_fruit)
+            .find(|f| f.id == self.context.action_context.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.name);
         let of = nethack_data::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
@@ -792,8 +793,8 @@ impl Game {
         }
         let n = self.rng.range(10, 25 - 12 * blessing);
         self.set_multi_turn(-n);
-        self.loop_state.multi_reason = Some("frozen by a potion".to_owned());
-        self.loop_state.can_move_message = Some("You can move again.".to_owned());
+        self.context.loop_state.multi_reason = Some("frozen by a potion".to_owned());
+        self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
         self.exercise(A_DEX, false);
     }
 
@@ -1264,7 +1265,7 @@ impl Game {
                     }
                     let n = self.rng.roll(5);
                     self.set_multi_turn(-n);
-                    self.loop_state.multi_reason = Some(
+                    self.context.loop_state.multi_reason = Some(
                         if sleep {
                             "sleeping off a magical draught"
                         } else {
@@ -1272,7 +1273,8 @@ impl Game {
                         }
                         .to_owned(),
                     );
-                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                    self.context.loop_state.can_move_message =
+                        Some("You can move again.".to_owned());
                     self.exercise(A_DEX, false);
                 } else {
                     self.you(if sleep {

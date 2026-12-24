@@ -166,7 +166,7 @@ impl Game {
         if on {
             self.donning_initial_gear
         } else {
-            self.action_context.takeoff.cancelled_donning
+            self.context.action_context.takeoff.cancelled_donning
         }
     }
 
@@ -337,7 +337,9 @@ impl Game {
                 if self.hero.underwater {
                     self.spot_effects(true);
                 }
-                if std::mem::take(&mut self.loop_state.was_in_water) && !self.hero.underwater {
+                if std::mem::take(&mut self.context.loop_state.was_in_water)
+                    && !self.hero.underwater
+                {
                     self.make_known(WATER_WALKING_BOOTS);
                 }
             }
@@ -476,8 +478,8 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, special, in_use) = (o.kind, o.special, o.in_use);
         let old_property = self.old_property(object_type, mask);
-        self.action_context.takeoff.mask &= !mask;
-        let cancelled = self.action_context.takeoff.cancelled_donning;
+        self.context.action_context.takeoff.mask &= !mask;
+        let cancelled = self.context.action_context.takeoff.cancelled_donning;
         match slot {
             ArmorSlot::Helmet => {
                 match object_type {
@@ -507,10 +509,10 @@ impl Game {
                     _ => {}
                 }
                 self.set_worn(None, mask);
-                self.action_context.takeoff.cancelled_donning = false;
+                self.context.action_context.takeoff.cancelled_donning = false;
             }
             ArmorSlot::Gloves => {
-                let on_purpose = !self.action_context.monster_moving && !in_use;
+                let on_purpose = !self.context.action_context.monster_moving && !in_use;
                 match object_type {
                     GAUNTLETS_OF_FUMBLING => self.stop_fumbling(old_property),
                     GAUNTLETS_OF_POWER => {
@@ -523,7 +525,7 @@ impl Game {
                     _ => {}
                 }
                 self.set_worn(None, mask);
-                self.action_context.takeoff.cancelled_donning = false;
+                self.context.action_context.takeoff.cancelled_donning = false;
                 self.encumbrance_message();
                 if self.glib() {
                     self.make_glib(0);
@@ -576,7 +578,7 @@ impl Game {
                     }
                     _ => {}
                 }
-                self.action_context.takeoff.cancelled_donning = false;
+                self.context.action_context.takeoff.cancelled_donning = false;
             }
             ArmorSlot::Cloak => {
                 self.set_worn(None, mask);
@@ -618,12 +620,12 @@ impl Game {
             ArmorSlot::Suit => {
                 let shone = self.objects.get(object).lit && self.artifact_light(object);
                 self.set_worn(None, mask);
-                self.action_context.takeoff.cancelled_donning = false;
+                self.context.action_context.takeoff.cancelled_donning = false;
                 if shone && !self.artifact_light(object) {
                     self.report_end_of_light(object);
                 }
                 let on_purpose =
-                    !self.action_context.monster_moving && !self.objects.get(object).in_use;
+                    !self.context.action_context.monster_moving && !self.objects.get(object).in_use;
                 self.dragon_armor_handling(object, false, on_purpose);
             }
             ArmorSlot::Shield | ArmorSlot::Shirt => self.set_worn(None, mask),
@@ -662,7 +664,10 @@ impl Game {
             self.hero.properties[prop].extrinsic |= W_ARM;
         } else {
             self.hero.properties[prop].extrinsic &= !W_ARM;
-            if prop == FAST && !self.very_fast() && !self.action_context.takeoff.cancelled_donning {
+            if prop == FAST
+                && !self.very_fast()
+                && !self.context.action_context.takeoff.cancelled_donning
+            {
                 self.you("slow down.");
             }
             if prop == STONE_RES {
@@ -785,7 +790,7 @@ impl Game {
     pub(crate) fn amulet_off(&mut self) {
         let object = self.worn.amulet.expect("a worn amulet");
         let object_type = self.objects.get(object).kind;
-        self.action_context.takeoff.mask &= !W_AMUL;
+        self.context.action_context.takeoff.mask &= !W_AMUL;
         let mut learn_it = false;
         // Those that say so before their effect ends.
         let early = matches!(
@@ -1029,7 +1034,7 @@ impl Game {
             for ring in [left, right].into_iter().flatten() {
                 self.ring_off(ring, false);
                 self.drop_carried(ring);
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
             }
         }
         let hand = self.body_part(HAND);
@@ -1056,7 +1061,7 @@ impl Game {
             other_weapon = Some(what);
             self.set_swap_weapon(None);
             self.hero.two_weapon = false;
-            self.loop_state.canned_queue.clear();
+            self.context.loop_state.canned_queue.clear();
             if self.can_let_go(object, "") {
                 self.drop_carried(object);
             }
@@ -1101,7 +1106,7 @@ impl Game {
         ));
         self.objects.get_mut(object).quantity = quantity;
         self.set_weapon(None);
-        self.loop_state.canned_queue.clear();
+        self.context.loop_state.canned_queue.clear();
         if self.can_let_go(object, "") {
             self.drop_carried(object);
         }
@@ -1124,7 +1129,7 @@ impl Game {
     pub(crate) fn ring_off(&mut self, object: ObjectId, gone: bool) {
         let o = self.objects.get(object);
         let (object_type, special, mask) = (o.kind, o.special, o.worn_mask & W_RING);
-        self.action_context.takeoff.mask &= !mask;
+        self.context.action_context.takeoff.mask &= !mask;
         if gone {
             self.set_not_worn(Some(object));
         } else {
@@ -1228,7 +1233,7 @@ impl Game {
     /// C: do_wear.c:Blindf_off()
     pub(super) fn blindfold_off(&mut self, object: ObjectId) {
         let was_blind = self.blind();
-        self.action_context.takeoff.mask &= !W_TOOL;
+        self.context.action_context.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
         self.off_message(object);
         let lenses = self.objects.get(object).kind == LENSES;
@@ -1267,7 +1272,7 @@ impl Game {
             .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES);
-        self.action_context.takeoff.mask &= !W_TOOL;
+        self.context.action_context.takeoff.mask &= !W_TOOL;
         self.set_worn(None, W_TOOL);
         self.report_sight_after_blindfold(was_blind, lenses);
     }
@@ -1315,20 +1320,20 @@ impl Game {
         self.doffing(object)
             || ArmorSlot::ALL.into_iter().any(|slot| {
                 self.armor_in(slot) == Some(object)
-                    && self.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
+                    && self.context.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
             })
     }
 
     /// Whether worn `object` is being taken off.
     /// C: do_wear.c:doffing()
     pub(crate) fn doffing(&self, object: ObjectId) -> bool {
-        let what = self.action_context.takeoff.what;
+        let what = self.context.action_context.takeoff.what;
         let w = &self.worn;
         let armor = ArmorSlot::ALL
             .into_iter()
             .find(|&slot| self.armor_in(slot) == Some(object));
         if let Some(slot) = armor {
-            return self.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
+            return self.context.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
                 || what == slot.mask();
         }
         [
@@ -1350,6 +1355,7 @@ impl Game {
     /// C: do_wear.c:cancel_doff()
     pub(crate) fn cancel_doff(&mut self, object: ObjectId, slot_mask: WornSlots) {
         if !self
+            .context
             .action_context
             .takeoff
             .mask
@@ -1358,19 +1364,21 @@ impl Game {
         {
             self.cancel_don();
         }
-        self.action_context.takeoff.mask &= !slot_mask;
+        self.context.action_context.takeoff.mask &= !slot_mask;
     }
 
     /// Stops putting on or taking off armor.
     /// C: do_wear.c:cancel_don()
     pub(crate) fn cancel_don(&mut self) {
-        self.action_context.takeoff.cancelled_donning =
-            matches!(self.loop_state.after_move, Some(AfterMove::ArmorOn(_)));
-        self.loop_state.after_move = None;
-        self.loop_state.can_move_message = None;
-        self.multi_turn = 0;
-        self.action_context.takeoff.delay = 0;
-        self.action_context.takeoff.what = WornSlots::empty();
+        self.context.action_context.takeoff.cancelled_donning = matches!(
+            self.context.loop_state.after_move,
+            Some(AfterMove::ArmorOn(_))
+        );
+        self.context.loop_state.after_move = None;
+        self.context.loop_state.can_move_message = None;
+        self.context.multi_turn = 0;
+        self.context.action_context.takeoff.delay = 0;
+        self.context.action_context.takeoff.what = WornSlots::empty();
     }
 
     /// Takes off or unwields `object`; the hero stays chained to the ball.
@@ -1491,7 +1499,7 @@ impl Game {
         }
         self.reset_take_off();
         self.select_off(object);
-        if self.action_context.takeoff.mask.is_empty() {
+        if self.context.action_context.takeoff.mask.is_empty() {
             return ECMD_OK;
         }
         self.reset_take_off();
@@ -1527,7 +1535,7 @@ impl Game {
         }
         let object = if armor != 1
             || self.is_careful(crate::flags::PARANOID_REMOVE)
-            || self.loop_state.item_action_in_progress
+            || self.context.loop_state.item_action_in_progress
         {
             match self.get_object("take off", take_off_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
@@ -1542,9 +1550,9 @@ impl Game {
     /// The item action for taking something off.
     /// C: do_wear.c:ia_dotakeoff()
     pub(crate) fn item_action_take_off(&mut self) -> i32 {
-        self.loop_state.item_action_in_progress = true;
+        self.context.loop_state.item_action_in_progress = true;
         let result = self.take_off_command();
-        self.loop_state.item_action_in_progress = false;
+        self.context.loop_state.item_action_in_progress = false;
         result
     }
 
@@ -1558,7 +1566,7 @@ impl Game {
         }
         let object = if accessories != 1
             || self.is_careful(crate::flags::PARANOID_REMOVE)
-            || !self.loop_state.canned_queue.is_empty()
+            || !self.context.loop_state.canned_queue.is_empty()
         {
             match self.get_object("remove", remove_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
@@ -1614,16 +1622,17 @@ impl Game {
         let slot = ArmorSlot::of_armor_category(object_class.subtype);
         if object_class.delay != 0 {
             self.set_multi_turn(-i32::from(object_class.delay));
-            self.loop_state.multi_reason = Some("disrobing".to_owned());
+            self.context.loop_state.multi_reason = Some("disrobing".to_owned());
             let what = self.armor_simple_name(object);
-            self.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
-            self.loop_state.can_move_message = Some(format!("You finish taking off your {what}."));
+            self.context.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
+            self.context.loop_state.can_move_message =
+                Some(format!("You finish taking off your {what}."));
         } else {
             self.armor_off(slot);
             self.off_message(object);
         }
-        self.action_context.takeoff.mask = WornSlots::empty();
-        self.action_context.takeoff.what = WornSlots::empty();
+        self.context.action_context.takeoff.mask = WornSlots::empty();
+        self.context.action_context.takeoff.what = WornSlots::empty();
     }
 
     /// Where the hero could wear armor `object` (C's `W_*` mask), if at
@@ -1895,25 +1904,25 @@ impl Game {
             if worn.intersects(W_WEAPONS) {
                 self.remove_worn_item(object);
             }
-            self.loop_state.was_in_water = self.hero.underwater;
+            self.context.loop_state.was_in_water = self.hero.underwater;
             self.set_worn(Some(object), mask);
             let slot = ArmorSlot::ALL
                 .into_iter()
                 .find(|s| s.mask() == mask)
                 .expect("a slot");
-            self.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
+            self.context.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
             let delay = i32::from(self.object_types.types[object_type.index()].delay);
             if delay != 0 {
                 self.set_multi_turn(-delay);
-                self.loop_state.multi_reason = Some("dressing up".to_owned());
-                self.loop_state.can_move_message =
+                self.context.loop_state.multi_reason = Some("dressing up".to_owned());
+                self.context.loop_state.can_move_message =
                     Some("You finish your dressing maneuver.".to_owned());
             } else {
                 self.end_multi_turn(Some(""));
                 self.on_message(object);
             }
-            self.action_context.takeoff.mask = WornSlots::empty();
-            self.action_context.takeoff.what = WornSlots::empty();
+            self.context.action_context.takeoff.mask = WornSlots::empty();
+            self.context.action_context.takeoff.what = WornSlots::empty();
         } else if ring {
             self.set_worn(Some(object), mask);
             self.ring_on(object);
@@ -2207,7 +2216,7 @@ impl Game {
             .into_iter()
             .find(|&(slot, _)| is(slot))
             .expect("something worn");
-        self.action_context.takeoff.mask |= mask;
+        self.context.action_context.takeoff.mask |= mask;
     }
 
     /// Takes off the next thing of the `A` command; returns it, if armor
@@ -2215,8 +2224,8 @@ impl Game {
     /// C: do_wear.c:do_takeoff()
     fn take_off_item(&mut self) -> Option<ObjectId> {
         let was_two_weapon = self.hero.two_weapon;
-        let what = self.action_context.takeoff.what;
-        self.action_context.takeoff.mask |= WornSlots::SPECIAL;
+        let what = self.context.action_context.takeoff.what;
+        self.context.action_context.takeoff.mask |= WornSlots::SPECIAL;
         let mut taken = None;
         let w = self.worn;
         match what {
@@ -2278,7 +2287,7 @@ impl Game {
                 }
             }
         }
-        self.action_context.takeoff.mask &= !WornSlots::SPECIAL;
+        self.context.action_context.takeoff.mask &= !WornSlots::SPECIAL;
         taken
     }
 
@@ -2289,26 +2298,26 @@ impl Game {
             W_TOOL, W_WEP, W_ARMS, W_ARMG, W_RINGL, W_RINGR, W_ARMC, W_ARMH, W_AMUL, W_ARM, W_ARMU,
             W_ARMF, W_SWAPWEP, W_QUIVER,
         ];
-        if !self.action_context.takeoff.what.is_empty() {
-            if self.action_context.takeoff.delay > 0 {
-                self.action_context.takeoff.delay -= 1;
+        if !self.context.action_context.takeoff.what.is_empty() {
+            if self.context.action_context.takeoff.delay > 0 {
+                self.context.action_context.takeoff.delay -= 1;
                 return 1;
             }
             if let Some(object) = self.take_off_item() {
                 self.off_message(object);
             }
-            let what = self.action_context.takeoff.what;
-            self.action_context.takeoff.mask &= !what;
-            self.action_context.takeoff.what = WornSlots::empty();
+            let what = self.context.action_context.takeoff.what;
+            self.context.action_context.takeoff.mask &= !what;
+            self.context.action_context.takeoff.what = WornSlots::empty();
         }
-        let mask = self.action_context.takeoff.mask;
+        let mask = self.context.action_context.takeoff.mask;
         if let Some(&next) = TAKEOFF_ORDER.iter().find(|&&m| mask.intersects(m)) {
-            self.action_context.takeoff.what = next;
+            self.context.action_context.takeoff.what = next;
         }
-        let what = self.action_context.takeoff.what;
-        let disrobing = self.action_context.takeoff.activity();
+        let what = self.context.action_context.takeoff.what;
+        let disrobing = self.context.action_context.takeoff.activity();
         if what.is_empty() {
-            self.action_context.takeoff.delay = 0;
+            self.context.action_context.takeoff.delay = 0;
             self.you(&format!("finish {disrobing}."));
             return 0;
         }
@@ -2334,7 +2343,7 @@ impl Game {
         if delay > 0 {
             delay -= 1;
         }
-        self.action_context.takeoff.delay = delay;
+        self.context.action_context.takeoff.delay = delay;
         self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
         1
     }
@@ -2342,9 +2351,9 @@ impl Game {
     /// Forgets an interrupted `A` command.
     /// C: do_wear.c:reset_remarm()
     pub(crate) fn reset_take_off(&mut self) {
-        self.action_context.takeoff.what = WornSlots::empty();
-        self.action_context.takeoff.mask = WornSlots::empty();
-        self.action_context.takeoff.disrobing[0] = 0;
+        self.context.action_context.takeoff.what = WornSlots::empty();
+        self.context.action_context.takeoff.mask = WornSlots::empty();
+        self.context.action_context.takeoff.disrobing[0] = 0;
     }
 
     /// C: invent.c:wearing_armor()
@@ -2356,10 +2365,10 @@ impl Game {
     /// The `A` command: takes off several things.
     /// C: do_wear.c:doddoremarm()
     pub(crate) fn multi_take_off_command(&mut self) -> i32 {
-        if !self.action_context.takeoff.what.is_empty()
-            || !self.action_context.takeoff.mask.is_empty()
+        if !self.context.action_context.takeoff.what.is_empty()
+            || !self.context.action_context.takeoff.mask.is_empty()
         {
-            let disrobing = self.action_context.takeoff.activity();
+            let disrobing = self.context.action_context.takeoff.activity();
             self.you(&format!("continue {disrobing}."));
             self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
             return ECMD_OK;
@@ -2381,7 +2390,7 @@ impl Game {
             self.you("are not wearing anything.");
             return ECMD_OK;
         }
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         if self.flags.menu_style == MENU_TRADITIONAL {
             if let ClassChoice::Menu { everything } = self.act_on_classes(Task::TakeOff, 0, false) {
                 self.menu_take_off_armor(Some(everything));
@@ -2389,14 +2398,14 @@ impl Game {
         } else {
             self.menu_take_off_armor(None);
         }
-        let mask = self.action_context.takeoff.mask;
+        let mask = self.context.action_context.takeoff.mask;
         if !mask.is_empty() {
             let activity: &[u8] = if mask.intersects(!W_WEAPONS) {
                 b"disrobing"
             } else {
                 b"disarming"
             };
-            let disrobing = &mut self.action_context.takeoff.disrobing;
+            let disrobing = &mut self.context.action_context.takeoff.disrobing;
             for (to, &from) in disrobing.iter_mut().zip(activity) {
                 *to = from as i8;
             }
@@ -2414,8 +2423,8 @@ impl Game {
         };
         let old_buc_known = self.objects.get(swap).buc_known;
         self.reset_take_off();
-        self.action_context.takeoff.what = W_SWAPWEP;
-        self.action_context.takeoff.mask = W_SWAPWEP;
+        self.context.action_context.takeoff.what = W_SWAPWEP;
+        self.context.action_context.takeoff.mask = W_SWAPWEP;
         self.take_off_item();
         match self.worn.swap_weapon {
             Some(s) if self.objects.get(s).buc_known == old_buc_known => ECMD_OK,
@@ -2457,11 +2466,11 @@ impl Game {
                 if id == ALL_TYPES_SELECTED {
                     all = true;
                 } else {
-                    self.loop_state.menu_classes.add(id);
+                    self.context.loop_state.menu_classes.add(id);
                 }
             }
         }
-        let classes = &self.loop_state.menu_classes;
+        let classes = &self.context.loop_state.menu_classes;
         all &= !b"uBUCX".iter().any(|&letter| classes.has(letter));
         let mut worn = Vec::new();
         for object in self.objects.object_chain(self.inventory) {
@@ -2535,7 +2544,7 @@ impl Game {
             return ObjectSuitability::Downplay;
         }
         if removing
-            && !self.loop_state.item_action_in_progress
+            && !self.context.loop_state.item_action_in_progress
             && self.inaccessible_equipment(object, o.class == RING_CLASS)
         {
             return ObjectSuitability::ExcludeInaccess;

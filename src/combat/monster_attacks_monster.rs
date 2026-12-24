@@ -152,11 +152,11 @@ impl Game {
     fn hear_fight(&mut self, aggressor: MonsterId, attack: &Attack) {
         let far = self.monster_distance_to_hero(aggressor) > 15;
         if !self.deaf()
-            && (far != self.fight_state.far_noise
-                || self.clock.moves - self.fight_state.noise_time > 10)
+            && (far != self.context.fight_state.far_noise
+                || self.clock.moves - self.context.fight_state.noise_time > 10)
         {
-            self.fight_state.far_noise = far;
-            self.fight_state.noise_time = self.clock.moves;
+            self.context.fight_state.far_noise = far;
+            self.context.fight_state.noise_time = self.clock.moves;
             let what = if attack.kind == AT_EXPL {
                 "an explosion"
             } else {
@@ -171,7 +171,7 @@ impl Game {
     /// them.
     /// C: mhitm.c:pre_mm_attack()
     fn reveal_fighters(&mut self, aggressor: MonsterId, defender: MonsterId) {
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         let mut show = false;
         // Unhiding or unmimicking happens even if hero can't see it because
         // the formerly concealed monster is now in action.
@@ -208,7 +208,7 @@ impl Game {
         attack: &Attack,
     ) {
         self.reveal_fighters(aggressor, defender);
-        if !self.fight_state.visible {
+        if !self.context.fight_state.visible {
             self.hear_fight(aggressor, attack);
             return;
         }
@@ -264,8 +264,8 @@ impl Game {
                 self.print_message(&format!("{name} releases you!"));
             }
             // Mtmp can be killed.
-            self.projectile_position = Coord { x, y };
-            self.not_on_head = false;
+            self.context.projectile_position = Coord { x, y };
+            self.context.not_on_head = false;
             let result = self.monster_attacks_monster(monster, other);
             if result & ATTACK_AGGRESSOR_DIED != 0 {
                 return true; // Mtmp died.
@@ -288,8 +288,8 @@ impl Game {
                     0
                 };
                 let m = self.monsters.get(monster);
-                self.projectile_position = m.position;
-                self.not_on_head = false;
+                self.context.projectile_position = m.position;
+                self.context.not_on_head = false;
                 self.monster_attacks_monster(other, monster); // Return attack.
             }
             return result & ATTACK_HIT != 0;
@@ -339,9 +339,9 @@ impl Game {
         self.finish_monster_meal(defender);
 
         // Set up the visibility of action.
-        self.fight_state.visible =
+        self.context.fight_state.visible =
             self.can_spot_monster(aggressor) && self.can_spot_monster(defender);
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         let way = |g: &mut Game| {
             if a_type.is_rider() {
                 "the".to_owned()
@@ -617,7 +617,7 @@ impl Game {
             to_hit += 1;
         }
         // Set up the visibility of action.
-        self.fight_state.visible = [aggressor, defender].into_iter().any(|m| {
+        self.context.fight_state.visible = [aggressor, defender].into_iter().any(|m| {
             let monster = self.monsters.get(m);
             self.display
                 .vision
@@ -630,14 +630,14 @@ impl Game {
         // round and it shouldn't move again.
         let moves = self.clock.moves;
         self.monsters.get_mut(aggressor).last_move = moves;
-        self.fight_state.skip_brain_eating = false;
+        self.context.fight_state.skip_brain_eating = false;
 
         // Now perform all attacks for the monster.
         let mut results = [ATTACK_MISSED; NATTK];
         let mut struck = false;
         for index in 0..NATTK {
             // Target might no longer be there.
-            let at = self.projectile_position;
+            let at = self.context.projectile_position;
             if index > 0
                 && (self.monster_at_position(at.x, at.y) != Some(defender)
                     || self.monsters.get(aggressor).is_dead()
@@ -654,7 +654,7 @@ impl Game {
                     previous,
                 )
                 .attack;
-            if self.fight_state.skip_brain_eating
+            if self.context.fight_state.skip_brain_eating
                 && attack.kind == AT_TENT
                 && attack.damage_type == AD_DRIN
             {
@@ -730,7 +730,7 @@ impl Game {
             self.you(&format!("dream of {what}."));
             return;
         }
-        let was_hider = self.monsters.get(monster).id == self.loop_state.last_hider_id;
+        let was_hider = self.monsters.get(monster).id == self.context.loop_state.last_hider_id;
         if was_hider && self.options.instance_flags.last_msg == PLNMSG_HIDE_UNDER {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} emerges from hiding."));
@@ -790,7 +790,7 @@ impl Game {
                     self.monster_may_unwield(aggressor, false);
                     weapon = self.monsters.get(aggressor).weapon;
                     if let Some(w) = weapon {
-                        if self.fight_state.visible {
+                        if self.context.fight_state.visible {
                             self.report_monster_swing(aggressor, defender, w);
                         }
                         weapon_bonus = self.weapon_to_hit(w, target);
@@ -865,7 +865,7 @@ impl Game {
             AT_ENGL => {
                 if self.monster_type_of(defender).index == i32::from(PM_SHADE.0) {
                     // No silver teeth...
-                    if self.fight_state.visible {
+                    if self.context.fight_state.visible {
                         let (name, other) = self.in_call_order(
                             |g| g.monster_name_upper(aggressor),
                             |g| g.monster_name(defender),
@@ -952,7 +952,7 @@ impl Game {
         let Some(clone) = self.clone_monster(defender, 0, 0) else {
             return false;
         };
-        if self.fight_state.visible && self.can_spot_monster(defender) {
+        if self.context.fight_state.visible && self.can_spot_monster(defender) {
             let name = self.monster_name_upper(defender);
             let other = self.monster_name(aggressor);
             self.print_message(&format!("{name} divides as {other} hits it!"));
@@ -970,14 +970,14 @@ impl Game {
         defender: Creature,
         attack: &Attack,
     ) -> bool {
-        let tail = self.not_on_head;
+        let tail = self.context.not_on_head;
         let damage_type = attack.damage_type;
         if !(self.creature_type(defender).unsolid() || tail)
             || !(attack.kind == AT_HUGS || matches!(damage_type, AD_WRAP | AD_STCK | AD_DGST))
         {
             return false;
         }
-        let seen = self.fight_state.visible
+        let seen = self.context.fight_state.visible
             && defender.monster().is_some_and(|d| self.can_spot_monster(d));
         if seen || aggressor.is_hero() || defender.is_hero() {
             let verb = match damage_type {
@@ -1031,7 +1031,7 @@ impl Game {
                 Some(attack),
             )
         };
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         if seduction == 0
             && self.misses_shade(
                 Creature::Monster(aggressor),
@@ -1135,7 +1135,7 @@ impl Game {
             self.reveal_mimic(defender);
         }
         self.monsters.get_mut(defender).undetected = false;
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         if visible {
             let (name, how) = if blind_archon {
                 (
@@ -1272,7 +1272,7 @@ impl Game {
             return ATTACK_MISSED;
         }
         let a_type = self.monster_type_of(aggressor);
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         if visible {
             let verb = if a_type.digests() {
                 "swallows"
@@ -1330,9 +1330,9 @@ impl Game {
         self.update_location(a_x, a_y); // Erase old position.
         self.update_location(x, y); // Update new position.
         // Passed to xkilled and the like, for explosions inside.
-        self.death_state.swallower = Some(Creature::Monster(aggressor));
+        self.context.death_state.swallower = Some(Creature::Monster(aggressor));
         let mut status = self.monster_damages_monster(aggressor, defender, attack, None, 0);
-        self.death_state.swallower = None;
+        self.context.death_state.swallower = None;
         const BOTH: i32 = ATTACK_AGGRESSOR_DIED | ATTACK_DEFENDER_DIED;
         if status & BOTH == BOTH {
             // Both died -- do nothing.
@@ -1490,7 +1490,7 @@ impl Game {
                     self.golem_turns_to_stone(aggressor);
                     return ATTACK_HIT; // No damage during the polymorph.
                 }
-                let visible = self.fight_state.visible;
+                let visible = self.context.fight_state.visible;
                 if visible && self.can_spot_monster(aggressor) {
                     let name = self.monster_name_upper(aggressor);
                     self.print_monster_message(Some(aggressor), &format!("{name} turns to stone!"));
@@ -1533,18 +1533,18 @@ impl Game {
         }
         if matches!(kind, AT_WEAP | AT_CLAW) {
             // Corpse of a troll killed by Trollsbane will not revive.
-            self.corpses_never_revive = d_type.symbol == S_TROLL
+            self.context.corpses_never_revive = d_type.symbol == S_TROLL
                 && weapon.is_some_and(|w| {
                     ArtifactNumber(self.objects.get(w).artifact as i16) == ART_TROLLSBANE
                 });
         }
-        self.zombify = weapon.is_none()
+        self.context.zombify = weapon.is_none()
             && self.makes_zombies(Creature::Monster(aggressor))
             && matches!(kind, AT_TUCH | AT_CLAW | AT_BITE)
             && crate::object::creation::zombie_form(&d_type) != i32::from(NON_PM.0);
         self.monster_killed(defender, Some(""), i32::from(damage_type.0));
-        self.zombify = false; // Reset.
-        self.corpses_never_revive = false; // Reset.
+        self.context.zombify = false; // Reset.
+        self.context.corpses_never_revive = false; // Reset.
         if !self.monsters.get(defender).is_dead() {
             return result.flags; // Mdef lifesaved.
         } else if result.flags == ATTACK_AGGRESSOR_DIED {

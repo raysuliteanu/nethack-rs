@@ -428,8 +428,9 @@ impl Game {
                     -200
                 };
                 self.set_multi_turn(turns);
-                self.loop_state.multi_reason = Some("frozen by a monster's gaze".to_owned());
-                self.loop_state.can_move_message = None;
+                self.context.loop_state.multi_reason =
+                    Some("frozen by a monster's gaze".to_owned());
+                self.context.loop_state.can_move_message = None;
                 return false;
             }
         }

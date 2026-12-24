@@ -159,7 +159,7 @@ impl Game {
     /// C: ball.c:placebc()
     /// C: ball.c:Placebc()
     pub(crate) fn place_ball_and_chain(&mut self) {
-        if self.loop_state.ball_restriction != 0 {
+        if self.context.loop_state.ball_restriction != 0 {
             return;
         }
         if self.worn.chain.is_some() && !self.chain_is_free() {
@@ -190,7 +190,7 @@ impl Game {
         self.hero.glyph_under_ball = glyph;
         self.hero.glyph_under_chain = glyph;
         self.update_location(hero.x, hero.y);
-        self.loop_state.ball_restriction = 0;
+        self.context.loop_state.ball_restriction = 0;
     }
 
     /// Takes the ball and chain off the map.
@@ -237,13 +237,13 @@ impl Game {
     /// C: ball.c:unplacebc_and_covet_placebc()
     /// C: ball.c:Unplacebc_and_covet_placebc()
     pub(crate) fn lift_ball_and_chain_for(&mut self) -> i32 {
-        if self.loop_state.ball_restriction != 0 {
+        if self.context.loop_state.ball_restriction != 0 {
             self.impossible("unplacebc_and_covet_placebc denied, already restricted");
             return 0;
         }
-        self.loop_state.ball_restriction = self.rng.roll(400);
+        self.context.loop_state.ball_restriction = self.rng.roll(400);
         self.lift_ball_and_chain();
-        self.loop_state.ball_restriction
+        self.context.loop_state.ball_restriction
     }
 
     /// Puts down the ball and chain that [`Self::lift_ball_and_chain_for`]
@@ -252,7 +252,7 @@ impl Game {
     /// C: ball.c:Lift_covet_and_placebc()
     /// C: ball.c:check_restriction()
     pub(crate) fn place_ball_and_chain_for(&mut self, holder: Option<i32>) {
-        let restriction = self.loop_state.ball_restriction;
+        let restriction = self.context.loop_state.ball_restriction;
         if restriction != 0 && holder.is_some_and(|holder| holder != restriction) {
             return;
         }

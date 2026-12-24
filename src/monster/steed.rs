@@ -732,9 +732,9 @@ impl Game {
         }
         // Usually return the hero to the surface.
         if reason != DismountReason::Engulfed && reason != DismountReason::Bones {
-            self.loop_state.dismounting = true;
+            self.context.loop_state.dismounting = true;
             self.float_down(0, W_SADDLE);
-            self.loop_state.dismounting = false;
+            self.context.loop_state.dismounting = false;
             self.display.state.update_status = true;
             self.encumbrance_message();
             self.display.vision.full_recalc = true;
@@ -808,9 +808,9 @@ impl Game {
                 .find_map(|kind| self.nearby_position(hero, kind))
                 .unwrap_or(hero);
         }
-        self.loop_state.dismounting = true;
+        self.context.loop_state.dismounting = true;
         self.place_monster(steed, at.x, at.y);
-        self.loop_state.dismounting = false;
+        self.context.loop_state.dismounting = false;
         if reason == DismountReason::Bones {
             // Move the steed to an adjacent square, or elsewhere.
             if let Some(at) = self.nearby_position(hero, species) {
@@ -826,12 +826,12 @@ impl Game {
             if !self.monsters.get(steed).is_dead() {
                 // Keep steed here, move the player to the spot. Suppress
                 // pickup while that happens.
-                self.loop_state.dismounting = true;
+                self.context.loop_state.dismounting = true;
                 self.teleport_hero_to(spot, MOVE_ALLOW_DRAG);
                 if self.object_kind_at(BOULDER, spot.x, spot.y) {
                     self.sokoban_guilt();
                 }
-                self.loop_state.dismounting = false;
+                self.context.loop_state.dismounting = false;
                 // Put your steed in your trap.
                 if was_trapped {
                     self.trigger_monster_trap(steed, NO_TRAP_FLAGS);
@@ -1036,8 +1036,8 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(steed);
-        self.projectile_position = m.position;
-        self.not_on_head = false;
+        self.context.projectile_position = m.position;
+        self.context.not_on_head = false;
         match self.objects.get(object).kind {
             // Default processing is as for other monsters.
             WAN_PROBING => {

@@ -758,6 +758,81 @@ impl Default for Options {
     }
 }
 
+/// The state of the command in progress and of the move loop: C's context, the
+/// command's count and key, the turns still to repeat or to wait, the move being
+/// tried, where a thrown thing is, and what C keeps in globals for the length of
+/// an attack, a death or the making of a corpse.
+pub struct Context {
+    /// C: svc.context
+    pub action_context: crate::action_context::ActionContext,
+    /// C: gl.loot_reset_justpicked
+    pub(crate) loot_reset_just_picked: bool,
+    /// Where a thrown, zapped or kicked thing is now.
+    /// C: gb.bhitpos
+    pub(crate) projectile_position: nethack_data::support::coord::Coord,
+    /// An attack hit a long worm's tail, not its head.
+    /// C: gn.notonhead
+    pub(crate) not_on_head: bool,
+    /// C: gd.defer_see_monsters
+    pub(crate) defer_see_monsters: bool,
+    /// A corpse being made may rise as a zombie.
+    /// C: gz.zombify
+    pub(crate) zombify: bool,
+    /// What dying monsters keep for the length of a call.
+    pub(crate) death_state: crate::monster::death::DeathState,
+    /// What C keeps in globals while monsters fight.
+    pub(crate) fight_state: crate::combat::monster_attacks_monster::FightState,
+    /// Corpses made now never revive.
+    /// C: gm.mkcorpstat_norevive
+    pub(crate) corpses_never_revive: bool,
+    /// Commands still to repeat (positive) or turns the hero
+    /// cannot move (negative).
+    /// C: gm.multi
+    pub(crate) multi_turn: i32,
+    /// The count typed before the command, the previous one, and its key.
+    /// C: gc.command_count, gl.last_command_count, gc.cmd_key
+    pub(crate) command_count: i32,
+    pub(crate) last_command_count: i32,
+    /// C: gc.cmd_key
+    pub(crate) command_key: u8,
+    /// The `DOMOVE_*` kind of move being tried.
+    /// C: gd.domove_attempting
+    pub(crate) move_attempt: i64,
+    /// Objects are being named from afar, so naming
+    /// them does not count as seeing them up close.
+    /// C: gd.distantname
+    pub(crate) naming_from_afar: i32,
+    /// Monsters an artifact like Sting warns of.
+    /// C: gw.warn_obj_cnt
+    pub(crate) warned_monster_count: i32,
+    /// The move loop's state outside `struct you` and the context.
+    pub(crate) loop_state: crate::game_loop::LoopState,
+}
+
+impl Default for Context {
+    fn default() -> Self {
+        Self {
+            action_context: crate::option_defaults::context(),
+            loot_reset_just_picked: false,
+            projectile_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
+            not_on_head: false,
+            defer_see_monsters: false,
+            zombify: false,
+            death_state: Default::default(),
+            fight_state: Default::default(),
+            corpses_never_revive: false,
+            multi_turn: 0,
+            command_count: 0,
+            last_command_count: 0,
+            command_key: 0,
+            move_attempt: 0,
+            naming_from_afar: 0,
+            warned_monster_count: 0,
+            loop_state: Default::default(),
+        }
+    }
+}
+
 /// All engine state. Fields are added as the C state they hold is ported.
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
@@ -776,8 +851,9 @@ pub struct Game {
     /// This session's options, the key bindings, wizard mode and what `sysconf`
     /// says: the options beside `flags`.
     pub options: Options,
-    /// C: svc.context
-    pub action_context: crate::action_context::ActionContext,
+    /// The state of the command in progress: C's context, the move loop's
+    /// state, the command's count, and what an attack or a death keeps.
+    pub context: Context,
     /// The turn counter and the time of day.
     pub clock: Clock,
     /// The object types, with each class's first entry and total
@@ -835,8 +911,6 @@ pub struct Game {
     /// The hero's weight capacity as last computed.
     /// C: gw.wc
     pub(crate) weight_capacity: i32,
-    /// C: gl.loot_reset_justpicked
-    pub(crate) loot_reset_just_picked: bool,
     /// The `pettype` option: `c`, `d`, `h`, `n` or unset.
     /// C: gp.preferred_pet
     pub preferred_pet: u8,
@@ -848,20 +922,12 @@ pub struct Game {
     pub(crate) horse_name: String,
     /// C: gp.petname_used
     pub pet_name_used: i32,
-    /// Where a thrown, zapped or kicked thing is now.
-    /// C: gb.bhitpos
-    pub(crate) projectile_position: nethack_data::support::coord::Coord,
-    /// An attack hit a long worm's tail, not its head.
-    /// C: gn.notonhead
-    pub(crate) not_on_head: bool,
     /// The hero's load level when last told.
     /// C: go.oldcap
     pub(crate) last_encumbrance: i32,
     /// The starting gear is being put on.
     /// C: gi.initial_don
     pub(crate) donning_initial_gear: bool,
-    /// C: gd.defer_see_monsters
-    pub(crate) defer_see_monsters: bool,
     /// The hero's trail.
     /// C: utrack
     pub(crate) hero_track: [nethack_data::support::coord::Coord; crate::game_loop::UTSZ],
@@ -896,16 +962,6 @@ pub struct Game {
     pub core_script: crate::lua::core_state::CoreScript,
     /// The artifacts of this game.
     pub artifacts: crate::object::artifact::Artifacts,
-    /// A corpse being made may rise as a zombie.
-    /// C: gz.zombify
-    pub(crate) zombify: bool,
-    /// What dying monsters keep for the length of a call.
-    pub(crate) death_state: crate::monster::death::DeathState,
-    /// What C keeps in globals while monsters fight.
-    pub(crate) fight_state: crate::combat::monster_attacks_monster::FightState,
-    /// Corpses made now never revive.
-    /// C: gm.mkcorpstat_norevive
-    pub(crate) corpses_never_revive: bool,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub(crate) fruits: Vec<crate::object::names::Fruit>,
@@ -913,34 +969,12 @@ pub struct Game {
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
     pub(crate) oracle_offsets: Option<Vec<usize>>,
-    /// Commands still to repeat (positive) or turns the hero
-    /// cannot move (negative).
-    /// C: gm.multi
-    pub(crate) multi_turn: i32,
-    /// The count typed before the command, the previous one, and its key.
-    /// C: gc.command_count, gl.last_command_count, gc.cmd_key
-    pub(crate) command_count: i32,
-    pub(crate) last_command_count: i32,
-    /// C: gc.cmd_key
-    pub(crate) command_key: u8,
-    /// The `DOMOVE_*` kind of move being tried.
-    /// C: gd.domove_attempting
-    pub(crate) move_attempt: i64,
-    /// Objects are being named from afar, so naming
-    /// them does not count as seeing them up close.
-    /// C: gd.distantname
-    pub(crate) naming_from_afar: i32,
-    /// Monsters an artifact like Sting warns of.
-    /// C: gw.warn_obj_cnt
-    pub(crate) warned_monster_count: i32,
     /// C: mongen_order[]
     pub(crate) monster_generation_order:
         Option<std::sync::Arc<crate::monster::creation::species_choice::MonsterGenerationOrder>>,
     /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
     pub(crate) capitalized_monsters: Option<Vec<String>>,
-    /// The move loop's state outside `struct you` and the context.
-    pub(crate) loop_state: crate::game_loop::LoopState,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
@@ -990,7 +1024,7 @@ impl Game {
             hero: Hero::default(),
             flags: crate::option_defaults::flags(),
             options: Options::default(),
-            action_context: crate::option_defaults::context(),
+            context: Context::default(),
             clock: Clock::default(),
             object_types: ObjectTypes::default(),
             monster_types: MONSTERS.to_vec(),
@@ -1015,17 +1049,13 @@ impl Game {
             wielding_non_weapon: false,
             max_rank_title_length: 0,
             weight_capacity: 0,
-            loot_reset_just_picked: false,
             preferred_pet: 0,
             dog_name: String::new(),
             cat_name: String::new(),
             horse_name: String::new(),
             pet_name_used: 0,
-            projectile_position: nethack_data::support::coord::Coord { x: 0, y: 0 },
-            not_on_head: false,
             last_encumbrance: 0,
             donning_initial_gear: false,
-            defer_see_monsters: false,
             hero_track: [nethack_data::support::coord::Coord { x: 0, y: 0 };
                 crate::game_loop::UTSZ],
             hero_track_count: 0,
@@ -1040,22 +1070,10 @@ impl Game {
             level_generation: Default::default(),
             core_script: Default::default(),
             artifacts: crate::object::artifact::Artifacts::default(),
-            zombify: false,
-            death_state: Default::default(),
-            fight_state: Default::default(),
-            corpses_never_revive: false,
             fruits: Vec::new(),
             oracle_offsets: None,
-            multi_turn: 0,
-            command_count: 0,
-            last_command_count: 0,
-            command_key: 0,
-            move_attempt: 0,
-            naming_from_afar: 0,
-            warned_monster_count: 0,
             monster_generation_order: None,
             capitalized_monsters: None,
-            loop_state: Default::default(),
             user_name_length: 0,
             player_fruit: "slime mold".to_owned(),
             last_killer: Default::default(),
@@ -1069,10 +1087,10 @@ impl Game {
     /// Id 1 is reserved, so a counter that wraps to 0 restarts at 2 or 3.
     /// C: mkobj.c:next_ident()
     pub fn next_id(&mut self) -> u32 {
-        let id = self.action_context.next_id;
-        self.action_context.next_id = id.wrapping_add(self.rng.roll(2) as u32);
-        if self.action_context.next_id == 0 {
-            self.action_context.next_id = self.rng.roll(2) as u32 + 1;
+        let id = self.context.action_context.next_id;
+        self.context.action_context.next_id = id.wrapping_add(self.rng.roll(2) as u32);
+        if self.context.action_context.next_id == 0 {
+            self.context.action_context.next_id = self.rng.roll(2) as u32 + 1;
         }
         id
     }
@@ -1126,11 +1144,11 @@ impl Game {
         self.rng.report_phase(GamePhase::NewGameBegins);
         self.options.wizard_mode = wizard;
         self.program.data_dir = data_dir.to_path_buf();
-        self.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
-        self.action_context.warning_level = 1;
-        self.action_context.next_attribute_check = 600;
-        self.action_context.tribute.enabled = true;
-        self.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
+        self.context.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
+        self.context.action_context.warning_level = 1;
+        self.context.action_context.next_attribute_check = 600;
+        self.context.action_context.tribute.enabled = true;
+        self.context.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
         for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
             vitals.flags = if monster.generation_flags.intersects(G_NOCORPSE) {

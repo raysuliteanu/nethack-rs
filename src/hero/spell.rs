@@ -261,7 +261,7 @@ impl Game {
             self.use_up(book);
             return true;
         }
-        let which = if self.action_context.spellbook.book == Some(book) {
+        let which = if self.context.action_context.spellbook.book == Some(book) {
             "next"
         } else {
             "first"
@@ -275,12 +275,11 @@ impl Game {
     /// `book` has become cursed, which stops the hero reading it.
     /// C: spell.c:book_cursed()
     pub(crate) fn book_cursed(&mut self, book: ObjectId) {
-        let reading =
-            matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Learn);
+        let reading = matches!(&self.context.loop_state.occupation, Some(o) if o.action == OccupationAction::Learn);
         if self.objects.get(book).cursed
-            && self.multi_turn >= 0
+            && self.context.multi_turn >= 0
             && reading
-            && self.action_context.spellbook.book == Some(book)
+            && self.context.action_context.spellbook.book == Some(book)
         {
             let name = self.the_object_with_verb(book, Some("slam"));
             self.print_message(&format!("{name} shut!"));
@@ -291,37 +290,37 @@ impl Game {
 
     /// The hero is no longer reading a book.
     fn forget_book(&mut self) {
-        self.action_context.spellbook.book = None;
-        self.action_context.spellbook.book_id = 0;
+        self.context.action_context.spellbook.book = None;
+        self.context.action_context.spellbook.book_id = 0;
     }
 
     /// Book `book` is gone, so the hero is no longer reading it.
     /// C: spell.c:book_disappears()
     pub(crate) fn book_disappears(&mut self, book: ObjectId) {
-        if self.action_context.spellbook.book == Some(book) {
+        if self.context.action_context.spellbook.book == Some(book) {
             self.forget_book();
         }
     }
 
     /// The hero cannot move for the rest of the time the book would take.
     fn lose_study_time(&mut self) {
-        self.set_multi_turn(self.action_context.spellbook.delay.into());
-        self.loop_state.multi_reason = Some("reading a book".to_owned());
-        self.loop_state.can_move_message = None;
-        self.action_context.spellbook.delay = 0;
+        self.set_multi_turn(self.context.action_context.spellbook.delay.into());
+        self.context.loop_state.multi_reason = Some("reading a book".to_owned());
+        self.context.loop_state.can_move_message = None;
+        self.context.action_context.spellbook.delay = 0;
     }
 
     /// Goes on studying, as an occupation: 1 if there is more.
     /// C: spell.c:learn()
     pub(crate) fn learn(&mut self) -> i32 {
         // The book may be gone; nobody notices until its end.
-        let book = self.action_context.spellbook.book;
+        let book = self.context.action_context.spellbook.book;
         let lenses = self
             .worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind == LENSES);
-        if self.action_context.spellbook.delay != 0 && lenses && self.rng.below(2) != 0 {
-            self.action_context.spellbook.delay += 1;
+        if self.context.action_context.spellbook.delay != 0 && lenses && self.rng.below(2) != 0 {
+            self.context.action_context.spellbook.delay += 1;
         }
         if self.confusion() {
             self.confused_book(book.expect("a book to be confused by"));
@@ -329,8 +328,8 @@ impl Game {
             self.lose_study_time();
             return 0;
         }
-        if self.action_context.spellbook.delay != 0 {
-            self.action_context.spellbook.delay += 1;
+        if self.context.action_context.spellbook.delay != 0 {
+            self.context.action_context.spellbook.delay += 1;
             return 1;
         }
         self.exercise(A_WIS, true);
@@ -415,8 +414,8 @@ impl Game {
         let object_class = self.object_types.types[book_type.index()];
         let level = i32::from(object_class.spell_level());
         let confused = self.confusion();
-        let continuing = self.action_context.spellbook.delay != 0
-            && self.action_context.spellbook.book == Some(book);
+        let continuing = self.context.action_context.spellbook.delay != 0
+            && self.context.action_context.spellbook.book == Some(book);
         let dull = self.object_types.description(book_type.index()) == Some("dull");
         if !confused && !self.has_property(SLEEP_RES) && dull {
             let mut dullness = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
@@ -453,7 +452,7 @@ impl Game {
                 return true;
             }
             let delay = i32::from(object_class.delay);
-            self.action_context.spellbook.delay = match level {
+            self.context.action_context.spellbook.delay = match level {
                 1 | 2 => -delay,
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
@@ -526,8 +525,8 @@ impl Game {
             };
             self.you(&format!("begin to {verb} the runes."));
         }
-        self.action_context.spellbook.book = Some(book);
-        self.action_context.spellbook.book_id = self.objects.get(book).id;
+        self.context.action_context.spellbook.book = Some(book);
+        self.context.action_context.spellbook.book_id = self.objects.get(book).id;
         self.set_occupation(OccupationAction::Learn, "studying", 0);
         true
     }
@@ -710,7 +709,8 @@ impl Game {
         let Some(spell) = self.get_spell() else {
             return ECMD_FAIL;
         };
-        self.loop_state
+        self.context
+            .loop_state
             .repeat_queue
             .push_back(QueuedCommand::Key(spell_letter(spell)));
         let object_type = self.spellbook[spell].id;
@@ -1290,9 +1290,9 @@ impl Game {
     /// C: spell.c:cast_chain_lightning()
     fn lightning_hits_monster(&mut self, monster: crate::game::MonsterId, at: Coord) {
         let Coord { x, y } = at;
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
+        self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let damage = self.ray_burns_monster(monster, 15, 2);
         if damage != 0 {
             // Assume the hero can sense their spell hitting monsters, because
@@ -1303,7 +1303,7 @@ impl Game {
                 let name = self.monster_name(monster);
                 let end = crate::combat::monster_missiles::exclamation(damage);
                 self.print_message(&format!("You shock {name}{end}"));
-                if !self.can_see_monster(monster) && !self.not_on_head {
+                if !self.can_see_monster(monster) && !self.context.not_on_head {
                     self.map_invisible(x, y);
                 }
             }
@@ -1314,9 +1314,9 @@ impl Game {
         if !self.monsters.get(monster).is_dead() {
             // Other monsters don't see this as an attack on a peaceful one;
             // a hider comes out.
-            let forced = std::mem::replace(&mut self.action_context.force_fight, true);
+            let forced = std::mem::replace(&mut self.context.action_context.force_fight, true);
             self.wake_up(monster, false);
-            self.action_context.force_fight = forced;
+            self.context.action_context.force_fight = forced;
         }
     }
 

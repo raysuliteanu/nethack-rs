@@ -369,12 +369,12 @@ impl Game {
         let (name, unique) = self.killer_name(monster);
         // Might need to fix up multi_reason if the monster caused the reason:
         // "killed by a ghoul, while paralyzed".
-        if let Some((id, reason)) = &self.loop_state.helpless_cause
+        if let Some((id, reason)) = &self.context.loop_state.helpless_cause
             && *id == m.id
-            && self.loop_state.multi_reason.as_ref() == Some(reason)
+            && self.context.loop_state.multi_reason.as_ref() == Some(reason)
         {
             let what = reason.split(' ').next().unwrap_or_default().to_owned();
-            self.loop_state.multi_reason = Some(what);
+            self.context.loop_state.multi_reason = Some(what);
         }
         // What the hero may rise as.
         self.hero.rises_as = if t.symbol == S_WRAITH {
@@ -415,7 +415,7 @@ impl Game {
     /// The hero dies of `killer`. Returns only if their life is saved.
     /// C: end.c:done()
     pub(crate) fn hero_dies(&mut self, how: Death, killer: Killer) {
-        self.loop_state.riding_accident = matches!(
+        self.context.loop_state.riding_accident = matches!(
             killer,
             Killer::An("riding accident") | Killer::By("riding accident")
         );
@@ -501,10 +501,10 @@ impl Game {
             self.clear_window(messages);
             self.cursor_on_hero();
             self.window.wait_synch();
-            if self.multi_turn > 0 {
+            if self.context.multi_turn > 0 {
                 self.set_multi_turn(0);
             }
-            if self.multi_turn == 0 {
+            if self.context.multi_turn == 0 {
                 self.hero.invulnerable = false;
                 self.hero.fell_asleep_at = 0;
             }
@@ -549,16 +549,16 @@ impl Game {
         if self.hero.properties[SICK].intrinsic & crate::hero::attributes::TIMEOUT == 1 {
             self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
-        self.loop_state.can_move_message =
+        self.context.loop_state.can_move_message =
             Some("You survived that attempt on your life.".to_owned());
-        self.action_context.hero_moved = false;
-        self.multi_turn = -1; // Can't move again during the current turn.
+        self.context.action_context.hero_moved = false;
+        self.context.multi_turn = -1; // Can't move again during the current turn.
         let doing = if self.role.species == PM_TOURIST {
             "being toyed with by Fate"
         } else {
             "attempting to cheat Death"
         };
-        self.loop_state.multi_reason = Some(doing.to_owned());
+        self.context.loop_state.multi_reason = Some(doing.to_owned());
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
             self.free_hero_from_trap(false);
         }
@@ -566,9 +566,9 @@ impl Game {
         self.hero.rises_as = NON_PM.0;
         self.hero.properties[UNCHANGING].intrinsic = 0;
         self.cursor_on_hero();
-        if !self.action_context.monster_moving {
+        if !self.context.action_context.monster_moving {
             // As C's `endmultishot()`: the current shot is the last.
-            let volley = &mut self.fight_state.volley;
+            let volley = &mut self.context.fight_state.volley;
             volley.count = volley.count.min(volley.index);
         }
         if let Some(monster) = self.hero.stuck_to {
@@ -647,15 +647,15 @@ impl Game {
             killer = Killer::Plain("quit while already on Charon's boat");
         }
         if how == Death::Starved
-            && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
+            && self.context.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
         {
-            self.loop_state.multi_reason = Some("fainted".to_owned());
+            self.context.loop_state.multi_reason = Some("fainted".to_owned());
         } else if how == Death::Petrified
-            && self.loop_state.multi_reason.as_deref() == Some("getting stoned")
+            && self.context.loop_state.multi_reason.as_deref() == Some("getting stoned")
         {
             // It prevented any last-second recovery, but it was not the cause.
-            self.loop_state.multi_reason = None;
-            self.multi_turn = 0;
+            self.context.loop_state.multi_reason = None;
+            self.context.multi_turn = 0;
         }
         // These affect score and/or bones.
         let taken = self.settle_debts_at_death(how == Death::Escaped, how == Death::Quit);
@@ -861,8 +861,8 @@ impl Game {
             (x, y) = (hero.x, hero.y);
         }
         let missiles = [
-            self.loop_state.thrown_object.take(),
-            self.loop_state.kicked_object.take(),
+            self.context.loop_state.thrown_object.take(),
+            self.context.loop_state.kicked_object.take(),
         ];
         for object in missiles.into_iter().flatten() {
             if self.objects.contains(object)
@@ -1044,9 +1044,9 @@ impl Game {
         room: usize,
     ) -> String {
         let mut story: String = killer_story(how, killer).chars().take(room).collect();
-        if helpless && self.multi_turn < 0 {
+        if helpless && self.context.multi_turn < 0 {
             let left = room - story.chars().count();
-            let reason = self.loop_state.multi_reason.as_ref();
+            let reason = self.context.loop_state.multi_reason.as_ref();
             let full = reason.map(|reason| format!(", while {reason}"));
             let full = full.filter(|text| text.len() < left);
             let brief = || Some(", while helpless".to_owned());
@@ -1351,7 +1351,7 @@ impl Game {
     /// C: end.c:delayed_killer()
     pub(crate) fn delayed_killer(&mut self, prop: u8, killer: Killer) {
         self.free_killer(prop);
-        self.loop_state.delayed_killers.push(DelayedKiller {
+        self.context.loop_state.delayed_killers.push(DelayedKiller {
             property: prop,
             proper: matches!(killer, Killer::By(_)),
             name: killer.name().to_owned(),

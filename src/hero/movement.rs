@@ -261,7 +261,7 @@ impl Game {
         // The rest only happens on entering; C checks `u.ushops_entered` here.
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.level.has_town
-            && !self.action_context.achievements.minetown_reached
+            && !self.context.action_context.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
             && self.level.in_town(nethack_data::support::coord::Coord {
                 x: hero_x,
@@ -270,7 +270,7 @@ impl Game {
         {
             const ACH_TOWN: i8 = 16;
             self.record_achievement(ACH_TOWN);
-            self.action_context.achievements.minetown_reached = true;
+            self.context.action_context.achievements.minetown_reached = true;
         }
         let entered = self.hero.entered_rooms;
         if room_chars(&entered).is_empty() && room_chars(&self.hero.entered_shops).is_empty() {
@@ -926,7 +926,8 @@ impl Game {
         // Boots of levitation do not help until they are fully on.
         let saved_extrinsic = self.hero.properties[LEVITATION].extrinsic;
         let boots_on = AfterMove::ArmorOn(crate::action::wear::ArmorSlot::Boots);
-        if self.loop_state.after_move == Some(boots_on) && saved_extrinsic.contains(W_ARMF) {
+        if self.context.loop_state.after_move == Some(boots_on) && saved_extrinsic.contains(W_ARMF)
+        {
             self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
             self.float_vs_flight();
         }

@@ -127,7 +127,7 @@ impl Game {
         if effects.contains(SPFX_WARN) {
             if artifact.target != 0 {
                 set(self, WARN_OF_MON);
-                let warned = &mut self.action_context.warning_type.object;
+                let warned = &mut self.context.action_context.warning_type.object;
                 if on {
                     *warned |= MonsterFlags2::from_bits_retain(artifact.target);
                 } else {
@@ -305,7 +305,7 @@ impl Game {
         let had_gloves = self.worn.gloves.is_some();
         let rings = |g: &Self| (g.worn.left_ring.is_some(), g.worn.right_ring.is_some());
         let had_rings = rings(self);
-        let nested = std::mem::replace(&mut self.loop_state.retouching_equipment, true);
+        let nested = std::mem::replace(&mut self.context.loop_state.retouching_equipment, true);
         if !nested {
             self.clear_bypasses();
         }
@@ -345,7 +345,7 @@ impl Game {
             self.self_touch_as("After losing your gloves, you");
         }
         if !nested {
-            self.loop_state.retouching_equipment = false;
+            self.context.loop_state.retouching_equipment = false;
             self.clear_bypasses();
         }
     }

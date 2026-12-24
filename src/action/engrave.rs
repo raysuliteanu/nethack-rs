@@ -456,7 +456,7 @@ impl Game {
         text.remembered = text.actual.clone();
         text.read = true;
         text.revealed = true;
-        if self.action_context.run_mode > 0 {
+        if self.context.action_context.run_mode > 0 {
             self.set_multi_turn(0);
         }
     }
@@ -903,8 +903,8 @@ impl Game {
             result: ECMD_OK,
             ..EngravingAttempt::default()
         };
-        self.multi_turn = 0;
-        self.loop_state.can_move_message = None;
+        self.context.multi_turn = 0;
+        self.context.loop_state.can_move_message = None;
         let Some(stylus) = self.get_object("write with", stylus_ok, false, true) else {
             return ECMD_CANCEL;
         };
@@ -1217,7 +1217,7 @@ impl Game {
             self.delete_engraving_at(x, y);
             attempt.refresh_display = true;
         }
-        let engraving = &mut self.action_context.engraving;
+        let engraving = &mut self.context.action_context.engraving;
         // What follows the end of the text stays there, also in save files.
         let text = text[..text.len().min(255)].iter().chain(&[0]);
         for (to, from) in engraving.text.iter_mut().zip(text) {
@@ -1228,7 +1228,7 @@ impl Game {
         engraving.kind = attempt.kind;
         engraving.position = self.hero.position;
         engraving.action_count = 0;
-        self.loop_state.engraving_by_hand = object.is_none();
+        self.context.loop_state.engraving_by_hand = object.is_none();
         self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
         if !attempt.post_engrave_text.is_empty() {
             let text = attempt.post_engrave_text.clone();
@@ -1275,23 +1275,23 @@ impl Game {
     pub(crate) fn engrave(&mut self) -> i32 {
         let position = self.hero.position;
         let (x, y) = (position.x, position.y);
-        if self.action_context.engraving.position != position {
+        if self.context.action_context.engraving.position != position {
             self.you("are unable to continue engraving.");
             return 0;
         }
-        let stylus = self.action_context.engraving.stylus;
+        let stylus = self.context.action_context.engraving.stylus;
         let held = stylus.is_some_and(|s| self.objects.object_chain(self.inventory).contains(&s));
-        if !self.loop_state.engraving_by_hand && !held {
+        if !self.context.loop_state.engraving_by_hand && !held {
             self.you("are unable to continue engraving.");
             return 0;
         }
-        let stylus = if self.loop_state.engraving_by_hand {
+        let stylus = if self.context.loop_state.engraving_by_hand {
             None
         } else {
             stylus
         };
-        let kind = self.action_context.engraving.kind;
-        let first_time = self.action_context.engraving.action_count == 0;
+        let kind = self.context.action_context.engraving.kind;
+        let first_time = self.context.action_context.engraving.action_count == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
         let (class, object_type) = stylus.map_or((0, ObjectTypeId(0)), |s| {
             let o = self.objects.get(s);
@@ -1302,8 +1302,8 @@ impl Game {
                 class == WEAPON_CLASS && (object_type != ATHAME || self.objects.get(s).cursed)
             });
         let marker = object_type == MAGIC_MARKER && kind == MARK;
-        self.action_context.engraving.action_count += 1;
-        let actions_done = self.action_context.engraving.action_count;
+        self.context.action_context.engraving.action_count += 1;
+        let actions_done = self.context.action_context.engraving.action_count;
         let mut rate = 10;
         if carving && (dulls_weapon || class == RING_CLASS || class == GEM_CLASS) {
             rate = 1;
@@ -1311,6 +1311,7 @@ impl Game {
             rate = rate.min(i32::from(self.objects.get(s).special) * 2);
         }
         let mut text: Vec<u8> = self
+            .context
             .action_context
             .engraving
             .text
@@ -1319,6 +1320,7 @@ impl Game {
             .map(|&c| c as u8)
             .collect();
         let start = self
+            .context
             .action_context
             .engraving
             .next_char
@@ -1341,7 +1343,7 @@ impl Game {
                     self.print_message(&format!("One of {name} gets dull."));
                 }
                 s = self.split_object(s, 1);
-                self.action_context.engraving.stylus = Some(s);
+                self.context.action_context.engraving.stylus = Some(s);
                 split = true;
             } else if first_time {
                 let name = self.your_object_name_capitalized(s);
@@ -1400,14 +1402,14 @@ impl Game {
         }
         if truncate && end < text.len() {
             text.truncate(end);
-            self.action_context.engraving.text[end] = 0;
+            self.context.action_context.engraving.text[end] = 0;
             let written = String::from_utf8_lossy(&text).into_owned();
             self.you(&format!("are only able to write \"{written}\"."));
         } else {
             truncate = false;
         }
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
-        let time = self.clock.moves - i64::from(self.multi_turn);
+        let time = self.clock.moves - i64::from(self.context.multi_turn);
         self.make_engraving_at(x, y, &buf, None, time, kind);
         let i = self.engraving_at(x, y).expect("just made");
         let engraving = &mut self.level.engravings[i];
@@ -1415,16 +1417,16 @@ impl Game {
         engraving.revealed = true;
         let more = end < text.len();
         if more {
-            self.action_context.engraving.next_char = Some(end);
+            self.context.action_context.engraving.next_char = Some(end);
         } else {
             if truncate {
                 self.you("cannot write any more.");
             } else if !first_time {
                 self.you(&format!("finish {finish_verb}."));
             }
-            self.action_context.engraving.text[0] = 0;
-            self.action_context.engraving.next_char = None;
-            self.action_context.engraving.stylus = None;
+            self.context.action_context.engraving.text[0] = 0;
+            self.context.action_context.engraving.next_char = None;
+            self.context.action_context.engraving.stylus = None;
         }
         if first_time {
             self.update_location(x, y);

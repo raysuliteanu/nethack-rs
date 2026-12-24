@@ -254,7 +254,8 @@ impl Game {
         }
         let extrinsic = self.hero.properties[p].extrinsic;
         let bits = worn & extrinsic;
-        let warned = p != WARN_OF_MON || !self.action_context.warning_type.object.is_empty();
+        let warned =
+            p != WARN_OF_MON || !self.context.action_context.warning_type.object.is_empty();
         self.objects
             .object_chain(self.inventory)
             .into_iter()
@@ -893,7 +894,7 @@ impl Game {
     /// C: artifact.c:glow_verb()
     /// C: artifact.c:glow_color()
     pub(super) fn warning_glow(&mut self, number: ArtifactNumber) -> String {
-        let verb = glow_verb(self.warned_monster_count);
+        let verb = glow_verb(self.context.warned_monster_count);
         format!("{verb}ing {}", self.glow_color(number))
     }
 
@@ -921,7 +922,7 @@ impl Game {
             return;
         }
         let name = self.bare_artifact_name(blade);
-        let warned = self.warned_monster_count;
+        let warned = self.context.warned_monster_count;
         let (old, new) = (glow_strength(warned), glow_strength(count));
         let blind = self.blind();
         let was = glow_verb(if blind { 0 } else { warned });

@@ -449,7 +449,7 @@ impl Game {
 
     /// C: apply.c:discard_broken_wand()
     fn discard_broken_wand(&mut self, wand: ObjectId) {
-        self.loop_state.current_wand = None;
+        self.context.loop_state.current_wand = None;
         if self.objects.contains(wand) {
             self.destroy_object(wand);
         }
@@ -463,7 +463,7 @@ impl Game {
         use crate::combat::explosions::{BlastLook, BlastSource};
         let hero = self.hero.position;
         // Destroying items might reset this.
-        self.loop_state.current_wand = Some(wand);
+        self.context.loop_state.current_wand = Some(wand);
         let o = self.objects.get_mut(wand);
         o.position = Coord {
             x: hero.x,
@@ -527,13 +527,13 @@ impl Game {
         // effects.
         let damage = self.rng.roll(damage);
         blast(self, damage, BlastLook::Magical);
-        self.loop_state.object_zapped = false;
+        self.context.loop_state.object_zapped = false;
         let (mut shop_damage, mut filled) = (false, false);
         // This makes it hit us last, so that we can see the action first.
         for direction in 0..=8 {
             let x = hero.x + i16::from(crate::command::XDIR[direction]);
             let y = hero.y + i16::from(crate::command::YDIR[direction]);
-            self.projectile_position = Coord { x, y };
+            self.context.projectile_position = Coord { x, y };
             if !crate::dungeon::level::is_on_map(x, y) {
                 continue;
             }
@@ -570,7 +570,7 @@ impl Game {
             }
         }
         // Potentially give post zap/break feedback.
-        if std::mem::take(&mut self.loop_state.object_zapped) {
+        if std::mem::take(&mut self.context.loop_state.object_zapped) {
             self.you_feel("shuddering vibrations.");
         }
         if shop_damage {

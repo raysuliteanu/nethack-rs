@@ -50,9 +50,10 @@ impl Game {
     /// C: zap.c:melt_ice_away()
     pub(crate) fn ice_melts_away(&mut self, at: Coord) {
         // What happens to a monster there isn't the hero's doing.
-        let monster_moving = std::mem::replace(&mut self.action_context.monster_moving, true);
+        let monster_moving =
+            std::mem::replace(&mut self.context.action_context.monster_moving, true);
         self.melt_ice(at, Some("Some ice melts away."));
-        self.action_context.monster_moving = monster_moving;
+        self.context.action_context.monster_moving = monster_moving;
     }
 
     /// The ice at `at` turns to water, which `message` (or a usual one)

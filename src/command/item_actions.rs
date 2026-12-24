@@ -39,7 +39,7 @@ impl Game {
     /// C: cmd.c:cmdq_peek()
     pub(crate) fn is_command_queued(&self, name: &str) -> bool {
         matches!(
-            self.loop_state.canned_queue.front(),
+            self.context.loop_state.canned_queue.front(),
             Some(&QueuedCommand::Command(command)) if EXTCMDLIST[command].name == name
         )
     }

@@ -66,7 +66,7 @@ impl Game {
         if !t.is_human() {
             if self.rng.below(30) == 0 || self.protected_from_shape_changers() {
                 self.change_were(monster);
-                self.loop_state.lycanthropy_changes += 1;
+                self.context.loop_state.lycanthropy_changes += 1;
             }
             return;
         }
@@ -84,7 +84,7 @@ impl Game {
             return;
         }
         self.change_were(monster);
-        self.loop_state.lycanthropy_changes += 1;
+        self.context.loop_state.lycanthropy_changes += 1;
         if !self.deaf() && !self.can_see_monster(monster) {
             let howler = match self.monsters.get(monster).species {
                 PM_WEREWOLF => "wolf",

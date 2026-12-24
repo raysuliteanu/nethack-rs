@@ -179,7 +179,7 @@ impl Game {
         }
         self.find_armor_class();
         if was_mimicking {
-            if self.multi_turn < 0 {
+            if self.context.multi_turn < 0 {
                 self.end_multi_turn(Some(""));
             }
             self.hero.appearance_type = 0;
@@ -919,7 +919,7 @@ impl Game {
             self.flags.female = self.hero.own_female;
         }
         // If stuck mimicking gold, stop immediately.
-        if self.multi_turn < 0
+        if self.context.multi_turn < 0
             && self.hero.appearance_type == crate::monster::creation::APPEARANCE_OBJECT
             && old_type.symbol != S_MIMIC
         {
@@ -1598,7 +1598,7 @@ impl Game {
         } else if self.monster_nearby() {
             return;
         }
-        self.loop_state.lycanthropy_changes += 1;
+        self.context.loop_state.lycanthropy_changes += 1;
         self.become_monster(lycanthropy);
     }
 
@@ -1717,7 +1717,7 @@ impl Game {
             }
             AD_STON => return self.cockatrice_hero_responds(monster, attack),
             AD_ENCH => {
-                if let Some(weapon) = self.fight_state.weapon {
+                if let Some(weapon) = self.context.fight_state.weapon {
                     self.drain_item(weapon, true);
                 }
                 return ATTACK_HIT;
@@ -1819,7 +1819,7 @@ impl Game {
             return ATTACK_HIT;
         }
         self.report_form(monster, "turns to stone!");
-        self.death_state.stoned = true;
+        self.context.death_state.stoned = true;
         self.hero_kills_monster(monster, XKILL_NOMSG);
         if self.monsters.get(monster).is_dead() {
             ATTACK_AGGRESSOR_DIED
@@ -2085,6 +2085,6 @@ impl Game {
             self.display.state.redraw_status = true;
         }
         // This has just done what that is meant to trigger.
-        self.loop_state.lycanthropy_changes = 0;
+        self.context.loop_state.lycanthropy_changes = 0;
     }
 }

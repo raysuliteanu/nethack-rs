@@ -146,7 +146,7 @@ impl Game {
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let hero = self.hero.position;
         let (x, y) = (hero.x + dx, hero.y + dy);
-        self.loop_state.kicked_location = Coord { x, y };
+        self.context.loop_state.kicked_location = Coord { x, y };
         // KMH -- Kicking boots always succeed.
         let power = if self.wears_kicking_boots() {
             99
@@ -200,7 +200,7 @@ impl Game {
         if let Some(monster) = monster {
             shown = self.glyph_at(x, y);
             if !self.may_kick_monster(monster, Coord { x, y }) {
-                return if self.action_context.hero_moved {
+                return if self.context.action_context.hero_moved {
                     ECMD_TIME
                 } else {
                     ECMD_OK
@@ -234,9 +234,9 @@ impl Game {
         {
             // Formatted object name matters only if the kick hurts.
             let name = self.killer_object_name(object);
-            self.loop_state.kicked_object = Some(object);
+            self.context.loop_state.kicked_object = Some(object);
             let kicked = self.kick_object(x, y);
-            self.loop_state.kicked_object = None;
+            self.context.loop_state.kicked_object = None;
             if !kicked {
                 self.kick_hurts(x, y, &name);
             } else if in_air {
@@ -255,16 +255,16 @@ impl Game {
     /// Whether the hero goes on to kick `monster` at `at`.
     /// C: dokick.c:maybe_kick_monster()
     fn may_kick_monster(&mut self, monster: MonsterId, at: Coord) -> bool {
-        let forced = self.action_context.force_fight;
-        self.projectile_position = at;
+        let forced = self.context.action_context.force_fight;
+        self.context.projectile_position = at;
         if !self.monsters.get(monster).peaceful || !self.can_spot_monster(monster) {
-            self.action_context.force_fight = true; // Attack even if invisible.
+            self.context.action_context.force_fight = true; // Attack even if invisible.
         }
         // Kicking might be halted by discovery of hidden monster, by player
         // declining to attack peaceful monster, or by passing out due to
         // encumbrance.
         let stopped = self.attack_is_stopped(monster, None) || self.overexertion();
-        self.action_context.force_fight = forced;
+        self.context.action_context.force_fight = forced;
         !stopped
     }
 
@@ -295,7 +295,7 @@ impl Game {
         }
         // Recoil if floating.
         if (self.is_air_plane(self.hero.level) || self.levitation())
-            && self.action_context.hero_moved
+            && self.context.action_context.hero_moved
         {
             let own = self.creature_type(Creature::Hero).corpse_weight as i32
                 + self.weight_cap()
@@ -405,7 +405,7 @@ impl Game {
         // We attack only with kicking attacks, ignoring any others.
         self.maybe_unparalyze_monster(monster);
         for attack in self.creature_type(Creature::Hero).attacks {
-            if self.multi_turn < 0 {
+            if self.context.multi_turn < 0 {
                 break; // If knocked out or such.
             }
             if attack.kind != AT_KICK {
@@ -762,7 +762,11 @@ impl Game {
     /// C: dokick.c:kick_object()
     /// C: dokick.c:really_kick_object()
     fn kick_object(&mut self, x: i16, y: i16) -> bool {
-        let object = self.loop_state.kicked_object.expect("something is kicked");
+        let object = self
+            .context
+            .loop_state
+            .kicked_object
+            .expect("something is kicked");
         let (kind, class) = {
             let o = self.objects.get(object);
             (o.kind, o.class)
@@ -853,7 +857,7 @@ impl Game {
         if self.objects.get(object).quantity > 1 {
             if !is_gold {
                 object = self.split_object(object, 1);
-                self.loop_state.kicked_object = Some(object);
+                self.context.loop_state.kicked_object = Some(object);
             } else if self.rng.below(20) != 0 {
                 if !self.deaf() {
                     self.print_message("Thwwpingg!");
@@ -1059,13 +1063,13 @@ impl Game {
         costly: Option<MonsterId>,
     ) {
         let is_gold = self.objects.get(object).class == COIN_CLASS;
-        let Coord { x, y } = self.projectile_position;
+        let Coord { x, y } = self.context.projectile_position;
         if let Some(monster) = monster {
             let m = self.monsters.get(monster);
             if m.is_shopkeeper && self.objects.get(object).location == crate::object::OBJ_MINVENT {
                 return; // Alert shopkeeper caught it.
             }
-            self.not_on_head = m.position != (Coord { x, y });
+            self.context.not_on_head = m.position != (Coord { x, y });
             // Caught, or hit and used up?
             if if is_gold {
                 self.gold_hits_monster(monster, object)
@@ -1222,7 +1226,7 @@ impl Game {
         if !self.is_watching_hero(monster) {
             return false;
         }
-        let Coord { x, y } = self.loop_state.kicked_location;
+        let Coord { x, y } = self.context.loop_state.kicked_location;
         if self.door_flags_at(x, y) & DOOR_WARNED != 0 {
             self.monster_yells(monster, "Halt, vandal!  You're under arrest!");
             self.anger_guards(false);

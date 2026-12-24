@@ -146,8 +146,8 @@ impl Game {
     /// The `,` command.
     /// C: hack.c:dopickup()
     pub(crate) fn pickup_command(&mut self) -> i32 {
-        let count = self.command_count;
-        self.multi_turn = 0;
+        let count = self.context.command_count;
+        self.context.multi_turn = 0;
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if !self.engulfer_has_things(engulfer) {
                 return ECMD_TIME;
@@ -311,7 +311,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.hero.properties[FUMBLING].intrinsic & crate::hero::attributes::TIMEOUT == 1
             && !self.options.instance_flags.defer_decor
-            && !self.loop_state.decor_fumble_override
+            && !self.context.loop_state.decor_fumble_override
         {
             // The hero is about to trip; that comes first.
             self.defer_decor(true);
@@ -372,12 +372,12 @@ impl Game {
     /// float above it.
     /// C: pickup.c:force_decor()
     pub(crate) fn force_decor(&mut self, via_probing: bool) {
-        self.loop_state.decor_fumble_override = true;
-        self.loop_state.decor_levitate_override = via_probing;
+        self.context.loop_state.decor_fumble_override = true;
+        self.context.loop_state.decor_levitate_override = via_probing;
         self.options.instance_flags.previous_decor = 0;
         self.describe_decor();
-        self.loop_state.decor_fumble_override = false;
-        self.loop_state.decor_levitate_override = false;
+        self.context.loop_state.decor_fumble_override = false;
+        self.context.loop_state.decor_levitate_override = false;
         let Coord { x, y } = self.hero.position;
         let terrain = self.terrain_at(x, y);
         self.level.memory[crate::dungeon::level::cell_index(x, y)].last_seen_terrain = terrain;
@@ -389,14 +389,14 @@ impl Game {
     /// C: pickup.c:pickup()
     pub(crate) fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
-        if autopickup && self.multi_turn < 0 && self.unaware() {
+        if autopickup && self.context.multi_turn < 0 && self.unaware() {
             self.options.instance_flags.previous_decor = 0;
             return 0;
         }
-        self.loop_state.pickup_encumbrance = 0;
+        self.context.loop_state.pickup_encumbrance = 0;
         let count = if what < 0 { i64::from(-what) } else { 0 };
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            self.loop_state.menu_classes.add(0);
+            self.context.loop_state.menu_classes.add(0);
             let head = self.monsters.get(engulfer).inventory;
             return self.pick_up_from(head, false, autopickup, count);
         }
@@ -405,7 +405,7 @@ impl Game {
         let object_here = self.level.objects_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
-            && (self.action_context.no_pickup
+            && (self.context.action_context.no_pickup
                 || !object_here
                 || (self.is_pool(hero_x, hero_y) && !self.underwater())
                 || self.is_lava(hero_x, hero_y))
@@ -424,7 +424,7 @@ impl Game {
             t.is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             self.describe_decor();
-            if (self.multi_turn != 0 && self.action_context.run_mode == 0)
+            if (self.context.multi_turn != 0 && self.context.action_context.run_mode == 0)
                 || (autopickup && !self.flags.autopickup)
                 || t.is_some_and(|t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
             {
@@ -434,7 +434,7 @@ impl Game {
         }
         // In the middle of some other action, or not picking up.
         let cannot_take = self.monster_types[self.hero.current_species.index()].cant_pick_up();
-        if (self.multi_turn != 0 && self.action_context.run_mode == 0)
+        if (self.context.multi_turn != 0 && self.context.action_context.run_mode == 0)
             || (autopickup && !self.flags.autopickup)
             || cannot_take
         {
@@ -446,13 +446,13 @@ impl Game {
         }
         // Anything here stops running.
         if object_here
-            && self.action_context.run_mode != 0
-            && self.action_context.run_mode != 8
-            && !self.action_context.no_pickup
+            && self.context.action_context.run_mode != 0
+            && self.context.action_context.run_mode != 8
+            && !self.context.action_context.no_pickup
         {
             self.set_multi_turn(0);
         }
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         self.pick_up_from(self.level.objects_at[index], true, autopickup, count)
     }
 
@@ -474,8 +474,8 @@ impl Game {
         if traditional && !autopickup {
             match self.pick_up_by_class(head, on_floor, count) {
                 ByClass::Cancelled => {
-                    self.loop_state.pickup_encumbrance = 0;
-                    self.loop_state.menu_classes.add(0);
+                    self.context.loop_state.pickup_encumbrance = 0;
+                    self.context.loop_state.menu_classes.add(0);
                     return 0;
                 }
                 ByClass::Picked { tried, picked } => {
@@ -581,7 +581,7 @@ impl Game {
                 }
             }
         }
-        let classes = &self.loop_state.menu_classes;
+        let classes = &self.context.loop_state.menu_classes;
         let by_curse_state = b"BUCX".iter().any(|&letter| classes.has(letter));
         for object in objects {
             let class = self.objects.get(object).class;
@@ -641,8 +641,8 @@ impl Game {
     ) -> i32 {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if !on_floor {
-            self.loop_state.pickup_encumbrance = 0;
-            self.loop_state.menu_classes.add(0);
+            self.context.loop_state.pickup_encumbrance = 0;
+            self.context.loop_state.menu_classes.add(0);
             return i32::from(tried);
         }
         if self.monster_types[self.hero.current_species.index()].hides_under() {
@@ -656,8 +656,8 @@ impl Game {
         if autopickup {
             self.check_here(n_picked > 0);
         }
-        self.loop_state.pickup_encumbrance = 0;
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.pickup_encumbrance = 0;
+        self.context.loop_state.menu_classes.add(0);
         i32::from(tried)
     }
 
@@ -675,7 +675,7 @@ impl Game {
             .filter(|&o| Some(o) != self.worn.chain)
             .count() as i32;
         if count != 0 {
-            if self.action_context.run_mode != 0 {
+            if self.context.action_context.run_mode != 0 {
                 self.set_multi_turn(0);
             }
             self.flush_screen(true);
@@ -996,12 +996,12 @@ impl Game {
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
             let hint = if !confirms_all {
-                self.loop_state.a_command_first_hint += 1;
-                (self.loop_state.a_command_first_hint == 1)
+                self.context.loop_state.a_command_first_hint += 1;
+                (self.context.loop_state.a_command_first_hint == 1)
                     .then_some("    (ignored unless some other choices are also picked)")
             } else if show_a {
-                self.loop_state.a_command_second_hint += 1;
-                (self.loop_state.a_command_second_hint == 1)
+                self.context.loop_state.a_command_second_hint += 1;
+                (self.context.loop_state.a_command_second_hint == 1)
                     .then_some("    (if no other choices are picked, 'a' is implied)")
             } else {
                 None
@@ -1176,7 +1176,7 @@ impl Game {
     /// Whether `object` is of a kind the menu is limited to.
     /// C: pickup.c:allow_category()
     pub(crate) fn allow_category(&mut self, object: ObjectId) -> bool {
-        let classes = self.loop_state.menu_classes.clone();
+        let classes = self.context.loop_state.menu_classes.clone();
         let buc_unknown = b"BUCX".iter().any(|&c| classes.has(c));
         let picked = classes.has(b'P');
         let unpaid = classes.has(b'u');
@@ -1276,10 +1276,10 @@ impl Game {
             object = self.split_object(object, count);
         }
         let object = self.pick_object(object);
-        self.loop_state.merging_into_wielded = self.worn.weapon == Some(object);
+        self.context.loop_state.merging_into_wielded = self.worn.weapon == Some(object);
         self.pickup_print_inventory(object, count, "lifting");
         self.adjust_ghostly_object(object);
-        self.loop_state.merging_into_wielded = false;
+        self.context.loop_state.merging_into_wielded = false;
         1
     }
 
@@ -1319,10 +1319,10 @@ impl Game {
     /// C: pickup.c:pickup_prinv()
     pub(super) fn pickup_print_inventory(&mut self, object: ObjectId, count: i64, verb: &str) {
         let near_load = self.near_capacity();
-        let prefix = if near_load == self.loop_state.pickup_encumbrance {
+        let prefix = if near_load == self.context.loop_state.pickup_encumbrance {
             None
         } else {
-            self.loop_state.pickup_encumbrance = near_load;
+            self.context.loop_state.pickup_encumbrance = near_load;
             load_prefix(near_load)
         };
         let prefix = prefix.map_or(String::new(), |p| format!("{p} {verb}"));

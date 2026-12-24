@@ -63,7 +63,7 @@ impl Game {
     /// C: uhitm.c:hmonas()
     pub(super) fn hero_attacks_in_form(&mut self, monster: MonsterId) {
         // Not used here but many of the attacks' effects need this.
-        self.fight_state.visible =
+        self.context.fight_state.visible =
             self.can_see_monster(monster) || self.monster_next_to_hero(monster);
         // With just one touch/claw/weapon attack, both rings matter; with more
         // than one, alternate right and left.
@@ -88,9 +88,9 @@ impl Game {
             first: true,
             weapon: None,
         };
-        self.fight_state.hand = 0;
-        self.fight_state.skip_brain_eating = false;
-        let at = self.projectile_position;
+        self.context.fight_state.hand = 0;
+        self.context.fight_state.skip_brain_eating = false;
+        let at = self.context.projectile_position;
         for i in 0..NATTK {
             // Target might have been knocked back so no longer in range, or
             // moved by reverting to a vampire.
@@ -104,7 +104,7 @@ impl Game {
             let attack = self
                 .choose_attack(Creature::Hero, defender, i, previous)
                 .attack;
-            if self.fight_state.skip_brain_eating
+            if self.context.fight_state.skip_brain_eating
                 && attack.kind == AT_TENT
                 && attack.damage_type == AD_DRIN
             {
@@ -152,13 +152,13 @@ impl Game {
             if cut
                 || self.monsters.get(monster).is_dead()
                 || !self.hero_polymorphed()
-                || self.multi_turn < 0
+                || self.context.multi_turn < 0
             {
                 break;
             }
         }
-        self.fight_state.visible = false;
-        self.fight_state.hand = 0;
+        self.context.fight_state.visible = false;
+        self.context.fight_state.hand = 0;
     }
 
     /// Attack `index` of the hero's form.
@@ -256,7 +256,7 @@ impl Game {
         let roll = self.rng.roll(20);
         let mut hit = needed > roll || self.hero.swallowed;
         if turn.many_weapons {
-            self.fight_state.hand += 1;
+            self.context.fight_state.hand += 1;
         }
         let alive = self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
         // The weapon might have been destroyed during the hit. Without one, the
@@ -468,7 +468,7 @@ impl Game {
         let mut unconcerned = by_hand && !self.can_be_strangled(Creature::Monster(monster));
         if target.sticks()
             || self.hero.swallowed
-            || self.not_on_head
+            || self.context.not_on_head
             || (by_hand && (self.worn.weapon.is_some() || !target.has_head()))
         {
             // Can't hold a holder, hug an engulfer from inside or a worm's
@@ -682,7 +682,7 @@ impl Game {
         let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         // Troll killed by Trollsbane won't auto-revive.
         if matches!(attack.kind, AT_WEAP | AT_CLAW) {
-            self.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
+            self.context.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
                 && self.wields_artifact(ART_TROLLSBANE);
         }
         // Dead without damage means already killed.
@@ -699,7 +699,7 @@ impl Game {
         } else if hit.damage != 0 {
             self.hero_killed(monster);
         }
-        self.corpses_never_revive = false;
+        self.context.corpses_never_revive = false;
         ATTACK_DEFENDER_DIED
     }
 
@@ -728,7 +728,7 @@ impl Game {
         if self.rng.below(10) >= 3 * protection {
             return false;
         }
-        if verbosely && self.fight_state.visible && self.can_see_monster(monster) {
+        if verbosely && self.context.fight_state.visible && self.can_see_monster(monster) {
             self.form_target(monster, "avoids harm.");
         }
         true
@@ -1176,10 +1176,10 @@ impl Game {
     /// C: eat.c:eat_brains()
     fn hero_eats_brain(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
         let t = self.monster_type_of(monster);
-        if self.not_on_head || !t.has_head() {
+        if self.context.not_on_head || !t.has_head() {
             self.form_target(monster, "doesn't seem harmed.");
             // Skip remaining attacks because they'll be just as harmless.
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
             hit.damage = 0;
             if !self.unchanging()
                 && t.index == i32::from(PM_GREEN_SLIME.0)
@@ -1251,7 +1251,7 @@ impl Game {
         }
         // Skip further attacks if amulet of life-saving got used up.
         if had_life_saving && self.which_armor(monster, W_AMUL).is_none() {
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
         }
     }
 
@@ -1272,7 +1272,7 @@ impl Game {
         }
         // UB-042, bug-compatible with C: `tailmiss` is the wrong way round, so
         // the hero can only wrap around a long worm's tail.
-        let tail_miss = !self.not_on_head;
+        let tail_miss = !self.context.not_on_head;
         if self.hero.stuck_to.is_none() && !tail_miss && self.rng.below(10) == 0 {
             if self.monster_slips_free(monster, attack) {
                 hit.damage = 0;
@@ -1697,7 +1697,7 @@ impl Game {
             self.monster_uses_up(monster, amulet);
         }
         self.update_hunger_state(false);
-        self.death_state.swallower = Some(Creature::Hero);
+        self.context.death_state.swallower = Some(Creature::Hero);
         self.hero_kills_monster(monster, XKILL_GIVEMSG | XKILL_NOCORPSE);
         if !self.monsters.get(monster).is_dead() {
             // Monster lifesaved.
@@ -1724,9 +1724,9 @@ impl Game {
                     turns *= 2;
                 }
                 self.set_multi_turn(-turns);
-                self.loop_state.multi_reason = Some("digesting something".to_owned());
+                self.context.loop_state.multi_reason = Some("digesting something".to_owned());
                 // Possible intrinsic once totally digested.
-                self.loop_state.after_move = Some(AfterMove::FinishDigestion(species));
+                self.context.loop_state.after_move = Some(AfterMove::FinishDigestion(species));
             } else {
                 self.print_message(&finished);
             }
@@ -1741,10 +1741,10 @@ impl Game {
                 self.exercise(A_CON, true);
             }
             if turns != 0 {
-                self.loop_state.can_move_message = Some(finished);
+                self.context.loop_state.can_move_message = Some(finished);
             }
         }
-        self.death_state.swallower = None;
+        self.context.death_state.swallower = None;
         self.end_hero_engulfing();
     }
 

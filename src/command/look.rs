@@ -330,7 +330,7 @@ impl Game {
         if class == COIN_CLASS {
             self.objects.get_mut(object).quantity = 2; // To force pluralization.
         } else if kind == SLIME_MOLD {
-            self.objects.get_mut(object).special = self.action_context.current_fruit as i8;
+            self.objects.get_mut(object).special = self.context.action_context.current_fruit as i8;
         }
         let shown = mimic
             .and_then(|m| self.monsters.get(m).extensions.as_ref())
@@ -530,7 +530,7 @@ impl Game {
             ways.push(if self.hallucination() {
                 "paranoid delusion".to_owned()
             } else {
-                let warned = &self.action_context.warning_type;
+                let warned = &self.context.action_context.warning_type;
                 let t = self.monster_type_of(monster);
                 let kinds = (warned.object | warned.polymorphed) & t.flags2;
                 let whom = if kinds.intersects(M2_HUMAN) {
@@ -1245,7 +1245,7 @@ impl Game {
         let far = self.distance_to_hero(x, y) > near_distance
             || (!self.display.vision.can_see_location(x, y)
                 && (!self.hero_at(x, y) || self.levitation()));
-        if far && !self.loop_state.decor_levitate_override {
+        if far && !self.context.loop_state.decor_levitate_override {
             return self.water_body_name(x, y);
         }
         // How soon it melts, if it does.
@@ -1405,7 +1405,7 @@ impl Game {
         let choice = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => Some(key),
             Some(_) => {
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
                 None
             }
             None if quick => Some(b'y'),

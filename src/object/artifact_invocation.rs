@@ -615,13 +615,13 @@ impl Game {
                     );
                 }
             }
-            if traps != self.loop_state.master_key_trap_warn_count {
+            if traps != self.context.loop_state.master_key_trap_warn_count {
                 let heat = HEAT[(traps as usize).min(HEAT.len() - 1)];
                 let end = if traps > 3 { '!' } else { '.' };
                 self.print_message_the(&format!("Key feels {heat}{end}"));
             }
         }
-        self.loop_state.master_key_trap_warn_count = traps;
+        self.context.loop_state.master_key_trap_warn_count = traps;
     }
 
     /// Whether there is a trap at (`x`, `y`), or in its door or a box, that the

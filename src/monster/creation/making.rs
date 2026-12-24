@@ -352,7 +352,7 @@ impl Game {
             }
             self.new_corpse_species(monster).corpse_species = species;
         } else if appearance_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
-            let fruit = self.action_context.current_fruit;
+            let fruit = self.context.action_context.current_fruit;
             self.new_corpse_species(monster).corpse_species = fruit;
             self.flags.made_fruit = true;
         } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
@@ -459,7 +459,7 @@ impl Game {
             self.you_see(&format!("{name} {verb} under {place}."));
             self.options.instance_flags.last_msg =
                 crate::combat::monster_attacks_monster::PLNMSG_HIDE_UNDER;
-            self.loop_state.last_hider_id = m.id;
+            self.context.loop_state.last_hider_id = m.id;
         }
         if undetected != m.undetected {
             self.update_location(x, y);
@@ -879,8 +879,9 @@ impl Game {
             }
         } else if species_index == PM_WIZARD_OF_YENDOR {
             self.monster_mut(monster).is_wizard = true;
-            self.action_context.wizard_count += 1;
-            if self.action_context.wizard_count == 1 && self.topology.is_named(hero_level, "earth")
+            self.context.action_context.wizard_count += 1;
+            if self.context.action_context.wizard_count == 1
+                && self.topology.is_named(hero_level, "earth")
             {
                 item_type = SPE_DIG;
             }
@@ -1035,7 +1036,7 @@ impl Game {
                 self.report_new_monster(monster, !creation_flags.contains(MM_NOEXCLAM));
             }
             // If discernable and a threat, stop fiddling while Rome burns.
-            if self.loop_state.occupation.is_some() {
+            if self.context.loop_state.occupation.is_some() {
                 self.monster_acts_watched(monster, false);
             }
         }

@@ -208,19 +208,21 @@ impl Game {
     /// Forgets the last stack split.
     /// C: mkobj.c:clear_splitobjs()
     pub(crate) fn clear_split_objects(&mut self) {
-        self.action_context.object_split.parent_id = 0;
-        self.action_context.object_split.child_id = 0;
+        self.context.action_context.object_split.parent_id = 0;
+        self.context.action_context.object_split.child_id = 0;
     }
 
     /// Whether `object` was just split off a stack.
     fn just_split(&self, object: ObjectId) -> bool {
         let id = self.objects.get(object).id;
-        id != 0 && id == self.action_context.object_split.child_id
+        id != 0 && id == self.context.action_context.object_split.child_id
     }
 
     /// Whether stack `slot` is what the last split came from.
     fn split_from(&self, slot: Option<ObjectId>) -> bool {
-        slot.is_some_and(|s| self.objects.get(s).id == self.action_context.object_split.parent_id)
+        slot.is_some_and(|s| {
+            self.objects.get(s).id == self.context.action_context.object_split.parent_id
+        })
     }
 
     /// Whether a stack of `object` can be split, with a letter free.
@@ -247,7 +249,7 @@ impl Game {
     /// The `w` command.
     /// C: wield.c:dowield()
     pub(crate) fn wield_command(&mut self) -> i32 {
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
@@ -367,7 +369,7 @@ impl Game {
     /// The `x` command: swaps the primary and alternate weapons.
     /// C: wield.c:doswapweapon()
     pub(crate) fn swap_weapon_command(&mut self) -> i32 {
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
@@ -408,7 +410,7 @@ impl Game {
     /// C: wield.c:doquiver_core()
     pub(crate) fn quiver_core(&mut self, verb: &str) -> i32 {
         let was_two_weapon = self.hero.two_weapon;
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         if self.inventory.is_none() {
             self.you("have nothing to ready for firing.");
             return ECMD_OK;

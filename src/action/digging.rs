@@ -129,7 +129,8 @@ impl Game {
     /// Whether the hero is busy digging.
     /// C: dig.c:is_digging()
     pub(crate) fn is_digging(&self) -> bool {
-        self.loop_state
+        self.context
+            .loop_state
             .occupation
             .as_ref()
             .is_some_and(|o| o.action == OccupationAction::Dig)
@@ -353,20 +354,20 @@ impl Game {
             return;
         };
         let here = self.hero.level;
-        self.loop_state.did_dig_message = false;
-        let dig = &self.action_context.digging;
+        self.context.loop_state.did_dig_message = false;
+        let dig = &self.context.action_context.digging;
         let resumed = dig.position == Coord { x, y } && dig.level == here && !dig.down;
-        self.action_context.digging.quiet = false;
+        self.context.action_context.digging.quiet = false;
         if resumed {
-            let how = if self.action_context.digging.chew {
+            let how = if self.context.action_context.digging.chew {
                 "begin"
             } else {
                 "continue"
             };
             self.you(&format!("{how} {}.", target.action()));
-            self.action_context.digging.chew = false;
+            self.context.action_context.digging.chew = false;
         } else {
-            let dig = &self.action_context.digging;
+            let dig = &self.context.action_context.digging;
             if self.flags.autodig
                 && target == DigTarget::Rock
                 && !dig.down
@@ -374,10 +375,10 @@ impl Game {
                 && (dig.last_dig_time..=dig.last_dig_time + 2).contains(&self.clock.moves)
             {
                 // Avoid messages if repeated autodigging.
-                self.loop_state.did_dig_message = true;
-                self.action_context.digging.quiet = true;
+                self.context.loop_state.did_dig_message = true;
+                self.context.action_context.digging.quiet = true;
             }
-            let dig = &mut self.action_context.digging;
+            let dig = &mut self.context.action_context.digging;
             dig.down = false;
             dig.chew = false;
             dig.warned = false;
@@ -408,8 +409,8 @@ impl Game {
             // You ought to be able to let go; tough luck.
             let turns = self.rng.dice(2, 2);
             self.set_multi_turn(-turns);
-            self.loop_state.multi_reason = Some("stuck in a spider web".to_owned());
-            self.loop_state.can_move_message = Some("You pull free.".to_owned());
+            self.context.loop_state.multi_reason = Some("stuck in a spider web".to_owned());
+            self.context.loop_state.can_move_message = Some("You pull free.".to_owned());
         } else if terrain == Terrain::IronBars {
             self.print_message("Clang!");
             self.wake_nearby_monsters(false);
@@ -494,11 +495,11 @@ impl Game {
             self.print_message(&format!("{what} merely scratches the {surface}."));
             self.hero_wipe_engraving(3);
         } else {
-            let dig = &self.action_context.digging;
+            let dig = &self.context.action_context.digging;
             if dig.position == hero && dig.level == here && dig.down {
                 self.you(&format!("continue {digging_verb} downward."));
             } else {
-                let dig = &mut self.action_context.digging;
+                let dig = &mut self.context.action_context.digging;
                 dig.chew = false;
                 dig.down = true;
                 dig.warned = false;
@@ -511,7 +512,7 @@ impl Game {
                     self.add_damage(hero.x, hero.y, SHOP_PIT_COST);
                 }
             }
-            self.loop_state.did_dig_message = false;
+            self.context.loop_state.did_dig_message = false;
             self.set_occupation(OccupationAction::Dig, digging_verb, 0);
         }
     }
@@ -600,7 +601,7 @@ impl Game {
 
     /// Forgets where the hero was digging.
     fn reset_digging(&mut self) {
-        let dig = &mut self.action_context.digging;
+        let dig = &mut self.context.action_context.digging;
         dig.effort = 0;
         dig.level.dungeon = 0;
         dig.level.level = 0;
@@ -614,7 +615,7 @@ impl Game {
 
     /// Digging here won't be resumed.
     fn finish_digging(&mut self) {
-        let dig = &mut self.action_context.digging;
+        let dig = &mut self.context.action_context.digging;
         dig.level.dungeon = 0;
         dig.level.level = -1;
     }
@@ -622,8 +623,8 @@ impl Game {
     /// The hero digs on: whether they go on doing so.
     /// C: dig.c:dig()
     pub(crate) fn dig(&mut self) -> bool {
-        let Coord { x, y } = self.action_context.digging.position;
-        let down = self.action_context.digging.down;
+        let Coord { x, y } = self.context.action_context.digging.position;
+        let down = self.context.action_context.digging.down;
         let hero = self.hero.position;
         // Perhaps a nymph stole your pick-axe while you were busy digging, or
         // perhaps you teleported away.
@@ -639,7 +640,10 @@ impl Game {
         } else {
             (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1
         };
-        if self.hero.swallowed || self.action_context.digging.level != self.hero.level || !near {
+        if self.hero.swallowed
+            || self.context.action_context.digging.level != self.hero.level
+            || !near
+        {
             return false;
         }
         let pick = self.is_pick(tool);
@@ -679,11 +683,11 @@ impl Game {
             - self.greatest_erosion(tool)
             + i32::from(self.hero.damage_bonus);
         // C doubles all the effort so far, not only this turn's.
-        effort += self.action_context.digging.effort;
+        effort += self.context.action_context.digging.effort;
         if self.race.species == PM_DWARF {
             effort *= 2;
         }
-        self.action_context.digging.effort = effort;
+        self.context.action_context.digging.effort = effort;
         if down {
             return self.dig_into_floor(tool, check);
         }
@@ -708,11 +712,11 @@ impl Game {
         {
             return false; // Statue or boulder got taken.
         }
-        if !self.loop_state.did_dig_message {
+        if !self.context.loop_state.did_dig_message {
             let what = target.map_or("", DigTarget::name);
             self.you(&format!("hit the {what} with all your might."));
             self.wake_nearby_monsters(false);
-            self.loop_state.did_dig_message = true;
+            self.context.loop_state.did_dig_message = true;
         }
         true
     }
@@ -753,7 +757,7 @@ impl Game {
         let hero = self.hero.position;
         let trap = self.trap_at(hero);
         let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
-        let effort = self.action_context.digging.effort;
+        let effort = self.context.action_context.digging.effort;
         if effort > 250 || kind == Some(HOLE) {
             self.dig_hole(false, false, hero);
             self.reset_digging();
@@ -793,7 +797,7 @@ impl Game {
                     self.free_hero_from_trap(true); // Maybe Lev or Fly.
                 }
                 // We haven't made any progress toward a pit yet.
-                self.action_context.digging.effort = 0;
+                self.context.action_context.digging.effort = 0;
                 return false;
             } else if check == DigCheck::DestroysTrap {
                 let t = &self.level.traps[trap];
@@ -805,7 +809,7 @@ impl Game {
                     self.you(&format!("destroy {name} with {what}."));
                 }
                 self.delete_trap(trap);
-                self.action_context.digging.effort = 0;
+                self.context.action_context.digging.effort = 0;
                 return false;
             }
         }
@@ -924,7 +928,7 @@ impl Game {
             self.unblock_point(x, y); // Vision: can see through.
         }
         self.feel_or_update_location(x, y);
-        if !self.action_context.digging.quiet && !text.is_empty() {
+        if !self.context.action_context.digging.quiet && !text.is_empty() {
             self.print_message(&text); // After newsym.
         }
         if let Some(damage) = damage {
@@ -956,8 +960,8 @@ impl Game {
     /// The hero is done digging for now.
     /// C: dig.c:dig(), at cleanup
     fn stop_digging(&mut self) {
-        self.action_context.digging.last_dig_time = self.clock.moves;
-        self.action_context.digging.quiet = false;
+        self.context.action_context.digging.last_dig_time = self.clock.moves;
+        self.context.action_context.digging.quiet = false;
         self.finish_digging();
     }
 
@@ -1102,7 +1106,7 @@ impl Game {
         if watchman.is_none() {
             return;
         }
-        if zap || self.action_context.digging.warned {
+        if zap || self.context.action_context.digging.warned {
             self.verbalize("Halt, vandal!  You're under arrest!");
             let deaf = self.deaf();
             self.anger_guards(deaf);
@@ -1117,7 +1121,7 @@ impl Game {
                 "fountain"
             };
             self.verbalize(&format!("Hey, stop damaging that {what}!"));
-            self.action_context.digging.warned = true;
+            self.context.action_context.digging.warned = true;
         }
         if self.is_digging() {
             self.stop_occupation();
@@ -1131,7 +1135,7 @@ impl Game {
         let at = Coord { x, y };
         let boulder = self.boulder_at(x, y);
         let you = self.creature_type(Creature::Hero);
-        if self.action_context.digging.down {
+        if self.context.action_context.digging.down {
             // Not continuing previous dig (with pick-axe).
             self.forget_digging();
         }
@@ -1141,7 +1145,7 @@ impl Game {
         let tree = self.level.is_tree(terrain);
         let rock = terrain.is_obstructed();
         let effort = i32::from(self.hero.damage_bonus);
-        let digging = &self.action_context.digging;
+        let digging = &self.context.action_context.digging;
         if boulder.is_none()
             && ((rock && !self.may_dig(x, y)) || (bars && cell.door_flags & W_NONDIGGABLE != 0))
         {
@@ -1163,7 +1167,7 @@ impl Game {
         }
         if !digging.chew || digging.position != at || digging.level != self.hero.level {
             let hero_level = self.hero.level;
-            let digging = &mut self.action_context.digging;
+            let digging = &mut self.context.action_context.digging;
             digging.down = false;
             digging.chew = true;
             digging.warned = false;
@@ -1191,8 +1195,8 @@ impl Game {
             self.watchman_sees_digging(None, x, y, false);
             return true;
         }
-        self.action_context.digging.effort += 30 + effort;
-        if self.action_context.digging.effort <= 100 {
+        self.context.action_context.digging.effort += 30 + effort;
+        if self.context.action_context.digging.effort <= 100 {
             if self.flags.verbose {
                 let what = if boulder.is_some() {
                     "boulder"
@@ -1315,7 +1319,7 @@ impl Game {
 
     /// Forgets what the hero was digging at.
     fn forget_digging(&mut self) {
-        self.action_context.digging = crate::option_defaults::context().digging;
+        self.context.action_context.digging = crate::option_defaults::context().digging;
     }
 
     /// A random fruit falls from a tree to (`x`, `y`).
@@ -2064,7 +2068,7 @@ impl Game {
                 continue; // The chain, which went when the ball was buried.
             }
             if let Some(shopkeeper) = owner
-                && !self.action_context.monster_moving
+                && !self.context.action_context.monster_moving
             {
                 let peaceful = !self.is_angry(shopkeeper);
                 loss += self.steal_from_shop(object, x, y, peaceful, true);

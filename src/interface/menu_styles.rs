@@ -190,12 +190,12 @@ impl Game {
                     }
                     b'm' => wants_menu = true,
                     _ if CATEGORIES.contains(&symbol) => {
-                        self.loop_state.menu_classes.add(i32::from(symbol));
+                        self.context.loop_state.menu_classes.add(i32::from(symbol));
                         filtered = true;
                     }
                     _ if symbols.contains(&symbol) => {
                         let class = object_class_from_char(symbol as i8);
-                        self.loop_state.menu_classes.add(i32::from(class));
+                        self.context.loop_state.menu_classes.add(i32::from(class));
                         chosen.classes.push(class);
                     }
                     _ => {
@@ -228,7 +228,7 @@ impl Game {
             Task::TakeOff => self.is_worn(object),
             Task::Identify => self.not_fully_identified(object),
             Task::PutIn => {
-                let container = self.loop_state.current_container;
+                let container = self.context.loop_state.current_container;
                 container.is_some_and(|container| container != object)
             }
             Task::Drop | Task::TakeOut => true,
@@ -282,7 +282,7 @@ impl Game {
             self.you(&format!("have nothing to {verb}."));
             return ClassChoice::Finished(0);
         }
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         let carried = self.objects.object_chain(self.inventory);
         let is_limited = matches!(task, Task::TakeOff | Task::Identify);
         // Priests see the curse state of all they carry.
@@ -346,7 +346,7 @@ impl Game {
                 b'A' => {}
                 b'm' => wants_menu = true,
                 _ if CATEGORIES.contains(&symbol) => {
-                    self.loop_state.menu_classes.add(i32::from(symbol));
+                    self.context.loop_state.menu_classes.add(i32::from(symbol));
                     last_category = Some(symbol);
                 }
                 _ if !is_class => {
@@ -355,7 +355,7 @@ impl Game {
                 }
                 _ => {
                     if !classes.contains(&class) {
-                        self.loop_state.menu_classes.add(i32::from(class));
+                        self.context.loop_state.menu_classes.add(i32::from(class));
                         classes.push(class);
                     }
                 }
@@ -413,13 +413,13 @@ impl Game {
         limit: i32,
         category: Option<u8>,
     ) -> i32 {
-        let container = self.loop_state.current_container;
+        let container = self.context.loop_state.current_container;
         let head = |game: &Self| match (task, container) {
             (Task::TakeOut, Some(container)) => game.objects.get(container).contents,
             _ => game.inventory,
         };
         let uses_container = matches!(task, Task::PutIn | Task::TakeOut);
-        let by_category = self.loop_state.menu_classes.has_category();
+        let by_category = self.context.loop_state.menu_classes.has_category();
         let chain = self.objects.object_chain(head(self));
         let sorted = self.sort_loot(&chain, SORTLOOT_INVLET);
         let mut everything = everything;
@@ -490,8 +490,8 @@ impl Game {
                         everything |= answer == b'a';
                         let result = self.do_task(task, chosen);
                         if result <= 0 {
-                            let gone =
-                                uses_container && self.loop_state.current_container.is_none();
+                            let gone = uses_container
+                                && self.context.loop_state.current_container.is_none();
                             if !gone && chosen != object {
                                 self.unsplit_object(chosen);
                             }

@@ -955,7 +955,9 @@ impl Game {
         let shop_room = self.level.room(reference).clone();
         let mut special_spot = 0;
         let mut stock_count = 0;
-        if self.action_context.tribute.enabled && !self.action_context.tribute.book_stocked {
+        if self.context.action_context.tribute.enabled
+            && !self.context.action_context.tribute.book_stocked
+        {
             // Of the spots that will get stock, single out one at random.
             for spot_x in shop_room.low_x..=shop_room.high_x {
                 for spot_y in shop_room.low_y..=shop_room.high_y {
@@ -1276,7 +1278,7 @@ impl Game {
             && (shop_kind.name == "rare books" || shop_kind.name == "second-hand bookstore")
         {
             self.make_object_at(SPE_NOVEL, spot_x, spot_y, false, false);
-            self.action_context.tribute.book_stocked = true;
+            self.context.action_context.tribute.book_stocked = true;
             return;
         }
         if self.rng.below(100) < self.topology.depth(self.hero.level)

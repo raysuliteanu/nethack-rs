@@ -49,7 +49,7 @@ impl Game {
     /// C: trap.c:launch_in_progress()
     /// C: trap.c:force_launch_placement()
     pub(crate) fn place_rolling_boulder(&mut self) {
-        if let Some((boulder, at)) = self.loop_state.rolling_boulder.take() {
+        if let Some((boulder, at)) = self.context.loop_state.rolling_boulder.take() {
             self.objects.get_mut(boulder).trapped = false;
             self.place_object(boulder, at.x, at.y);
         }
@@ -90,7 +90,7 @@ impl Game {
     /// C: shk.c:finish_paybill()
     pub(crate) fn finish_settling_debts(&mut self) {
         let hero = self.hero.position;
-        let (shopkeeper, at) = match self.loop_state.repossessor {
+        let (shopkeeper, at) = match self.context.loop_state.repossessor {
             Some((shopkeeper, at)) => (Some(shopkeeper), at),
             None => (None, hero),
         };
@@ -771,7 +771,7 @@ impl Game {
     /// C: bones.c:resetobjs()
     fn make_ordinary(&mut self, object: ObjectId) {
         self.keep_fruit(object);
-        let prizes = &self.action_context.achievements;
+        let prizes = &self.context.action_context.achievements;
         let is_prize = [prizes.mines_prize_id, prizes.sokoban_prize_id].contains(&object.0);
         let o = self.objects.get_mut(object);
         match o.kind {

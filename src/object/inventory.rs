@@ -891,7 +891,7 @@ impl Game {
             {
                 return key;
             }
-            self.loop_state.canned_queue.clear();
+            self.context.loop_state.canned_queue.clear();
             return 0;
         }
         self.display_pick_inventory(lets, None, None, false, want_reply)
@@ -912,11 +912,11 @@ impl Game {
         let saved_sort_order = self.flags.sortloot;
         if in_use {
             self.flags.sortloot = b'i' as i8;
-            self.loop_state.in_use_label = label;
+            self.context.loop_state.in_use_label = label;
         }
         let c = self.display_inventory(lets, menu_mode);
         self.flags.sortloot = saved_sort_order;
-        self.loop_state.in_use_label = None;
+        self.context.loop_state.in_use_label = None;
         self.options.instance_flags.force_invmenu = saved_force_menu;
         if c != 0 && c != 0x1b {
             let found = self.inventory_object_at(c);
@@ -1248,7 +1248,11 @@ impl Game {
                     1 => "Miscellaneous",
                     2 => "Worn Armor",
                     3 => "Wielded/Readied Weapons",
-                    _ => self.loop_state.in_use_label.unwrap_or("Accessories"),
+                    _ => self
+                        .context
+                        .loop_state
+                        .in_use_label
+                        .unwrap_or("Accessories"),
                 };
                 self.add_menu_heading(win, text);
                 lines.push(0);
@@ -1686,8 +1690,8 @@ impl Game {
             self.print_inventory_item("Moving:", b, 0);
         }
         if splitting.is_some() {
-            self.action_context.object_split.parent_id = 0;
-            self.action_context.object_split.child_id = 0;
+            self.context.action_context.object_split.parent_id = 0;
+            self.context.action_context.object_split.child_id = 0;
         }
         self.update_inventory();
         ECMD_OK
@@ -2252,7 +2256,7 @@ impl Game {
         let mut queued_count = None;
         if let Some(QueuedCommand::Int(n)) = queued {
             if !allow_count {
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
                 return None;
             }
             queued_count = Some(i64::from(n));
@@ -2261,7 +2265,7 @@ impl Game {
                 None => return None,
                 // A second count.
                 Some(QueuedCommand::Int(_)) => {
-                    self.loop_state.canned_queue.clear();
+                    self.context.loop_state.canned_queue.clear();
                     return None;
                 }
                 _ => {}
@@ -2283,7 +2287,7 @@ impl Game {
                         .map(Chosen::Object)
                 };
                 if found.is_none() {
-                    self.loop_state.canned_queue.clear();
+                    self.context.loop_state.canned_queue.clear();
                 }
                 // A count the stack does not have takes all of it.
                 if let (Some(Chosen::Object(o)), Some(n)) = (found, queued_count)
@@ -2295,7 +2299,7 @@ impl Game {
                 return found;
             }
             Some(_) => {
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
                 return None;
             }
         }
@@ -2364,7 +2368,7 @@ impl Game {
             } else {
                 format!("What do you want to {word}? [{shown} or ?*]")
             };
-            letter = if self.loop_state.repeating_command {
+            letter = if self.context.loop_state.repeating_command {
                 self.read_command_char()
             } else if self.options.instance_flags.force_invmenu {
                 if forced {
@@ -2486,15 +2490,17 @@ impl Game {
             }
             // The amount of money may have changed.
             self.display.state.update_status = true;
-            if object.is_some() && !self.loop_state.repeating_command {
+            if object.is_some() && !self.context.loop_state.repeating_command {
                 if let Some(n) = count
                     && n > 0
                 {
-                    self.loop_state
+                    self.context
+                        .loop_state
                         .repeat_queue
                         .push_back(QueuedCommand::Int(n as i32));
                 }
-                self.loop_state
+                self.context
+                    .loop_state
                     .repeat_queue
                     .push_back(QueuedCommand::Key(letter));
             }
@@ -2502,14 +2508,14 @@ impl Game {
                 Some(o) if count.is_some_and(|n| n > self.objects.get(o).quantity) => {
                     let quantity = self.objects.get(o).quantity;
                     self.you(&format!("don't have that many!  You have only {quantity}."));
-                    if self.loop_state.repeating_command {
+                    if self.context.loop_state.repeating_command {
                         return None;
                     }
                 }
                 Some(o) => break (o, count),
                 None => {
                     self.you("don't have that object.");
-                    if self.loop_state.repeating_command {
+                    if self.context.loop_state.repeating_command {
                         return None;
                     }
                 }
@@ -2666,7 +2672,7 @@ impl Game {
         };
         let o = self.objects.get(object);
         let (x, y) = (o.position.x, o.position.y);
-        if !self.action_context.monster_moving && self.is_costly_spot(x, y) {
+        if !self.context.action_context.monster_moving && self.is_costly_spot(x, y) {
             let room = self.level.in_rooms(x, y, None).first().copied();
             if room.is_some_and(|room| self.hero.rooms.contains(&room)) {
                 self.add_to_bill(object, false, false, false);
@@ -2824,9 +2830,9 @@ impl Game {
                 crate::timer::TimerArg::Object(object),
             );
         }
-        if self.action_context.tin.tin == Some(object) {
-            self.action_context.tin.tin = None;
-            self.action_context.tin.tin_id = 0;
+        if self.context.action_context.tin.tin == Some(object) {
+            self.context.action_context.tin.tin = None;
+            self.context.action_context.tin.tin_id = 0;
         }
     }
 
@@ -2941,7 +2947,7 @@ impl Game {
             _ => {}
         }
         // "Special achievements".
-        let prizes = &mut self.action_context.achievements;
+        let prizes = &mut self.context.action_context.achievements;
         let achievement = if id == prizes.mines_prize_id {
             prizes.mines_prize_id = 0;
             Some(MINES_PRIZE)

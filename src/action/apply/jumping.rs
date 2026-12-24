@@ -29,7 +29,7 @@ fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
-            .jump_obstacle(Coord { x, y }, game.loop_state.jumping_is_magic)
+            .jump_obstacle(Coord { x, y }, game.context.loop_state.jumping_is_magic)
             .is_none()
 }
 
@@ -120,7 +120,7 @@ impl Game {
         }
         self.print_message("Where do you want to jump?");
         let mut spot = self.hero.position;
-        self.loop_state.jumping_is_magic = magic;
+        self.context.loop_state.jumping_is_magic = magic;
         self.set_position_highlight(Some(display_jump_positions), Some(is_valid_jump_position));
         if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
             return ECMD_CANCEL;
@@ -178,8 +178,8 @@ impl Game {
         }
         self.teleport_hero_to(spot, crate::hero::teleport::MOVE_QUIETLY);
         self.set_multi_turn(-1);
-        self.loop_state.multi_reason = Some("jumping around".to_owned());
-        self.loop_state.can_move_message = Some(String::new());
+        self.context.loop_state.multi_reason = Some("jumping around".to_owned());
+        self.context.loop_state.can_move_message = Some(String::new());
         let n = self.rng.roll(25);
         self.more_hungry(n);
         ECMD_TIME

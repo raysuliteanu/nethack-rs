@@ -91,7 +91,7 @@ impl Game {
             _ => i32::from(self.object_types.types[kind.index()].nutrition),
         };
         let satiated = self.hero.hunger_state == SATIATED;
-        let meal = &mut self.action_context.meal;
+        let meal = &mut self.context.action_context.meal;
         meal.required_time = 1;
         meal.piece = Some(object);
         meal.piece_id = id;
@@ -163,8 +163,8 @@ impl Game {
         // less_hungry() wants an occupation to handle choke messages
         // correctly.
         self.set_occupation(OccupationAction::Eat, "eating non-food", 0);
-        self.less_hungry(self.action_context.meal.nutrition_modifier);
-        self.loop_state.occupation = None;
+        self.less_hungry(self.context.action_context.meal.nutrition_modifier);
+        self.context.loop_state.occupation = None;
         self.clear_victual();
         let o = self.objects.get(object);
         let (class, kind, quantity) = (o.class, o.kind, o.quantity);

@@ -70,11 +70,11 @@ impl Game {
     /// C: dog.c:makedog()
     pub fn make_starting_pet(&mut self) -> Option<MonsterId> {
         if self.preferred_pet == b'n' {
-            self.action_context.starting_pet_species = i32::from(NON_PM.0);
+            self.context.action_context.starting_pet_species = i32::from(NON_PM.0);
             return None;
         }
         let pet_type = self.pet_type();
-        self.action_context.starting_pet_species = i32::from(pet_type.0);
+        self.context.action_context.starting_pet_species = i32::from(pet_type.0);
         let mut pet_name = match pet_type {
             PM_LITTLE_DOG => self.dog_name.clone(),
             PM_KITTEN => self.cat_name.clone(),
@@ -106,14 +106,14 @@ impl Game {
             MM_EDOG | NO_MINVENT,
         )?;
 
-        if self.action_context.starting_pet_id == 0 {
-            self.action_context.starting_pet_id = self.monsters.get(monster).id;
+        if self.context.action_context.starting_pet_id == 0 {
+            self.context.action_context.starting_pet_id = self.monsters.get(monster).id;
             if !self.hero.roleplay.pauper && pet_type == PM_PONY {
                 self.put_saddle_on_monster(None, monster);
             }
             let m = self.monsters.get(monster);
-            self.projectile_position = m.position;
-            self.not_on_head = false;
+            self.context.projectile_position = m.position;
+            self.context.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
             self.see_monster_close_up(monster, photo);
         } else {
@@ -312,13 +312,13 @@ impl Game {
         if m.appearance_kind() == APPEARANCE_MONSTER && !self.senses_monster(monster) {
             species = Species(m.appearance as i16);
         }
-        if species == PM_LONG_WORM && self.not_on_head {
+        if species == PM_LONG_WORM && self.context.not_on_head {
             species = PM_LONG_WORM_TAIL;
         }
         let vitals = &mut self.monster_vitals[species.index()];
         if !vitals.seen_up_close {
             vitals.seen_up_close = true;
-            self.action_context.lifelist.total_seen_upclose += 1;
+            self.context.action_context.lifelist.total_seen_upclose += 1;
         }
         let m = self.monsters.get(monster);
         if m.appearance_kind() == APPEARANCE_MONSTER && photo {
@@ -332,9 +332,9 @@ impl Game {
             && !self.monster_vitals[species.index()].photographed
         {
             self.monster_vitals[species.index()].photographed = true;
-            self.action_context.lifelist.total_photographed += 1;
-            let is_starting_pet = m.id == self.action_context.starting_pet_id
-                && i32::from(species.0) == self.action_context.starting_pet_species;
+            self.context.action_context.lifelist.total_photographed += 1;
+            let is_starting_pet = m.id == self.context.action_context.starting_pet_id
+                && i32::from(species.0) == self.context.action_context.starting_pet_species;
             // Tourists earn points for the first instance of each type.
             if self.role.species == PM_TOURIST
                 && !is_starting_pet

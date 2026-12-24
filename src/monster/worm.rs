@@ -318,7 +318,7 @@ impl Game {
             self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = None;
             clone = self.clone_monster(worm, x, y);
         }
-        let by_monster = self.action_context.monster_moving;
+        let by_monster = self.context.action_context.monster_moving;
         let Some(clone) = clone else {
             // Sometimes the tail end dies.
             self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = Some(worm);

@@ -414,7 +414,7 @@ impl Game {
     /// C: trap.c:drown()
     fn hero_crawls_out_of_water(&mut self) -> bool {
         // Have to be able to move in order to crawl.
-        if self.multi_turn < 0 || self.creature_type(Creature::Hero).speed == 0 {
+        if self.context.multi_turn < 0 || self.creature_type(Creature::Hero).speed == 0 {
             return false;
         }
         let Some(to) = self.random_good_position_next_to_hero() else {
@@ -505,7 +505,7 @@ impl Game {
             || slow.contains(&Some(object))
             || (o.cursed && [w.helmet, w.shield].contains(&Some(object)))
             || self.welded(object)
-            || self.objects.get(object).id == self.loop_state.stolen_object_id
+            || self.objects.get(object).id == self.context.loop_state.stolen_object_id
             || self.objects.get(object).in_use)
     }
 

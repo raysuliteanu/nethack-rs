@@ -229,7 +229,7 @@ impl Game {
         if !name_known && object_class.uses_known && object_class.unique {
             self.objects.get_mut(object).known = false;
         }
-        if !self.blind() && self.naming_from_afar == 0 {
+        if !self.blind() && self.context.naming_from_afar == 0 {
             self.observe_object(object);
         }
         if self.role.species == PM_CLERIC {
@@ -1008,7 +1008,7 @@ impl Game {
             base.push_str(&format!(" ({gender})"));
         }
 
-        if o.worn_mask.contains(W_WEP) && !self.loop_state.merging_into_wielded {
+        if o.worn_mask.contains(W_WEP) && !self.context.loop_state.merging_into_wielded {
             let two_weapon_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
             let tethered = o.kind == AKLYS;
             if (o.quantity != 1
@@ -1047,7 +1047,7 @@ impl Game {
                 // Describe its light in the same parentheses.
                 let light = if self.blind() {
                     None
-                } else if self.warned_monster_count != 0
+                } else if self.context.warned_monster_count != 0
                     && Some(object) == self.worn.weapon
                     && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP)
                 {
@@ -1525,9 +1525,9 @@ impl Game {
         let s = if near {
             function(self, object)
         } else {
-            self.naming_from_afar += 1;
+            self.context.naming_from_afar += 1;
             let s = function(self, object);
-            self.naming_from_afar -= 1;
+            self.context.naming_from_afar -= 1;
             s
         };
         self.objects.get_mut(object).id = saved_id;

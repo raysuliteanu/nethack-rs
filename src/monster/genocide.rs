@@ -611,7 +611,7 @@ impl Game {
         let un = if results < 0 { "un" } else { "" };
         self.print_message_the(&format!("neighborhood {is} {un}friendlier."));
         if seen_results > 0 {
-            self.loop_state.effect_known = true;
+            self.context.loop_state.effect_known = true;
         }
     }
 
@@ -624,7 +624,7 @@ impl Game {
         if !known {
             self.you("have found a scroll of genocide!");
         }
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         if blessed {
             self.genocide_class();
         } else {

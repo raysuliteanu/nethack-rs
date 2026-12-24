@@ -69,7 +69,7 @@ impl Game {
         {
             return ECMD_OK;
         }
-        self.loop_state.allow_other_choice = false;
+        self.context.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
                 let hands = crate::object::names::grammar::plural(
@@ -105,10 +105,10 @@ impl Game {
                 self.dip_here(chosen, &into);
                 return ECMD_TIME;
             }
-            self.loop_state.allow_other_choice = true;
+            self.context.loop_state.allow_other_choice = true;
         }
         let potion = self.get_object(&format!("dip {name} into"), drink_ok, false, false);
-        self.loop_state.allow_other_choice = false;
+        self.context.loop_state.allow_other_choice = false;
         match potion {
             Some(Chosen::Object(potion)) => self.potion_dip(chosen, potion),
             _ => ECMD_CANCEL,
@@ -169,7 +169,7 @@ impl Game {
     /// Dips something into a potion picked from the inventory menu.
     /// C: potion.c:dip_into()
     pub(crate) fn dip_into(&mut self) -> i32 {
-        self.loop_state.allow_other_choice = false;
+        self.context.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(potion)) = self.get_object("dip", drink_ok, false, false) else {
             return ECMD_CANCEL;
         };
@@ -451,8 +451,8 @@ impl Game {
             self.you("are frightened to death, and unable to move.");
         }
         self.set_multi_turn(-3);
-        self.loop_state.multi_reason = Some("being frightened to death".to_owned());
-        self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
+        self.context.loop_state.multi_reason = Some("being frightened to death".to_owned());
+        self.context.loop_state.can_move_message = Some("You regain your composure.".to_owned());
     }
 
     /// A djinni comes out of bottle or lamp `object`.
@@ -809,10 +809,10 @@ impl Game {
             (_, true) if o.blessed => (Game::unbless, "brown", Some(Alteration::Unbless)),
             (_, true) if !o.cursed => (Game::curse, "black", None),
             (false, false) => {
-                self.loop_state.mentioned_water = false;
+                self.context.loop_state.mentioned_water = false;
                 let damaged = self.carried(object)
                     && self.water_damage(object, true) != ErosionOutcome::Nothing;
-                if self.loop_state.mentioned_water {
+                if self.context.loop_state.mentioned_water {
                     self.make_known(POT_WATER);
                 }
                 return damaged;

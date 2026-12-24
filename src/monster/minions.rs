@@ -317,7 +317,7 @@ impl Game {
             self.revive_if_fainted();
         } else {
             self.stop_occupation();
-            if self.multi_turn > 0 {
+            if self.context.multi_turn > 0 {
                 self.set_multi_turn(0);
                 self.end_multi_turn(None);
             }
@@ -362,7 +362,7 @@ impl Game {
         let share = i64::from(self.rng.roll(80)) + if at_home { 20 } else { 0 };
         let same_side = self.hero.alignment.kind.signum() == t.alignment.signum();
         let mut demand = cash * share / (100 * (1 + i64::from(same_side)));
-        if demand == 0 || self.multi_turn < 0 {
+        if demand == 0 || self.context.multi_turn < 0 {
             // The hero has no gold or can't move.
             self.monsters.get_mut(demon).peaceful = false;
             self.set_malign(demon);

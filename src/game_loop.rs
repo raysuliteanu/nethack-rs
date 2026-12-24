@@ -288,7 +288,7 @@ impl Game {
             self.explore_mode_command();
         }
         // C starts `hero_sequence` at this too, for turn 1.
-        self.loop_state.hero_sequence = self.clock.moves << 3;
+        self.context.loop_state.hero_sequence = self.clock.moves << 3;
         let now = LocalTime::from_epoch(self.clock.now);
         self.flags.moon_phase = phase_of_the_moon(&now) as u32;
         match self.flags.moon_phase as i32 {
@@ -307,7 +307,7 @@ impl Game {
 
         if !resuming {
             self.program.state.beyond_savefile_load = true;
-            self.action_context.random_encoding = self.rng.roll(9000);
+            self.context.action_context.random_encoding = self.rng.roll(9000);
             self.set_wear_all();
             // Nothing carried counts as just picked up any more.
             let mut object = self.inventory;
@@ -316,7 +316,7 @@ impl Game {
                 object = self.objects.get(o).next;
             }
             self.pickup(1);
-            self.action_context.seer_turn = i64::from(self.rng.roll(30));
+            self.context.action_context.seer_turn = i64::from(self.rng.roll(30));
             self.hero.movement = NORMAL_SPEED as i16;
             self.init_hero_track();
         }
@@ -327,11 +327,11 @@ impl Game {
             self.catch_up_shop_repairs();
         }
         self.encumbrance_message();
-        if std::mem::take(&mut self.defer_see_monsters) {
+        if std::mem::take(&mut self.context.defer_see_monsters) {
             self.see_monsters();
         }
         self.hero.previous_level.level = self.hero.level.level;
-        self.action_context.hero_moved = false;
+        self.context.action_context.hero_moved = false;
         self.program.state.in_move_loop = true;
         if self.options.instance_flags.perm_invent {
             self.update_inventory();
@@ -371,22 +371,22 @@ impl Game {
         self.window.get_event();
         self.shuffle_customizations();
         self.free_dead_objects();
-        if self.action_context.bypasses {
+        if self.context.action_context.bypasses {
             self.clear_bypasses();
         }
         // C's sanity_check() runs only with the sanity_check option or
         // the fuzzer.
-        if self.action_context.resume_wish {
+        if self.context.action_context.resume_wish {
             self.make_wish(); // Player resumed game after dropping connection.
         }
 
-        if self.action_context.hero_moved {
+        if self.context.action_context.hero_moved {
             // Actual time passed.
             self.hero.movement -= NORMAL_SPEED as i16;
             loop {
                 // The hero can't move this turn.
                 self.encumbrance_message();
-                self.action_context.monster_moving = true;
+                self.context.action_context.monster_moving = true;
                 let mut monsters_can_move;
                 loop {
                     monsters_can_move = self.move_monsters();
@@ -397,9 +397,9 @@ impl Game {
                         break;
                     }
                 }
-                self.action_context.monster_moving = false;
+                self.context.action_context.monster_moving = false;
                 // After the monsters' moves, which may change the load.
-                self.loop_state.encumbrance = self.near_capacity();
+                self.context.loop_state.encumbrance = self.near_capacity();
 
                 if !monsters_can_move && self.hero.movement < NORMAL_SPEED as i16 {
                     self.new_turn();
@@ -410,12 +410,12 @@ impl Game {
             }
 
             // Once per action that took the hero time.
-            self.loop_state.hero_sequence += 1;
+            self.context.loop_state.hero_sequence += 1;
             self.encumbrance_message();
             if self.options.instance_flags.highlight_delta != 0 {
                 self.end_highlights();
             }
-            if self.clock.moves >= self.action_context.seer_turn {
+            if self.clock.moves >= self.context.action_context.seer_turn {
                 if (self.hero.special_items.amulet || self.clairvoyant())
                     && !self.topology.in_endgame(self.hero.level)
                     && !self.clairvoyance_blocked()
@@ -423,7 +423,7 @@ impl Game {
                     self.map_vicinity(None);
                 }
                 // On average again 30 turns from now.
-                self.action_context.seer_turn =
+                self.context.action_context.seer_turn =
                     self.clock.moves + i64::from(self.rng.range(31, 15));
             }
             if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
@@ -441,8 +441,8 @@ impl Game {
         }
 
         // Once per input.
-        self.action_context.object_split.parent_id = 0;
-        self.action_context.object_split.child_id = 0;
+        self.context.action_context.object_split.parent_id = 0;
+        self.context.action_context.object_split.child_id = 0;
         // The Amulet of Yendor gives a wish when initially picked up.
         if self.hero.special_items.amulet && !self.hero.events.amulet_wish {
             self.hero.events.amulet_wish = true;
@@ -452,7 +452,7 @@ impl Game {
             self.make_wish();
         }
         self.find_armor_class();
-        if !self.action_context.multi_turn_move || self.blind() {
+        if !self.context.action_context.multi_turn_move || self.blind() {
             if self.hallucination() {
                 // Everything looks different again.
                 self.see_monsters();
@@ -480,12 +480,12 @@ impl Game {
             self.cursor_on_hero();
         }
         self.monster_every_turn_effect(crate::monster::traits::Creature::Hero);
-        self.action_context.hero_moved = true;
+        self.context.action_context.hero_moved = true;
 
-        if self.multi_turn >= 0 && self.loop_state.occupation.is_some() {
-            let occupation = self.loop_state.occupation.expect("checked above");
+        if self.context.multi_turn >= 0 && self.context.loop_state.occupation.is_some() {
+            let occupation = self.context.loop_state.occupation.expect("checked above");
             if self.run_occupation(occupation) == 0 {
-                self.loop_state.occupation = None;
+                self.context.loop_state.occupation = None;
             }
             if self.monster_nearby() {
                 self.stop_occupation();
@@ -496,29 +496,29 @@ impl Game {
         }
 
         self.hero.moved = false;
-        if self.multi_turn > 0 {
+        if self.context.multi_turn > 0 {
             self.look_around();
             self.run_mode_delay_output();
-            if self.multi_turn == 0 {
+            if self.context.multi_turn == 0 {
                 // lookaround() may clear multi.
-                self.action_context.hero_moved = false;
+                self.context.action_context.hero_moved = false;
                 return;
             }
-            if self.action_context.multi_turn_move {
-                if self.multi_turn < crate::dungeon::level::COLNO as i32 {
-                    self.multi_turn -= 1;
-                    if self.multi_turn == 0 {
+            if self.context.action_context.multi_turn_move {
+                if self.context.multi_turn < crate::dungeon::level::COLNO as i32 {
+                    self.context.multi_turn -= 1;
+                    if self.context.multi_turn == 0 {
                         self.end_running(true);
                     }
                 }
                 self.move_hero();
             } else {
-                self.multi_turn -= 1;
-                assert!(self.command_count != 0, "a repeat without a count");
-                let key = self.command_key;
+                self.context.multi_turn -= 1;
+                assert!(self.context.command_count != 0, "a repeat without a count");
+                let key = self.context.command_key;
                 self.run_command(key);
             }
-        } else if self.multi_turn == 0 {
+        } else if self.context.multi_turn == 0 {
             if cfg!(target_os = "linux") {
                 self.check_mail_status();
             }
@@ -534,15 +534,15 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.clip_around(x, y);
         // When running in non-tport mode, domove() does this.
-        if (self.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
-            && self.multi_turn != 0
-            && (if !self.action_context.travel {
-                self.multi_turn % 7 == 0
+        if (self.context.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
+            && self.context.multi_turn != 0
+            && (if !self.context.action_context.travel {
+                self.context.multi_turn % 7 == 0
             } else {
                 self.clock.moves % 7 == 0
             })
         {
-            if self.flags.time && self.action_context.run_mode != 0 {
+            if self.flags.time && self.context.action_context.run_mode != 0 {
                 self.display.state.update_status = true;
             }
             let map = self.interface.windows.map;
@@ -556,7 +556,7 @@ impl Game {
     /// turn.
     /// C: allmain.c:moveloop_core()
     fn new_turn(&mut self) {
-        self.loop_state.lycanthropy_changes = 0;
+        self.context.loop_state.lycanthropy_changes = 0;
         self.monster_distress();
         // Reallocate movement to the monsters.
         let mut monster = self.level.monsters;
@@ -567,7 +567,7 @@ impl Game {
         }
         // Occasionally another monster; it loses its first turn.
         self.maybe_generate_random_monster();
-        let load = self.loop_state.encumbrance;
+        let load = self.context.loop_state.encumbrance;
         self.hero_movement_amount(load);
         self.record_hero_track();
 
@@ -579,8 +579,8 @@ impl Game {
             self.urgent_message("The dungeon capitulates.");
             self.end_game_alive(crate::end_of_game::Death::Escaped);
         }
-        self.loop_state.hero_sequence = self.clock.moves << 3;
-        if self.flags.time && self.action_context.run_mode == 0 {
+        self.context.loop_state.hero_sequence = self.clock.moves << 3;
+        if self.flags.time && self.context.action_context.run_mode == 0 {
             self.display.state.update_status_time = true;
         }
 
@@ -596,7 +596,7 @@ impl Game {
         }
         if self.hero.invulnerable {
             // In tip-top shape for now.
-            self.loop_state.encumbrance = crate::hero::movement::UNENCUMBERED;
+            self.context.loop_state.encumbrance = crate::hero::movement::UNENCUMBERED;
         } else if if !self.hero_polymorphed() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
@@ -604,21 +604,24 @@ impl Game {
                 || self.monster_types[self.hero.current_species.index()].symbol
                     == nethack_data::tables::ids::S_EEL
         } {
-            let load = self.loop_state.encumbrance;
+            let load = self.context.loop_state.encumbrance;
             self.regenerate_hit_points(load);
         }
         // Moving around while encumbered is hard work.
-        if self.loop_state.encumbrance > crate::hero::movement::MOD_ENCUMBER && self.hero.moved {
-            let period = if self.loop_state.encumbrance < crate::hero::movement::EXT_ENCUMBER {
-                30
-            } else {
-                10
-            };
+        if self.context.loop_state.encumbrance > crate::hero::movement::MOD_ENCUMBER
+            && self.hero.moved
+        {
+            let period =
+                if self.context.loop_state.encumbrance < crate::hero::movement::EXT_ENCUMBER {
+                    30
+                } else {
+                    10
+                };
             if self.clock.moves % period == 0 {
                 self.overexert_hit_points();
             }
         }
-        let load = self.loop_state.encumbrance;
+        let load = self.context.loop_state.encumbrance;
         self.regenerate_energy(load);
 
         if !self.hero.invulnerable {
@@ -630,43 +633,46 @@ impl Game {
                         self.pull_on_leashes(old);
                     }
                     // Clear the keystrokes that would be repeated.
-                    self.loop_state.canned_queue.clear();
-                    self.loop_state.repeat_queue.clear();
+                    self.context.loop_state.canned_queue.clear();
+                    self.context.loop_state.repeat_queue.clear();
                 }
             }
             // A delayed change may not be valid any more.
-            if (self.loop_state.change == 1 && !self.polymorph())
-                || (self.loop_state.change == 2
+            if (self.context.loop_state.change == 1 && !self.polymorph())
+                || (self.context.loop_state.change == 2
                     && self.hero.lycanthropy == nethack_data::tables::ids::NON_PM)
             {
-                self.loop_state.change = 0;
+                self.context.loop_state.change = 0;
             }
             if self.polymorph() && self.rng.below(100) == 0 {
-                self.loop_state.change = 1;
+                self.context.loop_state.change = 1;
             } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
                 && !self.hero_polymorphed()
                 && self.rng.below(80 - 20 * i32::from(self.night())) == 0
             {
-                self.loop_state.change = 2;
+                self.context.loop_state.change = 2;
             }
-            if self.loop_state.change != 0 && !self.unchanging() && self.multi_turn >= 0 {
+            if self.context.loop_state.change != 0
+                && !self.unchanging()
+                && self.context.multi_turn >= 0
+            {
                 self.stop_occupation();
-                if self.loop_state.change == 1 {
+                if self.context.loop_state.change == 1 {
                     self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 } else {
                     self.hero_turns_beast();
                 }
-                self.loop_state.change = 0;
+                self.context.loop_state.change = 0;
             }
         }
 
-        if self.searching() && !self.level.no_auto_search && self.multi_turn >= 0 {
+        if self.searching() && !self.level.no_auto_search && self.context.multi_turn >= 0 {
             self.search(true);
         }
         if self.warning() {
             self.reveal_warned_monsters();
         }
-        if self.loop_state.lycanthropy_changes != 0 {
+        if self.context.loop_state.lycanthropy_changes != 0 {
             // Update innate intrinsics (mainly Drain_resistance).
             self.set_hero_as_monster();
         }
@@ -697,10 +703,10 @@ impl Game {
         self.drifting_things_move();
 
         // When immobile, the count is in turns.
-        if self.multi_turn < 0 {
+        if self.context.multi_turn < 0 {
             self.run_mode_delay_output();
-            self.multi_turn += 1;
-            if self.multi_turn == 0 {
+            self.context.multi_turn += 1;
+            if self.context.multi_turn == 0 {
                 self.end_multi_turn(None);
                 // If unmul() caused a level change, take it now.
                 if self.hero.level_change_flags != 0 {
@@ -875,7 +881,10 @@ impl Game {
     /// Stops a voluntary multi-turn activity, with message `msg`.
     /// C: allmain.c:interrupt_multi()
     fn interrupt_multi_turn(&mut self, msg: &str) {
-        if self.multi_turn > 0 && !self.action_context.travel && self.action_context.run_mode == 0 {
+        if self.context.multi_turn > 0
+            && !self.context.action_context.travel
+            && self.context.action_context.run_mode == 0
+        {
             self.set_multi_turn(0);
             if self.flags.verbose {
                 self.message_no_repeat(msg);
@@ -886,19 +895,24 @@ impl Game {
     /// Stops what the hero is busy doing, saying so.
     /// C: allmain.c:stop_occupation()
     pub(crate) fn stop_occupation(&mut self) {
-        if self.loop_state.occupation.is_some() {
+        if self.context.loop_state.occupation.is_some() {
             if !self.maybe_finished_meal(true) {
-                let text = self.loop_state.occupation_text.clone().unwrap_or_default();
+                let text = self
+                    .context
+                    .loop_state
+                    .occupation_text
+                    .clone()
+                    .unwrap_or_default();
                 self.you(&format!("stop {text}."));
             }
-            self.loop_state.occupation = None;
+            self.context.loop_state.occupation = None;
             // In case u.uhs changed.
             self.display.state.update_status = true;
             self.set_multi_turn(0);
-        } else if self.multi_turn >= 0 {
+        } else if self.context.multi_turn >= 0 {
             self.set_multi_turn(0);
         }
-        self.loop_state.canned_queue.clear();
+        self.context.loop_state.canned_queue.clear();
     }
 
     /// Runs one turn of occupation `occupation`; 0 when it is done.
@@ -921,10 +935,10 @@ impl Game {
         if !occupation.timed {
             return result;
         }
-        if self.multi_turn > 0 {
-            self.multi_turn -= 1;
+        if self.context.multi_turn > 0 {
+            self.context.multi_turn -= 1;
         }
-        i32::from(self.multi_turn > 0)
+        i32::from(self.context.multi_turn > 0)
     }
 
     /// Remembers where the hero is, for monsters that follow.

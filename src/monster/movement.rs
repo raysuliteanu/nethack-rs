@@ -228,6 +228,7 @@ impl Game {
     /// C: lock.c:picking_lock()
     fn door_being_picked(&self) -> Option<Coord> {
         let picking = self
+            .context
             .loop_state
             .occupation
             .as_ref()
@@ -305,7 +306,7 @@ impl Game {
                 self.stop_occupation();
             }
         } else if self.is_digging() {
-            let at = self.action_context.digging.position;
+            let at = self.context.action_context.digging.position;
             self.watchman_sees_digging(Some(monster), at.x, at.y, false);
         }
     }
@@ -317,12 +318,12 @@ impl Game {
         const NOTICE_LIMIT: i32 = (BOLT_LIM + 1) * (BOLT_LIM + 1);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let busy = self.loop_state.occupation.is_some();
+        let busy = self.context.loop_state.occupation.is_some();
         let already_seen = act && busy && self.can_spot_monster(monster);
         let died = act && self.monster_acts(monster);
         // A similar check is in monster_nearby(). Check whether the hero
         // notices the monster and stops the current activity.
-        if self.loop_state.occupation.is_some() && !died {
+        if self.context.loop_state.occupation.is_some() && !died {
             let m = self.monsters.get(monster);
             let (from_x, from_y, can_move, peaceful) =
                 (m.position.x, m.position.y, m.can_move, m.peaceful);
@@ -1387,7 +1388,7 @@ impl Game {
     pub(super) fn avoids_kicked_location(&self, monster: MonsterId, at: Coord) -> bool {
         let Coord { x, y } = at;
         let m = self.monsters.get(monster);
-        let kicked = self.loop_state.kicked_location;
+        let kicked = self.context.loop_state.kicked_location;
         (m.peaceful || m.tameness != 0)
             && m.can_see
             && !m.confused
@@ -2086,8 +2087,8 @@ impl Game {
             {
                 let i = self.monsters.get(intruder);
                 let on_head = i.position == (Coord { x, y });
-                self.projectile_position = Coord { x, y };
-                self.not_on_head = !on_head;
+                self.context.projectile_position = Coord { x, y };
+                self.context.not_on_head = !on_head;
                 let result = self.monster_attacks_monster(monster, intruder);
                 if result & ATTACK_AGGRESSOR_DIED != 0 {
                     return Some(MonsterMove::Died);
@@ -2234,8 +2235,8 @@ impl Game {
         if let Some(other) = other {
             let o = self.monsters.get(other);
             let on_head = (x, y) == (o.position.x, o.position.y);
-            self.projectile_position = Coord { x, y };
-            self.not_on_head = !on_head;
+            self.context.projectile_position = Coord { x, y };
+            self.context.not_on_head = !on_head;
             result = self.monster_attacks_monster(monster, other);
         }
         if result & ATTACK_AGGRESSOR_DIED != 0 || self.monsters.get(monster).is_dead() {
@@ -2255,8 +2256,8 @@ impl Game {
                     0
                 };
                 let m = self.monsters.get(monster);
-                self.projectile_position = m.position;
-                self.not_on_head = false;
+                self.context.projectile_position = m.position;
+                self.context.not_on_head = false;
                 // Return attack.
                 let result = self.monster_attacks_monster(other, monster);
                 if result & ATTACK_DEFENDER_DIED != 0 {

@@ -190,7 +190,7 @@ impl Game {
     /// The `#version` command: shows what the game was built with.
     /// C: version.c:doextversion()
     pub(crate) fn build_options_command(&mut self) -> i32 {
-        if !std::mem::replace(&mut self.loop_state.knows_lua_version, true) {
+        if !std::mem::replace(&mut self.context.loop_state.knows_lua_version, true) {
             self.start_lua_for_version();
         }
         let window = self.window.create_window(WindowKind::Text);

@@ -79,10 +79,10 @@ impl Game {
     /// C: do_wear.c:reset_remarm()
     /// C: apply.c:reset_trapset()
     pub(crate) fn reset_occupations(&mut self) {
-        self.action_context.takeoff.what = WornSlots::empty();
-        self.action_context.takeoff.mask = WornSlots::empty();
-        self.action_context.takeoff.disrobing[0] = 0;
-        self.loop_state.trap_setting.object = None;
+        self.context.action_context.takeoff.what = WornSlots::empty();
+        self.context.action_context.takeoff.mask = WornSlots::empty();
+        self.context.action_context.takeoff.disrobing[0] = 0;
+        self.context.loop_state.trap_setting.object = None;
         self.reset_lock_work();
     }
 
@@ -168,7 +168,7 @@ impl Game {
         // Prevent recursion from affecting 'u.ux,u.uy' more than once, except
         // when reason is transformed terrain (ice -> water) or transformed
         // trap (land mine -> pit).
-        let guard = self.loop_state.arriving;
+        let guard = self.context.loop_state.arriving;
         if guard.depth != 0
             && guard.at == at
             && guard.terrain == Some(spot_terrain)
@@ -183,12 +183,12 @@ impl Game {
         if self.options.instance_flags.in_lava_effects != 0 {
             return;
         }
-        let arriving = &mut self.loop_state.arriving;
+        let arriving = &mut self.context.loop_state.arriving;
         arriving.depth += 1;
         arriving.terrain = Some(spot_terrain);
         arriving.at = at;
         self.arrive_at_spot(pick, trap, spot_terrain);
-        let arriving = &mut self.loop_state.arriving;
+        let arriving = &mut self.context.loop_state.arriving;
         arriving.depth -= 1;
         if arriving.depth == 0 {
             arriving.terrain = None;
@@ -215,7 +215,7 @@ impl Game {
         if self.terrain_at(hero.x, hero.y) == Terrain::Sink && self.levitation() {
             self.hero_falls_into_sink();
         }
-        if !self.loop_state.dismounting {
+        if !self.context.loop_state.dismounting {
             // If dismounting, check again later. If levitation is due to time
             // out at the end of this turn, allowing it to do so could give the
             // perception that a trap here is being triggered twice, so adjust
@@ -243,16 +243,16 @@ impl Game {
                 self.pickup(1);
             }
             if let (Some(trap), Some(kind)) = (trap, kind)
-                && self.loop_state.arriving.trap != Some(kind)
+                && self.context.loop_state.arriving.trap != Some(kind)
             {
-                self.loop_state.arriving.trap = Some(kind);
+                self.context.loop_state.arriving.trap = Some(kind);
                 let flags = if self.options.instance_flags.failing_untrap != 0 {
                     crate::monster::trap_effects::FAILEDUNTRAP
                 } else {
                     0
                 };
                 self.trigger_trap(trap, flags); // Fall into arrow trap, etc.
-                self.loop_state.arriving.trap = None;
+                self.context.loop_state.arriving.trap = None;
             }
             if pick && pit {
                 self.pickup(1);
@@ -444,7 +444,7 @@ impl Game {
         };
         if kind != self.options.instance_flags.terrain_type {
             self.options.instance_flags.terrain_type = kind;
-            if self.flags.terrainstatus && self.action_context.run_mode == 0 {
+            if self.flags.terrainstatus && self.context.action_context.run_mode == 0 {
                 self.display.state.update_status = true;
             }
         }

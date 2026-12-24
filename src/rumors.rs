@@ -350,7 +350,7 @@ impl Game {
         const ACH_ORCL: i8 = 19;
         const MINOR_COST: i64 = 50;
         let major_cost = 500 + 50 * i64::from(self.hero.experience_level);
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         let money = self.money_count();
         if !self.monsters.get(oracle).peaceful {
             let name = self.monster_name_upper(oracle);

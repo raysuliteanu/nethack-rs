@@ -351,9 +351,9 @@ impl Game {
     /// The `#whatdoes` command: what a key does.
     /// C: pager.c:dowhatdoes()
     pub(super) fn what_does_command(&mut self) -> i32 {
-        if !self.loop_state.explained_key_help {
+        if !self.context.loop_state.explained_key_help {
             self.print_message("Ask about '&' or '?' to get more info.");
-            self.loop_state.explained_key_help = true;
+            self.context.loop_state.explained_key_help = true;
         }
         let key = self.ask_yes_no("What command?", "", 0, true);
         let Some(text) = self.key_help(key) else {

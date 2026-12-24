@@ -529,7 +529,10 @@ impl Game {
     /// C: botl.c:hilite_reset_needed()
     pub(super) fn highlight_ends_by(&self, field: usize, turn: i64) -> bool {
         let end = self.interface.status_lines.highlight_ends[field];
-        self.multi_turn == 0 && self.has_temporary_highlight(field) && end != 0 && end < turn
+        self.context.multi_turn == 0
+            && self.has_temporary_highlight(field)
+            && end != 0
+            && end < turn
     }
 
     /// Asks for a status update if a temporary highlight has ended.

@@ -268,7 +268,7 @@ impl Game {
         let blessed = self.objects.get(source).blessed;
         let hero = self.hero.position;
         let stale = self.clear_stale_map(COIN_CLASS, blessed);
-        self.loop_state.effect_known = stale;
+        self.context.loop_state.effect_known = stale;
         let has_gold = |g: &Self, monster: MonsterId| {
             g.monsters.get(monster).species == PM_GOLD_GOLEM
                 || g.monster_carries_sought(monster, Sought::Class(COIN_CLASS))
@@ -301,7 +301,7 @@ impl Game {
         if !away {
             for &object in &floor {
                 if gold_in(self, object).is_some() {
-                    self.loop_state.effect_known = true;
+                    self.context.loop_state.effect_known = true;
                     let o = self.objects.get(object);
                     if o.position
                         != (Coord {
@@ -316,7 +316,7 @@ impl Game {
             }
         }
         if !away {
-            if !self.loop_state.effect_known {
+            if !self.context.loop_state.effect_known {
                 // No gold found on floor or monster's inventory. Adjust
                 // message if you have gold in your inventory.
                 let text = if self.hero.current_species == PM_GOLD_GOLEM {
@@ -347,7 +347,7 @@ impl Game {
             self.you(&format!("notice some gold between your {feet}."));
             return false;
         }
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         self.clear_screen();
         self.unconstrain_map();
         // Discover gold locations.
@@ -454,7 +454,7 @@ impl Game {
             }
         }
         if !away && !here {
-            self.loop_state.effect_known = stale && !confused;
+            self.context.loop_state.effect_known = stale && !confused;
             if stale {
                 self.redraw_screen();
                 self.you(&format!("sense a lack of {what} nearby."));
@@ -479,7 +479,7 @@ impl Game {
             }
             return !stale;
         }
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         if !away {
             let how = if source.is_some() { "smell" } else { "sense" };
             self.you(&format!("{how} {what} nearby."));
@@ -1060,8 +1060,9 @@ impl Game {
         if self.hallucination() {
             let turns = self.rng.roll(if charged { 4 } else { 2 });
             self.set_multi_turn(-turns);
-            self.loop_state.multi_reason = Some("gazing into a Magic 8-Ball (tm)".to_owned());
-            self.loop_state.can_move_message = Some(String::new());
+            self.context.loop_state.multi_reason =
+                Some("gazing into a Magic 8-Ball (tm)".to_owned());
+            self.context.loop_state.can_move_message = Some(String::new());
             if charged {
                 self.hallucinate_in_crystal_ball();
                 self.consume_object_charge(ball);
@@ -1091,8 +1092,8 @@ impl Game {
         self.you(&format!("peer into {name}..."));
         let turns = self.rng.roll(if charged { 10 } else { 2 });
         self.set_multi_turn(-turns);
-        self.loop_state.multi_reason = Some("gazing into a crystal ball".to_owned());
-        self.loop_state.can_move_message = Some(String::new());
+        self.context.loop_state.multi_reason = Some("gazing into a crystal ball".to_owned());
+        self.context.loop_state.can_move_message = Some(String::new());
         if !charged {
             self.print_message_the("vision is unclear.");
             if cancelled {
@@ -1780,7 +1781,7 @@ impl Game {
                 }
                 // do_mapping() already reveals secret passages.
             }
-            self.loop_state.effect_known = true;
+            self.context.loop_state.effect_known = true;
         }
         self.print_message("A map coalesces in your mind!");
         let spoiled = cursed && !confused;

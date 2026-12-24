@@ -158,9 +158,9 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             assert_eq!(
                 (svc.startingpet_mid, svc.startingpet_typ, svc.ident),
                 (
-                    game.action_context.starting_pet_id,
-                    game.action_context.starting_pet_species,
-                    game.action_context.next_id
+                    game.context.action_context.starting_pet_id,
+                    game.context.action_context.starting_pet_species,
+                    game.context.action_context.next_id
                 ),
                 "{context}: starting pet records"
             );
@@ -170,8 +170,8 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                     svc.lifelist.total_photographed
                 ),
                 (
-                    game.action_context.lifelist.total_seen_upclose,
-                    game.action_context.lifelist.total_photographed
+                    game.context.action_context.lifelist.total_seen_upclose,
+                    game.context.action_context.lifelist.total_photographed
                 ),
                 "{context}: life list"
             );

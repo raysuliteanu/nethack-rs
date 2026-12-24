@@ -189,7 +189,7 @@ impl Game {
             let level = self.hero.experience_level;
             format!("attained the rank of {rank} (level {level})")
         } else if matches!(achievement, MINES_PRIZE | SOKOBAN_PRIZE) {
-            let prizes = &self.action_context.achievements;
+            let prizes = &self.context.action_context.achievements;
             let kind = if achievement == MINES_PRIZE {
                 prizes.mines_prize_type
             } else {
@@ -301,7 +301,7 @@ impl Game {
         {
             return;
         }
-        let by_hero = !self.action_context.monster_moving;
+        let by_hero = !self.context.action_context.monster_moving;
         let mut trade = String::new();
         if shopkeeper {
             count = 1;

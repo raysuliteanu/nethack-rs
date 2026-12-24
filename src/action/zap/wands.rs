@@ -431,9 +431,9 @@ impl Game {
                 self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
             }
         } else {
-            self.loop_state.current_wand = Some(object);
+            self.context.loop_state.current_wand = Some(object);
             self.wand_effects(object);
-            wand = self.loop_state.current_wand.take();
+            wand = self.context.loop_state.current_wand.take();
         }
         match wand {
             Some(object) if self.objects.get(object).special < 0 => {
@@ -1329,7 +1329,7 @@ impl Game {
         {
             disclose = true;
         } else if object_class.direction == IMMEDIATE {
-            self.loop_state.object_zapped = false;
+            self.context.loop_state.object_zapped = false;
             if self.hero.swallowed {
                 let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
                 self.zap_hits_monster(engulfer, object);
@@ -1339,10 +1339,10 @@ impl Game {
                 let range = self.rng.range(8, 6);
                 self.beam_hit_wand(dx, dy, range, object);
             }
-            if self.loop_state.object_zapped {
+            if self.context.loop_state.object_zapped {
                 self.you_feel("shuddering vibrations.");
             }
-            self.loop_state.object_zapped = false;
+            self.context.loop_state.object_zapped = false;
         } else if object_class.direction == NODIR {
             self.zap_no_direction(object);
         } else {
@@ -1378,17 +1378,17 @@ impl Game {
         let object_type = self.objects.get(object).kind;
         let mut range = range;
         let mut broke_shop_door = false;
-        self.projectile_position = self.hero.position;
+        self.context.projectile_position = self.hero.position;
         while range > 0 {
             range -= 1;
             // What the beam did may have moved this elsewhere, such as the
             // debris of a drawbridge; as in C, it goes on from there.
-            let from = self.projectile_position;
+            let from = self.context.projectile_position;
             let (x, y) = (from.x + dx as i16, from.y + dy as i16);
             if !crate::dungeon::level::is_on_map(x, y) {
                 break;
             }
-            self.projectile_position = Coord { x, y };
+            self.context.projectile_position = Coord { x, y };
             self.zap_map(x, y, object);
             let terrain = self.terrain_at(x, y);
             let remembered_glyph = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
@@ -1431,8 +1431,8 @@ impl Game {
                 }
             }
             if !zap_position(terrain) || self.closed_door(x, y) {
-                self.projectile_position.x -= dx as i16;
-                self.projectile_position.y -= dy as i16;
+                self.context.projectile_position.x -= dx as i16;
+                self.context.projectile_position.y -= dy as i16;
                 break;
             }
         }

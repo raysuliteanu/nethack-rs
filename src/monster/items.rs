@@ -889,9 +889,9 @@ impl Game {
             }
             Defense::TeleportOther | Defense::UndeadTurning => {
                 let wand = need(object);
-                self.fight_state.zap_seen = object_seen;
+                self.context.fight_state.zap_seen = object_seen;
                 self.monster_zaps_wand(monster, wand, false);
-                self.fight_state.monster_uses_item = true;
+                self.context.fight_state.monster_uses_item = true;
                 let range = self.rng.range(8, 6);
                 self.monster_beam(monster, range, wand);
                 // It learns that teleportation isn't useful here.
@@ -900,7 +900,7 @@ impl Game {
                         .get_mut(monster)
                         .monster_learns_traps(TELEP_TRAP);
                 }
-                self.fight_state.monster_uses_item = false;
+                self.context.fight_state.monster_uses_item = false;
             }
             Defense::TeleportScroll => {
                 self.monster_reads_teleportation(monster, need(object), seen, object_seen);
@@ -1177,7 +1177,7 @@ impl Game {
         if first_level && matches!(way, Defense::Upstairs | Defense::BranchStairs) {
             // Monster upstairs escapes the dungeon.
             if self.monster_has_special_item(monster)
-                || (m.is_wizard && self.action_context.wizard_count < 2)
+                || (m.is_wizard && self.context.action_context.wizard_count < 2)
             {
                 return false;
             }
@@ -1500,7 +1500,7 @@ impl Game {
                 consider!(
                     WAN_SLEEP,
                     Offense::RayWand,
-                    charged && self.multi_turn >= 0 && !saw(M_SEEN_SLEEP)
+                    charged && self.context.multi_turn >= 0 && !saw(M_SEEN_SLEEP)
                 );
                 consider!(WAN_FIRE, Offense::RayWand, charged && !saw(M_SEEN_FIRE));
                 consider!(
@@ -1549,7 +1549,7 @@ impl Game {
                         || self.likes_objects_at(monster, hero)
                         || self.stairway_at(hero.x, hero.y).is_some())
             );
-            consider!(POT_PARALYSIS, Offense::Potion, self.multi_turn >= 0);
+            consider!(POT_PARALYSIS, Offense::Potion, self.context.multi_turn >= 0);
             consider!(POT_BLINDNESS, Offense::Potion, !t.has_attack_type(AT_GAZE));
             consider!(POT_CONFUSION, Offense::Potion, true);
             consider!(POT_SLEEPING, Offense::Potion, !saw(M_SEEN_SLEEP));
@@ -2275,8 +2275,8 @@ impl Game {
         self.window.display_window(map, true);
         self.redraw_screen();
         if self.unconscious() {
-            self.multi_turn = -1;
-            self.loop_state.can_move_message =
+            self.context.multi_turn = -1;
+            self.context.loop_state.can_move_message =
                 Some("Aggravated, you are jolted into full consciousness.".to_owned());
         }
         self.update_location(x, y);
@@ -2697,8 +2697,8 @@ impl Game {
         object: crate::game::ObjectId,
     ) -> bool {
         // The throwing code shouldn't continue to track and place it.
-        if self.loop_state.thrown_object == Some(object) {
-            self.loop_state.thrown_object = None;
+        if self.context.loop_state.thrown_object == Some(object) {
+            self.context.loop_state.thrown_object = None;
         }
         // An unpaid item can be on the floor; if a monster picks it up, take
         // it off the shop bill.

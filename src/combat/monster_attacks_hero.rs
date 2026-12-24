@@ -58,7 +58,7 @@ impl Game {
     /// Says that monster `monster` hits the hero with `attack`.
     /// C: mhitu.c:hitmsg()
     pub(super) fn report_hit(&mut self, monster: MonsterId, attack: &Attack) {
-        let index = self.fight_state.attack_index;
+        let index = self.context.fight_state.attack_index;
         // Note: if opposite gender, "seductively"; if same gender,
         // "engagingly" for nymph, normal msg for others.
         let seduction = self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack));
@@ -104,7 +104,7 @@ impl Game {
             };
             // If hit by same monster with consecutive attacks of the same
             // kind, "again".
-            let again = match (self.fight_state.last_hit, index) {
+            let again = match (self.context.fight_state.last_hit, index) {
                 (Some((last_id, last_species, Some(last), last_kind)), Some(index))
                     if last_id == id
                         && last_species == species
@@ -117,13 +117,13 @@ impl Game {
             };
             self.print_monster_message(Some(monster), &format!("{name} {verb}{again}{mark}"));
         }
-        self.fight_state.last_hit = Some((id, species, index, attack.kind));
+        self.context.fight_state.last_hit = Some((id, species, index, attack.kind));
     }
 
     /// Monster `monster` misses the hero.
     /// C: mhitu.c:missmu()
     fn report_miss(&mut self, monster: MonsterId, near_miss: bool, attack: &Attack) {
-        self.fight_state.last_hit = None;
+        self.context.fight_state.last_hit = None;
         self.mark_unseen_attacker(monster);
         let name = self.monster_name_upper(monster);
         let seduces = self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack))
@@ -257,8 +257,8 @@ impl Game {
         let m = self.monsters.get(monster);
         let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         // Initialize/reset Mthrown location.
-        self.projectile_position = self.hero.position;
-        self.not_on_head = false;
+        self.context.projectile_position = self.hero.position;
+        self.context.not_on_head = false;
         AttackSituation {
             out_of_reach: !self.is_near_monster(
                 monster,
@@ -361,7 +361,7 @@ impl Game {
             };
             self.print_message(&format!("Something {what}!"));
         }
-        if self.multi_turn < 0 {
+        if self.context.multi_turn < 0 {
             let what = if self.hero_polymorphed() {
                 an(self.hero_form_name_by_current_sex())
             } else {
@@ -501,7 +501,7 @@ impl Game {
             };
         let m = self.monsters.get(monster).clone();
         to_hit += i32::from(m.level);
-        if self.multi_turn < 0 {
+        if self.context.multi_turn < 0 {
             to_hit += 4;
         }
         if (self.hero_invisible() && !t.perceives()) || !m.can_see {
@@ -549,11 +549,11 @@ impl Game {
             }
         }
 
-        self.fight_state.skip_brain_eating = false;
+        self.context.fight_state.skip_brain_eating = false;
         let first_found = situation.found_hero;
         let mut results = [ATTACK_MISSED; NATTK];
         let mut only_magic = false;
-        self.fight_state.attack_roll = 0;
+        self.context.fight_state.attack_roll = 0;
         for index in 0..NATTK {
             // Recalc in case attack moved hero, or killed the monster.
             if self.monsters.get(monster).is_dead() {
@@ -566,19 +566,19 @@ impl Game {
                     continue;
                 }
                 // (Hero might have been displaced.)
-                let at = self.projectile_position;
+                let at = self.context.projectile_position;
                 if !self.hero_at(at.x, at.y) {
                     continue;
                 }
             }
-            self.fight_state.weapon = None;
+            self.context.fight_state.weapon = None;
             let previous = if index > 0 { results[index - 1] } else { 0 };
             let chosen =
                 self.choose_attack(Creature::Monster(monster), Creature::Hero, index, previous);
             let kind = chosen.attack.kind;
             if (self.hero.swallowed && kind != AT_ENGL)
                 || (only_magic && kind != AT_MAGC)
-                || (self.fight_state.skip_brain_eating
+                || (self.context.fight_state.skip_brain_eating
                     && kind == AT_TENT
                     && chosen.attack.damage_type == AD_DRIN)
             {
@@ -605,8 +605,8 @@ impl Game {
                 && self.hero.fell_asleep_at < self.clock.moves
                 && self.rng.below(10) == 0
             {
-                self.multi_turn = -1;
-                self.loop_state.can_move_message =
+                self.context.multi_turn = -1;
+                self.context.loop_state.can_move_message =
                     Some("The combat suddenly awakens you.".to_owned());
             }
             if result & ATTACK_AGGRESSOR_DIED != 0 {
@@ -638,8 +638,8 @@ impl Game {
         }
         // Let your steed retaliate.
         let m = self.monsters.get(monster);
-        self.projectile_position = m.position;
-        self.not_on_head = false;
+        self.context.projectile_position = m.position;
+        self.context.not_on_head = false;
         self.monster_attacks_monster(steed, monster) & ATTACK_DEFENDER_DIED != 0
     }
 
@@ -679,7 +679,7 @@ impl Game {
         let kind = attack.kind;
         let near = !situation.out_of_reach;
         let creature = Creature::Monster(monster);
-        self.fight_state.attack_index = chosen.table_index;
+        self.context.fight_state.attack_index = chosen.table_index;
         match kind {
             // "Hands on" attacks.
             AT_CLAW | AT_KICK | AT_BITE | AT_STNG | AT_TUCH | AT_BUTT | AT_TENT => {
@@ -703,7 +703,7 @@ impl Game {
                     return Some(ATTACK_MISSED);
                 }
                 let roll = self.rng.roll(20 + index as i32);
-                self.fight_state.attack_roll = roll;
+                self.context.fight_state.attack_roll = roll;
                 if *to_hit <= roll {
                     self.report_miss(monster, *to_hit == roll, attack);
                     return Some(ATTACK_MISSED);
@@ -748,8 +748,8 @@ impl Game {
                 let waiting = self.monsters.get(monster).special_attack_timeout != 0;
                 let hits = self.hero.swallowed
                     || (!waiting && {
-                        self.fight_state.attack_roll = self.rng.roll(20 + index as i32);
-                        *to_hit > self.fight_state.attack_roll
+                        self.context.fight_state.attack_roll = self.rng.roll(20 + index as i32);
+                        *to_hit > self.context.fight_state.attack_roll
                     });
                 if hits {
                     self.flush_screen(true); // Force swallowing monster to be displayed.
@@ -757,7 +757,7 @@ impl Game {
                 }
                 // Without a roll, C compares with the one for an earlier
                 // attack.
-                let roll = self.fight_state.attack_roll;
+                let roll = self.context.fight_state.attack_roll;
                 self.report_miss(monster, *to_hit == roll, attack);
                 Some(ATTACK_MISSED)
             }
@@ -811,7 +811,7 @@ impl Game {
             return ATTACK_MISSED;
         }
         let weapon = self.monsters.get(monster).weapon;
-        self.fight_state.weapon = weapon;
+        self.context.fight_state.weapon = weapon;
         let mut bonus = 0;
         if let Some(w) = weapon {
             let bash = self.is_polearm(w)
@@ -822,8 +822,8 @@ impl Game {
             self.report_swing_at_hero(monster, w, bash);
         }
         let roll = self.rng.roll(20 + index as i32);
-        self.fight_state.attack_roll = roll;
-        self.fight_state.die_roll = roll;
+        self.context.fight_state.attack_roll = roll;
+        self.context.fight_state.die_roll = roll;
         let result = if *to_hit > roll {
             self.monster_hits_hero(monster, attack)
         } else {

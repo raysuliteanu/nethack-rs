@@ -151,20 +151,20 @@ impl Game {
     /// Clears the state of the command being run.
     /// C: cmd.c:reset_cmd_vars()
     fn reset_command_state(&mut self, reset_queue: bool) {
-        self.action_context.run_mode = 0;
-        self.action_context.no_pickup = false;
-        self.action_context.force_fight = false;
-        self.action_context.hero_moved = false;
-        self.action_context.multi_turn_move = false;
-        self.move_attempt = 0;
-        self.multi_turn = 0;
+        self.context.action_context.run_mode = 0;
+        self.context.action_context.no_pickup = false;
+        self.context.action_context.force_fight = false;
+        self.context.action_context.hero_moved = false;
+        self.context.action_context.multi_turn_move = false;
+        self.context.move_attempt = 0;
+        self.context.multi_turn = 0;
         self.options.instance_flags.menu_requested = false;
-        self.action_context.travel = false;
-        self.action_context.travel_first_step = false;
-        self.loop_state.travel_map = None;
+        self.context.action_context.travel = false;
+        self.context.action_context.travel_first_step = false;
+        self.context.loop_state.travel_map = None;
         if reset_queue {
-            self.loop_state.canned_queue.clear();
-            self.loop_state.repeat_queue.clear();
+            self.context.loop_state.canned_queue.clear();
+            self.context.loop_state.repeat_queue.clear();
         }
     }
 
@@ -196,7 +196,7 @@ impl Game {
         let mut prefix_seen: Option<usize> = None;
         let mut was_m_prefix = false;
         self.options.instance_flags.menu_requested = false;
-        self.action_context.no_pickup = false;
+        self.context.action_context.no_pickup = false;
         loop {
             // got_prefix_input:
             let mut queued_command = None;
@@ -209,7 +209,7 @@ impl Game {
             } else if first_time {
                 key = self.parse();
                 // A click gives a command, not a key.
-                if key == 0 && !self.loop_state.canned_queue.is_empty() {
+                if key == 0 && !self.context.loop_state.canned_queue.is_empty() {
                     continue;
                 }
             }
@@ -227,13 +227,13 @@ impl Game {
             }
             // Most movement commands.
             if queued_command.is_none() {
-                self.action_context.travel = false;
-                self.action_context.travel_first_step = false;
+                self.context.action_context.travel = false;
+                self.context.action_context.travel_first_step = false;
             }
             let bound = queued_command.or_else(|| {
                 let binding = self.options.key_bindings.get(key);
                 let binding = binding.map(|at| &self.options.key_bindings.bindings[at]);
-                self.loop_state.command_parameter =
+                self.context.loop_state.command_parameter =
                     binding.and_then(|binding| binding.parameter.clone());
                 binding.and_then(|binding| binding.command)
             });
@@ -242,12 +242,12 @@ impl Game {
                     crate::interface::message::SUPPRESS_HISTORY,
                     &format!("Unknown command '{}'.", visible_control(key)),
                 );
-                self.loop_state.canned_queue.clear();
-                self.loop_state.repeat_queue.clear();
+                self.context.loop_state.canned_queue.clear();
+                self.context.loop_state.repeat_queue.clear();
                 self.options.instance_flags.sanity_no_check =
                     self.options.instance_flags.sanity_check;
-                self.action_context.hero_moved = false;
-                self.multi_turn = 0;
+                self.context.action_context.hero_moved = false;
+                self.context.multi_turn = 0;
                 return;
             };
             let mut flags = command_info(prefix_text).flags;
@@ -302,34 +302,36 @@ impl Game {
                 result = ECMD_FAIL;
             } else {
                 if let Some(text) = occupation_text(prefix_text)
-                    && self.loop_state.occupation.is_none()
-                    && self.multi_turn != 0
+                    && self.context.loop_state.occupation.is_none()
+                    && self.context.multi_turn != 0
                 {
-                    self.set_occupation(occupation_fn(prefix_text), text, self.multi_turn);
+                    self.set_occupation(occupation_fn(prefix_text), text, self.context.multi_turn);
                 }
                 let name = command_info(prefix_text).name;
-                if !self.loop_state.repeating_command && name != "repeat" && name != "#" {
+                if !self.context.loop_state.repeating_command && name != "repeat" && name != "#" {
                     if prefix_seen.is_none() {
-                        self.loop_state.repeat_queue.clear();
+                        self.context.loop_state.repeat_queue.clear();
                     }
-                    self.loop_state
+                    self.context
+                        .loop_state
                         .repeat_queue
                         .push_back(QueuedCommand::Command(prefix_text));
                 } else if name == "#" {
-                    self.loop_state.repeat_queue.clear();
+                    self.context.loop_state.repeat_queue.clear();
                 }
                 if flags & CMD_INSANE != 0 {
                     self.options.instance_flags.sanity_no_check =
                         self.options.instance_flags.sanity_check;
                 }
-                self.loop_state.extended_command = None;
+                self.context.loop_state.extended_command = None;
                 let r = self.run_extended_command(prefix_text);
-                if let Some(extended) = self.loop_state.extended_command.take() {
+                if let Some(extended) = self.context.loop_state.extended_command.take() {
                     // '#' says which command it ran, which goes first in
                     // what ^A repeats.
                     prefix_text = extended;
                     flags = command_info(prefix_text).flags;
-                    self.loop_state
+                    self.context
+                        .loop_state
                         .repeat_queue
                         .push_front(QueuedCommand::Command(prefix_text));
                 }
@@ -345,34 +347,34 @@ impl Game {
                         was_m_prefix = true;
                     }
                     continue;
-                } else if flags & MOVEMENTCMD == 0 && self.move_attempt != 0 {
+                } else if flags & MOVEMENTCMD == 0 && self.context.move_attempt != 0 {
                     // Not a movement command after a movement prefix.
-                } else if self.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK) != 0
-                    && !self.action_context.travel
+                } else if self.context.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK) != 0
+                    && !self.context.action_context.travel
                     && !self.direction_allows_move()
                 {
                     // A grid bug moving diagonally.
                     self.you_cant("get there from here...");
                     self.reset_command_state(true);
                     return;
-                } else if self.move_attempt & DOMOVE_WALK != 0 {
-                    if self.multi_turn != 0 {
-                        self.action_context.multi_turn_move = true;
+                } else if self.context.move_attempt & DOMOVE_WALK != 0 {
+                    if self.context.multi_turn != 0 {
+                        self.context.action_context.multi_turn_move = true;
                     }
                     self.move_hero();
-                    self.action_context.force_fight = false;
+                    self.context.action_context.force_fight = false;
                     self.options.instance_flags.menu_requested = false;
                     return;
-                } else if self.move_attempt & DOMOVE_RUSH != 0 {
+                } else if self.context.move_attempt & DOMOVE_RUSH != 0 {
                     if first_time {
-                        if self.multi_turn == 0 {
-                            self.multi_turn = crate::dungeon::level::COLNO
+                        if self.context.multi_turn == 0 {
+                            self.context.multi_turn = crate::dungeon::level::COLNO
                                 .max(crate::dungeon::level::ROWNO)
                                 as i32;
                         }
                         self.hero.running_turn = 0;
                     }
-                    self.action_context.multi_turn_move = true;
+                    self.context.action_context.multi_turn_move = true;
                     self.move_hero();
                     self.options.instance_flags.menu_requested = false;
                     return;
@@ -383,14 +385,14 @@ impl Game {
             if result & (ECMD_CANCEL | ECMD_FAIL) != 0 {
                 self.reset_command_state(true);
             } else if result & (ECMD_OK | ECMD_TIME) == ECMD_OK {
-                self.reset_command_state(self.multi_turn < 0);
+                self.reset_command_state(self.context.multi_turn < 0);
             }
             // reset_cmd_vars() clears context.move.
             if result & ECMD_TIME != 0 {
-                self.action_context.hero_moved = true;
+                self.context.action_context.hero_moved = true;
                 if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
-                    self.loop_state.kicked_location =
+                    self.context.loop_state.kicked_location =
                         nethack_data::support::coord::Coord { x: 0, y: 0 };
                 }
             }
@@ -418,13 +420,13 @@ impl Game {
         self.hero.dy = i32::from(YDIR[direction]);
         // The m prefix disables autopickup while moving.
         if self.options.instance_flags.menu_requested {
-            self.action_context.no_pickup = true;
+            self.context.action_context.no_pickup = true;
         }
-        self.action_context.travel = false;
-        self.action_context.travel_first_step = false;
-        if self.move_attempt == 0 && self.hero.dz == 0 {
-            self.action_context.run_mode = run;
-            self.move_attempt |= if run == 0 { DOMOVE_WALK } else { DOMOVE_RUSH };
+        self.context.action_context.travel = false;
+        self.context.action_context.travel_first_step = false;
+        if self.context.move_attempt == 0 && self.hero.dz == 0 {
+            self.context.action_context.run_mode = run;
+            self.context.move_attempt |= if run == 0 { DOMOVE_WALK } else { DOMOVE_RUSH };
         }
     }
 
@@ -436,12 +438,12 @@ impl Game {
         text: &str,
         turns: i32,
     ) {
-        self.loop_state.occupation = Some(crate::game_loop::Occupation {
+        self.context.loop_state.occupation = Some(crate::game_loop::Occupation {
             action: c_function,
             timed: turns != 0,
         });
-        self.loop_state.occupation_text = Some(text.to_owned());
-        self.loop_state.occupation_time = 0;
+        self.context.loop_state.occupation_text = Some(text.to_owned());
+        self.context.loop_state.occupation_time = 0;
     }
 
     /// The `_` command: travel to a spot picked with the cursor.
@@ -488,16 +490,17 @@ impl Game {
             return ECMD_OK;
         }
         self.options.instance_flags.location_travel_mode = false;
-        self.action_context.travel = true;
-        self.action_context.travel_first_step = true;
-        self.action_context.run_mode = 8;
-        self.action_context.no_pickup = true;
-        self.move_attempt |= DOMOVE_RUSH;
-        if self.multi_turn == 0 {
-            self.multi_turn = crate::dungeon::level::COLNO.max(crate::dungeon::level::ROWNO) as i32;
+        self.context.action_context.travel = true;
+        self.context.action_context.travel_first_step = true;
+        self.context.action_context.run_mode = 8;
+        self.context.action_context.no_pickup = true;
+        self.context.move_attempt |= DOMOVE_RUSH;
+        if self.context.multi_turn == 0 {
+            self.context.multi_turn =
+                crate::dungeon::level::COLNO.max(crate::dungeon::level::ROWNO) as i32;
         }
         self.hero.running_turn = 0;
-        self.action_context.multi_turn_move = true;
+        self.context.action_context.multi_turn_move = true;
         self.move_hero();
         ECMD_TIME
     }
@@ -524,30 +527,30 @@ impl Game {
     /// repeated, or canned commands.
     /// C: cmd.c:cmdq_pop()
     pub(crate) fn pop_queued_command(&mut self) -> Option<QueuedCommand> {
-        if self.loop_state.repeating_command {
-            self.loop_state.repeat_queue.pop_front()
+        if self.context.loop_state.repeating_command {
+            self.context.loop_state.repeat_queue.pop_front()
         } else {
-            self.loop_state.canned_queue.pop_front()
+            self.context.loop_state.canned_queue.pop_front()
         }
     }
 
     /// The `^A` command: repeats the last one.
     /// C: cmd.c:do_repeat()
     fn do_repeat(&mut self) -> i32 {
-        if self.loop_state.repeating_command {
+        if self.context.loop_state.repeating_command {
             return ECMD_OK;
         }
-        if self.loop_state.repeat_queue.is_empty() {
+        if self.context.loop_state.repeat_queue.is_empty() {
             self.message_no_repeat("There is no command available to repeat.");
             return ECMD_FAIL;
         }
-        let copy = self.loop_state.repeat_queue.clone();
-        self.loop_state.repeating_command = true;
+        let copy = self.context.loop_state.repeat_queue.clone();
+        self.context.loop_state.repeating_command = true;
         self.run_command(0);
-        self.loop_state.repeating_command = false;
-        self.loop_state.repeat_queue = copy;
+        self.context.loop_state.repeating_command = false;
+        self.context.loop_state.repeat_queue = copy;
         self.options.instance_flags.menu_requested = false;
-        if self.action_context.hero_moved {
+        if self.context.action_context.hero_moved {
             ECMD_TIME
         } else {
             ECMD_OK
@@ -590,7 +593,7 @@ impl Game {
                 ));
                 self.options.instance_flags.menu_requested = false;
             }
-            self.loop_state.extended_command = Some(index);
+            self.context.loop_state.extended_command = Some(index);
             let result = self.run_extended_command(index);
             if command_info(index).name != "?" {
                 return result;
@@ -601,42 +604,42 @@ impl Game {
     /// The rush prefix.
     /// C: cmd.c:do_rush()
     fn do_rush(&mut self) -> i32 {
-        if self.move_attempt & DOMOVE_RUSH != 0 {
+        if self.context.move_attempt & DOMOVE_RUSH != 0 {
             self.message_no_repeat("Double rush prefix, canceled.");
-            self.action_context.run_mode = 0;
-            self.move_attempt = 0;
+            self.context.action_context.run_mode = 0;
+            self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.action_context.run_mode = 2;
-        self.move_attempt |= DOMOVE_RUSH;
+        self.context.action_context.run_mode = 2;
+        self.context.move_attempt |= DOMOVE_RUSH;
         ECMD_OK
     }
 
     /// The run prefix.
     /// C: cmd.c:do_run()
     fn do_run(&mut self) -> i32 {
-        if self.move_attempt & DOMOVE_RUSH != 0 {
+        if self.context.move_attempt & DOMOVE_RUSH != 0 {
             self.message_no_repeat("Double run prefix, canceled.");
-            self.action_context.run_mode = 0;
-            self.move_attempt = 0;
+            self.context.action_context.run_mode = 0;
+            self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.action_context.run_mode = 3;
-        self.move_attempt |= DOMOVE_RUSH;
+        self.context.action_context.run_mode = 3;
+        self.context.move_attempt |= DOMOVE_RUSH;
         ECMD_OK
     }
 
     /// The fight prefix.
     /// C: cmd.c:do_fight()
     fn do_fight(&mut self) -> i32 {
-        if self.action_context.force_fight {
+        if self.context.action_context.force_fight {
             self.message_no_repeat("Double fight prefix, canceled.");
-            self.action_context.force_fight = false;
-            self.move_attempt = 0;
+            self.context.action_context.force_fight = false;
+            self.context.move_attempt = 0;
             return ECMD_CANCEL;
         }
-        self.action_context.force_fight = true;
-        self.move_attempt |= DOMOVE_WALK;
+        self.context.action_context.force_fight = true;
+        self.context.move_attempt |= DOMOVE_WALK;
         ECMD_OK
     }
 
@@ -658,7 +661,7 @@ impl Game {
             }),
             Some(QueuedCommand::Key(key)) => Some(key),
             Some(_) => {
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
                 self.impossible("getdir: command queue had no dir?");
                 Some(0)
             }
@@ -679,8 +682,9 @@ impl Game {
                         self.redraw_screen_with_flags(crate::display::redraw::DOCRT_REFRESH);
                         continue;
                     }
-                    if !self.loop_state.repeating_command {
-                        self.loop_state
+                    if !self.context.loop_state.repeating_command {
+                        self.context
+                            .loop_state
                             .repeat_queue
                             .push_back(QueuedCommand::Key(symbol));
                     }
@@ -1028,9 +1032,9 @@ impl Game {
     /// C: cmd.c:parse()
     fn parse(&mut self) -> u8 {
         self.options.instance_flags.in_parse = true;
-        self.command_count = 0;
+        self.context.command_count = 0;
         // Assume the next command takes game time.
-        self.action_context.hero_moved = true;
+        self.context.action_context.hero_moved = true;
         self.flush_screen(true);
         // ESC can start a meta key here, with option `altmeta`.
         self.program.state.input_state = InputState::Command;
@@ -1042,9 +1046,9 @@ impl Game {
         };
         if counts {
             self.program.state.input_state = InputState::Command;
-            (key, self.command_count) = self.get_count(None, 0, LARGEST_INT, 0);
+            (key, self.context.command_count) = self.get_count(None, 0, LARGEST_INT, 0);
         }
-        self.last_command_count = self.command_count;
+        self.context.last_command_count = self.context.command_count;
         let repeatish = self
             .options
             .key_bindings
@@ -1054,20 +1058,20 @@ impl Game {
             // ESC cancels the count.
             let win = self.interface.windows.message;
             self.clear_window(win);
-            self.command_count = 0;
-            self.last_command_count = 0;
-        } else if self.loop_state.repeating_command || (key != 0 && repeatish) {
-            self.command_count = self.last_command_count;
+            self.context.command_count = 0;
+            self.context.last_command_count = 0;
+        } else if self.context.loop_state.repeating_command || (key != 0 && repeatish) {
+            self.context.command_count = self.context.last_command_count;
         }
-        self.multi_turn = self.command_count;
-        if self.multi_turn != 0 {
-            self.multi_turn -= 1;
+        self.context.multi_turn = self.context.command_count;
+        if self.context.multi_turn != 0 {
+            self.context.multi_turn -= 1;
         }
-        self.command_key = key;
+        self.context.command_key = key;
         let win = self.interface.windows.message;
         self.clear_window(win);
         self.options.instance_flags.in_parse = false;
-        self.command_key
+        self.context.command_key
     }
 
     /// Reads a count and the key after it, which must be in `allowed_keys`
@@ -1190,7 +1194,7 @@ impl Game {
                     self.clear_window(messages);
                     self.cursor_on_hero();
                     self.window.wait_synch();
-                    if self.multi_turn > 0 {
+                    if self.context.multi_turn > 0 {
                         self.set_multi_turn(0);
                     }
                 }
@@ -1345,7 +1349,7 @@ impl Game {
             hook(self);
             self.interface.input_hook = Some(hook);
         }
-        let mut input = if self.loop_state.repeating_command {
+        let mut input = if self.context.loop_state.repeating_command {
             Input::Key(self.read_raw_key())
         } else {
             self.poll_key()
@@ -1362,7 +1366,8 @@ impl Game {
             };
         }
         if let Input::Click { .. } = input {
-            self.loop_state.click_position = nethack_data::support::coord::Coord { x: -1, y: -1 };
+            self.context.loop_state.click_position =
+                nethack_data::support::coord::Coord { x: -1, y: -1 };
         }
         input
     }
@@ -1376,7 +1381,7 @@ impl Game {
     /// Puts the command that mouse button `button` runs in the queue.
     /// C: cmd.c:click_to_cmd()
     fn click_to_command(&mut self, at: Coord, button: usize) {
-        self.loop_state.click_position = at;
+        self.context.loop_state.click_position = at;
         if let Some(command) = self.options.key_bindings.mouse_buttons[button - 1] {
             self.queue_command(command_info(command).name);
         }
@@ -1386,7 +1391,7 @@ impl Game {
     fn queue_command(&mut self, name: &str) {
         let index = EXTCMDLIST.iter().position(|command| command.name == name);
         let command = QueuedCommand::Command(index.expect("the command is in the table"));
-        self.loop_state.canned_queue.push_back(command);
+        self.context.loop_state.canned_queue.push_back(command);
     }
 
     /// The `#mouseaction` command: does what seems right where the player
@@ -1396,7 +1401,7 @@ impl Game {
     /// C: stairs.c:On_stairs_dn()
     fn mouse_command(&mut self) -> i32 {
         use crate::dungeon::level::Terrain;
-        let click = self.loop_state.click_position;
+        let click = self.context.loop_state.click_position;
         let hero = self.hero.position;
         let (mut x, mut y) = (i32::from(click.x - hero.x), i32::from(click.y - hero.y));
         if !self.flags.travel_command {
@@ -1484,7 +1489,7 @@ impl Game {
     /// an option.
     /// C: cmd.c:dotoggleoption()
     fn toggle_option_command(&mut self) -> i32 {
-        match self.loop_state.command_parameter.clone() {
+        match self.context.loop_state.command_parameter.clone() {
             Some(name) => self.toggle_option(&name),
             None => {
                 self.print_message("Use #optionsfull to set any option instead.");
@@ -1597,7 +1602,8 @@ impl Game {
             .iter()
             .position(|e| e.name == name)
             .unwrap_or_else(|| panic!("no command {name}"));
-        self.loop_state
+        self.context
+            .loop_state
             .canned_queue
             .push_back(QueuedCommand::Command(command));
     }
@@ -1605,7 +1611,8 @@ impl Game {
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
     pub(crate) fn queue_key(&mut self, key: u8) {
-        self.loop_state
+        self.context
+            .loop_state
             .canned_queue
             .push_back(QueuedCommand::Key(key));
     }

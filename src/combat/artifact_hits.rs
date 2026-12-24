@@ -232,7 +232,7 @@ impl Game {
                 *damage = fatal;
                 return Some(true);
             }
-            if self.not_on_head {
+            if self.context.not_on_head {
                 return Some(false); // Allow a normal cut to add extra damage.
             }
             if big {
@@ -286,7 +286,7 @@ impl Game {
             }
             return Some(true);
         };
-        if !t.has_head() || self.not_on_head || self.hero.swallowed {
+        if !t.has_head() || self.context.not_on_head || self.hero.swallowed {
             if hero_attacks {
                 let name = self.monster_name(m);
                 self.print_message(&format!("Somehow, you miss {name} wildly."));
@@ -479,8 +479,9 @@ impl Game {
                     Creature::Hero if self.has_property(ANTIMAGIC) => resisted = true,
                     Creature::Hero => {
                         self.set_multi_turn(-3);
-                        self.loop_state.multi_reason = Some("being scared stiff".to_owned());
-                        self.loop_state.can_move_message = Some(String::new());
+                        self.context.loop_state.multi_reason =
+                            Some("being scared stiff".to_owned());
+                        self.context.loop_state.can_move_message = Some(String::new());
                         if let Some(Creature::Monster(a)) = hit.attacker
                             && self.hero.stuck_to == Some(a)
                             && self.creature_type(Creature::Hero).sticks()

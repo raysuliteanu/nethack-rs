@@ -342,7 +342,7 @@ impl Game {
     /// A hero who mimics gold does so as an orange while hallucinating.
     /// C: eat.c:eatmupdate()
     pub(super) fn update_mimicked_food(&mut self) {
-        if self.loop_state.after_move != Some(crate::game_loop::AfterMove::StopMimicking)
+        if self.context.loop_state.after_move != Some(crate::game_loop::AfterMove::StopMimicking)
             || self.hero.appearance_type != crate::monster::creation::APPEARANCE_OBJECT
         {
             return;
@@ -355,7 +355,7 @@ impl Game {
             _ => return,
         };
         // Replace end-of-mimicking message, and update current image.
-        self.loop_state.can_move_message = Some(message.to_owned());
+        self.context.loop_state.can_move_message = Some(message.to_owned());
         self.hero.appearance = appearance.0 as u32;
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);
@@ -378,10 +378,10 @@ impl Game {
             FAST,
             INVIS,
         ];
-        if self.clock.moves <= self.loop_state.wail_message_turn + 50 {
+        if self.clock.moves <= self.context.loop_state.wail_message_turn + 50 {
             return;
         }
-        self.loop_state.wail_message_turn = self.clock.moves;
+        self.context.loop_state.wail_message_turn = self.clock.moves;
         let role = self.role.species;
         let namesake = role == PM_WIZARD || role == PM_VALKYRIE;
         let last = self.hero.hit_points == 1;

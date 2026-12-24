@@ -131,22 +131,23 @@ impl Game {
     pub(crate) fn thief_is_dead(&mut self) {
         // Hero is busy taking off an item of armor which takes multiple
         // turns.
-        self.loop_state.thief_id = 0;
-        if self.loop_state.after_move == Some(AfterMove::ArmorStolen) {
-            self.loop_state.after_move = Some(AfterMove::ArmorKept);
-            self.loop_state.can_move_message = None;
+        self.context.loop_state.thief_id = 0;
+        if self.context.loop_state.after_move == Some(AfterMove::ArmorStolen) {
+            self.context.loop_state.after_move = Some(AfterMove::ArmorKept);
+            self.context.loop_state.can_move_message = None;
         }
     }
 
     /// Whether the hero is out, so that one can take what they wear.
     /// C: steal.c:unresponsive()
     pub(super) fn hero_is_unresponsive(&self) -> bool {
-        if self.multi_turn >= 0 {
+        if self.context.multi_turn >= 0 {
             return false;
         }
         self.unconscious()
             || self.hero.hunger_state == FAINTED
             || self
+                .context
                 .loop_state
                 .multi_reason
                 .as_deref()
@@ -156,7 +157,7 @@ impl Game {
     /// The hero has taken off the armor they were to give to a thief that died.
     /// C: steal.c:unstolenarm()
     pub(crate) fn finish_keeping_armor(&mut self) {
-        let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
+        let wanted = std::mem::take(&mut self.context.loop_state.stolen_object_id);
         let found = self
             .objects
             .object_chain(self.inventory)
@@ -171,8 +172,8 @@ impl Game {
     /// The hero has taken off armor for a thief, who takes it.
     /// C: steal.c:stealarm()
     pub(crate) fn finish_giving_armor(&mut self) {
-        let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
-        let thief = std::mem::take(&mut self.loop_state.thief_id);
+        let wanted = std::mem::take(&mut self.context.loop_state.stolen_object_id);
+        let thief = std::mem::take(&mut self.context.loop_state.thief_id);
         if wanted == 0 || thief == 0 {
             return;
         }
@@ -292,7 +293,7 @@ impl Game {
         } else {
             // Upstream bug UB-037 (docs/upstream-bugs.md): bug-compatible with
             // C, which reads this only after cancel_don() has cleared it.
-            left = -self.multi_turn;
+            left = -self.context.multi_turn;
             String::new()
         };
         self.end_multi_turn(Some(&message));
@@ -461,7 +462,7 @@ impl Game {
         let mut name = self.monster_name_or_someone_upper(monster);
         // Food being eaten might already be used up but will not have been
         // removed from inventory yet; we don't want to steal that.
-        if self.loop_state.occupation.is_some() {
+        if self.context.loop_state.occupation.is_some() {
             self.maybe_finished_meal(false);
         }
         let count = self.inventory_count(false);
@@ -485,7 +486,7 @@ impl Game {
                 return self.nothing_to_steal(monster, monkey, &name);
             };
             // Animals can't overcome curse stickiness nor unlock chains.
-            if self.objects.get(loot).id == self.loop_state.stolen_object_id {
+            if self.objects.get(loot).id == self.context.loop_state.stolen_object_id {
                 return Theft::Stays; // Already being given.
             }
             let boulder = self.objects.get(loot).kind == BOULDER
@@ -573,7 +574,7 @@ impl Game {
             self.petrify_monster(monster, true);
             return Theft::ThiefDied;
         }
-        if self.multi_turn < 0 {
+        if self.context.multi_turn < 0 {
             Theft::Stays
         } else {
             Theft::Leaves(Some(what))
@@ -594,7 +595,7 @@ impl Game {
     ) -> bool {
         // Can't charm you without first waking you; ignoring curse.
         let cursed = std::mem::take(&mut self.objects.get_mut(object).cursed);
-        let slowly = delay >= 1 || self.multi_turn < 0;
+        let slowly = delay >= 1 || self.context.multi_turn < 0;
         let what = self.armor_simple_name(object);
         if self.flags.female {
             let who = if seen { name } else { "She" };
@@ -621,17 +622,17 @@ impl Game {
         }
         // The following is to set multi for later on.
         self.set_multi_turn(-delay);
-        self.loop_state.multi_reason = Some("taking off clothes".to_owned());
-        self.loop_state.can_move_message = None;
+        self.context.loop_state.multi_reason = Some("taking off clothes".to_owned());
+        self.context.loop_state.can_move_message = None;
         self.remove_worn_item_or_chain(object, true);
         self.objects.get_mut(object).cursed = cursed;
-        if self.multi_turn >= 0 {
+        if self.context.multi_turn >= 0 {
             return false;
         }
         // Multi will be 0 when the armor is off, and then it is stolen.
-        self.loop_state.stolen_object_id = self.objects.get(object).id;
-        self.loop_state.thief_id = self.monsters.get(monster).id;
-        self.loop_state.after_move = Some(AfterMove::ArmorStolen);
+        self.context.loop_state.stolen_object_id = self.objects.get(object).id;
+        self.context.loop_state.thief_id = self.monsters.get(monster).id;
+        self.context.loop_state.after_move = Some(AfterMove::ArmorStolen);
         true
     }
 

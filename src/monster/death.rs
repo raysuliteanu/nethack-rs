@@ -289,7 +289,7 @@ impl Game {
         let mut object = object?;
         // If polymorph or undead turning has killed this monster, prevent
         // the same attack beam from hitting its corpse.
-        if self.action_context.bypasses {
+        if self.context.action_context.bypasses {
             self.bypass_object(object);
         }
         if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
@@ -406,7 +406,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         // This only happens if shapeshifted.
         let insubstantial = t.noncorporeal() || t.amorphous();
-        let special_death = self.death_state.body_destroyed || insubstantial;
+        let special_death = self.context.death_state.body_destroyed || insubstantial;
         let adjective = (!(t.nonliving() || insubstantial)).then_some("seemingly dead");
         let unaware = self.unaware();
         // Construct a format string before transformation; "is/are" not
@@ -458,7 +458,7 @@ impl Game {
             );
             let action = capitalized(action);
             self.print_monster_message(Some(monster), &format!("{action} {what}!"));
-            self.death_state.vampire_rise_message = true;
+            self.context.death_state.vampire_rise_message = true;
         }
         // Changing while under a closed door breaks it.
         if self.closed_door(x, y) {
@@ -599,7 +599,7 @@ impl Game {
         let t = self.monster_types[m.species.index()];
         let (mut killer, mut was_swallowed) = (killer, was_swallowed);
         if killer.is_none()
-            && let Some(swallower) = self.death_state.swallower
+            && let Some(swallower) = self.context.death_state.swallower
             && self.creature_type(swallower).has_attack_type(AT_ENGL)
         {
             // Gulped, but the caller did not know.
@@ -822,10 +822,10 @@ impl Game {
         }
         // No corpse if digested, disintegrated or flammable golem burnt up;
         // negative adtyp means "disintegration" rather than real damage.
-        self.death_state.body_destroyed = how == i32::from(AD_DGST.0)
+        self.context.death_state.body_destroyed = how == i32::from(AD_DGST.0)
             || how == -i32::from(AD_RBRE.0)
             || (how == i32::from(AD_FIRE.0) && t.completely_burns());
-        if self.death_state.body_destroyed {
+        if self.context.death_state.body_destroyed {
             self.kill_monster(monster);
         } else {
             self.monster_dies(monster);
@@ -890,7 +890,7 @@ impl Game {
             self.monster_drops_all(monster, true, false);
         }
         let m = self.monsters.get(monster);
-        if m.id == self.loop_state.thief_id {
+        if m.id == self.context.loop_state.thief_id {
             self.thief_is_dead();
         }
         if self.monsters.get(monster).is_shopkeeper {
@@ -936,9 +936,9 @@ impl Game {
         // when killed.
         if self.nemesis_stinks() {
             // The hero is not responsible for the cloud.
-            let moving = std::mem::replace(&mut self.action_context.monster_moving, true);
+            let moving = std::mem::replace(&mut self.context.action_context.monster_moving, true);
             self.create_gas_cloud(x, y, 5, 8);
-            self.action_context.monster_moving = moving;
+            self.context.action_context.monster_moving = moving;
         }
     }
 
@@ -952,7 +952,7 @@ impl Game {
         let was_swallowed = self.hero.swallowed;
         self.set_hero_stuck_to(None);
         if was_swallowed {
-            self.death_state.swallower = None;
+            self.context.death_state.swallower = None;
             let m = self.monsters.get(monster);
             self.hero.position = m.position;
             if self
@@ -1044,28 +1044,29 @@ impl Game {
         }
         // Dispose of a missile thrown from inside.
         if was_inside
-            && let Some(thrown) = self.loop_state.thrown_object
+            && let Some(thrown) = self.context.loop_state.thrown_object
             && Some(thrown) != self.worn.ball
             && self.objects.get(thrown).class != POTION_CLASS
-            && self.loop_state.returning_missile != Some(thrown)
+            && self.context.loop_state.returning_missile != Some(thrown)
         {
             self.monster_pick_up(monster, thrown);
-            self.loop_state.thrown_object = None;
+            self.context.loop_state.thrown_object = None;
         }
-        self.death_state.vampire_rise_message = false;
+        self.context.death_state.vampire_rise_message = false;
         // No corpse: the body is destroyed, for vampires' messages.
-        self.death_state.body_destroyed = no_corpse;
+        self.context.death_state.body_destroyed = no_corpse;
         // Dispose of monster and make cadaver.
-        if self.death_state.stoned {
+        if self.context.death_state.stoned {
             self.monster_turns_to_stone(monster);
         } else {
             self.kill_monster(monster);
         }
-        self.death_state.body_destroyed = false;
+        self.context.death_state.body_destroyed = false;
         if !self.monsters.get(monster).is_dead() {
             // Monster lifesaved.
-            self.death_state.stoned = false;
-            if !self.display.vision.can_see_location(x, y) && !self.death_state.vampire_rise_message
+            self.context.death_state.stoned = false;
+            if !self.display.vision.can_see_location(x, y)
+                && !self.context.death_state.vampire_rise_message
             {
                 self.print_message("Maybe not...");
             }
@@ -1076,7 +1077,7 @@ impl Game {
         }
         // Its type may have changed back to its true form.
         let species = self.monsters.get(monster).species;
-        let stoned = std::mem::replace(&mut self.death_state.stoned, false);
+        let stoned = std::mem::replace(&mut self.context.death_state.stoned, false);
         if !stoned && !no_corpse && !self.level_prevents_corpse(species) {
             self.leave_remains_for_hero(monster, (x, y), was_inside, bury_corpse, no_message);
             // If monster was engulfing the hero, the hero is now at its spot.
@@ -1147,7 +1148,7 @@ impl Game {
         if was_inside || !self.leaves_corpse(monster, None, false) {
             return;
         }
-        self.zombify = self.loop_state.thrown_object.is_none()
+        self.context.zombify = self.context.loop_state.thrown_object.is_none()
             && self.worn.weapon.is_none()
             && self.makes_zombies(Creature::Hero)
             && crate::object::creation::zombie_form(&t) != i32::from(NON_PM.0);
@@ -1157,7 +1158,7 @@ impl Game {
             CORPSTAT_NONE
         };
         let corpse = self.make_monster_corpse(monster, flags);
-        self.zombify = false;
+        self.context.zombify = false;
         if bury_corpse
             && let Some(corpse) = corpse
             && self.display.vision.can_see_location(x, y)
@@ -1219,7 +1220,7 @@ impl Game {
                 ""
             };
             self.print_message(&format!("That was {probably}a bad idea..."));
-            if !self.action_context.monster_moving {
+            if !self.context.action_context.monster_moving {
                 self.anger_quest_guardians();
             }
         } else if t.sound == MS_NEMESIS {
@@ -1493,7 +1494,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} turns to stone."));
         }
         if by_hero {
-            self.death_state.stoned = true;
+            self.context.death_state.stoned = true;
             self.hero_kills_monster(monster, XKILL_NOMSG);
         } else {
             self.monster_turns_to_stone(monster);

@@ -1286,8 +1286,9 @@ impl Game {
         self.fill_pit(at.x, at.y);
         killed |= self.monsters.get(monster).is_dead();
         if self.unconscious() {
-            self.multi_turn = -1;
-            self.loop_state.can_move_message = Some("The explosion awakens you!".to_owned());
+            self.context.multi_turn = -1;
+            self.context.loop_state.can_move_message =
+                Some("The explosion awakens you!".to_owned());
         }
         self.trap_result(monster, killed)
     }

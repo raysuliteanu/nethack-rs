@@ -207,7 +207,7 @@ impl Game {
                 (self.has_property(ANTIMAGIC) || self.hallucination()) && self.rng.below(2) == 0
             }
             Spell::Geyser => self.rng.below(5) == 0,
-            Spell::CloneWizard => !m.is_wizard || self.action_context.wizard_count > 1,
+            Spell::CloneWizard => !m.is_wizard || self.context.action_context.wizard_count > 1,
             // Aggravation (global wakeup) when everyone is already active.
             // If nothing needs to be awakened then this spell is useless but
             // caster might not realize that [chance to pick it then must be
@@ -529,7 +529,9 @@ impl Game {
                 }
             }
             Spell::CloneWizard => {
-                if self.monsters.get(monster).is_wizard && self.action_context.wizard_count == 1 {
+                if self.monsters.get(monster).is_wizard
+                    && self.context.action_context.wizard_count == 1
+                {
                     self.print_message("Double Trouble...");
                     self.clone_wizard();
                 } else {
@@ -737,12 +739,12 @@ impl Game {
         let damage = if self.has_property(ANTIMAGIC) || self.has_property(FREE_ACTION) {
             self.shield_hero();
             self.monsters_notice_resistance(M_SEEN_MAGR);
-            if self.multi_turn >= 0 {
+            if self.context.multi_turn >= 0 {
                 self.you("stiffen briefly.");
             }
             1 // To produce nomul(-1), not actual damage.
         } else {
-            if self.multi_turn >= 0 {
+            if self.context.multi_turn >= 0 {
                 self.you("are frozen in place!");
             }
             let turns = 4 + i32::from(self.monsters.get(monster).level);
@@ -754,8 +756,8 @@ impl Game {
             }
         };
         self.set_multi_turn(-damage);
-        self.loop_state.multi_reason = Some("paralyzed by a monster".to_owned());
-        self.loop_state.can_move_message = None;
+        self.context.loop_state.multi_reason = Some("paralyzed by a monster".to_owned());
+        self.context.loop_state.can_move_message = None;
         damage
     }
 

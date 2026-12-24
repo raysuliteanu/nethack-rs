@@ -150,7 +150,7 @@ impl Game {
             }
             if !self.hero.swallowed && self.hero_at(x, y) {
                 cargo.push((at, Carried::Hero));
-                self.loop_state.hero_bubble = Some(index);
+                self.context.loop_state.hero_bubble = Some(index);
             }
             if let Some(trap) = self.trap_at(at) {
                 cargo.push((at, Carried::Trap(trap)));
@@ -182,7 +182,7 @@ impl Game {
     /// C: mkmaze.c:set_wportal()
     fn move_bubbles(&mut self) {
         self.recalculate_vision(2);
-        self.loop_state.hero_bubble = None;
+        self.context.loop_state.hero_bubble = None;
         let count = self.level.bubbles.len();
         let order = |forward: bool| -> Vec<usize> {
             if forward {
@@ -200,7 +200,7 @@ impl Game {
             if punished {
                 ball_holder = self.lift_ball_and_chain_for();
             }
-            for index in order(self.loop_state.bubbles_go_up) {
+            for index in order(self.context.loop_state.bubbles_go_up) {
                 cargo[index] = self.load_bubble(index);
             }
         } else {
@@ -209,8 +209,8 @@ impl Game {
         // Every second time traverse down. This is because otherwise all the
         // junk that changes owners when bubbles overlap would eventually end
         // up in the last bubble in the chain.
-        self.loop_state.bubbles_go_up = !self.loop_state.bubbles_go_up;
-        for index in order(self.loop_state.bubbles_go_up) {
+        self.context.loop_state.bubbles_go_up = !self.context.loop_state.bubbles_go_up;
+        for index in order(self.context.loop_state.bubbles_go_up) {
             let (roll_x, roll_y) = (self.rng.below(3), self.rng.below(3));
             let b = self.level.bubbles[index];
             let step = |d: i8, r: i32| {
@@ -293,7 +293,7 @@ impl Game {
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         if self.on_water_plane()
             && (dx, dy) != (0, 0)
-            && let Some(index) = self.loop_state.hero_bubble
+            && let Some(index) = self.context.loop_state.hero_bubble
             && self.rng.below(2) == 0
         {
             let b = &mut self.level.bubbles[index];
@@ -377,12 +377,12 @@ impl Game {
         if !self.topology.in_endgame(self.hero.level) {
             return;
         }
-        let last = self.loop_state.besieged_at;
+        let last = self.context.loop_state.besieged_at;
         if last == 0 || self.clock.moves - last > 200 {
             if last == 0 || self.rng.below(2) != 0 {
                 self.you_feel("besieged.");
             }
-            self.loop_state.besieged_at = self.clock.moves;
+            self.context.loop_state.besieged_at = self.clock.moves;
         }
         // Elementals first, those not at home before others; then the weakest
         // other monster, any other, and a pet last of all.
@@ -498,8 +498,8 @@ impl Game {
             if !self.hero.invulnerable {
                 self.stop_occupation();
                 self.set_multi_turn(-3);
-                self.loop_state.multi_reason = Some("hiding from thunderstorm".to_owned());
-                self.loop_state.can_move_message = None;
+                self.context.loop_state.multi_reason = Some("hiding from thunderstorm".to_owned());
+                self.context.loop_state.can_move_message = None;
             }
         } else {
             self.you_hear("a rumbling noise.");

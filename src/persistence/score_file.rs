@@ -689,8 +689,8 @@ impl Game {
                 self.story_of_death(how, killer, false, DEATH_LENGTH),
             ),
         ];
-        if self.multi_turn < 0 {
-            let reason = self.loop_state.multi_reason.as_deref();
+        if self.context.multi_turn < 0 {
+            let reason = self.context.loop_state.multi_reason.as_deref();
             fields.push(("while", reason.unwrap_or("helpless").to_owned()));
         }
         let mut achieved = 0u32;

@@ -450,14 +450,16 @@ impl Game {
     /// C: music.c:improvised_notes()
     fn improvise_notes(&mut self) -> bool {
         // You can change your tune, usually.
-        if self.has_property(UNCHANGING) && self.action_context.jingle[0] != 0 {
+        if self.has_property(UNCHANGING) && self.context.action_context.jingle[0] != 0 {
             return true;
         }
-        let count = self.rng.roll(self.action_context.jingle.len() as i32 - 1) as usize;
+        let count = self
+            .rng
+            .roll(self.context.action_context.jingle.len() as i32 - 1) as usize;
         for note in 0..count {
-            self.action_context.jingle[note] = b'A' as i8 + self.rng.below(7) as i8;
+            self.context.action_context.jingle[note] = b'A' as i8 + self.rng.below(7) as i8;
         }
-        self.action_context.jingle[count] = 0;
+        self.context.action_context.jingle[count] = 0;
         false
     }
 
@@ -691,10 +693,10 @@ impl Game {
                 let what = self.flash_text(ray);
                 self.print_message(&format!("A {what} blasts out of the horn!"));
             }
-            self.loop_state.current_wand = Some(horn);
+            self.context.loop_state.current_wand = Some(horn);
             let dice = self.rng.range(6, 6);
             self.hero_buzz(ray, dice);
-            self.loop_state.current_wand = None;
+            self.context.loop_state.current_wand = None;
         }
         self.make_known(kind);
     }

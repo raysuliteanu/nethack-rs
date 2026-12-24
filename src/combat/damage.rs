@@ -417,7 +417,7 @@ impl Game {
             let m = self.monsters.get_mut(monster);
             m.hit_points -= damage;
             if m.is_dead() {
-                if self.fight_state.monster_uses_item {
+                if self.context.fight_state.monster_uses_item {
                     self.monster_killed(monster, Some(""), i32::from(AD_RBRE.0));
                 } else {
                     self.hero_killed(monster);

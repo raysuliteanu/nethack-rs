@@ -26,19 +26,19 @@ impl Game {
     /// helpless for `-turns` turns.
     /// C: hack.c:nomul()
     pub(crate) fn set_multi_turn(&mut self, turns: i32) {
-        if self.multi_turn < turns {
+        if self.context.multi_turn < turns {
             // A bug fix by ab@unido.
             return;
         }
-        self.display.state.update_status |= self.multi_turn >= 0;
+        self.display.state.update_status |= self.context.multi_turn >= 0;
         self.hero.invulnerable = false;
         self.hero.fell_asleep_at = 0;
-        self.multi_turn = turns;
+        self.context.multi_turn = turns;
         if turns == 0 {
-            self.loop_state.multi_reason = None;
+            self.context.loop_state.multi_reason = None;
         }
         self.end_running(true);
-        self.loop_state.canned_queue.clear();
+        self.context.loop_state.canned_queue.clear();
     }
 
     /// The hero can move again, with message `msg_override` or the
@@ -47,13 +47,13 @@ impl Game {
     /// C: eat.c:Finish_digestion()
     pub(crate) fn end_multi_turn(&mut self, msg_override: Option<&str>) {
         self.display.state.update_status = true;
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         if let Some(msg) = msg_override {
-            self.loop_state.can_move_message = Some(msg.to_owned());
-        } else if self.loop_state.can_move_message.is_none() {
-            self.loop_state.can_move_message = Some("You can move again.".to_owned());
+            self.context.loop_state.can_move_message = Some(msg.to_owned());
+        } else if self.context.loop_state.can_move_message.is_none() {
+            self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
         }
-        if let Some(msg) = self.loop_state.can_move_message.clone()
+        if let Some(msg) = self.context.loop_state.can_move_message.clone()
             && !msg.is_empty()
         {
             self.print_message(&msg);
@@ -67,10 +67,10 @@ impl Game {
                 self.you(&format!("are {form}."));
             }
         }
-        self.loop_state.can_move_message = None;
+        self.context.loop_state.can_move_message = None;
         self.hero.fell_asleep_at = 0;
-        self.loop_state.multi_reason = None;
-        match self.loop_state.after_move.take() {
+        self.context.loop_state.multi_reason = None;
+        match self.context.loop_state.after_move.take() {
             None => {}
             Some(AfterMove::HearAgain) => self.hear_again(),
             Some(AfterMove::Unfaint) => self.unfaint(),
@@ -87,8 +87,8 @@ impl Game {
     /// Stops running, and with `and_travel` traveling.
     /// C: hack.c:end_running()
     pub(crate) fn end_running(&mut self, and_travel: bool) {
-        if self.action_context.run_mode != 0 {
-            self.action_context.run_mode = 0;
+        if self.context.action_context.run_mode != 0 {
+            self.context.action_context.run_mode = 0;
             if self.flags.time {
                 self.display.state.update_status_time = true;
             }
@@ -100,13 +100,13 @@ impl Game {
             }
         }
         if and_travel {
-            self.action_context.travel = false;
-            self.action_context.travel_first_step = false;
-            self.action_context.multi_turn_move = false;
+            self.context.action_context.travel = false;
+            self.context.action_context.travel_first_step = false;
+            self.context.action_context.multi_turn_move = false;
         }
-        self.loop_state.travel_map = None;
-        if self.multi_turn > 0 {
-            self.multi_turn = 0;
+        self.context.loop_state.travel_map = None;
+        if self.context.multi_turn > 0 {
+            self.context.multi_turn = 0;
         }
     }
 
@@ -114,7 +114,7 @@ impl Game {
     /// C: hack.c:runmode_delay_output()
     pub(crate) fn run_mode_delay_output(&mut self) {
         use crate::game_loop::{RUN_CRAWL, RUN_LEAP, RUN_TPORT};
-        if (self.action_context.run_mode != 0 || self.multi_turn != 0)
+        if (self.context.action_context.run_mode != 0 || self.context.multi_turn != 0)
             && self.flags.runmode != RUN_TPORT
         {
             // Leap mode updates every 7th step; walk and crawl every step.
@@ -219,7 +219,7 @@ impl Game {
     ) -> bool {
         let x = hero_x + dx;
         let y = hero_y + dy;
-        self.action_context.door_opened = false;
+        self.context.action_context.door_opened = false;
         if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
@@ -261,8 +261,8 @@ impl Game {
                     return false;
                 }
             } else if self.flags.autodig
-                && self.action_context.run_mode == 0
-                && !self.action_context.no_pickup
+                && self.context.action_context.run_mode == 0
+                && !self.context.action_context.no_pickup
                 && self.worn.weapon.is_some_and(|w| {
                     let object_type = self.objects.get(w).kind;
                     object_type == nethack_data::tables::ids::PICK_AXE
@@ -341,7 +341,7 @@ impl Game {
                             );
                         }
                         if self.flags.autoopen
-                            && self.action_context.run_mode == 0
+                            && self.context.action_context.run_mode == 0
                             && !self.confusion()
                             && !self.stunned()
                             && !self.fumbling()
@@ -352,8 +352,9 @@ impl Game {
                             // as opened.
                             let will_kick =
                                 result == crate::command::ECMD_OK && self.is_command_queued("kick");
-                            self.action_context.door_opened = will_kick || !self.closed_door(x, y);
-                            self.action_context.hero_moved =
+                            self.context.action_context.door_opened =
+                                will_kick || !self.closed_door(x, y);
+                            self.context.action_context.hero_moved =
                                 hero_x != self.hero.position.x || hero_y != self.hero.position.y;
                         } else if x == hero_x || y == hero_y {
                             if self.blind()
@@ -371,8 +372,8 @@ impl Game {
                                     self.exercise(nethack_data::tables::ids::A_DEX, false);
                                 }
                                 // Use this move; running stops by hand.
-                                self.action_context.door_opened = true;
-                                self.action_context.hero_moved = true;
+                                self.context.action_context.door_opened = true;
+                                self.context.action_context.hero_moved = true;
                                 self.set_multi_turn(0);
                             } else {
                                 self.print_message("That door is closed.");
@@ -439,7 +440,7 @@ impl Game {
             return false;
         }
         // A travel path that crosses no known trap and no water or lava.
-        if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
+        if self.context.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
             let at = nethack_data::support::coord::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
@@ -486,7 +487,7 @@ impl Game {
             && (sokoban || !self.hero_passes_walls())
         {
             if mode != TEST_TRAV
-                && self.action_context.run_mode >= 2
+                && self.context.action_context.run_mode >= 2
                 && !(self.blind() || self.hallucination())
                 && !self.could_move_onto_boulder(x, y)
             {

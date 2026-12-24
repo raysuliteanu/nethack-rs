@@ -579,8 +579,8 @@ impl Game {
             self.you("are frightened to death, and unable to move.");
         }
         self.set_multi_turn(-3);
-        self.loop_state.multi_reason = Some("being terrified of a ghost".to_owned());
-        self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
+        self.context.loop_state.multi_reason = Some("being terrified of a ghost".to_owned());
+        self.context.loop_state.can_move_message = Some("You regain your composure.".to_owned());
     }
 
     /// The hero talks to priest `priest`.
@@ -861,7 +861,7 @@ impl Game {
             }
         }
         // A bolt of lightning cast by unspecified monster.
-        let wand = self.loop_state.current_wand.take();
+        let wand = self.context.loop_state.current_wand.take();
         let (dx, dy) = (line.0.signum(), line.1.signum());
         self.ray_flies(crate::combat::rays::Ray {
             kind: -15, // A monster's lightning bolt.
@@ -874,7 +874,7 @@ impl Game {
             shooter: None,
             from_horn: false,
         });
-        self.loop_state.current_wand = wand;
+        self.context.loop_state.current_wand = wand;
         self.exercise(A_WIS, false);
     }
 

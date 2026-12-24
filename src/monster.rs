@@ -598,8 +598,8 @@ impl crate::game::Game {
             self.update_location(x, y);
         }
         // If it is a remembered target, forget it since it isn't here anymore.
-        if self.action_context.polearm.hit_monster == Some(id) {
-            self.action_context.polearm.hit_monster = None;
+        if self.context.action_context.polearm.hit_monster == Some(id) {
+            self.context.action_context.polearm.hit_monster = None;
         }
     }
 

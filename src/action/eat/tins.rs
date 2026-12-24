@@ -63,14 +63,14 @@ impl Game {
         } else {
             self.use_up_count(tin, 1);
         }
-        self.action_context.tin.tin = None;
-        self.action_context.tin.tin_id = 0;
+        self.context.action_context.tin.tin = None;
+        self.context.action_context.tin.tin_id = 0;
     }
 
     /// The hero pays for the tin they opened, if it is a shop's: the one tin.
     /// C: eat.c:costly_tin()
     fn pay_for_tin(&mut self, alteration: crate::shop::goods::Alteration) -> ObjectId {
-        let mut tin = self.action_context.tin.tin.expect("a tin");
+        let mut tin = self.context.action_context.tin.tin.expect("a tin");
         let o = self.objects.get(tin);
         let costly = if self.carried(tin) {
             o.unpaid
@@ -80,8 +80,8 @@ impl Game {
         if costly {
             if o.quantity > 1 {
                 tin = self.split_object(tin, 1);
-                self.action_context.tin.tin = Some(tin);
-                self.action_context.tin.tin_id = self.objects.get(tin).id;
+                self.context.action_context.tin.tin = Some(tin);
+                self.context.action_context.tin.tin_id = self.objects.get(tin).id;
             }
             self.pay_for_alteration(tin, alteration);
         }
@@ -94,7 +94,7 @@ impl Game {
     fn consume_tin(&mut self, message: &str) {
         // A metal eater who has eaten the tin itself can't refuse its contents.
         let eats_metal = self.monster_types[self.hero.current_species.index()].metallivorous();
-        let tin = self.action_context.tin.tin.expect("a tin");
+        let tin = self.context.action_context.tin.tin.expect("a tin");
         let r = self.tin_variety(tin, false);
         let o = self.objects.get(tin);
         let (cursed, blessed, species) = (o.cursed, o.blessed, o.corpse_species);
@@ -216,10 +216,10 @@ impl Game {
         // Charge for one at pre-eating cost.
         let tin = self.pay_for_tin(crate::shop::goods::Alteration::Open);
         self.corpse_pre_effects(species);
-        if self.action_context.tin.tin.is_some() {
+        if self.context.action_context.tin.tin.is_some() {
             self.corpse_post_effects(species);
         }
-        if self.action_context.tin.tin.is_none() {
+        if self.context.action_context.tin.tin.is_none() {
             return;
         }
         let mut gone = false;
@@ -258,17 +258,18 @@ impl Game {
     /// Goes on opening a tin, as an occupation: 1 if it is not open yet.
     /// C: eat.c:opentin()
     pub(crate) fn open_tin(&mut self) -> i32 {
-        let tin = self.action_context.tin.tin.expect("a tin");
+        let tin = self.context.action_context.tin.tin.expect("a tin");
         if !self.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
-        let used = self.action_context.tin.used_time;
-        self.action_context.tin.used_time += 1;
+        let used = self.context.action_context.tin.used_time;
+        self.context.action_context.tin.used_time += 1;
         if used >= 50 {
             self.you("give up your attempt to open the tin.");
             return 0;
         }
-        if self.action_context.tin.used_time < self.action_context.tin.required_time {
+        if self.context.action_context.tin.used_time < self.context.action_context.tin.required_time
+        {
             return 1;
         }
         self.consume_tin("You succeed in opening the tin.");
@@ -279,8 +280,8 @@ impl Game {
     /// C: eat.c:start_tin()
     pub(super) fn start_tin(&mut self, object: ObjectId) {
         if self.monster_types[self.hero.current_species.index()].metallivorous() {
-            self.action_context.tin.tin = Some(object);
-            self.action_context.tin.tin_id = self.objects.get(object).id;
+            self.context.action_context.tin.tin = Some(object);
+            self.context.action_context.tin.tin_id = self.objects.get(object).id;
             self.consume_tin("You bite right into the metal tin...");
             return;
         }
@@ -352,13 +353,13 @@ impl Game {
                 }
             }
         };
-        self.action_context.tin.tin = Some(object);
-        self.action_context.tin.tin_id = self.objects.get(object).id;
+        self.context.action_context.tin.tin = Some(object);
+        self.context.action_context.tin.tin_id = self.objects.get(object).id;
         if tmp == 0 {
             self.consume_tin(message.expect("opened at once"));
         } else {
-            self.action_context.tin.required_time = tmp;
-            self.action_context.tin.used_time = 0;
+            self.context.action_context.tin.required_time = tmp;
+            self.context.action_context.tin.used_time = 0;
             self.set_occupation(OccupationAction::OpenTin, "opening the tin", 0);
         }
     }

@@ -91,7 +91,7 @@ impl Game {
     /// The hero stops eating `corpse`, which is about to revive.
     /// C: eat.c:cant_finish_meal()
     fn interrupt_meal_of(&mut self, corpse: ObjectId) {
-        if !self.eating_now() || self.action_context.meal.piece != Some(corpse) {
+        if !self.eating_now() || self.context.action_context.meal.piece != Some(corpse) {
             return;
         }
         // Keeps stop_occupation() from using up the corpse.
@@ -936,7 +936,7 @@ impl Game {
             let species = Species(o.corpse_species as i16);
             // Norevive applies to revive timer, not to explicit undead turning.
             let never = std::mem::take(&mut o.corrosion);
-            let by_hero = !self.action_context.monster_moving;
+            let by_hero = !self.context.action_context.monster_moving;
             let Some(risen) = self.revive(object, by_hero) else {
                 self.objects.get_mut(object).corrosion = u8::from(never != 0);
                 continue;
@@ -980,7 +980,7 @@ impl Game {
         let (x, y) = self
             .object_location(corpse)
             .unwrap_or((o.position.x, o.position.y));
-        let by_hero = !self.action_context.monster_moving;
+        let by_hero = !self.context.action_context.monster_moving;
         // The monster that it will be, if the corpse has its traits.
         let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());
         let species = traits.map_or(Species(o.corpse_species as i16), |m| m.species);
@@ -997,7 +997,7 @@ impl Game {
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_without_given(monster, Article::The);
                 self.print_message(&format!("{} is resurrected!", capitalized(who)));
-                learn = by_hero || self.fight_state.zap_seen;
+                learn = by_hero || self.context.fight_state.zap_seen;
             } else {
                 let name = if t.type_is_proper_name() {
                     name
@@ -1019,7 +1019,7 @@ impl Game {
                     };
                     self.you_hear(&format!("{name} reviving."));
                 }
-                learn = by_hero || self.fight_state.zap_seen;
+                learn = by_hero || self.context.fight_state.zap_seen;
             }
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_upper(monster);

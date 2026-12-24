@@ -232,7 +232,7 @@ impl Game {
     /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
     pub(crate) fn enhance_weapon_skill(&mut self) -> i32 {
-        self.action_context.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
+        self.context.action_context.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
         let without_practice = self.options.wizard_mode
             && self.ask_yes_or_no("Advance skills without practice?") == b'y';
         while self.enhance_one_skill(without_practice) {}

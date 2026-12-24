@@ -77,10 +77,10 @@ impl Game {
     /// its price.
     /// C: eat.c:maybe_cannibal()
     pub(crate) fn maybe_cannibal(&mut self, species: Species, allow_message: bool) -> bool {
-        if self.clock.moves == self.loop_state.ate_brains {
+        if self.clock.moves == self.context.loop_state.ate_brains {
             return false;
         }
-        self.loop_state.ate_brains = self.clock.moves;
+        self.context.loop_state.ate_brains = self.clock.moves;
         // Non-cannibalistic heroes shouldn't eat own species ever and also
         // shouldn't eat current species when polymorphed.
         let eaten = self.monster_types[species.index()];
@@ -115,15 +115,15 @@ impl Game {
         let (acidic, stone) = (monster_type.acidic(), monster_type.flesh_petrifies());
         if stone && !self.resists_stoning(Creature::Hero) && !self.stone_makes_golem() {
             // If food was a tin, use it up early to keep it out of bones.
-            if let Some(tin) = self.action_context.tin.tin {
+            if let Some(tin) = self.context.action_context.tin.tin {
                 self.use_up_tin(tin);
             }
             let name = self.monster_types[species.index()].names[2].expect("a name");
             self.you("turn to stone.");
             let cause = format!("tasting {name} meat");
             self.hero_dies(Death::Petrified, Killer::By(&cause));
-            if self.action_context.meal.piece.is_some() {
-                self.action_context.meal.eating = false;
+            if self.context.action_context.meal.piece.is_some() {
+                self.context.action_context.meal.eating = false;
             }
             return; // Life-saved.
         }
@@ -148,7 +148,7 @@ impl Game {
                 // Life-saving needed to reach here.
                 self.exercise(A_WIS, false);
                 // Revive an actual corpse; can't do that if it was a tin.
-                if let Some(piece) = self.action_context.meal.piece
+                if let Some(piece) = self.context.action_context.meal.piece
                     && self.objects.get(piece).kind == CORPSE
                     && self.revive_corpse(piece)
                 {
@@ -348,18 +348,18 @@ impl Game {
             self.dismount(crate::monster::death::DismountReason::Fell);
         }
         self.set_multi_turn(-turns);
-        self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
+        self.context.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
         let own = crate::object::names::grammar::an(if self.hero_polymorphed() {
             self.hero_form_name()
         } else {
             self.race.noun.expect("a race noun")
         });
-        self.loop_state.can_move_message = Some(if hallucinating {
+        self.context.loop_state.can_move_message = Some(if hallucinating {
             format!("You suddenly dread being peeled and mimic {own} again!")
         } else {
             format!("You now prefer mimicking {own} again.")
         });
-        self.loop_state.after_move = Some(crate::game_loop::AfterMove::StopMimicking);
+        self.context.loop_state.after_move = Some(crate::game_loop::AfterMove::StopMimicking);
         self.hero.appearance_type = crate::monster::creation::APPEARANCE_OBJECT;
         self.hero.appearance = if hallucinating { ORANGE } else { GOLD_PIECE }.0 as u32;
 
@@ -452,7 +452,7 @@ impl Game {
                 } else {
                     // Polymorphing is potentially fatal; if food is a tin, use
                     // it up early to keep it out of bones.
-                    if let Some(tin) = self.action_context.tin.tin {
+                    if let Some(tin) = self.context.action_context.tin.tin {
                         self.use_up_tin(tin);
                         // Most tin effects end up being skipped.
                         let eats_metal =
@@ -665,7 +665,7 @@ impl Game {
         } else {
             weight
         };
-        self.action_context.meal.required_time = 3 + (weight >> 6) as i32;
+        self.context.action_context.meal.required_time = 3 + (weight >> 6) as i32;
         let mut return_code = 0;
         if !told && !nonrotting && (self.objects.get(object).erosion != 0 || self.rng.below(7) == 0)
         {

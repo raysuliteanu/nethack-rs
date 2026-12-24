@@ -37,7 +37,7 @@ impl Game {
     /// C: mon.c:iter_mons_safe()
     /// C: light.c:any_light_source()
     pub(crate) fn move_monsters(&mut self) -> bool {
-        self.loop_state.somebody_can_move = false;
+        self.context.loop_state.somebody_can_move = false;
         // A copy of the list: monsters may join or leave it meanwhile.
         for monster in self.monsters.monster_chain(self.level.monsters) {
             if self.move_one_monster(monster) {
@@ -49,7 +49,7 @@ impl Game {
             self.display.vision.full_recalc = true;
         }
         // Reset object bypasses after the last monster moved.
-        if self.action_context.bypasses {
+        if self.context.action_context.bypasses {
             self.clear_bypasses();
         }
         self.clear_split_objects();
@@ -57,9 +57,9 @@ impl Game {
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
             self.do_deferred_level_change();
-            self.loop_state.somebody_can_move = false;
+            self.context.loop_state.somebody_can_move = false;
         }
-        self.loop_state.somebody_can_move
+        self.context.loop_state.somebody_can_move
     }
 
     /// Gives monster `monster` its move, if it has enough movement; true to
@@ -67,7 +67,7 @@ impl Game {
     /// C: mon.c:movemon_singlemon()
     fn move_one_monster(&mut self, monster: MonsterId) -> bool {
         if self.hero.level_change_flags != 0 {
-            self.loop_state.somebody_can_move = false;
+            self.context.loop_state.somebody_can_move = false;
             return true;
         }
         let m = self.monsters.get(monster);
@@ -89,13 +89,13 @@ impl Game {
         }
         m.movement -= NORMAL_SPEED as i16;
         if i32::from(m.movement) >= NORMAL_SPEED {
-            self.loop_state.somebody_can_move = true;
+            self.context.loop_state.somebody_can_move = true;
         }
         if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
         // Reset object bypasses before the monster's action.
-        if self.action_context.bypasses {
+        if self.context.action_context.bypasses {
             self.clear_bypasses();
         }
         self.clear_split_objects();
@@ -319,7 +319,7 @@ impl Game {
                 // Unlike fire -> melt ice -> pool, there's no way for the hero
                 // to create lava beneath a monster, so the !mon_moving case
                 // is not expected to happen.
-                if self.action_context.monster_moving {
+                if self.context.action_context.monster_moving {
                     self.kill_monster(monster);
                 } else {
                     self.hero_kills_monster(monster, XKILL_NOMSG);
@@ -367,7 +367,7 @@ impl Game {
                 return false;
             }
             if self.display.vision.can_see_location(x, y) {
-                if self.action_context.monster_moving {
+                if self.context.action_context.monster_moving {
                     let name = self.monster_name_upper(monster);
                     self.print_monster_message(Some(monster), &format!("{name} drowns."));
                 } else {
@@ -387,7 +387,7 @@ impl Game {
                     "{name} sinks as {water} rushes in and flushes you out."
                 ));
             }
-            if self.action_context.monster_moving {
+            if self.context.action_context.monster_moving {
                 self.monster_dies(monster);
             } else {
                 self.hero_kills_monster(monster, XKILL_NOMSG);
@@ -541,7 +541,7 @@ impl Game {
         }
         if self.hero.steed == Some(monster)
             && self.hero.gallop_turns != 0
-            && self.action_context.multi_turn_move
+            && self.context.action_context.multi_turn_move
         {
             // 1.5 times, with more variance.
             movement = (if self.rng.below(2) != 0 { 4 } else { 5 }) * movement / 3;
@@ -586,8 +586,8 @@ impl Game {
                 if self.can_see_monster(monster)
                     || (self.monsters.get(monster).undetected && self.senses_monster(monster))
                 {
-                    self.projectile_position = Coord { x, y };
-                    self.not_on_head = !on_head;
+                    self.context.projectile_position = Coord { x, y };
+                    self.context.not_on_head = !on_head;
                     self.see_monster_close_up(monster, false);
                 }
             }

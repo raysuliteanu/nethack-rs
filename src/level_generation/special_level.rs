@@ -876,7 +876,7 @@ impl Game {
                 self.place_ball_and_chain();
             }
             flip_coord(&mut self.options.instance_flags.travel_destination);
-            flip_coord(&mut self.action_context.digging.position);
+            flip_coord(&mut self.context.action_context.digging.position);
         }
         self.level
             .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);

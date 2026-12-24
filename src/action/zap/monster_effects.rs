@@ -105,9 +105,9 @@ impl Game {
     /// C: zap.c:bhitm()
     /// C: uhitm.c:disguised_as_mon()
     pub(crate) fn zap_hits_monster(&mut self, monster: MonsterId, zapped: ObjectId) -> bool {
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
+        self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let z = self.objects.get(zapped);
         let (kind, class, blessed) = (z.kind, z.class, z.blessed);
         let creature = Creature::Monster(monster);
@@ -200,7 +200,7 @@ impl Game {
                     if kind == SPE_TURN_UNDEAD {
                         damage = self.spell_damage_with_bonus(damage);
                     }
-                    self.action_context.bypasses = true; // For make_corpse().
+                    self.context.action_context.bypasses = true; // For make_corpse().
                     if !self.monster_resists(monster, class, damage, false)
                         && !self.monsters.get(monster).is_dead()
                     {
@@ -441,7 +441,7 @@ impl Game {
         if !m.is_dead() && m.species == PM_LONG_WORM {
             m.extensions.get_or_insert_default().corpse_species = i32::from(PM_LONG_WORM.0);
             // The cleanup of bypassed objects also clears this.
-            self.action_context.bypasses = true;
+            self.context.action_context.bypasses = true;
         }
         learns
     }
@@ -614,7 +614,7 @@ impl Game {
     /// C: zap.c:probe_monster()
     pub(crate) fn probe_monster(&mut self, monster: MonsterId) {
         self.report_monster_status(monster);
-        if self.not_on_head {
+        if self.context.not_on_head {
             return; // Not for a long worm's tail.
         }
         let inventory = self.monsters.get(monster).inventory;
@@ -655,7 +655,7 @@ impl Game {
     /// The line about `monster` that a stethoscope and probing show.
     /// C: insight.c:mstatusline()
     pub(in crate::action) fn report_monster_status(&mut self, monster: MonsterId) {
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
         let mut info = String::new();
@@ -1094,7 +1094,7 @@ impl Game {
         monster: MonsterId,
         source: ObjectId,
     ) -> bool {
-        if self.not_on_head {
+        if self.context.not_on_head {
             return false;
         }
         let m = self.monsters.get(monster);
@@ -1160,7 +1160,7 @@ impl Game {
                     self.light_burns_gremlin(monster, damage);
                 }
                 if !self.monsters.get(monster).is_dead() {
-                    if !self.action_context.monster_moving {
+                    if !self.context.action_context.monster_moving {
                         self.make_monster_angry(monster, true);
                     }
                     if distance < 9
@@ -1229,7 +1229,7 @@ impl Game {
         self.monsters.get_mut(monster).hit_points -= damage;
         self.wake_monsters_near(x, y, 30);
         if self.monsters.get(monster).is_dead() {
-            if self.action_context.monster_moving {
+            if self.context.action_context.monster_moving {
                 self.monster_killed(monster, None, i32::from(AD_BLND.0));
             } else {
                 self.hero_killed(monster);

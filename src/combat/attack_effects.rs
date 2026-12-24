@@ -86,7 +86,9 @@ impl Game {
         if verbosely {
             match defender {
                 Creature::Hero => self.you("avoid harm."),
-                Creature::Monster(d) if self.fight_state.visible && self.can_see_monster(d) => {
+                Creature::Monster(d)
+                    if self.context.fight_state.visible && self.can_see_monster(d) =>
+                {
                     self.report_monster(d, "avoids harm.");
                 }
                 Creature::Monster(_) => {}
@@ -102,7 +104,7 @@ impl Game {
 
     /// Whether the hero sees the fight and `monster` in it.
     fn sees_fighter(&self, monster: MonsterId) -> bool {
-        self.fight_state.visible && self.can_see_monster(monster)
+        self.context.fight_state.visible && self.can_see_monster(monster)
     }
 
     fn stop_waiting(&mut self, monster: MonsterId) {
@@ -309,7 +311,7 @@ impl Game {
             match defender {
                 Creature::Hero => self.drain_hero_energy(result.damage, false),
                 Creature::Monster(d) => {
-                    let message = self.fight_state.visible
+                    let message = self.context.fight_state.visible
                         && self.can_spot_monster(d)
                         && attack.kind != AT_ENGL;
                     self.drain_monster_energy(d, message);
@@ -365,7 +367,7 @@ impl Game {
         if !deadly {
             result.damage = self.rng.dice(2, 6); // Stormbringer uses monhp_per_lvl.
         }
-        if self.fight_state.visible && self.can_spot_monster(d) {
+        if self.context.fight_state.visible && self.can_spot_monster(d) {
             self.report_monster(d, "becomes weaker!");
         }
         let m = self.monsters.get_mut(d);
@@ -697,7 +699,7 @@ impl Game {
         let spotted = self.can_spot_monster(aggressor);
         result.flags = ATTACK_AGGRESSOR_DONE;
         self.relocate_monster_with(aggressor, RLOC_NOMSG);
-        if self.fight_state.visible && spotted && !self.can_spot_monster(aggressor) {
+        if self.context.fight_state.visible && spotted && !self.can_spot_monster(aggressor) {
             self.print_message(&format!("{name} suddenly disappears!"));
         }
     }
@@ -727,7 +729,7 @@ impl Game {
             return; // Works only if hit points left.
         }
         if self.magic_attack_negated(aggressor, defender, true) {
-            if self.fight_state.visible {
+            if self.context.fight_state.visible {
                 self.report_monster(d, "is not affected.");
             }
             return;
@@ -735,7 +737,7 @@ impl Game {
         let seen = self.can_spot_monster(d);
         // Save the name before monster teleports, otherwise we'll get "it" in
         // the suddenly disappears message.
-        let name = (self.fight_state.visible && seen).then(|| self.monster_name_upper(d));
+        let name = (self.context.fight_state.visible && seen).then(|| self.monster_name_upper(d));
         self.stop_waiting(d);
         self.relocate_monster_with(d, RLOC_NOMSG);
         if let Some(name) = name
@@ -797,7 +799,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(defender);
-        if self.fight_state.visible && m.can_see && self.can_spot_monster(defender) {
+        if self.context.fight_state.visible && m.can_see && self.can_spot_monster(defender) {
             // Feedback for becoming blinded is given if observed telepathically
             // (canspotmon suffices) but additional info about archon's glow is
             // only given if seen. C asks whether the *defender* is an Archon.
@@ -876,14 +878,14 @@ impl Game {
             if !m.is_dead() {
                 result.finish(ATTACK_MISSED);
                 return;
-            } else if m.tameness != 0 && !self.fight_state.visible {
+            } else if m.tameness != 0 && !self.context.fight_state.visible {
                 self.have_feeling("strangely sad");
             }
             self.aggressor_killed(aggressor, d, result);
             return;
         }
         if !self.deaf() {
-            if !self.fight_state.visible {
+            if !self.context.fight_state.visible {
                 self.you_hear("laughter.");
             } else if self.can_see_monster(aggressor) {
                 self.report_monster(aggressor, "chuckles.");
@@ -921,7 +923,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         let aggressor_seen = visible && self.can_spot_monster(aggressor);
         if aggressor_seen {
             let whose = possessive(&self.monster_name_upper(aggressor));
@@ -987,19 +989,19 @@ impl Game {
             self.attack_eats_hero_brain(aggressor, attack, result);
             return;
         };
-        if self.not_on_head || !self.monster_type_of(d).has_head() {
-            if self.fight_state.visible && self.can_spot_monster(d) {
+        if self.context.not_on_head || !self.monster_type_of(d).has_head() {
+            if self.context.fight_state.visible && self.can_spot_monster(d) {
                 self.report_monster(d, "doesn't seem harmed.");
             }
             // Not clear what to do for green slimes.
             result.damage = 0;
             // Don't bother with additional DRIN attacks since they wouldn't be
             // able to hit target on head either.
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
             return;
         }
         if self.monsters.get(d).worn_mask.contains(W_ARMH) && self.rng.below(8) != 0 {
-            if self.fight_state.visible
+            if self.context.fight_state.visible
                 && self.can_spot_monster(aggressor)
                 && self.can_see_monster(d)
             {
@@ -1020,7 +1022,7 @@ impl Game {
         result.flags = self.monster_eats_monster_brain(aggressor, d, &mut result.damage);
         // Skip further AD_DRIN if amulet of life-saving got used up.
         if had_life_saving && self.which_armor(d, W_AMUL).is_none() {
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
         }
     }
 
@@ -1036,7 +1038,7 @@ impl Game {
         if defends || !self.creature_type(Creature::Hero).has_head() {
             self.you("don't seem harmed.");
             // Attacker should skip remaining AT_TENT+AD_DRIN attacks.
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
             return;
         }
         if self.hero_slips_free(aggressor, attack) {
@@ -1064,7 +1066,7 @@ impl Game {
             self.monster_eats_hero_brain(aggressor);
             // Skip further brain eating if the hero just died and came back.
             if self.hero.deaths > deaths {
-                self.fight_state.skip_brain_eating = true;
+                self.context.fight_state.skip_brain_eating = true;
             }
         }
         // Gives dunce cap message when appropriate.
@@ -1072,12 +1074,12 @@ impl Game {
         self.adjust_attribute(A_INT, -loss, 0);
         if self.rng.below(5) == 0 {
             self.lose_spells();
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
         }
         if self.rng.below(5) == 0 {
             let levels = self.rng.roll(2);
             self.drain_weapon_skill(levels);
-            self.fight_state.skip_brain_eating = true;
+            self.context.fight_state.skip_brain_eating = true;
         }
     }
 
@@ -1144,7 +1146,7 @@ impl Game {
         if self.monsters.get(aggressor).is_dead() {
             return ATTACK_AGGRESSOR_DIED;
         }
-        let visible = self.fight_state.visible;
+        let visible = self.context.fight_state.visible;
         if t.noncorporeal() {
             if visible {
                 let whose = possessive(&self.monster_name_upper(defender));
@@ -1305,7 +1307,7 @@ impl Game {
         let _ = result;
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
-            if self.multi_turn >= 0
+            if self.context.multi_turn >= 0
                 && self.rng.below(3) == 0
                 && !self.magic_attack_negated(aggressor, defender, true)
             {
@@ -1318,7 +1320,8 @@ impl Game {
                         let name = self.monster_name(aggressor);
                         self.you(&format!("are frozen by {name}!"));
                     }
-                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                    self.context.loop_state.can_move_message =
+                        Some("You can move again.".to_owned());
                     let turns = self.rng.roll(10);
                     self.set_multi_turn(-turns);
                     self.set_helpless_reason(aggressor, "paralyzed", false);
@@ -1331,7 +1334,7 @@ impl Game {
             && self.rng.below(3) == 0
             && !self.magic_attack_negated(aggressor, defender, true)
         {
-            if self.fight_state.visible && self.can_spot_monster(d) {
+            if self.context.fight_state.visible && self.can_spot_monster(d) {
                 let name = self.monster_name_upper(d);
                 let other = self.monster_name(aggressor);
                 self.print_message(&format!("{name} is frozen by {other}."));
@@ -1363,15 +1366,15 @@ impl Game {
         } else {
             format!("{verb} by {who}")
         };
-        self.loop_state.helpless_cause = Some((id, reason.clone()));
-        self.loop_state.multi_reason = Some(reason);
+        self.context.loop_state.helpless_cause = Some((id, reason.clone()));
+        self.context.loop_state.multi_reason = Some(reason);
     }
 
     /// C: uhitm.c:mhitm_ad_slee()
     fn attack_puts_to_sleep(&mut self, aggressor: MonsterId, defender: Creature, attack: &Attack) {
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
-            if self.multi_turn >= 0
+            if self.context.multi_turn >= 0
                 && self.rng.below(5) == 0
                 && !self.magic_attack_negated(aggressor, defender, true)
             {
@@ -1402,7 +1405,7 @@ impl Game {
                 return;
             }
         }
-        if self.fight_state.visible && self.can_spot_monster(d) {
+        if self.context.fight_state.visible && self.can_spot_monster(d) {
             let name = self.monster_name_upper(d);
             let other = self.monster_name(aggressor);
             self.print_message(&format!("{name} is put to sleep by {other}."));
@@ -1522,7 +1525,7 @@ impl Game {
             self.monster_adjust_speed(d, -1);
             self.stop_waiting(d);
             if self.monsters.get(d).speed != old_speed
-                && self.fight_state.visible
+                && self.context.fight_state.visible
                 && self.can_spot_monster(d)
             {
                 self.report_monster(d, "slows down.");
@@ -1734,7 +1737,7 @@ impl Game {
         if !m.is_dead() {
             result.finish(ATTACK_MISSED);
             return;
-        } else if m.tameness != 0 && !self.fight_state.visible {
+        } else if m.tameness != 0 && !self.context.fight_state.visible {
             self.have_feeling("peculiarly sad");
         }
         self.aggressor_killed(aggressor, defender, result);
@@ -1849,7 +1852,7 @@ impl Game {
         result.damage += self.weapon_damage(weapon, Creature::Hero);
         result.damage += self.gauntlets_bonus(aggressor);
         result.damage = result.damage.max(1);
-        let roll = self.fight_state.die_roll;
+        let roll = self.context.fight_state.die_roll;
         if !is_artifact
             || !self.artifact_hits(
                 Some(Creature::Monster(aggressor)),
@@ -1898,7 +1901,7 @@ impl Game {
         }
         self.defender_damages_weapon(Creature::Hero, weapon);
         // The initial damage roll was for hitting; poison works on a low one.
-        if poisoned && self.fight_state.die_roll <= 5 {
+        if poisoned && self.context.fight_state.die_roll <= 5 {
             let whose = possessive(&self.monster_name_upper(aggressor));
             let what = self.poisonous_part(aggressor, attack);
             self.monster_poisons_hero(aggressor, &format!("{whose} {what}"), A_STR, 10);
@@ -1961,7 +1964,7 @@ impl Game {
             // The usual 'hit' message was left out in case this gives one.
             let roll = result.die_roll;
             if !self.artifact_hits(Some(a), d, weapon, &mut result.damage, roll) {
-                if self.fight_state.visible {
+                if self.context.fight_state.visible {
                     let (name, whom) = self.in_call_order(
                         |g| g.monster_name_upper(aggressor),
                         |g| g.monster_name_or_itself(defender, aggressor),
@@ -2290,7 +2293,7 @@ impl Game {
             if !a.is_dead() {
                 result.finish(ATTACK_MISSED); // Lifesaved.
                 return;
-            } else if a.tameness != 0 && !self.fight_state.visible {
+            } else if a.tameness != 0 && !self.context.fight_state.visible {
                 self.have_feeling("queasy");
             }
             result.finish(ATTACK_AGGRESSOR_DIED);
@@ -2473,7 +2476,7 @@ impl Game {
                 self.dismount(crate::monster::death::DismountReason::Polymorph);
             }
             self.extract_from_monster_inventory(d, object, true);
-            let visible = self.fight_state.visible;
+            let visible = self.context.fight_state.visible;
             let what = if visible {
                 self.full_object_name(object)
             } else {
@@ -2675,7 +2678,7 @@ impl Game {
         let mut damage = damage;
         let old = self.monsters.get(defender).species;
         let before = self.monster_name_upper(defender);
-        let seen = self.fight_state.visible;
+        let seen = self.context.fight_state.visible;
         if self.resists_magic(Creature::Monster(defender)) {
             if seen {
                 self.shield_monster(defender);

@@ -205,7 +205,7 @@ impl Game {
             // C goes on for a known hole that can be fallen through, but the
             // hero has escaped that one above.
             if self.flags.autodig
-                && !self.action_context.no_pickup
+                && !self.context.action_context.no_pickup
                 && let Some(tool) = self.worn.weapon.filter(|&w| self.is_pick(w))
             {
                 return self.use_digging_tool(tool);
@@ -231,9 +231,9 @@ impl Game {
             self.you("are held back by your pet!");
             return ECMD_OK;
         }
-        self.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
+        self.context.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_next_level(true);
-        self.loop_state.at_ladder = false;
+        self.context.loop_state.at_ladder = false;
         ECMD_TIME
     }
 
@@ -289,9 +289,9 @@ impl Game {
             self.you("are held back by your pet!");
             return ECMD_OK;
         }
-        self.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
+        self.context.loop_state.at_ladder = self.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_previous_level(true);
-        self.loop_state.at_ladder = false;
+        self.context.loop_state.at_ladder = false;
         ECMD_TIME
     }
 
@@ -354,10 +354,10 @@ impl Game {
         self.hero.level_change_flags = arrival_flags | UTOTYPE_DEFERRED;
         self.hero.destination_level = to_level;
         if let Some(m) = early_message {
-            self.loop_state.deferred_pre_message = Some(m.to_owned());
+            self.context.loop_state.deferred_pre_message = Some(m.to_owned());
         }
         if let Some(m) = post_msg {
-            self.loop_state.deferred_post_message = Some(m.to_owned());
+            self.context.loop_state.deferred_post_message = Some(m.to_owned());
         }
     }
 
@@ -369,7 +369,7 @@ impl Game {
             let old_level = self.hero.level;
             // goto_level() zeroes u.utotype.
             let change_flags = self.hero.level_change_flags;
-            if let Some(m) = self.loop_state.deferred_pre_message.clone() {
+            if let Some(m) = self.context.loop_state.deferred_pre_message.clone() {
                 self.print_message(&m);
             }
             self.go_to_level(
@@ -385,15 +385,15 @@ impl Game {
                 let at = self.hero.position;
                 self.update_location(at.x, at.y);
             }
-            if let Some(m) = self.loop_state.deferred_post_message.clone()
+            if let Some(m) = self.context.loop_state.deferred_post_message.clone()
                 && self.hero.level != old_level
             {
                 self.print_message(&m);
             }
         }
         self.hero.level_change_flags = UTOTYPE_NONE;
-        self.loop_state.deferred_pre_message = None;
-        self.loop_state.deferred_post_message = None;
+        self.context.loop_state.deferred_pre_message = None;
+        self.context.loop_state.deferred_post_message = None;
     }
 
     /// The player has been on this level in an earlier game.
@@ -474,7 +474,10 @@ impl Game {
             && !new_dungeon
             && !portal
             && hero_level.level < self.topology.dungeon(hero_level).level_count - 3
-            && self.rng.below(4 + self.action_context.mysterious_force) == 0
+            && self
+                .rng
+                .below(4 + self.context.action_context.mysterious_force)
+                == 0
         {
             match self.mysterious_force_moves_hero(was_in_tower) {
                 Some(elsewhere) => new_level = elsewhere,
@@ -482,7 +485,7 @@ impl Game {
             }
             new_ledger = self.topology.ledger_no(new_level);
             at_stairs = false;
-            self.loop_state.at_ladder = false;
+            self.context.loop_state.at_ladder = false;
         }
         // Prevent the player from going past the first quest level unless they
         // have been given the go-ahead by the leader.
@@ -503,10 +506,10 @@ impl Game {
         // Context that applies to the level being left; a carried container's
         // lock stays.
         self.abandon_lock_of(None);
-        self.loop_state.trap_setting.object = None;
+        self.context.loop_state.trap_setting.object = None;
         self.options.instance_flags.travel_destination =
             nethack_data::support::coord::Coord { x: 0, y: 0 };
-        self.action_context.polearm.hit_monster = None;
+        self.context.action_context.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.
             let hero = self.hero.position;
@@ -596,7 +599,7 @@ impl Game {
         self.display.vision.full_recalc = false;
         self.flush_screen_postpone();
 
-        let at_ladder = self.loop_state.at_ladder;
+        let at_ladder = self.context.loop_state.at_ladder;
         let mut falls = false;
         if portal && !self.topology.in_endgame(self.hero.level) {
             // Find the portal on the new level.
@@ -940,7 +943,7 @@ impl Game {
         self.print_message("A mysterious force momentarily surrounds you...");
         // Each time it kicks in, the chance of doing so again may drop; that
         // drops faster, on average, when it moves the hero further.
-        self.action_context.mysterious_force += self.rng.below(deeper + 2);
+        self.context.action_context.mysterious_force += self.rng.below(deeper + 2);
         if to == here {
             self.teleport_hero_safely(0);
             self.leashed_pet_is_away();
@@ -1026,6 +1029,7 @@ impl Game {
     /// C: do.c:maybe_lvltport_feedback()
     pub(crate) fn report_materializing(&mut self) {
         if let Some(message) = self
+            .context
             .loop_state
             .deferred_post_message
             .take_if(|m| m.starts_with("You materialize"))

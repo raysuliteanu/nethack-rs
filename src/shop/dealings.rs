@@ -412,7 +412,7 @@ impl Game {
     /// The `p` command: the hero pays their bill.
     /// C: shk.c:dopay()
     pub(crate) fn pay_command(&mut self) -> i32 {
-        self.multi_turn = 0;
+        self.context.multi_turn = 0;
         // Find how many shk's there are, how many are in sight, and are you in
         // a shop room with one.
         let mut next_to_hero: Option<MonsterId> = None;
@@ -1153,7 +1153,7 @@ impl Game {
         if escaped {
             return false;
         }
-        self.loop_state.repossessor = None;
+        self.context.loop_state.repossessor = None;
         // First, the shopkeeper who'll get the possessions: the resident, one
         // owed money, one angry, or one of this level.
         let (mut resident, mut creditor, mut hostile, mut local) = (None, None, None, None);
@@ -1334,7 +1334,7 @@ impl Game {
     fn set_repossession_place(&mut self, shopkeeper: MonsterId) {
         // When multiple shopkeepers are present, we might get called more than
         // once; don't override previous setting.
-        if self.loop_state.repossessor.is_some() {
+        if self.context.loop_state.repossessor.is_some() {
             return;
         }
         let shop = self.shop_of(shopkeeper);
@@ -1348,7 +1348,7 @@ impl Game {
                 y: post.y + (post.y - door.y).signum(),
             };
         }
-        self.loop_state.repossessor = Some((shopkeeper, at));
+        self.context.loop_state.repossessor = Some((shopkeeper, at));
     }
 
     /// The hero gives `amount` to `shopkeeper`, towards their debt or as
@@ -1393,7 +1393,7 @@ impl Game {
         // If we're deliberately dropping something, there's no automatic
         // response to the shopkeeper's "want to sell" query; however, if we
         // accidentally drop anything, the shk will buy it/them without asking.
-        self.loop_state.selling = Selling {
+        self.context.loop_state.selling = Selling {
             mode,
             response: if mode == SellMode::Normal { b'a' } else { 0 },
             takes_credit: false,
@@ -1527,7 +1527,7 @@ impl Game {
             self.take_off_bill(object, shopkeeper);
             return;
         }
-        let dont_sell = self.loop_state.selling.mode == SellMode::DontSell;
+        let dont_sell = self.context.loop_state.selling.mode == SellMode::DontSell;
         if !is_gold && !contains_gold && (offer == 0 || dont_sell) {
             let unpaid = self.is_unpaid(object);
             if container {
@@ -1615,11 +1615,11 @@ impl Game {
         let credit = offer * 9 / 10 + i64::from(offer <= 1);
         let o = self.objects.get(object);
         let (kind, quantity, container) = (o.kind, o.quantity, o.contents.is_some());
-        let normal = self.loop_state.selling.mode == SellMode::Normal;
-        let answer = if normal || self.loop_state.selling.takes_credit {
-            self.loop_state.selling.response = b'y';
+        let normal = self.context.loop_state.selling.mode == SellMode::Normal;
+        let answer = if normal || self.context.loop_state.selling.takes_credit {
+            self.context.loop_state.selling.response = b'y';
             b'y'
-        } else if self.loop_state.selling.response != b'n' {
+        } else if self.context.loop_state.selling.response != b'n' {
             let name = self.shopkeeper_name_upper(shopkeeper);
             self.print_message(&format!("{name} cannot pay you at present."));
             let zorkmids = self.currency(credit);
@@ -1635,7 +1635,7 @@ impl Game {
                 .unwrap_or_else(|| if quantity == 1 { "that" } else { "those" }.to_owned());
             let answer = self.ask_yes_no(&format!("{start}{what}?"), "ynaq", b'y', true);
             if answer == b'a' {
-                self.loop_state.selling.takes_credit = true;
+                self.context.loop_state.selling.takes_credit = true;
                 b'y'
             } else {
                 answer
@@ -1663,7 +1663,7 @@ impl Game {
             }
         } else {
             if answer == b'q' {
-                self.loop_state.selling.response = b'n';
+                self.context.loop_state.selling.response = b'n';
             }
             self.leave_unsold(object, shopkeeper);
         }
@@ -1686,8 +1686,8 @@ impl Game {
         let (kind, quantity, container) = (o.kind, o.quantity, o.contents.is_some());
         let unpaid = o.unpaid;
         let mut partly_yours = false;
-        let answer = if self.loop_state.selling.response != 0 {
-            self.loop_state.selling.response
+        let answer = if self.context.loop_state.selling.response != 0 {
+            self.context.loop_state.selling.response
         } else {
             let mut yours = 0;
             if container {
@@ -1736,14 +1736,14 @@ impl Game {
         };
         if matches!(answer, b'q' | b'n') {
             if answer == b'q' {
-                self.loop_state.selling.response = b'n';
+                self.context.loop_state.selling.response = b'n';
             }
             self.leave_unsold(object, shopkeeper);
             self.take_off_bill(object, shopkeeper);
             return;
         }
         if answer == b'a' {
-            self.loop_state.selling.response = b'y';
+            self.context.loop_state.selling.response = b'y';
         }
         if container {
             self.mark_contents_free(object, shopkeeper, true);
@@ -1754,7 +1754,7 @@ impl Game {
         self.take_off_bill(object, shopkeeper);
         self.pay_shopkeeper(-offer, shopkeeper);
         let s = plural_s(offer);
-        let normal = self.loop_state.selling.mode == SellMode::Normal;
+        let normal = self.context.loop_state.selling.mode == SellMode::Normal;
         self.shopkeeper_names_object(shopkeeper, object, |what| {
             if normal {
                 format!("relinquish {what} and receive {offer} gold piece{s} in compensation.")

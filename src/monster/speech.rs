@@ -589,8 +589,8 @@ impl Game {
                 self.print_message(&format!("{name} rattles noisily."));
                 self.you("freeze for a moment.");
                 self.set_multi_turn(-2);
-                self.loop_state.multi_reason = Some("scared by rattling".to_owned());
-                self.loop_state.can_move_message = None;
+                self.context.loop_state.multi_reason = Some("scared by rattling".to_owned());
+                self.context.loop_state.can_move_message = None;
                 Speech::Nothing
             }
             MS_LAUGH => {
@@ -752,10 +752,10 @@ impl Game {
         let death = self.monsters.get(rider).species == PM_DEATH;
         let novel = self
             .carrying(SPE_NOVEL)
-            .filter(|_| death && !self.action_context.tribute.death_notice);
+            .filter(|_| death && !self.context.action_context.tribute.death_notice);
         if let Some(book) = novel {
             let title = self.title_of_novel(book);
-            self.action_context.tribute.death_notice = true;
+            self.context.action_context.tribute.death_notice = true;
             let mut text = format!("Ah, so you have a copy of /{title}/.");
             // No Death featured in these two, so exclude them.
             if !matches!(title, "Snuff" | "The Wee Free Men") {

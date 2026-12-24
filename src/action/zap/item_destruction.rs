@@ -538,8 +538,8 @@ impl Game {
                 self.set_not_worn(Some(object));
             }
         }
-        if self.loop_state.current_wand == Some(object) {
-            self.loop_state.current_wand = None;
+        if self.context.loop_state.current_wand == Some(object) {
+            self.context.loop_state.current_wand = None;
         }
         for _ in 0..count {
             self.use_up(object);

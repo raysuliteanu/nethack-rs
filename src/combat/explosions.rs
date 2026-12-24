@@ -331,7 +331,7 @@ impl Game {
                     // with an explosion attack, leave them (and their gear)
                     // unharmed, to avoid punishing them from using such
                     // polyforms creatively.
-                    if !self.action_context.monster_moving && source == BlastSource::Hero {
+                    if !self.context.action_context.monster_moving && source == BlastSource::Hero {
                         caught = None;
                     }
                 } else if inside_engulfer {
@@ -340,7 +340,7 @@ impl Game {
                 }
                 // Affect the floor unless the player caused the explosion from
                 // inside their engulfer.
-                if !self.hero.swallowed || self.action_context.monster_moving {
+                if !self.hero.swallowed || self.context.action_context.monster_moving {
                     self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
                 }
                 let Some(monster) = self.monster_in_blast(at) else {
@@ -605,7 +605,7 @@ impl Game {
             }
             self.monsters.get_mut(monster).hit_points -= loss + item_damage;
         }
-        let hero_did_it = !self.action_context.monster_moving;
+        let hero_did_it = !self.context.action_context.monster_moving;
         if !self.monsters.get(monster).is_dead() {
             if hero_did_it {
                 self.make_monster_angry(monster, true);
@@ -951,17 +951,17 @@ impl Game {
         let Some(object) = fragment.object else {
             return;
         };
-        self.loop_state.thrown_object = Some(object); // Mainly in case it kills hero.
+        self.context.loop_state.thrown_object = Some(object); // Mainly in case it kills hero.
         let to = Coord {
             x: fragment.at.x + fragment.dx,
             y: fragment.at.y + fragment.dy,
         };
-        self.projectile_position = to;
+        self.context.projectile_position = to;
         let blocked = !is_on_map(to.x, to.y)
             || !crate::action::zap::zap_position(self.terrain_at(to.x, to.y))
             || self.closed_door(to.x, to.y);
         if blocked {
-            self.projectile_position = fragment.at;
+            self.context.projectile_position = fragment.at;
             fragment.stopped = true;
         } else if let Some(monster) = self.monster_at_position(to.x, to.y) {
             fragment.range -= 1;
@@ -970,7 +970,7 @@ impl Game {
                 fragment.stopped = true;
             }
         } else if self.hero_at(to.x, to.y) {
-            if self.multi_turn != 0 {
+            if self.context.multi_turn != 0 {
                 self.set_multi_turn(0);
             }
             let damage = self.weapon_damage(object, Creature::Hero);
@@ -989,10 +989,10 @@ impl Game {
                 self.stop_occupation();
             }
         }
-        fragment.at = self.projectile_position;
+        fragment.at = self.context.projectile_position;
         if self.terrain_at(fragment.at.x, fragment.at.y) == Terrain::Sink {
             fragment.stopped = true;
         }
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
     }
 }

@@ -200,14 +200,14 @@ impl Game {
     /// The `s` command.
     /// C: detect.c:dosearch()
     pub(crate) fn search_command(&mut self) -> i32 {
-        let mut flag = self.loop_state.already_found_count;
+        let mut flag = self.context.loop_state.already_found_count;
         let prevented = self.command_safety_prevention(
             "Searching",
             "another search",
             "You already found a monster.",
             &mut flag,
         );
-        self.loop_state.already_found_count = flag;
+        self.context.loop_state.already_found_count = flag;
         if prevented {
             return ECMD_OK;
         }
@@ -281,7 +281,7 @@ impl Game {
     ) -> bool {
         if self.flags.safe_wait
             && !self.options.instance_flags.menu_requested
-            && self.multi_turn == 0
+            && self.context.multi_turn == 0
         {
             let mut buf = String::new();
             let first = *found_count == 0;
@@ -322,14 +322,14 @@ impl Game {
     /// The `.` command: rest a move.
     /// C: do.c:donull()
     pub(crate) fn wait_command(&mut self) -> i32 {
-        let mut flag = self.loop_state.did_nothing_count;
+        let mut flag = self.context.loop_state.did_nothing_count;
         let prevented = self.command_safety_prevention(
             "Waiting",
             "a no-op (to rest)",
             "Are you waiting to get hit?",
             &mut flag,
         );
-        self.loop_state.did_nothing_count = flag;
+        self.context.loop_state.did_nothing_count = flag;
         if prevented {
             return ECMD_OK;
         }

@@ -137,7 +137,7 @@ impl Game {
             match self.shopkeeper_of(self.hero.shops[0]) {
                 None => self.objects.get_mut(potion).unpaid = false,
                 // Thrown by a monster.
-                Some(shopkeeper) if self.action_context.monster_moving => {
+                Some(shopkeeper) if self.context.action_context.monster_moving => {
                     self.take_off_bill(potion, shopkeeper);
                 }
                 Some(shopkeeper) => {
@@ -183,7 +183,11 @@ impl Game {
             let name = self.monster_name_with(monster, Article::The, None, flags, false);
             format!("{} saddle", possessive(&name))
         } else if self.monster_type_of(monster).has_head() {
-            let part = if self.not_on_head { "body" } else { "head" };
+            let part = if self.context.not_on_head {
+                "body"
+            } else {
+                "head"
+            };
             format!("{} {part}", possessive(&name))
         } else {
             name

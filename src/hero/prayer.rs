@@ -1289,7 +1289,7 @@ impl Game {
         let at_altar = self.hero_is_at_altar();
         let major = |trouble: Option<Trouble>| trouble.filter(|trouble| trouble.is_major());
         // Not your deity.
-        if at_altar && self.loop_state.prayer.alignment != self.hero.alignment.kind {
+        if at_altar && self.context.loop_state.prayer.alignment != self.hero.alignment.kind {
             self.adjust_alignment(-1);
             return;
         }
@@ -1306,7 +1306,7 @@ impl Game {
         let mut favor = false;
         if trouble.is_none() && self.hero.alignment.record >= DEVOUT {
             // If hero was in trouble, but got better, no special favor.
-            favor = self.loop_state.prayer.trouble.is_none();
+            favor = self.context.loop_state.prayer.trouble.is_none();
         } else {
             let luck = self.luck().max(-1);
             let bonus = if at_altar {
@@ -1669,8 +1669,8 @@ impl Game {
             own
         };
         let trouble = self.worst_trouble();
-        self.loop_state.prayer.alignment = god;
-        self.loop_state.prayer.trouble = trouble;
+        self.context.loop_state.prayer.alignment = god;
+        self.context.loop_state.prayer.trouble = trouble;
         let t = self.creature_type(Creature::Hero);
         // C means to let a demon pray to a chaotic god or Moloch, but refuses
         // all but the neutral, whom it means to refuse (UB-055,
@@ -1718,7 +1718,7 @@ impl Game {
         }
         // Note: when !praying, the random factor for neutrals makes the return
         // value a non-deterministic approximation for enlightenment.
-        self.loop_state.prayer.kind = kind;
+        self.context.loop_state.prayer.kind = kind;
         praying || (kind == PrayerKind::Good && !hell)
     }
 
@@ -1737,7 +1737,7 @@ impl Game {
         }
         if self.options.wizard_mode
             && !matches!(
-                self.loop_state.prayer.kind,
+                self.context.loop_state.prayer.kind,
                 PrayerKind::ToMoloch | PrayerKind::ByUndead
             )
             && self.ask_yes_no("Force the gods to be pleased?", "yn", b'n', !confirms) == b'y'
@@ -1748,16 +1748,16 @@ impl Game {
                 self.hero.alignment.record = 1;
             }
             self.hero.god_anger = 0;
-            let kind = &mut self.loop_state.prayer.kind;
+            let kind = &mut self.context.loop_state.prayer.kind;
             if matches!(kind, PrayerKind::TooSoon | PrayerKind::Naughty) {
                 *kind = PrayerKind::Good;
             }
         }
         self.set_multi_turn(-3);
-        self.loop_state.multi_reason = Some("praying".to_owned());
-        self.loop_state.can_move_message = Some("You finish your prayer.".to_owned());
-        self.loop_state.after_move = Some(crate::game_loop::AfterMove::FinishPrayer);
-        if self.loop_state.prayer.kind == PrayerKind::Good && !self.hero_in_gehennom() {
+        self.context.loop_state.multi_reason = Some("praying".to_owned());
+        self.context.loop_state.can_move_message = Some("You finish your prayer.".to_owned());
+        self.context.loop_state.after_move = Some(crate::game_loop::AfterMove::FinishPrayer);
+        if self.context.loop_state.prayer.kind == PrayerKind::Good && !self.hero_in_gehennom() {
             // If you've been true to your god you can't die while you pray.
             if !self.blind() {
                 self.you("are surrounded by a shimmering light.");
@@ -1772,7 +1772,7 @@ impl Game {
     pub(super) fn finish_prayer(&mut self) {
         let Prayer {
             alignment, kind, ..
-        } = self.loop_state.prayer;
+        } = self.context.loop_state.prayer;
         let hell = self.hero_in_gehennom();
         self.hero.invulnerable = false;
         if kind == PrayerKind::ToMoloch {
@@ -2532,8 +2532,9 @@ impl Game {
                 }
                 self.you("are terrified, and unable to move.");
                 self.set_multi_turn(-3);
-                self.loop_state.multi_reason = Some("being terrified of a demon".to_owned());
-                self.loop_state.can_move_message = None;
+                self.context.loop_state.multi_reason =
+                    Some("being terrified of a demon".to_owned());
+                self.context.loop_state.can_move_message = None;
             } else {
                 self.print_message_the(&format!("{nothing_comes}."));
             }
@@ -2616,8 +2617,8 @@ impl Game {
         }
         // -5 .. -1.
         self.set_multi_turn(-(5 - (self.hero.experience_level - 1) / 6));
-        self.loop_state.multi_reason = Some("trying to turn the monsters".to_owned());
-        self.loop_state.can_move_message = Some("You can move again.".to_owned());
+        self.context.loop_state.multi_reason = Some("trying to turn the monsters".to_owned());
+        self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
         ECMD_TIME
     }
 

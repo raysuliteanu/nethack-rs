@@ -944,10 +944,9 @@ impl Game {
         // detail given below (attributes section) for magic enlightenment.
         let hero = self.hero.position;
         // A riding accident ends the ride before this.
-        let steed = self
-            .hero
-            .steed
-            .filter(|_| !(report.when == LookedAt::Dead && self.loop_state.riding_accident));
+        let steed = self.hero.steed.filter(|_| {
+            !(report.when == LookedAt::Dead && self.context.loop_state.riding_accident)
+        });
         let steed_name = steed.map(|steed| {
             let article = if self.monsters.get(steed).tameness != 0 {
                 Article::Your
@@ -1708,7 +1707,7 @@ impl Game {
             self.you_were_by(report, "warned", WARNING);
         }
         if has(self, WARN_OF_MON) {
-            let warned = self.action_context.warning_type.clone();
+            let warned = self.context.action_context.warning_type.clone();
             if !warned.object.is_empty() {
                 let whom = if warned.object.intersects(M2_ORC) {
                     "orcs"

@@ -61,17 +61,18 @@ impl Game {
     /// Whether the hero is picking the lock of the door at `at`.
     /// C: lock.c:picking_at()
     pub(crate) fn is_picking_lock_at(&self, at: Coord) -> bool {
-        self.loop_state
+        self.context
+            .loop_state
             .occupation
             .as_ref()
             .is_some_and(|o| o.action == OccupationAction::PickLock)
-            && self.loop_state.lock_work.door == Some(at)
+            && self.context.loop_state.lock_work.door == Some(at)
     }
 
     /// What the hero is doing to the lock.
     /// C: lock.c:lock_action()
     fn lock_action(&self) -> &'static str {
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         if let Some(door) = work.door {
             // Target is currently unlocked: trying to lock it.
             if self.level.cell(door).expect("on the map").door_flags & D_LOCKED == 0 {
@@ -102,7 +103,7 @@ impl Game {
     /// The hero goes on with a lock, as an occupation: 1 if it is not done.
     /// C: lock.c:picklock()
     pub(crate) fn pick_at_lock(&mut self) -> i32 {
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         let hero = self.hero.position;
         let ahead = Coord {
             x: hero.x + self.hero.dx as i16,
@@ -119,7 +120,7 @@ impl Game {
                         })
             };
             if !here {
-                self.loop_state.lock_work.used_time = 0; // You or it moved.
+                self.context.loop_state.lock_work.used_time = 0; // You or it moved.
                 return 0;
             }
         } else {
@@ -138,30 +139,30 @@ impl Game {
                 if let Some(text) = text {
                     self.print_message(text);
                 }
-                self.loop_state.lock_work.used_time = 0;
+                self.context.loop_state.lock_work.used_time = 0;
                 return 0;
             }
         }
-        self.loop_state.lock_work.used_time += 1;
+        self.context.loop_state.lock_work.used_time += 1;
         if work.used_time >= 50 || self.hero_has_no_hands() {
             let action = self.lock_action();
             self.you(&format!("give up your attempt at {action}."));
             self.exercise(A_DEX, true); // Even if you don't succeed.
-            self.loop_state.lock_work.used_time = 0;
+            self.context.loop_state.lock_work.used_time = 0;
             return 0;
         }
         if self.rng.below(100) >= work.chance {
             return 1; // Still busy.
         }
         self.lock_yields();
-        self.loop_state.lock_work.used_time = 0;
+        self.context.loop_state.lock_work.used_time = 0;
         0
     }
 
     /// The lock that the hero works on turns.
     /// C: lock.c:picklock()
     fn lock_yields(&mut self) {
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         let door_flags = |g: &Game| {
             work.door
                 .map_or(0, |door| g.level.cell(door).expect("on the map").door_flags)
@@ -173,7 +174,7 @@ impl Game {
         // Using the Master Key of Thievery finds traps if its bless/curse
         // state is adequate.
         if trapped && work.finds_traps {
-            self.loop_state.lock_work.chance += 20; // Less effort needed next time.
+            self.context.loop_state.lock_work.chance += 20; // Less effort needed next time.
             if let Some(container) = work.container {
                 if !self.objects.get(container).trap_known {
                     self.you("find a trap!");
@@ -300,7 +301,7 @@ impl Game {
     /// The hero goes on forcing a lock, as an occupation: 1 if it is not done.
     /// C: lock.c:forcelock()
     pub(crate) fn force_at_lock(&mut self) -> i32 {
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         let hero = self.hero.position;
         let Some(container) = work.container.filter(|&c| {
             self.objects.contains(c) && {
@@ -312,12 +313,12 @@ impl Game {
                     })
             }
         }) else {
-            self.loop_state.lock_work.used_time = 0; // You or it moved.
+            self.context.loop_state.lock_work.used_time = 0; // You or it moved.
             return 0;
         };
         let pries = work.tool != 0;
         let skill = if pries { A_DEX } else { A_STR };
-        self.loop_state.lock_work.used_time += 1;
+        self.context.loop_state.lock_work.used_time += 1;
         let weapon = self.worn.weapon;
         let Some(weapon) = weapon.filter(|_| work.used_time < 50 && !self.hero_has_no_hands())
         else {
@@ -326,7 +327,7 @@ impl Game {
                 // You made the effort.
                 self.exercise(skill, true);
             }
-            self.loop_state.lock_work.used_time = 0;
+            self.context.loop_state.lock_work.used_time = 0;
             return 0;
         };
         if pries {
@@ -346,7 +347,7 @@ impl Game {
                 self.use_up(weapon);
                 self.you("give up your attempt to force the lock.");
                 self.exercise(A_DEX, true);
-                self.loop_state.lock_work.used_time = 0;
+                self.context.loop_state.lock_work.used_time = 0;
                 return 0;
             }
         } else {
@@ -368,14 +369,14 @@ impl Game {
     /// The hero gives up on any lock.
     /// C: lock.c:reset_pick()
     pub(crate) fn reset_lock_work(&mut self) {
-        self.loop_state.lock_work = LockWork::default();
+        self.context.loop_state.lock_work = LockWork::default();
     }
 
     /// The hero gives up on a lock because `container` goes away, or for
     /// `None` because they leave the level, without the container.
     /// C: lock.c:maybe_reset_pick()
     pub(crate) fn abandon_lock_of(&mut self, container: Option<ObjectId>) {
-        let work = self.loop_state.lock_work.container;
+        let work = self.context.loop_state.lock_work.container;
         let gone = match (container, work) {
             (Some(_), _) => container == work,
             (None, Some(work)) => !self.carried(work),
@@ -464,7 +465,7 @@ impl Game {
         let kind = tool.map_or(STRANGE_OBJECT, |tool| self.objects.get(tool).kind);
         let finds_traps = |game: &Self| tool.is_some_and(|tool| game.is_magic_key(tool));
         // Check whether we're resuming an interrupted previous attempt.
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && kind.0 == work.tool {
             let reach = work.container.is_some() && !self.can_reach_floor(true);
             if self.hero_has_no_hands() || self.hero.swallowed || reach {
@@ -483,7 +484,7 @@ impl Game {
             }
             let action = self.lock_action();
             self.you(&format!("resume your attempt at {action}."));
-            self.loop_state.lock_work.finds_traps = finds_traps(self);
+            self.context.loop_state.lock_work.finds_traps = finds_traps(self);
             self.set_occupation(OccupationAction::PickLock, action, 0);
             return true;
         }
@@ -519,9 +520,9 @@ impl Game {
                 Err(learned) => return learned,
             }
         };
-        self.action_context.hero_moved = false;
+        self.context.action_context.hero_moved = false;
         let finds_traps = finds_traps(self);
-        let work = &mut self.loop_state.lock_work;
+        let work = &mut self.context.loop_state.lock_work;
         work.chance = chance;
         work.tool = kind.0;
         work.finds_traps = finds_traps;
@@ -660,8 +661,8 @@ impl Game {
             if self.objects.get(object).cursed {
                 chance /= 2;
             }
-            self.loop_state.lock_work.container = Some(object);
-            self.loop_state.lock_work.door = None;
+            self.context.loop_state.lock_work.container = Some(object);
+            self.context.loop_state.lock_work.door = None;
             return Ok(chance);
         }
         if !any {
@@ -758,8 +759,8 @@ impl Game {
         }
         let dexterity = i32::from(self.current_attribute(A_DEX));
         let rogue = i32::from(self.role.species == PM_ROGUE);
-        self.loop_state.lock_work.door = Some(at);
-        self.loop_state.lock_work.container = None;
+        self.context.loop_state.lock_work.door = Some(at);
+        self.context.loop_state.lock_work.container = None;
         Ok(match kind {
             CREDIT_CARD => 2 * dexterity + 20 * rogue,
             LOCK_PICK => 3 * dexterity + 30 * rogue,
@@ -870,14 +871,14 @@ impl Game {
         }
         let weapon = self.worn.weapon.expect("a forcing weapon");
         let pries = self.is_blade(weapon) && !self.is_pick(weapon);
-        let work = self.loop_state.lock_work;
+        let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && work.container.is_some() && i16::from(pries) == work.tool {
             self.you("resume your attempt to force the lock.");
             self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
             return ECMD_TIME;
         }
         // A lock is made only for the honest man, the thief will break it.
-        self.loop_state.lock_work.container = None;
+        self.context.loop_state.lock_work.container = None;
         let index = crate::dungeon::level::cell_index(x, y);
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             let o = self.objects.get(object);
@@ -909,17 +910,17 @@ impl Game {
             }
             let kind = self.objects.get(weapon).kind.index();
             let chance = i32::from(self.object_types.types[kind].large_damage) * 2;
-            self.loop_state.lock_work = LockWork {
+            self.context.loop_state.lock_work = LockWork {
                 container: Some(object),
                 chance,
                 tool: i16::from(pries),
                 finds_traps: false,
                 used_time: 0,
-                ..self.loop_state.lock_work
+                ..self.context.loop_state.lock_work
             };
             break;
         }
-        if self.loop_state.lock_work.container.is_some() {
+        if self.context.loop_state.lock_work.container.is_some() {
             self.set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
         } else {
             self.you("decide not to force the issue.");
@@ -1416,9 +1417,10 @@ impl Game {
                     self.print_message("Suddenly you are frozen in place!");
                     let turns = self.rng.dice(5, 6);
                     self.set_multi_turn(-turns);
-                    self.loop_state.multi_reason = Some("frozen by a trap".to_owned());
+                    self.context.loop_state.multi_reason = Some("frozen by a trap".to_owned());
                     self.exercise(A_DEX, false);
-                    self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                    self.context.loop_state.can_move_message =
+                        Some("You can move again.".to_owned());
                 }
             }
             _ => self.chest_gas_stuns(container),
@@ -1536,11 +1538,11 @@ impl Game {
     pub(crate) fn opening_springs_trap(&mut self, container: ObjectId, why: &str) -> bool {
         let gone = self.chest_trap(container, crate::monster::body_parts::HAND, false);
         // Even if the trap fails, you've used up this turn.
-        if self.multi_turn >= 0 {
+        if self.context.multi_turn >= 0 {
             // In case we didn't become paralyzed.
             self.set_multi_turn(-1);
-            self.loop_state.multi_reason = Some(why.to_owned());
-            self.loop_state.can_move_message = Some(String::new());
+            self.context.loop_state.multi_reason = Some(why.to_owned());
+            self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
     }

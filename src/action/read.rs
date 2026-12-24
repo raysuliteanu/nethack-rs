@@ -354,7 +354,7 @@ impl Game {
     /// The `r` command.
     /// C: read.c:doread()
     pub(crate) fn read_command(&mut self) -> i32 {
-        self.loop_state.effect_known = false;
+        self.context.loop_state.effect_known = false;
         if self.check_capacity(None) {
             return ECMD_OK;
         }
@@ -442,7 +442,7 @@ impl Game {
         }
         if !self.scroll_effects(scroll) {
             if !self.object_types.types[object_type.index()].name_known {
-                if self.loop_state.effect_known {
+                if self.context.loop_state.effect_known {
                     self.learn_scroll(scroll);
                 } else {
                     self.try_call(scroll);
@@ -1175,7 +1175,7 @@ impl Game {
     fn scroll_effect_mail(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         let odd = o.id % 2 == 1;
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         match o.special {
             // A "stamped scroll" that a magic marker wrote, without a stamp.
             2 => self.print_message(&format!(
@@ -1238,7 +1238,7 @@ impl Game {
                 } else {
                     self.print_message("This scroll seems to be blank.");
                 }
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
                 false
             }
             SCR_REMOVE_CURSE | SPE_REMOVE_CURSE => {
@@ -1255,7 +1255,7 @@ impl Game {
                     };
                 let monster_type = confused.then_some(PM_ACID_BLOB);
                 if self.create_critters(count, monster_type) {
-                    self.loop_state.effect_known = true;
+                    self.context.loop_state.effect_known = true;
                 }
                 false
             }
@@ -1277,7 +1277,7 @@ impl Game {
                     self.level_teleport_hero();
                     // Gives "materialize on different/same level!" message,
                     // must be a teleport scroll.
-                    self.loop_state.effect_known = true;
+                    self.context.loop_state.effect_known = true;
                 } else {
                     self.teleport_hero(Some(object));
                 }
@@ -1294,7 +1294,7 @@ impl Game {
                 false
             }
             SCR_AMNESIA => {
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
@@ -1321,7 +1321,7 @@ impl Game {
                 false
             }
             SCR_PUNISHMENT => {
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
                 if confused || blessed {
                     self.you_feel("guilty.");
                 } else {
@@ -1334,7 +1334,7 @@ impl Game {
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
                 }
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
                 self.do_stinking_cloud(object, known);
                 false
             }
@@ -1567,7 +1567,7 @@ impl Game {
             if delta != 0 {
                 self.adjust_attribute_bonus(object, delta);
             }
-            self.loop_state.effect_known = known;
+            self.context.loop_state.effect_known = known;
             if delta > 0 {
                 self.bill_higher_price(object);
             }
@@ -1620,7 +1620,7 @@ impl Game {
                 let n = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(10, 10));
                 self.make_stunned(n, true);
             } else if self.disintegrate_arm(armor) {
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
             }
             return false;
         }
@@ -1639,7 +1639,7 @@ impl Game {
                 let name = an(&self.actual_object_name(source_scroll));
                 self.print_message(&format!("This is {name}!"));
             }
-            self.loop_state.effect_known = true;
+            self.context.loop_state.effect_known = true;
             let chosen = self.get_object("destroy", any_worn_armor_ok, false, true);
             let mut armor = armor;
             if let Some(Chosen::Object(o)) = chosen
@@ -1659,7 +1659,7 @@ impl Game {
             if !cursed.is_empty() {
                 let object = cursed[self.rng.below(cursed.len() as i32) as usize];
                 if self.disintegrate_arm(Some(object)) {
-                    self.loop_state.effect_known = true;
+                    self.context.loop_state.effect_known = true;
                     return false;
                 }
             }
@@ -1670,7 +1670,7 @@ impl Game {
             self.exercise(A_CON, false);
             return true;
         }
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         false
     }
 
@@ -2032,13 +2032,13 @@ impl Game {
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         if !self.confusion() {
             if !self.blind() {
-                self.loop_state.effect_known = true;
+                self.context.loop_state.effect_known = true;
             }
             self.light_room(!scroll_cursed, Some(source_scroll));
             if !scroll_cursed {
                 // This is never 0, so the scroll is known.
                 if self.light_hurts_gremlin_hero(true, 5) != 0 {
-                    self.loop_state.effect_known = true;
+                    self.context.loop_state.effect_known = true;
                 }
             }
             return;
@@ -2078,7 +2078,7 @@ impl Game {
         }
         if any_seen {
             self.print_message("Lights appear all around you!");
-            self.loop_state.effect_known = true;
+            self.context.loop_state.effect_known = true;
         }
     }
 
@@ -2392,7 +2392,7 @@ impl Game {
             });
             self.print_message_the(&format!("{ceiling} rumbles {place} you!"));
         }
-        self.loop_state.effect_known = true;
+        self.context.loop_state.effect_known = true;
         if self.topology.in_sokoban(hero_level) {
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);

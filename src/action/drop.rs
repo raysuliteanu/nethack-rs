@@ -625,10 +625,10 @@ impl Game {
         verb: &str,
     ) -> bool {
         // Erosion needs the spot; restored before returning.
-        let saved = self.projectile_position;
-        self.projectile_position = Coord { x, y };
+        let saved = self.context.projectile_position;
+        self.context.projectile_position = Coord { x, y };
         let gone = self.lands_on_floor(object, x, y, verb);
-        self.projectile_position = saved;
+        self.context.projectile_position = saved;
         gone
     }
 
@@ -698,7 +698,7 @@ impl Game {
                 }
                 glob = merged;
             }
-        } else if self.action_context.monster_moving
+        } else if self.context.action_context.monster_moving
             && self.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
             && self.display.vision.can_see_location(x, y)
         {
@@ -788,7 +788,7 @@ impl Game {
         if t.passes_walls() || t.throws_rocks() {
             return;
         }
-        if !self.action_context.monster_moving {
+        if !self.context.action_context.monster_moving {
             // The trapped target is a sitting duck.
             self.hero_hits_monster(
                 monster,
@@ -1186,7 +1186,8 @@ impl Game {
             return;
         }
         if self.objects.get(object).class != COIN_CLASS {
-            if !self.action_context.monster_moving && self.first_breach(|c| &mut c.gnostic) {
+            if !self.context.action_context.monster_moving && self.first_breach(|c| &mut c.gnostic)
+            {
                 let what = self.full_object_name(object);
                 let text = format!("eschewed atheism, by dropping {what} on an altar");
                 self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -1224,7 +1225,7 @@ impl Game {
             self.you("have nothing to drop.");
             return ECMD_OK;
         }
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         if self.hero.shops[0] != 0 {
             self.set_sell_mode(SellMode::Deliberate);
         }
@@ -1319,7 +1320,7 @@ impl Game {
                 if id == i32::from(b'P') {
                     picked_before = Some(count.max(0));
                 }
-                self.loop_state.menu_classes.add(id);
+                self.context.loop_state.menu_classes.add(id);
                 drop_everything = false;
             }
         }
@@ -1864,7 +1865,7 @@ impl Game {
         // Base shk actions on her peacefulness at start of this turn, so that
         // "simultaneous" multiple breakage isn't drastically worse than single
         // breakage.
-        let now = self.loop_state.hero_sequence;
+        let now = self.context.loop_state.hero_sequence;
         let peaceful = !self.is_angry(shopkeeper);
         let shop = self.shop_of_mut(shopkeeper);
         let first = shop.break_turn != now;

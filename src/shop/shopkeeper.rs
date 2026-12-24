@@ -735,7 +735,7 @@ impl Game {
             self.shop_of_mut(shopkeeper).following = false;
             return Some(SpecialMove::Stayed);
         }
-        if self.clock.moves > self.loop_state.dunning_time + 4 {
+        if self.clock.moves > self.context.loop_state.dunning_time + 4 {
             if self.hears_shopkeeper(shopkeeper) {
                 let hello = self.hello(Some(shopkeeper));
                 self.verbalize(&format!("{hello}, {player}!  Didn't you forget to pay?"));
@@ -747,7 +747,7 @@ impl Game {
                 let hand = self.monster_body_part(shopkeeper, HAND);
                 self.print_message(&format!("{name} holds out {his} upturned {hand}."));
             }
-            self.loop_state.dunning_time = self.clock.moves;
+            self.context.loop_state.dunning_time = self.clock.moves;
             if self.rng.below(9) == 0 {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} doesn't like customers who don't pay."));
@@ -776,7 +776,7 @@ impl Game {
     /// C: dig.c:holetime()
     fn time_to_dig_hole(&self) -> Option<i32> {
         (self.is_digging() && self.hero.shops[0] != 0)
-            .then(|| (250 - self.action_context.digging.effort) / 20)
+            .then(|| (250 - self.context.action_context.digging.effort) / 20)
     }
 
     /// The shopkeeper notices that the hero digs in their floor, or falls
@@ -867,7 +867,7 @@ impl Game {
             if o.worn_mask.intersects(!spare)
                 || (self.worn.swap_weapon == Some(object) && self.hero.two_weapon)
                 || (o.kind == LEASH && o.corpse_species != 0)
-                || self.loop_state.current_wand == Some(object)
+                || self.context.loop_state.current_wand == Some(object)
             {
                 continue;
             }
@@ -1029,9 +1029,9 @@ impl Game {
         if room == 0 {
             return;
         }
-        let known_empty = room_letters(&self.loop_state.empty_shops).contains(&room);
+        let known_empty = room_letters(&self.context.loop_state.empty_shops).contains(&room);
         let nobody = |g: &mut Game| {
-            g.loop_state.empty_shops = g.hero.shops;
+            g.context.loop_state.empty_shops = g.hero.shops;
             g.hero.shops[0] = 0;
         };
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
@@ -1252,7 +1252,7 @@ impl Game {
         };
         // If you bring a sack of N picks into a shop to sell, don't repeat
         // this N times when they're taken out.
-        if self.clock.moves != self.loop_state.pick_notice_time {
+        if self.clock.moves != self.context.loop_state.pick_notice_time {
             if self.hears_shopkeeper(shopkeeper) {
                 let cad = self.shopkeeper_insult();
                 self.verbalize(&format!(
@@ -1268,7 +1268,7 @@ impl Game {
                 self.print_message(&format!("{name} {how} your pick!"));
             }
         }
-        self.loop_state.pick_notice_time = self.clock.moves;
+        self.context.loop_state.pick_notice_time = self.clock.moves;
     }
 
     /// What a shopkeeper calls a misbehaving hero.

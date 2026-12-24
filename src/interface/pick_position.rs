@@ -272,8 +272,8 @@ impl Game {
         if !self.flags.tips {
             return false;
         }
-        if tip < NUM_TIPS && self.action_context.tips & (1 << tip) == 0 {
-            self.action_context.tips |= 1 << tip;
+        if tip < NUM_TIPS && self.context.action_context.tips & (1 << tip) == 0 {
+            self.context.action_context.tips |= 1 << tip;
             match tip {
                 TIP_GETPOS => {
                     self.core_call(crate::lua::core_state::NHCORE_GETPOS_TIP);
@@ -1069,7 +1069,7 @@ impl Game {
         goal: Option<&str>,
     ) -> i32 {
         // A queued direction is the spot next to the hero.
-        if !self.loop_state.repeating_command
+        if !self.context.loop_state.repeating_command
             && let Some(queued) = self.pop_queued_command()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
@@ -1077,7 +1077,7 @@ impl Game {
                 cursor.y = self.hero.position.y + i16::from(dy);
                 return 0;
             }
-            self.loop_state.canned_queue.clear();
+            self.context.loop_state.canned_queue.clear();
             return -1;
         }
         let special = |key| self.options.key_bindings.special_key(key);
@@ -1151,7 +1151,7 @@ impl Game {
             let mut c = match self.pop_queued_command() {
                 Some(crate::command::QueuedCommand::Key(key)) => key,
                 Some(_) => {
-                    self.loop_state.canned_queue.clear();
+                    self.context.loop_state.canned_queue.clear();
                     result = -1;
                     break;
                 }
@@ -1164,10 +1164,10 @@ impl Game {
                         }
                     };
                     if self.options.instance_flags.remember_getpos
-                        && !self.loop_state.repeating_command
+                        && !self.context.loop_state.repeating_command
                     {
                         let key = crate::command::QueuedCommand::Key(key);
-                        self.loop_state.repeat_queue.push_back(key);
+                        self.context.loop_state.repeat_queue.push_back(key);
                     }
                     key
                 }

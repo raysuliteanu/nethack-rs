@@ -85,7 +85,8 @@ impl Game {
     /// Queues the direction (`dx`, `dy`, `dz`) as the next answer.
     /// C: cmd.c:cmdq_add_dir()
     pub(crate) fn queue_direction(&mut self, dx: i16, dy: i16, dz: i8) {
-        self.loop_state
+        self.context
+            .loop_state
             .canned_queue
             .push_back(QueuedCommand::Dir(dx as i8, dy as i8, dz));
     }
@@ -93,7 +94,8 @@ impl Game {
     /// Queues a question that the player answers.
     /// C: cmd.c:cmdq_add_userinput()
     fn queue_player_input(&mut self) {
-        self.loop_state
+        self.context
+            .loop_state
             .canned_queue
             .push_back(QueuedCommand::UserInput);
     }
@@ -111,7 +113,7 @@ impl Game {
     /// C: cmd.c:dotherecmdmenu()
     pub(super) fn there_menu_command(&mut self) -> i32 {
         let hero = self.hero.position;
-        let looked_at = self.loop_state.click_position;
+        let looked_at = self.context.loop_state.click_position;
         // Allow a "far" click.
         self.options.instance_flags.get_direction_click = CLICK_1 | CLICK_2;
         if is_on_map(looked_at.x, looked_at.y) {
@@ -121,7 +123,7 @@ impl Game {
                 self.spot_menu(looked_at, CLICK_1 | CLICK_2);
                 ECMD_OK
             };
-            self.loop_state.click_position = Coord { x: -1, y: -1 };
+            self.context.loop_state.click_position = Coord { x: -1, y: -1 };
             self.options.instance_flags.get_direction_click = 0;
             return result;
         }
@@ -394,7 +396,7 @@ impl Game {
                 return;
             }
             SpotAction::LookAt => {
-                self.loop_state.click_position = Coord {
+                self.context.loop_state.click_position = Coord {
                     x: hero.x + far_x,
                     y: hero.y + far_y,
                 };
@@ -489,9 +491,9 @@ impl Game {
     /// Describes the spot last clicked or looked at through a menu.
     /// C: cmd.c:doclicklook()
     pub(super) fn look_at_click_command(&mut self) -> i32 {
-        let Coord { x, y } = self.loop_state.click_position;
+        let Coord { x, y } = self.context.loop_state.click_position;
         if is_on_map(x, y) {
-            self.action_context.hero_moved = false;
+            self.context.action_context.hero_moved = false;
             self.auto_describe(x, y);
         }
         ECMD_OK

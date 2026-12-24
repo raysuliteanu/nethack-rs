@@ -247,9 +247,9 @@ impl Game {
             }
             damage = self.maybe_half_physical_damage(damage);
         }
-        self.death_state.swallower = Some(Creature::Monster(monster));
+        self.context.death_state.swallower = Some(Creature::Monster(monster));
         self.monster_damages_hero(monster, damage);
-        self.death_state.swallower = None;
+        self.context.death_state.swallower = None;
         if damage != 0 {
             self.stop_occupation();
         }
@@ -793,7 +793,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} is turned to stone!"));
         }
-        self.death_state.stoned = true;
+        self.context.death_state.stoned = true;
         self.hero_killed(monster);
         if self.monsters.get(monster).is_dead() {
             ATTACK_AGGRESSOR_DIED

@@ -630,7 +630,7 @@ impl Game {
             || self
                 .creature_type(crate::monster::traits::Creature::Hero)
                 .is_silent()
-            || self.multi_turn < 0
+            || self.context.multi_turn < 0
         {
             if self.deaf() {
                 let name = self.monster_name_never_it_upper(guard);
@@ -648,7 +648,7 @@ impl Game {
     /// C: vault.c:invault()
     fn guard_questions_hero(&mut self, guard: MonsterId, door: Coord, goal: Coord) {
         self.stop_occupation();
-        if self.multi_turn > 0 {
+        if self.context.multi_turn > 0 {
             self.set_multi_turn(0);
             self.end_multi_turn(None);
         }
@@ -1185,7 +1185,7 @@ impl Game {
                 return Some(SpecialMove::Ordinary);
             }
             // Not fair to get mad when the hero has fainted or is paralyzed.
-            if self.hero.hunger_state != FAINTED && self.multi_turn >= 0 {
+            if self.hero.hunger_state != FAINTED && self.context.multi_turn >= 0 {
                 self.guard_info_mut(guard).warnings += 1;
             }
             return Some(SpecialMove::Stayed);

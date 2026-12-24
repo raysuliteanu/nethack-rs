@@ -239,7 +239,8 @@ impl Game {
         self.clear_unpaid(shopkeeper, self.inventory);
         self.clear_unpaid(shopkeeper, floor);
         self.clear_unpaid(shopkeeper, buried);
-        if let (Some(thrown), Some(shopkeeper)) = (self.loop_state.thrown_object, shopkeeper)
+        if let (Some(thrown), Some(shopkeeper)) =
+            (self.context.loop_state.thrown_object, shopkeeper)
             && self.objects.contains(thrown)
             && self.bill_index(thrown, shopkeeper).is_some()
         {

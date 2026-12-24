@@ -110,7 +110,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         if self.is_safe_monster(monster)
-            && !self.action_context.force_fight
+            && !self.context.action_context.force_fight
             && !self.wields_artifact(ART_STORMBRINGER)
         {
             // There are some additional considerations: this won't work if in a
@@ -136,8 +136,8 @@ impl Game {
             let m = self.monsters.get(monster);
             if refuses {
                 if m.is_shopkeeper
-                    && !self.action_context.travel
-                    && self.action_context.run_mode == 0
+                    && !self.context.action_context.travel
+                    && self.context.action_context.run_mode == 0
                     && self.can_spot_monster(monster)
                 {
                     self.pay_command();
@@ -164,16 +164,16 @@ impl Game {
 
         // Possibly set in attack_checks; examined in known_hitum, called via
         // hitum or hmonas below.
-        self.fight_state.bloodthirsty = false;
+        self.context.fight_state.bloodthirsty = false;
         let hero = self.hero.position;
         let (target_x, target_y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
         // Attack_checks() used to use <u.ux+u.dx,u.uy+u.dy> directly, now it
         // uses bhitpos instead.
-        self.projectile_position = Coord {
+        self.context.projectile_position = Coord {
             x: target_x,
             y: target_y,
         };
-        self.not_on_head = (target_x, target_y) != (x, y);
+        self.context.not_on_head = (target_x, target_y) != (x, y);
         if self.attack_is_stopped(monster, self.worn.weapon) {
             return true;
         }
@@ -232,7 +232,7 @@ impl Game {
             self.hero.position.x + self.hero.dx as i16,
             self.hero.position.y + self.hero.dy as i16,
         );
-        if self.action_context.force_fight
+        if self.context.action_context.force_fight
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
             && crate::dungeon::level::is_on_map(x, y)
@@ -282,7 +282,7 @@ impl Game {
         if self.clock.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
             self.overexert_hit_points();
         }
-        self.multi_turn < 0
+        self.context.multi_turn < 0
     }
 
     /// Whether something keeps the hero from attacking `monster`.
@@ -297,7 +297,7 @@ impl Game {
         if self.is_engulfing_hero(monster) {
             return false;
         }
-        if self.action_context.force_fight {
+        if self.context.action_context.force_fight {
             // Do this in the caller, after we checked that the monster didn't
             // die from the blow.
             return false;
@@ -305,7 +305,7 @@ impl Game {
         // Cache the shown glyph; cases which might change it (by placing or
         // removing 'remembered, unseen monster' glyph or revealing a mimic)
         // always return without further reference to this.
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let glyph = self.glyph_at(at.x, at.y);
         let warned = crate::interface::pick_position::glyph_is_warning(glyph);
         let marked = crate::display::glyph_is_invisible(glyph);
@@ -387,14 +387,14 @@ impl Game {
             if weapon.is_some_and(|w| {
                 ArtifactNumber(self.objects.get(w).artifact as i16) == ART_STORMBRINGER
             }) {
-                self.fight_state.bloodthirsty = true;
+                self.context.fight_state.bloodthirsty = true;
                 return false;
             }
             if self.can_spot_monster(monster) {
                 let name = self.monster_name(monster);
                 let question = format!("Really attack {name}?");
                 if !self.ask_if(crate::flags::PARANOID_HIT, &question) {
-                    self.action_context.hero_moved = false;
+                    self.context.action_context.hero_moved = false;
                     return true;
                 }
             }
@@ -808,7 +808,7 @@ impl Game {
         } else {
             None
         };
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let deaths = self.hero.deaths;
         // 0: single hit, 1: first of two hits; affects strength bonus and
         // silver rings; known_hitum() -> hmon() -> hmon_hitmon() will copy
@@ -818,7 +818,7 @@ impl Game {
         } else {
             self.punches_twice()
         };
-        self.fight_state.hand = u8::from(twice);
+        self.context.fight_state.hand = u8::from(twice);
         let kind = attack.kind;
         let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
         self.maybe_unparalyze_monster(monster);
@@ -837,13 +837,13 @@ impl Game {
         // hero became paralyzed by passive counter-attack or if monster was
         // killed or knocked to different location.
         if twice
-            && !(self.fight_state.bloodthirsty
-                || self.multi_turn < 0
+            && !(self.context.fight_state.bloodthirsty
+                || self.context.multi_turn < 0
                 || self.hero.deaths > deaths // Killed and life-saved.
                 || !alive
                 || self.monster_at_position(at.x, at.y) != Some(monster))
         {
-            self.fight_state.hand = 2; // Second of 2 hits.
+            self.context.fight_state.hand = 2; // Second of 2 hits.
             let other = self.worn.swap_weapon;
             let (needed, penalty) = self.roll_to_hit(monster, kind, other, false);
             self.maybe_unparalyze_monster(monster);
@@ -856,7 +856,7 @@ impl Game {
                 self.monster_responds_to_hero(monster, second, hit, alive, AT_WEAP, destroyed);
             }
         }
-        self.fight_state.hand = 0;
+        self.context.fight_state.hand = 0;
         alive
     }
 
@@ -870,13 +870,13 @@ impl Game {
             return true;
         };
         // Swings are delivered in alternate directions.
-        let clockwise = self.fight_state.cleaves_clockwise;
+        let clockwise = self.context.fight_state.cleaves_clockwise;
         let step = if clockwise { 1 } else { 7 };
         // So that the first step points next to the primary target.
         let mut i = (toward + 2 * (8 - step)) % 8;
         let deaths = self.hero.deaths;
-        let at = self.projectile_position;
-        let not_on_head = self.not_on_head;
+        let at = self.context.projectile_position;
+        let not_on_head = self.context.not_on_head;
         let hero = self.hero.position;
         // The first attack might kill the primary target.
         for _ in 0..3 {
@@ -898,22 +898,22 @@ impl Game {
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll;
-            self.projectile_position = nethack_data::support::coord::Coord { x, y };
+            self.context.projectile_position = nethack_data::support::coord::Coord { x, y };
             let m = self.monsters.get(monster);
-            self.not_on_head = m.position != (Coord { x, y });
+            self.context.not_on_head = m.position != (Coord { x, y });
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
             let alive = !self.monsters.get(monster).is_dead();
             let weapon = self.worn.weapon;
             self.monster_responds_to_hero(monster, weapon, hit, alive, AT_WEAP, weapon.is_none());
             // Stop attacking if weapon is gone or the hero got paralyzed or
             // killed (and then life-saved) by passive counter-attack.
-            if weapon.is_none() || self.multi_turn < 0 || self.hero.deaths > deaths {
+            if weapon.is_none() || self.context.multi_turn < 0 || self.hero.deaths > deaths {
                 break;
             }
         }
-        self.fight_state.cleaves_clockwise = !clockwise; // Alternate.
-        self.projectile_position = at;
-        self.not_on_head = not_on_head;
+        self.context.fight_state.cleaves_clockwise = !clockwise; // Alternate.
+        self.context.projectile_position = at;
+        self.context.not_on_head = not_on_head;
         !self.monsters.get(target).is_dead()
     }
 
@@ -940,7 +940,7 @@ impl Game {
         attack: &Attack,
         roll: i32,
     ) -> bool {
-        if self.fight_state.bloodthirsty && self.flags.verbose {
+        if self.context.fight_state.bloodthirsty && self.flags.verbose {
             // This may need to be generalized if weapons become able to drive
             // user into attacking.
             self.your("bloodthirsty blade attacks!");
@@ -960,9 +960,9 @@ impl Game {
         }
         // We hit the monster; be careful: it might die or be knocked into a
         // different location.
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
+        self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let alive = self.hero_hits_monster(monster, weapon, BlowKind::Melee, roll);
         if alive {
             // Monster still alive.
@@ -1068,7 +1068,11 @@ impl Game {
             kind,
             damage: 0,
             die_roll,
-            hand: if melee { self.fight_state.hand } else { 0 },
+            hand: if melee {
+                self.context.fight_state.hand
+            } else {
+                0
+            },
             target: self.monster_type_of(monster),
             uses_skill: false,
             trains_skill: false,
@@ -1206,12 +1210,12 @@ impl Game {
             // Being sent staggering killed it.
         } else if destroyed {
             // Corpse of a troll killed by Trollsbane will not revive.
-            self.corpses_never_revive = blow.target.symbol == S_TROLL
+            self.context.corpses_never_revive = blow.target.symbol == S_TROLL
                 && object.is_some_and(|o| {
                     ArtifactNumber(self.objects.get(o).artifact as i16) == ART_TROLLSBANE
                 });
             self.hero_killed(monster); // Takes care of most messages.
-            self.corpses_never_revive = false;
+            self.context.corpses_never_revive = false;
         } else if self.hero.confusing_touch != 0 && hand_to_hand {
             self.confusing_touch_fades(monster);
             if !self.monsters.get(monster).confused
@@ -2158,7 +2162,7 @@ impl Game {
         destroyed: bool,
         blow: &Blow,
     ) {
-        let volley = self.fight_state.volley;
+        let volley = self.context.fight_state.volley;
         let thrown = blow.kind != BlowKind::Melee;
         if blow.reported // Hitting with special weapon effects said so.
             || (destroyed
@@ -2508,7 +2512,7 @@ impl Game {
                 // Gelatinous cube.
                 let name = self.monster_name(monster);
                 self.you(&format!("are frozen by {name}!"));
-                self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
                 self.set_multi_turn(-damage);
                 self.set_helpless_reason(monster, "frozen", false);
                 self.exercise(A_DEX, false);
@@ -2553,7 +2557,7 @@ impl Game {
             let wise = self.current_attribute(A_WIS) > 12 || self.rng.below(4) != 0;
             self.set_multi_turn(if wise { -damage } else { -127 });
             self.set_helpless_reason(monster, "frozen", true);
-            self.loop_state.can_move_message = None;
+            self.context.loop_state.can_move_message = None;
         }
     }
 }

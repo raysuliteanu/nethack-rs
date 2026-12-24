@@ -524,7 +524,7 @@ impl Game {
             monster_gender: -1,
             wetness: 0,
             glob_size: 0,
-            fruit_id: self.action_context.current_fruit,
+            fruit_id: self.context.action_context.current_fruit,
             artifact_name: None,
         };
         let mut next = match text {

@@ -142,9 +142,12 @@ fn assert_same_state(game: &mut Game, context: &str) {
     // SAFETY: as above.
     unsafe {
         let svc = &(*(&raw const g::svc)).context;
-        assert_eq!(svc.ident, game.action_context.next_id, "{context}: ident");
         assert_eq!(
-            svc.no_of_wizards, game.action_context.wizard_count,
+            svc.ident, game.context.action_context.next_id,
+            "{context}: ident"
+        );
+        assert_eq!(
+            svc.no_of_wizards, game.context.action_context.wizard_count,
             "{context}: wizards"
         );
         let svm = &*(&raw const g::svm);

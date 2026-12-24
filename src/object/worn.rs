@@ -886,14 +886,14 @@ impl Game {
     /// C: worn.c:bypass_obj()
     pub(crate) fn bypass_object(&mut self, object: ObjectId) {
         self.objects.get_mut(object).bypass = true;
-        self.action_context.bypasses = true;
+        self.context.action_context.bypasses = true;
     }
 
     /// Marks the objects from `head` as already dealt with, or not.
     /// C: worn.c:bypass_objlist()
     pub(crate) fn bypass_object_list(&mut self, head: Option<ObjectId>, on: bool) {
         if on && head.is_some() {
-            self.action_context.bypasses = true;
+            self.context.action_context.bypasses = true;
         }
         for object in self.objects.object_chain(head) {
             self.objects.get_mut(object).bypass = on;
@@ -911,7 +911,7 @@ impl Game {
             .into_iter()
             .find(|&o| !self.objects.get(o).bypass)?;
         self.objects.get_mut(object).bypass = true;
-        self.action_context.bypasses = true;
+        self.context.action_context.bypasses = true;
         Some(object)
     }
 
@@ -980,7 +980,7 @@ impl Game {
         for attached in [self.worn.ball, self.worn.chain].into_iter().flatten() {
             self.objects.get_mut(attached).bypass = false;
         }
-        self.action_context.bypasses = false;
+        self.context.action_context.bypasses = false;
     }
 
     /// The hero's slot for equipment mask `mask` (one `W_*` bit).

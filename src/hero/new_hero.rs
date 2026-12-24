@@ -1089,7 +1089,7 @@ impl Game {
     /// C: polyself.c:polysense()
     pub(super) fn polymorph_senses(&mut self) {
         let mut warned_species = NON_PM;
-        let warning_type = &mut self.action_context.warning_type;
+        let warning_type = &mut self.context.action_context.warning_type;
         warning_type.species_index = NON_PM;
         warning_type.species = None;
         warning_type.polymorphed = MonsterFlags2::empty();
@@ -1097,15 +1097,15 @@ impl Game {
         match self.hero.current_species {
             PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warned_species = PM_SHRIEKER,
             PM_VAMPIRE | PM_VAMPIRE_LEADER => {
-                self.action_context.warning_type.polymorphed = M2_HUMAN | M2_ELF;
+                self.context.action_context.warning_type.polymorphed = M2_HUMAN | M2_ELF;
                 self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
                 return;
             }
             _ => {}
         }
         if warned_species >= LOW_PM {
-            self.action_context.warning_type.species_index = warned_species;
-            self.action_context.warning_type.species = Some(warned_species.index());
+            self.context.action_context.warning_type.species_index = warned_species;
+            self.context.action_context.warning_type.species = Some(warned_species.index());
             self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
         }
     }
@@ -1536,7 +1536,7 @@ impl Game {
         let o = self.objects.get_mut(item);
         let was_thrown = o.how_lost == LOST_THROWN;
         o.how_lost = LOST_NONE;
-        if std::mem::take(&mut self.loot_reset_just_picked) {
+        if std::mem::take(&mut self.context.loot_reset_just_picked) {
             self.reset_just_picked();
         }
         self.note_special_item_gained(item);

@@ -259,7 +259,7 @@ impl Game {
                 }
             }
             if source == LevelSource::Game {
-                let context = &mut self.action_context;
+                let context = &mut self.context.action_context;
                 if id.0 == context.meal.piece_id {
                     context.meal.piece = Some(id);
                 }
@@ -386,8 +386,9 @@ impl Game {
                     priest.shrine_level = here;
                 }
             }
-            if source == LevelSource::Game && id.0 == self.action_context.polearm.monster_id {
-                self.action_context.polearm.hit_monster = Some(id);
+            if source == LevelSource::Game && id.0 == self.context.action_context.polearm.monster_id
+            {
+                self.context.action_context.polearm.hit_monster = Some(id);
             }
         }
         Ok(first)
@@ -1077,10 +1078,10 @@ impl Game {
                 }
             }
         }
-        let new_context = self.action_context.clone();
-        self.action_context = reader.structure(self.action_context.clone())?;
+        let new_context = self.context.action_context.clone();
+        self.context.action_context = reader.structure(self.context.action_context.clone())?;
         // C's longs wrap, for a file with impossible turns.
-        let context = &mut self.action_context;
+        let context = &mut self.context.action_context;
         context.seer_turn = context.seer_turn.wrapping_add(self.clock.moves);
         context.digging.last_dig_time =
             context.digging.last_dig_time.wrapping_add(self.clock.moves);
@@ -1192,13 +1193,13 @@ impl Game {
             };
             self.options.instance_flags.deferred_x = false;
             self.flags = new_flags;
-            self.action_context = new_context;
+            self.context.action_context = new_context;
             return Ok(false);
         }
         self.hero.previous_level = self.hero.level;
 
         self.last_killer = reader.structure(SavedKiller::default())?;
-        self.loop_state.delayed_killers.clear();
+        self.context.loop_state.delayed_killers.clear();
         let mut another = self.last_killer.another_follows;
         while another {
             let killer = reader.structure(SavedKiller::default())?;
@@ -1208,7 +1209,7 @@ impl Game {
                 proper: killer.format == KILLED_BY,
                 name: killer.name,
             };
-            self.loop_state.delayed_killers.insert(0, delayed);
+            self.context.loop_state.delayed_killers.insert(0, delayed);
         }
         self.level_extras.next_timer_id = reader.u64()?;
         self.restore_timers(reader, 0)?;
@@ -1231,7 +1232,7 @@ impl Game {
             *vitals = reader.structure(MonsterVitals::default())?;
         }
         // Some things from here on can show the map too early.
-        self.defer_see_monsters = true;
+        self.context.defer_see_monsters = true;
         for id in self.objects.object_chain(self.inventory) {
             let mask = self.objects.get(id).worn_mask;
             if !mask.is_empty() {
@@ -1247,7 +1248,7 @@ impl Game {
             self.wielding_non_weapon = true;
         }
         self.restore_dungeon(reader)?;
-        self.loop_state.hero_sequence = self.clock.moves << 3;
+        self.context.loop_state.hero_sequence = self.clock.moves << 3;
         self.quest_status = reader.structure(Default::default())?;
         for spell in &mut self.spellbook {
             *spell = reader.structure(Default::default())?;

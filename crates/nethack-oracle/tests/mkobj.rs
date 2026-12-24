@@ -64,7 +64,10 @@ fn assert_same_creation(
     assert_eq!(c_artiexist(), game.artifacts.states, "{context}: artiexist");
     // SAFETY: as above.
     let ident = unsafe { (*(&raw const g::svc)).context.ident };
-    assert_eq!(ident, game.action_context.next_id, "{context}: ident");
+    assert_eq!(
+        ident, game.context.action_context.next_id,
+        "{context}: ident"
+    );
 }
 
 /// Makes every object type in turn, on both sides of one game per seed.
@@ -246,12 +249,15 @@ fn splitobj_matches_c() {
                 assert_eq!(c_timer_id, game.level_extras.next_timer_id, "{context}");
                 // SAFETY: as above.
                 let ctx = unsafe { &(*(&raw const g::svc)).context };
-                assert_eq!(ctx.ident, game.action_context.next_id, "{context}: ident");
+                assert_eq!(
+                    ctx.ident, game.context.action_context.next_id,
+                    "{context}: ident"
+                );
                 assert_eq!(
                     (ctx.objsplit.parent_oid, ctx.objsplit.child_oid),
                     (
-                        game.action_context.object_split.parent_id,
-                        game.action_context.object_split.child_id
+                        game.context.action_context.object_split.parent_id,
+                        game.context.action_context.object_split.child_id
                     ),
                     "{context}: objsplit"
                 );

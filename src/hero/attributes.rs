@@ -1120,7 +1120,9 @@ impl Game {
     /// C: attrib.c:exerchk()
     pub(crate) fn check_exercise(&mut self) {
         self.periodic_exercise();
-        if self.clock.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
+        if self.clock.moves >= self.context.action_context.next_attribute_check
+            && self.context.multi_turn == 0
+        {
             for i in 0..A_MAX {
                 let mut exercised = i32::from(self.hero.attribute_exercise.values[i]);
                 // Nothing to do without exercise or abuse.
@@ -1159,7 +1161,7 @@ impl Game {
                 // negative values.
                 self.hero.attribute_exercise.values[i] = ((exercised.abs() / 2) * change) as i8;
             }
-            self.action_context.next_attribute_check += i64::from(self.rng.range(200, 800));
+            self.context.action_context.next_attribute_check += i64::from(self.rng.range(200, 800));
         }
     }
 }
@@ -1716,15 +1718,16 @@ impl Game {
     /// C macro: youprop.h:Unaware
     pub(crate) fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
-        self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
+        self.unconscious() || (self.context.multi_turn < 0 && self.hero.hunger_state == FAINTED)
     }
 
     /// Whether the hero is helpless and not aware of it.
     /// C: trap.c:unconscious()
     pub(crate) fn unconscious(&self) -> bool {
-        self.multi_turn < 0
+        self.context.multi_turn < 0
             && (self.hero.fell_asleep_at != 0
                 || self
+                    .context
                     .loop_state
                     .can_move_message
                     .as_deref()

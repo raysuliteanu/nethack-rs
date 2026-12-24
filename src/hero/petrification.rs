@@ -100,7 +100,7 @@ impl Game {
         match turns {
             5 => {
                 self.hero.properties[FAST].intrinsic = 0;
-                if self.multi_turn > 0 {
+                if self.context.multi_turn > 0 {
                     self.set_multi_turn(0);
                 }
             }
@@ -110,15 +110,15 @@ impl Game {
                 if !self.popeye_hopes(STONED) {
                     self.stop_occupation();
                 }
-                if self.multi_turn > 0 {
+                if self.context.multi_turn > 0 {
                     self.set_multi_turn(0);
                 }
             }
             3 => {
                 self.stop_occupation();
                 self.set_multi_turn(-3); // Can't move anymore.
-                self.loop_state.multi_reason = Some("getting stoned".to_owned());
-                self.loop_state.can_move_message = Some("You can move again.".to_owned());
+                self.context.loop_state.multi_reason = Some("getting stoned".to_owned());
+                self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
                 // "Your limbs have turned to stone" so terminate wounded legs.
                 if self.has_property(WOUNDED_LEGS) && self.hero.steed.is_none() {
                     self.heal_legs(2);

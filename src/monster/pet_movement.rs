@@ -969,8 +969,8 @@ impl Game {
             }
             Creature::Monster(target) => {
                 let m = self.monsters.get(monster);
-                self.projectile_position = m.position;
-                self.not_on_head = false;
+                self.context.projectile_position = m.position;
+                self.context.not_on_head = false;
                 let result = self.monster_attacks_monster(monster, target);
                 // Shouldn't happen, really.
                 if result & ATTACK_AGGRESSOR_DIED != 0 {
@@ -988,8 +988,8 @@ impl Game {
                     if self.monsters.get(target).can_see && self.monster_type_of(target).has_eyes()
                     {
                         let m = self.monsters.get(monster);
-                        self.projectile_position = m.position;
-                        self.not_on_head = false;
+                        self.context.projectile_position = m.position;
+                        self.context.not_on_head = false;
                         let response = self.monster_attacks_monster(target, monster);
                         if response & ATTACK_DEFENDER_DIED != 0 {
                             return MonsterMove::Died;
@@ -1285,8 +1285,8 @@ impl Game {
         let Coord { x, y } = at;
         let o = self.monsters.get(other);
         let on_head = o.position == (Coord { x, y });
-        self.projectile_position = Coord { x, y };
-        self.not_on_head = !on_head;
+        self.context.projectile_position = Coord { x, y };
+        self.context.not_on_head = !on_head;
         let result = self.monster_attacks_monster(monster, other);
         // Aggressor (pet) died.
         if result & ATTACK_AGGRESSOR_DIED != 0 {
@@ -1302,11 +1302,11 @@ impl Game {
                 // Monnear check needed: long worms hit on tail.
                 && self.is_near_monster(other, Coord { x: monster_x, y: monster_y })
             {
-                self.projectile_position = Coord {
+                self.context.projectile_position = Coord {
                     x: monster_x,
                     y: monster_y,
                 };
-                self.not_on_head = false;
+                self.context.not_on_head = false;
                 let result = self.monster_attacks_monster(other, monster);
                 if result & ATTACK_DEFENDER_DIED != 0 {
                     return MonsterMove::Died;

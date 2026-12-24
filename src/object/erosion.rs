@@ -63,8 +63,9 @@ impl Game {
         kind: ErosionType,
         flags: u32,
     ) -> ErosionOutcome {
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let spot = self
+            .context
             .loop_state
             .erode_spot
             .unwrap_or(Coord { x: at.x, y: at.y });
@@ -422,7 +423,7 @@ impl Game {
             if in_invent {
                 let water = self.hallucination_liquid("water");
                 self.print_message(&format!("Some {water} gets into your {object_text}!"));
-                self.loop_state.mentioned_water = !self.hallucination();
+                self.context.loop_state.mentioned_water = !self.hallucination();
             }
             let contents = self.objects.get(object).contents;
             self.water_damage_chain(contents, false);
@@ -432,7 +433,7 @@ impl Game {
             if in_invent && !self.blind() && !self.underwater() {
                 let water = self.hallucination_liquid("water");
                 self.print_message_the(&format!("{water} cannot get into your {object_text}."));
-                self.loop_state.mentioned_water = !self.hallucination();
+                self.context.loop_state.mentioned_water = !self.hallucination();
                 self.make_known(object_type);
             }
             return ErosionOutcome::Damaged;
@@ -522,14 +523,14 @@ impl Game {
     /// C: trap.c:water_damage_chain()
     pub(crate) fn water_damage_chain(&mut self, head: Option<ObjectId>, here: bool) {
         let Some(first) = head else { return };
-        self.loop_state.acid_booms = Some((0, 0));
+        self.context.loop_state.acid_booms = Some((0, 0));
         let mut holder = first;
         while let Some(box_) = self.objects.get(holder).container {
             holder = box_;
         }
-        let save_spot = self.loop_state.erode_spot;
+        let save_spot = self.context.loop_state.erode_spot;
         if let Some((x, y)) = self.object_location(holder) {
-            self.loop_state.erode_spot = Some(Coord { x, y });
+            self.context.loop_state.erode_spot = Some(Coord { x, y });
         }
         let list = if here {
             self.objects.next_here_chain(head)
@@ -539,8 +540,8 @@ impl Game {
         for object in list {
             self.water_damage(object, false);
         }
-        self.loop_state.acid_booms = None;
-        self.loop_state.erode_spot = save_spot;
+        self.context.loop_state.acid_booms = None;
+        self.context.loop_state.erode_spot = save_spot;
     }
 
     /// Fire burns up `object`, or erodes it, at (`x`, `y`); `force` skips the
@@ -643,8 +644,8 @@ impl Game {
         if self.display.vision.can_see_location(x, y) {
             // This feedback is pretty clunky and can become very verbose when
             // former contents of a burned container get here.
-            if self.loop_state.thrown_object == Some(object)
-                || self.loop_state.kicked_object == Some(object)
+            if self.context.loop_state.thrown_object == Some(object)
+                || self.context.loop_state.kicked_object == Some(object)
             {
                 let which = if self.is_plural(object) { "They" } else { "It" };
                 let burn = self.object_tense(object, "burn");
@@ -676,8 +677,8 @@ impl Game {
     ) -> i32 {
         let Coord { x, y } = at;
         // Eroding relies on this if the objects aren't carried.
-        self.projectile_position = Coord { x, y };
-        let save_spot = self.loop_state.erode_spot.replace(Coord { x, y });
+        self.context.projectile_position = Coord { x, y };
+        let save_spot = self.context.loop_state.erode_spot.replace(Coord { x, y });
         let list = if here {
             self.objects.next_here_chain(head)
         } else {
@@ -687,7 +688,7 @@ impl Game {
         for object in list {
             gone += i32::from(self.fire_damage(object, force, x, y));
         }
-        self.loop_state.erode_spot = save_spot;
+        self.context.loop_state.erode_spot = save_spot;
         if gone != 0 && self.blind() && !self.display.vision.could_see(x, y) {
             self.you("smell smoke.");
         }
@@ -703,6 +704,7 @@ impl Game {
         let o = self.objects.get(object);
         let (one, description_known) = (o.quantity == 1, o.description_known);
         let before = self
+            .context
             .loop_state
             .acid_booms
             .is_some_and(|(seen, unseen)| if description_known { seen } else { unseen } > 0);
@@ -721,7 +723,7 @@ impl Game {
             let explode = verb_tense(Some(&name), "explode");
             self.print_message(&format!("{which} {name} {explode}!"));
         }
-        if let Some((seen, unseen)) = &mut self.loop_state.acid_booms {
+        if let Some((seen, unseen)) = &mut self.context.loop_state.acid_booms {
             if description_known {
                 *seen += 1;
             } else {

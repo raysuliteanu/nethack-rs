@@ -230,6 +230,7 @@ impl Game {
             shooter: None,
             // Horns get handled as wands by the caller.
             from_horn: self
+                .context
                 .loop_state
                 .current_wand
                 .is_some_and(|w| self.objects.get(w).class == TOOL_CLASS),
@@ -274,7 +275,7 @@ impl Game {
         if dx == 0 && dy == 0 {
             range = 1; // If it's straight up or down, it won't go far.
         }
-        let position_before = self.projectile_position;
+        let position_before = self.context.projectile_position;
         let mut shop_damage = false;
         self.temporary_glyph_at(DISP_BEAM, zap_direction_glyph(dx, dy, look) as i16);
         while range > 0 {
@@ -303,7 +304,7 @@ impl Game {
                     }
                     self.window.delay_output(); // Wait a little.
                 }
-                self.projectile_position = Coord { x, y };
+                self.context.projectile_position = Coord { x, y };
                 // Fireballs only damage when they explode; poison gas leaves a
                 // trail of clouds, but not where it is reflected.
                 let mut gas_hit = damage_type == ZT_POISON_GAS;
@@ -449,7 +450,7 @@ impl Game {
             };
             self.pay_for_damage(how, false);
         }
-        self.projectile_position = position_before;
+        self.context.projectile_position = position_before;
     }
 
     /// The hero's `ray` hits what has engulfed them.
@@ -493,7 +494,7 @@ impl Game {
         };
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        self.not_on_head = Coord { x, y } != self.projectile_position;
+        self.context.not_on_head = Coord { x, y } != self.context.projectile_position;
         let hits = !ray.misses && {
             let armor_class = self.monster_armor_class(monster);
             self.zap_hit(armor_class, spell)
@@ -1331,23 +1332,23 @@ impl Game {
                     let dice = if kind == WAN_MAGIC_MISSILE { 2 } else { 6 };
                     (i32::from(kind.0 - WAN_MAGIC_MISSILE.0), dice)
                 };
-                self.fight_state.monster_uses_item = true;
+                self.context.fight_state.monster_uses_item = true;
                 let direction = self.toward_believed_hero(monster);
                 let mut ray = self.monster_ray(monster, -30 - ray, dice, direction);
                 ray.misses = misses;
                 ray.from_horn = offense == Offense::Horn;
                 self.ray_flies(ray);
-                self.fight_state.monster_uses_item = false;
+                self.context.fight_state.monster_uses_item = false;
                 self.monsters.get_mut(monster).wand_experienced = true;
                 outcome(self)
             }
             Offense::TeleportWand | Offense::UndeadTurning | Offense::StrikingWand => {
-                self.fight_state.zap_seen = seen;
+                self.context.fight_state.zap_seen = seen;
                 self.monster_zaps_wand(monster, object, false);
-                self.fight_state.monster_uses_item = true;
+                self.context.fight_state.monster_uses_item = true;
                 let range = self.rng.range(8, 6);
                 self.monster_beam(monster, range, object);
-                self.fight_state.monster_uses_item = false;
+                self.context.fight_state.monster_uses_item = false;
                 if offense == Offense::StrikingWand {
                     self.monsters.get_mut(monster).wand_experienced = true;
                 }
@@ -1402,7 +1403,7 @@ impl Game {
     pub(crate) fn monster_beam(&mut self, monster: MonsterId, range: i32, wand: ObjectId) {
         let kind = self.objects.get(wand).kind;
         let m = self.monsters.get(monster);
-        self.projectile_position = m.position;
+        self.context.projectile_position = m.position;
         let (dx, dy) = self.toward_believed_hero(monster);
         let (dx, dy) = (dx as i16, dy as i16);
         let mut range = range;
@@ -1410,12 +1411,12 @@ impl Game {
             range -= 1;
             // What the beam did may have moved this elsewhere, such as the
             // debris of a drawbridge; as in C, it goes on from there.
-            let from = self.projectile_position;
+            let from = self.context.projectile_position;
             let (x, y) = (from.x + dx, from.y + dy);
             if !crate::dungeon::level::is_on_map(x, y) {
                 break;
             }
-            self.projectile_position = Coord { x, y };
+            self.context.projectile_position = Coord { x, y };
             if self.hero_at(x, y) {
                 self.monster_beam_hits(monster, None, wand);
                 range -= 3;
@@ -1426,7 +1427,7 @@ impl Game {
                 self.monster_beam_hits(monster, Some(target), wand);
                 range -= 3;
             }
-            let Coord { x, y } = self.projectile_position;
+            let Coord { x, y } = self.context.projectile_position;
             let mut hit = 0;
             let index = crate::dungeon::level::cell_index(x, y);
             // Hitting an object can move it down the pile, to be hit again.
@@ -1452,7 +1453,7 @@ impl Game {
                 if matches!(terrain, Terrain::Door | Terrain::SecretDoor)
                     && self.door_lock(wand, x, y)
                 {
-                    if self.fight_state.zap_seen {
+                    if self.context.fight_state.zap_seen {
                         self.make_known(kind);
                     }
                     // If a shop door gets broken, add it to the shk's fix list
@@ -1465,12 +1466,12 @@ impl Game {
                     }
                 }
             }
-            let Coord { x, y } = self.projectile_position;
+            let Coord { x, y } = self.context.projectile_position;
             if !zap_position(terrain)
                 || (matches!(terrain, Terrain::Door) && self.closed_door(x, y))
             {
-                self.projectile_position.x -= dx;
-                self.projectile_position.y -= dy;
+                self.context.projectile_position.x -= dx;
+                self.context.projectile_position.y -= dy;
                 break;
             }
         }
@@ -1481,7 +1482,7 @@ impl Game {
     /// C: muse.c:mbhitm()
     fn monster_beam_hits(&mut self, monster: MonsterId, target: Option<MonsterId>, wand: ObjectId) {
         let kind = self.objects.get(wand).kind;
-        let seen = self.fight_state.zap_seen;
+        let seen = self.context.fight_state.zap_seen;
         let mut reveals = false;
         if let Some(target) = target
             && kind != WAN_UNDEAD_TURNING
@@ -1547,7 +1548,7 @@ impl Game {
             }
             (WAN_TELEPORTATION, None) => {
                 self.teleport_hero(None);
-                if self.fight_state.zap_seen {
+                if self.context.fight_state.zap_seen {
                     self.make_known(WAN_TELEPORTATION);
                 }
             }
@@ -1580,7 +1581,7 @@ impl Game {
                 if t.is_undead() || self.monsters.get(target).is_vampire_shapeshifter() {
                     wake = true;
                     reveals = true;
-                    self.action_context.bypasses = true; // For make_corpse().
+                    self.context.action_context.bypasses = true; // For make_corpse().
                     let damage = self.rng.roll(8);
                     self.monster_resists(target, WAND_CLASS, damage, false);
                 }
@@ -1595,7 +1596,7 @@ impl Game {
             }
             _ => {}
         }
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         if reveals
             && let Some(target) = target
             && !self.monsters.get(target).is_dead()

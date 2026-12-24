@@ -185,7 +185,7 @@ impl Game {
 
         // If this isn't caused by a monster using a wand of striking, there
         // might be consequences for the hero.
-        if !self.action_context.monster_moving {
+        if !self.context.action_context.monster_moving {
             // If statue is owned by a shop, hero will have to pay for it.
             if cause != AnimationCause::Trap && self.is_costly_spot(x, y) {
                 let o = self.objects.get(statue);

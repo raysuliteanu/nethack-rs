@@ -90,7 +90,7 @@ impl Game {
     /// C: objnam.c:mshot_xname()
     pub(super) fn missile_name(&mut self, object: ObjectId) -> String {
         let name = self.object_name(object);
-        let volley = self.fight_state.volley;
+        let volley = self.context.fight_state.volley;
         if volley.count > 1 && volley.kind == Some(self.objects.get(object).kind) {
             let n = volley.index;
             format!("the {n}{} {name}", ordinal_suffix(n))
@@ -141,7 +141,7 @@ impl Game {
         let chance = i32::from(self.hero.armor_class) + level;
         let roll = self.rng.roll(20);
         if chance <= roll {
-            self.fight_state.missile_reported = true;
+            self.context.fight_state.missile_reported = true;
             if terse {
                 self.print_message("It misses.");
             } else if chance <= roll - 2 {
@@ -213,7 +213,7 @@ impl Game {
             self.rng.below(4) == 0
         };
         if blessed {
-            let survives = if self.action_context.monster_moving {
+            let survives = if self.context.action_context.monster_moving {
                 self.rng.below(3) == 0
             } else {
                 let luck = self.luck();
@@ -265,7 +265,7 @@ impl Game {
                 }
             }
         }
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
         gone
     }
 
@@ -477,11 +477,11 @@ impl Game {
             self.print_message(&format!("{name} {verb} {what}{at}!"));
             volley.kind = Some(self.objects.get(object).kind);
         }
-        self.fight_state.volley = volley;
+        self.context.fight_state.volley = volley;
         let dx = sign_of(i32::from(target_x - x)) as i16;
         let dy = sign_of(i32::from(target_y - y)) as i16;
         for index in 1..=count {
-            self.fight_state.volley.index = index;
+            self.context.fight_state.volley.index = index;
             self.missile_flies(monster, x, y, dx, dy, distance, object);
             // Conceptually all N missiles are in flight at once, but if mtmp
             // gets killed (shot kills adjacent gas spore and triggers
@@ -491,7 +491,7 @@ impl Game {
                 break;
             }
         }
-        self.fight_state.volley = Volley::default();
+        self.context.fight_state.volley = Volley::default();
     }
 
     /// Missile `object` reaches monster `monster`, `range` squares before its
@@ -505,11 +505,11 @@ impl Game {
         verbose: bool,
     ) -> bool {
         let creature = Creature::Monster(monster);
-        let archer = self.fight_state.archer;
-        let aimed = self.fight_state.missile_target;
-        let at = self.projectile_position;
+        let archer = self.context.fight_state.archer;
+        let aimed = self.context.fight_state.missile_target;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (at.x, at.y) != (m.position.x, m.position.y);
+        self.context.not_on_head = (at.x, at.y) != (m.position.x, m.position.y);
         let mimic = !matches!(m.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER);
         let visible = self.display.vision.can_see_location(at.x, at.y);
         let heard = verbose && aimed.is_none();
@@ -664,10 +664,10 @@ impl Game {
         if !self.monsters.get(monster).is_dead() {
             self.missile_blinds_monster(monster, object, visible);
         }
-        if !self.monsters.get(monster).is_dead() && !self.action_context.monster_moving {
+        if !self.monsters.get(monster).is_dead() && !self.context.action_context.monster_moving {
             self.make_monster_angry(monster, true);
         }
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let gone = self.missile_lands(object, true, at);
         if !gone && range == -1 {
             // Special case: an object rolling on the ground, which isn't
@@ -696,7 +696,9 @@ impl Game {
         }
         // Don't blame hero for unknown rolling boulder trap.
         let o = self.objects.get(object);
-        if !self.action_context.monster_moving && (o.kind != BOULDER || range >= 0 || o.trapped) {
+        if !self.context.action_context.monster_moving
+            && (o.kind != BOULDER || range >= 0 || o.trapped)
+        {
             self.hero_kills_monster(monster, XKILL_NOMSG);
         } else {
             self.monster_dies(monster);
@@ -737,7 +739,7 @@ impl Game {
     /// C: zap.c:hit()
     /// C: zap.c:miss()
     pub(crate) fn report_missile(&mut self, what: &str, monster: MonsterId, verb: &str, end: &str) {
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let known = self.flags.verbose
             && (self.display.vision.can_see_location(at.x, at.y)
                 || self.can_spot_monster(monster)
@@ -808,7 +810,7 @@ impl Game {
         start: bool,
         force: bool,
     ) -> bool {
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let (x, y) = (at.x + dx, at.y + dy);
         if !crate::dungeon::level::is_on_map(x, y)
             || self.terrain_at(x, y).is_obstructed()
@@ -902,7 +904,7 @@ impl Game {
             let Coord {
                 x: from_x,
                 y: from_y,
-            } = self.projectile_position;
+            } = self.context.projectile_position;
             let in_view = !self.blind() && self.display.vision.can_see_location(from_x, from_y);
             self.break_message(object, in_view);
             self.break_object(object, from_x, from_y, crate::action::drop::Breaker::Other);
@@ -980,8 +982,8 @@ impl Game {
         let returning = self.returning_weapon(object);
         let wielded = self.monsters.get(monster).weapon == Some(object);
         let tethered = wielded && returning.is_some_and(|r| r.tethered);
-        self.projectile_position = Coord { x, y };
-        self.not_on_head = false; // Reset potentially stale value.
+        self.context.projectile_position = Coord { x, y };
+        self.context.not_on_head = false; // Reset potentially stale value.
         let missile = if self.objects.get(object).quantity == 1 {
             // Remove object from minvent; this cannot be done later on; what if
             // the player dies before then, leaving the monster with 0 daggers?
@@ -997,7 +999,7 @@ impl Game {
             one
         };
         // Global pointer for missile object in OBJ_FREE state.
-        self.loop_state.thrown_object = Some(missile);
+        self.context.loop_state.thrown_object = Some(missile);
         self.objects.get_mut(missile).worn_mask = WornSlots::empty();
         if !self.can_see_monster(monster) {
             self.clear_description_known(missile);
@@ -1025,7 +1027,7 @@ impl Game {
             self.missile_lands(missile, false, Coord { x, y });
             return;
         }
-        self.fight_state.missile_reported = false; // A 'missile misses' message has not yet been shown.
+        self.context.fight_state.missile_reported = false; // A 'missile misses' message has not yet been shown.
         let glyph = self.object_to_glyph(missile) as i16;
         self.temporary_glyph_at(if tethered { DISP_TETHER } else { DISP_FLASH }, glyph);
         let mut range = range;
@@ -1033,9 +1035,9 @@ impl Game {
         let mut returns = false;
         while range > 0 {
             range -= 1; // Actually the loop is always exited by break.
-            self.projectile_position.x += dx;
-            self.projectile_position.y += dy;
-            let at = self.projectile_position;
+            self.context.projectile_position.x += dx;
+            self.context.projectile_position.y += dy;
+            let at = self.context.projectile_position;
             let o = self.objects.get_mut(missile);
             o.position = Coord { x: at.x, y: at.y };
             if self.display.vision.can_see_location(at.x, at.y) {
@@ -1053,7 +1055,7 @@ impl Game {
                     break;
                 }
             } else if self.hero_at(at.x, at.y) {
-                if self.multi_turn != 0 {
+                if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);
                 }
                 if self.unicorn_hero_catches_gem(monster, missile) {
@@ -1094,7 +1096,7 @@ impl Game {
             self.temporary_glyph_at(at.x, at.y);
             self.window.delay_output();
         }
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         self.temporary_glyph_at(at.x, at.y);
         self.window.delay_output();
         if returning.is_some() && returns {
@@ -1102,7 +1104,7 @@ impl Game {
         } else {
             self.temporary_glyph_at(DISP_END, 0);
         }
-        self.fight_state.missile_reported = false;
+        self.context.fight_state.missile_reported = false;
         if blinded != 0 {
             self.hero.creamed += blinded as u32;
             let already =
@@ -1113,7 +1115,7 @@ impl Game {
             }
         }
         // Note: all early returns follow drop_throw() which clears thrownobj.
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
     }
 
     /// Missile `missile` drops at `at`.
@@ -1126,10 +1128,11 @@ impl Game {
             let the = self.the_upper(&name);
             let verb = self.object_tense(missile, verb);
             self.print_message(&format!("{the} {verb} onto the sink."));
-        } else if self.fight_state.volley.count > 1
-            && (!self.fight_state.missile_reported || !self.hero_at(at.x, at.y))
+        } else if self.context.fight_state.volley.count > 1
+            && (!self.context.fight_state.missile_reported || !self.hero_at(at.x, at.y))
             && (seen
                 || self
+                    .context
                     .fight_state
                     .archer
                     .is_some_and(|archer| self.can_see_monster(archer)))
@@ -1273,7 +1276,10 @@ impl Game {
         assert!(tethered, "only tethered weapons return to monsters");
         let m = self.monsters.get(monster);
         let impaired = m.confused || m.stunned || m.blinded_timeout != 0;
-        let (mut x, mut y) = (self.projectile_position.x, self.projectile_position.y);
+        let (mut x, mut y) = (
+            self.context.projectile_position.x,
+            self.context.projectile_position.y,
+        );
         let mut damage = 0;
         if self.rng.below(100) != 0 {
             // It made it back.
@@ -1282,13 +1288,13 @@ impl Game {
             (x, y) = (m.position.x, m.position.y);
             if !impaired && self.rng.below(100) != 0 {
                 // Monster's weapon returning is mentioned now and then.
-                let last = self.fight_state.return_reported;
+                let last = self.context.fight_state.return_reported;
                 if last == 0 || self.clock.moves - last > 500 {
                     let returns = self.the_object_with_verb(missile, Some("return"));
                     let whose = possessive(&self.monster_name(monster));
                     let hand = self.monster_body_part(monster, HAND);
                     self.print_message(&format!("{returns} to {whose} {hand}!"));
-                    self.fight_state.return_reported = self.clock.moves;
+                    self.context.fight_state.return_reported = self.clock.moves;
                 }
                 self.add_to_monster_inventory(monster, missile);
                 self.monsters.get_mut(monster).weapon = Some(missile);
@@ -1415,11 +1421,11 @@ impl Game {
             return false; // Out of range.
         }
         // Set target monster.
-        self.fight_state.missile_target = Some(target);
-        self.fight_state.archer = Some(thrower);
+        self.context.fight_state.missile_target = Some(target);
+        self.context.fight_state.archer = Some(thrower);
         self.monster_shoots(thrower, object, weapon, Some(target)); // Multishot shooting or throwing.
-        self.fight_state.archer = None;
-        self.fight_state.missile_target = None;
+        self.context.fight_state.archer = None;
+        self.context.fight_state.missile_target = None;
         self.set_multi_turn(0);
         true
     }
@@ -1594,11 +1600,11 @@ impl Game {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} spits venom!"));
         }
-        self.fight_state.missile_target = target;
+        self.context.fight_state.missile_target = target;
         let dx = sign_of(i32::from(target_x - x)) as i16;
         let dy = sign_of(i32::from(target_y - y)) as i16;
         self.missile_flies(monster, x, y, dx, dy, distance, venom);
-        self.fight_state.missile_target = None;
+        self.context.fight_state.missile_target = None;
         self.set_multi_turn(0);
         // If this is a pet, it'll get hungry. Minions and spell beings won't
         // hunger.

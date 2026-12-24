@@ -42,13 +42,15 @@ impl Game {
         }
         // If a different book or we've used up all the passages already, reset
         // in order to have all available.
-        if book_id != self.action_context.novel.id || self.action_context.novel.count == 0 {
+        if book_id != self.context.action_context.novel.id
+            || self.context.action_context.novel.count == 0
+        {
             let passages = if count <= MAX_PASSAGES {
                 (1..=count).collect()
             } else {
                 self.sample_passages(count)
             };
-            let novel = &mut self.action_context.novel;
+            let novel = &mut self.context.action_context.novel;
             novel.id = book_id;
             novel.count = count.min(MAX_PASSAGES);
             if count <= MAX_PASSAGES {
@@ -58,9 +60,9 @@ impl Game {
                 *slot = passage as i8;
             }
         }
-        let left = self.action_context.novel.count;
+        let left = self.context.action_context.novel.count;
         let index = self.rng.below(left) as usize;
-        let novel = &mut self.action_context.novel;
+        let novel = &mut self.context.action_context.novel;
         let chosen = novel.passages[index];
         // Move the last slot's passage into the hole, so that it can be used next
         // time.

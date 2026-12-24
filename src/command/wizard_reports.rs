@@ -1105,7 +1105,7 @@ impl Game {
             regions,
             false,
         );
-        let killers = self.loop_state.delayed_killers.len();
+        let killers = self.context.loop_state.delayed_killers.len();
         list(
             format!(
                 "delayed killer{}, size {}",

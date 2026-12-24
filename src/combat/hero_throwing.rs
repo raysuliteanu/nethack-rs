@@ -125,8 +125,8 @@ impl Game {
     /// C: dothrow.c:ok_to_throw()
     fn may_throw(&mut self) -> Option<i32> {
         // Kludge to work around parse()'s pre-decrement of `multi'.
-        let limit = self.command_count.max(0);
-        self.multi_turn = 0; // Reset; it's been used up.
+        let limit = self.context.command_count.max(0);
+        self.context.multi_turn = 0; // Reset; it's been used up.
         let t = self.creature_type(Creature::Hero);
         if t.cant_pick_up() {
             self.you("are physically incapable of throwing or shooting anything.");
@@ -282,7 +282,7 @@ impl Game {
         if object.is_none() {
             // In case we're using ^A to repeat prior 'f' command, don't use
             // direction of previous throw as getobj()'s choice here.
-            self.loop_state.repeating_command = false;
+            self.context.loop_state.repeating_command = false;
             // This gives its own feedback about populating the quiver slot.
             result = self.quiver_core("fire");
             if result != ECMD_OK && result != ECMD_TIME {
@@ -332,7 +332,7 @@ impl Game {
     /// Throws `object`, or some of the stack, at most `limit` unless that is 0.
     /// C: dothrow.c:throw_obj()
     fn throw_volley(&mut self, object: ObjectId, limit: i32) -> i32 {
-        let split = self.action_context.object_split.clone();
+        let split = self.context.action_context.object_split.clone();
         let result = if self.get_direction(None) {
             match self.start_throwing(object, limit) {
                 Ok(()) => return ECMD_TIME,
@@ -344,7 +344,7 @@ impl Game {
         // Put a split-off part back.
         let id = self.objects.get(object).id;
         if self.worn.quiver != Some(object) && (id == split.parent_id || id == split.child_id) {
-            self.action_context.object_split = split;
+            self.context.action_context.object_split = split;
             self.unsplit_object(object);
         }
         result
@@ -418,14 +418,14 @@ impl Game {
             self.you(&format!("{verb} {count} {what}."));
         }
         let worn_mask = self.objects.get(object).worn_mask;
-        self.fight_state.volley = Volley {
+        self.context.fight_state.volley = Volley {
             count,
             index: 1,
             kind: Some(kind),
             shot,
         };
         // Something might end the volley early, by clearing it.
-        while self.fight_state.volley.index <= self.fight_state.volley.count {
+        while self.context.fight_state.volley.index <= self.context.fight_state.volley.count {
             let two_weapon = self.hero.two_weapon;
             // Split this object off from its slot if necessary.
             let (missile, before) = if self.objects.get(object).quantity > 1 {
@@ -444,9 +444,9 @@ impl Game {
             };
             self.throw_object(missile, from);
             self.encumbrance_message();
-            self.fight_state.volley.index += 1;
+            self.context.fight_state.volley.index += 1;
         }
-        self.fight_state.volley = Volley::default();
+        self.context.fight_state.volley = Volley::default();
         Ok(())
     }
 
@@ -528,9 +528,9 @@ impl Game {
     /// The flight of the missile is over.
     /// C: dothrow.c:throwit_return()
     fn flight_is_over(&mut self, clear_thrown_object: bool) {
-        self.loop_state.returning_missile = None;
+        self.context.loop_state.returning_missile = None;
         if clear_thrown_object {
-            self.loop_state.thrown_object = None;
+            self.context.loop_state.thrown_object = None;
         }
     }
 
@@ -552,12 +552,12 @@ impl Game {
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let hero = self.hero.position;
         // Might already be our location (bounced off a wall).
-        if (dx, dy) == (0, 0) || self.projectile_position == hero {
+        if (dx, dy) == (0, 0) || self.context.projectile_position == hero {
             return;
         }
         let glyph = self.object_to_glyph(object);
         self.temporary_glyph_at(DISP_FLASH, glyph as i16);
-        let mut at = self.projectile_position;
+        let mut at = self.context.projectile_position;
         loop {
             (at.x, at.y) = (at.x - dx, at.y - dy);
             if !crate::dungeon::level::is_on_map(at.x, at.y) || at == hero {
@@ -573,7 +573,7 @@ impl Game {
     /// C: dothrow.c:return_throw_to_inv()
     fn take_thrown_back(&mut self, object: ObjectId, from: ThrownFrom) -> ObjectId {
         let mut object = object;
-        let split = &self.action_context.object_split;
+        let split = &self.context.action_context.object_split;
         let id = self.objects.get(object).id;
         let mut merged = false;
         // If obj is from a stack split, we can put it back by undoing split so
@@ -644,7 +644,7 @@ impl Game {
             || self.blind()
             || self.hallucination()
             || self.fumbling();
-        self.not_on_head = false; // Reset potentially stale value.
+        self.context.not_on_head = false; // Reset potentially stale value.
         let (cursed, greased, kind, class) = {
             let o = self.objects.get(object);
             (o.cursed, o.greased, o.kind, o.class)
@@ -673,9 +673,9 @@ impl Game {
         }
         self.drop_for_lack_of_stamina(object);
 
-        self.loop_state.thrown_object = Some(object);
+        self.context.loop_state.thrown_object = Some(object);
         self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_THROWN;
-        self.loop_state.returning_missile =
+        self.context.loop_state.returning_missile =
             self.comes_back(object, from.worn_mask).then_some(object);
         // Note: not applicable to the hero's direction of 0, 0, 0.
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
@@ -692,7 +692,7 @@ impl Game {
             }
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             let m = self.monsters.get(engulfer);
-            self.projectile_position = m.position;
+            self.context.projectile_position = m.position;
             if tether.is_some() {
                 let glyph = self.object_to_glyph(object);
                 self.temporary_glyph_at(DISP_TETHER, glyph as i16);
@@ -707,7 +707,7 @@ impl Game {
                 self.hurtle(-dx, -dy, 1, true);
             }
             let reached = self.boomerang_flies(object, dx, dy);
-            self.loop_state.returning_missile = None; // Has returned or isn't going to.
+            self.context.loop_state.returning_missile = None; // Has returned or isn't going to.
             match reached {
                 Some(Creature::Hero) => {
                     // The thing was caught.
@@ -728,7 +728,7 @@ impl Game {
             };
             let (monster, gone) = self.object_flies(object, range, flight);
             if gone {
-                self.loop_state.thrown_object = None;
+                self.context.loop_state.thrown_object = None;
             }
             // Have to do this after the flight so the hero's position is right.
             if let Some(recoil) = recoil {
@@ -748,15 +748,15 @@ impl Game {
             self.flight_is_over(true); // Alert shopkeeper caught it.
             return;
         }
-        if self.loop_state.thrown_object.is_none() {
+        if self.context.loop_state.thrown_object.is_none() {
             // Missile has already been handled.
             if tether.is_some() {
                 self.temporary_glyph_at(DISP_END, 0);
             }
             self.flight_is_over(false);
-        } else if self.hero.swallowed && self.loop_state.returning_missile.is_none() {
+        } else if self.hero.swallowed && self.context.loop_state.returning_missile.is_none() {
             self.engulfer_gets(object);
-        } else if self.loop_state.returning_missile.is_none()
+        } else if self.context.loop_state.returning_missile.is_none()
             || !self.hammer_or_aklys_returns(object, from, tether.is_some(), impaired)
         {
             self.thrown_object_lands(object, class, monster);
@@ -798,7 +798,7 @@ impl Game {
         let hero = self.hero.position;
         if self.hero.dz < 0 {
             // Mjollnir, or aklys.
-            if self.loop_state.returning_missile.is_some() && !impaired {
+            if self.context.loop_state.returning_missile.is_some() && !impaired {
                 let hits = self.the_object_with_verb(object, Some("hit"));
                 let ceiling = self.ceiling(hero);
                 self.print_message(&format!("{hits} the {ceiling} and returns to your hand!"));
@@ -931,7 +931,7 @@ impl Game {
             }
             self.set_weapon(Some(object));
             self.set_two_weapon(from.two_weapon);
-            let at = self.projectile_position;
+            let at = self.context.projectile_position;
             if self.display.vision.can_see_location(at.x, at.y) {
                 self.update_location(at.x, at.y);
             }
@@ -985,7 +985,7 @@ impl Game {
     /// Thrown `object` lands where it has flown, and may have hit `monster`.
     /// C: dothrow.c:throwit()
     fn thrown_object_lands(&mut self, object: ObjectId, class: i8, monster: Option<MonsterId>) {
-        let Coord { x, y } = self.projectile_position;
+        let Coord { x, y } = self.context.projectile_position;
         let soft = |g: &Self| {
             matches!(g.terrain_at(x, y), Terrain::Air | Terrain::Cloud) || g.is_pool(x, y)
         };
@@ -1036,7 +1036,7 @@ impl Game {
             self.flight_is_over(true);
             return;
         }
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
         self.place_object(object, x, y);
         // Container contents might break; do so before turning ownership of the
         // object over to a shopkeeper.
@@ -1077,9 +1077,9 @@ impl Game {
             return true;
         }
         self.snuff_candle(object);
-        let at = self.projectile_position;
+        let at = self.context.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
+        self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let gone = self.missile_meets_monster(monster, object);
         // Perhaps the hero, throwing from outside, has hit a shopkeeper.
         if let Some(monster) = self.monster_at_position(at.x, at.y)
@@ -1098,7 +1098,7 @@ impl Game {
             }
         }
         if gone {
-            self.loop_state.thrown_object = None;
+            self.context.loop_state.thrown_object = None;
         }
         false
     }
@@ -1144,7 +1144,7 @@ impl Game {
                     self.print_message(&format!("Fortunately, you are wearing {helmet}!"));
                 }
             }
-            self.projectile_position = hero;
+            self.context.projectile_position = hero;
         } else {
             // Consistent with range for normal objects.
             let weight = self.objects.get(gold).weight as i32;
@@ -1155,7 +1155,7 @@ impl Game {
                 || self.terrain_at(x, y).is_obstructed()
                 || self.closed_door(x, y)
             {
-                self.projectile_position = hero;
+                self.context.projectile_position = hero;
             } else {
                 let (monster, gone) = self.object_flies(gold, range, Flight::Thrown);
                 if gone {
@@ -1166,14 +1166,14 @@ impl Game {
                         return Ok(()); // It was caught.
                     }
                 } else {
-                    let at = self.projectile_position;
+                    let at = self.context.projectile_position;
                     if self.ship_object(gold, at.x, at.y, false) {
                         return Ok(());
                     }
                 }
             }
         }
-        let Coord { x, y } = self.projectile_position;
+        let Coord { x, y } = self.context.projectile_position;
         if self.floor_effects_with(gold, x, y, "fall") {
             return Ok(());
         }
@@ -1218,7 +1218,7 @@ impl Game {
     ) -> (Option<MonsterId>, bool) {
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let hero = self.hero.position;
-        let returning = self.loop_state.returning_missile == Some(object);
+        let returning = self.context.loop_state.returning_missile == Some(object);
         let (kind, class) = {
             let o = self.objects.get(object);
             (o.kind, o.class)
@@ -1233,7 +1233,7 @@ impl Game {
             };
             range -= 1;
         }
-        self.projectile_position = at;
+        self.context.projectile_position = at;
         // A rock may skip over water.
         let mut skip = (0, 0);
         let mut may_skip = false;
@@ -1259,7 +1259,7 @@ impl Game {
                 at = previous;
                 break;
             }
-            self.projectile_position = at;
+            self.context.projectile_position = at;
             if self.is_pick(object)
                 && self.inside_shop(Coord { x, y })
                 && let Some(shopkeeper) = self.shopkeeper_catches(object, Coord { x, y })
@@ -1278,13 +1278,13 @@ impl Game {
             // Iron bars will block anything big enough and break some things.
             if terrain == Terrain::IronBars {
                 let always = !point_blank && self.rng.below(5) == 0;
-                self.projectile_position = previous;
+                self.context.projectile_position = previous;
                 if self.hits_bars(object, always) {
                     gone = self.hero_object_strikes_bars(object, previous, at);
                     at = previous;
                     break;
                 }
-                self.projectile_position = at;
+                self.context.projectile_position = at;
             }
             let mut monster = self.monster_at_position(x, y);
             // If there is a web here, it might catch the object, but not if
@@ -1302,7 +1302,7 @@ impl Game {
                     self.update_location(x, y);
                 }
                 if returning {
-                    self.loop_state.returning_missile = None;
+                    self.context.loop_state.returning_missile = None;
                 }
                 break;
             }
@@ -1365,7 +1365,7 @@ impl Game {
             }
             if let Some(monster) = monster {
                 let m = self.monsters.get(monster);
-                self.not_on_head = m.position != (Coord { x, y });
+                self.context.not_on_head = m.position != (Coord { x, y });
                 if !tethered {
                     self.temporary_glyph_at(DISP_END, 0);
                 }
@@ -1418,8 +1418,8 @@ impl Game {
             // It has moved away from its starting spot.
             point_blank = false; // Affects passing through iron bars.
         }
-        self.projectile_position = at;
-        if !tethered || (returning && self.loop_state.returning_missile != Some(object)) {
+        self.context.projectile_position = at;
+        if !tethered || (returning && self.context.loop_state.returning_missile != Some(object)) {
             self.temporary_glyph_at(DISP_END, 0);
         }
         (None, gone)
@@ -1533,7 +1533,7 @@ impl Game {
         let mut direction =
             crate::command::direction_from_delta(dx, dy).expect("thrown in some direction");
         let mut at = self.hero.position;
-        self.projectile_position = at;
+        self.context.projectile_position = at;
         let glyph = self.map_symbol_glyph(symbols[shown]);
         self.temporary_glyph_at(DISP_FLASH, glyph as i16);
         for count in 0..10 {
@@ -1545,10 +1545,10 @@ impl Game {
                 x: at.x + i16::from(XDIR[direction]),
                 y: at.y + i16::from(YDIR[direction]),
             };
-            self.projectile_position = at;
+            self.context.projectile_position = at;
             let Coord { x, y } = at;
             if !crate::dungeon::level::is_on_map(x, y) {
-                self.projectile_position = previous;
+                self.context.projectile_position = previous;
                 break;
             }
             if let Some(monster) = self.monster_at_position(x, y) {
@@ -1559,13 +1559,13 @@ impl Game {
                     self.temporary_glyph_at(DISP_END, 0);
                     return Some(Creature::Monster(monster));
                 } else if self.thrown_object_reaches(object, Some(monster))
-                    || self.loop_state.thrown_object.is_none()
+                    || self.context.loop_state.thrown_object.is_none()
                 {
                     break;
                 }
             }
             if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
-                self.projectile_position = previous;
+                self.context.projectile_position = previous;
                 break;
             }
             if self.hero_at(x, y) {
@@ -1606,11 +1606,11 @@ impl Game {
     /// The hero throws no more of the volley than now; says so if `verbose`.
     /// C: dothrow.c:endmultishot()
     pub(crate) fn end_volley(&mut self, verbose: bool) {
-        let volley = self.fight_state.volley;
+        let volley = self.context.fight_state.volley;
         if volley.index >= volley.count {
             return;
         }
-        if verbose && !self.action_context.monster_moving {
+        if verbose && !self.context.action_context.monster_moving {
             let (doing, what) = if volley.shot {
                 ("firing", "shot")
             } else {
@@ -1620,7 +1620,7 @@ impl Game {
             let suffix = crate::combat::monster_missiles::ordinal_suffix(n);
             self.you(&format!("stop {doing} after the {n}{suffix} {what}."));
         }
-        self.fight_state.volley.count = volley.index; // Make current shot be the last.
+        self.context.fight_state.volley.count = volley.index; // Make current shot be the last.
     }
 
     /// `object` goes up, and comes down on the hero's head. False if it is
@@ -1649,7 +1649,7 @@ impl Game {
                 }
                 // It survived the impact: just drop it.
                 self.hit_floor(object, false);
-                self.loop_state.thrown_object = None;
+                self.context.loop_state.thrown_object = None;
                 return true;
             }
             "hits"
@@ -1669,7 +1669,7 @@ impl Game {
         } else if self.is_harmless_missile(object) {
             self.print_message("It doesn't hurt.");
             self.hit_floor(object, false);
-            self.loop_state.thrown_object = None;
+            self.context.loop_state.thrown_object = None;
         } else {
             return self.hard_object_hits_head(object, kind, petrifies);
         }
@@ -1729,7 +1729,7 @@ impl Game {
         }
         // It still exists, so drop it.
         self.hit_floor(object, false);
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
         true
     }
 
@@ -1748,7 +1748,7 @@ impl Game {
         if !gone {
             self.drop_free(object, false); // Bypass most of hit_floor().
         }
-        self.loop_state.thrown_object = None; // Now either gone or on floor.
+        self.context.loop_state.thrown_object = None; // Now either gone or on floor.
         // What goes up...
         self.hero_dies(Death::Petrified, Killer::By("elementary physics"));
         !gone
@@ -1841,7 +1841,7 @@ impl Game {
             self.print_message(&format!("{what} {hit} you but doesn't hurt."));
         }
         self.hit_floor(object, true);
-        self.loop_state.thrown_object = None;
+        self.context.loop_state.thrown_object = None;
         if !harmless {
             self.lose_hit_points(damage, Killer::An("falling object"));
         }
@@ -1857,7 +1857,7 @@ impl Game {
     pub(crate) fn missile_meets_monster(&mut self, monster: MonsterId, object: ObjectId) -> bool {
         let kind = if self.worn.weapon == Some(object) {
             BlowKind::Applied
-        } else if self.loop_state.kicked_object == Some(object) {
+        } else if self.context.loop_state.kicked_object == Some(object) {
             BlowKind::Kicked
         } else {
             BlowKind::Thrown
@@ -2057,7 +2057,7 @@ impl Game {
                 bonus += 4; // Arbitrary.
             } else if self.is_throwing_weapon(object) {
                 bonus += 2; // Meant to be thrown.
-            } else if self.loop_state.thrown_object == Some(object) {
+            } else if self.context.loop_state.thrown_object == Some(object) {
                 bonus -= 2; // Not meant to be thrown.
             }
             // We know we're dealing with a weapon or weptool handled by weapon
@@ -2071,7 +2071,7 @@ impl Game {
             }
             return false;
         }
-        let was_thrown = self.loop_state.thrown_object.is_some();
+        let was_thrown = self.context.loop_state.thrown_object.is_some();
         let chops = self.is_axe(object);
         if kind == BlowKind::Applied {
             // Ranged hit with wielded polearm.
@@ -2080,19 +2080,20 @@ impl Game {
         if self.hero_hits_monster(monster, Some(object), kind, roll)
             && self.monsters.get(monster).worm_number != 0
         {
-            let at = self.projectile_position;
+            let at = self.context.projectile_position;
             self.cut_worm(monster, at, chops);
         }
         self.exercise(A_DEX, true);
         // If the hit swallowed the object up, or it was the last of a glob...
-        if (was_thrown && self.loop_state.thrown_object.is_none()) || !self.objects.contains(object)
+        if (was_thrown && self.context.loop_state.thrown_object.is_none())
+            || !self.objects.contains(object)
         {
             return true;
         }
         // Projectiles other than magic stones sometimes disappear when thrown.
         if self.missile_breaks(object) {
             if self.hero.shops[0] != 0 || self.objects.get(object).unpaid {
-                let at = self.projectile_position;
+                let at = self.context.projectile_position;
                 self.check_shop_object(object, at.x, at.y, true);
             }
             self.delete_object(object, None);

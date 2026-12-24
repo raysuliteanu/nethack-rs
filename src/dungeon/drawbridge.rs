@@ -337,7 +337,7 @@ impl Game {
     /// C: dbridge.c:e_died()
     fn bridge_kills_monster(&mut self, monster: MonsterId, flags: u32) {
         // If monsters are moving, one of them caused the destruction.
-        if self.action_context.monster_moving {
+        if self.context.action_context.monster_moving {
             // Fake "digested to death" damage-type suppresses corpse. The
             // second time, C passes a message even though none is wanted
             // (UB-051, bug-compatible with C).

@@ -451,7 +451,7 @@ impl Game {
                 if !self.popeye_hopes(SLIMED) {
                     self.stop_occupation();
                 }
-                if self.multi_turn > 0 {
+                if self.context.multi_turn > 0 {
                     self.set_multi_turn(0);
                 }
             }
@@ -776,8 +776,8 @@ impl Game {
                 if self.hero.moved && !(self.levitation() || self.flying()) {
                     self.slip_or_trip();
                     self.set_multi_turn(-2);
-                    self.loop_state.multi_reason = Some("fumbling".to_owned());
-                    self.loop_state.can_move_message = Some(String::new());
+                    self.context.loop_state.multi_reason = Some("fumbling".to_owned());
+                    self.context.loop_state.can_move_message = Some(String::new());
                     const WT_NOISY_INV: i32 = 500;
                     if self.inventory_weight() > -WT_NOISY_INV {
                         if !self.deaf() {
@@ -805,7 +805,7 @@ impl Game {
             }
             WARN_OF_MON => {
                 if !self.has_property(WARN_OF_MON) {
-                    let warning = &mut self.action_context.warning_type;
+                    let warning = &mut self.context.action_context.warning_type;
                     warning.species_index = NON_PM;
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
@@ -1018,7 +1018,7 @@ impl Game {
                 }
                 let n = self.intrinsic_timeout_of(CONFUSION) + i64::from(self.rng.dice(2, 4));
                 self.make_confused(n, false);
-                if self.multi_turn > 0 {
+                if self.context.multi_turn > 0 {
                     self.set_multi_turn(0);
                 }
             }
@@ -1067,11 +1067,11 @@ impl Game {
     pub(crate) fn popeye_hopes(&self, threat: u8) -> bool {
         use crate::game_loop::OccupationAction;
         use nethack_data::tables::ids::{SLIMED, STONED};
-        if !matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
+        if !matches!(&self.context.loop_state.occupation, Some(o) if o.action == OccupationAction::OpenTin)
         {
             return false;
         }
-        let tin = self.action_context.tin.tin.expect("a tin");
+        let tin = self.context.action_context.tin.tin.expect("a tin");
         // Make sure hero still has access to tin.
         if !(self.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
             return false;
@@ -1191,9 +1191,8 @@ impl Game {
     fn eating_dangerous_corpse(&self, prop: u8) -> bool {
         use crate::game_loop::OccupationAction;
         use nethack_data::tables::ids::*;
-        let eating =
-            matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Eat);
-        let Some(food) = self.action_context.meal.piece.filter(|_| eating) else {
+        let eating = matches!(&self.context.loop_state.occupation, Some(o) if o.action == OccupationAction::Eat);
+        let Some(food) = self.context.action_context.meal.piece.filter(|_| eating) else {
             return false;
         };
         let o = self.objects.get(food);
@@ -1243,7 +1242,7 @@ impl Game {
         }
         // When on ice, only shrink every third try, and not at all when buried
         // under it or while the hero eats the glob.
-        let eaten = self.eating_now() && self.action_context.meal.piece == Some(object);
+        let eaten = self.eating_now() && self.context.action_context.meal.piece == Some(object);
         if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.clock.moves % 3 == 1)
         {
             self.start_glob_timeout(object, 0);

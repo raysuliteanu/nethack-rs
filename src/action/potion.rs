@@ -250,7 +250,8 @@ impl Game {
     /// What delayed death `prop` would be from, if known.
     /// C: end.c:find_delayed_killer()
     pub(crate) fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
-        self.loop_state
+        self.context
+            .loop_state
             .delayed_killers
             .iter()
             .find(|k| k.property == prop)
@@ -260,7 +261,8 @@ impl Game {
     /// Forgets the killer of delayed death `prop`.
     /// C: end.c:dealloc_killer()
     pub(crate) fn free_killer(&mut self, prop: u8) {
-        self.loop_state
+        self.context
+            .loop_state
             .delayed_killers
             .retain(|k| k.property != prop);
     }
@@ -392,7 +394,7 @@ impl Game {
 /// C: potion.c:drink_ok()
 fn drink_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
-        None if game.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
+        None if game.context.loop_state.allow_other_choice => ObjectSuitability::ExcludeNoninvent,
         Some(o) if game.objects.get(o).class == POTION_CLASS => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
     }

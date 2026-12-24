@@ -17,7 +17,7 @@ fn new_game_state_matches_c_defaults() {
     );
     assert_eq!(
         c_context(),
-        game.action_context,
+        game.context.action_context,
         "context: C left, Rust right"
     );
     assert_eq!(c_moves(), game.clock.moves, "moves");

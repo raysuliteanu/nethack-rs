@@ -103,14 +103,14 @@ impl Game {
     /// C: hack.c:findtravelpath()
     pub(super) fn find_travel_path(&mut self, mode: i32) -> bool {
         use crate::dungeon::level::{COLNO, ROWNO};
-        if self.loop_state.travel_map.is_none() {
-            self.loop_state.travel_map = Some(vec![false; COLNO * ROWNO]);
+        if self.context.loop_state.travel_map.is_none() {
+            self.context.loop_state.travel_map = Some(vec![false; COLNO * ROWNO]);
         }
         let (here_x, here_y) = (self.hero.position.x, self.hero.position.y);
         let (travel_x, travel_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
-            && self.action_context.travel_first_step
+            && self.context.action_context.travel_first_step
             && nethack_data::support::util::distance_squared(
                 Coord {
                     x: here_x,
@@ -144,7 +144,7 @@ impl Game {
                 return true;
             }
             if mode == TRAVP_TRAVEL {
-                self.action_context.run_mode = 8;
+                self.context.action_context.run_mode = 8;
             }
         }
         if travel_x == here_x && travel_y == here_y {
@@ -221,6 +221,7 @@ impl Game {
                             if next_x == hero_x && next_y == hero_y {
                                 if mode == TRAVP_TRAVEL || mode == TRAVP_VALID {
                                     let visited = self
+                                        .context
                                         .loop_state
                                         .travel_map
                                         .as_ref()
@@ -235,7 +236,7 @@ impl Game {
                                         self.set_multi_turn(0);
                                         // Reset run so domove's run checks
                                         // work.
-                                        self.action_context.run_mode = 8;
+                                        self.context.action_context.run_mode = 8;
                                         if visited {
                                             self.you("stop, unsure which way to go.");
                                         } else {
@@ -245,7 +246,7 @@ impl Game {
                                     }
                                     let (path_x, path_y) =
                                         (self.hero.position.x, self.hero.position.y);
-                                    if let Some(map) = self.loop_state.travel_map.as_mut() {
+                                    if let Some(map) = self.context.loop_state.travel_map.as_mut() {
                                         map[index(path_x, path_y)] = true;
                                     }
                                     return true;
@@ -345,7 +346,7 @@ impl Game {
                     self.hero.dy = i32::from((self.hero.travel_goal.y - current_y).signum());
                     let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                     if self.test_move(current_x, current_y, dx, dy, TEST_MOVE) {
-                        if let Some(map) = self.loop_state.travel_map.as_mut() {
+                        if let Some(map) = self.context.loop_state.travel_map.as_mut() {
                             map[index(current_x, current_y)] = true;
                         }
                         return true;

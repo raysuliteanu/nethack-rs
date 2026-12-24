@@ -452,12 +452,12 @@ impl Game {
         use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT};
         let suppress = SUPPRESS_IT | SUPPRESS_INVISIBLE;
         let name = self.monster_name_with(monster, Article::A, None, suppress, false);
-        self.projectile_position = Coord { x, y };
+        self.context.projectile_position = Coord { x, y };
         let m = self.monsters.get(monster);
         let at = (m.position.x, m.position.y);
         let (pose, appearance, female) = (m.appearance_kind(), m.appearance, m.female);
         let undetected = m.undetected;
-        self.not_on_head = at != (x, y);
+        self.context.not_on_head = at != (x, y);
         if undetected {
             if !self.can_spot_monster(monster) {
                 self.print_message(&format!("There is {name} hidden there."));
@@ -537,10 +537,10 @@ impl Game {
             if !is_on_map(x, y) {
                 return None;
             }
-            self.projectile_position = Coord { x, y };
+            self.context.projectile_position = Coord { x, y };
             if let Some(monster) = self.monster_at_position(x, y) {
                 let m = self.monsters.get(monster);
-                self.not_on_head = m.position != (Coord { x, y });
+                self.context.not_on_head = m.position != (Coord { x, y });
                 if !m.invisible || self.monster_type_of(monster).perceives() {
                     return Some(monster);
                 }
@@ -561,7 +561,7 @@ impl Game {
             return;
         };
         let t = self.monster_type_of(monster);
-        if !t.has_eyes() || self.not_on_head {
+        if !t.has_eyes() || self.context.not_on_head {
             return;
         }
         let seen = self.can_see_monster(monster);
@@ -604,7 +604,7 @@ impl Game {
                 return;
             }
             tell(self, "is turned to stone!");
-            self.death_state.stoned = true;
+            self.context.death_state.stoned = true;
             self.hero_killed(monster);
         } else if able && species == PM_FLOATING_EYE {
             let sides = i32::from(t.attacks[0].dice_sides);
@@ -691,7 +691,7 @@ impl Game {
             if !is_on_map(x, y) {
                 break;
             }
-            self.projectile_position = Coord { x, y };
+            self.context.projectile_position = Coord { x, y };
             if !self.blind() {
                 self.show_transient_light(Coord { x, y });
             }
@@ -701,7 +701,7 @@ impl Game {
                 .filter(|&m| self.monsters.get(m).appearance_kind() != APPEARANCE_OBJECT);
             if let Some(monster) = monster {
                 let m = self.monsters.get(monster);
-                self.not_on_head = m.position != (Coord { x, y });
+                self.context.not_on_head = m.position != (Coord { x, y });
                 if !m.invisible {
                     target = Some(monster);
                     break;

@@ -229,13 +229,13 @@ impl Game {
     /// Finds out how the hero is helpless, if at all.
     /// C: botl.c:bot_via_windowport()
     fn note_helplessness(&mut self) {
-        if self.multi_turn >= 0 {
+        if self.context.multi_turn >= 0 {
             self.interface.status_lines.conditions.helpless = [false; CONDITION_COUNT];
             return;
         }
         let messages = (
-            self.loop_state.can_move_message.clone(),
-            self.loop_state.multi_reason.clone(),
+            self.context.loop_state.can_move_message.clone(),
+            self.context.loop_state.multi_reason.clone(),
         );
         let is_unconscious = self.unconscious();
         let is_asleep = self.hero.fell_asleep_at != 0;

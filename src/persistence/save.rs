@@ -279,7 +279,7 @@ impl Game {
     /// on by its id.
     /// C: save.c:saveobjchn(), with release_data()
     fn drop_saved_object(&mut self, id: ObjectId) {
-        let context = &mut self.action_context;
+        let context = &mut self.context.action_context;
         for (object, saved_id) in [
             (&mut context.meal.piece, &mut context.meal.piece_id),
             (&mut context.tin.tin, &mut context.tin.tin_id),
@@ -329,7 +329,7 @@ impl Game {
     /// A monster leaves memory with its level or game.
     /// C: save.c:savemonchn(), with release_data()
     fn drop_saved_monster(&mut self, id: MonsterId) {
-        let polearm = &mut self.action_context.polearm;
+        let polearm = &mut self.context.action_context.polearm;
         if polearm.hit_monster == Some(id) {
             polearm.hit_monster = None;
             polearm.monster_id = id.0;
@@ -763,7 +763,7 @@ impl Game {
         writer.text(GAME_ID_SIZE, &self.program.game_id);
         writer.i64(self.clock.moves);
         let turn = self.clock.moves;
-        let mut context = self.action_context.clone();
+        let mut context = self.context.action_context.clone();
         context.seer_turn -= turn;
         context.digging.last_dig_time -= turn;
         writer.structure(&mut context);
@@ -781,7 +781,7 @@ impl Game {
         self.clock.play_time.counted_until = self.clock.now;
 
         // The killer, then those that a property will bring, newest first.
-        let delayed = self.loop_state.delayed_killers.iter().rev();
+        let delayed = self.context.loop_state.delayed_killers.iter().rev();
         let mut killers = vec![self.last_killer.clone()];
         killers.extend(delayed.map(|killer| SavedKiller {
             another_follows: false,
@@ -927,7 +927,7 @@ impl Game {
         self.clear_window(messages);
         if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {
             self.clear_window(messages);
-            if self.multi_turn > 0 {
+            if self.context.multi_turn > 0 {
                 self.set_multi_turn(0);
             }
             return crate::command::ECMD_OK;

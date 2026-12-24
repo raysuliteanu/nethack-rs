@@ -26,7 +26,7 @@ impl Game {
     /// Redraws every monster, then the hero.
     /// C: display.c:see_monsters()
     pub(crate) fn see_monsters(&mut self) {
-        if self.defer_see_monsters {
+        if self.context.defer_see_monsters {
             return;
         }
         if let Some(s) = self.hero.steed {
@@ -57,6 +57,7 @@ impl Game {
             let p = self.hero.properties[WARN_OF_MON];
             if (p.intrinsic != 0 || !p.extrinsic.is_empty())
                 && self
+                    .context
                     .action_context
                     .warning_type
                     .object
@@ -65,9 +66,9 @@ impl Game {
                 new_warned_objects += 1;
             }
         }
-        if new_warned_objects != self.warned_monster_count {
+        if new_warned_objects != self.context.warned_monster_count {
             self.warning_blade_glows(new_warned_objects);
-            self.warned_monster_count = new_warned_objects;
+            self.context.warned_monster_count = new_warned_objects;
         }
         if self.hero.steed.is_none() {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);

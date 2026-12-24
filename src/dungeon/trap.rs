@@ -467,7 +467,7 @@ impl Game {
                     && (is_hole(terrain) || door_or_wall)
                 {
                     // Schedule the repair.
-                    let cost = if door_or_wall && !self.action_context.monster_moving {
+                    let cost = if door_or_wall && !self.context.action_context.monster_moving {
                         SHOP_HOLE_COST
                     } else {
                         0
@@ -1267,12 +1267,12 @@ impl Game {
         self.update_location(from.x, from.y);
         // In case you're using a pick-axe to chop the boulder that's being
         // launched.
-        if self.action_context.digging.position == from {
-            self.action_context.digging = crate::option_defaults::context().digging;
+        if self.context.action_context.digging.position == from {
+            self.context.action_context.digging = crate::option_defaults::context().digging;
         }
         let mut distance = nethack_data::support::util::chebyshev_distance(from, to);
         let (dx, dy) = ((to.x - from.x).signum(), (to.y - from.y).signum());
-        self.projectile_position = from;
+        self.context.projectile_position = from;
         let mut at = from;
         match launch {
             Launch::Unseen => {
@@ -1303,7 +1303,7 @@ impl Game {
 
         // Where it goes if it kills the hero: its start, so that it will still
         // launch there.
-        self.loop_state.rolling_boulder = Some((boulder, from));
+        self.context.loop_state.rolling_boulder = Some((boulder, from));
         // Set the object in motion.
         let mut rolling = Some(boulder);
         while distance > 0 {
@@ -1324,7 +1324,7 @@ impl Game {
                 break;
             }
             at = next;
-            self.projectile_position = at;
+            self.context.projectile_position = at;
             let seen = self.display.vision.can_see_location(at.x, at.y);
             if let Some(monster) = self.monster_at_position(at.x, at.y) {
                 if self.monster_type_of(monster).throws_rocks() && self.rng.below(3) != 0 {
@@ -1346,7 +1346,7 @@ impl Game {
                 }
             } else if self.hero_at(at.x, at.y) {
                 let damage = self.weapon_damage(boulder, Creature::Hero);
-                if self.multi_turn != 0 {
+                if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);
                 }
                 let chance = 9 + i32::from(self.objects.get(boulder).special);
@@ -1402,7 +1402,7 @@ impl Game {
             }
         }
         self.temporary_glyph_at(crate::display::DISP_END, 0);
-        self.loop_state.rolling_boulder = None;
+        self.context.loop_state.rolling_boulder = None;
         if let Some(boulder) = rolling {
             self.objects.get_mut(boulder).trapped = false;
             self.place_object(boulder, to.x, to.y);

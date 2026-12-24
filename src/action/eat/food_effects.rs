@@ -109,7 +109,9 @@ impl Game {
                     self.more_experienced(1, 0);
                     self.check_new_experience_level();
                     if self.rng.below(2) != 0 && !self.cannibal_allowed() {
-                        let n = self.rng.range(self.action_context.meal.required_time, 14);
+                        let n = self
+                            .rng
+                            .range(self.context.action_context.meal.required_time, 14);
                         self.make_vomiting(i64::from(n), false);
                     }
                 }
@@ -120,14 +122,18 @@ impl Game {
                 self.food_feedback(object);
             }
             CLOVE_OF_GARLIC if you.is_undead() => {
-                let n = self.rng.range(self.action_context.meal.required_time, 5);
+                let n = self
+                    .rng
+                    .range(self.context.action_context.meal.required_time, 5);
                 self.make_vomiting(i64::from(n), false);
             }
             CLOVE_OF_GARLIC => {
                 self.breathe_garlic();
                 self.food_feedback(object);
             }
-            SLIME_MOLD if !cursed && i32::from(special) == self.action_context.current_fruit => {
+            SLIME_MOLD
+                if !cursed && i32::from(special) == self.context.action_context.current_fruit =>
+            {
                 let name = self.singular(object, Game::object_name);
                 let how = if hallucinating { "primo" } else { "yummy" };
                 self.print_message(&format!("My, this is a {how} {name}!"));
@@ -290,9 +296,9 @@ impl Game {
     pub(crate) fn fall_asleep(&mut self, how_long: i32, wake_message: bool) {
         self.stop_occupation();
         self.set_multi_turn(how_long);
-        self.loop_state.multi_reason = Some("sleeping".to_owned());
+        self.context.loop_state.multi_reason = Some("sleeping".to_owned());
         self.hero.fell_asleep_at = self.clock.moves;
-        self.loop_state.can_move_message = Some(
+        self.context.loop_state.can_move_message = Some(
             if wake_message {
                 "You wake up."
             } else {

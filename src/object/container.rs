@@ -50,8 +50,8 @@ fn stash_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
         None => ObjectSuitability::Exclude,
         Some(_)
-            if game.loop_state.current_container.is_none()
-                || object == game.loop_state.current_container =>
+            if game.context.loop_state.current_container.is_none()
+                || object == game.context.loop_state.current_container =>
         {
             ObjectSuitability::ExcludeSelectable
         }
@@ -180,9 +180,9 @@ impl Game {
     /// The `#loot` command.
     /// C: pickup.c:doloot()
     pub(crate) fn loot_command(&mut self) -> i32 {
-        self.loot_reset_just_picked = true;
+        self.context.loot_reset_just_picked = true;
         let result = self.loot_core();
-        self.loot_reset_just_picked = false;
+        self.context.loot_reset_just_picked = false;
         result
     }
 
@@ -406,7 +406,7 @@ impl Game {
 
     /// C: pickup.c:doloot_core()
     fn loot_core(&mut self) -> i32 {
-        self.loop_state.abort_looting = false;
+        self.context.loop_state.abort_looting = false;
         if self.check_capacity(None) {
             return ECMD_OK;
         }
@@ -481,7 +481,7 @@ impl Game {
         let n = chosen.len();
         for (i, contained) in chosen.into_iter().enumerate() {
             time_passed |= self.loot_container(contained, i + 1 < n, n == 1);
-            if self.loop_state.abort_looting {
+            if self.context.loop_state.abort_looting {
                 break;
             }
         }
@@ -527,7 +527,7 @@ impl Game {
                 // A single container might be forced open; that asks.
                 if unlocks(AUTOUNLOCK_FORCE) && is_only_one && self.has_forcing_weapon() {
                     self.queue_extended_command("force");
-                    self.loop_state.abort_looting = true;
+                    self.context.loop_state.abort_looting = true;
                 }
             }
             return ECMD_OK;
@@ -541,7 +541,7 @@ impl Game {
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "carnivorous bag");
             self.make_known(BAG_OF_TRICKS);
-            self.loop_state.abort_looting = true;
+            self.context.loop_state.abort_looting = true;
             return ECMD_TIME;
         }
         self.use_container(contained, false, more_containers)
@@ -679,7 +679,7 @@ impl Game {
         }
         let damage = self.rng.dice(6, 6);
         self.lose_hit_points(damage, "magical explosion");
-        self.loop_state.current_container = None;
+        self.context.loop_state.current_container = None;
     }
 
     /// Tells what the hero owes for `loss` of a shop's goods that vanished.
@@ -697,6 +697,7 @@ impl Game {
     /// C: light.c:obj_is_burning()
     pub(crate) fn in_container(&mut self, object: ObjectId) -> i32 {
         let container = self
+            .context
             .loop_state
             .current_container
             .expect("using a container");
@@ -767,7 +768,7 @@ impl Game {
             // Selling will take an unpaid item off the shop bill.
             was_unpaid = self.objects.get(object).unpaid;
             // Defer gold until after put-in message.
-            if self.loop_state.first_sale {
+            if self.context.loop_state.first_sale {
                 // Don't sell when putting the item into your own container,
                 // but handle billing correctly.
                 self.set_sell_mode(if self.objects.get(container).no_charge {
@@ -775,7 +776,7 @@ impl Game {
                 } else {
                     crate::shop::dealings::SellMode::Deliberate
                 });
-                self.loop_state.first_sale = false;
+                self.context.loop_state.first_sale = false;
             }
             self.sell_object(object, hero.x, hero.y);
         }
@@ -813,6 +814,7 @@ impl Game {
     /// C: pickup.c:out_container()
     pub(crate) fn out_container(&mut self, item: ObjectId) -> i32 {
         let container = self
+            .context
             .loop_state
             .current_container
             .expect("using a container");
@@ -939,7 +941,7 @@ impl Game {
                 o.weight = weight;
                 o.special = 0;
                 // Give experience points for releasing live cat.
-                if !self.action_context.monster_moving {
+                if !self.context.action_context.monster_moving {
                     self.more_experienced(10, 20);
                     self.check_new_experience_level();
                 }
@@ -959,7 +961,7 @@ impl Game {
             self.objects.get_mut(cat).age = self.clock.moves;
             self.set_corpse_species(cat, i32::from(PM_HOUSECAT.0));
             self.name_object(cat, "Schroedinger's Cat", 0);
-            if !self.action_context.monster_moving {
+            if !self.context.action_context.monster_moving {
                 self.more_experienced(20, 10);
                 self.check_new_experience_level();
             }
@@ -987,8 +989,8 @@ impl Game {
         more_containers: bool,
     ) -> i32 {
         let mut used = ECMD_OK;
-        self.loop_state.abort_looting = false;
-        self.loop_state.first_sale = true;
+        self.context.loop_state.abort_looting = false;
+        self.context.loop_state.first_sale = true;
         if !self.hero_has_hands() {
             return ECMD_OK;
         }
@@ -1013,10 +1015,10 @@ impl Game {
                 self.you(&format!("open {name}..."));
             }
             self.opening_springs_trap(item, "opening a container");
-            self.loop_state.abort_looting = true;
+            self.context.loop_state.abort_looting = true;
             return ECMD_TIME;
         }
-        self.loop_state.current_container = Some(item);
+        self.context.loop_state.current_container = Some(item);
         let quantum_cat = self.is_schroedingers_box(item);
         if quantum_cat {
             self.observe_quantum_cat(item, true);
@@ -1093,7 +1095,7 @@ impl Game {
             self.container_contents(item);
         };
         if c == b'q' {
-            self.loop_state.abort_looting = true;
+            self.context.loop_state.abort_looting = true;
         }
         if c != b'n' && c != b'q' {
             let loot_out = matches!(c, b'o' | b'b' | b'r');
@@ -1115,9 +1117,9 @@ impl Game {
                 stash_one = false;
             }
             if loot_in {
-                self.loop_state.menu_classes.add(0);
+                self.context.loop_state.menu_classes.add(0);
                 used |= self.loot(true);
-                self.loop_state.menu_classes.add(0);
+                self.context.loop_state.menu_classes.add(0);
             } else if stash_one
                 && let Some(Chosen::Object(object)) = self.get_object("stash", stash_ok, true, true)
             {
@@ -1128,20 +1130,20 @@ impl Game {
                 }
             }
             // Putting something in might have triggered magic bag explosion.
-            if loot_out && c == b'r' && self.loop_state.current_container.is_some() {
+            if loot_out && c == b'r' && self.context.loop_state.current_container.is_some() {
                 used |= self.loot_out(item, &empty_message);
             }
         }
         if used != ECMD_OK {
-            if let Some(container) = self.loop_state.current_container {
+            if let Some(container) = self.context.loop_state.current_container {
                 self.objects.get_mut(container).contents_known = true;
             }
             self.update_inventory();
         }
         // In case in_container() set it.
         self.set_sell_mode(crate::shop::dealings::SellMode::Normal);
-        if self.loop_state.current_container.take().is_none() {
-            self.loop_state.abort_looting = true;
+        if self.context.loop_state.current_container.take().is_none() {
+            self.context.loop_state.abort_looting = true;
         }
         used
     }
@@ -1155,9 +1157,9 @@ impl Game {
             o.contents_known = true;
             return i32::from(learned);
         }
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         let used = self.loot(false);
-        self.loop_state.menu_classes.add(0);
+        self.context.loop_state.menu_classes.add(0);
         used
     }
 
@@ -1341,13 +1343,14 @@ impl Game {
     fn loot(&mut self, put_in: bool) -> i32 {
         let earlier = if self.flags.menu_style == MENU_TRADITIONAL {
             let container = self
+                .context
                 .loop_state
                 .current_container
                 .expect("using a container");
             let (task, head) = if put_in {
                 (Task::PutIn, self.inventory)
             } else {
-                self.loop_state.pickup_encumbrance = 0;
+                self.context.loop_state.pickup_encumbrance = 0;
                 (Task::TakeOut, self.objects.get(container).contents)
             };
             let objects = self.objects.object_chain(head);
@@ -1376,11 +1379,12 @@ impl Game {
     /// C: pickup.c:menu_loot()
     fn menu_loot(&mut self, put_in: bool, earlier: Option<bool>) -> i32 {
         let container = self
+            .context
             .loop_state
             .current_container
             .expect("using a container");
         let action = if put_in { "Put in" } else { "Take out" };
-        self.loop_state.pickup_encumbrance = 0;
+        self.context.loop_state.pickup_encumbrance = 0;
         let head = |g: &Game| {
             if put_in {
                 g.inventory
@@ -1417,7 +1421,7 @@ impl Game {
                 if put_in && id == i32::from(b'P') {
                     picked_before = Some(count.max(0));
                 }
-                self.loop_state.menu_classes.add(id);
+                self.context.loop_state.menu_classes.add(id);
                 everything = false;
             }
         }

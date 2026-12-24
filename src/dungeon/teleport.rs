@@ -654,7 +654,7 @@ impl Game {
             }
         }
         // If hero is busy, maybe stop occupation.
-        if self.loop_state.occupation.is_some() {
+        if self.context.loop_state.occupation.is_some() {
             self.monster_acts_watched(monster, false);
         }
         // Trapped monster teleported away.
@@ -718,7 +718,7 @@ impl Game {
         };
         self.print_message(&line);
         // Wand discovery only happens if a message is delivered.
-        if self.loop_state.current_wand.is_some_and(|w| {
+        if self.context.loop_state.current_wand.is_some_and(|w| {
             self.objects.get(w).kind == nethack_data::tables::ids::WAN_TELEPORTATION
         }) {
             self.make_known(nethack_data::tables::ids::WAN_TELEPORTATION);

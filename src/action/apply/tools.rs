@@ -771,18 +771,19 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let mut result =
-            if self.loop_state.hero_sequence == self.action_context.stethoscope_sequence {
-                ECMD_TIME
-            } else {
-                ECMD_OK
-            };
-        self.action_context.stethoscope_sequence = self.loop_state.hero_sequence;
+        let mut result = if self.context.loop_state.hero_sequence
+            == self.context.action_context.stethoscope_sequence
+        {
+            ECMD_TIME
+        } else {
+            ECMD_OK
+        };
+        self.context.action_context.stethoscope_sequence = self.context.loop_state.hero_sequence;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
         // Tentative, reset below.
-        self.projectile_position = self.hero.position;
-        self.not_on_head = engulfer.is_some();
+        self.context.projectile_position = self.hero.position;
+        self.context.not_on_head = engulfer.is_some();
         if let Some(steed) = self.hero.steed.filter(|_| dz > 0) {
             self.report_monster_status(steed);
             return result;
@@ -1067,9 +1068,9 @@ impl Game {
         if !hallucinating || self.rng.below(4) == 0 {
             let turns = self.rng.roll(30 + 6 - self.hero.experience_level);
             self.set_multi_turn(-turns);
-            self.loop_state.multi_reason = Some("gazing into a mirror".to_owned());
+            self.context.loop_state.multi_reason = Some("gazing into a mirror".to_owned());
         }
-        self.loop_state.can_move_message = None; // "You can move again."
+        self.context.loop_state.can_move_message = None; // "You can move again."
     }
 
     /// C: apply.c:use_camera()
@@ -1161,8 +1162,8 @@ impl Game {
                         1 => self.monster_changes_speed(nymph, 2, None, false),
                         2 => {
                             // No explanation; it just happens...
-                            self.loop_state.can_move_message = Some(String::new());
-                            self.loop_state.multi_reason = None;
+                            self.context.loop_state.can_move_message = Some(String::new());
+                            self.context.loop_state.multi_reason = None;
                             let turns = self.rng.roll(2);
                             self.set_multi_turn(-turns);
                         }
@@ -1348,8 +1349,8 @@ impl Game {
             }
         }
         if !self.get_direction(None) {
-            self.action_context.hero_moved = false;
-            self.multi_turn = 0;
+            self.context.action_context.hero_moved = false;
+            self.context.multi_turn = 0;
             return ECMD_CANCEL;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -1467,7 +1468,7 @@ impl Game {
         };
         if let Some(what) = what {
             self.you_cant(&format!("set a trap {what}!"));
-            self.loop_state.trap_setting.object = None;
+            self.context.loop_state.trap_setting.object = None;
             return;
         }
         let trap_type = if self.objects.get(item).kind == LAND_MINE {
@@ -1476,7 +1477,7 @@ impl Game {
             BEAR_TRAP
         };
         let your = self.shopkeeper_your(item);
-        let info = self.loop_state.trap_setting;
+        let info = self.context.loop_state.trap_setting;
         if info.object == Some(item) && self.hero_at(info.position.x, info.position.y) {
             let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("resume setting {your}{name}."));
@@ -1499,7 +1500,7 @@ impl Game {
                     _ => 4,
                 };
             }
-            self.loop_state.trap_setting = TrapSetting {
+            self.context.loop_state.trap_setting = TrapSetting {
                 object: Some(item),
                 position: Coord {
                     x: hero_x,
@@ -1519,16 +1520,16 @@ impl Game {
                 let name = self.trap_name(trap_type as u8, false);
                 let name = self.the(&name);
                 if self.ask_yes_or_no(&format!("Continue your attempt to set {name}?")) != b'y' {
-                    self.loop_state.trap_setting.object = None;
+                    self.context.loop_state.trap_setting.object = None;
                     return;
                 }
                 if bungles && trap_type == LANDMINE {
                     // Set it off.
-                    self.loop_state.trap_setting.time_needed = 0;
-                    self.loop_state.trap_setting.bungled = true;
+                    self.context.loop_state.trap_setting.time_needed = 0;
+                    self.context.loop_state.trap_setting.bungled = true;
                 } else if bungles {
                     // Drop it without arming it.
-                    self.loop_state.trap_setting.object = None;
+                    self.context.loop_state.trap_setting.object = None;
                     self.you(&format!("drop {name}!"));
                     self.drop_carried(item);
                     return;
@@ -1553,16 +1554,16 @@ impl Game {
     /// C: apply.c:reset_trapset()
     /// C: trap.c:feeltrap()
     pub(crate) fn set_trap(&mut self) -> i32 {
-        let info = self.loop_state.trap_setting;
+        let info = self.context.loop_state.trap_setting;
         let object = info
             .object
             .filter(|&o| self.carried(o) && self.hero_at(info.position.x, info.position.y));
         let Some(object) = object else {
-            self.loop_state.trap_setting.object = None;
+            self.context.loop_state.trap_setting.object = None;
             return 0;
         };
-        self.loop_state.trap_setting.time_needed -= 1;
-        if self.loop_state.trap_setting.time_needed > 0 {
+        self.context.loop_state.trap_setting.time_needed -= 1;
+        if self.context.loop_state.trap_setting.time_needed > 0 {
             return 1;
         }
         let o = self.objects.get(object);
@@ -1601,7 +1602,7 @@ impl Game {
             self.your("trap setting attempt fails.");
         }
         self.use_up(object);
-        self.loop_state.trap_setting.object = None;
+        self.context.loop_state.trap_setting.object = None;
         0
     }
 

@@ -36,7 +36,7 @@ fn is_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
     if !crate::dungeon::level::is_on_map(x, y) {
         return false;
     }
-    let (min, max) = game.loop_state.polearm_range;
+    let (min, max) = game.context.loop_state.polearm_range;
     (min..=max).contains(&game.distance_to_hero(x, y))
         && (game.display.vision.can_see_location(x, y)
             || (game.display.vision.could_see(x, y)
@@ -307,13 +307,13 @@ impl Game {
     /// The hero attacks `monster` without being asked whether to.
     /// C: uhitm.c:force_attack()
     fn force_attack(&mut self, monster: MonsterId) -> bool {
-        let saved = self.action_context.force_fight;
+        let saved = self.context.action_context.force_fight;
         // Always for hostiles and peacefuls, not for pets.
         if self.monsters.get(monster).tameness == 0 {
-            self.action_context.force_fight = true;
+            self.context.action_context.force_fight = true;
         }
         let attacked = self.hero_attacks(monster);
-        self.action_context.force_fight = saved;
+        self.context.action_context.force_fight = saved;
         attacked
     }
 
@@ -529,9 +529,9 @@ impl Game {
     /// the hero is pulled towards it instead.
     /// C: apply.c:use_grapple()
     fn grapple_monster(&mut self, monster: MonsterId, hook: ObjectId, at: Coord) -> bool {
-        self.projectile_position = at;
+        self.context.projectile_position = at;
         let m = self.monsters.get(monster);
-        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
+        self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let t = self.monster_type_of(monster);
         let pulled_to = if t.is_very_small() && self.rng.below(4) == 0 {
             let hero = self.hero.position;
@@ -560,22 +560,26 @@ impl Game {
     /// C: apply.c:calc_pole_range()
     fn polearm_range(&mut self) {
         // The same reach as a grappling hook's.
-        self.loop_state.polearm_range = (4, self.grapple_range());
+        self.context.loop_state.polearm_range = (4, self.grapple_range());
     }
 
     /// The monster last hit with a polearm, if it can be hit again.
     fn last_polearm_victim(&self) -> Option<MonsterId> {
-        let (min_range, max_range) = self.loop_state.polearm_range;
-        self.action_context.polearm.hit_monster.filter(|&m| {
-            self.monsters.contains(m)
-                && !self.monsters.get(m).is_dead()
-                && self.senses_monster(m)
-                && {
-                    let m = self.monsters.get(m);
-                    (min_range..=max_range)
-                        .contains(&self.distance_to_hero(m.position.x, m.position.y))
-                }
-        })
+        let (min_range, max_range) = self.context.loop_state.polearm_range;
+        self.context
+            .action_context
+            .polearm
+            .hit_monster
+            .filter(|&m| {
+                self.monsters.contains(m)
+                    && !self.monsters.get(m).is_dead()
+                    && self.senses_monster(m)
+                    && {
+                        let m = self.monsters.get(m);
+                        (min_range..=max_range)
+                            .contains(&self.distance_to_hero(m.position.x, m.position.y))
+                    }
+            })
     }
 
     /// Whether there is someone to hit with the wielded polearm.
@@ -591,7 +595,7 @@ impl Game {
     fn find_polearm_target(&self) -> Option<Coord> {
         let impaired = self.confusion() || self.stunned() || self.hallucination();
         let at = self.hero.position;
-        let reach = integer_sqrt(self.loop_state.polearm_range.1) as i16;
+        let reach = integer_sqrt(self.context.loop_state.polearm_range.1) as i16;
         let mut found = None;
         for x in at.x - reach..=at.x + reach {
             for y in at.y - reach..=at.y + reach {
@@ -632,7 +636,7 @@ impl Game {
             return self.wield_to_apply(object, "swing");
         }
         self.polearm_range();
-        let (min_range, max_range) = self.loop_state.polearm_range;
+        let (min_range, max_range) = self.context.loop_state.polearm_range;
         if !at_once {
             self.print_message(WHERE_TO_HIT);
         }
@@ -672,12 +676,12 @@ impl Game {
             self.you(CANT_REACH);
             return ECMD_FAIL;
         }
-        self.action_context.polearm.hit_monster = None;
-        self.projectile_position = spot;
+        self.context.action_context.polearm.hit_monster = None;
+        self.context.projectile_position = spot;
         let mut free_hit = false;
         if let Some(monster) = self.monster_at_position(x, y) {
             if self.attack_is_stopped(monster, self.worn.weapon) {
-                return if self.action_context.hero_moved {
+                return if self.context.action_context.hero_moved {
                     ECMD_TIME
                 } else {
                     ECMD_OK
@@ -686,19 +690,19 @@ impl Game {
             if self.overexertion() {
                 return ECMD_TIME; // Burn nutrition; maybe pass out.
             }
-            self.action_context.polearm.hit_monster = Some(monster);
+            self.context.action_context.polearm.hit_monster = Some(monster);
             let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
-            if snickersnee && self.action_context.snickersnee_turn == self.clock.moves {
+            if snickersnee && self.context.action_context.snickersnee_turn == self.clock.moves {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;
             }
             self.check_dishonor(monster);
             let m = self.monsters.get(monster);
-            self.not_on_head = m.position != (Coord { x, y });
+            self.context.not_on_head = m.position != (Coord { x, y });
             // Snickersnee allows one free hit from a distance per turn.
             if snickersnee {
                 free_hit = true;
-                self.action_context.snickersnee_turn = self.clock.moves;
+                self.context.action_context.snickersnee_turn = self.clock.moves;
                 if !self.deaf() {
                     self.print_message("Shkinng!");
                 }

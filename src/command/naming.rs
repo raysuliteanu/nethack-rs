@@ -349,7 +349,7 @@ impl Game {
         let ch = match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
-                self.loop_state.canned_queue.clear();
+                self.context.loop_state.canned_queue.clear();
                 0
             }
             None => self.call_command_menu(),

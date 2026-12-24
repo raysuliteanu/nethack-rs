@@ -76,7 +76,7 @@ impl Game {
         if !self.options.wizard_mode {
             return;
         }
-        let history = &mut self.loop_state.wish_history;
+        let history = &mut self.context.loop_state.wish_history;
         let repeated = history.iter().any(|old| {
             text.get(..old.len())
                 .is_some_and(|start| start.eq_ignore_ascii_case(old))
@@ -97,7 +97,7 @@ impl Game {
         };
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
-        let history = self.loop_state.wish_history.clone();
+        let history = self.context.loop_state.wish_history.clone();
         for wish in history.iter().rev() {
             self.add_menu(
                 window,
@@ -123,7 +123,7 @@ impl Game {
     pub(crate) fn make_wish(&mut self) {
         use crate::command::chronicle::{ChronicleEvents, LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
         let artifact_wishes = self.hero.conduct.artifact_wishes;
-        self.action_context.resume_wish = false;
+        self.context.action_context.resume_wish = false;
         if self.flags.verbose {
             self.you("may wish for an object.");
         }
@@ -136,7 +136,7 @@ impl Game {
             };
             let from_menu = self.options.instance_flags.menu_requested
                 && tries == 0
-                && !self.loop_state.wish_history.is_empty();
+                && !self.context.loop_state.wish_history.is_empty();
             let answer = if from_menu {
                 self.choose_earlier_wish().unwrap_or_default()
             } else {

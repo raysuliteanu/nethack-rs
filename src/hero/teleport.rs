@@ -877,12 +877,12 @@ impl Game {
     /// C: teleport.c:tele_trap()
     pub(super) fn teleport_trap_moves_hero(&mut self, trap: usize) {
         // Landing on another trap doesn't set that off.
-        if self.loop_state.in_teleport_trap {
+        if self.context.loop_state.in_teleport_trap {
             return;
         }
-        self.loop_state.in_teleport_trap = true;
+        self.context.loop_state.in_teleport_trap = true;
         self.teleport_trap_goes_off(trap);
-        self.loop_state.in_teleport_trap = false;
+        self.context.loop_state.in_teleport_trap = false;
     }
 
     /// C: teleport.c:tele_trap()

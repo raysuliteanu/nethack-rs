@@ -69,15 +69,16 @@ impl Game {
     /// C: mkmaze.c:maybe_adjust_hero_bubble()
     pub(crate) fn move_hero(&mut self) {
         let (from_x, from_y) = (self.hero.position.x, self.hero.position.y);
-        self.loop_state.move_succeeded = 0;
+        self.context.loop_state.move_succeeded = 0;
         self.move_hero_core();
-        if self.loop_state.move_succeeded & (DOMOVE_RUSH | DOMOVE_WALK) != 0 {
+        if self.context.loop_state.move_succeeded & (DOMOVE_RUSH | DOMOVE_WALK) != 0 {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.maybe_smudge_engraving(from_x, from_y, hero_x, hero_y);
             self.hero_pushes_bubble();
         }
-        self.move_attempt = 0;
-        self.loop_state.kicked_location = nethack_data::support::coord::Coord { x: 0, y: 0 };
+        self.context.move_attempt = 0;
+        self.context.loop_state.kicked_location =
+            nethack_data::support::coord::Coord { x: 0, y: 0 };
     }
 
     /// C: hack.c:maybe_smudge_engr()
@@ -134,7 +135,7 @@ impl Game {
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
         if !crate::dungeon::level::is_on_map(x, y) {
-            if self.action_context.force_fight {
+            if self.context.action_context.force_fight {
                 return self.move_fight_empty(x, y);
             }
             if self.flags.mention_walls {
@@ -156,7 +157,7 @@ impl Game {
                 ));
             }
             self.set_multi_turn(0);
-            self.action_context.hero_moved = false;
+            self.context.action_context.hero_moved = false;
             return true;
         }
         false
@@ -245,11 +246,11 @@ impl Game {
     /// C: hack.c:air_turbulence()
     /// C: hack.c:water_turbulence()
     fn move_hero_core(&mut self) {
-        if self.action_context.travel {
+        if self.context.action_context.travel {
             if !self.find_travel_path(TRAVP_TRAVEL) {
                 self.find_travel_path(TRAVP_GUESS);
             }
-            self.action_context.travel_first_step = false;
+            self.context.action_context.travel_first_step = false;
         }
         if self.carrying_too_much() {
             return;
@@ -288,7 +289,7 @@ impl Game {
         let monster = self.monster_at_position(x, y);
         if let Some(monster) = monster
             && !self.is_safe_monster(monster)
-            && self.action_context.run_mode != 0
+            && self.context.action_context.run_mode != 0
         {
             // Don't attack if you're running, and can see it. It's fine to
             // displace pets, though.
@@ -301,7 +302,7 @@ impl Game {
                 || self.senses_monster(monster)
             {
                 self.set_multi_turn(0);
-                self.action_context.hero_moved = false;
+                self.context.action_context.hero_moved = false;
                 return;
             }
         }
@@ -316,12 +317,12 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = hero_x;
         self.hero.previous_position.y = hero_y;
-        self.projectile_position = nethack_data::support::coord::Coord { x, y };
+        self.context.projectile_position = nethack_data::support::coord::Coord { x, y };
         let glyph = self.glyph_at(x, y);
         let mut displaces = false;
         if let Some(monster) = monster {
             // Don't stop travel when displacing pets.
-            if !self.is_safe_monster(monster) || self.action_context.force_fight {
+            if !self.is_safe_monster(monster) || self.context.action_context.force_fight {
                 self.set_multi_turn(0);
             }
             if self.bumps_into_monster(monster, glyph) {
@@ -378,8 +379,8 @@ impl Game {
         self.hero_on_new_position(new_x, new_y);
 
         self.reset_occupations();
-        if self.action_context.run_mode != 0
-            && self.action_context.run_mode < 8
+        if self.context.action_context.run_mode != 0
+            && self.context.action_context.run_mode < 8
             && (location == Terrain::Door || location.is_obstructed() || location.is_furniture())
         {
             self.set_multi_turn(0);
@@ -415,7 +416,8 @@ impl Game {
         self.pull_on_leashes(self.hero.previous_position);
         if self.hero.previous_position.x != new_x || self.hero.previous_position.y != new_y {
             // Let the caller know, so that it can smudge engravings.
-            self.loop_state.move_succeeded |= self.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK);
+            self.context.loop_state.move_succeeded |=
+                self.context.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK);
             self.hero.moved = true;
             // Clean the old position; vision_recalc() shows the new one.
             let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
@@ -433,8 +435,8 @@ impl Game {
         // finished picking up, in spoteffects().
         if drag.is_some_and(|drag| drag.delays) {
             self.set_multi_turn(-2);
-            self.loop_state.multi_reason = Some("dragging an iron ball".to_owned());
-            self.loop_state.can_move_message = Some(String::new());
+            self.context.loop_state.multi_reason = Some("dragging an iron ball".to_owned());
+            self.context.loop_state.can_move_message = Some(String::new());
         }
         self.run_mode_delay_output();
     }
@@ -497,8 +499,8 @@ impl Game {
     /// With the `m` prefix, the hero only bumps into `monster`.
     /// C: hack.c:domove_bump_mon()
     fn bumps_into_monster(&mut self, monster: MonsterId, glyph: i32) -> bool {
-        if !self.action_context.no_pickup
-            || self.action_context.travel
+        if !self.context.action_context.no_pickup
+            || self.context.action_context.travel
             || !(self.can_spot_monster(monster)
                 || crate::display::glyph_is_invisible(glyph)
                 || crate::interface::pick_position::glyph_is_warning(glyph))
@@ -526,7 +528,7 @@ impl Game {
     /// C: hack.c:domove_core()
     fn may_step_to(&mut self, x: i16, y: i16, terrain: Terrain) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if self.action_context.force_fight {
+        if self.context.action_context.force_fight {
             if let Some(weapon) = self.worn.weapon.filter(|_| terrain == Terrain::IronBars) {
                 self.hero_hits_bars(weapon, x, y);
                 return false;
@@ -570,14 +572,14 @@ impl Game {
         }
         let (dx, dy) = (x - hero_x, y - hero_y);
         if !self.test_move(hero_x, hero_y, dx, dy, DO_MOVE) {
-            if !self.action_context.door_opened {
-                self.action_context.hero_moved = false;
+            if !self.context.action_context.door_opened {
+                self.context.action_context.hero_moved = false;
                 self.set_multi_turn(0);
             }
             return false;
         }
         if self.swim_move_danger(x, y) {
-            self.action_context.hero_moved = false;
+            self.context.action_context.hero_moved = false;
             self.set_multi_turn(0);
             return false;
         }
@@ -795,11 +797,11 @@ impl Game {
         }
         // Monster chose to swap places; hero doesn't get any credit or blame
         // if something bad happens to it.
-        self.action_context.monster_moving = true;
+        self.context.action_context.monster_moving = true;
         if !self.monster_in_liquid(monster) {
             self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
         }
-        self.action_context.monster_moving = false;
+        self.context.action_context.monster_moving = false;
     }
 
     /// Whether the hero would attack `monster`, which is in the way.
@@ -809,7 +811,7 @@ impl Game {
         // fight blindly or if it hides_under, in which case we call
         // do_attack() to print the Wait! message.
         let t = self.monster_type_of(monster);
-        self.action_context.force_fight
+        self.context.action_context.force_fight
             || !self.monsters.get(monster).undetected
             || self.senses_monster(monster)
             || ((t.hides_under() || t.symbol == nethack_data::tables::ids::S_EEL)
@@ -992,7 +994,8 @@ impl Game {
     /// C: hack.c:avoid_trap_andor_region()
     fn avoid_trap_or_region(&mut self, at: Coord) -> bool {
         let Coord { x, y } = at;
-        let reckless = !self.action_context.no_pickup || self.action_context.run_mode != 0;
+        let reckless =
+            !self.context.action_context.no_pickup || self.context.action_context.run_mode != 0;
         if !self.blind()
             && !self.stunned()
             && !self.confusion()
@@ -1015,7 +1018,7 @@ impl Game {
                 let prompt = crate::object::names::grammar::capitalized(prompt);
                 if !self.ask_if(crate::flags::PARANOID_CONFIRM, &prompt) {
                     self.set_multi_turn(0);
-                    self.action_context.hero_moved = false;
+                    self.context.action_context.hero_moved = false;
                     return true;
                 }
             }
@@ -1070,8 +1073,8 @@ impl Game {
     /// Whether running stops before a trap, or water or lava when blind.
     /// C: hack.c:avoid_running_into_trap_or_liquid()
     fn avoid_running_into_trap_or_liquid(&mut self, x: i16, y: i16) -> bool {
-        let would_stop = self.action_context.run_mode >= 2;
-        if self.action_context.run_mode == 0 {
+        let would_stop = self.context.action_context.run_mode >= 2;
+        if self.context.action_context.run_mode == 0 {
             return false;
         }
         if self.avoid_moving_on_trap(x, y, would_stop)
@@ -1079,7 +1082,7 @@ impl Game {
         {
             self.set_multi_turn(0);
             if would_stop {
-                self.action_context.hero_moved = false;
+                self.context.action_context.hero_moved = false;
             }
             return would_stop;
         }
@@ -1117,8 +1120,8 @@ impl Game {
         let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
         // Not between kinds of terrain, or not dangerous enough to stop for.
         if (terrain == self.terrain_at(hero_x, hero_y)
-            || (self.action_context.run_mode < 2 && (!lava || in_air))
-            || self.action_context.travel)
+            || (self.context.action_context.run_mode < 2 && (!lava || in_air))
+            || self.context.action_context.travel)
             && (in_air || self.known_lava_walking() || (pool && self.known_water_walking()))
             && !matches!(terrain, Terrain::Water | Terrain::LavaWall)
         {
@@ -1159,9 +1162,9 @@ impl Game {
                     && !self.is_lava(hero_x, hero_y))
                 || liquid_wall)
         {
-            if self.action_context.no_pickup {
+            if self.context.action_context.no_pickup {
                 // Moving with the m prefix.
-                self.action_context.tips |= 1 << crate::interface::pick_position::TIP_SWIM;
+                self.context.action_context.tips |= 1 << crate::interface::pick_position::TIP_SWIM;
                 return false;
             } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
@@ -1214,10 +1217,10 @@ impl Game {
             self.set_multi_turn(0);
             return;
         }
-        if self.blind() || self.action_context.run_mode == 0 {
+        if self.blind() || self.context.action_context.run_mode == 0 {
             return;
         }
-        let run = self.action_context.run_mode;
+        let run = self.context.action_context.run_mode;
         let (mut x0, mut y0, mut m0, mut i0) = (0i16, 0i16, 1, 9);
         let (mut boulder_corridors, mut no_turn) = (0, 0);
         let mut stop = false;
@@ -1243,7 +1246,7 @@ impl Game {
                     // Running movement and not a hostile monster, or it blocks
                     // our move direction and we're not traveling.
                     && ((run != 1 && !self.is_safe_monster(monster))
-                        || (in_front && !self.action_context.travel))
+                        || (in_front && !self.context.action_context.travel))
                 {
                     if self.flags.mention_walls {
                         let name = self.a_monster_name_upper(monster);
@@ -1285,7 +1288,7 @@ impl Game {
                         if x != hero_x && y != hero_y {
                             continue;
                         }
-                        if run != 1 && !self.action_context.travel {
+                        if run != 1 && !self.context.action_context.travel {
                             if self.flags.mention_walls {
                                 self.set_message_location(x, y);
                                 self.you("stop in front of the door.");
@@ -1420,7 +1423,9 @@ impl Game {
         };
         let invisible = crate::display::glyph_is_invisible(glyph);
         let remembered = !off_edge && invisible && self.monster_at_position(x, y).is_none();
-        if !self.action_context.force_fight && !(remembered && !self.action_context.no_pickup) {
+        if !self.context.action_context.force_fight
+            && !(remembered && !self.context.action_context.no_pickup)
+        {
             return false;
         }
         let form = self.monster_types[self.hero.current_species.index()];
@@ -1457,7 +1462,7 @@ impl Game {
             // Force fight at a boulder, statue, wall or door while wielding a
             // pick: start digging.
             if !underwater
-                && self.action_context.force_fight
+                && self.context.action_context.force_fight
                 && let Some(tool) = self.worn.weapon
                 && self.can_dig_at(tool, x, y)
                 && !crate::display::glyph_is_invisible(glyph)
