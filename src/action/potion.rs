@@ -123,8 +123,13 @@ impl Game {
                     "A cloud of darkness falls upon you."
                 });
             }
-            // Before the hero goes blind, note what is under the ball & chain.
-            if self.hero_extras.worn.ball.is_some() {
+            // Before the hero goes blind, note what is under the ball & chain;
+            // the chain need not be on the floor, as when falling down the
+            // stairs.
+            let chain = self.hero_extras.worn.chain;
+            if self.hero_extras.worn.ball.is_some()
+                && chain.is_some_and(|c| self.objects.get(c).location == crate::object::OBJ_FLOOR)
+            {
                 self.remember_under_ball_and_chain(false);
             }
         } else if old == 0 && turns != 0 && talk {
