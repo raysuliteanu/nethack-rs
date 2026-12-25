@@ -844,6 +844,18 @@ impl Game {
         self.level_extras.restore_lights(reader)?;
         self.level.monsters = self.restore_monsters(reader, source)?;
         self.level.restore_worms(reader)?;
+        // C follows a worm's number to its tail, which a game keeps for each
+        // long worm of the level, from its head on.
+        let mut tails = vec![false; self.level.worms.segments.len()];
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            let number = usize::from(self.monsters.get(id).worm_number);
+            if number != 0 {
+                if tails[number] || self.level.worms.segments[number].is_none() {
+                    return Err(SaveError::Invalid("long worm"));
+                }
+                tails[number] = true;
+            }
+        }
         loop {
             let mut trap = reader.structure(crate::dungeon::trap::Trap {
                 position: NOWHERE,
@@ -1832,6 +1844,12 @@ impl Level {
             let count = reader.count()?;
             let places = (0..count).map(|_| reader.coord());
             let places: Vec<Coord> = places.collect::<Result<_, _>>()?;
+            // C marks the map with these; a segment off the map is at 0,0.
+            let in_map =
+                |at: &Coord| (0..COLNO as i16).contains(&at.x) && (0..ROWNO as i16).contains(&at.y);
+            if !places.iter().all(in_map) {
+                return Err(SaveError::Invalid("place of a worm's segment"));
+            }
             *segments = (count > 0).then_some(places);
         }
         for turn in &mut worms.grow_time {
@@ -3205,6 +3223,46 @@ mod tests {
             panic_from(&save_with_guard(|i| i.corridor.clear()), |_| {}),
             None
         );
+    }
+
+    /// The save file of a new game with a long worm next to the hero, which
+    /// `damage` changed with its number.
+    fn save_with_worm(damage: fn(&mut Game, crate::game::MonsterId, usize)) -> Vec<u8> {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_LONG_WORM};
+        damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let worm = g.make_monster(Some(PM_LONG_WORM), at, NO_MM_FLAGS);
+            let worm = worm.expect("there is room");
+            let number = usize::from(g.monsters.get(worm).worm_number);
+            assert_ne!(number, 0, "a new long worm has a tail");
+            damage(g, worm, number);
+        })
+    }
+
+    #[test]
+    fn long_worms_without_their_tails_are_refused() {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_NEWT};
+        let lost: fn(&mut Game, _, usize) = |g, _, n| g.level.worms.segments[n] = None;
+        assert_refused(&save_with_worm(lost), |_| {});
+        let shared: fn(&mut Game, _, usize) = |g, _, n| {
+            let mut at = g.hero.position;
+            at.x -= 1;
+            let newt = g.make_monster(Some(PM_NEWT), at, NO_MM_FLAGS);
+            g.monsters.get_mut(newt.expect("there is room")).worm_number = n as u8;
+        };
+        assert_refused(&save_with_worm(shared), |_| {});
+        let far: fn(&mut Game, _, usize) = |g, _, n| {
+            let segments = g.level.worms.segments[n].as_mut().expect("the worm's tail");
+            segments.insert(0, nethack_data::support::coord::Coord { x: 300, y: 2 });
+        };
+        assert_refused(&save_with_worm(far), |_| {});
+        // A segment off the map is at 0,0.
+        let off: fn(&mut Game, _, usize) = |g, _, n| {
+            let segments = g.level.worms.segments[n].as_mut().expect("the worm's tail");
+            segments.insert(0, nethack_data::support::coord::Coord { x: 0, y: 0 });
+        };
+        assert_eq!(panic_from(&save_with_worm(off), |_| {}), None);
     }
 
     /// The hero dies with gold and an angry guard of this level about.
