@@ -358,7 +358,12 @@ impl Game {
         {
             // Outermost 2 columns and/or rows may be truncated due to edge.
             if distance < 7 - 2 {
-                self.impossible(&format!("mkinvpos: <{x},{y}> ({distance}) off map edge!"));
+                let text = format!("mkinvpos: <{x},{y}> ({distance}) off map edge!");
+                // Off the map, as from a damaged file's invocation position.
+                if !crate::dungeon::level::is_on_map(x, y) {
+                    crate::end_of_game::game_panic(text);
+                }
+                self.impossible(&text);
             }
             return;
         }
@@ -459,8 +464,16 @@ fn invocation_ring(center: Coord, distance: i16) -> (Vec<Coord>, Vec<Coord>) {
     } else {
         distance
     };
-    let (left, right) = (center.x - half_width, center.x + half_width);
-    let (top, bottom) = (center.y - half_height, center.y + half_height);
+    // Saturating: a damaged file's center can be anywhere, and every place
+    // past i16 is as far off the map as C's wrapped coordinates.
+    let (left, right) = (
+        center.x.saturating_sub(half_width),
+        center.x.saturating_add(half_width),
+    );
+    let (top, bottom) = (
+        center.y.saturating_sub(half_height),
+        center.y.saturating_add(half_height),
+    );
     let rows = if distance == 3 {
         Vec::new()
     } else {
@@ -490,5 +503,50 @@ impl Level {
             let terrain = self.terrain_at(x, y);
             terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::path::Path;
+
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::startup::StartupOptions;
+    use nethack_data::support::coord::Coord;
+
+    /// What the invocation panics with around `center`, which only a damaged
+    /// save file puts near or past the edge of the map.
+    fn invocation_panic(center: Coord) -> Option<String> {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+            .expect("seed 1 makes a game");
+        game.level.invocation_position = Some(center);
+        let failure = catch_unwind(AssertUnwindSafe(|| game.open_way_to_sanctum())).err()?;
+        failure.downcast_ref::<String>().cloned()
+    }
+
+    /// C panics where the area leaves the map, close enough to the stairs.
+    #[test]
+    fn an_invocation_off_the_map_panics_as_c_does() {
+        let at = |x, y| Coord { x, y };
+        assert_eq!(
+            invocation_panic(at(1, 1)).as_deref(),
+            Some("mkinvpos: <0,0> (1) off map edge!")
+        );
+        assert_eq!(
+            invocation_panic(at(i16::MAX, 5)).as_deref(),
+            Some("mkinvpos: <32767,5> (0) off map edge!")
+        );
     }
 }
