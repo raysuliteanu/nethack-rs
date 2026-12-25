@@ -229,6 +229,11 @@ impl Game {
             if !(0..=NROFARTIFACTS).contains(&i16::from(object.artifact)) {
                 return Err(SaveError::Invalid("artifact"));
             }
+            // Only a potion blowing up, which no list holds, is exploding; C
+            // gives no object back when one is carried, and uses that.
+            if object.how_lost == nethack_data::tables::ids::LOST_EXPLODING {
+                return Err(SaveError::Invalid("exploding object"));
+            }
             if source == LevelSource::Bones {
                 let id = self.context.next_id(&mut self.rng);
                 self.program.bones_ids.insert(object.id, id);
@@ -2221,6 +2226,20 @@ mod tests {
             );
         };
         assert_eq!(panic_from(&save, forgotten), None);
+    }
+
+    #[test]
+    fn exploding_objects_are_refused() {
+        use nethack_data::tables::ids::{DAGGER, LOST_EXPLODING};
+        let save = damaged_save(|g| {
+            let dagger = carried(g, DAGGER);
+            g.objects.get_mut(dagger).how_lost = LOST_EXPLODING;
+        });
+        assert_refused(&save, |g| {
+            let dagger = carried(g, DAGGER);
+            g.remove_from_inventory(dagger);
+            g.add_to_inventory(dagger);
+        });
     }
 
     /// What the hero calls a type is kept in the save file, also for a
