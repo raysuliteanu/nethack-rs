@@ -2797,6 +2797,28 @@ mod tests {
         assert_eq!(panic_from(&cloud(|_| {}), walk_in), None);
     }
 
+    /// The hero's place names a room that the level does not have, which a
+    /// game's subrooms can also do.
+    #[test]
+    fn rooms_a_level_does_not_have_are_not_seen() {
+        use crate::dungeon::level::{ROOM_OFFSET, cell_index};
+        let rogue_vision = |g: &mut Game| {
+            g.topology
+                .named_levels
+                .insert("rogue".to_owned(), g.hero.level);
+            g.display.vision.full_recalc = true;
+            g.recalculate_vision(0);
+        };
+        for room_no in [0, 60] {
+            let save = damaged_save(|g| {
+                let past = g.level.rooms.len() as u8 + ROOM_OFFSET;
+                let here = cell_index(g.hero.position.x, g.hero.position.y);
+                g.level.cells[here].room_no = room_no.max(past);
+            });
+            assert_eq!(panic_from(&save, rogue_vision), None);
+        }
+    }
+
     #[test]
     fn impossible_mimics_are_refused() {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};

@@ -1294,8 +1294,13 @@ impl Game {
             })
             .expect("the hero is on the map: the save codec checks the hero's position");
         let room_index = i32::from(here.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
-        if room_index >= 0 {
-            let room = self.level.rooms[room_index as usize].clone();
+        // A place can name a room the level does not have (a subroom past
+        // those a file holds, or from a damaged file), where C reads a stale
+        // entry of its rooms array: then no room is seen.
+        let room = usize::try_from(room_index)
+            .ok()
+            .and_then(|index| self.level.room_by_c_index(index));
+        if let Some(room) = room.cloned() {
             for cell_y in room.low_y - 1..=room.high_y + 1 {
                 let (start, stop) = (room.low_x - 1, room.high_x + 1);
                 let t = &mut self.display.vision.tables[next];
