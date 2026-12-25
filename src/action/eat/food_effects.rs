@@ -224,7 +224,8 @@ impl Game {
                 self.display.state.update_status = true;
                 if self.hero.hit_points > self.hero.max_hit_points {
                     if self.rng.below(17) == 0 {
-                        self.set_max_hit_points(self.hero.max_hit_points + 1);
+                        self.hero
+                            .set_max_hit_points(&mut self.display, self.hero.max_hit_points + 1);
                     }
                     self.hero.hit_points = self.hero.max_hit_points;
                 } else {
@@ -364,11 +365,17 @@ impl Game {
             if self.hero.hero_polymorphed() {
                 // When still polymorphed, reduce the form's maximum; never
                 // below 1.
-                self.set_max_hit_points((self.hero.polymorph_max_hit_points - damage).max(1));
+                self.hero.set_max_hit_points(
+                    &mut self.display,
+                    (self.hero.polymorph_max_hit_points - damage).max(1),
+                );
             } else if !was_polymorphed && self.hero.max_hit_points > least_hit_points {
                 // Not polymorphed now and didn't change back when taking
                 // damage.
-                self.set_max_hit_points((self.hero.max_hit_points - damage).max(least_hit_points));
+                self.hero.set_max_hit_points(
+                    &mut self.display,
+                    (self.hero.max_hit_points - damage).max(least_hit_points),
+                );
             }
             self.display.state.update_status = true;
         }

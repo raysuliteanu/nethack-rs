@@ -225,7 +225,11 @@ impl Game {
         let (pool, terrain) = (self.is_pool(x, y), self.level.terrain_at(x, y));
         if (pool || terrain == Terrain::LavaWall) != self.hero.underwater {
             // Objects normally can't be removed from water by kicking.
-            let liquid = self.hallucination_liquid(if pool { "water" } else { "lava" });
+            let liquid = self.hero.hallucination_liquid(
+                &self.program,
+                &mut self.rng,
+                if pool { "water" } else { "lava" },
+            );
             // Pretend the kick is fast enough for lava not to burn.
             self.you(&format!("splash some {liquid} around."));
             return ECMD_TIME;

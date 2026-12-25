@@ -431,7 +431,9 @@ impl Game {
             }
         }
         if !force && self.underwater() && !t.is_swimmer() {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.you_cant(&format!("ride that creature while under {water}."));
             return false;
         }
@@ -890,7 +892,7 @@ impl Game {
         } else if self.level.is_lava(hero.x, hero.y) {
             let (name, lava) = self.in_call_order(
                 |g| g.monster_name_upper(steed),
-                |g| g.hallucination_liquid("lava"),
+                |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "lava"),
             );
             self.print_message(&format!("{name} is pulled into the {lava}!"));
             t.likes_lava()

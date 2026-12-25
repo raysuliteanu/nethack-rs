@@ -269,7 +269,7 @@ impl Game {
                 if self.rng.below(4) != 0 {
                     break;
                 }
-                self.set_hero_stuck_to(None);
+                self.hero.set_hero_stuck_to(&mut self.display, None);
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} releases you!"));
             }
@@ -1738,7 +1738,7 @@ impl Game {
                 if self.can_see_monster(aggressor) {
                     let (other, acid) = self.in_call_order(
                         |g| g.monster_name(defender),
-                        |g| g.hallucination_liquid("acid"),
+                        |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
                     );
                     let other = possessive(&other);
                     self.print_message(&format!("{name} is splashed by {other} {acid}!"));

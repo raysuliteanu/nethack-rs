@@ -108,7 +108,9 @@ impl Game {
                 self.you("pop into an air bubble.");
                 self.options.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND;
             } else if self.level.is_lava(hero.x, hero.y) {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.you(&format!("leave the {water}...")); // Oops!
             } else {
                 self.back_on_ground(false);
@@ -116,10 +118,14 @@ impl Game {
         } else if water_plane {
             return;
         } else if self.hero.levitation() {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.you(&format!("pop out of the {water} like a cork!"));
         } else if self.flying() {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.you(&format!("fly out of the {water}."));
         } else if self.hero.water_walking(&self.topology) {
             self.you("slowly rise above the surface.");
@@ -184,7 +190,9 @@ impl Game {
                 } else {
                     "on top"
                 };
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.you(&format!("find yourself {place} of {water}."));
                 true
             }
@@ -201,12 +209,16 @@ impl Game {
             // while fire resistant.
             Death::Burned | Death::Dissolved if self.is_pool(hero.x, hero.y) => {
                 let place = if self.hero.underwater { "in" } else { "on" };
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.you(&format!("find yourself {place} {water}."));
                 true
             }
             Death::Burned | Death::Dissolved if self.level.is_lava(hero.x, hero.y) => {
-                let lava = self.hallucination_liquid("molten lava");
+                let lava =
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "molten lava");
                 self.you(&format!("find yourself on top of {lava}."));
                 true
             }
@@ -410,7 +422,9 @@ impl Game {
         } else {
             self.emergency_disrobe()
         };
-        let water = self.hallucination_liquid("water");
+        let water = self
+            .hero
+            .hallucination_liquid(&self.program, &mut self.rng, "water");
         self.you(&format!("try to crawl out of the {water}."));
         if lost {
             self.you("dump some of your gear to lose weight...");
@@ -536,7 +550,9 @@ impl Game {
         }
         if !resists(self) {
             if self.hero.water_walking(&self.topology) {
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 self.print_message_the(&format!("{lava} here burns you!"));
                 if survives {
                     self.lose_hit_points(damage, LAVA_KILLER);

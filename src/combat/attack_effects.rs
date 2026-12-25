@@ -606,7 +606,9 @@ impl Game {
                 result.damage = 0;
                 return;
             }
-            let acid = self.hallucination_liquid("acid");
+            let acid = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "acid");
             if self.resists_acid(defender) {
                 self.print_message(&format!("You're covered in {acid}, but it seems harmless."));
                 self.monsters_notice_resistance(M_SEEN_ACID);
@@ -627,7 +629,7 @@ impl Game {
             if seen {
                 let (name, acid) = self.in_call_order(
                     |g| g.monster_name_upper(d),
-                    |g| g.hallucination_liquid("acid"),
+                    |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
                 );
                 self.print_message(&format!(
                     "{name} is covered in {acid}, but it seems harmless."
@@ -637,7 +639,7 @@ impl Game {
         } else if seen {
             let (name, acid) = self.in_call_order(
                 |g| g.monster_name_upper(d),
-                |g| g.hallucination_liquid("acid"),
+                |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
             );
             self.print_monster_message(Some(d), &format!("{name} is covered in {acid}!"));
             let name = self.monster_name(d);
@@ -1200,7 +1202,8 @@ impl Game {
         }
         self.report_hit(aggressor, attack);
         if !negated && self.hero.stuck_to.is_none() && !self.creature_type(defender).sticks() {
-            self.set_hero_stuck_to(Some(aggressor));
+            self.hero
+                .set_hero_stuck_to(&mut self.display, Some(aggressor));
             if self.monsters.get(aggressor).species == PM_BARBED_DEVIL {
                 self.print_message("The barbs stick to you!");
             }
@@ -1241,7 +1244,8 @@ impl Game {
             if self.hero_slips_free(aggressor, attack) {
                 result.damage = 0;
             } else {
-                self.set_hero_stuck_to(Some(aggressor)); // Before message, for botl update.
+                self.hero
+                    .set_hero_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl update.
                 let name = self.monster_name_or_someone_upper(aggressor);
                 let verb = if coils { "coils" } else { "swings" };
                 self.urgent_message(&format!("{name} {verb} itself around you!"));
@@ -1779,7 +1783,8 @@ impl Game {
                 if self.hero_slips_free(aggressor, attack) {
                     result.damage = 0;
                 } else {
-                    self.set_hero_stuck_to(Some(aggressor)); // Before message, for botl.
+                    self.hero
+                        .set_hero_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl.
                     self.report_monster(aggressor, "grabs you!");
                     result.flags |= ATTACK_HIT;
                 }

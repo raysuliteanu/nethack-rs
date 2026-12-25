@@ -811,7 +811,9 @@ impl Game {
                 }
             }
             TT_LAVA => {
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 pull(self, lava);
             }
             TT_BEARTRAP => {

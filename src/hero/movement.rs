@@ -804,7 +804,7 @@ impl Game {
                 } else {
                     self.print_message(&format!("Startled, {name} can no longer hold you!"));
                 }
-                self.set_hero_stuck_to(None);
+                self.hero.set_hero_stuck_to(&mut self.display, None);
             }
             // Kludge alert: drown() and lava_effects() print various messages
             // almost every time they're called which conflict with the "fall

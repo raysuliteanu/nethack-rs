@@ -557,7 +557,7 @@ impl Game {
         } else {
             self.hero_extras.race.species
         };
-        monster_glyph(species, self.hero_own_form_is_female())
+        monster_glyph(species, self.hero.hero_own_form_is_female(&self.flags))
     }
 
     /// Records the terrain the hero last saw at `at`.
@@ -689,7 +689,10 @@ impl Game {
             APPEARANCE_NOTHING => self.hero_glyph(),
             APPEARANCE_FURNITURE => self.topology.map_symbol_glyph(&self.hero, appearance),
             APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
-            _ => monster_glyph(Species(appearance as i16), self.hero_own_form_is_female()),
+            _ => monster_glyph(
+                Species(appearance as i16),
+                self.hero.hero_own_form_is_female(&self.flags),
+            ),
         };
         self.show_glyph(x, y, glyph);
     }

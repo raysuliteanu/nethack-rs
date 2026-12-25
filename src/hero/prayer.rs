@@ -637,14 +637,15 @@ impl Game {
         self.you_feel("much better.");
         if self.hero.hero_polymorphed() {
             let most = self.hero.polymorph_max_hit_points + self.rng.roll(5);
-            self.set_max_hit_points(most.max(6));
+            self.hero.set_max_hit_points(&mut self.display, most.max(6));
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
         }
         let mut most = self.hero.max_hit_points;
         if most < self.hero.experience_level * 5 + 11 {
             most += self.rng.roll(5);
         }
-        self.set_own_max_hit_points(most.max(6));
+        self.hero
+            .set_own_max_hit_points(&mut self.display, most.max(6));
         self.hero.hit_points = self.hero.max_hit_points;
         self.display.state.update_status = true;
     }

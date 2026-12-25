@@ -453,7 +453,10 @@ impl Game {
             let hero = self.hero.position;
             let what = match self.hero.trap_type {
                 crate::dungeon::trap::TT_WEB => "web",
-                crate::dungeon::trap::TT_LAVA => self.hallucination_liquid("lava"),
+                crate::dungeon::trap::TT_LAVA => {
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "lava")
+                }
                 crate::dungeon::trap::TT_INFLOOR => self.surface(hero.x, hero.y),
                 crate::dungeon::trap::TT_BURIEDBALL => "buried ball",
                 _ => "trap",

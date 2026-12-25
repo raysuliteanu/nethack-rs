@@ -403,7 +403,7 @@ impl Game {
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         // Capitalize the monster's name.
         let mut start = true;
-        crate::monster::names::species_name(&form, self.hero_own_form_is_female())
+        crate::monster::names::species_name(&form, self.hero.hero_own_form_is_female(&self.flags))
             .chars()
             .map(|c| {
                 let first = std::mem::replace(&mut start, c == ' ');

@@ -488,7 +488,7 @@ impl Game {
                             && self.hero.stuck_to == Some(a)
                             && self.creature_type(Creature::Hero).sticks()
                         {
-                            self.set_hero_stuck_to(None);
+                            self.hero.set_hero_stuck_to(&mut self.display, None);
                             let name = self.monster_name(a);
                             self.you(&format!("release {name}!"));
                         }

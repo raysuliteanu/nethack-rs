@@ -25,6 +25,7 @@
 //! C: potion.c
 //! C: trap.c
 
+use crate::display::Display;
 use crate::dungeon::DungeonTopology;
 use crate::game::Catalog;
 use crate::game::Context;
@@ -1225,11 +1226,15 @@ impl Game {
             let more = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_hit_points += more;
             // Acts on the form's most hit points while polymorphed.
-            self.set_max_hit_points(self.hero.polymorph_max_hit_points + more);
+            self.hero
+                .set_max_hit_points(&mut self.display, self.hero.polymorph_max_hit_points + more);
         }
         let hit_point_increase = self.new_hit_points();
         self.hero.hit_points += hit_point_increase;
-        self.set_own_max_hit_points(self.hero.max_hit_points + hit_point_increase);
+        self.hero.set_own_max_hit_points(
+            &mut self.display,
+            self.hero.max_hit_points + hit_point_increase,
+        );
         let energy_increase = self.new_energy();
         self.hero.max_energy += energy_increase;
         self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
@@ -1323,10 +1328,12 @@ impl Game {
         let count = i32::from(self.hero.hit_point_increases[hero_level as usize]);
         self.hero.max_hit_points -= count;
         if self.hero.max_hit_points < least_hit_points {
-            self.set_own_max_hit_points(least_hit_points);
+            self.hero
+                .set_own_max_hit_points(&mut self.display, least_hit_points);
         }
         if self.hero.max_hit_points > old_max_hit_points {
-            self.set_own_max_hit_points(old_max_hit_points);
+            self.hero
+                .set_own_max_hit_points(&mut self.display, old_max_hit_points);
         }
         let h = &mut self.hero;
         h.hit_points = (h.hit_points - count).max(1).min(h.max_hit_points);
@@ -1489,35 +1496,6 @@ impl Game {
         }
     }
 
-    /// Sets the hero's most hit points.
-    /// C: attrib.c:setuhpmax()
-    pub(crate) fn set_max_hit_points(&mut self, new_max: i32) {
-        if !self.hero.hero_polymorphed() {
-            self.set_own_max_hit_points(new_max);
-            return;
-        }
-        let hero = &mut self.hero;
-        if new_max != hero.polymorph_max_hit_points || hero.polymorph_hit_points > new_max {
-            hero.polymorph_max_hit_points = new_max;
-            hero.polymorph_hit_points = hero.polymorph_hit_points.min(new_max);
-            self.display.state.update_status = true;
-        }
-    }
-
-    /// Sets the most hit points of the hero's own form, even when polymorphed.
-    /// C: attrib.c:setuhpmax()
-    pub(crate) fn set_own_max_hit_points(&mut self, new_max: i32) {
-        if new_max != self.hero.max_hit_points {
-            self.hero.max_hit_points = new_max;
-            self.hero.peak_hit_points = self.hero.peak_hit_points.max(new_max);
-            self.display.state.update_status = true;
-        }
-        if self.hero.hit_points > self.hero.max_hit_points {
-            self.hero.hit_points = self.hero.max_hit_points;
-            self.display.state.update_status = true;
-        }
-    }
-
     /// Adds `n` to the hero's alignment record.
     /// C: attrib.c:adjalign()
     pub(crate) fn adjust_alignment(&mut self, n: i32) {
@@ -1570,6 +1548,34 @@ impl Game {
 }
 
 impl Hero {
+    /// Sets the hero's most hit points.
+    /// C: attrib.c:setuhpmax()
+    pub(crate) fn set_max_hit_points(&mut self, display: &mut Display, new_max: i32) {
+        if !self.hero_polymorphed() {
+            self.set_own_max_hit_points(display, new_max);
+            return;
+        }
+        if new_max != self.polymorph_max_hit_points || self.polymorph_hit_points > new_max {
+            self.polymorph_max_hit_points = new_max;
+            self.polymorph_hit_points = self.polymorph_hit_points.min(new_max);
+            display.state.update_status = true;
+        }
+    }
+
+    /// Sets the most hit points of the hero's own form, even when polymorphed.
+    /// C: attrib.c:setuhpmax()
+    pub(crate) fn set_own_max_hit_points(&mut self, display: &mut Display, new_max: i32) {
+        if new_max != self.max_hit_points {
+            self.max_hit_points = new_max;
+            self.peak_hit_points = self.peak_hit_points.max(new_max);
+            display.state.update_status = true;
+        }
+        if self.hit_points > self.max_hit_points {
+            self.hit_points = self.max_hit_points;
+            display.state.update_status = true;
+        }
+    }
+
     /// How many skills the hero can advance.
     fn skills_to_advance(&self, options: &Options) -> usize {
         (0..P_NUM_SKILLS)

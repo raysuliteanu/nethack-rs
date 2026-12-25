@@ -14,6 +14,8 @@
 //!
 //! C: timeout.c
 
+use crate::display::Display;
+use crate::game::Hero;
 use crate::game::{Game, LevelExtras, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use nethack_data::support::coord::Coord;
@@ -560,13 +562,6 @@ impl Game {
         self.hero.sickness_type = 0;
     }
 
-    /// The hero survived the end of deadly `property`.
-    /// C: timeout.c:done_timeout()
-    fn survive_timeout(&mut self, property: u8) {
-        self.hero.properties[property].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
-        self.display.state.update_status = true;
-    }
-
     /// The hero will soon stop passing through walls.
     /// C: timeout.c:phaze_dialogue()
     fn phasing_dialogue(&mut self) {
@@ -614,7 +609,7 @@ impl Game {
                     DelayedKiller::as_killer,
                 );
                 self.hero_dies(Death::Petrified, killer);
-                self.survive_timeout(STONED);
+                self.hero.survive_timeout(&mut self.display, STONED);
             }
             STRANGLED => {
                 let cause = if self.hero.buried {
@@ -624,7 +619,7 @@ impl Game {
                 };
                 self.hero.properties[STRANGLED].intrinsic |= I_SPECIAL;
                 self.hero_dies(Death::Died, Killer::By(cause));
-                self.survive_timeout(STRANGLED);
+                self.hero.survive_timeout(&mut self.display, STRANGLED);
                 // Must be declining to die in wizard or explore mode; treat it
                 // like being cured of strangulation by prayer.
                 if let Some(amulet) = self.hero_extras.worn.amulet
@@ -1404,6 +1399,15 @@ impl Game {
                 (function, _) => panic!("timer function {function} going off is not ported yet"),
             }
         }
+    }
+}
+
+impl Hero {
+    /// The hero survived the end of deadly `property`.
+    /// C: timeout.c:done_timeout()
+    fn survive_timeout(&mut self, display: &mut Display, property: u8) {
+        self.properties[property].intrinsic &= !nethack_data::tables::ids::I_SPECIAL;
+        display.state.update_status = true;
     }
 }
 

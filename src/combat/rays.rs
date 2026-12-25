@@ -954,7 +954,9 @@ impl Game {
                 self.hero_is_poisoned("blast", A_DEX, Killer::An("poisoned blast"), 15, false);
             }
             ZT_ACID => {
-                let acid = self.hallucination_liquid("acid");
+                let acid = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "acid");
                 if self.hero.has_property(ACID_RES) {
                     self.print_message_the(&format!("{acid} doesn't hurt."));
                     self.monsters_notice_resistance(M_SEEN_ACID);

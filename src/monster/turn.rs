@@ -463,7 +463,7 @@ impl Game {
                 // flying steed while over water.
                 let (name, water) = self.in_call_order(
                     |g| g.monster_name_upper(monster),
-                    |g| g.hallucination_liquid("water"),
+                    |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "water"),
                 );
                 self.print_message(&format!(
                     "{name} sinks as {water} rushes in and flushes you out."

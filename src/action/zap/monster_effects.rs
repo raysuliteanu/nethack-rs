@@ -892,7 +892,7 @@ impl Game {
             }
             self.expel_hero(monster, true);
         } else if self.creature_type(Creature::Hero).sticks() {
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             let name = self.monster_name(monster);
             self.you(&format!("release {name}."));
         } else {

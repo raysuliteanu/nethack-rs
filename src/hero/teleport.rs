@@ -1069,7 +1069,7 @@ impl Game {
         }
         self.free_hero_from_trap(false);
         let was_swallowed = self.hero.swallowed;
-        self.set_hero_stuck_to(None);
+        self.hero.set_hero_stuck_to(&mut self.display, None);
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = x0;
         self.hero.previous_position.y = y0;

@@ -23,6 +23,7 @@
 
 use crate::game::Hero;
 use crate::game::{Catalog, Game};
+use crate::program::Program;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
@@ -154,16 +155,6 @@ const HLIQUIDS: [&str; 40] = [
 // Hallucinated words (do_name.c), and changes of the hero's self that
 // things worn or drunk make.
 impl Game {
-    /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
-    /// C: do_name.c:hliquid()
-    pub(crate) fn hallucination_liquid(&mut self, preferred: &'static str) -> &'static str {
-        if !self.hero.hallucination() || self.program.state.game_over {
-            return preferred;
-        }
-        let i = self.rng.below_on_display_rng(HLIQUIDS.len() as i32 + 1);
-        HLIQUIDS.get(i as usize).copied().unwrap_or(preferred)
-    }
-
     /// Changes the hero's alignment to `new`: a helm of opposite
     /// alignment going on (`helm_on`) or coming off.
     /// C: attrib.c:uchangealign()
@@ -361,6 +352,21 @@ impl Game {
 }
 
 impl Hero {
+    /// Liquid `preferred`, or perhaps a silly one for a hallucinating hero.
+    /// C: do_name.c:hliquid()
+    pub(crate) fn hallucination_liquid(
+        &self,
+        program: &Program,
+        rng: &mut GameRng,
+        preferred: &'static str,
+    ) -> &'static str {
+        if !self.hallucination() || program.state.game_over {
+            return preferred;
+        }
+        let i = rng.below_on_display_rng(HLIQUIDS.len() as i32 + 1);
+        HLIQUIDS.get(i as usize).copied().unwrap_or(preferred)
+    }
+
     /// Color `preferred`, or a silly one for a hallucinating hero.
     /// C: do_name.c:hcolor()
     pub(crate) fn hallucination_color(

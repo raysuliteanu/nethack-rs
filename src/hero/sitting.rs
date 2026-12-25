@@ -591,7 +591,9 @@ impl Game {
             }
             TT_LAVA => {
                 // Must have fire resistance or they'd be dead already.
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 self.you(&format!("sit in the {lava}!"));
                 if self.hero.has_property(SLIMED) {
                     self.burn_away_slime();
@@ -610,7 +612,9 @@ impl Game {
 
     /// C: sit.c:dosit()
     fn sit_in_water(&mut self) {
-        let water = self.hallucination_liquid("water");
+        let water = self
+            .hero
+            .hallucination_liquid(&self.program, &mut self.rng, "water");
         self.you(&format!("sit in the {water}."));
         let Coord { x, y } = self.hero.position;
         if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREMLIN {
@@ -660,10 +664,14 @@ impl Game {
             Terrain::Ladder => sit_on(self, "ladder"),
             _ if self.level.is_lava(x, y) => {
                 // Must be WWalking.
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 sit_on(self, lava);
                 self.burn_away_slime();
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 if t.likes_lava() {
                     self.print_message_the(&format!("{lava} feels warm."));
                     return ECMD_TIME;

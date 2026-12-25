@@ -333,7 +333,8 @@ impl Game {
                     && sticky
                     && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
-                    self.set_hero_stuck_to(Some(monster));
+                    self.hero
+                        .set_hero_stuck_to(&mut self.display, Some(monster));
                 }
             }
             self.wake_up(monster, true); // Always necessary; also un-mimics mimics.
@@ -444,7 +445,8 @@ impl Game {
             // Must be adjacent; attack via polearm could be from farther away.
             && self.monsters.monster_next_to_hero(&self.hero, monster)
         {
-            self.set_hero_stuck_to(Some(monster));
+            self.hero
+                .set_hero_stuck_to(&mut self.display, Some(monster));
         }
         self.wake_up(monster, false); // Clears mimicking.
         // If hero is blind, wakeup() won't display the monster even though
@@ -998,7 +1000,7 @@ impl Game {
                     && !self.hero.swallowed
                     && !self.creature_type(Creature::Hero).sticks()
                 {
-                    self.set_hero_stuck_to(None);
+                    self.hero.set_hero_stuck_to(&mut self.display, None);
                 }
             }
             // Vorpal Blade hit converted to miss; could be headless monster or
@@ -2411,7 +2413,7 @@ impl Game {
                     } else {
                         let (name, acid) = self.in_call_order(
                             |g| g.monster_name(monster),
-                            |g| g.hallucination_liquid("acid"),
+                            |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
                         );
                         let whose = possessive(&name);
                         self.you(&format!("are splashed by {whose} {acid}!"));

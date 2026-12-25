@@ -574,7 +574,8 @@ impl Game {
             }
             let name = self.monster_name(monster);
             self.you(&format!("grab {name}!"));
-            self.set_hero_stuck_to(Some(monster));
+            self.hero
+                .set_hero_stuck_to(&mut self.display, Some(monster));
             self.silver_rings_sear(monster, silver);
             result = self.form_attack_hits(monster, &attack, special);
         }
@@ -870,7 +871,8 @@ impl Game {
                         .sticks()
                     && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
-                    self.set_hero_stuck_to(Some(monster)); // It's now stuck to you.
+                    self.hero
+                        .set_hero_stuck_to(&mut self.display, Some(monster)); // It's now stuck to you.
                     if barbs {
                         let name = self.monster_name_your(monster);
                         self.your(&format!("barbs stick to {name}!"));
@@ -1335,7 +1337,8 @@ impl Game {
                 let verb = if coils { "coil" } else { "swing" };
                 let name = self.monster_name(monster);
                 self.you(&format!("{verb} yourself around {name}!"));
-                self.set_hero_stuck_to(Some(monster));
+                self.hero
+                    .set_hero_stuck_to(&mut self.display, Some(monster));
             }
         } else if self.hero.stuck_to == Some(monster) && !tail_miss {
             // Monsters don't wear amulets of magical breathing.

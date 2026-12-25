@@ -774,7 +774,8 @@ impl Game {
                         "ooze"
                     }
                 } else if self.hero.underwater {
-                    self.hallucination_liquid("water")
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "water")
                 } else if terrain == Terrain::Cloud {
                     "cloud"
                 } else if self.level.is_tree(terrain) {

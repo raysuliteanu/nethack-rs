@@ -75,7 +75,7 @@ impl Game {
         };
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if !self.hero.swallowed && you.sticks() {
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             let name = self.monster_name(holder);
             self.you(&format!("release {name}."));
             return false;
@@ -504,7 +504,7 @@ impl Game {
         self.free_hero_from_trap(false);
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
-        self.set_hero_stuck_to(None);
+        self.hero.set_hero_stuck_to(&mut self.display, None);
         self.hero.underwater = false;
         self.hero.undetected = false;
         if !self.options.instance_flags.no_followers {

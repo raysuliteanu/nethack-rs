@@ -1803,12 +1803,14 @@ impl crate::game::Game {
             if self.underwater() && !self.topology.is_named(hero_level, "water") {
                 "bottom"
             } else {
-                self.hallucination_liquid("water")
+                self.hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water")
             }
         } else if self.level.is_ice(x, y) {
             "ice"
         } else if self.level.is_lava(x, y) {
-            self.hallucination_liquid("lava")
+            self.hero
+                .hallucination_liquid(&self.program, &mut self.rng, "lava")
         } else if self.level.terrain_at(x, y) == Terrain::DrawbridgeDown {
             "bridge"
         } else if terrain == Terrain::Altar {

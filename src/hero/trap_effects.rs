@@ -1220,7 +1220,9 @@ impl Game {
                     self.hero.trap_turns -= 1;
                     if self.hero.trap_turns & 0xff == 0 {
                         self.hero.trap_turns = 0;
-                        let lava = self.hallucination_liquid("lava");
+                        let lava =
+                            self.hero
+                                .hallucination_liquid(&self.program, &mut self.rng, "lava");
                         match self.hero.steed {
                             Some(steed) => {
                                 let name = self.monster_name_your(steed);
@@ -1705,7 +1707,8 @@ impl Game {
                 self.display.state.update_status = true;
             }
             if self.hero.max_hit_points < least {
-                self.set_max_hit_points(old_most.min(least));
+                self.hero
+                    .set_max_hit_points(&mut self.display, old_most.min(least));
                 if !self.hero.has_property(DRAIN_RES) {
                     self.lose_experience_level(None); // Never fatal.
                 }

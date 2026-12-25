@@ -218,7 +218,9 @@ impl Game {
             || (self.flying() && !self.hero.hero_breathless(&self.catalog));
         if self.is_pool(hero_x, hero_y) {
             if above {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.you(&format!("cannot dive into the {water} to pick things up."));
                 return false;
             } else if !self.underwater() {
@@ -253,7 +255,9 @@ impl Game {
                 Terrain::Sink => self.print_message_the("plumbing connects it to the floor."),
                 Terrain::Grave => self.you("don't need a gravestone.  Yet."),
                 Terrain::Fountain => {
-                    let water = self.hallucination_liquid("water");
+                    let water =
+                        self.hero
+                            .hallucination_liquid(&self.program, &mut self.rng, "water");
                     self.you(&format!("could drink the {water}..."));
                 }
                 Terrain::Door if cell.door_flags & D_ISOPEN != 0 => {

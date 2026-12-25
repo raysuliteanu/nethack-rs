@@ -430,7 +430,8 @@ impl Game {
         self.display.state.update_status = true;
         if self.hero.polymorph_hit_points > self.hero.polymorph_max_hit_points {
             if self.rng.below(17) == 0 {
-                self.set_max_hit_points(self.hero.polymorph_max_hit_points + 1);
+                self.hero
+                    .set_max_hit_points(&mut self.display, self.hero.polymorph_max_hit_points + 1);
             }
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
         } else if self.hero.polymorph_hit_points <= 0 {

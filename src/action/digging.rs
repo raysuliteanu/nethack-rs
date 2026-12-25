@@ -544,7 +544,9 @@ impl Game {
                 self.print_message_the(&format!("{surface} here is too hard to {verb}."));
             }
             DigCheck::WaterLevel => {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.print_message_the(&format!("{water} splashes and subsides."));
             }
             DigCheck::Passed
@@ -1371,7 +1373,9 @@ impl Game {
             } else {
                 "water"
             };
-            let liquid = self.hallucination_liquid(liquid);
+            let liquid = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, liquid);
             self.print_message_the(&format!(
                 "{liquid} sloshes furiously for a moment, then subsides."
             ));
@@ -1580,7 +1584,11 @@ impl Game {
         self.unearth_objects(x, y);
         let lava = liquid == Terrain::LavaPool;
         if let Some(message) = message {
-            let name = self.hallucination_liquid(if lava { "lava" } else { "water" });
+            let name = self.hero.hallucination_liquid(
+                &self.program,
+                &mut self.rng,
+                if lava { "lava" } else { "water" },
+            );
             self.print_message(&message.replacen("%s", name, 1));
         }
         // Handle object damage before hero damage; affects potential bones.

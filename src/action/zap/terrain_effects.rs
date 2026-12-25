@@ -358,7 +358,11 @@ impl Game {
         if terrain == Terrain::Water || (lava_wall && self.rng.below(chance) != 0) {
             // Don't let water walls freeze.
             if see_it {
-                let what = self.hallucination_liquid(if lava_wall { "lava" } else { "water" });
+                let what = self.hero.hallucination_liquid(
+                    &self.program,
+                    &mut self.rng,
+                    if lava_wall { "lava" } else { "water" },
+                );
                 self.print_message_the(&format!("{what} freezes for a moment."));
             } else {
                 self.you_hear("a soft crackling.");
@@ -400,12 +404,16 @@ impl Game {
         self.bury_objects(x, y);
         if see_it {
             if lava {
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 self.message_no_repeat(&format!("The {lava} cools and solidifies."));
             } else if moat {
                 self.message_no_repeat(&format!("The {body} is bridged with ice!"));
             } else {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.message_no_repeat(&format!("The {water} freezes."));
             }
             self.update_location(x, y);

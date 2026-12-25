@@ -174,7 +174,11 @@ impl Game {
         if (self.is_pool(x, y) && (looting || !self.underwater())) || lava {
             // At present, can't loot in water even when Underwater; can tip
             // underwater, but not when over--or stuck in--lava.
-            let liquid = self.hallucination_liquid(if lava { "lava" } else { "water" });
+            let liquid = self.hero.hallucination_liquid(
+                &self.program,
+                &mut self.rng,
+                if lava { "lava" } else { "water" },
+            );
             self.you(&format!(
                 "cannot {verb} things that are deep in the {liquid}."
             ));

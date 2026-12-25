@@ -331,7 +331,7 @@ impl Game {
             self.blessed_fountain_helps();
             return;
         }
-        let water = |g: &mut Self| g.hallucination_liquid("water");
+        let water = |g: &mut Self| g.hero.hallucination_liquid(&g.program, &mut g.rng, "water");
         match fate {
             ..10 => {
                 self.print_message_the("cool draught refreshes you.");
@@ -509,7 +509,9 @@ impl Game {
             17..=20 => {
                 if let Some(object) = object.filter(|&o| self.objects.get(o).cursed) {
                     if !self.hero.blind() {
-                        let water = self.hallucination_liquid("water");
+                        let water =
+                            self.hero
+                                .hallucination_liquid(&self.program, &mut self.rng, "water");
                         self.print_message_the(&format!("{water} glows for a moment."));
                     }
                     self.uncurse(object);
@@ -540,7 +542,9 @@ impl Game {
                     let amount = self.rng.roll(below * 2) + 5;
                     self.make_gold(i64::from(amount), hero.x, hero.y);
                     if !self.hero.blind() {
-                        let water = self.hallucination_liquid("water");
+                        let water =
+                            self.hero
+                                .hallucination_liquid(&self.program, &mut self.rng, "water");
                         self.print_message(&format!(
                             "Far below you, you see coins glistening in the {water}."
                         ));
@@ -587,7 +591,9 @@ impl Game {
     fn lady_of_the_lake_acts(&mut self, sword: ObjectId) {
         if self.hero.alignment.kind != 1 {
             // Ha! Trying to cheat her.
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.print_message(&format!(
                 "A freezing mist rises from the {water} and envelopes the sword."
             ));
@@ -674,7 +680,9 @@ impl Game {
         } else {
             ""
         };
-        let water = self.hallucination_liquid("water");
+        let water = self
+            .hero
+            .hallucination_liquid(&self.program, &mut self.rng, "water");
         self.you(&format!("wash your {gloved}{hands} in the {water}."));
         if was_slippery {
             self.make_glib(0);
@@ -715,7 +723,7 @@ impl Game {
             return;
         }
         let hero = self.hero.position;
-        let water = |g: &mut Self| g.hallucination_liquid("water");
+        let water = |g: &mut Self| g.hero.hallucination_liquid(&g.program, &mut g.rng, "water");
         let fate = self.rng.below(20);
         match fate {
             0..=2 => {
@@ -1116,7 +1124,7 @@ impl Game {
         sink_gone: &mut bool,
     ) -> bool {
         let flow = |g: &mut Self, what: &str| {
-            let water = g.hallucination_liquid("water");
+            let water = g.hero.hallucination_liquid(&g.program, &mut g.rng, "water");
             g.print_message_the(&format!("{water} flow {what}."));
         };
         match kind {
@@ -1244,7 +1252,9 @@ impl Game {
                 } else {
                     "cold"
                 };
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.print_message_the(&format!(
                     "{how} {water} faucet flashes brightly for a moment."
                 ));

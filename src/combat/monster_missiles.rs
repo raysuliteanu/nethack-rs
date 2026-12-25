@@ -632,7 +632,7 @@ impl Game {
                 }
             } else if visible {
                 let (acid, name) = self.in_call_order(
-                    |g| g.hallucination_liquid("acid"),
+                    |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
                     |g| g.monster_name(monster),
                 );
                 self.print_message_the(&format!("{acid} burns {name}!"));

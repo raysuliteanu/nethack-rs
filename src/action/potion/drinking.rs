@@ -522,7 +522,9 @@ impl Game {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         if !blessed && !cursed {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.print_message(&format!("This tastes like {water}."));
             self.hero.nutrition += self.rng.roll(10);
             self.update_hunger_state(false);
@@ -535,7 +537,9 @@ impl Game {
         let you = self.catalog.monster_types[self.hero.current_species.index()];
         if align < 0 || you.hates_blessings() || self.hero.hero_is_shifted_vampire(&self.catalog) {
             if blessed {
-                let acid = self.hallucination_liquid("acid");
+                let acid = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
@@ -571,7 +575,9 @@ impl Game {
             }
         } else {
             if align > 0 {
-                let acid = self.hallucination_liquid("acid");
+                let acid = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 let damage = self.rng.dice(2, 6);
                 let damage = self.hero.maybe_half_physical_damage(damage);

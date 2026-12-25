@@ -83,7 +83,7 @@ impl Game {
             let m = self.monsters.get(holder);
             let lets_go = m.tameness != 0 && !self.hero.conflict() && !m.confused;
             if lets_go {
-                self.set_hero_stuck_to(None);
+                self.hero.set_hero_stuck_to(&mut self.display, None);
                 let name = self.monster_name(holder);
                 self.you(&format!("pull free from {name}."));
                 return ECMD_TIME;
@@ -224,7 +224,9 @@ impl Game {
                 }
             }
             TT_LAVA => {
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 self.you(&format!("pull yourself above the {lava}!"));
             }
             TT_BURIEDBALL | TT_INFLOOR => {

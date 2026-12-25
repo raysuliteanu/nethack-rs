@@ -424,7 +424,9 @@ impl Game {
         }
         if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.below(3) == 0)) {
             if in_invent {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.print_message(&format!("Some {water} gets into your {object_text}!"));
                 self.context.loop_state.mentioned_water = !self.hero.hallucination();
             }
@@ -434,7 +436,9 @@ impl Game {
         }
         if waterproof {
             if in_invent && !self.hero.blind() && !self.underwater() {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.print_message_the(&format!("{water} cannot get into your {object_text}."));
                 self.context.loop_state.mentioned_water = !self.hero.hallucination();
                 self.make_known(object_type);

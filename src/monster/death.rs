@@ -14,8 +14,10 @@
 //!
 //! C: mon.c
 
+use crate::display::Display;
 use crate::dungeon::level::ROWNO;
 use crate::dungeon::level::{D_NODOOR, D_TRAPPED, Level};
+use crate::game::Hero;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Clock, Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -911,18 +913,6 @@ impl Game {
         }
     }
 
-    /// The hero is stuck to `monster`, or to nothing.
-    /// C: mon.c:set_ustuck()
-    pub(crate) fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
-        self.display.state.update_status = true;
-        self.hero.stuck_to = monster;
-        self.hero.saved_stuck_to = None;
-        if monster.is_none() {
-            self.hero.swallowed = false;
-            self.hero.swallow_turns = 0;
-        }
-    }
-
     /// The hero's nemesis is dead, at (`x`, `y`).
     /// C: quest.c:nemdead()
     fn quest_nemesis_dies(&mut self, x: i16, y: i16) {
@@ -948,7 +938,7 @@ impl Game {
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         let was_swallowed = self.hero.swallowed;
-        self.set_hero_stuck_to(None);
+        self.hero.set_hero_stuck_to(&mut self.display, None);
         if was_swallowed {
             self.context.death_state.swallower = None;
             let m = self.monsters.get(monster);
@@ -1559,6 +1549,20 @@ impl Game {
             && !self.resists_stoning(creature)
         {
             self.monster_stops_wielding(monster);
+        }
+    }
+}
+
+impl Hero {
+    /// The hero is stuck to `monster`, or to nothing.
+    /// C: mon.c:set_ustuck()
+    pub(crate) fn set_hero_stuck_to(&mut self, display: &mut Display, monster: Option<MonsterId>) {
+        display.state.update_status = true;
+        self.stuck_to = monster;
+        self.saved_stuck_to = None;
+        if monster.is_none() {
+            self.swallowed = false;
+            self.swallow_turns = 0;
         }
     }
 }

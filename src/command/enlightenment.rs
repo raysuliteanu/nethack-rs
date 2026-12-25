@@ -14,6 +14,8 @@
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
+use crate::flags::Flags;
+use crate::game::Hero;
 use crate::game::{Catalog, Game, Options};
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -364,17 +366,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero is female when in their own form, which is what names
-    /// and pictures their other forms go by.
-    /// C macro: you.h:Ugender
-    pub(crate) fn hero_own_form_is_female(&self) -> bool {
-        if self.hero.hero_polymorphed() {
-            self.hero.own_female
-        } else {
-            self.flags.female
-        }
-    }
-
     /// The line about the hero that a stethoscope and probing show.
     /// C: insight.c:ustatusline()
     /// C: insight.c:piousness()
@@ -543,7 +534,7 @@ impl Game {
     fn role_name(&self) -> &'static str {
         let name = &self.hero_extras.role.name;
         name.female
-            .filter(|_| self.hero_own_form_is_female())
+            .filter(|_| self.hero.hero_own_form_is_female(&self.flags))
             .or(name.male)
             .unwrap_or_default()
     }
@@ -553,7 +544,7 @@ impl Game {
     fn report_background(&mut self, report: &Report) {
         let over = report.when.is_over();
         let polymorphed = self.hero.hero_polymorphed();
-        let female = self.hero_own_form_is_female();
+        let female = self.hero.hero_own_form_is_female(&self.flags);
         let gender = |female: bool| GENDERS[usize::from(female)].adjective.unwrap_or_default();
         self.report_line(report, "");
         self.report_line(report, "Background:");
@@ -1368,7 +1359,8 @@ impl Game {
                 let lava = if over {
                     "lava"
                 } else {
-                    self.hallucination_liquid("lava")
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "lava")
                 };
                 return format!("sinking into {lava}");
             }
@@ -2857,6 +2849,19 @@ impl Game {
         self.window.display_window(window, true);
         self.destroy_window(window);
         false
+    }
+}
+
+impl Hero {
+    /// Whether the hero is female when in their own form, which is what names
+    /// and pictures their other forms go by.
+    /// C macro: you.h:Ugender
+    pub(crate) fn hero_own_form_is_female(&self, flags: &Flags) -> bool {
+        if self.hero_polymorphed() {
+            self.own_female
+        } else {
+            flags.female
+        }
     }
 }
 

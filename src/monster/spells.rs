@@ -499,7 +499,8 @@ impl Game {
         }
         let before = self.hero.hit_points;
         let least = self.hero.least_max_hit_points(3);
-        self.set_max_hit_points((most - drain).max(least));
+        self.hero
+            .set_max_hit_points(&mut self.display, (most - drain).max(least));
         // Reduce pending damage if reduction in max HP has lowered hit points.
         damage = self.hero.loss_after_lower_maximum(damage, before);
         self.lose_hit_points(damage, Killer::By(&story));

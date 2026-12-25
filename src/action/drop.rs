@@ -938,7 +938,9 @@ impl Game {
                 self.you("find yourself on dry land again!");
             } else if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
                 let resists = self.resists_fire(crate::monster::traits::Creature::Hero);
-                let lava = self.hallucination_liquid("lava");
+                let lava = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 let end = if resists { '.' } else { '!' };
                 self.you(&format!("are hit by molten {lava}{end}"));
                 self.burn_away_slime();

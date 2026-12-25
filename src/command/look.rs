@@ -163,7 +163,7 @@ impl Game {
             && p.blocked.is_empty()
             && (sense_self || !self.hero.blind());
         let invisible = if invisible { "invisible " } else { "" };
-        let hero_gender = if self.hero_own_form_is_female() {
+        let hero_gender = if self.hero.hero_own_form_is_female(&self.flags) {
             FEMALE
         } else {
             0
@@ -1248,7 +1248,9 @@ impl Game {
             Terrain::LavaWall => ("wall of", "lava"),
             _ => return "water".to_owned(),
         };
-        let liquid = self.hallucination_liquid(liquid);
+        let liquid = self
+            .hero
+            .hallucination_liquid(&self.program, &mut self.rng, liquid);
         format!("{what} {liquid}")
     }
 

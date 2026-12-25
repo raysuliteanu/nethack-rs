@@ -486,7 +486,8 @@ impl Game {
             } else {
                 let who = self.occupant_phrase(&occupant, "fall");
                 let what = if lava {
-                    self.hallucination_liquid("lava")
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "lava")
                 } else {
                     "moat"
                 };
@@ -630,7 +631,8 @@ impl Game {
                 || self.hero.hero_at(near.x, near.y)
             {
                 let liquid = if lava {
-                    self.hallucination_liquid("lava")
+                    self.hero
+                        .hallucination_liquid(&self.program, &mut self.rng, "lava")
                 } else {
                     "moat"
                 };

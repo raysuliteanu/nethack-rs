@@ -548,7 +548,7 @@ impl Game {
         let healed = 50 + 10 * (i32::from(self.current_attribute(A_CON)) / 2);
         let least = self.hero.least_max_hit_points(10);
         if self.hero.max_hit_points < least {
-            self.set_own_max_hit_points(least);
+            self.hero.set_own_max_hit_points(&mut self.display, least);
         }
         self.hero.hit_points = self.hero.max_hit_points.min(healed);
         if self.hero.hero_polymorphed() {
@@ -742,7 +742,10 @@ impl Game {
         if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program.state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.catalog.monster_types[rises_as as usize];
-            let what = an(species_name(&t, self.hero_own_form_is_female()));
+            let what = an(species_name(
+                &t,
+                self.hero.hero_own_form_is_female(&self.flags),
+            ));
             let how = if rises_as == PM_GREEN_SLIME.0 {
                 "revenant persists"
             } else {

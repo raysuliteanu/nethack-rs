@@ -2289,7 +2289,9 @@ impl Game {
         }
         if !self.hero.confusion() {
             if self.underwater() {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.print_message_the(&format!("{water} around you vaporizes violently!"));
             }
             let mut center = self.hero.position;
@@ -2331,7 +2333,9 @@ impl Game {
         }
         let hands = plural(self.hero.body_part(&self.catalog, HAND));
         if self.underwater() {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.print_message(&format!("A little {water} around you vaporizes."));
         } else if self.hero.has_property(FIRE_RES) {
             self.shield_effect(self.hero.position.x, self.hero.position.y);

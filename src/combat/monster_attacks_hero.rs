@@ -339,7 +339,8 @@ impl Game {
                 self.print_message(&format!("Wait, {who}!  That's a {form} named {name}!"));
             }
             if sticky {
-                self.set_hero_stuck_to(Some(monster));
+                self.hero
+                    .set_hero_stuck_to(&mut self.display, Some(monster));
             }
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
             self.hero.appearance = 0;
@@ -1335,7 +1336,10 @@ impl Game {
             // Survived, but with severe reaction.
             let before = self.hero.hit_points;
             let minimum = self.hero.least_max_hit_points(3);
-            self.set_own_max_hit_points((self.hero.max_hit_points - loss / 2).max(minimum));
+            self.hero.set_own_max_hit_points(
+                &mut self.display,
+                (self.hero.max_hit_points - loss / 2).max(minimum),
+            );
             let loss = self.hero.loss_after_lower_maximum(loss, before);
             self.lose_hit_points(loss, killer);
             let constitution_loss = if attribute == A_CON { -3 } else { -1 };

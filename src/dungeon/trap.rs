@@ -1151,7 +1151,7 @@ impl Game {
             let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
             if i == total {
                 // Like "tourist trap".
-                let female = self.hero_own_form_is_female();
+                let female = self.hero.hero_own_form_is_female(&self.flags);
                 let role = if self.rng.below(3) != 0 {
                     let name = &self.hero_extras.role.name;
                     name.female

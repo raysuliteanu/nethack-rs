@@ -578,7 +578,7 @@ impl Game {
         let buf = self.simple_object_names(object);
         let plural = self.objects.get(object).quantity > 1;
         if self.hero.hallucination() {
-            let female = self.hero_own_form_is_female();
+            let female = self.hero.hero_own_form_is_female(&self.flags);
             let role = match self.hero_extras.role.name.female {
                 Some(name) if female => name,
                 _ => self.hero_extras.role.name.male.unwrap_or_default(),

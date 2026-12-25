@@ -162,7 +162,9 @@ impl Game {
             && let Some(top) = pile
         {
             let liquid = if self.is_pool(x, y) { "water" } else { "lava" };
-            let liquid = self.hallucination_liquid(liquid);
+            let liquid = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, liquid);
             let things = self.objects.next_here_chain(pile);
             below = things.len();
             if below == 1 {

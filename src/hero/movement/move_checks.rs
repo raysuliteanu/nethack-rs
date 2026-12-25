@@ -62,7 +62,7 @@ impl Game {
                 let t = &self.catalog.monster_types[self.hero.current_species.index()];
                 let form = crate::object::names::grammar::an(crate::monster::names::species_name(
                     t,
-                    self.hero_own_form_is_female(),
+                    self.hero.hero_own_form_is_female(&self.flags),
                 ));
                 self.you(&format!("are {form}."));
             }

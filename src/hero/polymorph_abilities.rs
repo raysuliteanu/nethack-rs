@@ -504,7 +504,9 @@ impl Game {
             if self.level.terrain_at(x, y) == Terrain::Fountain {
                 self.print_message_the("fountain is not deep enough to hide in.");
             } else {
-                let water = self.hallucination_liquid("water");
+                let water = self
+                    .hero
+                    .hallucination_liquid(&self.program, &mut self.rng, "water");
                 self.there(&format!("is no {water} to hide in here."));
             }
             self.hero.undetected = false;

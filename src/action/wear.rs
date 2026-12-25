@@ -782,7 +782,9 @@ impl Game {
                         .cant_drown()
                     && !self.swimming()
                 {
-                    let water = self.hallucination_liquid("water");
+                    let water =
+                        self.hero
+                            .hallucination_liquid(&self.program, &mut self.rng, "water");
                     self.you(&format!("suddenly inhale an unhealthy amount of {water}!"));
                     learn_it = true; // In case of life-saving.
                     self.hero_enters_water();

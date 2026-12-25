@@ -493,7 +493,9 @@ impl Game {
             self.print_message(&format!("Doing that would probably melt {name}."));
             return Err(true);
         } else if self.is_pool(x, y) && !self.underwater() {
-            let water = self.hallucination_liquid("water");
+            let water = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "water");
             self.print_message_the(&format!("{water} has no lock."));
             return Err(true);
         }

@@ -316,7 +316,7 @@ impl Game {
             i64::from(self.hero.hit_points) * i64::from(most),
             self.hero.max_hit_points,
         );
-        self.set_own_max_hit_points(most);
+        self.hero.set_own_max_hit_points(&mut self.display, most);
 
         // Do the same for spell power.
         let extra = self.hero.max_energy - gained(&self.hero.energy_increases);
@@ -1096,7 +1096,7 @@ impl Game {
             if self.can_spot_monster(holder) {
                 *holder_name = self.monster_name_upper(holder);
             }
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             self.print_message(&format!("{holder_name} loses its grip on you."));
         } else if sticking && !t.sticks() {
             // Was holding but no longer capable of that.
@@ -1124,7 +1124,9 @@ impl Game {
             }
             self.free_hero_from_trap(true);
         } else if t.likes_lava() && trapped(self) && kind == TT_LAVA {
-            let lava = self.hallucination_liquid("lava");
+            let lava = self
+                .hero
+                .hallucination_liquid(&self.program, &mut self.rng, "lava");
             self.print_message_the(&format!("{lava} now feels soothing."));
             self.free_hero_from_trap(true);
         }
@@ -1543,7 +1545,7 @@ impl Game {
             self.impossible("uunstick: no ustuck?");
             return;
         };
-        self.set_hero_stuck_to(None); // Before the message.
+        self.hero.set_hero_stuck_to(&mut self.display, None); // Before the message.
         let name = self.monster_name_upper(monster);
         self.print_message(&format!("{name} is no longer in your clutches."));
     }
@@ -1685,7 +1687,7 @@ impl Game {
                     };
                     let (name, acid) = self.in_call_order(
                         |g| g.monster_name_upper(monster),
-                        |g| g.hallucination_liquid("acid"),
+                        |g| g.hero.hallucination_liquid(&g.program, &mut g.rng, "acid"),
                     );
                     self.print_monster_message(
                         Some(monster),
@@ -1881,7 +1883,10 @@ impl Game {
     /// What the hero's form is called for one of the sex they had before.
     /// C macro: you.h:Ugender()
     pub(crate) fn hero_form_name(&self) -> &'static str {
-        species_name(&self.hero_type(), self.hero_own_form_is_female())
+        species_name(
+            &self.hero_type(),
+            self.hero.hero_own_form_is_female(&self.flags),
+        )
     }
 
     /// Cancelling the hero ends their form, unless it is unchanging. A clay

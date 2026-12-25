@@ -335,7 +335,8 @@ impl Game {
         self.monsters.get_mut(monster).trapped = false; // No longer on old trap.
         self.monsters
             .place_monster(&mut self.level, monster, hero.x, hero.y);
-        self.set_hero_stuck_to(Some(monster));
+        self.hero
+            .set_hero_stuck_to(&mut self.display, Some(monster));
         self.update_location(hero.x, hero.y);
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         if let Some(steed) = self.hero.steed {
@@ -391,7 +392,7 @@ impl Game {
             if self.hero_extras.worn.ball.is_some() {
                 self.place_ball_and_chain();
             }
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             return true;
         }
         let messages = self.interface.windows.message;

@@ -437,12 +437,12 @@ impl Game {
         }
         if !self.monsters.monster_next_to_hero(&self.hero, holder) {
             // Perhaps it fled (or was teleported or ... ).
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             return false;
         }
         if self.catalog.monster_types[self.hero.current_species.index()].sticks() {
             // The monster is stuck to the hero, not the hero to it.
-            self.set_hero_stuck_to(None);
+            self.hero.set_hero_stuck_to(&mut self.display, None);
             let name = self.monster_name_your(holder);
             self.you(&format!("release {name}."));
             return false;
@@ -466,7 +466,7 @@ impl Game {
             self.set_multi_turn(0);
             return true;
         }
-        self.set_hero_stuck_to(None);
+        self.hero.set_hero_stuck_to(&mut self.display, None);
         self.you(&format!("pull free from {name}."));
         false
     }
@@ -1138,7 +1138,11 @@ impl Game {
         }
         if msg && self.flags.mention_walls {
             self.interface.set_message_location(x, y);
-            let liquid = self.hallucination_liquid(if pool { "water" } else { "lava" });
+            let liquid = self.hero.hallucination_liquid(
+                &self.program,
+                &mut self.rng,
+                if pool { "water" } else { "lava" },
+            );
             self.you(&format!("stop at the edge of the {liquid}."));
         }
         true
