@@ -73,7 +73,7 @@ impl Game {
                 let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if self
                     .hero_extras
-                    .hero_wields_artifact(&self.objects, ART_DEMONBANE)
+                    .wields_artifact(&self.objects, ART_DEMONBANE)
                     && t.is_demon()
                 {
                     if self.can_see_monster(monster) {
@@ -281,10 +281,10 @@ impl Game {
     pub(super) fn demon_talks(&mut self, demon: MonsterId) -> bool {
         if self
             .hero_extras
-            .hero_wields_artifact(&self.objects, ART_EXCALIBUR)
+            .wields_artifact(&self.objects, ART_EXCALIBUR)
             || self
                 .hero_extras
-                .hero_wields_artifact(&self.objects, ART_DEMONBANE)
+                .wields_artifact(&self.objects, ART_DEMONBANE)
         {
             if self.can_spot_monster(demon) {
                 let name = self.a_monster_name_upper(demon);

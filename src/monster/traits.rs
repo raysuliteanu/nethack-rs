@@ -26,7 +26,6 @@ use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::monster_type::NATTK;
 use crate::monster::{Monster, MonsterStore};
 use crate::object::ObjectStore;
-use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::AttackKind;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::MonsterType;
@@ -822,19 +821,7 @@ impl HeroExtras {
     /// Whether monsters of type `monster_type` can follow the hero's trail.
     /// C: mondata.c:can_track()
     pub(super) fn can_track(&self, objects: &ObjectStore, monster_type: &MonsterType) -> bool {
-        self.hero_wields_artifact(objects, ART_EXCALIBUR) || monster_type.has_eyes()
-    }
-
-    /// Whether the hero wields artifact `artifact`.
-    /// C macro: obj.h:u_wield_art()
-    pub(super) fn hero_wields_artifact(
-        &self,
-        objects: &ObjectStore,
-        artifact: ArtifactNumber,
-    ) -> bool {
-        self.worn
-            .weapon
-            .is_some_and(|w| ArtifactNumber(i16::from(objects.get(w).artifact)) == artifact)
+        self.wields_artifact(objects, ART_EXCALIBUR) || monster_type.has_eyes()
     }
 }
 
