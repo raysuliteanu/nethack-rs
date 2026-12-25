@@ -1304,11 +1304,10 @@ impl Game {
         if !self.sokoban_rules() {
             return true;
         }
-        self.level
-            .stairs
-            .iter()
-            .find(|s| s.up)
-            .is_some_and(|s| self.monster_sees_location(monster, s.position.x, s.position.y))
+        self.level.stairs.iter().find(|s| s.up).is_some_and(|s| {
+            self.monsters
+                .monster_sees_location(&self.display, monster, s.position.x, s.position.y)
+        })
     }
 
     /// Spider `monster` may spin a web where it is, sooner between walls and
@@ -1469,7 +1468,10 @@ impl Game {
                             continue;
                         }
                     }
-                    if !self.monster_sees_location(monster, x, y) {
+                    if !self
+                        .monsters
+                        .monster_sees_location(&self.display, monster, x, y)
+                    {
                         continue;
                     }
                     let costly = self.is_costly_spot(x, y);
@@ -2341,7 +2343,10 @@ impl Game {
     /// C: monmove.c:stuff_prevents_passage()
     fn belongings_prevent_passage(&self, creature: Creature) -> bool {
         self.objects
-            .object_chain(self.creature_inventory(creature))
+            .object_chain(
+                self.monsters
+                    .creature_inventory(&self.hero_extras, creature),
+            )
             .into_iter()
             .any(|id| {
                 let o = self.objects.get(id);

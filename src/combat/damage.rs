@@ -455,7 +455,10 @@ impl Game {
             species == PM_HIGH_CLERIC
         };
         let (mut negation, mut guarding) = (0, false);
-        for id in self.objects.object_chain(self.creature_inventory(creature)) {
+        for id in self.objects.object_chain(
+            self.monsters
+                .creature_inventory(&self.hero_extras, creature),
+        ) {
             let o = self.objects.get(id);
             // A_can field is only applicable for armor (which must be worn).
             if o.worn_mask.intersects(W_ARMOR) {

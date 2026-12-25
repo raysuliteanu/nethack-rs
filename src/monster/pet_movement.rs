@@ -619,7 +619,10 @@ impl Game {
                     && in_sight
                     && !has_belongings
                     && (!lit(self, old_x, old_y) || lit(self, hero_x, hero_y))
-                    && (kind == MANFOOD || self.monster_sees_location(monster, x, y))
+                    && (kind == MANFOOD
+                        || self
+                            .monsters
+                            .monster_sees_location(&self.display, monster, x, y))
                     && memory.training > self.rng.below(8)
                     && self.monster_can_carry(monster, object) > 0
                 {
@@ -761,7 +764,11 @@ impl Game {
         for _ in 0..max_distance {
             x += dx;
             y += dy;
-            if !is_on_map(x, y) || !self.monster_sees_location(monster, x, y) {
+            if !is_on_map(x, y)
+                || !self
+                    .monsters
+                    .monster_sees_location(&self.display, monster, x, y)
+            {
                 break;
             }
             if (x, y) == (m.believed_hero_position.x, m.believed_hero_position.y) {
@@ -800,7 +807,11 @@ impl Game {
             x += dx;
             y += dy;
             // Off the map, or vision is blocked beyond.
-            if !is_on_map(x, y) || !self.monster_sees_location(monster, x, y) {
+            if !is_on_map(x, y)
+                || !self
+                    .monsters
+                    .monster_sees_location(&self.display, monster, x, y)
+            {
                 return false;
             }
             if m.believed_hero_position == (Coord { x, y }) {

@@ -2609,7 +2609,7 @@ impl Game {
             // flying); 'is_you' gets an explicit check for riding.
             || self
                 .objects
-                .object_chain(self.creature_inventory(creature))
+                .object_chain(self.monsters.creature_inventory(&self.hero_extras, creature))
                 .into_iter()
                 .any(|o| self.objects.get(o).kind == LOADSTONE)
             || (creature.monster().is_some()

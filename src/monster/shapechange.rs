@@ -15,6 +15,7 @@
 //!
 //! C: mon.c
 
+use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
@@ -208,15 +209,6 @@ impl Game {
         species
     }
 
-    /// C: mon.c:isspecmon()
-    fn is_special_monster(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        m.is_shopkeeper
-            || m.is_priest
-            || m.is_guard
-            || m.id == self.hero_extras.quest_status.leader_id
-    }
-
     /// C: mon.c:validspecmon()
     fn valid_special_monster(&self, monster: MonsterId, species: Species) -> bool {
         if species == NON_PM {
@@ -229,7 +221,7 @@ impl Game {
         {
             return false;
         }
-        if self.is_special_monster(monster) {
+        if self.monsters.is_special_monster(&self.hero_extras, monster) {
             let monster_type = &self.catalog.monster_types[species.index()];
             if monster_type.cant_pick_up() || !monster_type.has_head() {
                 return false;
@@ -1109,6 +1101,12 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// C: mon.c:isspecmon()
+    fn is_special_monster(&self, hero_extras: &HeroExtras, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        m.is_shopkeeper || m.is_priest || m.is_guard || m.id == hero_extras.quest_status.leader_id
+    }
+
     /// Monster type `species` if shapechanger `monster` may take that form.
     /// C: mon.c:accept_newcham_form()
     fn accept_new_form(

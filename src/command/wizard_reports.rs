@@ -659,7 +659,11 @@ impl Game {
             let what = match (light.kind, light.id) {
                 (LS_OBJECT, _) => "obj",
                 (LS_MONSTER, LightId::Hero) => "you",
-                (LS_MONSTER, LightId::Monster(m)) if self.monster_is_local(m) => "mon",
+                (LS_MONSTER, LightId::Monster(m))
+                    if self.monsters.monster_is_local(&self.off_level_lists, m) =>
+                {
+                    "mon"
+                }
                 (LS_MONSTER, _) => "<m>", // Migrating.
                 _ => "???",
             };

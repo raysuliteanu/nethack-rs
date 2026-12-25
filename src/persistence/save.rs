@@ -27,8 +27,10 @@ use crate::display::light::{LightId, LightSource};
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, cell_index};
 use crate::game::Clock;
+use crate::game::OffLevelLists;
 use crate::game::{Catalog, Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
+use crate::monster::MonsterStore;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
 use crate::persistence::save_layout::{SaveWriter, SavedLayout};
 use crate::persistence::save_structs::{
@@ -50,7 +52,9 @@ impl Game {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
             (TIMER_OBJECT, TimerArg::Object(o)) => self.object_is_local(o),
-            (TIMER_MONSTER, TimerArg::Monster(m)) => self.monster_is_local(m),
+            (TIMER_MONSTER, TimerArg::Monster(m)) => {
+                self.monsters.monster_is_local(&self.off_level_lists, m)
+            }
             _ => panic!("timer_is_local"),
         }
     }
@@ -63,24 +67,12 @@ impl Game {
         match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
             OBJ_CONTAINED => self.object_is_local(o.container.expect("contained")),
-            OBJ_MINVENT => self.monster_is_local(o.carrier.expect("carried")),
+            OBJ_MINVENT => self
+                .monsters
+                .monster_is_local(&self.off_level_lists, o.carrier.expect("carried")),
             // The hero's inventory and migrating objects go along.
             _ => false,
         }
-    }
-
-    /// Whether monster `monster` is on the current level rather than migrating
-    /// or following the hero.
-    /// C: timeout.c:mon_is_local()
-    pub(crate) fn monster_is_local(&self, monster: MonsterId) -> bool {
-        !self
-            .monsters
-            .monster_chain(self.off_level_lists.migrating_monsters)
-            .contains(&monster)
-            && !self
-                .monsters
-                .monster_chain(self.off_level_lists.following_pets)
-                .contains(&monster)
     }
 
     /// Drops the monsters and objects migrating anywhere but the endgame
@@ -147,6 +139,24 @@ impl Game {
         if let Some(&last) = kept.last() {
             self.objects.get_mut(last).next = None;
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` is on the current level rather than migrating
+    /// or following the hero.
+    /// C: timeout.c:mon_is_local()
+    pub(crate) fn monster_is_local(
+        &self,
+        off_level_lists: &OffLevelLists,
+        monster: MonsterId,
+    ) -> bool {
+        !self
+            .monster_chain(off_level_lists.migrating_monsters)
+            .contains(&monster)
+            && !self
+                .monster_chain(off_level_lists.following_pets)
+                .contains(&monster)
     }
 }
 

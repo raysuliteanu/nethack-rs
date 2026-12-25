@@ -19,6 +19,7 @@
 //! C: mondata.c
 //! C: mon.c
 
+use crate::display::Display;
 use crate::game::Catalog;
 use crate::game::HeroExtras;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -120,22 +121,6 @@ impl Game {
         }
     }
 
-    /// The weapon creature `creature` wields.
-    fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
-        match creature {
-            Creature::Hero => self.hero_extras.worn.weapon,
-            Creature::Monster(id) => self.monsters.get(id).weapon,
-        }
-    }
-
-    /// The first object creature `creature` carries.
-    pub(crate) fn creature_inventory(&self, creature: Creature) -> Option<ObjectId> {
-        match creature {
-            Creature::Hero => self.hero_extras.inventory,
-            Creature::Monster(id) => self.monsters.get(id).inventory,
-        }
-    }
-
     /// What creature `creature` wears in slot `mask` (`W_*`).
     /// C: worn.c:which_armor(), for the hero too
     pub(crate) fn creature_armor(&self, creature: Creature, mask: WornSlots) -> Option<ObjectId> {
@@ -152,18 +137,6 @@ impl Game {
                 _ => None,
             },
         }
-    }
-
-    /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
-    /// C macro: vision.h:m_cansee()
-    pub(super) fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
-        let m = self.monsters.get(monster);
-        self.display.vision.clear_path(
-            i32::from(m.position.x),
-            i32::from(m.position.y),
-            i32::from(x),
-            i32::from(y),
-        )
     }
 
     /// Whether monster `monster` sees the hero.
@@ -185,7 +158,7 @@ impl Game {
     /// from damage type `damage_type`.
     /// C: mondata.c:defended()
     pub(crate) fn is_defended(&self, creature: Creature, damage_type: DamageType) -> bool {
-        let weapon = self.creature_weapon(creature);
+        let weapon = self.monsters.creature_weapon(&self.hero_extras, creature);
         if weapon.is_some_and(|w| {
             self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, damage_type, w)
         }) {
@@ -303,9 +276,13 @@ impl Game {
         {
             return true;
         }
-        if self.creature_weapon(creature).is_some_and(|w| {
-            self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_MAGM, w)
-        }) {
+        if self
+            .monsters
+            .creature_weapon(&self.hero_extras, creature)
+            .is_some_and(|w| {
+                self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_MAGM, w)
+            })
+        {
             return true;
         }
         let mut slots = W_ARMOR | W_ACCESSORY;
@@ -322,7 +299,10 @@ impl Game {
             slots |= W_SWAPWEP;
         }
         self.objects
-            .object_chain(self.creature_inventory(creature))
+            .object_chain(
+                self.monsters
+                    .creature_inventory(&self.hero_extras, creature),
+            )
             .into_iter()
             .any(|id| {
                 let o = self.objects.get(id);
@@ -371,13 +351,19 @@ impl Game {
     /// Whether an artifact keeps light from blinding creature `creature`.
     /// C: mondata.c:resists_blnd_by_arti()
     pub(crate) fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
-        self.creature_weapon(creature).is_some_and(|w| {
-            self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_BLND, w)
-        }) || self
-            .objects
-            .object_chain(self.creature_inventory(creature))
-            .into_iter()
-            .any(|o| self.objects.defends_when_carried(&self.catalog, AD_BLND, o))
+        self.monsters
+            .creature_weapon(&self.hero_extras, creature)
+            .is_some_and(|w| {
+                self.objects.get(w).artifact != 0 && self.objects.defends(&self.catalog, AD_BLND, w)
+            })
+            || self
+                .objects
+                .object_chain(
+                    self.monsters
+                        .creature_inventory(&self.hero_extras, creature),
+                )
+                .into_iter()
+                .any(|o| self.objects.defends_when_carried(&self.catalog, AD_BLND, o))
     }
 
     /// Whether `attacker` (or nobody in particular) can blind `defender` with
@@ -472,7 +458,10 @@ impl Game {
         if check_visor {
             let visor = self
                 .objects
-                .object_chain(self.creature_inventory(defender))
+                .object_chain(
+                    self.monsters
+                        .creature_inventory(&self.hero_extras, defender),
+                )
                 .into_iter()
                 .any(|id| {
                     let o = self.objects.get(id);
@@ -665,7 +654,9 @@ impl Game {
                 continue;
             }
             if nethack_data::support::util::distance_squared(m.position, position) > max_distance
-                || !self.monster_sees_location(id, position.x, position.y)
+                || !self
+                    .monsters
+                    .monster_sees_location(&self.display, id, position.x, position.y)
             {
                 continue;
             }
@@ -724,6 +715,44 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// The weapon creature `creature` wields.
+    fn creature_weapon(&self, hero_extras: &HeroExtras, creature: Creature) -> Option<ObjectId> {
+        match creature {
+            Creature::Hero => hero_extras.worn.weapon,
+            Creature::Monster(id) => self.get(id).weapon,
+        }
+    }
+
+    /// The first object creature `creature` carries.
+    pub(crate) fn creature_inventory(
+        &self,
+        hero_extras: &HeroExtras,
+        creature: Creature,
+    ) -> Option<ObjectId> {
+        match creature {
+            Creature::Hero => hero_extras.inventory,
+            Creature::Monster(id) => self.get(id).inventory,
+        }
+    }
+
+    /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
+    /// C macro: vision.h:m_cansee()
+    pub(super) fn monster_sees_location(
+        &self,
+        display: &Display,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        let m = self.get(monster);
+        display.vision.clear_path(
+            i32::from(m.position.x),
+            i32::from(m.position.y),
+            i32::from(x),
+            i32::from(y),
+        )
+    }
+
     /// Where creature `creature` is.
     pub(crate) fn creature_position(&self, hero: &Hero, creature: Creature) -> (i16, i16) {
         match creature {
