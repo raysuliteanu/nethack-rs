@@ -56,3 +56,6 @@ port (`interface/terminal`) is used through four references, all from
 - Items the other crates use become `pub`; phase 3's rule (the narrowest
   visibility that compiles) is applied again per crate.
 - The oracle, fuzz and verification crates follow the items they use.
+- 2026-12-24: [0022](0022-tty-port-crate.md) narrows the third crate to the
+  tty port; the measurements after phase C showed that the engine uses
+  most of `program/` itself.

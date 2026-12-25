@@ -23,3 +23,4 @@
 | [0019](0019-three-crates.md) | Three crates for the game in stage 2 | accepted |
 | [0020](0020-move-to-nethack-5.0.1.md) | The port moves to NetHack 5.0.1 outright | accepted |
 | [0021](0021-message-output-in-phase-c.md) | Message output keeps taking the game in phase C | accepted |
+| [0022](0022-tty-port-crate.md) | The tty port is the third crate; the command line stays in the engine | accepted |
