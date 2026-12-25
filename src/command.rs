@@ -29,6 +29,7 @@ use crate::game::{Context, Game, Hero, Options};
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
+use crate::object::creation::is_container;
 use crate::program::Program;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::EXTCMDLIST;
@@ -1374,7 +1375,7 @@ impl Game {
             } else if stairs == Some(false) {
                 "down"
             } else if let Some(object) = self.level.visible_object_at(hero.x, hero.y) {
-                if Self::is_container(self.objects.get(object).kind) {
+                if is_container(self.objects.get(object).kind) {
                     "loot"
                 } else {
                     "pickup"

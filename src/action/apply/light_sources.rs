@@ -10,6 +10,7 @@
 //! C: apply.c
 
 use crate::game::{Game, ObjectId};
+use crate::object::creation::is_candle;
 use crate::object::names::grammar::{plural_suffix, verb_tense};
 use nethack_data::support::util::s_suffix;
 use nethack_data::tables::ids::*;
@@ -120,7 +121,7 @@ impl Game {
                 .objects
                 .object_chain(self.hero_extras.inventory)
                 .into_iter()
-                .any(|o| Game::is_candle(self.objects.get(o).kind));
+                .any(|o| is_candle(self.objects.get(o).kind));
             if candles {
                 let name = self.object_name(object);
                 self.print_message(&format!(

@@ -25,6 +25,7 @@ use crate::interface::window_helpers::{
 };
 use crate::monster::body_parts::HAND;
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
@@ -138,7 +139,7 @@ impl Game {
             BULLWHIP => "Lash out with this whip",
             GRAPPLING_HOOK => "Grapple something with this hook",
             BAG_OF_TRICKS if known => "Reach into this bag",
-            _ if Self::is_container(object_type) => "Open this container",
+            _ if is_container(object_type) => "Open this container",
             CAN_OF_GREASE => "Use the can to grease an item",
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => "Use this tool to pick a lock",
             TINNING_KIT => "Use this kit to tin a corpse",
@@ -527,7 +528,7 @@ impl Game {
                 "Take off this armor",
             );
         }
-        if (Self::is_container(object_type) && (o.contents.is_some() || !o.contents_known))
+        if (is_container(object_type) && (o.contents.is_some() || !o.contents_known))
             || (object_type == HORN_OF_PLENTY && (o.special > 0 || !o.known))
         {
             let text = "Tip all the contents out of this container";

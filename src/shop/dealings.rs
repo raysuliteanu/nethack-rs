@@ -23,6 +23,8 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
 use crate::monster::names::{Article, NameSuppression};
 use crate::monster::{BILLSZ, BillState, MonsterStore};
+use crate::object::creation::is_candle;
+use crate::object::inventory::class_heading_text;
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL, ObjectStore};
 use crate::shop::goods::UnpaidPrice;
@@ -1613,7 +1615,7 @@ impl Game {
             || matches!(class, BALL_CLASS | CHAIN_CLASS)
             || offer == 0
             || (class == FOOD_CLASS && eaten)
-            || (Self::is_candle(kind) && age < 20 * base)
+            || (is_candle(kind) && age < 20 * base)
         {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let rest = if contains_gold { " in the rest" } else { "" };
@@ -1936,7 +1938,7 @@ impl Game {
                 }
                 let letter = char::from(o.inventory_letter as u8);
                 if !std::mem::replace(&mut heading, true) {
-                    let text = self.class_heading_text(class, true, false);
+                    let text = class_heading_text(class, true, false);
                     put(self, &text);
                 }
                 let (name, price) = self.unpaid_name_and_price(object);

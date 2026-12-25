@@ -26,9 +26,11 @@ use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
+use crate::monster::creation::monster_uses_items;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
+use crate::object::creation::{is_container, is_magic_bag};
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
 use nethack_data::rng::GameRng;
@@ -1713,7 +1715,7 @@ impl Game {
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             let (kind, charged, cursed) = (o.kind, o.special > 0, o.cursed);
-            let is_open_container = Self::is_container(kind)
+            let is_open_container = is_container(kind)
                 && kind != BAG_OF_TRICKS
                 && !o.locked
                 && !o.trapped
@@ -1779,7 +1781,7 @@ impl Game {
                 continue;
             }
             // C tests for a container, then draws, then the rest.
-            if Self::is_container(kind)
+            if is_container(kind)
                 && kind != BAG_OF_TRICKS
                 && self.rng.below(5) == 0
                 && !self.objects.is_schroedingers_box(id)
@@ -2256,7 +2258,7 @@ impl Game {
         if o.contents.is_none()
             || o.locked
             // Not safe to use a cursed bag of holding.
-            || (Self::is_magic_bag(o.kind) && o.cursed)
+            || (is_magic_bag(o.kind) && o.cursed)
             || self.objects.is_schroedingers_box(container)
         {
             return false;
@@ -2413,12 +2415,7 @@ impl Game {
                 PICK_AXE => t.needs_pick(),
                 UNICORN_HORN => !o.cursed && !t.is_unicorn() && m.species != PM_KI_RIN,
                 FROST_HORN | FIRE_HORN => o.special > 0 && self.can_blow(creature),
-                _ if Self::is_container(kind)
-                    && !(Self::is_magic_bag(kind) && o.cursed)
-                    && !o.locked =>
-                {
-                    true
-                }
+                _ if is_container(kind) && !(is_magic_bag(kind) && o.cursed) && !o.locked => true,
                 EXPENSIVE_CAMERA => o.special > 0,
                 _ => false,
             },
@@ -2728,7 +2725,7 @@ impl Game {
         let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
+        if !monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }
         let mut tries = 0;
@@ -2789,7 +2786,7 @@ impl Game {
         let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
+        if !monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }
         if difficulty < 6 && self.rng.below(30) == 0 {
@@ -2844,7 +2841,7 @@ impl Game {
         let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
+        if !monster_uses_items(&monster_type) {
             return ObjectTypeId(0);
         }
         if difficulty > 7 && self.rng.below(35) == 0 {

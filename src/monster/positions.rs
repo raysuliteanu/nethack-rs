@@ -82,11 +82,6 @@ pub(crate) enum PoisonGasEffect {
 }
 
 impl Game {
-    /// C `NODIAG()`: a grid bug cannot move diagonally.
-    fn cannot_move_diagonally(species: Species) -> bool {
-        species == PM_GRID_BUG
-    }
-
     /// How poison gas affects creature `creature`.
     /// C: mon.c:m_poisongas_ok()
     pub(crate) fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
@@ -226,7 +221,7 @@ impl Game {
         let terrain_here = self.level.terrain_at(x, y);
         let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
-        let no_diagonal = Self::cannot_move_diagonally(m.species);
+        let no_diagonal = cannot_move_diagonally(m.species);
         let mut want_pool = t.symbol == S_EEL;
         let in_air = self.monster_in_air(&m);
         let water_level = self.topology.is_named(self.hero.level, "water");
@@ -597,7 +592,7 @@ impl Game {
         let displaces = at.is_displacer()
             && (!terrain.is_displacer() || a.level > d.level)
             // No displacing a grid bug diagonally.
-            && !(a.position.x != d.position.x && a.position.y != d.position.y && Self::cannot_move_diagonally(d.species))
+            && !(a.position.x != d.position.x && a.position.y != d.position.y && cannot_move_diagonally(d.species))
             // No displacing trapped monsters or multi-location longworms.
             && !d.trapped
             && (d.worm_number == 0 || self.monsters.count_worm_segments(&self.level, defender) == 0)
@@ -630,6 +625,11 @@ impl Game {
     }
 }
 
+/// C `NODIAG()`: a grid bug cannot move diagonally.
+fn cannot_move_diagonally(species: Species) -> bool {
+    species == PM_GRID_BUG
+}
+
 impl MonsterStore {
     /// Puts monster `monster` at (`x`, `y`) on the map.
     ///
@@ -655,7 +655,7 @@ impl MonsterStore {
     pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {
         let m = self.get(monster);
         let distance = nethack_data::support::util::distance_squared(m.position, at);
-        if distance == 2 && Game::cannot_move_diagonally(m.species) {
+        if distance == 2 && cannot_move_diagonally(m.species) {
             return false;
         }
         distance < 3

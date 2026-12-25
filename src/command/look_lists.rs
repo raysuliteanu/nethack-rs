@@ -130,15 +130,6 @@ impl Game {
         self.destroy_window(window);
     }
 
-    /// The title of a list of `what` the hero has seen.
-    fn remembered_title(nearby: bool, what: &str) -> String {
-        if nearby {
-            format!("Nearby seen or remembered {what}:")
-        } else {
-            format!("Seen or remembered {what} on this level:")
-        }
-    }
-
     /// Lists the traps that the hero knows of, or only those `nearby`.
     /// C: pager.c:look_traps()
     pub(super) fn list_shown_traps(&mut self, nearby: bool) {
@@ -170,7 +161,7 @@ impl Game {
                 continue;
             };
             if !any {
-                self.put_list_title(window, &Self::remembered_title(nearby, "traps"));
+                self.put_list_title(window, &remembered_title(nearby, "traps"));
             }
             any = true;
             self.put_list_line(window, at, glyph, false, "  ", &text);
@@ -230,7 +221,7 @@ impl Game {
                 };
             }
             if !any {
-                self.put_list_title(window, &Self::remembered_title(nearby, "engravings"));
+                self.put_list_title(window, &remembered_title(nearby, "engravings"));
             }
             any = true;
             self.put_list_line(window, at, glyph, false, " ", &text);
@@ -359,6 +350,15 @@ impl Game {
             _ => self.show_terrain_code_legend(),
         }
         CommandResult::OK
+    }
+}
+
+/// The title of a list of `what` the hero has seen.
+fn remembered_title(nearby: bool, what: &str) -> String {
+    if nearby {
+        format!("Nearby seen or remembered {what}:")
+    } else {
+        format!("Seen or remembered {what} on this level:")
     }
 }
 

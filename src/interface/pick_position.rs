@@ -622,29 +622,6 @@ impl Game {
         self.destroy_window(window);
     }
 
-    /// The kind of terrain glyph `glyph` shows, for the area filter:
-    /// floor, wall, corridor, water, lava, or 0.
-    /// C: getpos.c:gloc_filter_classify_glyph()
-    fn location_filter_classify_glyph(glyph: i32) -> i32 {
-        if !glyph_is_map_symbol(glyph) {
-            return 0;
-        }
-        let c = glyph_map_symbol(glyph);
-        if is_map_symbol_room(c) || is_map_symbol_furniture(c) {
-            1
-        } else if is_map_symbol_wall(c) || c == S_tree {
-            2
-        } else if is_map_symbol_corridor(c) {
-            3
-        } else if is_map_symbol_water(c) {
-            4
-        } else if is_map_symbol_lava(c) {
-            5
-        } else {
-            0
-        }
-    }
-
     /// The area around the hero for the "in this area" filter: the seen
     /// spots joined to the hero's that look like it.
     /// C: getpos.c:gloc_filter_init()
@@ -677,8 +654,8 @@ impl Game {
                 }
                 let glyph = self.back_to_glyph(x, y);
                 glyph == match_glyph
-                    || Self::location_filter_classify_glyph(glyph)
-                        == Self::location_filter_classify_glyph(match_glyph)
+                    || location_filter_classify_glyph(glyph)
+                        == location_filter_classify_glyph(match_glyph)
             };
             // Without diagonals; the
             // set it marks does not depend on the order it visits spots.
@@ -1379,6 +1356,29 @@ impl Game {
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;
         result
+    }
+}
+
+/// The kind of terrain glyph `glyph` shows, for the area filter:
+/// floor, wall, corridor, water, lava, or 0.
+/// C: getpos.c:gloc_filter_classify_glyph()
+fn location_filter_classify_glyph(glyph: i32) -> i32 {
+    if !glyph_is_map_symbol(glyph) {
+        return 0;
+    }
+    let c = glyph_map_symbol(glyph);
+    if is_map_symbol_room(c) || is_map_symbol_furniture(c) {
+        1
+    } else if is_map_symbol_wall(c) || c == S_tree {
+        2
+    } else if is_map_symbol_corridor(c) {
+        3
+    } else if is_map_symbol_water(c) {
+        4
+    } else if is_map_symbol_lava(c) {
+        5
+    } else {
+        0
     }
 }
 

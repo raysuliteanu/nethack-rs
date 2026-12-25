@@ -17,7 +17,7 @@
 pub mod artifact;
 mod artifact_invocation;
 pub(crate) mod artifact_powers;
-mod container;
+pub(crate) mod container;
 pub mod creation;
 mod discoveries;
 pub(crate) mod erosion;

@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from unixmain.c, earlyarg.c, hack.c,
-// windows.c, unixtty.c, files.c, cfgfiles.c, unixunix.c, allmain.c, version.c,
+// windows.c, files.c, cfgfiles.c, unixunix.c, allmain.c, unixtty.c, version.c,
 // end.c and report.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -8,8 +8,8 @@
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) D. Cohrs, 1993.
-// Copyright (c) Michael Allison, 2006.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) Michael Allison, 2006.
 // Copyright (c) Michael Allison, 2018.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2024
 // NetHack may be freely redistributed.  See license for details.
@@ -168,7 +168,7 @@ impl Game {
                         if asks_for(&argument, 0).is_some() {
                             used = 1;
                         } else if asks_for(&argument, 3).is_some() {
-                            self.dump_enums();
+                            dump_enums();
                         } else if asks_for(&argument, 4).is_some() {
                             dump_glyph_names();
                         } else if asks_for(&argument, 5).is_some() {
@@ -183,9 +183,7 @@ impl Game {
                             self.dump_weights();
                         } else {
                             match option_value(arguments, at, "-directory", true, true) {
-                                None => {
-                                    self.fail_early("Flag -d must be followed by a directory name.")
-                                }
+                                None => fail_early("Flag -d must be followed by a directory name."),
                                 Some((value, count)) if !value.starts_with('e') => {
                                     choices.directory = Some(value);
                                     used = count;
@@ -261,31 +259,6 @@ impl Game {
         }
         self.end_config_errors();
         choices
-    }
-
-    /// C: earlyarg.c:dump_enums()
-    fn dump_enums(&self) -> ! {
-        if let Some(hash) = crate::program::version::GIT_HASH {
-            println!("/* NetHack Git SHA: {hash} */");
-        }
-        for names in nethack_data::tables::ENUM_NAMES {
-            println!("enum {} = {{", names.title);
-            for &(name, value, comment) in names.entries {
-                let comment = if names.as_characters {
-                    let shown = u8::try_from(value).ok().filter(|c| (32..=126).contains(c));
-                    format!("    /* '{}' */", shown.map_or(' ', char::from))
-                } else if let Some(comment) = comment {
-                    format!("    /* {comment} */")
-                } else {
-                    String::new()
-                };
-                println!("    {name:<27} = {value:3},{comment}");
-            }
-            println!("}};");
-            println!();
-        }
-        println!();
-        std::process::exit(0);
     }
 
     /// Lists the weight of every monster's body and every object, by name.
@@ -388,13 +361,6 @@ impl Game {
         std::process::exit(0);
     }
 
-    /// Ends the program before the game, and says why.
-    /// C: unixtty.c:error()
-    fn fail_early(&mut self, why: &str) -> ! {
-        println!("{why}");
-        std::process::exit(1);
-    }
-
     /// Goes to the playground, `directory` if the player gives one. With
     /// `writes`, warns if the scores can't be written there.
     /// C: unixmain.c:chdirx()
@@ -407,7 +373,7 @@ impl Game {
         let directory = directory.unwrap_or(PLAYGROUND);
         if let Err(error) = std::env::set_current_dir(directory) {
             eprintln!("{directory}: {}", crate::program::unix::error_text(&error));
-            self.fail_early(&format!("Cannot chdir to {directory}."));
+            fail_early(&format!("Cannot chdir to {directory}."));
         }
         use crate::program::playground::FileKind;
         let mut playground = crate::program::playground::Playground::directory(".");
@@ -741,6 +707,38 @@ impl Game {
             self.move_loop_core();
         }
     }
+}
+
+/// C: earlyarg.c:dump_enums()
+fn dump_enums() -> ! {
+    if let Some(hash) = crate::program::version::GIT_HASH {
+        println!("/* NetHack Git SHA: {hash} */");
+    }
+    for names in nethack_data::tables::ENUM_NAMES {
+        println!("enum {} = {{", names.title);
+        for &(name, value, comment) in names.entries {
+            let comment = if names.as_characters {
+                let shown = u8::try_from(value).ok().filter(|c| (32..=126).contains(c));
+                format!("    /* '{}' */", shown.map_or(' ', char::from))
+            } else if let Some(comment) = comment {
+                format!("    /* {comment} */")
+            } else {
+                String::new()
+            };
+            println!("    {name:<27} = {value:3},{comment}");
+        }
+        println!("}};");
+        println!();
+    }
+    println!();
+    std::process::exit(0);
+}
+
+/// Ends the program before the game, and says why.
+/// C: unixtty.c:error()
+fn fail_early(why: &str) -> ! {
+    println!("{why}");
+    std::process::exit(1);
 }
 
 impl Program {

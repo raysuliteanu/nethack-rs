@@ -28,6 +28,7 @@ use crate::interface::window_helpers::{
     PICK_ONE, QBUFSZ,
 };
 use crate::object::ObjectStore;
+use crate::object::creation::{is_candle, is_container, is_magic_bag};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
@@ -71,7 +72,7 @@ fn tip_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let o = game.objects.get(object);
     if o.class == COIN_CLASS {
         ObjectSuitability::Exclude
-    } else if Game::is_container(o.kind)
+    } else if is_container(o.kind)
         || (o.kind == HORN_OF_PLENTY
             && o.description_known
             && game.catalog.object_types.types[o.kind.index()].name_known)
@@ -786,7 +787,7 @@ impl Game {
             }
             self.sell_object(object, hero.x, hero.y);
         }
-        if icebox && !Self::age_is_relative(object_type) {
+        if icebox && !age_is_relative(object_type) {
             let moves = self.clock.moves;
             let o = self.objects.get_mut(object);
             o.age = moves - o.age;
@@ -799,7 +800,7 @@ impl Game {
             } else if globby && timed {
                 self.stop_timer(crate::timer::SHRINK_GLOB, arg);
             }
-        } else if Self::is_magic_bag(self.objects.get(container).kind)
+        } else if is_magic_bag(self.objects.get(container).kind)
             && self.objects.magic_bag_explodes(&mut self.rng, object, 0)
         {
             self.object_blows_up_container(object, container, on_floor, was_unpaid);
@@ -880,7 +881,7 @@ impl Game {
     pub(crate) fn removed_from_icebox(&mut self, object: ObjectId) {
         let moves = self.clock.moves;
         let o = self.objects.get_mut(object);
-        if Self::age_is_relative(o.kind) {
+        if age_is_relative(o.kind) {
             return;
         }
         o.age = moves - o.age;
@@ -896,19 +897,6 @@ impl Game {
         } else if o.globby {
             self.start_glob_timeout(object, 0);
         }
-    }
-
-    /// C macro: obj.h:age_is_relative()
-    pub(crate) fn age_is_relative(object_type: ObjectTypeId) -> bool {
-        matches!(
-            object_type,
-            BRASS_LANTERN
-                | OIL_LAMP
-                | CANDELABRUM_OF_INVOCATION
-                | TALLOW_CANDLE
-                | WAX_CANDLE
-                | POT_OIL
-        )
     }
 
     /// Finds out whether the cat in `box_` is alive. Unless it `acts`, nothing
@@ -1024,7 +1012,7 @@ impl Game {
             used = CommandResult::TIME;
         }
         let o = self.objects.get(item);
-        let cursed_magic_bag = Self::is_magic_bag(o.kind) && o.cursed && o.contents.is_some();
+        let cursed_magic_bag = is_magic_bag(o.kind) && o.cursed && o.contents.is_some();
         if cursed_magic_bag {
             // C works out the weight again only if it lost shop goods.
             let loss = self.bag_of_holding_loss(item, held);
@@ -1614,7 +1602,7 @@ impl Game {
 
     /// Lists what container `box_` holds.
     fn container_contents(&mut self, box_: ObjectId) {
-        if !Self::is_container(self.objects.get(box_).kind) {
+        if !is_container(self.objects.get(box_).kind) {
             return;
         }
         if !self.show_contents(&[box_], false) && self.objects.get(box_).kind != BAG_OF_TRICKS {
@@ -1633,7 +1621,7 @@ impl Game {
         let mut any = false;
         for &box_ in boxes {
             let o = self.objects.get(box_);
-            if !Self::is_container(o.kind) && o.kind != STATUE {
+            if !is_container(o.kind) && o.kind != STATUE {
                 continue;
             }
             if !o.contents_known || (identified && !o.lock_known) {
@@ -1742,11 +1730,11 @@ impl Game {
         };
         let o = self.objects.get(contained);
         let object_type = o.kind;
-        if Self::is_container(object_type) || object_type == HORN_OF_PLENTY {
+        if is_container(object_type) || object_type == HORN_OF_PLENTY {
             self.tip_container(contained);
             return CommandResult::TIME;
         }
-        let spillage = if Self::is_candle(object_type) && o.lit {
+        let spillage = if is_candle(object_type) && o.lit {
             Some("wax")
         } else if (object_type == POT_OIL && o.lit)
             || (object_type == OIL_LAMP && o.age != 0)
@@ -1863,7 +1851,7 @@ impl Game {
         let (object_x, object_y) = (o.position.x, o.position.y);
         let source_held = o.location == crate::object::OBJ_INVENT;
         let icebox = o.kind == ICE_BOX;
-        let cursed_magic_bag = Self::is_magic_bag(o.kind) && o.cursed;
+        let cursed_magic_bag = is_magic_bag(o.kind) && o.cursed;
         let contents = self.objects.object_chain(o.contents);
         // Only a carried container can be the target.
         let destination_held = target.is_some();
@@ -1916,7 +1904,7 @@ impl Game {
             let unpriced = i32::from(maybe_shop_goods);
             self.options.instance_flags.suppress_price += unpriced;
             if let Some(t) = target {
-                if Self::is_magic_bag(self.objects.get(t).kind)
+                if is_magic_bag(self.objects.get(t).kind)
                     && self.objects.magic_bag_explodes(&mut self.rng, object, 0)
                 {
                     let his = self.flags.hero_his();
@@ -2071,7 +2059,7 @@ impl Game {
             let o = self.objects.get(object);
             let object_type = o.kind;
             object != box_
-                && Self::is_container(object_type)
+                && is_container(object_type)
                 && !(object_type == BAG_OF_TRICKS
                     && o.description_known
                     && self.catalog.object_types.types[object_type.index()].name_known)
@@ -2191,7 +2179,7 @@ impl Game {
     /// C: apply.c:snuff_candle()
     pub(crate) fn snuff_candle(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let candle = Self::is_candle(o.kind);
+        let candle = is_candle(o.kind);
         if !o.lit || (!candle && o.kind != CANDELABRUM_OF_INVOCATION) {
             return false;
         }
@@ -2212,6 +2200,14 @@ impl Game {
     }
 }
 
+/// C macro: obj.h:age_is_relative()
+pub(crate) fn age_is_relative(object_type: ObjectTypeId) -> bool {
+    matches!(
+        object_type,
+        BRASS_LANTERN | OIL_LAMP | CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE | POT_OIL
+    )
+}
+
 impl Level {
     /// The containers at (`x`, `y`), top first.
     /// C: pickup.c:container_at()
@@ -2219,7 +2215,7 @@ impl Level {
         objects
             .next_here_chain(self.objects_at[crate::dungeon::level::cell_index(x, y)])
             .into_iter()
-            .filter(|&o| Game::is_container(objects.get(o).kind))
+            .filter(|&o| is_container(objects.get(o).kind))
             .collect()
     }
 }
@@ -2252,7 +2248,7 @@ impl ObjectStore {
         if (object_type == WAN_CANCELLATION || object_type == BAG_OF_TRICKS) && special <= 0 {
             return false;
         }
-        if (Game::is_magic_bag(object_type) || object_type == WAN_CANCELLATION)
+        if (is_magic_bag(object_type) || object_type == WAN_CANCELLATION)
             && rng.below(1 << depth_in.min(7)) <= depth_in
         {
             return true;

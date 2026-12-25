@@ -34,6 +34,7 @@ use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, MonsterStore};
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::object::names::grammar::{an, capitalized, make_plural};
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
@@ -2394,7 +2395,7 @@ impl Game {
                             | SKELETON_KEY
                             | LOCK_PICK
                     );
-                !small || (Game::is_container(kind) && o.contents.is_some())
+                !small || (is_container(kind) && o.contents.is_some())
             })
     }
 

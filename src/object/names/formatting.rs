@@ -25,6 +25,7 @@ use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::program::Program;
 use nethack_data::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use nethack_data::tables::ArtifactNumber;
@@ -683,7 +684,7 @@ impl Game {
             prefix = "a ".to_owned();
         }
 
-        let is_container = Self::is_container(o.kind);
+        let is_container = is_container(o.kind);
         let has_contents = o.contents.is_some();
         if contents_known
             && (if o.kind == BAG_OF_TRICKS || o.kind == HORN_OF_PLENTY {
@@ -1906,7 +1907,7 @@ impl ObjectStore {
         {
             return true;
         }
-        if (!o.contents_known && (Game::is_container(o.kind) || o.kind == STATUE))
+        if (!o.contents_known && (is_container(o.kind) || o.kind == STATUE))
             || (!o.lock_known && (LARGE_BOX..=CHEST).contains(&o.kind))
         {
             return true;

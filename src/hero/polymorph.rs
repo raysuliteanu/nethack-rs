@@ -29,6 +29,7 @@
 
 use crate::action::wear::ArmorSlot;
 use crate::combat::monster_attacks_monster::AttackOutcome;
+use crate::combat::monster_attacks_monster::attack_protection;
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
@@ -1803,7 +1804,7 @@ impl Game {
         monster: MonsterId,
         attack: &nethack_data::tables::Attack,
     ) -> AttackOutcome {
-        let protector = Self::attack_protection(attack.kind);
+        let protector = attack_protection(attack.kind);
         let m = self.monsters.get(monster);
         let mut worn = m.worn_mask;
         if m.weapon.is_some() {

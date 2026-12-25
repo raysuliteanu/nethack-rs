@@ -26,6 +26,7 @@ use crate::interface::window_helpers::{
     PICK_ONE,
 };
 use crate::object::ObjectStore;
+use crate::object::inventory::class_heading_text;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::DEF_OC_SYMS;
 use nethack_data::tables::Species;
@@ -836,7 +837,7 @@ impl Game {
                 {
                     let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
                         && self.options.instance_flags.menu_heading_object_symbol;
-                    let heading = self.class_heading_text(c, false, shows_symbol);
+                    let heading = class_heading_text(c, false, shows_symbol);
                     self.add_menu_heading(win, &heading);
                     lines.push(None);
                     printed_type_name = true;
@@ -1075,7 +1076,7 @@ impl Game {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
                 let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
                     && self.options.instance_flags.menu_heading_object_symbol;
-                let name = self.class_heading_text(class, false, shows_symbol);
+                let name = class_heading_text(class, false, shows_symbol);
                 let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(
                     self,

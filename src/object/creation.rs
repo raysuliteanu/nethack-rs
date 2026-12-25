@@ -238,29 +238,6 @@ impl Game {
         self.objects.get_mut(id)
     }
 
-    /// C macro: obj.h:Is_pudding()
-    fn is_pudding(object_type: ObjectTypeId) -> bool {
-        matches!(
-            object_type,
-            GLOB_OF_GRAY_OOZE | GLOB_OF_BROWN_PUDDING | GLOB_OF_GREEN_SLIME | GLOB_OF_BLACK_PUDDING
-        )
-    }
-
-    /// C macro: obj.h:Is_candle()
-    pub(crate) fn is_candle(object_type: ObjectTypeId) -> bool {
-        object_type == TALLOW_CANDLE || object_type == WAX_CANDLE
-    }
-
-    /// C macro: obj.h:Is_container()
-    pub(crate) fn is_container(object_type: ObjectTypeId) -> bool {
-        (LARGE_BOX..=BAG_OF_TRICKS).contains(&object_type)
-    }
-
-    /// C macro: obj.h:Is_mbag()
-    pub(crate) fn is_magic_bag(object_type: ObjectTypeId) -> bool {
-        object_type == BAG_OF_HOLDING || object_type == BAG_OF_TRICKS
-    }
-
     /// Whether a new object may start eroded or erodeproof.
     /// C: mkobj.c:may_generate_eroded()
     fn may_generate_eroded(&self, object: ObjectId) -> bool {
@@ -466,7 +443,7 @@ impl Game {
                     }
                 }
                 if box_type == BAG_OF_HOLDING {
-                    if Self::is_magic_bag(self.object(object).kind) {
+                    if is_magic_bag(self.object(object).kind) {
                         let o = self.object_mut(object);
                         o.kind = SACK;
                         o.special = 0;
@@ -638,7 +615,7 @@ impl Game {
                     CANDY_BAR => self.objects.assign_candy_wrapper(&mut self.rng, object),
                     _ => {}
                 }
-                if Self::is_pudding(object_type) {
+                if is_pudding(object_type) {
                     let weight = self.catalog.class_of_type(object_type).weight;
                     let o = self.object_mut(object);
                     o.globby = true;
@@ -1615,7 +1592,7 @@ impl Game {
         {
             return false;
         }
-        if Self::is_candle(b.kind) && b.age / 25 != a.age / 25 {
+        if is_candle(b.kind) && b.age / 25 != a.age / 25 {
             return false;
         }
         if b.kind == POT_OIL && b.lit {
@@ -2293,6 +2270,29 @@ impl Game {
     }
 }
 
+/// C macro: obj.h:Is_pudding()
+fn is_pudding(object_type: ObjectTypeId) -> bool {
+    matches!(
+        object_type,
+        GLOB_OF_GRAY_OOZE | GLOB_OF_BROWN_PUDDING | GLOB_OF_GREEN_SLIME | GLOB_OF_BLACK_PUDDING
+    )
+}
+
+/// C macro: obj.h:Is_candle()
+pub(crate) fn is_candle(object_type: ObjectTypeId) -> bool {
+    object_type == TALLOW_CANDLE || object_type == WAX_CANDLE
+}
+
+/// C macro: obj.h:Is_container()
+pub(crate) fn is_container(object_type: ObjectTypeId) -> bool {
+    (LARGE_BOX..=BAG_OF_TRICKS).contains(&object_type)
+}
+
+/// C macro: obj.h:Is_mbag()
+pub(crate) fn is_magic_bag(object_type: ObjectTypeId) -> bool {
+    object_type == BAG_OF_HOLDING || object_type == BAG_OF_TRICKS
+}
+
 impl Catalog {
     /// The index and title of the novel called `name`, perhaps with another
     /// spelling; else of novel `index`, if that is one.
@@ -2388,7 +2388,7 @@ impl ObjectStore {
     /// C: mkobj.c:is_flammable()
     pub(crate) fn is_flammable(&self, catalog: &Catalog, object: ObjectId) -> bool {
         let object_type = self.get(object).kind;
-        if Game::is_candle(object_type) {
+        if is_candle(object_type) {
             return false;
         }
         if catalog.class_of_type(object_type).property == FIRE_RES || object_type == WAN_FIRE {
@@ -2452,7 +2452,7 @@ impl ObjectStore {
         {
             description_known = false;
         }
-        if Game::is_pudding(object_type) {
+        if is_pudding(object_type) {
             description_known = true;
         }
         self.get_mut(object).description_known = description_known;
@@ -2528,7 +2528,7 @@ impl ObjectStore {
             return o.weight as i32;
         }
         let is_species = (0..i32::from(NUMMONS)).contains(&o.corpse_species);
-        if Game::is_container(o.kind) || o.kind == STATUE {
+        if is_container(o.kind) || o.kind == STATUE {
             if o.kind == STATUE && is_species {
                 let m = &catalog.monster_types[o.corpse_species as usize];
                 let monster_size = i32::from(m.size);

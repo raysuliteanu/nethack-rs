@@ -15,6 +15,7 @@
 use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
@@ -422,7 +423,7 @@ impl Game {
             }
             return ErosionOutcome::Greased;
         }
-        if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.below(3) == 0)) {
+        if is_container(object_type) && (!waterproof || (cursed && self.rng.below(3) == 0)) {
             if in_invent {
                 let water = self
                     .hero
@@ -564,7 +565,7 @@ impl Game {
         let luck = self.luck() + 5;
         let o = self.objects.get(object);
         let (kind, class, quantity) = (o.kind, o.class, o.quantity);
-        if Self::is_container(kind) || kind == STATUE {
+        if is_container(kind) || kind == STATUE {
             let chance = match kind {
                 STATUE | ICE_BOX => return false, // Immune.
                 CHEST => 40,

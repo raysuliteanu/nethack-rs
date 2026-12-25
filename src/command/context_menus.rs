@@ -26,6 +26,7 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::lua::selection::Selection;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
+use crate::object::creation::is_container;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::EXTCMDLIST;
 use nethack_data::tables::ids::{
@@ -243,7 +244,7 @@ impl Game {
             add(SpotAction::PickUp, &format!("Pick up {name}"));
             let o = self.objects.get(object);
             let (kind, class) = (o.kind, o.class);
-            if Game::is_container(kind) {
+            if is_container(kind) {
                 let name = self.full_object_name(object);
                 add(SpotAction::Loot, &format!("Loot {name}"));
                 let name = self.full_object_name(object);

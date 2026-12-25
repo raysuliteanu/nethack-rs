@@ -14,6 +14,7 @@
 //! C: uhitm.c
 
 use crate::combat::monster_attacks_monster::AttackOutcome;
+use crate::combat::monster_attacks_monster::attack_protection;
 use crate::combat::monster_missiles::exclamation;
 use crate::game::Hero;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
@@ -2441,7 +2442,7 @@ impl Game {
                 let protection = if kind == AT_MAGC {
                     W_ARMG
                 } else {
-                    Self::attack_protection(kind)
+                    attack_protection(kind)
                 };
                 let w = &self.hero_extras.worn;
                 const CLOAK_AND_GLOVES: WornSlots = W_ARMC.union(W_ARMG);

@@ -36,6 +36,7 @@ use crate::interface::window_helpers::{
     PICK_NONE, PICK_ONE,
 };
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::object::names::grammar::{an, verb_tense};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -236,7 +237,7 @@ impl Game {
                     && (object_type == BAG_OF_TRICKS || object_type == HORN_OF_PLENTY)
                 {
                     2
-                } else if Self::is_container(object_type) {
+                } else if is_container(object_type) {
                     1
                 } else if matches!(
                     object_type,
@@ -559,20 +560,6 @@ impl Game {
         count
     }
 
-    /// The inventory heading for object class `let_`.
-    /// C: invent.c:let_to_name()
-    pub(crate) fn class_heading_text(&self, let_: i8, unpaid: bool, show_symbol: bool) -> String {
-        let class_name = CLASS_NAMES[let_ as usize];
-        let unpaid = if unpaid { "Unpaid " } else { "" };
-        if !show_symbol {
-            return format!("{unpaid}{class_name}");
-        }
-        // C pads to eight, but leaves room for one more.
-        let padding = 7usize.saturating_sub(class_name.len());
-        let symbol = char::from(nethack_data::tables::DEF_OC_SYMS[let_ as usize].symbol as u8);
-        format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
-    }
-
     /// Shows the inventory, or only `lets` of it (and `extra_choice`, for
     /// bare hands, if `allow_extra`), as a menu to pick from. Returns the
     /// letter picked, 0 for none or ESC when dismissed, and the count
@@ -723,7 +710,7 @@ impl Game {
                     let shows_symbol =
                         want_reply && self.options.instance_flags.menu_heading_object_symbol;
                     let class = class.expect("sortpack");
-                    let header = self.class_heading_text(class, false, shows_symbol);
+                    let header = class_heading_text(class, false, shows_symbol);
                     self.add_menu_heading(win, &header);
                     lines.push(0);
                     things.push(None);
@@ -1606,7 +1593,7 @@ impl Game {
                     continue;
                 }
                 if let Some(c) = class.filter(|_| std::mem::take(&mut first)) {
-                    let heading = self.class_heading_text(c, false, false);
+                    let heading = class_heading_text(c, false, false);
                     self.add_menu_heading(win, &heading);
                     lines.push(0);
                 }
@@ -2059,6 +2046,20 @@ impl Game {
         self.options.suspend_message_rules(false, HIDING);
         result
     }
+}
+
+/// The inventory heading for object class `let_`.
+/// C: invent.c:let_to_name()
+pub(crate) fn class_heading_text(let_: i8, unpaid: bool, show_symbol: bool) -> String {
+    let class_name = CLASS_NAMES[let_ as usize];
+    let unpaid = if unpaid { "Unpaid " } else { "" };
+    if !show_symbol {
+        return format!("{unpaid}{class_name}");
+    }
+    // C pads to eight, but leaves room for one more.
+    let padding = 7usize.saturating_sub(class_name.len());
+    let symbol = char::from(nethack_data::tables::DEF_OC_SYMS[let_ as usize].symbol as u8);
+    format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
 }
 
 impl DungeonTopology {

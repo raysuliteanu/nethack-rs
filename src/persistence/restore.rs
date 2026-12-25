@@ -35,6 +35,7 @@ use crate::game::{
 use crate::hero::movement::{OVERLOADED, UNENCUMBERED};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{MON_MIGRATING, MON_PARKED, Monster, MonsterExtensions, TERRAIN_FALLOUT_MASK};
+use crate::object::container::age_is_relative;
 use crate::object::names::Fruit;
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
 use crate::persistence::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
@@ -242,7 +243,7 @@ impl Game {
                         None => self.impossible("no old fruit?"),
                     }
                 }
-                if !frozen && !Self::age_is_relative(kind) {
+                if !frozen && !age_is_relative(kind) {
                     let away = self.clock.moves.wrapping_sub(self.clock.level_left_at);
                     object.age = object.age.wrapping_add(away);
                 }

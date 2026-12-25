@@ -2552,12 +2552,6 @@ impl Game {
         true
     }
 
-    /// The heading for the creatures of class `symbol`.
-    fn class_heading(&self, symbol: i8) -> String {
-        let text = DEF_MONSYMS[symbol as usize].explanation;
-        capitalized(text.unwrap_or_default().to_owned())
-    }
-
     /// The `#vanquished` command.
     /// C: insight.c:dovanquished()
     pub(super) fn vanquished_command(&mut self) -> crate::command::CommandResult {
@@ -2640,7 +2634,7 @@ impl Game {
                 let text = if rider {
                     "Rider".to_owned()
                 } else {
-                    self.class_heading(t.symbol)
+                    class_heading(t.symbol)
                 };
                 after_rider = rider;
                 self.window.put_string(window, heading, &text);
@@ -2799,7 +2793,7 @@ impl Game {
         for i in species {
             let t = self.catalog.monster_types[i];
             if by_class && last_class != Some(t.symbol) {
-                let text = self.class_heading(t.symbol);
+                let text = class_heading(t.symbol);
                 self.window.put_string(window, heading, &text);
                 last_class = Some(t.symbol);
             }
@@ -2822,6 +2816,12 @@ impl Game {
         self.destroy_window(window);
         false
     }
+}
+
+/// The heading for the creatures of class `symbol`.
+fn class_heading(symbol: i8) -> String {
+    let text = DEF_MONSYMS[symbol as usize].explanation;
+    capitalized(text.unwrap_or_default().to_owned())
 }
 
 impl Clock {

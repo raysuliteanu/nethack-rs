@@ -19,6 +19,7 @@ use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
 };
+use crate::object::inventory::class_heading_text;
 use nethack_data::tables::ids::*;
 use nethack_data::tables::{ArtifactNumber, ObjectTypeId};
 
@@ -242,7 +243,7 @@ impl Game {
             if !found.is_empty() && !across_classes {
                 // Output previous class.
                 self.put_sorted_discoveries(window, &mut sorted);
-                let heading = self.class_heading_text(class, false, false);
+                let heading = class_heading_text(class, false, false);
                 self.put_discovery_heading(window, &heading);
             }
             for kind in found {
@@ -289,7 +290,7 @@ impl Game {
                 .is_empty()
             {
                 let symbol = nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8;
-                let name = self.class_heading_text(class, false, false);
+                let name = class_heading_text(class, false, false);
                 choices.push((Choice::Class(class), symbol, name.to_lowercase()));
             }
         }
@@ -397,7 +398,7 @@ impl Game {
                 }
             }
             Choice::Class(class) => {
-                let name = self.class_heading_text(class, false, false);
+                let name = class_heading_text(class, false, false);
                 let how = match order {
                     b'o' => "order of discovery",
                     b's' => "'sortloot' order",
@@ -471,7 +472,7 @@ impl Game {
                     continue;
                 }
                 if !headed {
-                    let heading = self.class_heading_text(class, false, false);
+                    let heading = class_heading_text(class, false, false);
                     self.add_menu_heading(window, &heading);
                     lines.push(STRANGE_OBJECT);
                     headed = true;

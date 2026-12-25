@@ -752,7 +752,7 @@ impl Game {
             let forward = !target_is_water && self.level.is_clear_path(position, distance, dx, dy);
             let backward = self.level.is_clear_path(position, distance, -dx, -dy);
             if forward && backward {
-                launch = self.path_end(position, distance, dx, dy);
+                launch = path_end(position, distance, dx, dy);
                 success = true;
                 break;
             }
@@ -778,13 +778,6 @@ impl Game {
             y: 2 * position.y - launch.y,
         };
         (launch, launch2)
-    }
-
-    fn path_end(&self, start: Coord, distance: i32, dx: i16, dy: i16) -> Coord {
-        Coord {
-            x: start.x + distance as i16 * dx,
-            y: start.y + distance as i16 * dy,
-        }
     }
 
     /// C: mklev.c:mktrap_victim()
@@ -907,6 +900,13 @@ impl Game {
         let weight = self.objects.weight(&self.catalog, statue) as u32;
         self.objects.get_mut(statue).weight = weight;
         self.remove_monster(temporary);
+    }
+}
+
+fn path_end(start: Coord, distance: i32, dx: i16, dy: i16) -> Coord {
+    Coord {
+        x: start.x + distance as i16 * dx,
+        y: start.y + distance as i16 * dy,
     }
 }
 

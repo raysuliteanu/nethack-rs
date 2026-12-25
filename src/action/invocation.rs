@@ -299,31 +299,6 @@ impl Game {
         }
     }
 
-    /// The places `distance` steps out from `center`, in the order in which
-    /// the invocation changes them. The area is wider than it is high.
-    /// C: mklev.c:mkinvokearea()
-    fn invocation_ring(center: Coord, distance: i16) -> (Vec<Coord>, Vec<Coord>) {
-        let half_width = distance;
-        let half_height = if distance >= 3 {
-            distance - 1
-        } else {
-            distance
-        };
-        let (left, right) = (center.x - half_width, center.x + half_width);
-        let (top, bottom) = (center.y - half_height, center.y + half_height);
-        let rows = if distance == 3 {
-            Vec::new()
-        } else {
-            (left + 1..right)
-                .flat_map(|x| [Coord { x, y: top }, Coord { x, y: bottom }])
-                .collect()
-        };
-        let columns = (top..=bottom)
-            .flat_map(|y| [Coord { x: left, y }, Coord { x: right, y }])
-            .collect();
-        (rows, columns)
-    }
-
     /// The invocation succeeds: makes a stairway down, with fire and a moat
     /// around it.
     /// C: mklev.c:mkinvokearea()
@@ -339,7 +314,7 @@ impl Game {
         };
         let near_walls = breaks(self, &[center])
             || (1..7).any(|distance| {
-                let (rows, columns) = Self::invocation_ring(center, distance);
+                let (rows, columns) = invocation_ring(center, distance);
                 breaks(self, &rows) || breaks(self, &columns)
             });
         if near_walls {
@@ -358,7 +333,7 @@ impl Game {
 
         self.change_invocation_place(center, 0); // Middle, before placing stairs.
         for distance in 1..7 {
-            let (rows, columns) = Self::invocation_ring(center, distance);
+            let (rows, columns) = invocation_ring(center, distance);
             for at in rows.into_iter().chain(columns) {
                 self.change_invocation_place(at, distance);
             }
@@ -456,6 +431,31 @@ impl Game {
         // Display new value of position; could have a monster/object on it.
         self.update_location(x, y);
     }
+}
+
+/// The places `distance` steps out from `center`, in the order in which
+/// the invocation changes them. The area is wider than it is high.
+/// C: mklev.c:mkinvokearea()
+fn invocation_ring(center: Coord, distance: i16) -> (Vec<Coord>, Vec<Coord>) {
+    let half_width = distance;
+    let half_height = if distance >= 3 {
+        distance - 1
+    } else {
+        distance
+    };
+    let (left, right) = (center.x - half_width, center.x + half_width);
+    let (top, bottom) = (center.y - half_height, center.y + half_height);
+    let rows = if distance == 3 {
+        Vec::new()
+    } else {
+        (left + 1..right)
+            .flat_map(|x| [Coord { x, y: top }, Coord { x, y: bottom }])
+            .collect()
+    };
+    let columns = (top..=bottom)
+        .flat_map(|y| [Coord { x: left, y }, Coord { x: right, y }])
+        .collect();
+    (rows, columns)
 }
 
 impl ObjectStore {

@@ -21,6 +21,7 @@ use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::monster::{BILLSZ, BillEntry, BillState, MonsterStore};
+use crate::object::creation::is_candle;
 use crate::object::names::grammar::possessive;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE, OBJ_INVENT, OBJ_MINVENT, OBJ_ONBILL,
@@ -264,7 +265,7 @@ impl Game {
             WAND_CLASS if o.special == -1 => price = 0,
             POTION_CLASS if o.kind == POT_WATER && !o.blessed && !o.cursed => price = 0,
             ARMOR_CLASS | WEAPON_CLASS if o.special > 0 => price += 10 * i64::from(o.special),
-            TOOL_CLASS if Self::is_candle(o.kind) && o.age < 20 * base => price /= 2,
+            TOOL_CLASS if is_candle(o.kind) && o.age < 20 * base => price /= 2,
             _ => {}
         }
         price
@@ -412,7 +413,7 @@ impl Game {
                     && !o.unpaid
                     && o.class != BALL_CLASS
                     && !(o.class == FOOD_CLASS && o.nutrition_left != 0)
-                    && !(Self::is_candle(o.kind) && o.age < 20 * base)
+                    && !(is_candle(o.kind) && o.age < 20 * base)
                 {
                     price += self.buying_price(item, shopkeeper);
                 }
@@ -1294,7 +1295,7 @@ impl Game {
         }
         let dummy = self.copy_object(object);
         let o = self.objects.get_mut(dummy);
-        if Self::is_candle(o.kind) {
+        if is_candle(o.kind) {
             o.lit = false;
         }
         self.add_to_bill(dummy, false, true, true);

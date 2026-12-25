@@ -1475,21 +1475,6 @@ impl Game {
         result
     }
 
-    /// The worn items that protect an attacker's body part that it attacks
-    /// with: none (0) or all (-1).
-    /// C: mhitm.c:attk_protection()
-    pub(crate) fn attack_protection(kind: AttackKind) -> WornSlots {
-        match kind {
-            // No defense needed.
-            AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => WornSlots::all(),
-            AT_CLAW | AT_TUCH | AT_WEAP => W_ARMG,
-            AT_KICK => W_ARMF,
-            AT_BUTT => W_ARMH,
-            AT_HUGS => W_ARMC | W_ARMG, // Attacker needs both to be protected.
-            _ => WornSlots::empty(),    // No defense available.
-        }
-    }
-
     /// Monster `aggressor`'s attack hurts `defender`.
     /// C: mhitm.c:mdamagem()
     fn monster_damages_monster(
@@ -1516,7 +1501,7 @@ impl Game {
             || (damage_type == AD_DGST && d_type.index == i32::from(PM_MEDUSA.0)))
             && !self.resists_stoning(Creature::Monster(aggressor))
         {
-            let protector = Self::attack_protection(kind);
+            let protector = attack_protection(kind);
             let mut worn = self.monsters.get(aggressor).worn_mask;
             // Wielded weapon gives same protection as gloves here.
             if weapon.is_some() {
@@ -2004,6 +1989,21 @@ impl Game {
         } else {
             0
         }
+    }
+}
+
+/// The worn items that protect an attacker's body part that it attacks
+/// with: none (0) or all (-1).
+/// C: mhitm.c:attk_protection()
+pub(crate) fn attack_protection(kind: AttackKind) -> WornSlots {
+    match kind {
+        // No defense needed.
+        AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => WornSlots::all(),
+        AT_CLAW | AT_TUCH | AT_WEAP => W_ARMG,
+        AT_KICK => W_ARMF,
+        AT_BUTT => W_ARMH,
+        AT_HUGS => W_ARMC | W_ARMG, // Attacker needs both to be protected.
+        _ => WornSlots::empty(),    // No defense available.
     }
 }
 

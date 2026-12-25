@@ -18,6 +18,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
+use crate::object::creation::is_container;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
@@ -659,7 +660,7 @@ impl Game {
                 .into_iter()
                 .any(|o| {
                     let o = self.objects.get(o);
-                    Self::is_container(o.kind) && o.trapped
+                    is_container(o.kind) && o.trapped
                 })
     }
 }

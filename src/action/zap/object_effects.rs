@@ -24,6 +24,7 @@ use crate::game::Context;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
+use crate::object::creation::is_container;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -175,7 +176,7 @@ impl Game {
             WAN_PROBING => {
                 result = i32::from(!self.objects.get(object).description_known);
                 self.observe_object(object);
-                if Self::is_container(object_type) || object_type == STATUE {
+                if is_container(object_type) || object_type == STATUE {
                     self.probing_shows_container(object);
                     result = 1;
                 } else if object_type == TIN {

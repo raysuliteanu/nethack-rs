@@ -24,6 +24,7 @@ use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
+use crate::object::creation::{is_container, is_magic_bag};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop::dealings::SellMode;
@@ -560,7 +561,7 @@ impl Game {
         kicked: bool,
     ) {
         let o = self.objects.get(object);
-        if !Self::is_container(o.kind) || Self::is_magic_bag(o.kind) {
+        if !is_container(o.kind) || is_magic_bag(o.kind) {
             return;
         }
         let contents = self.objects.object_chain(o.contents);

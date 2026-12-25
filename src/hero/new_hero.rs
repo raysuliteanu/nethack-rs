@@ -28,6 +28,7 @@ use crate::game::Catalog;
 use crate::game::Context;
 use crate::game::Hero;
 use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
+use crate::object::creation::is_container;
 use crate::object::{OBJ_FREE, OBJ_INVENT, ObjectStore};
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ArtifactNumber;
@@ -1136,7 +1137,7 @@ impl Game {
             o.description_known = true;
             o.buc_known = true;
             o.erosion_proof_known = true;
-            if Self::is_container(object_type) || object_type == STATUE {
+            if is_container(object_type) || object_type == STATUE {
                 o.contents_known = true;
                 o.lock_known = true;
                 o.trapped = false;

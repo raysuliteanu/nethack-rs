@@ -13,6 +13,7 @@ use crate::display::Display;
 use crate::game::LevelExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::ObjectStore;
+use crate::object::creation::is_candle;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::CANDELABRUM_OF_INVOCATION;
 use nethack_data::tables::ids::TALLOW_CANDLE;
@@ -209,7 +210,7 @@ impl Game {
             return;
         };
         let mut new = self.level_extras.lights[i];
-        if Self::is_candle(self.objects.get(source).kind) {
+        if is_candle(self.objects.get(source).kind) {
             self.level_extras.lights[i].range = self.objects.candle_light_range(source);
             new.range = self.objects.candle_light_range(destination);
             self.display.vision.full_recalc = true;

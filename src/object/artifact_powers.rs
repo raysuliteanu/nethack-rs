@@ -20,6 +20,7 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::ObjectStore;
 use crate::object::artifact::ArtifactTouch;
+use crate::object::creation::is_container;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::DamageType;
@@ -275,7 +276,7 @@ impl Game {
             || (o.class == TOOL_CLASS
                 && (o.lit
                     || (o.kind == LEASH && o.corpse_species != 0)
-                    || (Self::is_container(o.kind) && o.contents.is_some())));
+                    || (is_container(o.kind) && o.contents.is_some())));
         let powers = self.objects.is_artifact(object) && {
             let artifact = self.objects.artifact_entry(&self.catalog, object);
             artifact.carried_defense.damage_type != DamageType(0)

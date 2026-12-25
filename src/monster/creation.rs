@@ -313,16 +313,16 @@ impl Game {
         self.set_malign(roamer);
         Some(roamer)
     }
+}
 
-    /// The shared refusal of the three functions that choose an item for a
-    /// monster.
-    pub(super) fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
-        !(monster_type.is_animal()
-            || monster_type.has_attack_type(AT_EXPL)
-            || monster_type.mindless()
-            || monster_type.symbol == S_GHOST
-            || monster_type.symbol == S_KOP)
-    }
+/// The shared refusal of the three functions that choose an item for a
+/// monster.
+pub(super) fn monster_uses_items(monster_type: &MonsterType) -> bool {
+    !(monster_type.is_animal()
+        || monster_type.has_attack_type(AT_EXPL)
+        || monster_type.mindless()
+        || monster_type.symbol == S_GHOST
+        || monster_type.symbol == S_KOP)
 }
 
 impl Hero {
