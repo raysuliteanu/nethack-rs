@@ -343,6 +343,9 @@ impl Game {
             if self.objects.contains(id) {
                 return Err(SaveError::Invalid("repeated object"));
             }
+            if source == LevelSource::Game && !self.could_have_id(id.0) {
+                return Err(SaveError::Invalid("object id"));
+            }
             self.objects.insert(object);
             match previous {
                 Some(previous) => self.objects.get_mut(previous).next = Some(id),
@@ -423,6 +426,9 @@ impl Game {
             if self.monsters.contains(id) {
                 return Err(SaveError::Invalid("repeated monster"));
             }
+            if source == LevelSource::Game && !self.could_have_id(id.0) {
+                return Err(SaveError::Invalid("monster id"));
+            }
             let (is_shopkeeper, is_priest) = (monster.is_shopkeeper, monster.is_priest);
             self.monsters.insert(monster);
             match previous {
@@ -483,6 +489,14 @@ impl Game {
             }
         }
         Ok(first)
+    }
+
+    /// Whether a game's object or monster can have `id`: a new one gets the
+    /// next id, which is above all those in use, and none is 0 (the port
+    /// gives 0 to objects it makes only to show them). Before the game's
+    /// state is read, while the hero is on no level yet, any id can.
+    fn could_have_id(&self, id: u32) -> bool {
+        self.hero.level.level == 0 || (id != 0 && id < self.context.action.next_id)
     }
 
     /// Gives the timers, lights and corpses of bones the new ids of what they
@@ -2193,6 +2207,16 @@ mod tests {
             let save = damaged_save(|g| g.hero.level = LevelAddress { dungeon, level });
             assert_refused(&save, |_| {});
         }
+    }
+
+    /// The next id would be that of an object or monster in use.
+    #[test]
+    fn ids_ahead_of_the_next_one_are_refused() {
+        use nethack_data::tables::ids::LONG_SWORD;
+        let save = damaged_save(|g| g.context.action.next_id = 1);
+        assert_refused(&save, |g| {
+            g.make_object(LONG_SWORD, false, false);
+        });
     }
 
     /// The save file of a new game whose hero also carries an object of
