@@ -727,51 +727,10 @@ impl Game {
         // Update the quest status flags.
         self.check_quest_status(monster);
 
-        let m = self.monsters.get(monster);
-        if !m.can_move || m.strategy.intersects(STRAT_WAITMASK) {
-            let (x, y) = (m.position.x, m.position.y);
-            let talks = m.can_move && m.strategy.intersects(STRAT_CLOSE) && !m.sleeping;
-            if self.hero.hallucination() {
-                self.update_location(x, y);
-            }
-            let hero = self.hero.position;
-            if talks && self.monsters.is_near_monster(monster, hero) {
-                // Give the leaders a chance to speak.
-                self.quest_monster_talks(monster);
-            }
-            return false; // Other frozen monsters can't do anything.
-        }
-        // There is a chance we will wake it.
-        if self.monsters.get(monster).sleeping && !self.disturb_monster(monster) {
-            if self.hero.hallucination() {
-                let m = self.monsters.get(monster);
-                let (x, y) = (m.position.x, m.position.y);
-                self.update_location(x, y);
-            }
+        if self.monster_stays_still(monster) {
             return false;
         }
-        // Not frozen or sleeping: wipe out texts written in the dust.
-        let m = self.monsters.get(monster);
-        let (x, y) = (m.position.x, m.position.y);
-        self.level.wipe_engraving_at(&mut self.rng, x, y, 1, false);
-        // Confused monsters get unconfused with small probability.
-        if self.monsters.get(monster).confused && self.rng.below(50) == 0 {
-            self.monsters.get_mut(monster).confused = false;
-        }
-        // Stunned monsters get un-stunned with larger probability.
-        if self.monsters.get(monster).stunned && self.rng.below(10) == 0 {
-            self.monsters.get_mut(monster).stunned = false;
-        }
-        // Some monsters teleport.
-        if self.monsters.get(monster).fleeing
-            && self.rng.below(40) == 0
-            && t.can_teleport()
-            && !self.monsters.get(monster).is_wizard
-            && !self.no_teleport_level(monster)
-        {
-            if self.relocate_monster_with(monster, RLOC_MSG) {
-                self.leprechaun_stashes_gold(monster);
-            }
+        if self.monster_recovers_or_teleports(monster, &t) {
             return false;
         }
         // Shriekers and Medusa have irregular abilities which must be
@@ -845,26 +804,8 @@ impl Game {
         // If the monster won't attack the hero by itself, and wasn't afraid of
         // them already, look for other things to do. First, wield a weapon.
         let m = self.monsters.get(monster).clone();
-        if (!m.peaceful || self.hero.conflict())
-            && in_range
-            && distance_squared(m.position, m.believed_hero_position) <= 8
-            && t.has_attack_type(AT_WEAP)
-        {
-            // The scared check is necessary. Otherwise a monster that is one
-            // square near the player but fleeing into a wall would keep
-            // switching between pick-axe and weapon.
-            let holds_pick = m
-                .weapon
-                .is_some_and(|w| self.objects.is_pick(&self.catalog, w));
-            if !(scared && holds_pick)
-                && m.weapon_check == NEED_WEAPON
-                && !(m.trapped && !nearby && self.select_ranged_weapon(monster).is_some())
-            {
-                self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
-                if self.monster_wields_item(monster) {
-                    return false;
-                }
-            }
+        if self.monster_wields_for_melee(monster, &m, &t, in_range, nearby, scared) {
+            return false;
         }
         // Killer bees eat royal jelly, and gelatinous cubes what they carry.
         if m.species == PM_KILLER_BEE
@@ -938,36 +879,8 @@ impl Game {
                     }
                 }
                 MonsterMove::Moved => {
-                    // If confused grabber has wandered off, let go.
-                    if self.hero.stuck_to == Some(monster)
-                        && !self.monsters.monster_next_to_hero(&self.hero, monster)
-                    {
-                        self.unstick_monster(monster);
-                    }
-                    let ceiling = self.topology.has_ceiling(self.hero.level);
-                    if t.grounded(ceiling) {
-                        let m = self.monsters.get(monster);
-                        let (x, y) = (m.position.x, m.position.y);
-                        self.disturb_buried_zombies(x, y);
-                    }
-                    // The monster avoided you; it may have frozen instead.
-                    if self.monsters.get(monster).is_helpless() {
-                        return false;
-                    }
-                    // Monsters that can attack from afar go on to.
-                    let ranged = !nearby
-                        && (self.monsters.ranged_attack_available(
-                            &self.catalog,
-                            &mut self.rng,
-                            monster,
-                        ) || t.has_attack_type(AT_WEAP)
-                            || self.find_offensive_item(monster).is_some());
-                    if !ranged {
-                        // An engulfer/grabber checks.
-                        if self.hero.is_engulfed_by(monster) {
-                            return self.monster_attacks_hero(monster);
-                        }
-                        return false;
+                    if let Some(died) = self.monster_after_moving(monster, &t, nearby) {
+                        return died;
                     }
                 }
                 MonsterMove::Died => return true,
@@ -976,6 +889,169 @@ impl Game {
 
         // Now, attack the player if possible: one attack set per monster per
         // move.
+        if self.monster_attacks_if_hostile(monster, &t, status, in_range, scared, panic_attack) {
+            return true;
+        }
+        self.monster_speaks_or_cusses(monster, in_range, nearby);
+        status == MonsterMove::Died
+    }
+
+    /// Whether monster `monster` stays still this turn: frozen, waiting (the
+    /// quest leaders get to speak), or asleep and not woken.
+    /// C: monmove.c:dochug()
+    fn monster_stays_still(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        if !m.can_move || m.strategy.intersects(STRAT_WAITMASK) {
+            let (x, y) = (m.position.x, m.position.y);
+            let talks = m.can_move && m.strategy.intersects(STRAT_CLOSE) && !m.sleeping;
+            if self.hero.hallucination() {
+                self.update_location(x, y);
+            }
+            let hero = self.hero.position;
+            if talks && self.monsters.is_near_monster(monster, hero) {
+                // Give the leaders a chance to speak.
+                self.quest_monster_talks(monster);
+            }
+            return true; // Other frozen monsters can't do anything.
+        }
+        // There is a chance we will wake it.
+        if self.monsters.get(monster).sleeping && !self.disturb_monster(monster) {
+            if self.hero.hallucination() {
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.position.x, m.position.y);
+                self.update_location(x, y);
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Monster `monster` wipes the dust where it is and may get over confusion
+    /// or stunning; true if it teleported away instead of acting.
+    /// C: monmove.c:dochug()
+    fn monster_recovers_or_teleports(
+        &mut self,
+        monster: MonsterId,
+        t: &nethack_data::tables::MonsterType,
+    ) -> bool {
+        // Not frozen or sleeping: wipe out texts written in the dust.
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.position.x, m.position.y);
+        self.level.wipe_engraving_at(&mut self.rng, x, y, 1, false);
+        // Confused monsters get unconfused with small probability.
+        if self.monsters.get(monster).confused && self.rng.below(50) == 0 {
+            self.monsters.get_mut(monster).confused = false;
+        }
+        // Stunned monsters get un-stunned with larger probability.
+        if self.monsters.get(monster).stunned && self.rng.below(10) == 0 {
+            self.monsters.get_mut(monster).stunned = false;
+        }
+        // Some monsters teleport.
+        if self.monsters.get(monster).fleeing
+            && self.rng.below(40) == 0
+            && t.can_teleport()
+            && !self.monsters.get(monster).is_wizard
+            && !self.no_teleport_level(monster)
+        {
+            if self.relocate_monster_with(monster, RLOC_MSG) {
+                self.leprechaun_stashes_gold(monster);
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Monster `monster` (as it was, `m`), hostile and next to where it thinks
+    /// the hero is, wields a melee weapon; true if that took its turn.
+    /// C: monmove.c:dochug()
+    fn monster_wields_for_melee(
+        &mut self,
+        monster: MonsterId,
+        m: &Monster,
+        t: &nethack_data::tables::MonsterType,
+        in_range: bool,
+        nearby: bool,
+        scared: bool,
+    ) -> bool {
+        if (!m.peaceful || self.hero.conflict())
+            && in_range
+            && distance_squared(m.position, m.believed_hero_position) <= 8
+            && t.has_attack_type(AT_WEAP)
+        {
+            // The scared check is necessary. Otherwise a monster that is one
+            // square near the player but fleeing into a wall would keep
+            // switching between pick-axe and weapon.
+            let holds_pick = m
+                .weapon
+                .is_some_and(|w| self.objects.is_pick(&self.catalog, w));
+            if !(scared && holds_pick)
+                && m.weapon_check == NEED_WEAPON
+                && !(m.trapped && !nearby && self.select_ranged_weapon(monster).is_some())
+            {
+                self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
+                if self.monster_wields_item(monster) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// What monster `monster` does after moving: lets go of the hero, wakes
+    /// buried zombies, and attacks from afar or from inside; `Some` with
+    /// whether it died if its turn ends here.
+    /// C: monmove.c:dochug()
+    fn monster_after_moving(
+        &mut self,
+        monster: MonsterId,
+        t: &nethack_data::tables::MonsterType,
+        nearby: bool,
+    ) -> Option<bool> {
+        // If confused grabber has wandered off, let go.
+        if self.hero.stuck_to == Some(monster)
+            && !self.monsters.monster_next_to_hero(&self.hero, monster)
+        {
+            self.unstick_monster(monster);
+        }
+        let ceiling = self.topology.has_ceiling(self.hero.level);
+        if t.grounded(ceiling) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.position.x, m.position.y);
+            self.disturb_buried_zombies(x, y);
+        }
+        // The monster avoided you; it may have frozen instead.
+        if self.monsters.get(monster).is_helpless() {
+            return Some(false);
+        }
+        // Monsters that can attack from afar go on to.
+        let ranged = !nearby
+            && (self
+                .monsters
+                .ranged_attack_available(&self.catalog, &mut self.rng, monster)
+                || t.has_attack_type(AT_WEAP)
+                || self.find_offensive_item(monster).is_some());
+        if !ranged {
+            // An engulfer/grabber checks.
+            if self.hero.is_engulfed_by(monster) {
+                return Some(self.monster_attacks_hero(monster));
+            }
+            return Some(false);
+        }
+        None
+    }
+
+    /// Monster `monster`, if hostile (or in conflict), attacks the hero, and
+    /// a long worm with its tail; true if it died.
+    /// C: monmove.c:dochug()
+    fn monster_attacks_if_hostile(
+        &mut self,
+        monster: MonsterId,
+        t: &nethack_data::tables::MonsterType,
+        status: MonsterMove,
+        in_range: bool,
+        scared: bool,
+        panic_attack: bool,
+    ) -> bool {
         if status != MonsterMove::Done
             && (!self.monsters.get(monster).peaceful
                 || (self.hero.conflict() && !self.resists_conflict(monster)))
@@ -997,6 +1073,12 @@ impl Game {
                 return true; // The worm died.
             }
         }
+        false
+    }
+
+    /// Quest monsters next to the hero speak, and those that cuss may.
+    /// C: monmove.c:dochug()
+    fn monster_speaks_or_cusses(&mut self, monster: MonsterId, in_range: bool, nearby: bool) {
         // Special speeches for quest monsters.
         let m = self.monsters.get(monster);
         if !m.is_helpless() && nearby {
@@ -1013,7 +1095,6 @@ impl Game {
         {
             self.monster_cusses(monster);
         }
-        status == MonsterMove::Died
     }
 
     /// Whether monster `monster` moves before it thinks of attacking.
