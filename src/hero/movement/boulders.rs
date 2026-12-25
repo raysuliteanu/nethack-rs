@@ -335,7 +335,7 @@ impl Game {
                 let cell = self
                     .level
                     .cell_mut(nethack_data::support::coord::Coord { x, y })
-                    .expect("on the map");
+                    .expect("the boulder's trap is on the map");
                 cell.door_flags &= !crate::dungeon::level::W_NONDIGGABLE;
                 cell.can_dig = true;
                 if self.display.vision.can_see_location(x, y) {

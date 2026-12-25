@@ -330,7 +330,7 @@ impl Game {
             self.context.action.spellbook.delay += 1;
         }
         if self.hero.confusion() {
-            self.confused_book(book.expect("a book to be confused by"));
+            self.confused_book(book.expect("study_book() sets the book before it starts learning"));
             self.context.forget_book();
             self.lose_study_time();
             return 0;
@@ -340,7 +340,7 @@ impl Game {
             return 1;
         }
         self.exercise(A_WIS, true);
-        let book = book.expect("a book to learn from");
+        let book = book.expect("study_book() sets the book before it starts learning");
         let mut book_type = self.objects.get(book).kind;
         if book_type == SPE_BOOK_OF_THE_DEAD {
             self.read_book_of_the_dead(book);
@@ -354,7 +354,7 @@ impl Game {
         };
         let i = (0..MAXSPELL)
             .find(|&i| matches!(self.hero_extras.spellbook[i].id, id if id == book_type || id == NO_SPELL))
-            .expect("Too many spells memorized!");
+            .expect("Too many spells memorized!; C reports it with impossible()");
         let known = self.hero_extras.spellbook[i].id == book_type;
         // C `spestudied`
         let studied = self.objects.get(book).use_count;
@@ -465,7 +465,10 @@ impl Game {
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
                 7 => -8 * delay,
-                _ => panic!("Unknown spellbook level {level}, book {};", book_type.0),
+                _ => unreachable!(
+                    "Unknown spellbook level {level}, book {};; C reports it with impossible()",
+                    book_type.0
+                ),
             } as i8;
             let known = self.hero_extras.spell_index(book_type);
             if known.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10) {
@@ -1165,7 +1168,10 @@ impl Game {
                 }
             }
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
-            _ => panic!("Unknown spell {} attempted.", object_type.0),
+            _ => unreachable!(
+                "Unknown spell {} attempted.; C reports it with impossible()",
+                object_type.0
+            ),
         }
         self.delete_object(pseudo, None);
         CommandResult::TIME
@@ -1664,7 +1670,7 @@ impl HeroExtras {
                 SORTBY_SKL_AL => (skill, 0, name),
                 SORTBY_SKL_LO => (skill, level, name),
                 SORTBY_SKL_HI => (skill, -level, name),
-                _ => unreachable!("a sort mode"),
+                _ => unreachable!("the sort menu offers only these modes"),
             }
         };
         order[..n].sort_by_key(|&i| key(i));

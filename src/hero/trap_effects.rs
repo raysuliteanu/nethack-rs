@@ -1012,7 +1012,7 @@ impl Game {
                 self.objects.remove(book);
             }
             10 => {} // Sometimes nothing happens.
-            _ => unreachable!("a roll of 20"),
+            _ => unreachable!("rnd(20) gives 1 to 20, each matched above"),
         }
     }
 

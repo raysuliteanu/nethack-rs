@@ -315,7 +315,7 @@ impl Game {
         let location = self
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
-            .expect("on the map")
+            .expect("test_move() keeps the hero on the map")
             .terrain;
         if !displaces && !self.may_step_to(x, y, location) {
             return;

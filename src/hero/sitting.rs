@@ -67,7 +67,10 @@ impl Game {
 
     /// The throne where the hero is, at (`x`, `y`), is gone.
     fn throne_disappears(&mut self, x: i16, y: i16) {
-        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("the throne is under the hero, on the map");
         cell.terrain = Terrain::Room;
         cell.door_flags = 0;
         self.map_background(x, y, false);

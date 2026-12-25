@@ -625,7 +625,12 @@ impl Game {
                 .is_some_and(|o| self.objects.get(o).erosion_proof)
             && self
                 .objects
-                .get(self.hero_extras.worn.boots.expect("checked"))
+                .get(
+                    self.hero_extras
+                        .worn
+                        .boots
+                        .expect("the boots were checked above"),
+                )
                 .erosion_proof_known
     }
 }

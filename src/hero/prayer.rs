@@ -2479,7 +2479,7 @@ impl Game {
         let artifact = usize::from(self.objects.get(gift).artifact as u8);
         let name = nethack_data::tables::ARTIFACTS[artifact]
             .name
-            .expect("a real artifact");
+            .expect("a god gives only artifacts, which have names");
         let god = self
             .hero_extras
             .alignment_god_name(self.hero.alignment.kind);
@@ -2550,8 +2550,10 @@ impl Game {
             self.hero.change_luck(1);
             let shrine = self.level.altar_flags(&self.hero) & AM_SHRINE;
             let hero = self.hero.position;
-            self.level.cell_mut(hero).expect("on the map").door_flags =
-                crate::lua::des::alignment_to_mask(own) as u8 | shrine;
+            self.level
+                .cell_mut(hero)
+                .expect("the hero is on the map")
+                .door_flags = crate::lua::des::alignment_to_mask(own) as u8 | shrine;
             self.update_location(hero.x, hero.y); // In case Invisible to self.
             if !self.hero.blind() {
                 let color = self.hero.hallucination_color(
@@ -2607,7 +2609,7 @@ impl Game {
             self.print_message_the(&format!("altar is stained with {race} blood."));
             self.level
                 .cell_mut(Coord { x, y })
-                .expect("on the map")
+                .expect("the altar is under the hero, on the map")
                 .door_flags = crate::lua::des::alignment_to_mask(A_CHAOTIC) as u8;
             self.update_location(x, y); // In case Invisible to self.
             self.anger_priest();
@@ -2619,7 +2621,10 @@ impl Game {
                 self.print_message(&format!(
                     "The blood floods the altar, which vanishes in {color} cloud!"
                 ));
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("the altar is under the hero, on the map");
                 cell.terrain = Terrain::Room;
                 cell.door_flags = 0;
                 self.update_location(x, y);
@@ -2817,7 +2822,9 @@ impl HeroExtras {
             1 => self.role.lawful_god,
             0 => self.role.neutral_god,
             -1 => self.role.chaotic_god,
-            _ => panic!("unknown alignment."),
+            _ => unreachable!(
+                "unknown alignment.: alignments are -128 or -1 to 1; C reports others with impossible()"
+            ),
         }
         .unwrap_or_default();
         name.strip_prefix('_').unwrap_or(name)

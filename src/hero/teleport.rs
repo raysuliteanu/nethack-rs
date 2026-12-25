@@ -713,7 +713,9 @@ impl Game {
         } else if Some(here.dungeon) == medusa && depth >= start + count {
             // Go straight to the Valley.
             LevelAddress {
-                dungeon: named(self, "valley").expect("the Valley exists").dungeon,
+                dungeon: named(self, "valley")
+                    .expect("the dungeon has a Valley, which a save file must name")
+                    .dungeon,
                 level: 1,
             }
         } else {
@@ -724,7 +726,7 @@ impl Game {
             } else {
                 named(self, "sanctum")
             }
-            .expect("these levels exist");
+            .expect("the dungeon has these levels, which a save file must name");
             let dungeon = self.topology.dungeon(branch);
             let deepest = dungeon.depth_start.unwrap_or(0) + i32::from(dungeon.level_count) - 1;
             // The way to the sanctum opens with the invocation.

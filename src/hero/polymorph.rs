@@ -82,7 +82,9 @@ enum Settled {
 /// `x / y`, rounded to the nearest.
 /// C: hack.c:rounddiv()
 fn rounded_division(x: i64, y: i32) -> i32 {
-    assert!(y != 0, "division by zero in rounddiv");
+    if y == 0 {
+        crate::end_of_game::game_panic("division by zero in rounddiv");
+    }
     let sign = if (x < 0) != (y < 0) { -1 } else { 1 };
     let (x, y) = (x.unsigned_abs(), u64::from(y.unsigned_abs()));
     let rounded = x / y + u64::from(2 * (x % y) >= y);
@@ -361,7 +363,7 @@ impl Game {
             .filter(|_| female)
             .or(names.male)
             .or(self.hero_extras.race.noun)
-            .expect("a race has a noun");
+            .expect("every race has a noun");
         self.become_person(&format!("You feel like a new {form}!"));
         if new_level != old_level {
             let text = format!("became experience level {new_level} as a new {form}");
@@ -721,13 +723,17 @@ impl Game {
                 return species;
             }
         }
-        unreachable!("the frequencies add up")
+        unreachable!("the roll is at most the total of the frequencies")
     }
 
     /// The hero's dragon armor becomes their skin, as they become a dragon.
     /// C: polyself.c:polyself()
     fn merge_with_armor(&mut self) -> Settled {
-        let armor = self.hero_extras.worn.body_armor.expect("dragon armor");
+        let armor = self
+            .hero_extras
+            .worn
+            .body_armor
+            .expect("callers check for dragon armor");
         let species = armor_to_dragon(self.objects.get(armor).kind);
         // Allow extinct.
         if !self.catalog.genocided(species) {
@@ -799,7 +805,8 @@ impl Game {
         }
         if controllable {
             // C names the gender that the player typed, if any.
-            let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
+            let name = self.catalog.monster_types[species.index()].names[2]
+                .expect("every monster type has a neuter name");
             if self.ask_yes_or_no(&format!("Become {}?", an(name))) != b'y' {
                 return Settled::Cancelled;
             }
@@ -1517,7 +1524,11 @@ impl Game {
         }
         // Dying while being a shifted vampire reverts to human rather than to
         // vampire.
-        let race = self.hero_extras.race.adjective.expect("a race adjective");
+        let race = self
+            .hero_extras
+            .race
+            .adjective
+            .expect("every race has an adjective");
         self.become_person(&format!("You return to {race} form!"));
         if self.hero.hit_points < 1 {
             self.your("old form was not healthy enough to survive.");
@@ -1580,7 +1591,8 @@ impl Game {
             return;
         }
         if self.hero.controls_polymorph(&self.context) {
-            let name = self.catalog.monster_types[lycanthropy.index()].names[2].expect("a name");
+            let name = self.catalog.monster_types[lycanthropy.index()].names[2]
+                .expect("every monster type has a neuter name");
             // Skip "were" prefix to get name of beast.
             let beast = an(name.strip_prefix("were").unwrap_or(name));
             if !self.ask_if(
@@ -2181,7 +2193,7 @@ impl Context {
         let generation = &mut self.loop_state.form_generation;
         *generation = generation
             .checked_add(1)
-            .expect("hero form generation overflow");
+            .expect("a 64-bit count of forms does not overflow in a game");
     }
 }
 

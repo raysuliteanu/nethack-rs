@@ -79,7 +79,11 @@ impl Game {
         let passes = self.hero.has_property(PASSES_WALLS);
         let may_pass = !passes || self.level.may_pass_wall(x, y);
         if !passes || !may_pass {
-            let door_mask = self.level.cell(at).expect("on the map").door_flags;
+            let door_mask = self
+                .level
+                .cell(at)
+                .expect("is_on_map() was checked above")
+                .door_flags;
             let open_door_diagonal =
                 terrain == Terrain::Door && door_mask & D_ISOPEN != 0 && diagonal;
             let mut why = None;
@@ -240,7 +244,7 @@ impl Game {
         let bare = w.shirt.is_none() && w.body_armor.is_none() && w.cloak.is_none();
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.touch_petrifies() && bare {
-            let name = an(t.names[2].expect("a name"));
+            let name = an(t.names[2].expect("every monster type has a neuter name"));
             self.petrify_hero(&format!("bumping into {name}"));
         }
         self.wake_monsters_near(x, y, 10);

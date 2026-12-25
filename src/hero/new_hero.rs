@@ -24,6 +24,7 @@
 //!
 //! C: u_init.c
 
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::Context;
 use crate::game::Hero;
@@ -1444,10 +1445,12 @@ impl Game {
         before: Option<ObjectId>,
     ) -> ObjectId {
         let o = self.objects.get_mut(item);
-        assert!(o.location == OBJ_FREE, "addinv: obj not free");
+        if o.location != OBJ_FREE {
+            game_panic("addinv: obj not free");
+        }
         assert!(
             o.how_lost != LOST_EXPLODING,
-            "an exploding object can't be carried"
+            "callers do not carry an exploding object; C returns no object for one"
         );
         o.no_charge = false;
         if o.contents.is_some() {
@@ -1614,7 +1617,10 @@ impl Game {
         }
         for s in skills.iter_mut() {
             if s.skill != i16::from(P_ISRESTRICTED) {
-                assert!(s.max_skill >= s.skill, "skill_init: curr > max");
+                assert!(
+                    s.max_skill >= s.skill,
+                    "skill_init: curr > max; C reports it with impossible()"
+                );
                 // C practice_needed_to_advance(skill - 1)
                 let level = i32::from(s.skill) - 1;
                 s.advance = (level * level * 20) as u16;
@@ -1673,9 +1679,12 @@ impl Game {
                 || self.hero_extras.spellbook[i].id == object_type
         });
         match i {
-            None => panic!("Too many spells memorized!"),
+            None => unreachable!("Too many spells memorized!; C reports it with impossible()"),
             Some(i) if self.hero_extras.spellbook[i].id != NO_SPELL => {
-                panic!("Spell {} already known.", object_type.0)
+                unreachable!(
+                    "Spell {} already known.; C reports it with impossible()",
+                    object_type.0
+                )
             }
             Some(i) => {
                 self.hero_extras.spellbook[i] = KnownSpell {
@@ -1840,7 +1849,7 @@ impl HeroExtras {
             PM_TOURIST => &SKILL_T,
             PM_VALKYRIE => &SKILL_V,
             PM_WIZARD => &SKILL_W,
-            _ => panic!("No skills found for role"),
+            _ => game_panic("No skills found for role"),
         }
     }
 }

@@ -219,7 +219,7 @@ impl Game {
         let location = *self
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
-            .expect("on the map");
+            .expect("is_on_map() was checked above");
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
             if !self.may_move_into_rock(&location, x, y, dx, dy, mode) {
                 return false;
@@ -282,7 +282,10 @@ impl Game {
                 .worm_crosses(&self.monsters, hero_x, hero_y, x, y)
         {
             if mode == DO_MOVE {
-                let worm = self.level.monster_at_position(hero_x, y).expect("the worm");
+                let worm = self
+                    .level
+                    .monster_at_position(hero_x, y)
+                    .expect("worm_crosses() found a worm there");
                 let name = self.monster_name_your_upper(worm);
                 self.print_message(&format!("{name} is in your way."));
             }
@@ -419,7 +422,11 @@ impl Game {
             })
         {
             if mode == DO_MOVE {
-                let tool = self.hero_extras.worn.weapon.expect("a digging tool");
+                let tool = self
+                    .hero_extras
+                    .worn
+                    .weapon
+                    .expect("the weapon was checked above");
                 self.use_digging_tool(tool);
             }
             return false;

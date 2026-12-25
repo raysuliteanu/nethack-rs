@@ -1060,10 +1060,14 @@ impl Level {
 
 impl HeroExtras {
     fn ball_object(&self) -> ObjectId {
-        self.worn.ball.expect("a punished hero has a ball")
+        self.worn
+            .ball
+            .expect("callers act on a punished hero, who has a ball (restore checks it)")
     }
 
     fn chain_object(&self) -> ObjectId {
-        self.worn.chain.expect("a punished hero has a chain")
+        self.worn
+            .chain
+            .expect("callers act on a punished hero, who has a chain (restore checks it)")
     }
 }

@@ -1731,11 +1731,9 @@ impl Hero {
                 self.skills_advanced -= 1;
                 let skill = SkillKind(self.skill_record.0[self.skills_advanced as usize] as i8);
                 let s = &mut self.weapon_skills[skill.index()].skill;
-                assert!(
-                    *s > i16::from(P_UNSKILLED),
-                    "lose_weapon_skill ({})",
-                    skill.0
-                );
+                if *s <= i16::from(P_UNSKILLED) {
+                    crate::end_of_game::game_panic(format_args!("lose_weapon_skill ({})", skill.0));
+                }
                 *s -= 1;
                 // What is left over of the slots it took.
                 self.skill_slots = self.slots_required(skill) - 1;

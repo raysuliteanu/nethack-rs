@@ -118,7 +118,7 @@ impl Game {
         let you = self.creature_type(Creature::Hero);
         let breath = *you
             .attack_for_damage_type(AT_BREA, None)
-            .expect("the hero's form breathes");
+            .expect("the form breathes; C reports otherwise with impossible()");
         if self.hero.dx == 0 && self.hero.dy == 0 && self.hero.dz == 0 {
             self.hero_breathes_on_self(&breath);
         } else {
@@ -136,7 +136,7 @@ impl Game {
         let you = self.creature_type(Creature::Hero);
         let spit = you
             .attack_for_damage_type(AT_SPIT, None)
-            .expect("the hero's form spits");
+            .expect("the form spits; C reports otherwise with impossible()");
         let blinds = matches!(spit.damage_type, AD_BLND | AD_DRST);
         let kind = if blinds { BLINDING_VENOM } else { ACID_VENOM };
         let venom = self.make_object(kind, true, false);
