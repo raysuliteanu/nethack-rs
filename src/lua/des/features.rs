@@ -22,6 +22,7 @@ use super::{
 use crate::dungeon::level::{
     D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, RoomKind, Terrain,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
 use crate::lua::ffi;
@@ -105,7 +106,7 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 let room = game
                     .level_generation
                     .current_room
-                    .expect("des.door() without a position needs a room");
+                    .expect("C's scripts omit des.door()'s position only inside a room");
                 create_door(game, secret, door_state, position, wall, room);
             } else {
                 let room = game.level_generation.current_room;
@@ -163,7 +164,7 @@ fn create_door(
             || game
                 .level
                 .cell(nethack_data::support::coord::Coord { x, y })
-                .expect("isok")
+                .expect("is_on_map() was checked just before")
                 .terrain
                 .is_obstructed()
     };
@@ -244,7 +245,7 @@ fn create_door(
     // "secret" door's mask; finding the door closes it.
     game.level
         .cell_mut(nethack_data::support::coord::Coord { x, y })
-        .expect("set above")
+        .expect("set_terrain_if_allowed() succeeded, so the spot is on the map")
         .door_flags = (mask & 0x1f) as u8;
 }
 
@@ -323,13 +324,23 @@ fn create_altar(
         .hero
         .script_alignment_mask(&game.topology, &mut game.rng, script_mask)?;
     let position = nethack_data::support::coord::Coord { x, y };
-    game.level.cell_mut(position).expect("set above").door_flags = altar_mask as u8;
+    game.level
+        .cell_mut(position)
+        .expect("set_terrain_if_allowed() succeeded, so the spot is on the map")
+        .door_flags = altar_mask as u8;
     if !room_is_temple || shrine == 0 {
         return Ok(());
     }
     // A shrine or a sanctum.
-    game.init_priest(index.expect("a temple room"), position, shrine > 1);
-    let cell = game.level.cell_mut(position).expect("set above");
+    game.init_priest(
+        index.expect("a temple room has its index, set with room_is_temple above"),
+        position,
+        shrine > 1,
+    );
+    let cell = game
+        .level
+        .cell_mut(position)
+        .expect("set_terrain_if_allowed() succeeded, so the spot is on the map");
     cell.door_flags |= AM_SHRINE;
     if shrine == 2 {
         cell.door_flags |= AM_SANCTUM;
@@ -346,8 +357,8 @@ unsafe fn add_level_region(
     region_name: Option<String>,
 ) {
     unsafe {
-        let [mut x1, mut y1, mut x2, mut y2] =
-            table_region(state, c"region", false).expect("required");
+        let [mut x1, mut y1, mut x2, mut y2] = table_region(state, c"region", false)
+            .expect("a required region is never None: table_region() raises a Lua error");
         let excluded = table_region(state, c"exclude", true);
         let [mut d1, mut e1, mut d2, mut e2] = excluded.unwrap_or([-1; 4]);
         let region_is_level = table_boolean_or(state, c"region_islev", 0) != 0;
@@ -459,7 +470,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         let lava = game
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
-            .expect("isok")
+            .expect("location_coord() without ANY_LOC keeps to the map")
             .terrain
             == Terrain::LavaPool;
         let (horizontal, x2, y2) = match direction {
@@ -471,7 +482,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         let wall = game
             .level
             .cell(nethack_data::support::coord::Coord { x: x2, y: y2 })
-            .expect("on the map")
+            .expect("C's level scripts keep drawbridge walls on the map")
             .terrain;
         if wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall {
             let (a, b) = (
@@ -479,20 +490,41 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
                 nethack_data::support::coord::Coord { x: x2, y: y2 },
             );
             if db_open != 0 {
-                game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
-                let c = game.level.cell_mut(b).expect("on the map");
+                game.level
+                    .cell_mut(a)
+                    .expect("location_coord() without ANY_LOC keeps to the map")
+                    .terrain = Terrain::DrawbridgeDown;
+                let c = game
+                    .level
+                    .cell_mut(b)
+                    .expect("the wall was read above, so it is on the map");
                 c.terrain = Terrain::Door;
                 c.door_flags = D_NODOOR;
             } else {
-                game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeUp;
-                let c = game.level.cell_mut(b).expect("on the map");
+                game.level
+                    .cell_mut(a)
+                    .expect("location_coord() without ANY_LOC keeps to the map")
+                    .terrain = Terrain::DrawbridgeUp;
+                let c = game
+                    .level
+                    .cell_mut(b)
+                    .expect("the wall was read above, so it is on the map");
                 c.terrain = Terrain::DrawbridgeWall;
                 // Drawbridges are non-diggable.
                 c.door_flags = crate::dungeon::level::W_NONDIGGABLE;
             }
-            game.level.cell_mut(a).expect("isok").horizontal = !horizontal;
-            game.level.cell_mut(b).expect("on the map").horizontal = horizontal;
-            let cell = game.level.cell_mut(a).expect("isok");
+            game.level
+                .cell_mut(a)
+                .expect("location_coord() without ANY_LOC keeps to the map")
+                .horizontal = !horizontal;
+            game.level
+                .cell_mut(b)
+                .expect("the wall was read above, so it is on the map")
+                .horizontal = horizontal;
+            let cell = game
+                .level
+                .cell_mut(a)
+                .expect("location_coord() without ANY_LOC keeps to the map");
             cell.door_flags = direction as u8;
             if lava {
                 // C DB_LAVA
@@ -597,7 +629,7 @@ unsafe fn set_wall_property_in_selection(state: *mut ffi::lua_State, prop: u8) -
             let slot = crate::lua::selection::check(state, -1);
             game(state).level_generation.lua_selection_slots[slot]
                 .as_mut()
-                .expect("a live selection")
+                .expect("a selection's userdata keeps its slot filled until it is collected")
                 .iterate()
         } else if argument_count == 0 {
             let mut chosen = crate::lua::selection::Selection::default();
@@ -638,7 +670,8 @@ pub(super) unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) ->
             table_int(state, c"y2", -1),
         );
         if (dx1, dy1, dx2, dy2) == (-1, -1, -1, -1) {
-            [dx1, dy1, dx2, dy2] = table_region(state, c"region", false).expect("required");
+            [dx1, dy1, dx2, dy2] = table_region(state, c"region", false)
+                .expect("a required region is never None: table_region() raises a Lua error");
         }
         let wall_property =
             WPROP2I[table_option(state, c"property", c"nondiggable", &WPROPS) as usize];
@@ -787,7 +820,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         {
             game.level
                 .cell_mut(nethack_data::support::coord::Coord { x, y })
-                .expect("isok")
+                .expect("is_on_map() was checked just before")
                 .terrain = Terrain::Grave;
             game.make_grave_at(Coord { x, y }, text.as_deref());
         }
@@ -903,7 +936,7 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
             let feature_kind = u8::try_from(feature_kind)
                 .ok()
                 .and_then(Terrain::from_c)
-                .expect("a map character");
+                .expect("check_map_char() and the defaults give only terrain kinds");
             if direction == -1 {
                 direction = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.below(4) as usize];
             }
@@ -917,14 +950,14 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
                 let cell = game
                     .level
                     .cell_mut(nethack_data::support::coord::Coord { x, y })
-                    .expect("on the map");
+                    .expect("C's level scripts start mazewalks inside the map's border");
                 cell.terrain = feature_kind;
                 cell.door_flags = 0;
             };
             if game
                 .level
                 .cell(nethack_data::support::coord::Coord { x, y })
-                .expect("on the map")
+                .expect("C's level scripts start mazewalks inside the map's border")
                 .terrain
                 != Terrain::Door
             {
@@ -1010,7 +1043,8 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                         0,
                         x2,
                         y2,
-                        terrain(background_char).expect("a map character"),
+                        terrain(background_char)
+                            .expect("check_map_char() and the defaults give only terrain kinds"),
                     );
                 }
                 2 => game.level.create_maze(
@@ -1035,8 +1069,10 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                     }
                     let ice_pools = game.des_coder().iced_pools;
                     game.make_cave_map(&crate::level_generation::caves::LevelInit {
-                        foreground: terrain(foreground_char).expect("a map character"),
-                        background: terrain(background_char).expect("a map character"),
+                        foreground: terrain(foreground_char)
+                            .expect("check_map_char() and the defaults give only terrain kinds"),
+                        background: terrain(background_char)
+                            .expect("check_map_char() and the defaults give only terrain kinds"),
                         smoothed,
                         joined,
                         lit: lit as i16,
@@ -1076,7 +1112,7 @@ pub(super) unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c
                     .level_generation
                     .level_script
                     .as_mut()
-                    .expect("made above");
+                    .expect("des_coder() above made the level script");
                 if is(b"noteleport") {
                     level.no_teleport = true;
                 } else if is(b"hardfloor") {
@@ -1204,10 +1240,15 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
                 ..hero_level
             };
             let position = nethack_data::support::coord::Coord { x, y };
-            game.level.cell_mut(position).expect("isok").terrain =
-                crate::dungeon::level::Terrain::Ladder;
+            game.level
+                .cell_mut(position)
+                .expect("location_coord() without ANY_LOC keeps to the map")
+                .terrain = crate::dungeon::level::Terrain::Ladder;
             game.level.stairway_add(position, up, true, destination);
-            game.level.cell_mut(position).expect("isok").door_flags = if up {
+            game.level
+                .cell_mut(position)
+                .expect("location_coord() without ANY_LOC keeps to the map")
+                .door_flags = if up {
                 crate::dungeon::level::LA_UP
             } else {
                 crate::dungeon::level::LA_DOWN
@@ -1248,7 +1289,8 @@ pub(super) unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_i
             check_param_table(state);
             let zone_kind =
                 EZ_TYPES2I[table_option(state, c"type", c"teleport", &EZ_TYPES) as usize];
-            let [x1, y1, x2, y2] = table_region(state, c"region", false).expect("not optional");
+            let [x1, y1, x2, y2] = table_region(state, c"region", false)
+                .expect("a required region is never None: table_region() raises a Lua error");
             let game = game(state);
             let room = game.level_generation.current_room;
             let (left_x, top_y) =
@@ -1404,7 +1446,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
                 let cell = game
                     .level
                     .cell_mut(nethack_data::support::coord::Coord { x, y })
-                    .expect("isok");
+                    .expect("is_on_map() was checked just before");
                 if !(Terrain::Stairs..=Terrain::Altar).contains(&cell.terrain) {
                     cell.terrain = kind;
                 }
@@ -1436,7 +1478,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
                     let cell = game
                         .level
                         .cell_mut(nethack_data::support::coord::Coord { x, y })
-                        .expect("isok");
+                        .expect("the cell was read above, so it is on the map");
                     if value != 0 {
                         cell.door_flags |= flag;
                     } else {
@@ -1505,7 +1547,7 @@ pub(super) unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int
             if let Some(slot) = chosen {
                 let points = game.level_generation.lua_selection_slots[slot]
                     .as_mut()
-                    .expect("live selection")
+                    .expect("a selection's userdata keeps its slot filled until it is collected")
                     .iterate();
                 for (x, y) in points {
                     game.selection_set_terrain(x, y, terrain_name, terrain_lit);
@@ -1668,7 +1710,7 @@ fn create_trap(
             let terrain = game
                 .level
                 .cell(nethack_data::support::coord::Coord { x, y })
-                .expect("get_location() keeps to the map")
+                .expect("location_coord() without ANY_LOC keeps to the map")
                 .terrain;
             if !matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
                 break (x, y);
@@ -1719,7 +1761,9 @@ fn free_room_location(
                 break;
             }
             tries += 1;
-            assert!(tries <= 100, "get_free_room_loc:  can't find a place!");
+            if tries > 100 {
+                game_panic("get_free_room_loc:  can't find a place!");
+            }
         }
     }
     (try_x, try_y)
@@ -1749,14 +1793,18 @@ pub(super) unsafe extern "C" fn des_gas_cloud(state: *mut ffi::lua_State) -> c_i
             let Some(slot) = chosen else {
                 game.create_gas_cloud(x, y, 1, damage);
                 if time_to_live > -2 {
-                    let region = game.level.regions.last_mut().expect("the new cloud");
+                    let region = game
+                        .level
+                        .regions
+                        .last_mut()
+                        .expect("create_gas_cloud() always adds its cloud last");
                     region.time_to_live = time_to_live;
                 }
                 return 0;
             };
             let chosen = game.level_generation.lua_selection_slots[slot]
                 .as_mut()
-                .expect("a live selection");
+                .expect("a selection's userdata keeps its slot filled until it is collected");
             // C's selection_getbounds() updates the script's selection.
             chosen.bounds_of();
             let chosen = chosen.clone();
@@ -1773,7 +1821,9 @@ impl Level {
     /// C: sp_lev.c:sel_set_door()
     fn selection_set_door(&mut self, x: i16, y: i16, mut door_flags: i32) {
         let position = nethack_data::support::coord::Coord { x, y };
-        let cell = self.cell_mut(position).expect("isok");
+        let cell = self
+            .cell_mut(position)
+            .expect("des.door() checked that the spot is on the map");
         if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
             cell.terrain = if door_flags & D_SECRET != 0 {
                 Terrain::SecretDoor
@@ -1788,7 +1838,9 @@ impl Level {
             }
         }
         self.set_door_orientation(x, y);
-        self.cell_mut(position).expect("isok").door_flags = door_flags as u8;
+        self.cell_mut(position)
+            .expect("des.door() checked that the spot is on the map")
+            .door_flags = door_flags as u8;
     }
 
     /// Makes a door horizontal if a wall or door is beside it.
@@ -1797,7 +1849,7 @@ impl Level {
         let terrain = |x: i16, y: i16| {
             crate::dungeon::level::is_on_map(x, y).then(|| {
                 self.cell(nethack_data::support::coord::Coord { x, y })
-                    .expect("isok")
+                    .expect("is_on_map() was checked just before")
                     .terrain
             })
         };
@@ -1823,7 +1875,9 @@ impl Level {
             );
         }
         self.cell_mut(nethack_data::support::coord::Coord { x, y })
-            .expect("isok")
+            .expect(
+                "callers pass a cell of the level: a door on the map, or link_doors_rooms()'s scan",
+            )
             .horizontal = (wall_left || wall_right) && !(wall_up && wall_down);
     }
 
@@ -1833,7 +1887,7 @@ impl Level {
     fn selection_set_wall_property(&mut self, x: i16, y: i16, prop: u8) {
         let cell = self
             .cell_mut(nethack_data::support::coord::Coord { x, y })
-            .expect("isok");
+            .expect("callers pass only spots on the map (selections, clamped areas)");
         if cell.terrain <= Terrain::DrawbridgeWall
             || cell.terrain == Terrain::Tree
             || cell.terrain == Terrain::IronBars
@@ -1867,12 +1921,12 @@ impl Level {
             W_NORTH => (1, 0, r.low_x, r.low_y - 1),
             W_EAST => (0, 1, r.high_x + 1, r.low_y),
             W_WEST => (0, 1, r.low_x - 1, r.low_y),
-            _ => panic!("search_door: Bad wall!"),
+            _ => game_panic("search_door: Bad wall!"),
         };
         while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
             let t = self
                 .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
-                .expect("by the room")
+                .expect("a room's walls lie on the map")
                 .terrain;
             if t == Terrain::Door || t == Terrain::SecretDoor {
                 if count <= 0 {
@@ -1896,7 +1950,9 @@ impl Level {
     ) -> (i16, i16) {
         if x < 0 && y < 0 {
             let (found, c) = self.random_room_spot(current_room, rng);
-            assert!(found, "get_room_loc : can't find a place!");
+            if !found {
+                game_panic("get_room_loc : can't find a place!");
+            }
             (c.x, c.y)
         } else {
             let room = self.room(current_room).clone();

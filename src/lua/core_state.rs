@@ -19,6 +19,7 @@ use super::{
     LUA_OK, LUA_TBOOLEAN, LUA_TFUNCTION, LUA_TNIL, LUA_TNUMBER, LUA_TSTRING, LUA_TTABLE, LuaEngine,
     LuaError, LuaState, ffi, protected_call, raise_error, upvalue_game,
 };
+use crate::end_of_game::game_panic;
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
 use crate::hero::new_hero::KnownSpell;
 use nethack_data::tables::ObjectTypeId;
@@ -161,11 +162,9 @@ impl Game {
     /// them again.
     /// C: nhlua.c:get_nh_lua_variables()
     pub(crate) fn core_variables(&mut self) -> Vec<u8> {
-        let core = self
-            .core_script
-            .state
-            .as_ref()
-            .expect("nh luacore not inited");
+        let Some(core) = self.core_script.state.as_ref() else {
+            game_panic("nh luacore not inited");
+        };
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
@@ -201,7 +200,7 @@ impl Game {
             .core_script
             .state
             .as_ref()
-            .expect("nh luacore not inited");
+            .expect("core_init() above made the core state if there was none");
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
@@ -296,8 +295,9 @@ impl Game {
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
-        let name = std::ffi::CString::new(NHCB_NAME[NHCB_CMD_BEFORE]).expect("no NUL");
-        let command = std::ffi::CString::new(command).expect("no NUL");
+        let name = std::ffi::CString::new(NHCB_NAME[NHCB_CMD_BEFORE])
+            .expect("callback names are constants without NUL");
+        let command = std::ffi::CString::new(command).expect("extended command names have no NUL");
         // SAFETY: as in `core_call()`.
         unsafe {
             (*cell).set(game);
@@ -324,7 +324,8 @@ impl Game {
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
-        let name = std::ffi::CString::new(NHCB_NAME[callback]).expect("no NUL");
+        let name = std::ffi::CString::new(NHCB_NAME[callback])
+            .expect("callback names are constants without NUL");
         // SAFETY: as in l_nhcore_call().
         unsafe {
             (*cell).set(game);
@@ -396,7 +397,7 @@ unsafe fn protected_call_or_panic(
                 String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length))
                     .into_owned()
             };
-            panic!("Lua error in {name}: {message}");
+            game_panic(format_args!("Lua error in {name}: {message}"));
         }
     }
 }
@@ -414,7 +415,7 @@ unsafe fn lua_core_of(state: *mut ffi::lua_State) -> *mut ffi::lua_State {
         let game = upvalue_game(state);
         match &(*game).core_script.state {
             Some(core) => core.0.pointer,
-            None => panic!("nh luacore not inited"),
+            None => game_panic("nh luacore not inited"),
         }
     }
 }
@@ -443,9 +444,12 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
         let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
         ffi::lua_getglobal(core, c"nh_lua_variables".as_ptr());
-        if ffi::lua_type(core, -1) != LUA_TTABLE {
-            panic!("nh_lua_variables is not a lua table");
-        }
+        // C reports impossible() and returns; a saved game's script of
+        // variables can reach this.
+        assert!(
+            ffi::lua_type(core, -1) == LUA_TTABLE,
+            "nh_lua_variables is a Lua table"
+        );
         if argument_count == 1 {
             let key = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
             ffi::lua_getfield(core, -1, key);

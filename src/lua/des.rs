@@ -161,7 +161,7 @@ pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool
     let terrain = game
         .level
         .cell(nethack_data::support::coord::Coord { x, y })
-        .expect("get_location() keeps to the map")
+        .expect("callers pass only spots on the map")
         .terrain;
     if game.topology.is_named(game.hero.level, "water") {
         return true;
@@ -404,7 +404,8 @@ unsafe fn table_coords_or_region(state: *mut ffi::lua_State) -> [i16; 4] {
             table_int(state, c"y2", -1),
         ];
         if coords == [-1; 4] {
-            table_region(state, c"region", false).expect("not optional")
+            table_region(state, c"region", false)
+                .expect("a required region is never None: table_region() raises a Lua error")
         } else {
             coords
         }

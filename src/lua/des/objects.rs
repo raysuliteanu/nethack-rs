@@ -14,6 +14,7 @@ use super::{
     DRY, LUA_TNUMBER, ScriptCoord, game, location_coord, optional_table_string, table_boolean,
     table_boolean_or, table_coord_at, table_int, table_option, table_position,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
@@ -343,11 +344,12 @@ fn create_object(
     } else {
         // Level scripts use the default object class symbols.
         let class = crate::lua::obj::object_class_from_char(c as i8);
-        assert!(
-            class != MAXOCLASSES,
-            "create_object:  unexpected object class '{}'",
-            c as u8 as char
-        );
+        if class == MAXOCLASSES {
+            game_panic(format_args!(
+                "create_object:  unexpected object class '{}'",
+                c as u8 as char
+            ));
+        }
         // Create piles of gold properly.
         if class == COIN_CLASS {
             game.make_gold(0, x, y)

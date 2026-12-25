@@ -17,6 +17,7 @@ use super::{
     table_position, table_region,
 };
 use crate::dungeon::level::{COLNO, Level, ROWNO, RoomKind, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use crate::level_generation::rooms::RoomSpec;
 use crate::lua::LUA_TFUNCTION;
@@ -201,7 +202,7 @@ pub(super) unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
                     game.level_generation.making_themed_rooms,
                     game.level_generation.current_room,
                 )
-                .expect("room creation keeps coordinates in bounds");
+                .expect("create_room() clips each room to the map before it touches cells");
             let Some(room_index) = created else {
                 if game.level_generation.making_themed_rooms {
                     game.level_generation.themed_room_failed = true;
@@ -337,12 +338,12 @@ impl MapFragment {
     /// it reads C's string terminator.
     /// C: sp_lev.c:mapfrag_get()
     fn get(&self, x: i16, y: i16) -> i8 {
-        assert!(
-            !(y < 0 || x < 0 || y > self.height - 1 || x > self.width - 1),
-            "outside mapfrag ({},{}), wanted ({x},{y})",
-            self.width,
-            self.height
-        );
+        if y < 0 || x < 0 || y > self.height - 1 || x > self.width - 1 {
+            game_panic(format_args!(
+                "outside mapfrag ({},{}), wanted ({x},{y})",
+                self.width, self.height
+            ));
+        }
         let index = (y * (self.width + 1) + x) as usize;
         map_char_terrain(self.data.get(index).copied().unwrap_or(0))
     }
@@ -653,7 +654,7 @@ fn themed_map_overwrites_nothing(game: &Game, map_fragment: &MapFragment) -> boo
                 let cell = game
                     .level
                     .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
-                    .expect("isok");
+                    .expect("is_on_map() was checked just before");
                 if yy < start_y
                     || yy >= start_y + game.level_generation.map_height
                     || xx < start_x
@@ -703,7 +704,7 @@ fn load_map_terrain(
             let cell = game
                 .level
                 .cell_mut(nethack_data::support::coord::Coord { x: xx, y: yy })
-                .expect("map in bounds");
+                .expect("C's maps fit the level, and the loop stops at its edges");
             cell.door_flags = 0;
             cell.horizontal = false;
             cell.room_no = 0;
@@ -824,7 +825,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                         let terrain = game
                             .level
                             .cell(nethack_data::support::coord::Coord { x, y })
-                            .expect("selection in bounds")
+                            .expect("a selection holds only the level's cells")
                             .terrain;
                         (from_terrain == MATCH_WALL && terrain <= Terrain::DrawbridgeWall)
                             || terrain as i8 == from_terrain
@@ -864,7 +865,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                 let game = game(state);
                 let mut chosen = game.level_generation.lua_selection_slots[slot]
                     .clone()
-                    .expect("a live selection");
+                    .expect("a selection's userdata keeps its slot filled until it is collected");
                 if lit {
                     chosen.do_grow(W_ANY);
                 }
@@ -872,7 +873,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                     let cell = game
                         .level
                         .cell_mut(nethack_data::support::coord::Coord { x, y })
-                        .expect("isok");
+                        .expect("iterate() yields only spots on the map");
                     cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
                 }
                 return 0;
@@ -973,7 +974,7 @@ impl Level {
             for y in low_y..=high_y {
                 let cell = self
                     .cell_mut(nethack_data::support::coord::Coord { x, y })
-                    .expect("region in bounds");
+                    .expect("a lit region is clamped, and C's scripts give regions on the map");
                 cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
             }
         }

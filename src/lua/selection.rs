@@ -113,14 +113,14 @@ impl Selection {
             let right = (left..w)
                 .rev()
                 .find(|&x| (0..h).any(|y| self.get(x, y)))
-                .expect("lx has a point");
+                .expect("column left has a point, so the search from the right finds one");
             let top = (0..h)
                 .find(|&y| (left..=right).any(|x| self.get(x, y)))
-                .expect("a point");
+                .expect("the columns from left to right hold a point, so a row has one");
             let bottom = (top..h)
                 .rev()
                 .find(|&y| (left..=right).any(|x| self.get(x, y)))
-                .expect("a point");
+                .expect("the columns from left to right hold a point, so a row has one");
             self.bounds = Rect {
                 low_x: left,
                 low_y: top,
@@ -513,7 +513,7 @@ impl LevelGeneration {
     fn selection_at(&mut self, slot: usize) -> &mut Selection {
         self.lua_selection_slots[slot]
             .as_mut()
-            .expect("live selection")
+            .expect("a selection's userdata keeps its slot filled until it is collected")
     }
 
     /// C `gc.coder ? gc.coder->croom : NULL`.
@@ -570,7 +570,7 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
                         let cell = game
                             .level
                             .cell(nethack_data::support::coord::Coord { x, y })
-                            .expect("room cell");
+                            .expect("a room lies within the level's cells");
                         if crate::dungeon::level::is_on_map(x, y)
                             && !cell.edge
                             && cell.room_no == room_no
@@ -872,12 +872,12 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
                 let under = game
                     .level
                     .cell(nethack_data::support::coord::Coord { x, y })
-                    .expect("isok")
+                    .expect("is_on_map() was checked just before")
                     .terrain;
                 let check = |game: &Game, x: i16, y: i16| {
                     game.level
                         .cell(nethack_data::support::coord::Coord { x, y })
-                        .expect("isok")
+                        .expect("flood_fill() checks only spots on the map")
                         .terrain
                         == under
                 };
@@ -1073,7 +1073,8 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
                 .level_generation
                 .selection_at(slot)
                 .size_description();
-            let text = std::ffi::CString::new(text).expect("no NUL");
+            let text = std::ffi::CString::new(text)
+                .expect("size_description() writes words and numbers only");
             ffi::lua_pushstring(state, text.as_ptr());
         }
         1
@@ -1185,7 +1186,7 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                     let cell = *game
                         .level
                         .cell(nethack_data::support::coord::Coord { x, y })
-                        .expect("map cell");
+                        .expect("a selection's bounds lie within the level's cells");
                     if !source.get(x, y)
                         || !super::des::rooms_and_maps::match_map_types(terrain, cell.terrain)
                     {

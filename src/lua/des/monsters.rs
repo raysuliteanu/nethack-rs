@@ -18,6 +18,7 @@ use super::{
     table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
+use crate::end_of_game::game_panic;
 use crate::game::{Catalog, Game};
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
@@ -330,11 +331,12 @@ fn create_monster(
     } else {
         0
     };
-    assert!(
-        class != nethack_data::tables::ids::MAXMCLASSES,
-        "create_monster: unknown monster class '{}'",
-        m.class as u8 as char
-    );
+    if class == nethack_data::tables::ids::MAXMCLASSES {
+        game_panic(format_args!(
+            "create_monster: unknown monster class '{}'",
+            m.class as u8 as char
+        ));
+    }
     let altar_mask =
         game.hero
             .script_alignment_mask(&game.topology, &mut game.rng, m.alignment_mask)?;

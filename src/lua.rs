@@ -17,6 +17,7 @@ use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use nethack_data::rng::GameRng;
 
@@ -354,10 +355,9 @@ unsafe fn protected_call(
         }
         let status = ffi::lua_pcallk(state, argument_count, result_count, 0, 0, None);
         // C panics, as the game state may be corrupt.
-        assert!(
-            sandbox.is_null() || !(*sandbox).exceeded,
-            "Lua time exceeded"
-        );
+        if !sandbox.is_null() && (*sandbox).exceeded {
+            game_panic("Lua time exceeded");
+        }
         status
     }
 }
@@ -1302,7 +1302,7 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"role" => {
                     let name =
                         std::ffi::CString::new(game.hero_extras.role.name.male.unwrap_or_default())
-                            .expect("no NUL");
+                            .expect("role names are table constants without NUL");
                     ffi::lua_pushstring(state, name.as_ptr());
                     return 1;
                 }
@@ -1396,7 +1396,9 @@ unsafe extern "C" fn extended_command_key_callback(state: *mut ffi::lua_State) -
                     .to_string_lossy()
                     .into_owned();
             let game = &*game_from_upvalue(state);
-            let key = CString::new(game.options.command_by_name(&name)).expect("keys have no NUL");
+            let key = CString::new(game.options.command_by_name(&name)).expect(
+                "a command name from the list, or a key shown by visible_control(), has no NUL",
+            );
             ffi::lua_pushstring(state, key.as_ptr());
         }
         1

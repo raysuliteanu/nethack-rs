@@ -10,6 +10,7 @@
 use super::{
     LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaError, LuaState, LuaThemes, ffi,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 
 /// The Lua state that keeps `quest.lua` loaded from the first text shown
@@ -105,10 +106,12 @@ impl LuaEngine<'_> {
                     let name = to_string(state, -1);
                     match HOWTOPUT.iter().find(|(n, _)| *n == name) {
                         Some(&(_, value)) => value,
-                        None => panic!("com_pager: invalid output option {name:?}"),
+                        None => {
+                            game_panic(format_args!("com_pager: invalid output option {name:?}"))
+                        }
                     }
                 }
-                _ => panic!("com_pager: output is not a string"),
+                _ => game_panic("com_pager: output is not a string"),
             };
             ffi::lua_settop(state, -2);
             if text.is_none() {
@@ -121,7 +124,7 @@ impl LuaEngine<'_> {
                 text = Some(to_string(state, -1));
                 ffi::lua_settop(state, -2);
             }
-            let text = text.expect("set above");
+            let text = text.expect("text was given, or was just picked from the list");
             Ok(Some(QuestText {
                 text,
                 synopsis,
@@ -147,7 +150,9 @@ unsafe fn table_string(
         let value = match ffi::lua_type(state, -1) {
             LUA_TNIL => None,
             LUA_TSTRING => Some(to_string(state, -1)),
-            LUA_TFUNCTION => panic!("quest.lua has no function values"),
+            LUA_TFUNCTION => unreachable!(
+                "the installed quest.lua (just check-data) has no functions for C to call"
+            ),
             _ => {
                 ffi::lua_settop(state, -2);
                 return Err(LuaError::Runtime("get_table_str_opt: no string".to_owned()));
