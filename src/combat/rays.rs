@@ -706,22 +706,18 @@ impl Game {
                 if self.resists_disintegration(victim) || self.is_defended(victim, AD_DISN) {
                     shielded = true;
                 } else if worn.contains(W_ARMS) {
-                    // Destroy shield; victim survives.
-                    let shield = self
-                        .monsters
-                        .which_armor(&self.objects, monster, W_ARMS)
-                        .expect("a monster's worn mask has W_ARMS only while it wears a shield");
-                    return RayDamage::Armor(shield);
+                    // Destroy shield; victim survives. A damaged file's worn
+                    // mask can name armor the monster lacks: C then destroys
+                    // nothing and does no damage.
+                    let shield = self.monsters.which_armor(&self.objects, monster, W_ARMS);
+                    return shield.map_or(RayDamage::Points(0), RayDamage::Armor);
                 } else if worn.contains(W_ARM) {
                     // Destroy suit, also cloak if present.
-                    let suit = self
-                        .monsters
-                        .which_armor(&self.objects, monster, W_ARM)
-                        .expect("a monster's worn mask has W_ARM only while it wears a suit");
+                    let suit = self.monsters.which_armor(&self.objects, monster, W_ARM);
                     if let Some(cloak) = self.monsters.which_armor(&self.objects, monster, W_ARMC) {
                         self.monster_uses_up(monster, cloak);
                     }
-                    return RayDamage::Armor(suit);
+                    return suit.map_or(RayDamage::Points(0), RayDamage::Armor);
                 } else {
                     // No suit, victim dies; destroy cloak and shirt now in
                     // case target gets life-saved.

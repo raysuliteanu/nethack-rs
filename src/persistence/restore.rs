@@ -2288,6 +2288,44 @@ mod tests {
         assert_eq!(panic_from(&save, used), None);
     }
 
+    /// A monster's worn mask can name armor it does not wear; a ray of
+    /// disintegration then destroys nothing, as in C.
+    #[test]
+    fn rays_at_strangely_worn_monsters_hit_as_c_does() {
+        use crate::combat::rays::Ray;
+        use nethack_data::tables::ids::{
+            DISINT_RES, FROMOUTSIDE, NO_MINVENT, PM_JACKAL, W_ARM, W_ARMS,
+        };
+        for mask in [W_ARMS, W_ARM] {
+            let save = damaged_save(move |g| {
+                let near = g
+                    .nearby_position(g.hero.position, PM_JACKAL)
+                    .expect("room for one");
+                let jackal = g
+                    .make_monster(Some(PM_JACKAL), near, NO_MINVENT)
+                    .expect("a jackal is made");
+                g.monsters.get_mut(jackal).worn_mask = mask;
+            });
+            let breathe = |g: &mut Game| {
+                g.hero.properties[DISINT_RES].intrinsic |= FROMOUTSIDE;
+                let jackal = g.level.monsters.expect("the jackal is there");
+                let (from, to) = (g.hero.position, g.monsters.get(jackal).position);
+                g.ray_flies(Ray {
+                    kind: 24,
+                    dice: 6,
+                    from,
+                    direction: (i32::from(to.x - from.x), i32::from(to.y - from.y)),
+                    report_hits: true,
+                    report_misses: true,
+                    misses: false,
+                    shooter: None,
+                    from_horn: false,
+                });
+            };
+            assert_eq!(panic_from(&save, breathe), None);
+        }
+    }
+
     /// C weighs objects in int arithmetic, which wraps for the quantity of a
     /// damaged file.
     #[test]
