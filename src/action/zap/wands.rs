@@ -995,10 +995,11 @@ impl Game {
                 // Some things may be alike now.
                 while self.merge_some_inventory() {}
             }
-            _ => unreachable!(
-                "zapyourself: object {} used?: every wand and spell zapped is listed",
-                object_type.0
-            ),
+            // Only a damaged file gives a wand another type.
+            _ => {
+                learn_it = false;
+                self.impossible(&format!("zapyourself: object {} used?", object_type.0));
+            }
         }
         // The effect might have used up the wand (freeing it clears
         // current_wand).

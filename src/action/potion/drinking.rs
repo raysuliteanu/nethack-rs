@@ -127,8 +127,8 @@ impl Game {
     pub(in crate::action) fn drink_potion(&mut self, object: ObjectId) -> CommandResult {
         self.objects.get_mut(object).in_use = true;
         let mut feedback = PotionFeedback::default();
-        if self.potion_effects(object, &mut feedback) {
-            return CommandResult::TIME; // Nothing detected.
+        if let Some(result) = self.potion_effects(object, &mut feedback) {
+            return result;
         }
         if feedback.nothing != 0 {
             feedback.unidentified += 1;
@@ -160,8 +160,9 @@ impl Game {
         self.potion_effects(object, &mut PotionFeedback::default());
     }
 
-    /// What potion (or spell) `object` does to the hero: whether that used it
-    /// up already, having found nothing to detect.
+    /// What potion (or spell) `object` does to the hero, and what the
+    /// command returns if that ends it: having found nothing to detect, or
+    /// on a potion of no known type.
     /// C: potion.c:peffects()
     /// C: potion.c:peffect_enlightenment()
     /// C: potion.c:peffect_sleeping()
@@ -175,7 +176,11 @@ impl Game {
     /// C: potion.c:peffect_oil()
     /// C: potion.c:peffect_acid()
     /// C: potion.c:peffect_polymorph()
-    fn potion_effects(&mut self, object: ObjectId, feedback: &mut PotionFeedback) -> bool {
+    fn potion_effects(
+        &mut self,
+        object: ObjectId,
+        feedback: &mut PotionFeedback,
+    ) -> Option<CommandResult> {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let blessing = self.objects.blessing_sign(object);
@@ -220,11 +225,13 @@ impl Game {
                 }
             }
             POT_MONSTER_DETECTION | SPE_DETECT_MONSTERS => {
-                return self.potion_effect_monster_detection(object, feedback);
+                if self.potion_effect_monster_detection(object, feedback) {
+                    return Some(CommandResult::TIME); // Nothing detected.
+                }
             }
             POT_OBJECT_DETECTION | SPE_DETECT_TREASURE => {
                 if self.detect_objects(Some(object), 0) {
-                    return true; // Nothing detected.
+                    return Some(CommandResult::TIME); // Nothing detected.
                 }
                 self.exercise(A_WIS, true);
             }
@@ -382,12 +389,13 @@ impl Game {
                     }
                 }
             }
-            object_type => unreachable!(
-                "What a funny potion! ({}): a potion drunk has a potion's type",
-                object_type.0
-            ),
+            // Only a damaged file gives a potion another type.
+            object_type => {
+                self.impossible(&format!("What a funny potion! ({})", object_type.0));
+                return Some(CommandResult::OK);
+            }
         }
-        false
+        None
     }
 
     /// C: potion.c:peffect_restore_ability()

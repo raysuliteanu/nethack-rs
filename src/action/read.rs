@@ -1286,10 +1286,11 @@ impl Game {
                 self.do_stinking_cloud(object, known);
                 false
             }
-            _ => unreachable!(
-                "What weird effect is this? ({}): a scroll read has a scroll's type",
-                object_type.0
-            ),
+            // Only a damaged file gives a scroll another type.
+            _ => {
+                self.impossible(&format!("What weird effect is this? ({})", object_type.0));
+                false
+            }
         };
         if gone {
             self.update_inventory();

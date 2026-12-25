@@ -1918,6 +1918,57 @@ mod tests {
         assert_eq!(panic_from(&save, named), None);
     }
 
+    /// The first object of type `kind` the hero carries.
+    fn carried(game: &Game, kind: nethack_data::tables::ObjectTypeId) -> crate::game::ObjectId {
+        let inventory = game.objects.object_chain(game.hero_extras.inventory);
+        let mut objects = inventory.into_iter();
+        objects
+            .find(|&o| game.objects.get(o).kind == kind)
+            .expect("the hero carries it")
+    }
+
+    /// C reports a potion, scroll, wand or spellbook of another class's type
+    /// with impossible() when it is used, and goes on.
+    #[test]
+    fn magic_of_another_class_is_reported_as_c_does() {
+        use nethack_data::tables::ids::{
+            LONG_SWORD, POTION_CLASS, SCROLL_CLASS, SPBOOK_CLASS, WAND_CLASS,
+        };
+        type Use = fn(&mut Game, crate::game::ObjectId);
+        let uses: [(i8, &str, Use); 5] = [
+            (POTION_CLASS, "What a funny potion! ({})", |g, o| {
+                g.spell_potion(o)
+            }),
+            (SCROLL_CLASS, "What weird effect is this? ({})", |g, o| {
+                g.scroll_effects(o);
+            }),
+            (WAND_CLASS, "zapyourself: object {} used?", |g, o| {
+                g.zap_yourself(o, true);
+            }),
+            (WAND_CLASS, "What an interesting effect ({})", |g, o| {
+                let target = g.hero_extras.inventory.expect("the hero carries things");
+                g.beam_hit_object(target, o);
+            }),
+            (
+                SPBOOK_CLASS,
+                "Unknown spellbook level 0, book {};",
+                |g, o| {
+                    g.study_book(o);
+                },
+            ),
+        ];
+        for (class, text, use_it) in uses {
+            let save = save_with_damaged_object(LONG_SWORD, |o| o.class = class);
+            let reported = text.replace("{}", &LONG_SWORD.0.to_string());
+            let used = |g: &mut Game| {
+                let object = carried(g, LONG_SWORD);
+                use_it(g, object);
+                assert!(impossibilities(g).contains(&reported), "{reported}");
+            };
+            assert_eq!(panic_from(&save, used), None);
+        }
+    }
+
     /// The save file of a new game with a giant mimic next to the hero that
     /// looks like `appearance` of `kind`, with `corpse_species` if any.
     fn save_with_mimic(kind: u8, appearance: u32, corpse_species: Option<i32>) -> Vec<u8> {

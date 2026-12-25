@@ -465,10 +465,14 @@ impl Game {
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
                 7 => -8 * delay,
-                _ => unreachable!(
-                    "Unknown spellbook level {level}, book {};; C reports it with impossible()",
-                    book_type.0
-                ),
+                // Only a damaged file gives a spellbook another level.
+                _ => {
+                    self.impossible(&format!(
+                        "Unknown spellbook level {level}, book {};",
+                        book_type.0
+                    ));
+                    return false;
+                }
             } as i8;
             let known = self.hero_extras.spell_index(book_type);
             if known.is_some_and(|i| self.hero_extras.spellbook[i].retention > KEEN / 10) {
