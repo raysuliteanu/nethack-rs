@@ -555,11 +555,11 @@ impl Game {
                     }
                 );
             }
-            _ => unreachable!(
-                "xname_flags: glorkum {} {} {}: a restored object's class has a name; \
-                 C reports others with impossible() (NH-142)",
-                o.class, object_type.0, o.special
-            ),
+            // Only a damaged file gives an object a class without a name.
+            _ => {
+                buf = format!("glorkum {} {} {}", o.class, object_type.0, o.special);
+                self.impossible(&format!("xname_flags: {buf}"));
+            }
         }
         (buf, pluralize)
     }

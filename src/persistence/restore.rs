@@ -1882,6 +1882,42 @@ mod tests {
         );
     }
 
+    /// The save file of a new game whose hero also carries an object of
+    /// type `kind` that `damage` changed.
+    fn save_with_damaged_object(
+        kind: nethack_data::tables::ObjectTypeId,
+        damage: impl FnOnce(&mut crate::object::Object),
+    ) -> Vec<u8> {
+        damaged_save(|g| {
+            let object = g.make_object(kind, false, false);
+            damage(g.objects.get_mut(object));
+            g.add_to_inventory(object);
+        })
+    }
+
+    /// What impossible() has reported.
+    fn impossibilities(game: &Game) -> String {
+        let log = game.program.playground.read("paniclog");
+        String::from_utf8_lossy(&log.unwrap_or_default()).into_owned()
+    }
+
+    /// C names an object whose class has no name "glorkum" and reports it.
+    #[test]
+    fn objects_of_no_class_are_named_as_c_does() {
+        use nethack_data::tables::ids::{ILLOBJ_CLASS, LONG_SWORD};
+        let save = save_with_damaged_object(LONG_SWORD, |o| o.class = ILLOBJ_CLASS);
+        let named = |g: &mut Game| {
+            name_inventory(g);
+            let reported = format!("xname_flags: glorkum {ILLOBJ_CLASS} {} 0", LONG_SWORD.0);
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, named), None);
+    }
+
     /// The save file of a new game with a giant mimic next to the hero that
     /// looks like `appearance` of `kind`, with `corpse_species` if any.
     fn save_with_mimic(kind: u8, appearance: u32, corpse_species: Option<i32>) -> Vec<u8> {
