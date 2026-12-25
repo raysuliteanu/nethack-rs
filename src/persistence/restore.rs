@@ -1323,6 +1323,15 @@ impl Game {
         self.hero_extras.quest_status = reader.structure(Default::default())?;
         for spell in &mut self.hero_extras.spellbook {
             *spell = reader.structure(Default::default())?;
+            // C indexes its object types and their skills with the id. A game
+            // learns only the spells of books, at the book's level.
+            use nethack_data::tables::ids::{SPE_CHAIN_LIGHTNING, SPE_DIG};
+            let learnable = (SPE_DIG.0..=SPE_CHAIN_LIGHTNING.0).contains(&spell.id.0);
+            if spell.id != crate::hero::new_hero::NO_SPELL
+                && !(learnable && (1..=7).contains(&spell.level))
+            {
+                return Err(SaveError::Invalid("spell"));
+            }
         }
         for state in &mut self.catalog.artifacts.states {
             *state = reader.structure(Default::default())?;
@@ -3321,6 +3330,37 @@ mod tests {
             assert_refused(&save_with_shopkeeper(damage), |_| {});
         }
         assert_eq!(panic_from(&save_with_shopkeeper(|_| {}), |_| {}), None);
+    }
+
+    #[test]
+    fn impossible_spells_are_refused() {
+        use crate::hero::new_hero::KnownSpell;
+        use nethack_data::tables::ObjectTypeId;
+        use nethack_data::tables::ids::{LONG_SWORD, SPE_BLANK_PAPER, SPE_DIG};
+        // The spell of `id` at `level`, or at its book's.
+        let spell = |id: ObjectTypeId, level: Option<i16>| {
+            damaged_save(move |g| {
+                let types = &g.catalog.object_types.types;
+                let level = level.unwrap_or_else(|| types[id.index()].spell_level().into());
+                g.hero_extras.spellbook[0] = KnownSpell {
+                    id,
+                    level,
+                    retention: 100,
+                }
+            })
+        };
+        for (id, level) in [
+            (ObjectTypeId(30000), 1),
+            (LONG_SWORD, 1),
+            (SPE_BLANK_PAPER, 1),
+            (SPE_DIG, 0),
+            (SPE_DIG, 300),
+        ] {
+            assert_refused(&spell(id, Some(level)), |_| {});
+        }
+        for id in SPE_DIG.0..SPE_BLANK_PAPER.0 {
+            assert_eq!(panic_from(&spell(ObjectTypeId(id), None), |_| {}), None);
+        }
     }
 
     /// The hero dies with gold and an angry guard of this level about.
