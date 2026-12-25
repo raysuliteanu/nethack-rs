@@ -383,7 +383,7 @@ impl Game {
         }
         if self.hero.hit_points != -1
             && self.options.instance_flags.status_updates
-            && !self.suppress_map_output()
+            && !self.program.suppress_map_output(&self.level_generation)
         {
             self.update_status_via_window_port();
         }
@@ -785,7 +785,7 @@ impl Game {
         }
         if self.flags.time
             && self.options.instance_flags.status_updates
-            && !self.suppress_map_output()
+            && !self.program.suppress_map_output(&self.level_generation)
         {
             self.status_update_time();
         }

@@ -776,7 +776,7 @@ impl Game {
         }
         if death {
             if self.rng.below(3) != 0
-                && let Some(quote) = self.death_quote()
+                && let Some(quote) = self.program.death_quote(&mut self.context, &mut self.rng)
             {
                 return Speech::Says(quote);
             }

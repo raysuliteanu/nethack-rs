@@ -26,22 +26,16 @@ use crate::display::random_object_glyph;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::level_generation::LevelGeneration;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
+use crate::program::Program;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
 
 impl Game {
-    /// No map output while a level is made or a game is saved or restored.
-    /// C: display.c:suppress_map_output()
-    pub(crate) fn suppress_map_output(&self) -> bool {
-        self.level_generation.making_level
-            || self.program.state.saving
-            || self.program.state.restoring != crate::game::Restoring::No
-    }
-
     /// Remembers terrain the hero cannot see as magic mapping shows it:
     /// unlit floor and corridors stay dark.
     /// C: display.c:magic_map_background()
@@ -469,7 +463,9 @@ impl Game {
     /// C: display.c:set_seenv()
     /// C: engrave.c:engr_can_be_felt()
     pub(crate) fn feel_location(&mut self, x: i16, y: i16) {
-        if self.suppress_map_output() || !crate::dungeon::level::is_on_map(x, y) {
+        if self.program.suppress_map_output(&self.level_generation)
+            || !crate::dungeon::level::is_on_map(x, y)
+        {
             return;
         }
         let position = Coord { x, y };
@@ -625,7 +621,7 @@ impl Game {
     /// C: display.c:newsym()
     /// C: region.c:show_region()
     pub fn update_location(&mut self, x: i16, y: i16) {
-        if self.suppress_map_output() {
+        if self.program.suppress_map_output(&self.level_generation) {
             return;
         }
         if !crate::dungeon::level::is_on_map(x, y) {
@@ -779,6 +775,16 @@ impl Game {
                 None => self.show_glyph(x, y, glyph),
             }
         }
+    }
+}
+
+impl Program {
+    /// No map output while a level is made or a game is saved or restored.
+    /// C: display.c:suppress_map_output()
+    pub(crate) fn suppress_map_output(&self, level_generation: &LevelGeneration) -> bool {
+        level_generation.making_level
+            || self.state.saving
+            || self.state.restoring != crate::game::Restoring::No
     }
 }
 

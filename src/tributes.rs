@@ -19,6 +19,7 @@ use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::object::ObjectStore;
 use crate::object::creation::novel_title;
+use crate::program::Program;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
 
@@ -37,80 +38,13 @@ enum FilePart {
 }
 
 impl Game {
-    /// A random passage of `title` in `section` of the tribute file, and its
-    /// number.
-    /// C: files.c:read_tribute()
-    fn tribute_passage(
-        &mut self,
-        section: &str,
-        title: &str,
-        book_id: u32,
-    ) -> Option<(Vec<String>, i32)> {
-        let file = self.program.data_file("tribute");
-        let text = String::from_utf8_lossy(&file);
-        let (mut in_section, mut in_title) = (false, false);
-        let mut part = FilePart::File;
-        let (mut count, mut target) = (0, 0);
-        let mut passage: Option<Vec<String>> = None;
-        for line in text.lines() {
-            let Some(command) = line.strip_prefix('%') else {
-                if !line.starts_with('#')
-                    && let Some(passage) = &mut passage
-                {
-                    passage.push(line.to_owned());
-                }
-                continue;
-            };
-            if let Some(name) = command.strip_prefix("section ") {
-                part = FilePart::Section;
-                in_section = name.eq_ignore_ascii_case(section);
-            } else if let Some(rest) = command.strip_prefix("title ") {
-                // The number of passages follows in parentheses.
-                let Some((name, number)) = rest
-                    .split_once('(')
-                    .and_then(|(name, rest)| Some((name, rest.split_once(')')?.0)))
-                else {
-                    continue;
-                };
-                count = leading_number(number);
-                part = FilePart::Title;
-                in_title = in_section && collapse_whitespace(name).eq_ignore_ascii_case(title);
-                if in_title {
-                    target = self.context.choose_passage(&mut self.rng, count, book_id);
-                }
-            } else if let Some(number) = command.strip_prefix("passage ") {
-                let number = leading_number(number);
-                if (1..=count).contains(&number) {
-                    part = FilePart::Passage;
-                    if in_title && number == target {
-                        passage = Some(Vec::new());
-                    }
-                }
-            } else if command.starts_with("e ") {
-                if passage.is_some() {
-                    break;
-                }
-                part = match part {
-                    FilePart::Passage => FilePart::Title,
-                    FilePart::Title => {
-                        in_title = false;
-                        FilePart::Section
-                    }
-                    FilePart::Section | FilePart::File => {
-                        in_section = false;
-                        FilePart::File
-                    }
-                };
-            }
-        }
-        passage.map(|lines| (lines, target))
-    }
-
     /// Shows a passage of the book `title`, whose id is `book_id`: whether the
     /// hero made sense of it.
     /// C: files.c:read_tribute(), into a window
     fn read_book_passage(&mut self, title: &str, book_id: u32) -> bool {
-        let passage = self.tribute_passage("books", title, book_id);
+        let passage =
+            self.program
+                .tribute_passage(&mut self.context, &mut self.rng, "books", title, book_id);
         if let Some((lines, number)) = passage {
             let window = self.window.create_window(WindowKind::Menu);
             for line in &lines {
@@ -144,15 +78,6 @@ impl Game {
         false
     }
 
-    /// A quote of Death.
-    /// C: files.c:Death_quote()
-    pub(crate) fn death_quote(&mut self) -> Option<String> {
-        // Chance of oid #1 being a novel is negligible.
-        const DEATH_ID: u32 = 1;
-        let (lines, _) = self.tribute_passage("Death", "Death Quotes", DEATH_ID)?;
-        lines.into_iter().next().filter(|line| !line.is_empty())
-    }
-
     /// The hero reads novel `book`.
     /// C: spell.c:study_book(), for a novel
     pub(crate) fn read_novel(&mut self, book: ObjectId) {
@@ -172,6 +97,92 @@ impl Game {
             self.check_new_experience_level();
             self.hero.events.read_tribute = true; // Only once.
         }
+    }
+}
+
+impl Program {
+    /// A random passage of `title` in `section` of the tribute file, and its
+    /// number.
+    /// C: files.c:read_tribute()
+    fn tribute_passage(
+        &mut self,
+        context: &mut Context,
+        rng: &mut GameRng,
+        section: &str,
+        title: &str,
+        book_id: u32,
+    ) -> Option<(Vec<String>, i32)> {
+        let file = self.data_file("tribute");
+        let text = String::from_utf8_lossy(&file);
+        let (mut in_section, mut in_title) = (false, false);
+        let mut part = FilePart::File;
+        let (mut count, mut target) = (0, 0);
+        let mut passage: Option<Vec<String>> = None;
+        for line in text.lines() {
+            let Some(command) = line.strip_prefix('%') else {
+                if !line.starts_with('#')
+                    && let Some(passage) = &mut passage
+                {
+                    passage.push(line.to_owned());
+                }
+                continue;
+            };
+            if let Some(name) = command.strip_prefix("section ") {
+                part = FilePart::Section;
+                in_section = name.eq_ignore_ascii_case(section);
+            } else if let Some(rest) = command.strip_prefix("title ") {
+                // The number of passages follows in parentheses.
+                let Some((name, number)) = rest
+                    .split_once('(')
+                    .and_then(|(name, rest)| Some((name, rest.split_once(')')?.0)))
+                else {
+                    continue;
+                };
+                count = leading_number(number);
+                part = FilePart::Title;
+                in_title = in_section && collapse_whitespace(name).eq_ignore_ascii_case(title);
+                if in_title {
+                    target = context.choose_passage(rng, count, book_id);
+                }
+            } else if let Some(number) = command.strip_prefix("passage ") {
+                let number = leading_number(number);
+                if (1..=count).contains(&number) {
+                    part = FilePart::Passage;
+                    if in_title && number == target {
+                        passage = Some(Vec::new());
+                    }
+                }
+            } else if command.starts_with("e ") {
+                if passage.is_some() {
+                    break;
+                }
+                part = match part {
+                    FilePart::Passage => FilePart::Title,
+                    FilePart::Title => {
+                        in_title = false;
+                        FilePart::Section
+                    }
+                    FilePart::Section | FilePart::File => {
+                        in_section = false;
+                        FilePart::File
+                    }
+                };
+            }
+        }
+        passage.map(|lines| (lines, target))
+    }
+
+    /// A quote of Death.
+    /// C: files.c:Death_quote()
+    pub(crate) fn death_quote(
+        &mut self,
+        context: &mut Context,
+        rng: &mut GameRng,
+    ) -> Option<String> {
+        // Chance of oid #1 being a novel is negligible.
+        const DEATH_ID: u32 = 1;
+        let (lines, _) = self.tribute_passage(context, rng, "Death", "Death Quotes", DEATH_ID)?;
+        lines.into_iter().next().filter(|line| !line.is_empty())
     }
 }
 
@@ -264,10 +275,21 @@ mod tests {
         for index in 0..41 {
             let title = novel_title(&mut game.rng, &mut { index });
             let (lines, number) = game
-                .tribute_passage("books", title, 100 + index as u32)
+                .program
+                .tribute_passage(
+                    &mut game.context,
+                    &mut game.rng,
+                    "books",
+                    title,
+                    100 + index as u32,
+                )
                 .unwrap_or_else(|| panic!("no passage of {title}"));
             assert!(!lines.is_empty() && number > 0, "{title}");
         }
-        assert!(game.death_quote().is_some());
+        assert!(
+            game.program
+                .death_quote(&mut game.context, &mut game.rng)
+                .is_some()
+        );
     }
 }

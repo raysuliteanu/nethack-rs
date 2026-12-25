@@ -641,7 +641,7 @@ impl Game {
             || state.redrawing
             || state.game_over
             || state.output_stopped
-            || self.suppress_map_output()
+            || self.program.suppress_map_output(&self.level_generation)
         {
             return false;
         }

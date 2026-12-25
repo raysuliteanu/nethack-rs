@@ -241,7 +241,7 @@ impl Game {
     /// C: display.c:redraw_map()
     pub(crate) fn redraw_map(&mut self, cursor_on_u: bool) {
         if self.hero.position.x == 0
-            || self.suppress_map_output()
+            || self.program.suppress_map_output(&self.level_generation)
             || self.hero.previous_level != self.hero.level
         {
             return;
@@ -379,7 +379,7 @@ impl Game {
     /// C: display.c:flush_screen()
     /// C macro: display.c:reset_glyph_bbox()
     pub(crate) fn flush_screen(&mut self, cursor_on_u: bool) {
-        if self.suppress_map_output()
+        if self.program.suppress_map_output(&self.level_generation)
             || self.display.statics.delay_flushing
             || self.display.flushing
         {
@@ -424,7 +424,7 @@ impl Game {
     /// Toggles holding back all flushing, and flushes when that ends.
     /// C: display.c:flush_screen()
     pub(crate) fn flush_screen_postpone(&mut self) {
-        if self.suppress_map_output() {
+        if self.program.suppress_map_output(&self.level_generation) {
             return;
         }
         self.display.toggle_delay_flushing();
@@ -507,7 +507,9 @@ impl Game {
     /// game is under way.
     /// C: invent.c:update_inventory()
     pub(crate) fn update_inventory(&mut self) {
-        if !self.program.state.in_move_loop || self.suppress_map_output() {
+        if !self.program.state.in_move_loop
+            || self.program.suppress_map_output(&self.level_generation)
+        {
             return;
         }
         let save_suppress_price = self.options.instance_flags.suppress_price;
