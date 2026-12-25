@@ -431,133 +431,20 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                 game.level_generation.map_width = map_fragment.width;
                 game.level_generation.map_height = map_fragment.height;
                 if left_right == -1 && top_bottom == -1 {
-                    if game.level_generation.making_themed_rooms && (old_x == -1 || old_y == -1) {
-                        if old_x == -1 {
-                            x = if let Some(current_room) = game.level_generation.current_room {
-                                let room = game.level.room(current_room);
-                                let random_x = game.rng.range(
-                                    i32::from(room.high_x - room.low_x + 1),
-                                    i32::from(room.low_x),
-                                ) as i16;
-                                (random_x - map_fragment.width).max(1)
-                            } else {
-                                1 + game
-                                    .rng
-                                    .below(i32::from(COLNO as i16 - 1 - map_fragment.width))
-                                    as i16
-                            };
-                        }
-                        if old_y == -1 {
-                            y = if let Some(current_room) = game.level_generation.current_room {
-                                let room = game.level.room(current_room);
-                                let random_y = game.rng.range(
-                                    i32::from(room.high_y - room.low_y + 1),
-                                    i32::from(room.low_y),
-                                ) as i16;
-                                (random_y - map_fragment.height).max(1)
-                            } else {
-                                game.rng
-                                    .below(i32::from(ROWNO as i16 - map_fragment.height))
-                                    as i16
-                            };
-                        }
-                    }
-                    if !crate::dungeon::level::is_on_map(x, y) {
+                    let Some(position) = place_map_at(game, &map_fragment, old_x, old_y, x, y)
+                    else {
                         return raise_error(
                             state,
                             "Map requires either x,y or halign,valign params",
                         );
-                    }
-                    if let Some(current_room) = game.level_generation.current_room {
-                        let room = game.level.room(current_room);
-                        game.level_generation.map_origin_x = x + room.low_x;
-                        game.level_generation.map_origin_y = y + room.low_y;
-                        game.level_generation.map_width =
-                            map_fragment.width.min(room.high_x - room.low_x);
-                        game.level_generation.map_height =
-                            map_fragment.height.min(room.high_y - room.low_y);
-                    } else {
-                        game.level_generation.map_width = map_fragment.width;
-                        game.level_generation.map_height = map_fragment.height;
-                        game.level_generation.map_origin_x = x;
-                        game.level_generation.map_origin_y = y;
-                    }
+                    };
+                    (x, y) = position;
                 } else {
-                    // Place the map at halign, valign.
-                    let (max_x, max_y) = (
-                        game.level_generation.maze_max_x,
-                        game.level_generation.maze_max_y,
-                    );
-                    match left_right {
-                        SPLEV_LEFT => {
-                            let init_present = game
-                                .level_generation
-                                .level_script
-                                .as_ref()
-                                .is_some_and(|c| c.init_present);
-                            game.level_generation.map_origin_x = if init_present { 1 } else { 3 };
-                        }
-                        SPLEV_H_LEFT => {
-                            game.level_generation.map_origin_x =
-                                2 + (max_x - 2 - game.level_generation.map_width) / 4
-                        }
-                        SPLEV_CENTER => {
-                            game.level_generation.map_origin_x =
-                                2 + (max_x - 2 - game.level_generation.map_width) / 2
-                        }
-                        SPLEV_H_RIGHT => {
-                            game.level_generation.map_origin_x =
-                                2 + (max_x - 2 - game.level_generation.map_width) * 3 / 4
-                        }
-                        SPLEV_RIGHT => {
-                            game.level_generation.map_origin_x =
-                                max_x - game.level_generation.map_width - 1
-                        }
-                        _ => {}
-                    }
-                    match top_bottom {
-                        TOP => game.level_generation.map_origin_y = 3,
-                        SPLEV_CENTER => {
-                            game.level_generation.map_origin_y =
-                                2 + (max_y - 2 - game.level_generation.map_height) / 2
-                        }
-                        BOTTOM => {
-                            game.level_generation.map_origin_y =
-                                max_y - game.level_generation.map_height - 1
-                        }
-                        _ => {}
-                    }
-                    if game.level_generation.map_origin_x % 2 == 0 {
-                        game.level_generation.map_origin_x += 1;
-                    }
-                    if game.level_generation.map_origin_y % 2 == 0 {
-                        game.level_generation.map_origin_y += 1;
-                    }
+                    align_map(game, left_right, top_bottom);
                 }
 
-                if game.level_generation.map_origin_y < 0
-                    || game.level_generation.map_origin_y + game.level_generation.map_height
-                        > ROWNO as i16
-                {
-                    if game.level_generation.making_themed_rooms {
-                        game.level_generation.themed_room_failed = true;
-                        break 'redo_maploc;
-                    }
-                    game.level_generation.map_origin_y += if game.level_generation.map_origin_y > 0
-                    {
-                        -2
-                    } else {
-                        2
-                    };
-                    if game.level_generation.map_height == ROWNO as i16 {
-                        game.level_generation.map_origin_y = 0;
-                    }
-                    if game.level_generation.map_origin_y < 0
-                        || game.level_generation.map_origin_y + game.level_generation.map_height
-                            > ROWNO as i16
-                    {
-                        game.level_generation.map_origin_y = 0;
-                    }
+                if !fit_map_vertically(game) {
+                    break 'redo_maploc;
                 }
                 if game.level_generation.map_width <= 1 && game.level_generation.map_height <= 1 {
                     game.level_generation.reset_map_origin_and_size();
@@ -565,83 +452,19 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                 }
 
                 // Themed rooms should never overwrite anything.
-                if game.level_generation.making_themed_rooms {
-                    let (start_x, start_y) = (
-                        game.level_generation.map_origin_x,
-                        game.level_generation.map_origin_y,
-                    );
-                    let (end_x, end_y) = (
-                        (COLNO as i16).min(start_x + game.level_generation.map_width),
-                        (ROWNO as i16).min(start_y + game.level_generation.map_height),
-                    );
-                    for yy in start_y - 1..end_y + 1 {
-                        for xx in start_x - 1..end_x + 1 {
-                            let placement_valid = if !crate::dungeon::level::is_on_map(xx, yy) {
-                                false
-                            } else {
-                                let cell = game
-                                    .level
-                                    .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
-                                    .expect("isok");
-                                if yy < start_y
-                                    || yy >= start_y + game.level_generation.map_height
-                                    || xx < start_x
-                                    || xx >= start_x + game.level_generation.map_width
-                                {
-                                    cell.terrain == Terrain::Stone && cell.room_no == 0
-                                } else {
-                                    let map_terrain = map_fragment.get(xx - start_x, yy - start_y);
-                                    if map_terrain >= MAX_TYPE {
-                                        continue;
-                                    }
-                                    (cell.terrain == Terrain::Stone
-                                        || cell.terrain as i8 == map_terrain)
-                                        && cell.room_no == 0
-                                }
-                            };
-                            if !placement_valid {
-                                let retry = tries < 100 && (left_right == -1 || top_bottom == -1);
-                                tries += 1;
-                                if retry {
-                                    continue 'redo_maploc;
-                                }
-                                game.level_generation.themed_room_failed = true;
-                                break 'redo_maploc;
-                            }
-                        }
+                if game.level_generation.making_themed_rooms
+                    && !themed_map_overwrites_nothing(game, &map_fragment)
+                {
+                    let retry = tries < 100 && (left_right == -1 || top_bottom == -1);
+                    tries += 1;
+                    if retry {
+                        continue 'redo_maploc;
                     }
+                    game.level_generation.themed_room_failed = true;
+                    break 'redo_maploc;
                 }
 
-                for yy in game.level_generation.map_origin_y
-                    ..(ROWNO as i16)
-                        .min(game.level_generation.map_origin_y + game.level_generation.map_height)
-                {
-                    for xx in game.level_generation.map_origin_x
-                        ..(COLNO as i16).min(
-                            game.level_generation.map_origin_x + game.level_generation.map_width,
-                        )
-                    {
-                        let map_terrain = map_fragment.get(
-                            xx - game.level_generation.map_origin_x,
-                            yy - game.level_generation.map_origin_y,
-                        );
-                        if map_terrain >= MAX_TYPE {
-                            continue;
-                        }
-                        let cell = game
-                            .level
-                            .cell_mut(nethack_data::support::coord::Coord { x: xx, y: yy })
-                            .expect("map in bounds");
-                        cell.door_flags = 0;
-                        cell.horizontal = false;
-                        cell.room_no = 0;
-                        cell.edge = false;
-                        game.des_coder().script_set_locations
-                            [crate::dungeon::level::cell_index(xx, yy)] = true;
-                        chosen.set(xx, yy, true);
-                        game.selection_set_terrain(xx, yy, map_terrain, i8::from(lit));
-                    }
-                }
+                load_map_terrain(game, &map_fragment, lit, &mut chosen);
                 break;
             }
 
@@ -667,6 +490,229 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
         }
         1
     })
+}
+
+/// Places a map at (`x`, `y`) in the current room or on the level, at a
+/// random spot for a themed room given none (`old_x` or `old_y` -1); `None`
+/// if that is off the map. Returns the position used.
+/// C: sp_lev.c:lspo_map()
+fn place_map_at(
+    game: &mut Game,
+    map_fragment: &MapFragment,
+    old_x: i16,
+    old_y: i16,
+    mut x: i16,
+    mut y: i16,
+) -> Option<(i16, i16)> {
+    if game.level_generation.making_themed_rooms && (old_x == -1 || old_y == -1) {
+        if old_x == -1 {
+            x = if let Some(current_room) = game.level_generation.current_room {
+                let room = game.level.room(current_room);
+                let random_x = game.rng.range(
+                    i32::from(room.high_x - room.low_x + 1),
+                    i32::from(room.low_x),
+                ) as i16;
+                (random_x - map_fragment.width).max(1)
+            } else {
+                1 + game
+                    .rng
+                    .below(i32::from(COLNO as i16 - 1 - map_fragment.width))
+                    as i16
+            };
+        }
+        if old_y == -1 {
+            y = if let Some(current_room) = game.level_generation.current_room {
+                let room = game.level.room(current_room);
+                let random_y = game.rng.range(
+                    i32::from(room.high_y - room.low_y + 1),
+                    i32::from(room.low_y),
+                ) as i16;
+                (random_y - map_fragment.height).max(1)
+            } else {
+                game.rng
+                    .below(i32::from(ROWNO as i16 - map_fragment.height)) as i16
+            };
+        }
+    }
+    if !crate::dungeon::level::is_on_map(x, y) {
+        return None;
+    }
+    if let Some(current_room) = game.level_generation.current_room {
+        let room = game.level.room(current_room);
+        game.level_generation.map_origin_x = x + room.low_x;
+        game.level_generation.map_origin_y = y + room.low_y;
+        game.level_generation.map_width = map_fragment.width.min(room.high_x - room.low_x);
+        game.level_generation.map_height = map_fragment.height.min(room.high_y - room.low_y);
+    } else {
+        game.level_generation.map_width = map_fragment.width;
+        game.level_generation.map_height = map_fragment.height;
+        game.level_generation.map_origin_x = x;
+        game.level_generation.map_origin_y = y;
+    }
+    Some((x, y))
+}
+
+/// Places a map by `left_right` and `top_bottom` alignment, at odd
+/// coordinates.
+/// C: sp_lev.c:lspo_map()
+fn align_map(game: &mut Game, left_right: i16, top_bottom: i16) {
+    // Place the map at halign, valign.
+    let (max_x, max_y) = (
+        game.level_generation.maze_max_x,
+        game.level_generation.maze_max_y,
+    );
+    match left_right {
+        SPLEV_LEFT => {
+            let init_present = game
+                .level_generation
+                .level_script
+                .as_ref()
+                .is_some_and(|c| c.init_present);
+            game.level_generation.map_origin_x = if init_present { 1 } else { 3 };
+        }
+        SPLEV_H_LEFT => {
+            game.level_generation.map_origin_x =
+                2 + (max_x - 2 - game.level_generation.map_width) / 4
+        }
+        SPLEV_CENTER => {
+            game.level_generation.map_origin_x =
+                2 + (max_x - 2 - game.level_generation.map_width) / 2
+        }
+        SPLEV_H_RIGHT => {
+            game.level_generation.map_origin_x =
+                2 + (max_x - 2 - game.level_generation.map_width) * 3 / 4
+        }
+        SPLEV_RIGHT => {
+            game.level_generation.map_origin_x = max_x - game.level_generation.map_width - 1
+        }
+        _ => {}
+    }
+    match top_bottom {
+        TOP => game.level_generation.map_origin_y = 3,
+        SPLEV_CENTER => {
+            game.level_generation.map_origin_y =
+                2 + (max_y - 2 - game.level_generation.map_height) / 2
+        }
+        BOTTOM => game.level_generation.map_origin_y = max_y - game.level_generation.map_height - 1,
+        _ => {}
+    }
+    if game.level_generation.map_origin_x % 2 == 0 {
+        game.level_generation.map_origin_x += 1;
+    }
+    if game.level_generation.map_origin_y % 2 == 0 {
+        game.level_generation.map_origin_y += 1;
+    }
+}
+
+/// Moves a map that sticks out at the top or bottom back onto the level;
+/// false if it is a themed room's, which fails instead.
+/// C: sp_lev.c:lspo_map()
+fn fit_map_vertically(game: &mut Game) -> bool {
+    if game.level_generation.map_origin_y < 0
+        || game.level_generation.map_origin_y + game.level_generation.map_height > ROWNO as i16
+    {
+        if game.level_generation.making_themed_rooms {
+            game.level_generation.themed_room_failed = true;
+            return false;
+        }
+        game.level_generation.map_origin_y += if game.level_generation.map_origin_y > 0 {
+            -2
+        } else {
+            2
+        };
+        if game.level_generation.map_height == ROWNO as i16 {
+            game.level_generation.map_origin_y = 0;
+        }
+        if game.level_generation.map_origin_y < 0
+            || game.level_generation.map_origin_y + game.level_generation.map_height > ROWNO as i16
+        {
+            game.level_generation.map_origin_y = 0;
+        }
+    }
+    true
+}
+
+/// Whether a themed room's map, where it is now, overwrites nothing: its
+/// border is unused stone and each of its spots is stone or already
+/// what the map puts there.
+/// C: sp_lev.c:lspo_map()
+fn themed_map_overwrites_nothing(game: &Game, map_fragment: &MapFragment) -> bool {
+    let (start_x, start_y) = (
+        game.level_generation.map_origin_x,
+        game.level_generation.map_origin_y,
+    );
+    let (end_x, end_y) = (
+        (COLNO as i16).min(start_x + game.level_generation.map_width),
+        (ROWNO as i16).min(start_y + game.level_generation.map_height),
+    );
+    for yy in start_y - 1..end_y + 1 {
+        for xx in start_x - 1..end_x + 1 {
+            let placement_valid = if !crate::dungeon::level::is_on_map(xx, yy) {
+                false
+            } else {
+                let cell = game
+                    .level
+                    .cell(nethack_data::support::coord::Coord { x: xx, y: yy })
+                    .expect("isok");
+                if yy < start_y
+                    || yy >= start_y + game.level_generation.map_height
+                    || xx < start_x
+                    || xx >= start_x + game.level_generation.map_width
+                {
+                    cell.terrain == Terrain::Stone && cell.room_no == 0
+                } else {
+                    let map_terrain = map_fragment.get(xx - start_x, yy - start_y);
+                    if map_terrain >= MAX_TYPE {
+                        continue;
+                    }
+                    (cell.terrain == Terrain::Stone || cell.terrain as i8 == map_terrain)
+                        && cell.room_no == 0
+                }
+            };
+            if !placement_valid {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Writes the map's terrain onto the level, lit if `lit`, and adds each spot
+/// set to `chosen`.
+/// C: sp_lev.c:lspo_map()
+fn load_map_terrain(
+    game: &mut Game,
+    map_fragment: &MapFragment,
+    lit: bool,
+    chosen: &mut crate::lua::selection::Selection,
+) {
+    for yy in game.level_generation.map_origin_y
+        ..(ROWNO as i16).min(game.level_generation.map_origin_y + game.level_generation.map_height)
+    {
+        for xx in game.level_generation.map_origin_x
+            ..(COLNO as i16)
+                .min(game.level_generation.map_origin_x + game.level_generation.map_width)
+        {
+            let map_terrain = map_fragment.get(
+                xx - game.level_generation.map_origin_x,
+                yy - game.level_generation.map_origin_y,
+            );
+            if map_terrain >= MAX_TYPE {
+                continue;
+            }
+            let cell = game
+                .level
+                .cell_mut(nethack_data::support::coord::Coord { x: xx, y: yy })
+                .expect("map in bounds");
+            cell.door_flags = 0;
+            cell.horizontal = false;
+            cell.room_no = 0;
+            cell.edge = false;
+            game.des_coder().script_set_locations[crate::dungeon::level::cell_index(xx, yy)] = true;
+            chosen.set(xx, yy, true);
+            game.selection_set_terrain(xx, yy, map_terrain, i8::from(lit));
+        }
+    }
 }
 
 /// C: nhlua.c:lcheck_param_table()
