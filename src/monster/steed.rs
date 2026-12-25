@@ -393,11 +393,12 @@ impl Game {
             self.print_message(&format!("I think {name} would mind."));
             return false;
         }
-        if m.trapped {
-            let trap = self
-                .level
-                .trap_at(at)
-                .expect("a trapped monster stands on a trap");
+        // From a damaged file a monster may be trapped with no trap at its
+        // spot, where C reads the trap through a null pointer; it is taken
+        // as not trapped.
+        if m.trapped
+            && let Some(trap) = self.level.trap_at(at)
+        {
             let kind = self.level.traps[trap].kind;
             let (name, (he, what)) = self.in_call_order(
                 |g| g.monster_name(monster),

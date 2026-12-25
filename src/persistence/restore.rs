@@ -2209,6 +2209,26 @@ mod tests {
         }
     }
 
+    /// A saddled pony that is trapped where there is no trap can be ridden.
+    #[test]
+    fn trapped_monsters_without_traps_are_not_held() {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_PONY};
+        let save = damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let pony = g.make_monster(Some(PM_PONY), at, NO_MM_FLAGS);
+            let pony = pony.expect("there is room");
+            g.put_saddle_on_monster(None, pony);
+            let pony = g.monsters.get_mut(pony);
+            (pony.tameness, pony.peaceful, pony.trapped) = (10, true, true);
+        });
+        let ride = |g: &mut Game| {
+            g.context.queue_direction(1, 0, 0);
+            g.ride_command();
+        };
+        assert_eq!(panic_from(&save, ride), None);
+    }
+
     /// The next id would be that of an object or monster in use.
     #[test]
     fn ids_ahead_of_the_next_one_are_refused() {
