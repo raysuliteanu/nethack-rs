@@ -1095,30 +1095,9 @@ impl Game {
                 self.auto_describe(cursor_x, cursor_y);
             }
             let mut rush_or_run = false;
-            let mut clicked = None;
-            let mut c = match self.context.pop_queued_command() {
-                Some(crate::command::QueuedCommand::Key(key)) => key,
-                Some(_) => {
-                    self.context.loop_state.canned_queue.clear();
-                    result = -1;
-                    break;
-                }
-                None => {
-                    let key = match self.read_position_input() {
-                        Input::Key(key) => key,
-                        Input::Click { x, y, .. } => {
-                            clicked = Some((x, y));
-                            0
-                        }
-                    };
-                    if self.options.instance_flags.remember_getpos
-                        && !self.context.loop_state.repeating_command
-                    {
-                        let key = crate::command::QueuedCommand::Key(key);
-                        self.context.loop_state.repeat_queue.push_back(key);
-                    }
-                    key
-                }
+            let Some((mut c, mut clicked)) = self.read_position_key() else {
+                result = -1;
+                break;
             };
             if self.options.instance_flags.autodescribe {
                 msg_given = false;
@@ -1161,26 +1140,7 @@ impl Game {
                 || self.hero.movement_command(&self.options, c, MV_RUSH)
                 || self.hero.movement_command(&self.options, c, MV_RUN)
             {
-                let (saved_dx, saved_dy) = (self.hero.dx as i16, self.hero.dy as i16);
-                let (dx, dy) = if self.options.instance_flags.location_move_skip {
-                    let glyph = self.glyph_at(cursor_x, cursor_y);
-                    let (mut dx, mut dy) = (saved_dx, saved_dy);
-                    while crate::dungeon::level::is_on_map(cursor_x + dx, cursor_y + dy)
-                        && glyph == self.glyph_at(cursor_x + dx, cursor_y + dy)
-                        && crate::dungeon::level::is_on_map(
-                            cursor_x + dx + saved_dx,
-                            cursor_y + dy + saved_dy,
-                        )
-                        && glyph
-                            == self.glyph_at(cursor_x + dx + saved_dx, cursor_y + dy + saved_dy)
-                    {
-                        dx += saved_dx;
-                        dy += saved_dy;
-                    }
-                    (dx, dy)
-                } else {
-                    (8 * saved_dx, 8 * saved_dy)
-                };
+                let (dx, dy) = self.fast_move_offset(cursor_x, cursor_y);
                 truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
             } else if c == self.options.special_key(SpecialKey::PositionHelp) || c == 0x12 {
                 // '?' or ^R (C redraw_cmd()); both redraw.
@@ -1202,72 +1162,24 @@ impl Game {
                 }
                 show_goal_msg = true;
             } else if c == self.options.special_key(SpecialKey::ToggleDescription) {
-                self.options.instance_flags.autodescribe =
-                    !self.options.instance_flags.autodescribe;
-                self.print_message(&format!(
-                    "Automatic description {}is {}.",
-                    if self.flags.verbose {
-                        "of features under cursor "
-                    } else {
-                        ""
-                    },
-                    if self.options.instance_flags.autodescribe {
-                        "on"
-                    } else {
-                        "off"
-                    }
-                ));
-                if !self.options.instance_flags.autodescribe {
+                if !self.toggle_autodescribe() {
                     show_goal_msg = true;
                 }
                 msg_given = true;
             } else if c == self.options.special_key(SpecialKey::ToggleFilter) {
-                const VIEW_FILTERS: [&str; 3] = [
-                    "Not limiting targets",
-                    "Limiting targets to those in sight",
-                    "Limiting targets to those in same area",
-                ];
-                self.options.instance_flags.location_filter =
-                    (self.options.instance_flags.location_filter + 1) % NUM_GFILTER;
+                self.toggle_location_filter();
                 all_locations = Default::default();
                 cursor_index = [0; NUM_GLOCS];
-                self.print_message(&format!(
-                    "{}.",
-                    VIEW_FILTERS[self.options.instance_flags.location_filter as usize]
-                ));
                 msg_given = true;
             } else if c == self.options.special_key(SpecialKey::ToggleMenu) {
-                self.options.instance_flags.location_use_menu =
-                    !self.options.instance_flags.location_use_menu;
-                self.print_message(&format!(
-                    "{} a menu to show possible targets{}.",
-                    if self.options.instance_flags.location_use_menu {
-                        "Using"
-                    } else {
-                        "Not using"
-                    },
-                    if self.options.instance_flags.location_use_menu {
-                        " for 'm|M', 'o|O', 'd|D', and 'x|X'"
-                    } else {
-                        ""
-                    }
-                ));
+                self.toggle_location_menu();
                 msg_given = true;
             } else if c == self.options.special_key(SpecialKey::PositionSelf) {
                 cursor_index = [0; NUM_GLOCS];
                 cursor_x = self.hero.position.x;
                 cursor_y = self.hero.position.y;
             } else if c == self.options.special_key(SpecialKey::ToggleSkipping) {
-                self.options.instance_flags.location_move_skip =
-                    !self.options.instance_flags.location_move_skip;
-                self.print_message(&format!(
-                    "{}kipping over similar terrain when fastmoving the cursor.",
-                    if self.options.instance_flags.location_move_skip {
-                        "S"
-                    } else {
-                        "Not s"
-                    }
-                ));
+                self.toggle_move_skipping();
                 msg_given = true;
             } else if let Some(key_index) = jump_keys.iter().position(|&k| k == c) {
                 let location_kind = key_index >> 1;
@@ -1300,25 +1212,7 @@ impl Game {
                     {
                         Some(_) => moved_on = true,
                         None => {
-                            let note = if !force {
-                                "aborted".to_owned()
-                            } else {
-                                let key = |g: &Game, name: &str| {
-                                    visible_control(
-                                        g.options
-                                            .key_bindings
-                                            .command_by_function(command_function(name)),
-                                    )
-                                };
-                                format!(
-                                    "use '{}', '{}', '{}', '{}' or '{}'",
-                                    key(self, "movewest"),
-                                    key(self, "movesouth"),
-                                    key(self, "movenorth"),
-                                    key(self, "moveeast"),
-                                    self.options.special_key_text(SpecialKey::Pick)
-                                )
-                            };
+                            let note = self.unknown_direction_note(force);
                             self.print_message(&format!(
                                 "Unknown direction: '{}' ({note}).",
                                 visible_control(c)
@@ -1356,6 +1250,160 @@ impl Game {
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;
         result
+    }
+
+    /// The next key for get_position(), queued or read, or 0 with the spot
+    /// clicked; `None` if a queued command is not a key.
+    /// C: getpos.c:getpos()
+    fn read_position_key(&mut self) -> Option<(u8, Option<(i16, i16)>)> {
+        let mut clicked = None;
+        let key = match self.context.pop_queued_command() {
+            Some(crate::command::QueuedCommand::Key(key)) => key,
+            Some(_) => {
+                self.context.loop_state.canned_queue.clear();
+                return None;
+            }
+            None => {
+                let key = match self.read_position_input() {
+                    Input::Key(key) => key,
+                    Input::Click { x, y, .. } => {
+                        clicked = Some((x, y));
+                        0
+                    }
+                };
+                if self.options.instance_flags.remember_getpos
+                    && !self.context.loop_state.repeating_command
+                {
+                    let key = crate::command::QueuedCommand::Key(key);
+                    self.context.loop_state.repeat_queue.push_back(key);
+                }
+                key
+            }
+        };
+        Some((key, clicked))
+    }
+
+    /// How far running or rushing moves the cursor from (`cursor_x`,
+    /// `cursor_y`): eight steps, or with `location_move_skip` to the end of
+    /// the terrain like the cursor's.
+    /// C: getpos.c:getpos()
+    fn fast_move_offset(&self, cursor_x: i16, cursor_y: i16) -> (i16, i16) {
+        let (saved_dx, saved_dy) = (self.hero.dx as i16, self.hero.dy as i16);
+        if self.options.instance_flags.location_move_skip {
+            let glyph = self.glyph_at(cursor_x, cursor_y);
+            let (mut dx, mut dy) = (saved_dx, saved_dy);
+            while crate::dungeon::level::is_on_map(cursor_x + dx, cursor_y + dy)
+                && glyph == self.glyph_at(cursor_x + dx, cursor_y + dy)
+                && crate::dungeon::level::is_on_map(
+                    cursor_x + dx + saved_dx,
+                    cursor_y + dy + saved_dy,
+                )
+                && glyph == self.glyph_at(cursor_x + dx + saved_dx, cursor_y + dy + saved_dy)
+            {
+                dx += saved_dx;
+                dy += saved_dy;
+            }
+            (dx, dy)
+        } else {
+            (8 * saved_dx, 8 * saved_dy)
+        }
+    }
+
+    /// Turns `autodescribe` on or off and says so; returns whether it is on.
+    /// C: getpos.c:getpos()
+    fn toggle_autodescribe(&mut self) -> bool {
+        self.options.instance_flags.autodescribe = !self.options.instance_flags.autodescribe;
+        self.print_message(&format!(
+            "Automatic description {}is {}.",
+            if self.flags.verbose {
+                "of features under cursor "
+            } else {
+                ""
+            },
+            if self.options.instance_flags.autodescribe {
+                "on"
+            } else {
+                "off"
+            }
+        ));
+        self.options.instance_flags.autodescribe
+    }
+
+    /// Moves on to the next filter of the targets the jump keys go to, and
+    /// says which it is.
+    /// C: getpos.c:getpos()
+    fn toggle_location_filter(&mut self) {
+        const VIEW_FILTERS: [&str; 3] = [
+            "Not limiting targets",
+            "Limiting targets to those in sight",
+            "Limiting targets to those in same area",
+        ];
+        self.options.instance_flags.location_filter =
+            (self.options.instance_flags.location_filter + 1) % NUM_GFILTER;
+        self.print_message(&format!(
+            "{}.",
+            VIEW_FILTERS[self.options.instance_flags.location_filter as usize]
+        ));
+    }
+
+    /// Turns the menu of targets for the jump keys on or off and says so.
+    /// C: getpos.c:getpos()
+    fn toggle_location_menu(&mut self) {
+        self.options.instance_flags.location_use_menu =
+            !self.options.instance_flags.location_use_menu;
+        self.print_message(&format!(
+            "{} a menu to show possible targets{}.",
+            if self.options.instance_flags.location_use_menu {
+                "Using"
+            } else {
+                "Not using"
+            },
+            if self.options.instance_flags.location_use_menu {
+                " for 'm|M', 'o|O', 'd|D', and 'x|X'"
+            } else {
+                ""
+            }
+        ));
+    }
+
+    /// Turns `location_move_skip` on or off and says so.
+    /// C: getpos.c:getpos()
+    fn toggle_move_skipping(&mut self) {
+        self.options.instance_flags.location_move_skip =
+            !self.options.instance_flags.location_move_skip;
+        self.print_message(&format!(
+            "{}kipping over similar terrain when fastmoving the cursor.",
+            if self.options.instance_flags.location_move_skip {
+                "S"
+            } else {
+                "Not s"
+            }
+        ));
+    }
+
+    /// What to tell the player who typed a key that is no direction: that
+    /// picking was aborted, or, when a pick is `force`d, the keys to use.
+    /// C: getpos.c:getpos()
+    fn unknown_direction_note(&self, force: bool) -> String {
+        if !force {
+            "aborted".to_owned()
+        } else {
+            let key = |g: &Game, name: &str| {
+                visible_control(
+                    g.options
+                        .key_bindings
+                        .command_by_function(command_function(name)),
+                )
+            };
+            format!(
+                "use '{}', '{}', '{}', '{}' or '{}'",
+                key(self, "movewest"),
+                key(self, "movesouth"),
+                key(self, "movenorth"),
+                key(self, "moveeast"),
+                self.options.special_key_text(SpecialKey::Pick)
+            )
+        }
     }
 }
 
