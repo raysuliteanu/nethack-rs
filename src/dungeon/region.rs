@@ -467,11 +467,17 @@ impl Game {
         let mut diss_seen = 0;
         // End of life, done backward because the list changes.
         for i in (0..self.level.regions.len()).rev() {
-            if self.level.regions[i].time_to_live == 0
-                && (self.level.regions[i].expire_callback == NO_CALLBACK
-                    || self.expire_gas_cloud(i, &mut diss_within, &mut diss_seen))
-            {
-                self.remove_region(i);
+            if self.level.regions[i].time_to_live == 0 {
+                let expired = if self.level.regions[i].expire_callback == NO_CALLBACK {
+                    Some((false, 0))
+                } else {
+                    self.expire_gas_cloud(i)
+                };
+                if let Some((within, seen)) = expired {
+                    diss_within |= within;
+                    diss_seen += seen;
+                    self.remove_region(i);
+                }
             }
         }
         for i in 0..self.level.regions.len() {
@@ -522,15 +528,17 @@ impl Game {
     }
 
     /// Gas cloud `cloud_region` runs out: a thick one thins and stays a while.
-    /// True if it is gone.
+    /// `None` if it stays, else whether the hero was within it as it went and
+    /// at how many of its spots they saw it go.
     /// C: region.c:expire_gas_cloud()
-    fn expire_gas_cloud(&mut self, cloud_region: usize, within: &mut bool, seen: &mut i32) -> bool {
+    fn expire_gas_cloud(&mut self, cloud_region: usize) -> Option<(bool, i32)> {
         let region = &mut self.level.regions[cloud_region];
         if region.argument >= 5 {
             region.argument /= 2;
             region.time_to_live = 2;
-            return false;
+            return None;
         }
+        let (mut within, mut seen) = (false, 0);
         let spots = region.spots();
         // All its spots stop blocking sight before any is looked at.
         for &(x, y) in &spots {
@@ -541,13 +549,13 @@ impl Game {
         if !self.hero.blind() && !self.hero.swallowed {
             for &(x, y) in &spots {
                 if self.hero.is_at(x, y) {
-                    *within = true;
+                    within = true;
                 } else if self.display.vision.can_see_location(x, y) {
-                    *seen += 1;
+                    seen += 1;
                 }
             }
         }
-        true
+        Some((within, seen))
     }
 
     /// Takes region `cloud_region` off the level.

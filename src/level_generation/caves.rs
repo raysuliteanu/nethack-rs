@@ -242,16 +242,9 @@ impl Game {
                     high_x: x,
                     high_y: y,
                 };
-                let mut filled_count = 0;
-                self.level.flood_fill_room(
-                    x,
-                    y,
-                    room_number,
-                    false,
-                    false,
-                    &mut bounds,
-                    &mut filled_count,
-                );
+                let filled_count =
+                    self.level
+                        .flood_fill_room(x, y, room_number, false, false, &mut bounds);
                 if filled_count > 3 {
                     // C add_room() of an unlit, wall-less ("special") room.
                     let index = self.level.rooms.len();

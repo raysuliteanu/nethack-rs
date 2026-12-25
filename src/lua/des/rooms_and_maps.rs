@@ -878,7 +878,6 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                     lit,
                     true,
                     &mut bounds,
-                    &mut 0,
                 );
                 game.level
                     .add_irregular_room(bounds, region_type, lit, needs_fill, joined);

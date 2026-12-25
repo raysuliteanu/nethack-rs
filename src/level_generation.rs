@@ -387,7 +387,9 @@ impl Game {
             game.make_niches();
             // C's mklev_sanity_check() only reports problems, and only
             // with sanity checking or the fuzzer on.
-            game.make_vault(&mut room_threshold);
+            if game.make_vault() {
+                room_threshold += 1;
+            }
             game.make_special_room(room_threshold);
         }
 
@@ -597,11 +599,12 @@ const FILL_NORMAL: i8 = 1;
 impl Game {
     /// The vault step of `generate_level()`: turns the spot `makerooms()`
     /// reserved, or a new one, into a gold-filled vault, perhaps with the
-    /// portal to Fort Ludios and a teleporter niche leading into it.
+    /// portal to Fort Ludios and a teleporter niche leading into it. True if
+    /// it made one.
     /// C: mklev.c:makelevel()
-    fn make_vault(&mut self, room_threshold: &mut i32) {
+    fn make_vault(&mut self) -> bool {
         let Some(reserved) = self.level.vault_position else {
-            return;
+            return false;
         };
         let depth = self.topology.depth(self.hero.level);
         let (mut vault_x, mut vault_y, mut w, mut h) = (reserved.x, reserved.y, 1, 1);
@@ -637,7 +640,7 @@ impl Game {
             y: vault_y,
         });
         if !fill {
-            return;
+            return false;
         }
         self.level.add_generated_room_of_kind(
             vault_x,
@@ -648,7 +651,6 @@ impl Game {
             crate::dungeon::level::RoomKind::Vault,
         );
         self.level.has_vault = true;
-        *room_threshold += 1;
         let vault = self.level.rooms.len() - 1;
         self.level.rooms[vault].fill = FILL_NORMAL;
         self.fill_special_room(crate::dungeon::level::RoomHandle::Room(vault))
@@ -657,6 +659,7 @@ impl Game {
         if !self.level.no_teleport && self.rng.below(3) == 0 {
             self.make_vault_teleporter();
         }
+        true
     }
 
     /// Stocks a special room whose contents are due. Errors name room types

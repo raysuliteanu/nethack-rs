@@ -1456,7 +1456,7 @@ impl Level {
     }
 
     /// Sets the room number of the area of (`sx`, `sy`)'s terrain around
-    /// it, growing `bounds` to it and counting each fill (C
+    /// it, growing `bounds` to it. Returns the count of fills (C
     /// `gn.n_loc_filled`, which counts a location filled twice twice).
     /// C: mkmap.c:flood_fill_rm()
     // C's own parameter list.
@@ -1469,8 +1469,8 @@ impl Level {
         lit: bool,
         any_room: bool,
         bounds: &mut crate::level_generation::rooms::Rect,
-        filled_count: &mut i32,
-    ) {
+    ) -> i32 {
+        let mut filled_count = 0;
         let foreground = self
             .cell(Coord {
                 x: start_x,
@@ -1536,7 +1536,7 @@ impl Level {
                     }
                 }
             }
-            *filled_count += 1;
+            filled_count += 1;
             i += 1;
         }
         let next_x = i;
@@ -1558,7 +1558,7 @@ impl Level {
                         .room_no
                         != room_no
                     {
-                        self.flood_fill_room(i, dy, room_no, lit, any_room, bounds, filled_count);
+                        filled_count += self.flood_fill_room(i, dy, room_no, lit, any_room, bounds);
                     }
                 } else {
                     if (i > start_x || self.cell(Coord { x: i - 1, y: dy }).is_ok())
@@ -1573,15 +1573,8 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_room(
-                            i - 1,
-                            dy,
-                            room_no,
-                            lit,
-                            any_room,
-                            bounds,
-                            filled_count,
-                        );
+                        filled_count +=
+                            self.flood_fill_room(i - 1, dy, room_no, lit, any_room, bounds);
                     }
                     if (i < next_x - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
                         && self
@@ -1595,21 +1588,15 @@ impl Level {
                             .room_no
                             != room_no
                     {
-                        self.flood_fill_room(
-                            i + 1,
-                            dy,
-                            room_no,
-                            lit,
-                            any_room,
-                            bounds,
-                            filled_count,
-                        );
+                        filled_count +=
+                            self.flood_fill_room(i + 1, dy, room_no, lit, any_room, bounds);
                     }
                 }
             }
         }
         bounds.high_x = bounds.high_x.max(next_x - 1);
         bounds.high_y = bounds.high_y.max(start_y);
+        filled_count
     }
 
     fn index(&self, position: Coord) -> Result<usize, LevelError> {
