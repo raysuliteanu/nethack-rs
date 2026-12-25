@@ -576,6 +576,44 @@ impl Game {
         &mut self,
         d: &mut ObjectNameParse,
     ) -> Result<Next, &'static str> {
+        // Each step settles where parsing goes next, or falls through to the
+        // next step.
+        match self.read_object_name_phrases(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        match self.read_amulet_of_yendor(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        Self::skip_pair_or_set_of(d);
+        match self.read_glob(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        match self.read_monster_type(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        match self.read_singular_and_spelling(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        match self.read_specific_names(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        match self.read_object_class(d)? {
+            Next::Fallthrough => {}
+            next => return Ok(next),
+        }
+        self.read_wizard_mode_trap(d)
+    }
+
+    /// Cuts off " named ", " called " and " labeled " phrases and " of
+    /// spinach", noting what they say.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_object_name_phrases(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         d.scan = d.find_ignore_case(d.cursor, b" named ");
         if let Some(p) = d.scan {
             d.mem[p] = 0;
@@ -610,6 +648,12 @@ impl Game {
             d.mem[p] = 0;
             d.contents = TIN_SPINACH;
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// The Amulet of Yendor, real or ("cheap", "plastic", "imitation") fake.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_amulet_of_yendor(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         let yendor = self
             .catalog
             .object_types
@@ -634,7 +678,12 @@ impl Game {
             };
             return Ok(Next::Typfnd);
         }
-        // Skip "pair of", "pairs of", "set of" and "sets of".
+        Ok(Next::Fallthrough)
+    }
+
+    /// Skips "pair of", "pairs of", "set of" and "sets of".
+    /// C: objnam.c:readobjnam_postparse1()
+    fn skip_pair_or_set_of(d: &mut ObjectNameParse) {
         if starts_with_ignore_case(d.s(d.cursor), b"pair of ") {
             d.cursor += 8;
             d.count *= 2;
@@ -648,7 +697,11 @@ impl Game {
         } else if starts_with_ignore_case(d.s(d.cursor), b"sets of ") {
             d.cursor += 8;
         }
-        // Pudding globs, which must not be read as corpses.
+    }
+
+    /// Pudding globs, which must not be read as corpses.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_glob(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         let i = d.s(d.cursor).len() as isize;
         let base = d.cursor as isize;
         d.scan = None;
@@ -694,6 +747,12 @@ impl Game {
             d.description = None;
             return Ok(Next::Srch);
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// The monster type the name mentions, with or without "of".
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_monster_type(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         // Find a monster type using "of" (figurine of an orc, tin of orc
         // meat), but not in wands, spellbooks, gauntlets and fingers.
         if [
@@ -785,6 +844,15 @@ impl Game {
                 }
             }
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// Makes the name singular and reads alternate spellings.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_singular_and_spelling(
+        &mut self,
+        d: &mut ObjectNameParse,
+    ) -> Result<Next, &'static str> {
         // First change to singular if necessary.
         let base = d.s(d.cursor).to_vec();
         if !base.is_empty()
@@ -817,6 +885,13 @@ impl Game {
             d.write_string_at(p + 4, &rest);
             d.scan = Some(d.end_of_string(p));
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// Names that settle the type at once: dragon scales, holy water,
+    /// paperbacks, blank paper, oranges and gold.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_specific_names(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         // Dragon scales; assumes the order of dragons.
         if compare_ignore_case(d.s(d.cursor), b"scales") == 0
             && (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&d.species)
@@ -878,6 +953,13 @@ impl Game {
             self.objects.get_mut(object).weight = self.objects.weight(&self.catalog, object) as u32;
             return Ok(Next::Return(Wish::Object(object)));
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// An object class, as its symbol or its name.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_object_class(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
+        let base = d.s(d.cursor);
         // A single-character class ("/" for wand, &c).
         if base.len() == 1 {
             let i = crate::lua::obj::object_class_from_char(base[0] as i8);
@@ -962,6 +1044,13 @@ impl Game {
                 }
             }
         }
+        Ok(Next::Fallthrough)
+    }
+
+    /// In wizard mode, a bear trap or land mine as a trap rather than an
+    /// object.
+    /// C: objnam.c:readobjnam_postparse1()
+    fn read_wizard_mode_trap(&mut self, d: &mut ObjectNameParse) -> Result<Next, &'static str> {
         if self.options.wizard_mode
             && (starts_with_ignore_case(d.s(d.cursor), b"bear")
                 || starts_with_ignore_case(d.s(d.cursor), b"land"))
