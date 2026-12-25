@@ -47,6 +47,16 @@ enum TipCheck {
     No,
 }
 
+/// What looting a monster came to.
+struct MonsterLoot {
+    /// How long it took.
+    time: i32,
+    /// Whether the hero was asked about its saddle.
+    asked: bool,
+    /// Whether the hero got something.
+    looted: bool,
+}
+
 /// Whether `object` can be stashed into the current container.
 /// C: pickup.c:stash_ok()
 /// C: pickup.c:ck_bag()
@@ -329,7 +339,11 @@ impl Game {
         let monster = self.level.monster_at_position(at.x, at.y);
         let (mut time, mut asked, mut looted) = (0, false, false);
         if let Some(monster) = monster {
-            time = self.loot_monster(monster, &mut asked, &mut looted);
+            MonsterLoot {
+                time,
+                asked,
+                looted,
+            } = self.loot_monster(monster);
         }
         let looted_monster = time != 0;
         // Always use a turn when choosing a direction is impaired, even if
@@ -362,23 +376,17 @@ impl Game {
         }
     }
 
-    /// The hero takes the saddle off `monster`, or picks things up inside it:
-    /// how long that took. `asked` is set if they were asked, and `looted` if
-    /// they got something.
+    /// The hero takes the saddle off `monster`, or picks things up inside it.
     /// C: pickup.c:loot_mon()
-    fn loot_monster(
-        &mut self,
-        monster: crate::game::MonsterId,
-        asked: &mut bool,
-        looted: &mut bool,
-    ) -> i32 {
+    fn loot_monster(&mut self, monster: crate::game::MonsterId) -> MonsterLoot {
+        let (mut asked, mut looted) = (false, false);
         let mut time = 0;
         let saddle = self
             .monsters
             .which_armor(&self.objects, monster, W_SADDLE)
             .filter(|_| self.hero.steed != Some(monster));
         if let Some(saddle) = saddle {
-            *asked = true;
+            asked = true;
             let name = |g: &mut Self| {
                 g.monster_name_with(
                     monster,
@@ -395,12 +403,21 @@ impl Game {
                     if self.catalog.monster_types[self.hero.current_species.index()].has_no_limbs()
                     {
                         self.you_cant("do that without limbs.");
-                        return 0;
+                        return MonsterLoot {
+                            time: 0,
+                            asked,
+                            looted,
+                        };
                     }
                     if self.objects.get(saddle).cursed {
                         let whom = name(self);
                         self.you(&format!("can't.  The saddle seems to be stuck to {whom}."));
-                        return 1; // The attempt costs you time.
+                        // The attempt costs you time.
+                        return MonsterLoot {
+                            time: 1,
+                            asked,
+                            looted,
+                        };
                     }
                     self.extract_from_monster_inventory(monster, saddle, true);
                     if self.flags.verbose {
@@ -411,17 +428,27 @@ impl Game {
                     let what = self.full_object_name(saddle);
                     self.hold_another_object(saddle, Some(&format!("You drop {what}!")), None);
                     time = self.rng.roll(3);
-                    *looted = true;
+                    looted = true;
                 }
-                b'q' => return 0,
+                b'q' => {
+                    return MonsterLoot {
+                        time: 0,
+                        asked,
+                        looted,
+                    };
+                }
                 _ => {}
             }
         }
         // Pick things up from engulfer's stomach.
         if self.hero.swallowed {
-            time = self.pickup(i32::from(*asked));
+            time = self.pickup(i32::from(asked));
         }
-        time
+        MonsterLoot {
+            time,
+            asked,
+            looted,
+        }
     }
 
     /// C: pickup.c:doloot_core()
