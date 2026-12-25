@@ -1765,8 +1765,11 @@ fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
 #[cfg(test)]
 #[cfg(not(miri))]
 mod tests {
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::path::Path;
+    use std::rc::Rc;
 
     use crate::game::Game;
     use crate::interface::window::HeadlessWindowPort;
@@ -1774,6 +1777,11 @@ mod tests {
 
     /// A game for seed 1, made with `new_game()` if `new`; prompts get `keys`.
     fn game(new: bool, keys: &[u8]) -> Game {
+        game_and_keys(new, keys).0
+    }
+
+    /// [`game`], with the keys still to be typed.
+    fn game_and_keys(new: bool, keys: &[u8]) -> (Game, Rc<RefCell<VecDeque<u8>>>) {
         let options = StartupOptions {
             seed: 1,
             role: "Val".to_owned(),
@@ -1784,6 +1792,7 @@ mod tests {
         let mut window = HeadlessWindowPort::new();
         window.scripted_prompts = true;
         window.push_input(keys);
+        let queue = window.input_queue();
         let mut game = options.game_with_window(Box::new(window), None);
         game.init_windows();
         game.init_sound_display_windows();
@@ -1791,7 +1800,7 @@ mod tests {
             game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
                 .expect("seed 1 makes a game");
         }
-        game
+        (game, queue)
     }
 
     /// The save file of a new game that `damage` changed first.
@@ -1807,14 +1816,28 @@ mod tests {
 
     /// What restoring `save` and then doing `then` panicked with, if it did.
     fn panic_from(save: &[u8], then: impl FnOnce(&mut Game)) -> Option<String> {
+        panic_from_typing(save, None, then)
+    }
+
+    /// [`panic_from`], with only `keys` to be typed after restoring if given.
+    fn panic_from_typing(
+        save: &[u8],
+        keys: Option<&[u8]>,
+        then: impl FnOnce(&mut Game),
+    ) -> Option<String> {
         let failure = catch_unwind(AssertUnwindSafe(|| {
-            let mut game = game(false, &[b'n', 0x1b, 0x1b, 0x1b]);
+            let (mut game, queue) = game_and_keys(false, &[b'n', 0x1b, 0x1b, 0x1b]);
             let name = game.program.save_file_name(&game.hero_extras);
             game.program
                 .playground
                 .write(&name, save)
                 .expect("in memory");
             assert!(game.restore_saved_game(), "the game is restored");
+            if let Some(keys) = keys {
+                let mut queue = queue.borrow_mut();
+                queue.clear();
+                queue.extend(keys);
+            }
             then(&mut game);
         }))
         .err()?;
@@ -1925,6 +1948,49 @@ mod tests {
         objects
             .find(|&o| game.objects.get(o).kind == kind)
             .expect("the hero carries it")
+    }
+
+    /// C reports armor of an unknown category when it is named or taken
+    /// off, finds it a silly thing to wear, and goes on.
+    #[test]
+    fn armor_of_no_category_is_handled_as_c_does() {
+        use nethack_data::tables::ids::SMALL_SHIELD;
+        // A Valkyrie wears her small shield.
+        let save = damaged_save(|g| g.catalog.object_types.types[SMALL_SHIELD.index()].subtype = 9);
+        let removed = |g: &mut Game| {
+            let shield = carried(g, SMALL_SHIELD);
+            let name = g.armor_simple_name(shield);
+            let reported = format!("unknown armor category ({name} => 9)");
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+            g.take_off_command();
+            let reported = format!("Taking off unknown armor ({}: 9), no delay", SMALL_SHIELD.0);
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, removed), None);
+        let save = damaged_save(|g| {
+            let shield = g
+                .hero_extras
+                .worn
+                .shield
+                .expect("a Valkyrie wears a shield");
+            g.set_worn(None, g.objects.get(shield).worn_mask);
+            g.catalog.object_types.types[SMALL_SHIELD.index()].subtype = 9;
+        });
+        let worn = |g: &mut Game| {
+            let shield = carried(g, SMALL_SHIELD);
+            assert_eq!(g.objects.get(shield).inventory_letter, b'c' as i8);
+            g.wear_command();
+            assert_eq!(g.hero_extras.worn.shield, None);
+        };
+        assert_eq!(panic_from_typing(&save, Some(b"c"), worn), None);
     }
 
     /// C reports a potion, scroll, wand or spellbook of another class's type

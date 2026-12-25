@@ -1716,13 +1716,14 @@ impl Game {
                 }
             }
             ARM_SHIRT => "shirt".to_owned(),
+            // Only a damaged file gives armor another category, or an
+            // armor's class to an object of another type.
             _ => {
                 let s = self.simple_object_names(armor);
-                unreachable!(
-                    "unknown armor category ({s} => {}): an armor type's category is one of these; \
-                     C reports others with impossible()",
-                    object_class.subtype
-                );
+                // C prints the category as unsigned.
+                let category = i32::from(object_class.subtype) as u32;
+                self.impossible(&format!("unknown armor category ({s} => {category})"));
+                s
             }
         }
     }

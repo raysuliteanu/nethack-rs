@@ -68,19 +68,21 @@ impl ArmorSlot {
         }
     }
 
-    /// The slot for armor category `armor_category`.
+    /// The slot for armor category `armor_category`, if it is one: only a
+    /// damaged file gives armor another category, or an armor's class to
+    /// an object of another type.
     /// C: worn.c:armcat_to_wornmask()
     /// C macro: objclass.h:oc_armcat
-    fn of_armor_category(armor_category: i8) -> Self {
+    fn of_armor_category(armor_category: i8) -> Option<Self> {
         match armor_category {
-            ARM_SUIT => Self::Suit,
-            ARM_SHIELD => Self::Shield,
-            ARM_HELM => Self::Helmet,
-            ARM_GLOVES => Self::Gloves,
-            ARM_BOOTS => Self::Boots,
-            ARM_CLOAK => Self::Cloak,
-            ARM_SHIRT => Self::Shirt,
-            _ => unreachable!("an armor type has an armor category, not {armor_category}"),
+            ARM_SUIT => Some(Self::Suit),
+            ARM_SHIELD => Some(Self::Shield),
+            ARM_HELM => Some(Self::Helmet),
+            ARM_GLOVES => Some(Self::Gloves),
+            ARM_BOOTS => Some(Self::Boots),
+            ARM_CLOAK => Some(Self::Cloak),
+            ARM_SHIRT => Some(Self::Shirt),
+            _ => None,
         }
     }
 }
@@ -1503,17 +1505,31 @@ impl Game {
         if self.cursed(object) {
             return;
         }
-        let object_class = self.catalog.object_types.types[self.objects.get(object).kind.index()];
+        let object_type = self.objects.get(object).kind;
+        let object_class = self.catalog.object_types.types[object_type.index()];
         let slot = ArmorSlot::of_armor_category(object_class.subtype);
+        let unknown = format!(
+            "Taking off unknown armor ({}: {})",
+            object_type.0, object_class.subtype
+        );
         if object_class.delay != 0 {
-            self.set_multi_turn(-i32::from(object_class.delay));
+            let delay = -i32::from(object_class.delay);
+            self.set_multi_turn(delay);
             self.context.loop_state.multi_reason = Some("disrobing".to_owned());
-            let what = self.armor_simple_name(object);
-            self.context.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
-            self.context.loop_state.can_move_message =
-                Some(format!("You finish taking off your {what}."));
+            if let Some(slot) = slot {
+                let what = self.armor_simple_name(object);
+                self.context.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
+                self.context.loop_state.can_move_message =
+                    Some(format!("You finish taking off your {what}."));
+            } else {
+                self.impossible(&format!("{unknown}, delay {delay}"));
+            }
         } else {
-            self.armor_off(slot);
+            if let Some(slot) = slot {
+                self.armor_off(slot);
+            } else {
+                self.impossible(&format!("{unknown}, no delay"));
+            }
             self.off_message(object);
         }
         self.context.action.takeoff.mask = WornSlots::empty();
@@ -1589,15 +1605,15 @@ impl Game {
         }
         let slot = ArmorSlot::of_armor_category(object_class.subtype);
         let which = match slot {
-            ArmorSlot::Cloak => "cloak",
-            ArmorSlot::Shirt => "shirt",
-            ArmorSlot::Suit => "suit",
+            Some(ArmorSlot::Cloak) => "cloak",
+            Some(ArmorSlot::Shirt) => "shirt",
+            Some(ArmorSlot::Suit) => "suit",
             _ => "",
         };
         // Cloaks fit small forms, and mummy wrappings more.
         let fits = match slot {
-            ArmorSlot::Cloak if o.kind == MUMMY_WRAPPING => form.wrapping_allowed(),
-            ArmorSlot::Cloak => form.size == MZ_SMALL,
+            Some(ArmorSlot::Cloak) if o.kind == MUMMY_WRAPPING => form.wrapping_allowed(),
+            Some(ArmorSlot::Cloak) => form.size == MZ_SMALL,
             _ => false,
         };
         if !which.is_empty()
@@ -1624,10 +1640,15 @@ impl Game {
         };
         if let Some(u) = welded
             && self.objects.bimanual(&self.catalog, u)
-            && matches!(slot, ArmorSlot::Suit | ArmorSlot::Shirt)
+            && matches!(slot, Some(ArmorSlot::Suit | ArmorSlot::Shirt))
         {
             return you(&format!("cannot do that while holding your {}.", sword(u)));
         }
+        let Some(slot) = slot else {
+            return Err(WearProblem::Message(
+                "That is a silly thing to wear.".to_owned(),
+            ));
+        };
         match slot {
             ArmorSlot::Helmet => {
                 if let Some(h) = w.helmet {
