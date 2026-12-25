@@ -352,9 +352,19 @@ impl Game {
         } else {
             format!("the \"{name}\" spell")
         };
-        let i = (0..MAXSPELL)
+        let Some(i) = (0..MAXSPELL)
             .find(|&i| matches!(self.hero_extras.spellbook[i].id, id if id == book_type || id == NO_SPELL))
-            .expect("Too many spells memorized!; C reports it with impossible()");
+        else {
+            // Only a save that repeats spells fills the spellbook.
+            self.impossible("Too many spells memorized!");
+            if self.objects.get(book).cursed && self.cursed_book(book) {
+                self.use_up(book);
+            } else {
+                self.charge_for_use(book, false);
+            }
+            self.context.forget_book();
+            return 0;
+        };
         let known = self.hero_extras.spellbook[i].id == book_type;
         // C `spestudied`
         let studied = self.objects.get(book).use_count;

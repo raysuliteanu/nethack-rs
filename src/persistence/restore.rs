@@ -3484,6 +3484,33 @@ mod tests {
         }
     }
 
+    /// A spellbook that repeats one spell has no room for another, which the
+    /// hero is learning: as in C, that is impossible and they go on.
+    #[test]
+    fn spells_learned_into_a_full_spellbook_are_impossible() {
+        use crate::hero::new_hero::{KnownSpell, MAXSPELL};
+        use nethack_data::tables::ids::{SPE_DIG, SPE_FORCE_BOLT};
+        let save = damaged_save(|g| {
+            for spell in g.hero_extras.spellbook.iter_mut().take(MAXSPELL) {
+                *spell = KnownSpell {
+                    id: SPE_DIG,
+                    level: 5,
+                    retention: 100,
+                };
+            }
+        });
+        let learn = |g: &mut Game| {
+            let book = g.make_object(SPE_FORCE_BOLT, false, false);
+            g.objects.get_mut(book).cursed = false;
+            g.add_to_inventory(book);
+            g.context.action.spellbook.book = Some(book);
+            g.context.action.spellbook.delay = 0;
+            assert_eq!(g.learn(), 0);
+            assert_eq!(g.context.action.spellbook.book, None);
+        };
+        assert_eq!(panic_from(&save, learn), None);
+    }
+
     /// The hero is a lycanthrope of no kind of monster, or rises after death
     /// as none.
     #[test]
