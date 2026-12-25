@@ -349,6 +349,11 @@ pub trait WindowPort {
     /// Tells a port that asks its own questions what it has to know.
     fn update_settings(&mut self, _settings: &PortSettings) {}
 
+    /// Tells the port whether the first command-line options are being
+    /// read, when it must not stop for a key.
+    /// C: program_state.early_options
+    fn set_reading_early_options(&mut self, _reading: bool) {}
+
     /// What the game has to draw again now.
     fn take_redraw(&mut self) -> Redraw {
         Redraw::None

@@ -178,6 +178,8 @@ pub(crate) struct TerminalWindowPort {
     /// Lines were written past the windows.
     /// C: rawprint
     raw_printed: bool,
+    /// C: program_state.early_options
+    reading_early_options: bool,
     /// C: inmore
     in_more: bool,
     /// How many prompts wait for a key.
@@ -241,6 +243,7 @@ impl TerminalWindowPort {
             top_line: TopLine::Empty,
             top_text: Vec::new(),
             raw_printed: false,
+            reading_early_options: false,
             in_more: false,
             reading: 0,
             extra_key: 0,
@@ -1316,7 +1319,10 @@ impl TerminalWindowPort {
     /// C: wintty.c:getret()
     fn wait_for_return(&mut self) {
         // SAFETY: isatty() only asks about a descriptor.
-        if unsafe { libc::isatty(libc::STDIN_FILENO) } == 0 || self.is_cut_off() {
+        if unsafe { libc::isatty(libc::STDIN_FILENO) } == 0
+            || self.reading_early_options
+            || self.is_cut_off()
+        {
             return;
         }
         self.put(b'\n');
@@ -1521,6 +1527,10 @@ impl WindowPort for TerminalWindowPort {
             self.update_map_view(x, y);
             self.redraw = self.redraw.max(Redraw::Status);
         }
+    }
+
+    fn set_reading_early_options(&mut self, reading: bool) {
+        self.reading_early_options = reading;
     }
 
     fn update_settings(&mut self, settings: &PortSettings) {

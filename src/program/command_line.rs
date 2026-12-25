@@ -864,8 +864,10 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     let directory = ["NETHACKDIR", "HACKDIR"]
         .into_iter()
         .find_map(crate::options::environment_variable);
+    game.window.set_reading_early_options(true);
     let choices = game.early_options(&mut arguments, directory);
     game.change_to_playground(choices.directory.as_deref(), true);
+    game.window.set_reading_early_options(false);
     if choices.shows_paths {
         game.options.instance_flags.init_options_no_terminate = true;
         game.init_options();
