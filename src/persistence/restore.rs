@@ -1271,6 +1271,16 @@ impl Game {
         if !(LOW_PM.0..NUMMONS).contains(&self.hero.current_species.0) {
             return Err(SaveError::Invalid("kind of monster"));
         }
+        // A hero is a lycanthrope of a kind of monster or of none. What they
+        // rise as after death is a kind of monster, or one of C's markers
+        // below NON_PM, which index nothing.
+        let hero = &self.hero;
+        let lycanthropy = hero.lycanthropy;
+        if !(lycanthropy == nethack_data::tables::ids::NON_PM || species.contains(&lycanthropy.0))
+            || hero.rises_as >= NUMMONS
+        {
+            return Err(SaveError::Invalid("kind of monster"));
+        }
         self.set_hero_as_monster();
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.bring_into_view(x, y);
@@ -3472,6 +3482,26 @@ mod tests {
         for id in SPE_DIG.0..SPE_BLANK_PAPER.0 {
             assert_eq!(panic_from(&spell(ObjectTypeId(id), None), |_| {}), None);
         }
+    }
+
+    /// The hero is a lycanthrope of no kind of monster, or rises after death
+    /// as none.
+    #[test]
+    fn impossible_monsters_of_the_hero_are_refused() {
+        use nethack_data::tables::Species;
+        use nethack_data::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_GNOME_LEADER};
+        let save = damaged_save(|g| g.hero.lycanthropy = Species(NUMMONS + 3));
+        assert_refused(&save, |g| g.hero_turns_beast());
+        let save = damaged_save(|g| g.hero.rises_as = NUMMONS + 3);
+        assert_refused(&save, |g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let gnome = g.make_monster(Some(PM_GNOME_LEADER), at, NO_MM_FLAGS);
+            g.hero_killed_by_monster(
+                gnome.expect("there is room"),
+                crate::end_of_game::Death::Died,
+            );
+        });
     }
 
     /// A shopkeeper whose shop is no room of the level leaves this life.
