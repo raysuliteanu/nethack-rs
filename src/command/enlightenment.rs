@@ -1553,8 +1553,6 @@ impl Game {
 
     /// The hero's powers.
     /// C: insight.c:attributes_enlightenment()
-    /// C: eat.c:temp_resist()
-    /// C: insight.c:enlght_halfdmg()
     fn report_powers(&mut self, report: &Report) {
         let over = report.when.is_over();
         self.report_line(report, "");
@@ -1601,7 +1599,22 @@ impl Game {
             );
         }
 
-        // Resistances to troubles.
+        self.report_resistances(report);
+        self.report_senses(report);
+        self.report_appearance_and_behavior(report);
+        self.report_transportation(report);
+        self.report_physical_attributes(report);
+        self.report_shape_changes(report);
+        self.report_movement_and_protection(report);
+        self.report_luck_and_prayer(report);
+        // Named fruit and so on come after this in debugging builds only.
+        self.report_deaths(report);
+    }
+
+    /// The hero's resistances to troubles.
+    /// C: insight.c:attributes_enlightenment()
+    /// C: eat.c:temp_resist()
+    fn report_resistances(&mut self, report: &Report) {
         if self.hero.properties[INVULNERABLE].intrinsic != 0 {
             self.you_were_by(report, "invulnerable", INVULNERABLE);
         }
@@ -1663,8 +1676,13 @@ impl Game {
         if self.hero.senses_edibility {
             self.you_could(report, "recognize detrimental food");
         }
+    }
 
-        // Vision and senses.
+    /// The hero's vision and other senses.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_senses(&mut self, report: &Report) {
+        let over = report.when.is_over();
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         let sight = self.hero.properties[BLINDED];
         if (sight.intrinsic != 0 || !sight.extrinsic.is_empty()) && !sight.blocked.is_empty() {
             let why = self.blocker_of_property(BLINDED);
@@ -1787,19 +1805,14 @@ impl Game {
                 &format!(" monsters when hitting them{hits}"),
             );
         }
+    }
 
-        // Appearance and behavior.
-        let ring_bonus = |g: &Game, kind: ObjectTypeId| -> i32 {
-            [g.hero_extras.worn.left_ring, g.hero_extras.worn.right_ring]
-                .into_iter()
-                .flatten()
-                .map(|r| g.objects.get(r))
-                .filter(|r| r.kind == kind)
-                .map(|r| i32::from(r.special))
-                .sum()
-        };
+    /// How the hero looks to others and how they behave.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_appearance_and_behavior(&mut self, report: &Report) {
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if !self.hero.properties[ADORNED].extrinsic.is_empty() {
-            let how = match ring_bonus(self, RIN_ADORNMENT) {
+            let how = match self.worn_ring_bonus(RIN_ADORNMENT) {
                 1.. => "more ",
                 0 => "",
                 _ => "less ",
@@ -1839,8 +1852,27 @@ impl Game {
         if has(self, CONFLICT) {
             self.report_fact_by(report, ["You cause", "", "d", " conflict"], CONFLICT);
         }
+    }
 
-        // Transportation.
+    /// The sum of the enchantments of the rings of kind `kind` the hero wears.
+    /// C: insight.c:attributes_enlightenment()
+    fn worn_ring_bonus(&self, kind: ObjectTypeId) -> i32 {
+        [
+            self.hero_extras.worn.left_ring,
+            self.hero_extras.worn.right_ring,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|r| self.objects.get(r))
+        .filter(|r| r.kind == kind)
+        .map(|r| i32::from(r.special))
+        .sum()
+    }
+
+    /// How the hero can move about.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_transportation(&mut self, report: &Report) {
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if has(self, JUMPING) {
             self.you_could_by(report, "jump", JUMPING);
         }
@@ -1928,8 +1960,14 @@ impl Game {
         if has(self, PASSES_WALLS) {
             self.you_could_by(report, "walk through walls", PASSES_WALLS);
         }
+    }
 
-        // Physical attributes.
+    /// The hero's combat bonuses, protection and spell casting.
+    /// C: insight.c:attributes_enlightenment()
+    /// C: insight.c:enlght_halfdmg()
+    fn report_physical_attributes(&mut self, report: &Report) {
+        let over = report.when.is_over();
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if has(self, REGENERATION) {
             {
                 let why = self.source_of_property(REGENERATION);
@@ -1964,7 +2002,7 @@ impl Game {
             self.you_had(report, &text);
         }
         if self.hero.spell_protection != 0 || has(self, PROTECTION) {
-            let mut protection = ring_bonus(self, RIN_PROTECTION);
+            let mut protection = self.worn_ring_bonus(RIN_PROTECTION);
             if self
                 .hero_extras
                 .worn
@@ -2024,7 +2062,13 @@ impl Game {
                 self.report_fact(report, "Your spell casting ", "is", "was", how);
             }
         }
-        // Polymorph and other shape change.
+    }
+
+    /// Polymorph, lycanthropy and other changes of shape.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_shape_changes(&mut self, report: &Report) {
+        let over = report.when.is_over();
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if has(self, PROT_FROM_SHAPE_CHANGERS) {
             self.you_were_by(
                 report,
@@ -2110,7 +2154,12 @@ impl Game {
         if self.hero_hates_silver() {
             self.you_were(report, "harmed by silver");
         }
-        // Movement and non-armor-based protection.
+    }
+
+    /// The hero's speed and protection not from armor.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_movement_and_protection(&mut self, report: &Report) {
+        let has = |g: &Game, p: u8| g.hero.has_property(p);
         if self.hero.fast() {
             let how = if self.hero.very_fast() {
                 "very fast"
@@ -2131,8 +2180,12 @@ impl Game {
         if has(self, LIFESAVED) {
             self.report_fact(report, "Your life ", "will be", "would have been", " saved");
         }
+    }
 
-        // Miscellany.
+    /// The hero's luck, their god's anger and whether they can pray.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_luck_and_prayer(&mut self, report: &Report) {
+        let over = report.when.is_over();
         let luck = self.luck();
         if luck != 0 {
             let how = match luck.abs() {
@@ -2196,8 +2249,11 @@ impl Game {
                 self.you_could(report, &format!("{not}safely pray{timeout}"));
             }
         }
+    }
 
-        // Named fruit and so on come after this in debugging builds only.
+    /// How often the hero has died.
+    /// C: insight.c:attributes_enlightenment()
+    fn report_deaths(&mut self, report: &Report) {
         let deaths = self.hero.deaths;
         let text = match report.when {
             LookedAt::Dead => {
