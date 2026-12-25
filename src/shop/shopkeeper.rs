@@ -1968,7 +1968,7 @@ impl MonsterStore {
         from: Option<MonsterId>,
         with_bill: bool,
     ) -> Option<MonsterId> {
-        let found = std::iter::successors(from, |&id| self.get(id).next).find(|&id| {
+        let found = self.monster_chain(from).into_iter().find(|&id| {
             let m = self.get(id);
             !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
         });

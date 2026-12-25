@@ -590,12 +590,10 @@ impl Game {
     fn new_turn(&mut self) {
         self.context.loop_state.lycanthropy_changes = 0;
         self.monster_distress();
-        // Reallocate movement to the monsters.
-        let mut monster = self.level.monsters;
-        while let Some(m) = monster {
+        // Reallocate movement to the monsters, which leaves their list as it is.
+        for m in self.monsters.monster_chain(self.level.monsters) {
             let monsters_moved = self.monster_movement(m, true);
             self.monsters.get_mut(m).movement += monsters_moved;
-            monster = self.monsters.get(m).next;
         }
         // Occasionally another monster; it loses its first turn.
         self.maybe_generate_random_monster();
