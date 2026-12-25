@@ -59,43 +59,6 @@ no released NetHack, and the comparisons with C would fail.
 
 ## Open
 
-### UB-001: groff check treats "no nroff" as groff
-
-- **Where:** `sys/unix/hints/include/misc.501`, lines 82 and 99
-  (`misc.500`, lines 75 and 92).
-- **Bug:** line 82 sets `NROFFISGROFF` to the `grep -c` count, which is `0`
-  when `nroff` is missing or not groff. Line 84 correctly tests `"0"`, but
-  line 99 tests `ifneq "$(NROFFISGROFF)" ""`, which is true for `0`. The
-  groff-only block then runs `expr $(GROFFMINORVERSION) \>= 23` with an empty
-  version.
-- **Symptom:** a build without `USE_MANDOC` on a host without nroff prints
-  `nroff: command not found` and `expr: syntax error`, and adds `-Tascii` to
-  `MAN2TXTPRE` for a non-groff nroff.
-- **Fix:** compare against `"0"` on line 92, as line 77 does.
-- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` passes
-  `USE_MANDOC=1` to every make step, which avoids the probe.
-
-### UB-002: room order for equal `lx` depends on the C library
-
-- **Where:** `src/mklev.c`, `sort_rooms()` and `mkroom_cmp()`.
-- **Bug:** `sort_rooms()` `qsort()`s `svr.rooms` with `mkroom_cmp()`, which
-  compares `lx` only. The C standard does not fix the order of elements that
-  compare equal, so rooms with the same `lx` come out in whatever order the
-  platform's `qsort()` produces, and room numbers, and everything that
-  depends on them, can differ between platforms for the same seed.
-- **Symptom:** on macOS, 26 of 200 random-room layouts
-  (`make_rooms_matches_c`, seeds 1 to 200 on level 1) put tied rooms in a
-  different order from their creation order; seed 11, for example, puts the
-  room made fifth before the room made first, both at `lx` 51. That shows
-  the order is not creation order; the order of two C libraries was not
-  compared.
-- **Fix:** break ties in `mkroom_cmp()`, for example on `roomnoidx`.
-- **Port:** bug-compatible ([ADR 0007](adr/0007-libc-qsort-order.md)).
-  `Level::sort_rooms` sorts with the platform's own `qsort()`, through
-  `c_qsort`, so tied rooms come out in the order the C binary gives them on
-  that machine. `make_rooms_matches_c` compares all 200 layouts on each
-  lane.
-
 ### UB-004: the RNG functions accept non-positive bounds in a release build
 
 - **Where:** `src/rnd.c`, `rn2()`, `rnl()`, `rnd()` and `d()`; the checks
@@ -114,26 +77,15 @@ no released NetHack, and the comparisons with C would fail.
   crash on x86-64), instead of the
   `impossible()` the development build reports.
 - **Fix:** keep the checks in release builds.
+- **Upstream:** not reported by us: [NetHack#1863](https://github.com/NetHack/NetHack/pull/1863)
+  (2026-12-23, by someone else, open on 2026-12-24) describes it and makes
+  this fix.
 - **Port:** bug-compatible. `GameRng` takes `i32` bounds and computes
   `RND()` the same way, per lane: a zero bound returns the raw draw on
   aarch64 and panics elsewhere, and a negative dice count panics. The Lua
   `nh.rn2` and `nh.random` callbacks cast their bound to `int` and draw as
   C does. The in-process RNG oracle compares negative bounds on every lane
   and zero on aarch64.
-
-### UB-005: `pmatchz()` is declared but not defined
-
-- **Where:** `include/extern.h` declares `pmatchz()`; `src/strutil.c`
-  mentions it in a comment but no longer defines it.
-- **Bug:** a stale declaration. The skip-set branch of `pmatch_internal()`
-  that it would use is unreachable, and it is also wrong: with `s == '\0'`,
-  `strchr(sk, s)` finds the terminator of `sk`, so the loop reads past the
-  end of the string.
-- **Symptom:** none today; a caller would link-fail, and with a definition,
-  read out of bounds.
-- **Fix:** drop the declaration and the branch, or stop the skip loops at
-  the end of the string.
-- **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
 
 ### ~~UB-012: health food stores can stock meat corpses~~
 
@@ -149,60 +101,6 @@ first fix-up works. The entry came from the in-process oracle, which
 zeroed `bughack` for each game to match the port rather than C; the
 full-dungeon sweep (Phase 4.6), which runs C's real startup, showed the
 fix-up working.
-
-### UB-022: random draws in one call's arguments come in a platform's order
-
-- **Where:** calls that draw from the RNG in more than one argument:
-  `extralev.c` `makeroguerooms()` (`miniwalk(rn2(3), rn2(3))`),
-  `do_name.c` `rndorcname()` (its `Sprintf()`), `makemon.c`
-  `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
-  `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
-  `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
-  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
-  `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
-  `rob_shop()` (its live log), `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
-  deaf or hallucinating hero makes of them), `shk.c`
-  `shopper_financial_report()`, `inherits()`, `stolen_value()`,
-  `costly_gold()`, `donate_gold()`, `price_quote()`, `shk_chat()` and
-  `globby_bill_fixup()`, `dig.c` `bury_objs()`, and `dokick.c`
-  `container_impact_dmg()` and `impact_drop()` (a shopkeeper's name and the
-  currency, to a hallucinating hero), `uhitm.c` `steal_it()` (two pronouns), `eat.c` `doeat_nonfood()` (its
-  `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
-  `invault()` (a deaf, hallucinating hero's message), `mkmaze.c`
-  `fumaroles()` (a gas cloud's size and damage), `music.c`
-  `do_improvisation()` (what beating a drum is called), `fountain.c`
-  `dowaterdemon()` (two pronouns) and `drinkfountain()` (contaminated water),
-  `sit.c` `throne_sit_effect()` (a cursed throne) and `dbridge.c`
-  `destroy_drawbridge()` (its debris).
-  To a hallucinating hero, also every message that names two monsters, or a
-  monster and a trap, color or liquid, or that has two of a shopkeeper's
-  name, a pronoun and a random verb in it: `mhitm.c` `missmm()`,
-  `mdisplacem()`, `mattackm()`, `gulpmm()`, `mswingsm()` and `passivemm()`,
-  `mhitu.c` `mswings()` and `passiveum()`, `uhitm.c` `mhitm_ad_acid()`,
-  `mhitm_ad_wrap()`, `mhitm_ad_phys()` and `passive()`, `muse.c`
-  `precheck()`, `use_defensive()`, `use_misc()` and `muse_unslime()`,
-  `artifact.c` `artifact_hit()`, `dothrow.c` `mhurtle_step()`, `mon.c`
-  `minliquid_core()`, `mthrowu.c` `ohitmon()`, `trap.c` `mintrap()`,
-  `steed.c` `mount_steed()` and `dismount_steed()`, `worn.c`
-  `m_dowear_type()`, and the rest of `shk.c`.
-- **Bug:** C leaves the order in which a call's arguments are evaluated
-  unspecified. In the builds tested, GCC on x86-64 evaluated these right to
-  left, and the arm64 compilers (clang on macOS, GCC on Linux) left to
-  right; no compiler promises either. So the same
-  seed gives a different Rogue level, orc names, liches' gear and
-  Medusa's statues on x86-64.
-- **Reproduction:** generate the Rogue level for the same seed on Linux
-  x86-64 and Linux arm64: the first `rn2(3)` becomes `y` on one and `x`
-  on the other.
-- **Symptom:** games differ between platforms for the same seed.
-- **Fix:** draw into locals first, in source order.
-- **Port:** bug-compatible per lane (ADR 0005):
-  `rng::C_ARGS_RIGHT_TO_LEFT` is true on x86-64, and each site draws in
-  that order. The sites were found by scanning C's level-creation and
-  object and monster code for calls with more than one drawing argument. Names,
-  colors and liquids draw from the display stream, and pronouns,
-  currencies and shopkeepers' names from the core stream, so only two of
-  the same stream matter.
 
 ### UB-029: a pyrolisk egg eaten by a monster never explodes
 
@@ -406,220 +304,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `compose_glyph_name()` names the generic piletop glyphs
   `G_piletop_generic_...`); the port does the same.
 
-### UB-100: `libnh.a` holds the Lua library as a member
-
-- **Where:** `sys/unix/hints/macOS.500`, lines 571 and 572, and
-  `sys/unix/hints/linux.500`, lines 515 and 516: the `libnh.a` target.
-- **Bug:** the rule archives `../lib/lua/liblua-$(LUA_VERSION).a`, itself an
-  archive, as a member of `libnh.a`, as if it were an object file.
-- **Reproduction:** on macOS 15 with Xcode 16, build `WANT_LIBNH=1` and link
-  a program against `libnh.a`.
-- **Symptom:** `ld: archive member 'liblua-5.4.8.a' not a mach-o file`, and the
-  link fails. GNU ld on Linux and the `ar` of some newer Xcode versions, which
-  leaves the member out, hide it.
-- **Fix:** link the Lua library next to `libnh.a`, or add its objects to
-  `libnh.a`, not the archive.
-- **Upstream:** half fixed on the `NetHack-5.0` branch: `f6afa23e2`
-  (2026-05-06, "libnh: fix native build of libnh.a on macOS") builds
-  `macOS.501`'s `libnh.a` with `libtool -static`. `linux.501` still archives
-  `liblua.a` as a member; report only that.
-- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
-  the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
-  their own.
-- Partly fixed in NetHack 5.0.1: `macOS.501` builds `libnh.a` with
-  `libtool -static`. `linux.501`, lines 596 and 597, still archives
-  `../lib/lua/liblua.a` as a member, an archive that 5.0.1 no longer builds
-  (UB-107).
-
-### UB-106: with `WANT_LIBNH`, `recover` needs a target that 5.0.1 removed
-
-- **Where:** `sys/unix/hints/macOS.501` (5.0.1, `08eef34d8`), lines 375 to
-  380: `recover: lua_support`.
-- **Bug:** 5.0.1 carries Lua in `nhlua/` and checks `include/nhlua.h` in, so
-  `Makefile.top` no longer has a `lua_support` target, but the `WANT_LIBNH`
-  block of the macOS hints still makes `recover` depend on it.
-- **Reproduction:** `sh setup.sh hints/macOS.501` with `WANT_LIBNH=1`, then
-  `make WANT_LIBNH=1 recover` at the top.
-- **Symptom:** `make: *** No rule to make target 'lua_support', needed by
-  'recover'.`
-- **Fix:** drop the line, or make `recover` depend on `$(LUALIB)`.
-- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` does not
-  build `recover`, which the oracle does not use.
-
-### UB-107: `linux.501` makes `libnh.a` from a Lua archive that 5.0.1 never builds
-
-- **Where:** `sys/unix/hints/linux.501` (5.0.1, `08eef34d8`), lines 596 and
-  597: the `libnh.a` target.
-- **Bug:** the rule needs and archives `../lib/lua/liblua.a`, where 5.0.0 put
-  Lua. 5.0.1 builds Lua as `nhlua/lua/src/libnhlua.a` (`$(LUALIB)`), and
-  nothing makes `lib/lua/liblua.a`. It still archives an archive as a member
-  (UB-100).
-- **Reproduction:** `sh setup.sh hints/linux.501` with `WANT_LIBNH=1`, then
-  `make -C src WANT_LIBNH=1 libnh.a`.
-- **Symptom:** `make: *** No rule to make target '../lib/lua/liblua.a',
-  needed by 'libnh.a'.`
-- **Fix:** depend on `$(LUALIB)` and add its objects, as `macOS.501` does
-  with `libtool -static`.
-- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` copies
-  `libnhlua.a` to `lib/lua/liblua.a` first, then deletes the member as for
-  UB-100.
-
-### UB-108: stashing into a long-named container overflows the prompt
-
-- **Where:** `src/invent.c`, `getobj()` (5.0.1, `08eef34d8`).
-- **Bug:** when the word is "stash", `safe_qbuf()` fills `contbuf` with up to
-  `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
-  is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
-  appends the choices without a bound.
-- **Reproduction:** name an identified sack with 55 characters, put one thing
-  in it, then apply it and choose to stash one item.
-- **Symptom:** 138 characters are written to the 128 bytes of `qbuf` (in wizard
-  mode the paniclog has the whole prompt, as "Query truncated"). On macOS arm64
-  the game goes on; elsewhere the stack protector may abort it.
-- **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
-  for them in `safe_qbuf()`'s limit.
-- **Port:** shows the whole prompt; no Rust code is affected beyond a comment
-  in `Game::get_object()`.
-
-### UB-109: a giant ant corpse is always "puzzling"
-
-- **Where:** `src/invent.c`, `check_for_puzzling_nonmerge()` (5.0.1,
-  `08eef34d8`).
-- **Bug:** the function compares each pair of the 52 inventory letters, by the
-  species and gender of the corpse with that letter, to find corpses that did
-  not stack because their genders differ. A letter with no corpse keeps
-  species 0 (`PM_GIANT_ANT`) and gender 0, which no corpse has, so any giant
-  ant corpse differs from it. The function also follows `nobj` from the first
-  object of a floor pile, so it looks at objects all over the level, by the
-  letters they had when last carried, rather than at the pile (`nexthere`).
-- **Reproduction:** kill a giant ant, pick up its corpse, and look at the
-  inventory.
-- **Symptom:** "a female giant ant corpse" (or "male") where there is no other
-  giant ant corpse to tell it from.
-- **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
-  on the floor.
-- **Port:** bug-compatible: `Context::mark_puzzling_corpses()`.
-
-### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
-
-- **Where:** `src/wizcmds.c`, `wiz_throwranges()` (5.0.1, `08eef34d8`).
-- **Bug:** the command works out the "t-units" column itself instead of
-  taking it from `calc_othrow_ranges()`, and for ammunition thrown by hand
-  (not gems) it rounds up, `(urange + 1) / 2`, where `calc_othrow_ranges()`
-  rounds down; the notes at the end of each line compare the range with
-  that column. The heading marks the third column `^` when the hero levitates
-  or is on the Plane of Air, but every line puts a space there.
-- **Reproduction:** in wizard mode, with an odd strength such as 15 and no
-  launcher wielded, use `#wizthrowranges` and read the line for "arrow".
-- **Symptom:** t-units 4 where the arrow's throw is figured from 3.
-- **Fix:** have `calc_othrow_ranges()` return the throw units, and print
-  the marker on each line.
-- **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
-
-### UB-111: a stray command-line argument is blamed on the option before it
-
-- **Where:** `sys/unix/unixmain.c` (5.0.1, `08eef34d8`), `process_options()`:
-  `if (argc > 1 && origarg) config_error_add("Unknown option: %.60s",
-  origarg);`, from commit `d44b6385d` ("Don't complain about MAXPLAYERS with
-  unknown command line param").
-- **Bug:** `origarg` is the last option that the loop read, not the argument
-  left over that stopped it; with no option before it, nothing is said.
-- **Reproduction:** `nethack -u bob extra`, or `nethack -D extra`.
-- **Symptom:** "Unknown option: -u" (or "-D"); `nethack extra` says nothing.
-- **Fix:** name `argv[1]`.
-- **Port:** bug-compatible: `Game::command_line_options()`.
-
-### UB-112: `mention_decor` is read again from the wrong options file
-
-- **Where:** `src/cfgfiles.c` (5.0.1, `08eef34d8`), `rcfile_only_this_option()`,
-  which `allmain.c:moveloop()`, `maybe_do_tutorial()` and `end.c:done2()`
-  call to read `mention_decor`, which `options.c:initoptions_finish()` left
-  out of the first reading.
-- **Bug:** it calls `rcfile()` again, but the first `rcfile()` freed
-  `gc.cmdline_rcfile`, so the second reads `NETHACKOPTIONS` or
-  `~/.nethackrc` instead of the file that `--nethackrc` named
-  (`--no-nethackrc` names `/dev/null`).
-- **Reproduction:** `mention_decor` in `~/.nethackrc`, and start with
-  `--no-nethackrc` (or `--nethackrc:` a file without it).
-- **Symptom:** `mention_decor` is on once the game starts; a file named on
-  the command line that sets it is not heeded for it.
-- **Fix:** keep the command line's file name for the later readings.
-- **Port:** bug-compatible: `Game::read_player_config_for()` calls
-  `read_player_config()`, which forgets the command line's file as C does.
-
-### UB-113: a wizard's terrain wishes still count as wishes
-
-- **Where:** `doc/fixes5-0-1.txt`, line 163, and `src/zap.c`, `makewish()`
-  and `tally_wish()` (5.0.1, `08eef34d8`).
-- **Bug:** the fixes list says "exclude wizard terrain and trap wishes from
-  conduct and livelog", as does the message of commit `71668eb0c`, but that
-  commit only removed the comments "wizard mode terrain wish: skip
-  livelogging, etc". `makewish()` still drops through to `tally_wish()` for
-  `pseudo_terrain` and `pseudo_failedterrain`, which adds to
-  `u.uconduct.wishes` and writes a livelog line.
-- **Reproduction:** in wizard mode, wish for "fountain", then look at
-  `#conduct`.
-- **Symptom:** `#conduct` says "You have attempted 1 wish", and the livelog has
-  "made his (or her) first wish - \"fountain\"".
-- **Fix:** return before `tally_wish()` for the two terrain results, or
-  drop the line from the fixes list.
-- **Port:** bug-compatible: `Game::make_wish()` tallies them.
-
-### UB-114: a panic save is no longer marked as one
-
-- **Where:** `src/save.c` (5.0.1, `08eef34d8`), `dosave0()`, which now starts
-  with `set_savefile_name(TRUE)`; `src/end.c`, `panic()`, which calls
-  `set_error_savefile()` and then `dosave0()`.
-- **Bug:** `set_savefile_name()` makes the name again from the player's name,
-  which drops the `.e` that `set_error_savefile()` has just added.
-- **Reproduction:** in wizard mode, `#panic` and answer `yes`.
-- **Symptom:** the game is saved as `save/<uid><name>` (`501wizard.Z`), as an
-  ordinary save, which the next game restores; 5.0.0 wrote
-  `501wizard.e.Z`.
-- **Fix:** keep the `.e` when `program_state.panicking` is set, or call
-  `set_error_savefile()` after `set_savefile_name()`.
-- **Port:** bug-compatible: `Game::write_save_file()` forgets that the save
-  is a panic save.
-
-### UB-115: a monster hidden under an object shows itself when its level is loaded
-
-- **Where:** `src/restore.c` (5.0.1, `08eef34d8`), `getlev()`: the monster
-  loop calls `hideunder()` for each `mundetected` monster that hides under
-  objects, and `find_lev_obj()`, which puts the floor's objects on their
-  squares, now comes after that loop (so that shopkeepers are in their shops
-  first, the fix of UB-047).
-- **Bug:** `hideunder()` finds no object on the square yet, so it clears
-  `mundetected`; `hide_monst()` after it fails the same way.
-- **Reproduction:** with `#wizloaddes`, load a level with a sleeping snake on
-  an object's square, then save and restore: the snake is in sight, where 5.0.0
-  keeps it hidden. By the code, coming back to a level does the same.
-- **Symptom:** the monster is in sight on the hero's return, until it hides
-  again on its next move.
-- **Fix:** place the floor's objects (`find_lev_obj()`) before the monster
-  loop and set the shopkeepers' residency in a loop of their own before that.
-- **Port:** bug-compatible: `Game::restore_level()` places the objects after
-  `Game::restore_level_monsters()`, as C does.
-
-### UB-116: in wizard mode, sorting objects brings the status lines back after death
-
-- **Where:** `src/invent.c` (5.0.1, `08eef34d8`), `loot_xname()`: in wizard
-  mode it clears `program_state.something_worth_saving` while it names the
-  object and then sets it to 1, whatever it was before. Since 5.0.1,
-  `botl.c:bot()` does nothing while that flag is clear (commit `9485dd9df`).
-- **Bug:** `really_done()` clears the flag once the game is over, but the
-  first list of objects sorted by name after that (in the disclosure, say)
-  sets it again, so later `bot()` calls update the status lines and a panic
-  in the rest of the ending would make a save file.
-- **Reproduction:** in wizard mode with a dumplog (`DUMPLOGFILE` in
-  sysconf), die carrying objects and have them disclosed, as the wizard-mode
-  sessions of `replay-sessions.py` for Barbarian seed 1 do: while
-  `dump_everything()` writes the dumplog, the status lines are updated, with
-  HP 0.
-- **Symptom:** status updates after the game has ended; none without wizard
-  mode.
-- **Fix:** restore the flag's previous value rather than setting it to 1.
-- **Port:** bug-compatible: `Game::loot_name()` does as C does.
-
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
@@ -641,6 +325,165 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - Fixed in NetHack 5.0.1 (`plname_from_file()` uses `fqname()` under
   `VAR_PLAYGROUND`), as the port already was.
 
+## Reported
+
+Move an entry here with a link to its report once it is filed.
+
+### UB-001: the groff check treats any nroff as groff
+
+- **Where:** `sys/unix/hints/include/misc.501`, lines 82 and 99
+  (`misc.500`, lines 75 and 92).
+- **Bug:** line 82 sets `NROFFISGROFF` to the `grep -c` count, which is `0`
+  when `nroff` is not groff. Line 84 correctly tests `"0"`, but
+  line 99 tests `ifneq "$(NROFFISGROFF)" ""`, which is true for `0`. The
+  groff-only block then runs `expr $(GROFFMINORVERSION) \>= 23` with an empty
+  version. 5.0.0 did the same when there was no `nroff` at all; 5.0.1 tests
+  for that first (`NROFFEXISTS`).
+- **Symptom:** where `nroff` is not groff, a build that makes the
+  documentation without `USE_MANDOC` prints `expr: syntax error` and sets
+  `MAN2TXTPRE` to `-Tascii -c`, which is meant for groff.
+- **Fix:** compare against `"0"` on line 99, as line 84 does.
+- **Reported:** 2026-12-24, [NetHack#1901](https://github.com/NetHack/NetHack/issues/1901).
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` passes
+  `USE_MANDOC=1` to every make step, which avoids the probe.
+
+### UB-100: `libnh.a` holds the Lua library as a member
+
+- **Where:** `sys/unix/hints/macOS.500`, lines 571 and 572, and
+  `sys/unix/hints/linux.500`, lines 515 and 516: the `libnh.a` target.
+- **Bug:** the rule archives `../lib/lua/liblua-$(LUA_VERSION).a`, itself an
+  archive, as a member of `libnh.a`, as if it were an object file.
+- **Reproduction:** on macOS 15 with Xcode 16, build `WANT_LIBNH=1` and link
+  a program against `libnh.a`.
+- **Symptom:** `ld: archive member 'liblua-5.4.8.a' not a mach-o file`, and the
+  link fails. GNU ld on Linux and the `ar` of some newer Xcode versions, which
+  leaves the member out, hide it.
+- **Fix:** link the Lua library next to `libnh.a`, or add its objects to
+  `libnh.a`, not the archive.
+- **Upstream:** half fixed on the `NetHack-5.0` branch: `f6afa23e2`
+  (2026-05-06, "libnh: fix native build of libnh.a on macOS") builds
+  `macOS.501`'s `libnh.a` with `libtool -static`. `linux.501` still archives
+  `liblua.a` as a member; report only that.
+- **Reported:** 2026-12-24, [NetHack#1902](https://github.com/NetHack/NetHack/issues/1902).
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
+  the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
+  their own.
+- Partly fixed in NetHack 5.0.1: `macOS.501` builds `libnh.a` with
+  `libtool -static`. `linux.501`, lines 596 and 597, still archives
+  `../lib/lua/liblua.a` as a member, an archive that 5.0.1 no longer builds
+  (UB-107).
+
+### UB-107: `linux.501` makes `libnh.a` from a Lua archive that 5.0.1 never builds
+
+- **Where:** `sys/unix/hints/linux.501` (5.0.1, `08eef34d8`), lines 596 and
+  597: the `libnh.a` target.
+- **Bug:** the rule needs and archives `../lib/lua/liblua.a`, where 5.0.0 put
+  Lua. 5.0.1 builds Lua as `nhlua/lua/src/libnhlua.a` (`$(LUALIB)`), and
+  nothing makes `lib/lua/liblua.a`. It still archives an archive as a member
+  (UB-100).
+- **Reproduction:** `sh setup.sh hints/linux.501` with `WANT_LIBNH=1`, then
+  `make -C src WANT_LIBNH=1 libnh.a`.
+- **Symptom:** `make: *** No rule to make target '../lib/lua/liblua.a',
+  needed by 'libnh.a'.`
+- **Fix:** depend on `$(LUALIB)` and add its objects, as `macOS.501` does
+  with `libtool -static`.
+- **Reported:** 2026-12-24, [NetHack#1902](https://github.com/NetHack/NetHack/issues/1902).
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` copies
+  `libnhlua.a` to `lib/lua/liblua.a` first, then deletes the member as for
+  UB-100.
+
+### UB-005: `pmatchz()` is declared but not defined
+
+- **Where:** `include/extern.h` declares `pmatchz()`; `src/strutil.c`
+  mentions it in a comment but no longer defines it.
+- **Bug:** a stale declaration. The skip-set branch of `pmatch_internal()`
+  that it would use is unreachable, and it is also wrong: with `s == '\0'`,
+  `strchr(sk, s)` finds the terminator of `sk`, so the loop reads past the
+  end of the string.
+- **Symptom:** none today; a caller would link-fail, and with a definition,
+  read out of bounds.
+- **Fix:** drop the declaration and the branch, or stop the skip loops at
+  the end of the string.
+- **Reported:** 2026-12-24, [NetHack#1903](https://github.com/NetHack/NetHack/issues/1903).
+- **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
+
+### UB-002: room order for equal `lx` depends on the C library
+
+- **Where:** `src/mklev.c`, `sort_rooms()` and `mkroom_cmp()`.
+- **Bug:** `sort_rooms()` `qsort()`s `svr.rooms` with `mkroom_cmp()`, which
+  compares `lx` only. The C standard does not fix the order of elements that
+  compare equal, so rooms with the same `lx` come out in whatever order the
+  platform's `qsort()` produces, and room numbers, and everything that
+  depends on them, can differ between platforms for the same seed.
+- **Symptom:** on macOS, 26 of 200 random-room layouts
+  (`make_rooms_matches_c`, seeds 1 to 200 on level 1) put tied rooms in a
+  different order from their creation order; seed 11, for example, puts the
+  room made fifth before the room made first, both at `lx` 51. That shows
+  the order is not creation order; the order of two C libraries was not
+  compared.
+- **Fix:** break ties in `mkroom_cmp()`, for example on `roomnoidx`.
+- **Reported:** 2026-12-24, [NetHack#1904](https://github.com/NetHack/NetHack/issues/1904).
+- **Port:** bug-compatible ([ADR 0007](adr/0007-libc-qsort-order.md)).
+  `Level::sort_rooms` sorts with the platform's own `qsort()`, through
+  `c_qsort`, so tied rooms come out in the order the C binary gives them on
+  that machine. `make_rooms_matches_c` compares all 200 layouts on each
+  lane.
+
+### UB-022: random draws in one call's arguments come in a platform's order
+
+- **Where:** calls that draw from the RNG in more than one argument:
+  `extralev.c` `makeroguerooms()` (`miniwalk(rn2(3), rn2(3))`),
+  `do_name.c` `rndorcname()` (its `Sprintf()`), `makemon.c`
+  `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
+  `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
+  `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
+  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
+  `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
+  `rob_shop()` (its live log), `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
+  deaf or hallucinating hero makes of them), `shk.c`
+  `shopper_financial_report()`, `inherits()`, `stolen_value()`,
+  `costly_gold()`, `donate_gold()`, `price_quote()`, `shk_chat()` and
+  `globby_bill_fixup()`, `dig.c` `bury_objs()`, and `dokick.c`
+  `container_impact_dmg()` and `impact_drop()` (a shopkeeper's name and the
+  currency, to a hallucinating hero), `uhitm.c` `steal_it()` (two pronouns), `eat.c` `doeat_nonfood()` (its
+  `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
+  `invault()` (a deaf, hallucinating hero's message), `mkmaze.c`
+  `fumaroles()` (a gas cloud's size and damage), `music.c`
+  `do_improvisation()` (what beating a drum is called), `fountain.c`
+  `dowaterdemon()` (two pronouns) and `drinkfountain()` (contaminated water),
+  `sit.c` `throne_sit_effect()` (a cursed throne) and `dbridge.c`
+  `destroy_drawbridge()` (its debris).
+  To a hallucinating hero, also every message that names two monsters, or a
+  monster and a trap, color or liquid, or that has two of a shopkeeper's
+  name, a pronoun and a random verb in it: `mhitm.c` `missmm()`,
+  `mdisplacem()`, `mattackm()`, `gulpmm()`, `mswingsm()` and `passivemm()`,
+  `mhitu.c` `mswings()` and `passiveum()`, `uhitm.c` `mhitm_ad_acid()`,
+  `mhitm_ad_wrap()`, `mhitm_ad_phys()` and `passive()`, `muse.c`
+  `precheck()`, `use_defensive()`, `use_misc()` and `muse_unslime()`,
+  `artifact.c` `artifact_hit()`, `dothrow.c` `mhurtle_step()`, `mon.c`
+  `minliquid_core()`, `mthrowu.c` `ohitmon()`, `trap.c` `mintrap()`,
+  `steed.c` `mount_steed()` and `dismount_steed()`, `worn.c`
+  `m_dowear_type()`, and the rest of `shk.c`.
+- **Bug:** C leaves the order in which a call's arguments are evaluated
+  unspecified. In the builds tested, GCC on x86-64 evaluated these right to
+  left, and the arm64 compilers (clang on macOS, GCC on Linux) left to
+  right; no compiler promises either. So the same
+  seed gives a different Rogue level, orc names, liches' gear and
+  Medusa's statues on x86-64.
+- **Reproduction:** generate the Rogue level for the same seed on Linux
+  x86-64 and Linux arm64: the first `rn2(3)` becomes `y` on one and `x`
+  on the other.
+- **Symptom:** games differ between platforms for the same seed.
+- **Fix:** draw into locals first, in source order.
+- **Reported:** 2026-12-24, [NetHack#1905](https://github.com/NetHack/NetHack/issues/1905).
+- **Port:** bug-compatible per lane (ADR 0005):
+  `rng::C_ARGS_RIGHT_TO_LEFT` is true on x86-64, and each site draws in
+  that order. The sites were found by scanning C's level-creation and
+  object and monster code for calls with more than one drawing argument. Names,
+  colors and liquids draw from the display stream, and pronouns,
+  currencies and shopkeepers' names from the core stream, so only two of
+  the same stream matter.
+
 ### UB-104: option patterns go to `regcomp()` unchecked
 
 - **Where:** `sys/share/posixregex.c`, `regex_compile()`, as `MSGTYPE`,
@@ -654,13 +497,191 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Symptom:** the game uses all the memory it can get before it starts.
 - **Fix:** refuse patterns with stacked quantifiers, or use a regular
   expression library with bounded memory.
+- **Reported:** 2026-12-24, [NetHack#1906](https://github.com/NetHack/NetHack/issues/1906).
 - **Port:** bug-compatible (`support/regular_expression.rs` calls `regcomp()`
   too). The `options` fuzz target skips files with stacked quantifiers
   (`nethack_fuzzing::options()`), which find only this.
 
-## Reported
+### UB-108: stashing into a long-named container overflows the prompt
 
-Move an entry here with a link to its report once it is filed.
+- **Where:** `src/invent.c`, `getobj()` (5.0.1, `08eef34d8`).
+- **Bug:** when the word is "stash", `safe_qbuf()` fills `contbuf` with up to
+  `QBUFSZ - 1` characters ("What do you want to stash in <container>?"), which
+  is copied to `qbuf[QBUFSZ]`; then `Sprintf(eos(qbuf), " [%s or ?*]", buf)`
+  appends the choices without a bound.
+- **Reproduction:** name an identified sack with 55 characters, put one thing
+  in it, then apply it and choose to stash one item.
+- **Symptom:** 138 characters are written to the 128 bytes of `qbuf` (in wizard
+  mode the paniclog has the whole prompt, as "Query truncated"). On macOS arm64
+  the game goes on; elsewhere the stack protector may abort it.
+- **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
+  for them in `safe_qbuf()`'s limit.
+- **Reported:** 2026-12-24, [NetHack#1907](https://github.com/NetHack/NetHack/issues/1907).
+- **Port:** shows the whole prompt; no Rust code is affected beyond a comment
+  in `Game::get_object()`.
+
+### UB-114: a panic save is no longer marked as one
+
+- **Where:** `src/save.c` (5.0.1, `08eef34d8`), `dosave0()`, which now starts
+  with `set_savefile_name(TRUE)`; `src/end.c`, `panic()`, which calls
+  `set_error_savefile()` and then `dosave0()`.
+- **Bug:** `set_savefile_name()` makes the name again from the player's name,
+  which drops the `.e` that `set_error_savefile()` has just added.
+- **Reproduction:** in wizard mode, `#panic` and answer `yes`.
+- **Symptom:** the game is saved as `save/<uid><name>` (`501wizard.Z`), as an
+  ordinary save, which the next game restores; 5.0.0 wrote
+  `501wizard.e.Z`.
+- **Fix:** keep the `.e` when `program_state.panicking` is set, or call
+  `set_error_savefile()` after `set_savefile_name()`.
+- **Reported:** 2026-12-24, [NetHack#1908](https://github.com/NetHack/NetHack/issues/1908).
+- **Port:** bug-compatible: `Game::write_save_file()` forgets that the save
+  is a panic save.
+
+### UB-115: a monster hidden under an object shows itself when its level is loaded
+
+- **Where:** `src/restore.c` (5.0.1, `08eef34d8`), `getlev()`: the monster
+  loop calls `hideunder()` for each `mundetected` monster that hides under
+  objects, and `find_lev_obj()`, which puts the floor's objects on their
+  squares, now comes after that loop (so that shopkeepers are in their shops
+  first, the fix of UB-047).
+- **Bug:** `hideunder()` finds no object on the square yet, so it clears
+  `mundetected`; `hide_monst()` after it fails the same way.
+- **Reproduction:** with `#wizloaddes`, load a level with a sleeping snake on
+  an object's square, then save and restore: the snake is in sight, where 5.0.0
+  keeps it hidden. By the code, coming back to a level does the same.
+- **Symptom:** the monster is in sight on the hero's return, until it hides
+  again on its next move.
+- **Fix:** place the floor's objects (`find_lev_obj()`) before the monster
+  loop and set the shopkeepers' residency in a loop of their own before that.
+- **Reported:** 2026-12-24, [NetHack#1909](https://github.com/NetHack/NetHack/issues/1909).
+- **Port:** bug-compatible: `Game::restore_level()` places the objects after
+  `Game::restore_level_monsters()`, as C does.
+
+### UB-112: `mention_decor` is read again from the wrong options file
+
+- **Where:** `src/cfgfiles.c` (5.0.1, `08eef34d8`), `rcfile_only_this_option()`,
+  which `allmain.c:moveloop()`, `maybe_do_tutorial()` and `end.c:done2()`
+  call to read `mention_decor`, which `options.c:initoptions_finish()` left
+  out of the first reading.
+- **Bug:** it calls `rcfile()` again, but the first `rcfile()` freed
+  `gc.cmdline_rcfile`, so the second reads `NETHACKOPTIONS` or
+  `~/.nethackrc` instead of the file that `--nethackrc` named
+  (`--no-nethackrc` names `/dev/null`).
+- **Reproduction:** `mention_decor` in `~/.nethackrc`, and start with
+  `--no-nethackrc` (or `--nethackrc:` a file without it).
+- **Symptom:** `mention_decor` is on once the game starts; a file named on
+  the command line that sets it is not heeded for it.
+- **Fix:** keep the command line's file name for the later readings.
+- **Reported:** 2026-12-24, [NetHack#1910](https://github.com/NetHack/NetHack/issues/1910).
+- **Port:** bug-compatible: `Game::read_player_config_for()` calls
+  `read_player_config()`, which forgets the command line's file as C does.
+
+### UB-109: a giant ant corpse is always "puzzling"
+
+- **Where:** `src/invent.c`, `check_for_puzzling_nonmerge()` (5.0.1,
+  `08eef34d8`).
+- **Bug:** the function compares each pair of the 52 inventory letters, by the
+  species and gender of the corpse with that letter, to find corpses that did
+  not stack because their genders differ. A letter with no corpse keeps
+  species 0 (`PM_GIANT_ANT`) and gender 0, which no corpse has, so any giant
+  ant corpse differs from it. The function also follows `nobj` from the first
+  object of a floor pile, so it looks at objects all over the level, by the
+  letters they had when last carried, rather than at the pile (`nexthere`).
+- **Reproduction:** kill a giant ant, pick up its corpse, and look at the
+  inventory.
+- **Symptom:** "a female giant ant corpse" (or "male") where there is no other
+  giant ant corpse to tell it from.
+- **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
+  on the floor.
+- **Reported:** 2026-12-24, [NetHack#1911](https://github.com/NetHack/NetHack/issues/1911).
+- **Port:** bug-compatible: `Context::mark_puzzling_corpses()`.
+
+### UB-113: a wizard's terrain wishes still count as wishes
+
+- **Where:** `doc/fixes5-0-1.txt`, line 163, and `src/zap.c`, `makewish()`
+  and `tally_wish()` (5.0.1, `08eef34d8`).
+- **Bug:** the fixes list says "exclude wizard terrain and trap wishes from
+  conduct and livelog", as does the message of commit `71668eb0c`, but that
+  commit only removed the comments "wizard mode terrain wish: skip
+  livelogging, etc". `makewish()` still drops through to `tally_wish()` for
+  `pseudo_terrain` and `pseudo_failedterrain`, which adds to
+  `u.uconduct.wishes` and writes a livelog line.
+- **Reproduction:** in wizard mode, wish for "fountain", then look at
+  `#conduct`.
+- **Symptom:** `#conduct` says "You have attempted 1 wish", and the livelog has
+  "made his (or her) first wish - \"fountain\"".
+- **Fix:** return before `tally_wish()` for the two terrain results, or
+  drop the line from the fixes list.
+- **Reported:** 2026-12-24, [NetHack#1912](https://github.com/NetHack/NetHack/issues/1912).
+- **Port:** bug-compatible: `Game::make_wish()` tallies them.
+
+### UB-111: a stray command-line argument is blamed on the option before it
+
+- **Where:** `sys/unix/unixmain.c` (5.0.1, `08eef34d8`), `process_options()`:
+  `if (argc > 1 && origarg) config_error_add("Unknown option: %.60s",
+  origarg);`, from commit `d44b6385d` ("Don't complain about MAXPLAYERS with
+  unknown command line param").
+- **Bug:** `origarg` is the last option that the loop read, not the argument
+  left over that stopped it; with no option before it, nothing is said.
+- **Reproduction:** `nethack -u bob extra`, or `nethack -D extra`.
+- **Symptom:** "Unknown option: -u" (or "-D"); `nethack extra` says nothing.
+- **Fix:** name `argv[1]`.
+- **Reported:** 2026-12-24, [NetHack#1913](https://github.com/NetHack/NetHack/issues/1913).
+- **Port:** bug-compatible: `Game::command_line_options()`.
+
+### UB-110: `#wizthrowranges` misreports hand-thrown ammunition
+
+- **Where:** `src/wizcmds.c`, `wiz_throwranges()` (5.0.1, `08eef34d8`).
+- **Bug:** the command works out the "t-units" column itself instead of
+  taking it from `calc_othrow_ranges()`, and for ammunition thrown by hand
+  (not gems) it rounds up, `(urange + 1) / 2`, where `calc_othrow_ranges()`
+  rounds down; the notes at the end of each line compare the range with
+  that column. The heading marks the third column `^` when the hero levitates
+  or is on the Plane of Air, but every line puts a space there.
+- **Reproduction:** in wizard mode, with an odd strength such as 15 and no
+  launcher wielded, use `#wizthrowranges` and read the line for "arrow".
+- **Symptom:** t-units 4 where the arrow's throw is figured from 3.
+- **Fix:** have `calc_othrow_ranges()` return the throw units, and print
+  the marker on each line.
+- **Reported:** 2026-12-24, [NetHack#1914](https://github.com/NetHack/NetHack/issues/1914).
+- **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
+
+### UB-116: in wizard mode, sorting objects brings the status lines back after death
+
+- **Where:** `src/invent.c` (5.0.1, `08eef34d8`), `loot_xname()`: in wizard
+  mode it clears `program_state.something_worth_saving` while it names the
+  object and then sets it to 1, whatever it was before. Since 5.0.1,
+  `botl.c:bot()` does nothing while that flag is clear (commit `9485dd9df`).
+- **Bug:** `really_done()` clears the flag once the game is over, but the
+  first list of objects sorted by name after that (in the disclosure, say)
+  sets it again, so later `bot()` calls update the status lines and a panic
+  in the rest of the ending would make a save file.
+- **Reproduction:** in wizard mode with a dumplog (`DUMPLOGFILE` in
+  sysconf), die carrying objects and have them disclosed, as the wizard-mode
+  sessions of `replay-sessions.py` for Barbarian seed 1 do: while
+  `dump_everything()` writes the dumplog, the status lines are updated, with
+  HP 0.
+- **Symptom:** status updates after the game has ended; none without wizard
+  mode.
+- **Fix:** restore the flag's previous value rather than setting it to 1.
+- **Reported:** 2026-12-24, [NetHack#1915](https://github.com/NetHack/NetHack/issues/1915).
+- **Port:** bug-compatible: `Game::loot_name()` does as C does.
+
+### UB-106: with `WANT_LIBNH`, `recover` needs a target that 5.0.1 removed
+
+- **Where:** `sys/unix/hints/macOS.501` (5.0.1, `08eef34d8`), lines 375 to
+  380: `recover: lua_support`.
+- **Bug:** 5.0.1 carries Lua in `nhlua/` and checks `include/nhlua.h` in, so
+  `Makefile.top` no longer has a `lua_support` target, but the `WANT_LIBNH`
+  block of the macOS hints still makes `recover` depend on it.
+- **Reproduction:** `sh setup.sh hints/macOS.501` with `WANT_LIBNH=1`, then
+  `make WANT_LIBNH=1 recover` at the top.
+- **Symptom:** `make: *** No rule to make target 'lua_support', needed by
+  'recover'.`
+- **Fix:** drop the line, or make `recover` depend on `$(LUALIB)`.
+- **Reported:** 2026-12-24, [NetHack#1916](https://github.com/NetHack/NetHack/issues/1916).
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` does not
+  build `recover`, which the oracle does not use.
 
 ### UB-072: probing a trapped box calls it "trapped trapped"
 
