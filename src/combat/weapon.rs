@@ -128,7 +128,10 @@ impl Game {
                 if restricted(self, skill) {
                     continue;
                 }
-                let can = selectable && self.can_advance_skill(skill, without_practice);
+                let can = selectable
+                    && self
+                        .hero
+                        .can_advance_skill(&self.options, skill, without_practice);
                 let prefix = if !selectable || can {
                     ""
                 } else if self.hero.could_advance(skill) {
@@ -195,7 +198,7 @@ impl Game {
     /// C: weapon.c:enhance_weapon_skill()
     fn enhance_one_skill(&mut self, without_practice: bool) -> bool {
         let skills = (0..P_NUM_SKILLS).map(SkillKind);
-        let can = |g: &Self, s| g.can_advance_skill(s, without_practice);
+        let can = |g: &Self, s| g.hero.can_advance_skill(&g.options, s, without_practice);
         let eventually = skills
             .clone()
             .filter(|&s| !can(self, s) && self.hero.could_advance(s))

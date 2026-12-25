@@ -1469,7 +1469,7 @@ impl Game {
             self.report_two_weapon_skill(report, skill, &text);
             return;
         }
-        if self.can_advance(skill) {
+        if self.hero.can_advance(&self.options, skill) {
             let enhance = if over {
                 "could have enhanced"
             } else {
@@ -1550,13 +1550,13 @@ impl Game {
             }
         }
         let mut advancing = Vec::new();
-        if self.can_advance(first) {
+        if self.hero.can_advance(&self.options, first) {
             advancing.push(self.hero_extras.skill_name(first));
         }
-        if second != first && self.can_advance(second) {
+        if second != first && self.hero.can_advance(&self.options, second) {
             advancing.push(self.hero_extras.skill_name(second));
         }
-        if self.can_advance(P_TWO_WEAPON_COMBAT) {
+        if self.hero.can_advance(&self.options, P_TWO_WEAPON_COMBAT) {
             advancing.push("two weapons");
         }
         let which = match advancing[..] {

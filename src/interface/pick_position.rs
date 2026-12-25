@@ -1176,13 +1176,13 @@ impl Game {
                 result = outcome;
                 break;
             }
-            let walk = self.movement_command(c, MV_WALK);
+            let walk = self.hero.movement_command(&self.options, c, MV_WALK);
             if walk && !rush_or_run {
                 let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
             } else if (walk && rush_or_run)
-                || self.movement_command(c, MV_RUSH)
-                || self.movement_command(c, MV_RUN)
+                || self.hero.movement_command(&self.options, c, MV_RUSH)
+                || self.hero.movement_command(&self.options, c, MV_RUN)
             {
                 let (saved_dx, saved_dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 let (dx, dy) = if self.options.instance_flags.location_move_skip {

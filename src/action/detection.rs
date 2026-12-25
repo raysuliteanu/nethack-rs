@@ -20,6 +20,7 @@ use crate::dungeon::level::D_TRAPPED;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain, cell_index};
 use crate::game::Catalog;
 use crate::game::Hero;
+use crate::game::Options;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
@@ -96,34 +97,10 @@ impl Game {
         self.options.instance_flags.autodescribe = describes;
     }
 
-    /// Takes the hero out of the water, the ground or an engulfer, so that the
-    /// whole map can be shown; whether that was needed.
-    /// C: detect.c:unconstrain_map()
-    fn unconstrain_map(&mut self) -> bool {
-        let hero = &mut self.hero;
-        let flags = &mut self.options.instance_flags;
-        let constrained = hero.underwater || hero.buried || hero.swallowed;
-        // Bypass set_uinwater().
-        flags.saved_underwater = std::mem::take(&mut hero.underwater);
-        flags.saved_buried = std::mem::take(&mut hero.buried);
-        flags.saved_swallowed = std::mem::take(&mut hero.swallowed);
-        constrained
-    }
-
-    /// Undoes [`Game::unconstrain_map`].
-    /// C: detect.c:reconstrain_map()
-    fn reconstrain_map(&mut self) {
-        let hero = &mut self.hero;
-        let flags = &mut self.options.instance_flags;
-        hero.underwater = std::mem::take(&mut flags.saved_underwater);
-        hero.buried = std::mem::take(&mut flags.saved_buried);
-        hero.swallowed = std::mem::take(&mut flags.saved_swallowed);
-    }
-
     /// Shows the map as the hero knows it again.
     /// C: detect.c:map_redisplay()
     fn redisplay_map(&mut self) {
-        self.reconstrain_map();
+        self.hero.reconstrain_map(&mut self.options);
         self.redraw_screen(); // Remove unseen traps from the map.
         if self.hero.underwater {
             self.under_water(2);
@@ -312,7 +289,7 @@ impl Game {
         }
         self.context.loop_state.effect_known = true;
         self.clear_screen();
-        self.unconstrain_map();
+        self.hero.unconstrain_map(&mut self.options);
         // Discover gold locations.
         let mut under_hero = false;
         for &object in &floor {
@@ -452,7 +429,7 @@ impl Game {
             return false;
         }
         self.clear_screen();
-        self.unconstrain_map();
+        self.hero.unconstrain_map(&mut self.options);
         for &object in &floor {
             if let Some(food) = self.objects.object_of_class(object, class) {
                 let o = self.objects.get(object);
@@ -592,7 +569,7 @@ impl Game {
             return false;
         }
         self.clear_screen();
-        self.unconstrain_map();
+        self.hero.unconstrain_map(&mut self.options);
         // Map all buried objects first.
         for object in self.objects.object_chain(self.level.buried_objects) {
             if let Some(found) = sought(self, object) {
@@ -719,7 +696,7 @@ impl Game {
         let swallowed = self.hero.swallowed; // Before unconstrain_map().
         let mut woken = false;
         self.clear_screen();
-        let unconstrained = self.unconstrain_map();
+        let unconstrained = self.hero.unconstrain_map(&mut self.options);
         for monster in monsters {
             if class == 0
                 || self.monsters.monster_type_of(&self.catalog, monster).symbol == class
@@ -836,7 +813,7 @@ impl Game {
     /// C: detect.c:display_trap_map()
     fn display_trap_map(&mut self, as_gold: bool) {
         self.clear_screen();
-        self.unconstrain_map();
+        self.hero.unconstrain_map(&mut self.options);
         // Show chest traps first, first buried chests then floor chests, so
         // that subsequent floor trap display will override if both types are
         // present at the same location.
@@ -930,7 +907,7 @@ impl Game {
     /// Shows stairs, altars, fountains and the like.
     /// C: detect.c:furniture_detect()
     fn detect_furniture(&mut self) {
-        self.unconstrain_map();
+        self.hero.unconstrain_map(&mut self.options);
         let (mut found, mut revealed) = (false, false);
         for y in 0..ROWNO as i16 {
             for x in 1..COLNO as i16 {
@@ -1178,7 +1155,7 @@ impl Game {
     /// The whole level becomes known, as far as a confused hero can grasp it.
     /// C: detect.c:do_mapping()
     pub(crate) fn map_level(&mut self) {
-        let unconstrained = self.unconstrain_map();
+        let unconstrained = self.hero.unconstrain_map(&mut self.options);
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let confused = self.hero.confusion();
@@ -1193,7 +1170,7 @@ impl Game {
             );
             self.redisplay_map();
         } else {
-            self.reconstrain_map();
+            self.hero.reconstrain_map(&mut self.options);
         }
         self.exercise(A_WIS, true);
     }
@@ -1226,7 +1203,7 @@ impl Game {
         }
         let detects = self.hero.properties[DETECT_MONSTERS].extrinsic;
         self.hero.properties[DETECT_MONSTERS].extrinsic |= WornSlots::SPECIAL;
-        let unconstrained = self.unconstrain_map();
+        let unconstrained = self.hero.unconstrain_map(&mut self.options);
         let (mut monsters_found, mut objects_found) = (false, false);
         for x in columns.clone() {
             for y in rows.clone() {
@@ -1287,7 +1264,7 @@ impl Game {
             }
             self.browse_map(shown, "anything of interest");
         }
-        self.reconstrain_map();
+        self.hero.reconstrain_map(&mut self.options);
         self.hero.properties[DETECT_MONSTERS].extrinsic = detects;
         self.display
             .vision
@@ -1480,7 +1457,7 @@ impl Game {
         let objects = shown & TER_OBJ != 0;
         let monsters = shown & TER_MON != 0;
         let swallowed = self.hero.swallowed; // Before unconstrain_map().
-        if self.unconstrain_map() {
+        if self.hero.unconstrain_map(&mut self.options) {
             self.redraw_screen();
         }
         let empty = self.topology.map_symbol_glyph(
@@ -1752,6 +1729,30 @@ impl Game {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
         }
+    }
+}
+
+impl Hero {
+    /// Takes the hero out of the water, the ground or an engulfer, so that the
+    /// whole map can be shown; whether that was needed.
+    /// C: detect.c:unconstrain_map()
+    fn unconstrain_map(&mut self, options: &mut Options) -> bool {
+        let flags = &mut options.instance_flags;
+        let constrained = self.underwater || self.buried || self.swallowed;
+        // Bypass set_uinwater().
+        flags.saved_underwater = std::mem::take(&mut self.underwater);
+        flags.saved_buried = std::mem::take(&mut self.buried);
+        flags.saved_swallowed = std::mem::take(&mut self.swallowed);
+        constrained
+    }
+
+    /// Undoes [`Hero::unconstrain_map`].
+    /// C: detect.c:reconstrain_map()
+    fn reconstrain_map(&mut self, options: &mut Options) {
+        let flags = &mut options.instance_flags;
+        self.underwater = std::mem::take(&mut flags.saved_underwater);
+        self.buried = std::mem::take(&mut flags.saved_buried);
+        self.swallowed = std::mem::take(&mut flags.saved_swallowed);
     }
 }
 

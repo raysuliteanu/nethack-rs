@@ -19,6 +19,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
 };
 use crate::display::NO_GLYPH;
+use crate::game::Hero;
 use crate::game::{Game, Options};
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -333,7 +334,7 @@ impl Game {
             self.context.loop_state.explained_key_help = true;
         }
         let key = self.ask_yes_no("What command?", "", 0, true);
-        let Some(text) = self.key_help(key) else {
+        let Some(text) = self.hero.key_help(&self.options, key) else {
             self.print_message(&format!(
                 "No such command '{}', char code {key} (0{key:03o} or 0x{key:02x}).",
                 visible_control(key)
@@ -371,63 +372,6 @@ impl Game {
         }
         self.window.display_window(window, true);
         self.destroy_window(window);
-    }
-
-    /// Key `key` and what it does, if anything.
-    /// C: pager.c:dowhatdoes_core()
-    pub(super) fn key_help(&mut self, key: u8) -> Option<String> {
-        let what = self.key_description(key)?;
-        Some(format!("{:<8}{what}.", key_text(key)))
-    }
-
-    /// What key `key` does, if anything.
-    /// C: cmd.c:key2extcmddesc()
-    fn key_description(&mut self, key: u8) -> Option<String> {
-        // As in C, this sets the hero's direction if `key` is for moving.
-        for mode in [MV_WALK, MV_RUSH, MV_RUN] {
-            if self.movement_command(key, mode) {
-                break;
-            }
-        }
-        if !self.options.key_bindings.num_pad {
-            if key.is_ascii_digit() {
-                return Some("start of, or continuation of, a count".to_owned());
-            }
-        } else {
-            let is_meta = key & 0x80 != 0;
-            let compatible = self.options.key_bindings.hack_compatible;
-            match key & 0x7f {
-                b'5' => {
-                    let how = if compatible != is_meta { "run" } else { "rush" };
-                    return Some(format!("{how} prefix"));
-                }
-                b'0' if !is_meta || compatible => return Some("synonym for 'i'".to_owned()),
-                _ => {}
-            }
-        }
-        let special = self.options.miscellaneous_keys();
-        if let Some((_, what)) = special
-            .iter()
-            .find(|(it, _)| self.options.key_bindings.special_key(*it) == key)
-        {
-            return Some((*what).to_owned());
-        }
-        let bound = self.options.key_bindings.get(key)?;
-        let command = command_info(self.options.key_bindings.bindings[bound].command?);
-        let mut text = command.description.unwrap_or("(null)").to_owned();
-        if command.name == "reqmenu" {
-            text = text.replacen(
-                "prefix:",
-                "movement prefix: move without autopickup and without attacking\n\
-                 non-movement prefix:",
-                1,
-            );
-        }
-        // "perform an extended command (##)" would look silly.
-        if command.name != "#" {
-            text.push_str(&format!(" (#{})", command.name));
-        }
-        Some(text)
     }
 
     /// Lists every key and what it does, then the commands without keys.
@@ -712,6 +656,65 @@ impl Game {
         }
         self.destroy_window(window);
         ECMD_OK
+    }
+}
+
+impl Hero {
+    /// Key `key` and what it does, if anything.
+    /// C: pager.c:dowhatdoes_core()
+    pub(super) fn key_help(&mut self, options: &Options, key: u8) -> Option<String> {
+        let what = self.key_description(options, key)?;
+        Some(format!("{:<8}{what}.", key_text(key)))
+    }
+
+    /// What key `key` does, if anything.
+    /// C: cmd.c:key2extcmddesc()
+    fn key_description(&mut self, options: &Options, key: u8) -> Option<String> {
+        // As in C, this sets the hero's direction if `key` is for moving.
+        for mode in [MV_WALK, MV_RUSH, MV_RUN] {
+            if self.movement_command(options, key, mode) {
+                break;
+            }
+        }
+        if !options.key_bindings.num_pad {
+            if key.is_ascii_digit() {
+                return Some("start of, or continuation of, a count".to_owned());
+            }
+        } else {
+            let is_meta = key & 0x80 != 0;
+            let compatible = options.key_bindings.hack_compatible;
+            match key & 0x7f {
+                b'5' => {
+                    let how = if compatible != is_meta { "run" } else { "rush" };
+                    return Some(format!("{how} prefix"));
+                }
+                b'0' if !is_meta || compatible => return Some("synonym for 'i'".to_owned()),
+                _ => {}
+            }
+        }
+        let special = options.miscellaneous_keys();
+        if let Some((_, what)) = special
+            .iter()
+            .find(|(it, _)| options.key_bindings.special_key(*it) == key)
+        {
+            return Some((*what).to_owned());
+        }
+        let bound = options.key_bindings.get(key)?;
+        let command = command_info(options.key_bindings.bindings[bound].command?);
+        let mut text = command.description.unwrap_or("(null)").to_owned();
+        if command.name == "reqmenu" {
+            text = text.replacen(
+                "prefix:",
+                "movement prefix: move without autopickup and without attacking\n\
+                 non-movement prefix:",
+                1,
+            );
+        }
+        // "perform an extended command (##)" would look silly.
+        if command.name != "#" {
+            text.push_str(&format!(" (#{})", command.name));
+        }
+        Some(text)
     }
 }
 

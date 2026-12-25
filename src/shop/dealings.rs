@@ -16,6 +16,8 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::RoomKind;
 use crate::dungeon::level::Terrain;
 use crate::game::Catalog;
+use crate::game::Hero;
+use crate::game::Options;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
@@ -1797,17 +1799,6 @@ impl Game {
             })
     }
 
-    /// A line of a bill: `letter`, `text` and what it costs.
-    /// C: invent.c:xprname(), with a cost
-    fn bill_line(&mut self, letter: char, text: &str, cost: i64) -> String {
-        let zorkmids = self.hero.currency(&mut self.rng, cost);
-        if self.options.instance_flags.menu_tab_sep {
-            format!("{letter} - {text}\t{cost:>6} {zorkmids}")
-        } else {
-            format!("{letter} - {text:<45} {cost:>6} {zorkmids}")
-        }
-    }
-
     /// The `Ix` command: what the hero used up and still owes for.
     /// C: shk.c:doinvbill()
     pub(crate) fn show_used_up_bill(&mut self) {
@@ -1845,7 +1836,9 @@ impl Game {
             let name = self.full_object_name(object);
             self.objects.get_mut(object).quantity = own;
             self.options.instance_flags.suppress_price -= 1;
-            let line = self.bill_line('x', &name, cost);
+            let line = self
+                .hero
+                .bill_line(&self.options, &mut self.rng, 'x', &name, cost);
             put(self, &line);
         }
         let debit = self.monsters.shop_of(shopkeeper).debit;
@@ -1855,10 +1848,18 @@ impl Game {
                 put(self, "");
             }
             total += debit;
-            let line = self.bill_line('$', "usage charges and/or other fees", debit);
+            let line = self.hero.bill_line(
+                &self.options,
+                &mut self.rng,
+                '$',
+                "usage charges and/or other fees",
+                debit,
+            );
             put(self, &line);
         }
-        let line = self.bill_line('*', "Total:", total);
+        let line = self
+            .hero
+            .bill_line(&self.options, &mut self.rng, '*', "Total:", total);
         put(self, "");
         put(self, &line);
         self.window.display_window(window, false);
@@ -1890,7 +1891,9 @@ impl Game {
                 letter if self.objects.carried(object) => char::from(letter),
                 _ => '>',
             };
-            let line = self.bill_line(letter, &name, price);
+            let line = self
+                .hero
+                .bill_line(&self.options, &mut self.rng, letter, &name, price);
             self.print_message(&line);
             return;
         }
@@ -1919,7 +1922,9 @@ impl Game {
                 }
                 let (name, price) = self.unpaid_name_and_price(object);
                 total += price;
-                let line = self.bill_line(letter, &name, price);
+                let line = self
+                    .hero
+                    .bill_line(&self.options, &mut self.rng, letter, &name, price);
                 put(self, &line);
                 listed += 1;
             }
@@ -1940,7 +1945,9 @@ impl Game {
                     if known {
                         self.options.instance_flags.suppress_price += 1;
                         let name = self.distant_name(object, Game::full_object_name);
-                        let line = self.bill_line('>', &name, price);
+                        let line =
+                            self.hero
+                                .bill_line(&self.options, &mut self.rng, '>', &name, price);
                         put(self, &line);
                         self.options.instance_flags.suppress_price -= 1;
                     }
@@ -1951,7 +1958,8 @@ impl Game {
                     let text = format!("{whose} contents");
                     // C's xprname() shows no price for a cost of 0.
                     let line = if price_inside != 0 {
-                        self.bill_line('>', &text, price_inside)
+                        self.hero
+                            .bill_line(&self.options, &mut self.rng, '>', &text, price_inside)
                     } else {
                         format!("> - {text}.")
                     };
@@ -1961,7 +1969,9 @@ impl Game {
         }
         if !carried.is_empty() {
             put(self, "");
-            let line = self.bill_line('*', "Total:", total);
+            let line = self
+                .hero
+                .bill_line(&self.options, &mut self.rng, '*', "Total:", total);
             put(self, &line);
         }
         if elsewhere > 0 {
@@ -2277,6 +2287,26 @@ impl Game {
         if !self.level_generation.making_level && self.display.vision.can_see_location(x, y) {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
+        }
+    }
+}
+
+impl Hero {
+    /// A line of a bill: `letter`, `text` and what it costs.
+    /// C: invent.c:xprname(), with a cost
+    fn bill_line(
+        &self,
+        options: &Options,
+        rng: &mut GameRng,
+        letter: char,
+        text: &str,
+        cost: i64,
+    ) -> String {
+        let zorkmids = self.currency(rng, cost);
+        if options.instance_flags.menu_tab_sep {
+            format!("{letter} - {text}\t{cost:>6} {zorkmids}")
+        } else {
+            format!("{letter} - {text:<45} {cost:>6} {zorkmids}")
         }
     }
 }

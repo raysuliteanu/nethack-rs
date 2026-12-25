@@ -666,7 +666,7 @@ impl Game {
                 }
                 _ if is(SpecialKey::DirectionMouse) => return self.direction_by_position(),
                 _ => {
-                    let moves = self.movement_command(symbol, MV_ANY);
+                    let moves = self.hero.movement_command(&self.options, symbol, MV_ANY);
                     if moves && !self.hero.direction_allows_move() {
                         self.you_cant("orient yourself that direction.");
                         return false;
@@ -747,7 +747,7 @@ impl Game {
         }
         if let Some(symbol) = symbol.map(|s| s.to_ascii_uppercase())
             && (b'@'..=b'[').contains(&symbol)
-            && let Some(explanation) = self.key_help(symbol - b'@')
+            && let Some(explanation) = self.hero.key_help(&self.options, symbol - b'@')
         {
             let for_wizards = WIZARD_ONLY.contains(&symbol);
             if !for_wizards || self.options.wizard_mode {
@@ -1556,15 +1556,14 @@ pub(crate) fn direction_name(direction: Option<usize>) -> &'static str {
         .unwrap_or("invalid")
 }
 
-impl Game {
+impl Hero {
     /// Whether key `symbol` moves the hero (in way `mode`, or any way with
     /// `MV_ANY`): sets the hero's `dx`, `dy` and `dz` and returns true
     /// for a move on the level, false for up or down or no move (with
     /// `dz` cleared).
     /// C: cmd.c:movecmd()
-    pub(crate) fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
-        let c_function = self
-            .options
+    pub(crate) fn movement_command(&mut self, options: &Options, symbol: u8, mode: usize) -> bool {
+        let c_function = options
             .key_bindings
             .command_of(symbol)
             .map(|c| command_info(c).function);
@@ -1582,13 +1581,13 @@ impl Game {
         });
         match d {
             Some(d) => {
-                self.hero.dx = i32::from(XDIR[d]);
-                self.hero.dy = i32::from(YDIR[d]);
-                self.hero.dz = i32::from(ZDIR[d]);
-                self.hero.dz == 0
+                self.dx = i32::from(XDIR[d]);
+                self.dy = i32::from(YDIR[d]);
+                self.dz = i32::from(ZDIR[d]);
+                self.dz == 0
             }
             None => {
-                self.hero.dz = 0;
+                self.dz = 0;
                 false
             }
         }

@@ -28,6 +28,7 @@
 use crate::dungeon::DungeonTopology;
 use crate::game::Catalog;
 use crate::game::Context;
+use crate::game::Options;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
 use nethack_data::rng::GameRng;
@@ -1365,38 +1366,11 @@ impl Game {
     /// The hero can train skills in `n` more slots.
     /// C: weapon.c:add_weapon_skill()
     pub(super) fn add_weapon_skill(&mut self, n: i32) {
-        let before = self.skills_to_advance();
+        let before = self.hero.skills_to_advance(&self.options);
         self.hero.skill_slots += n;
-        if before < self.skills_to_advance() {
+        if before < self.hero.skills_to_advance(&self.options) {
             self.give_may_advance_message(P_NONE);
         }
-    }
-
-    /// How many skills the hero can advance.
-    fn skills_to_advance(&self) -> usize {
-        (0..P_NUM_SKILLS)
-            .map(SkillKind)
-            .filter(|&s| self.can_advance(s))
-            .count()
-    }
-
-    /// Whether the hero can advance skill `skill` now.
-    /// C: weapon.c:can_advance()
-    pub(crate) fn can_advance(&self, skill: SkillKind) -> bool {
-        self.can_advance_skill(skill, false)
-    }
-
-    /// Whether the hero can advance skill `skill` now, which takes practice
-    /// and slots unless `without_practice` in wizard mode.
-    /// C: weapon.c:can_advance()
-    pub(crate) fn can_advance_skill(&self, skill: SkillKind, without_practice: bool) -> bool {
-        let s = &self.hero.weapon_skills[skill.index()];
-        s.skill != i16::from(P_ISRESTRICTED)
-            && s.skill < s.max_skill
-            && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
-            && ((self.options.wizard_mode && without_practice)
-                || (i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
-                    && self.hero.skill_slots >= self.hero.slots_required(skill)))
     }
 
     /// Says that the hero can advance skill `skill`.
@@ -1585,15 +1559,47 @@ impl Game {
         if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
             return;
         }
-        let before = self.can_advance(skill);
+        let before = self.hero.can_advance(&self.options, skill);
         self.hero.weapon_skills[skill.index()].advance += degree as u16;
-        if !before && self.can_advance(skill) {
+        if !before && self.hero.can_advance(&self.options, skill) {
             self.give_may_advance_message(skill);
         }
     }
 }
 
 impl Hero {
+    /// How many skills the hero can advance.
+    fn skills_to_advance(&self, options: &Options) -> usize {
+        (0..P_NUM_SKILLS)
+            .map(SkillKind)
+            .filter(|&s| self.can_advance(options, s))
+            .count()
+    }
+
+    /// Whether the hero can advance skill `skill` now.
+    /// C: weapon.c:can_advance()
+    pub(crate) fn can_advance(&self, options: &Options, skill: SkillKind) -> bool {
+        self.can_advance_skill(options, skill, false)
+    }
+
+    /// Whether the hero can advance skill `skill` now, which takes practice
+    /// and slots unless `without_practice` in wizard mode.
+    /// C: weapon.c:can_advance()
+    pub(crate) fn can_advance_skill(
+        &self,
+        options: &Options,
+        skill: SkillKind,
+        without_practice: bool,
+    ) -> bool {
+        let s = &self.weapon_skills[skill.index()];
+        s.skill != i16::from(P_ISRESTRICTED)
+            && s.skill < s.max_skill
+            && (self.skills_advanced as usize) < self.skill_record.0.len()
+            && ((options.wizard_mode && without_practice)
+                || (i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
+                    && self.skill_slots >= self.slots_required(skill)))
+    }
+
     /// Asleep or fainted.
     /// C: eat.c:is_fainted()
     /// C macro: youprop.h:Unaware

@@ -212,7 +212,7 @@ impl Game {
         for &key in self.options.key_bindings.direction_keys.to_vec().iter() {
             if self.hero.swallowed {
                 // All directions are viable when swallowed.
-            } else if self.movement_command(key, MV_WALK) {
+            } else if self.hero.movement_command(&self.options, key, MV_WALK) {
                 if !self.hero.direction_allows_move() {
                     continue;
                 }
